@@ -156,6 +156,7 @@ func teste_bunker() -> void:
 		pruefe(e != null and e.bereich == BunkerPlan.EINGANG, "Einstieg nur in offenen Bereichen")
 		if e:
 			pruefe(e.ausgang.distance_to(sp.global_position) >= Regie.MIN_ABSTAND, "Einstieg nicht zu nah am Spieler")
+	await teste_klangregie(b)
 	await teste_schott(b)
 	await teste_schachthalle(b)
 	await teste_welle(b)
@@ -172,6 +173,46 @@ func teste_bunker() -> void:
 	await teste_rohrpost_und_anzug(b)
 	await teste_spielgefuehl(b)
 	await teste_tod(b)
+
+
+## Klang im Bunker: der Hall folgt dem Raum, Schritte kennen den Boden, Fernes spielt ohne Fehler.
+func teste_klangregie(b: Bunker) -> void:
+	var regie := b.get_node_or_null("Klangregie") as Klangregie
+	pruefe(regie != null, "Bunker hat eine Klangregie")
+	if regie == null:
+		return
+	await warte(0.4)
+	pruefe(regie.raum.get("bereich", -1) == BunkerPlan.EINGANG, "Spieler steht in der Schachthalle")
+	pruefe(Boden.im_raum == "nass", "Schachthalle: nasser Boden")
+	var sp := b.spieler
+	var start := sp.global_position
+	var reaktor: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "reaktor")[0]
+	var m: Vector2 = (reaktor.rechteck as Rect2).get_center()
+	sp.global_position = Vector3(m.x, 0.05, m.y)
+	await warte(1.5)
+	pruefe(regie.raum.get("name", "") == "reaktor", "Klangregie merkt den Raumwechsel")
+	pruefe(absf(Klang.raum_effekt().room_size - Klangregie.hall_fuer(reaktor).room_size) < 0.05, "Hall gleitet zur Reaktorhalle")
+	sp.global_position = start
+	await warte(0.4)
+	# Metall unter dem Fuß: ein Blech auf dem Boden
+	var ort := start + Vector3(4, 0, -2)
+	var blech := b.bau.block(ort + Vector3(0, 0.02, 0), Vector3(2, 0.04, 2), Stoffe.metall(Color(0.4, 0.4, 0.4), 0.5, 0.75))
+	var koerper := blech.get_parent().get_child(blech.get_index() + 1)
+	await physics_frame
+	await physics_frame
+	var welt := b.get_world_3d()
+	var strahl := func(o: Vector3) -> Dictionary:
+		return welt.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3.UP * 1.6, o + Vector3.DOWN, 1))
+	var auf_blech: Dictionary = strahl.call(ort)
+	pruefe(not auf_blech.is_empty() and Boden.art_bei(welt, auf_blech.position, auf_blech.collider) == "metall", "auf dem Blech klingen Schritte nach Metall")
+	var daneben: Dictionary = strahl.call(ort + Vector3(3, 0, 0))
+	pruefe(not daneben.is_empty() and Boden.art_bei(welt, daneben.position, daneben.collider) == "nass", "daneben nasser Beton")
+	blech.queue_free()
+	koerper.queue_free()
+	b.bau.hindernisse.pop_back()
+	for i in 8:
+		regie._fernes_geraeusch()
+	pruefe(Klang.schritt() != null, "Schritt im Bunker")
 
 
 func _weg_erreicht(b: Bunker, von: Vector3, nach: Vector3) -> bool:

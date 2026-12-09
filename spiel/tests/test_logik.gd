@@ -752,6 +752,72 @@ func teste_szene_klang(_p: WaffenDaten) -> void:
 	for k in [Klang.klick(), Klang.treffer(), Klang.kopfschuss(), Klang.kill(), Klang.magazin_raus(), Klang.magazin_rein(), Klang.schlitten(),
 			Klang.einschlag(), Klang.pumpe(), Klang.patrone()]:
 		pruefe(k.data.size() > 100, "Klang hat Daten")
+	teste_zombie_stimmen()
+	teste_boden_und_hall()
+
+
+## Neue Zombie-Stimmen: kein Furzen mehr (wenig Energie unter 150 Hz), alle gebackenen Laute da, Rufe begrenzt.
+func teste_zombie_stimmen() -> void:
+	for art in Stimme.ARTEN:
+		var w := Stimme.rechnen(art, 0)
+		var tief := Stimme.anteil_tief(w)
+		pruefe(w.data.size() > Stimme.RATE and tief < 0.25, "Stimme %s klingt nicht nach Furz (Anteil unter 150 Hz %.2f)" % [art, tief])
+		for v in Stimme.VARIANTEN:
+			pruefe(Klang.datei_unter(Stimme.pfad(art, v)) != null, "gebackene Stimme %s_%d liegt bereit" % [art, v])
+	pruefe(Stimme.rechnen("stoehnen", 0).data == Stimme.rechnen("stoehnen", 0).data, "Backen ist wiederholbar")
+	pruefe(Stimme.rechnen("stoehnen", 0).data != Stimme.rechnen("stoehnen", 1).data, "Varianten klingen verschieden")
+	pruefe(Klang.zombie_angriff() != null and Klang.zombie_tod() != null and Klang.zombie_stimme() != null, "Angriff, Tod und Stöhnen")
+	Klang._rufe.clear()
+	for i in Klang.STIMMEN_HOECHSTENS:
+		pruefe(Klang.stimme_frei(8.0, 100.0), "Ruf %d ist frei" % i)
+	pruefe(not Klang.stimme_frei(8.0, 100.5), "zu viele Rufe auf einmal: der nächste schweigt")
+	pruefe(Klang.stimme_frei(8.0, 100.0 + Klang.STIMMEN_FENSTER + 0.1), "danach darf wieder einer")
+	pruefe(not Klang.stimme_frei(Klang.FERN + 5.0, 100.0 + Klang.STIMMEN_FENSTER + 0.2), "ferne rufen nur, wenn es still ist")
+	Klang._rufe.clear()
+	pruefe(Klang.stimme_frei(Klang.FERN + 5.0, 300.0), "in der Stille ruft auch ein ferner")
+	Klang._rufe.clear()
+	for art in Atmo.ARTEN:
+		pruefe(Klang.atmo(art) != null, "Geräusch der Ferne %s liegt bereit" % art)
+	var grund := Klang.atmo("grundton") as AudioStreamWAV
+	pruefe(grund != null and grund.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Grundton läuft als Schleife")
+
+
+## Schritte je Boden und Hall je Raum.
+func teste_boden_und_hall() -> void:
+	pruefe(Boden.aus_plan("fliesen") == "fliesen" and Boden.aus_plan("werk") == "beton" and Boden.aus_plan("nass") == "nass", "Boden aus dem Plan")
+	for art in Boden.ARTEN:
+		for i in 6:
+			pruefe(Boden.schritt(art) != null, "Schritt auf %s" % art)
+	pruefe(Boden.schritt("metall") is AudioStreamSynchronized, "Metall: Schuh und Blech zusammen")
+	pruefe(Boden.schritt("beton") is AudioStreamOggVorbis, "Beton: nur der Schuh")
+	for s in ["pfuetze", "feucht", "fliesen", "metall"]:
+		pruefe(Boden.schicht_klang(s, 0).data.size() > 1000, "Bodenschicht %s" % s)
+	var blech := MeshInstance3D.new()
+	blech.mesh = BoxMesh.new()
+	blech.material_override = Stoffe.metall(Color(0.4, 0.4, 0.4), 0.5, 0.75)
+	pruefe(Boden.metallisch(blech), "Blech zählt als Metall")
+	blech.material_override = Stoffe.nasser_boden()
+	pruefe(not Boden.metallisch(blech), "nasser Beton nicht")
+	blech.free()
+	var raeume := BunkerPlan.RAEUME
+	var gang: Dictionary = raeume.filter(func(r): return r.name == "gang_lager")[0]
+	var reaktor: Dictionary = raeume.filter(func(r): return r.name == "reaktor")[0]
+	var labor: Dictionary = raeume.filter(func(r): return r.name == "labor")[0]
+	var werkstatt: Dictionary = raeume.filter(func(r): return r.name == "werkstatt")[0]
+	var h_gang := Klangregie.hall_fuer(gang)
+	var h_reaktor := Klangregie.hall_fuer(reaktor)
+	pruefe(h_reaktor.room_size > h_gang.room_size + 0.3, "Reaktorhalle hallt viel weiter als ein Gang")
+	pruefe(h_reaktor.predelay_msec > h_gang.predelay_msec, "große Halle: späteres erstes Echo")
+	pruefe(h_gang.predelay_feedback > h_reaktor.predelay_feedback, "Gang flattert")
+	pruefe(Klangregie.hall_fuer(labor).damping < Klangregie.hall_fuer(werkstatt).damping, "Fliesen werfen mehr zurück als Werkstattbeton")
+	var mitte: Vector2 = (reaktor.rechteck as Rect2).get_center()
+	pruefe(Klangregie.raum_bei(raeume, Vector3(mitte.x, 1.0, mitte.y)).name == "reaktor", "Raum am Ort")
+	pruefe(Klangregie.raum_bei(raeume, Vector3(999, 0, 999)).is_empty(), "außerhalb: kein Raum")
+	Klang.raum_hall()
+	var hall := Klang.raum_effekt()
+	hall.room_size = 0.95
+	Klang.raum_hall()
+	nahe(Klang.raum_effekt().room_size, 0.7, "Grube und Schießstand bekommen wieder den Grundhall")
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:

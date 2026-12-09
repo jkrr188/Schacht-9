@@ -17,7 +17,9 @@ Alles, was nicht selbst gemacht ist, steht hier – mit Herkunft und Lizenz. Es 
 Selbst gemacht (keine fremden Quellen): Spielcode, Materialien und Shader, die Blockmänner (Kästen, Kleidung, Gesichter und
 Pixeltexturen entstehen in `gegner/` aus Code, nach keinem Vorbild aus einem anderen Spiel), der Bunker (Wände, Böden, Schotte, Tanks,
 Reaktor, Regale, Lampen – alles aus Code gebaut), Schießstand, Wandkauf-Tafeln, Symbol sowie die Klänge aller Waffen (Schuss je Waffenart, Pumpe, Patrone),
-Trefferanzeige und Zombies (werden beim Start prozedural erzeugt, `klang/klang.gd`).
+Trefferanzeige (werden beim Start prozedural erzeugt, `klang/klang.gd`), die Bodenschichten der Schritte (`klang/boden.gd`)
+sowie Zombie-Stimmen und Geräusche der Ferne in `klang/gebacken/` (eigener Sprachsynthesizer `klang/stimme.gd` und `klang/atmo.gd`,
+gebacken mit `klang/backen.gd`).
 
 Die Kenney-Dateien tragen den Urheber in sich (Ogg-Kennung „ARTIST=Kenney“, Modelle mit Kenneys `colormap.png`); die
 Paketnamen sind nach Datei- und Ordnernamen zugeordnet. Alle Pakete von kenney.nl stehen unter CC0.
