@@ -1,5 +1,8 @@
 # Schacht 9 – Schritt 1: Grundgerüst – Umsetzungsplan
 
+> Pfade in diesem Plan sind von damals. Seit Dezember 2026 liegen die Dateien nach Bereichen geordnet, siehe
+> [README](../README.md#aufbau-von-spiel).
+
 > Ausführung: superpowers:executing-plans (native, Aufgabe für Aufgabe). Schritte mit `- [ ]`.
 
 **Ziel:** Ein spielbarer Testraum, in dem Bewegung und die Dienstpistole sich richtig gut anfühlen, als Linux-App mit Symbol.
@@ -17,7 +20,7 @@ exportieren und installieren die App.
 
 - Sprache: Oberfläche, Kommentare, Bezeichner wo sinnvoll, Commits auf Deutsch.
 - Nur frei lizenzierte Inhalte (CC0, CC-BY, MIT); jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen (kein „Glock“), keine CoD-/Mortuus-Inhalte.
-- Zielleistung: ≥ 60 fps in 2560×1440 auf Stufe „Hoch“ mit RTX 4060.
+- Zielleistung: ≥ 100 fps konstant in 2560×1440 mit RTX 4060 (Jonis Minimum).
 - Steuerung Maus + Tastatur, Tasten in `project.godot` als Input-Map benannt (`vor`, `zurueck`, `links`, `rechts`, `springen`, `sprinten`, `ducken`, `schiessen`, `zielen`, `nachladen`).
 - Spielstände/Einstellungen unter `~/.local/share/schacht-9/` (Godot `user://` per `application/config/use_custom_user_dir`, Ordner `schacht-9`).
 - App-Ordner nach Installation: `~/.local/share/schacht-9/app/`, Symbol: `~/.local/share/applications/schacht-9.desktop` und Schreibtisch.
