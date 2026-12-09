@@ -19,7 +19,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.
 - `pruefen.py` wertet jede Godot-Zeile mit `ERROR:` oder `SCRIPT ERROR` als rot, auch Warnungen beim Beenden.
-- Jede Lampe beleuchtet nur die Render-Ebene ihres Bereichs (`Bunker.ebene_von`), sonst scheint Licht durch Wände. Neue Lampen über `Beleuchtung`.
+- Jede Lampe beleuchtet nur die Render-Ebene ihres Bereichs (`Bunker.ebene_von`), sonst scheint Licht durch Wände. Neue Lampen über `Beleuchtung`
+  als direkte Kinder der Map: Der `Lichtblick` hängt sie unter einen Halter je Bereich und schaltet sie aus, solange man den
+  Bereich nicht sieht. Kurzlebige Effekte (Partikel, Zahlen) ohne Schatten, sonst zeichnet jede Schattenlampe neu.
+  Leistung messen: `python3 messen.py` (Joni, echte Grafikkarte), F4 im Spiel.
 - Tarnung (`doku/tarnung.md`): Zombies jagen nur, wen sie sehen (Licht am Spieler aus dem `Lichtmesser`, Ducken, Tempo) oder hören.
   Neue laute Dinge rufen `Tarnung.laerm(baum, ort, weite)` auf; Zeitpunkte der Tarnung laufen über `spieler.tarnung.uhr` (Spielzeit).
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.

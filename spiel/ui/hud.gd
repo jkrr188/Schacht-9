@@ -329,6 +329,8 @@ func _process(delta: float) -> void:
 	if anzeigen:
 		_anzeige_takt = 0.10
 		_fps.text = "%d fps · Grafik %s (F2)" % [Engine.get_frames_per_second(), Grafik.NAMEN[Steuerung.grafik_stufe]]
+		if Steuerung.messwerte:
+			_fps.text += "\n" + Grafik.messwerte(get_viewport())
 	_meldung.text = Steuerung.meldung
 	_meldung.visible = Time.get_ticks_msec() < Steuerung.meldung_bis
 	var pausiert := get_tree().paused

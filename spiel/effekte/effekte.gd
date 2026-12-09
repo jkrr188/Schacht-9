@@ -10,6 +10,8 @@ static var _huelsen: Array[Node] = []
 static var _loch_textur: Texture2D
 static var _funken_material: StandardMaterial3D
 static var _blut_material: StandardMaterial3D
+static var _staub_material: StandardMaterial3D
+static var _netze := {}
 static var _huelsen_material: StandardMaterial3D
 static var _huelsen_mesh: CylinderMesh
 
@@ -91,6 +93,7 @@ static func schadenszahl(welt: Node, punkt: Vector3, wert: float, kopf: bool) ->
 	text.pixel_size = 0.0009
 	text.font_size = 44 if kopf else 32
 	text.outline_size = 10
+	text.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	text.modulate = Color(1.0, 0.85, 0.25) if kopf else Color(0.95, 0.95, 0.92)
 	welt.add_child(text)
 	text.global_position = punkt + Vector3(randf_range(-0.1, 0.1), 0.1, 0)
@@ -128,10 +131,14 @@ static func _partikel(welt: Node, punkt: Vector3, normale: Vector3, material: Ma
 	p.explosiveness = 1.0
 	p.amount = menge
 	p.lifetime = leben
-	var quad := BoxMesh.new()
-	quad.size = groesse
-	quad.material = material
-	p.mesh = quad
+	# ein Netz je Größe und Stoff, statt bei jedem Treffer ein neues hochzuladen
+	var schluessel := "%s|%s" % [material.get_rid(), groesse]
+	if not _netze.has(schluessel):
+		var quad := BoxMesh.new()
+		quad.size = groesse
+		quad.material = material
+		_netze[schluessel] = quad
+	p.mesh = _netze[schluessel]
 	p.direction = Vector3(0, 0, -1)
 	p.spread = 35.0
 	p.initial_velocity_min = tempo * 0.5
@@ -139,6 +146,8 @@ static func _partikel(welt: Node, punkt: Vector3, normale: Vector3, material: Ma
 	p.gravity = Vector3(0, -9.8, 0)
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.2
+	# kleine, kurze Teilchen: kein Schatten (sonst zeichnet jede Schattenlampe in Reichweite ihre Schattenkarte neu)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	welt.add_child(p)
 	p.global_position = punkt + normale * 0.02
 	_ausrichten(p, normale)
@@ -182,12 +191,13 @@ static func _funken() -> StandardMaterial3D:
 
 
 static func _staub() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.53, 0.5, 0.35)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	return m
+	if _staub_material == null:
+		_staub_material = StandardMaterial3D.new()
+		_staub_material.albedo_color = Color(0.55, 0.53, 0.5, 0.35)
+		_staub_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_staub_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_staub_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	return _staub_material
 
 
 static func _blut() -> StandardMaterial3D:

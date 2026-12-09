@@ -103,6 +103,7 @@ func stoerung_zeigen() -> void:
 	_bewegung.tween_property(_anzeige, "modulate:a", 1.0, 0.16)
 	Effekte.klang_bei(self, Klang.datei("slime_001.ogg"), global_position, -3.0, 0.6)
 	var p := CPUParticles3D.new()
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
 	p.explosiveness = 0.6
 	p.amount = 36

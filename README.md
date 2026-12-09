@@ -98,6 +98,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - Bewegung und Schießen wie in Schritt 1 (Zielen, Rückstoß, Trefferanzeige, Schadenszahlen)
 - Bildrate oben links; Ziel sind mindestens 100 fps in 2560 × 1440 (RTX 4060). F2 schaltet die Grafikstufe:
   Ultra, Hoch (Standard), Mittel, Leistung (mit FSR 2).
+  F4 zeigt darunter, wie lange ein Bild auf Grafikkarte und Prozessor braucht (dazu Draw Calls). Lampen von Bereichen,
+  die man gerade nicht sehen kann, sind aus (`maps/bunker/lichtblick.gd`): Hinter Wänden tragen sie nichts zum Bild bei,
+  kosten aber Grafikleistung. Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln).
 
 ## Spielen
 
@@ -122,7 +125,7 @@ Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` 
 
 Steuerung: WASD laufen · Shift sprinten · Strg ducken · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
 R nachladen · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
-Esc Pause · F11 Vollbild
+F4 Messwerte · Esc Pause · F11 Vollbild
 
 ## Entwickeln
 
@@ -130,6 +133,7 @@ Esc Pause · F11 Vollbild
 export GODOT=/pfad/zu/Godot_v4.7.2-stable_linux.x86_64           # optional; sonst sucht/lädt bauen.py Godot selbst
 $GODOT --path spiel                                                # im Editor öffnen bzw. starten
 python3 pruefen.py                                                 # alle Tests, streng: jeder Skriptfehler zählt als rot
+python3 messen.py                                                  # Leistung im Bunker: fps und GPU-Zeit je Grafikstufe und Arbeitsschritt
 python3 bauen.py                                                   # App exportieren → build/schacht-9.zip
 ```
 
@@ -155,7 +159,7 @@ spiel/
 │   └── schiessbude/      Spaß-Modus der Zombie-Grube: Nachschub (schiessbude.gd) und Punkte mit Kopfschuss-Serie (wertung.gd)
 ├── maps/
 │   ├── baukasten/        für jede Map: Bau (Blöcke, Modelle, Kollision, Navigation), Stoffe, Beleuchtung, Einstiege, Shader abgenutzt
-│   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte
+│   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte, Lampen nur bei Sicht (lichtblick.gd)
 │   ├── grube/            grube.tscn und grube.gd: Zombie-Grube (Galerie, Steg, Kanzel, Geländer mit Sperre)
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd), Bauteil an der Waffe (resonanzoptik.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)

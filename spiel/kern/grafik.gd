@@ -8,6 +8,18 @@ const GRUPPE_UMGEBUNG := &"umgebung"
 const GRUPPE_SCHATTEN := &"schattenlicht"
 
 
+## Eine Zeile für die Anzeige mit F4: wie lange das letzte Bild auf Grafikkarte und Prozessor gebraucht hat.
+## Ist die Grafikkarten-Zeit fast so lang wie ein ganzes Bild, bremst die Grafik, sonst der Prozessor (Skripte, Physik).
+static func messwerte(ansicht: Viewport) -> String:
+	var rid := ansicht.get_viewport_rid()
+	return "GPU %.1f ms · CPU %.1f ms · Bild %.1f ms · %d Draw Calls · %d Objekte" % [
+		RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu(),
+		1000.0 / maxf(Engine.get_frames_per_second(), 1.0),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)]
+
+
 static func anwenden(baum: SceneTree, stufe: int) -> void:
 	var welt := baum.get_first_node_in_group(GRUPPE_UMGEBUNG) as WorldEnvironment
 	if welt and welt.environment:
