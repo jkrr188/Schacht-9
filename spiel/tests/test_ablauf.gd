@@ -2,7 +2,7 @@ extends SceneTree
 ## Ablauf im Bunker (headless): Grundriss, Kaufpunkte, Schotte und Wegfindung, eine Welle mit echtem Zombie,
 ## Munitionsschrank, Wandkauf und Waffenwechsel, Strom, Verstecken im Dunkeln (Licht, Sehen, Hören, Suchen) und das Ende
 ## der Partie. Ein ganzer Run (Lager, Karten, Labor mit Proben, Reaktorwesen). Danach Hauptmenü (Startwaffe) und Zombie-Grube (harmlose Zombies, Sperren, Wertung, Waffenwand).
-##   godot --headless --path schacht-9/spiel --script res://tests/test_ablauf.gd
+##   godot --headless --path spiel --script res://tests/test_ablauf.gd
 
 var fehler := 0
 var anzahl := 0

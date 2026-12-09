@@ -1,6 +1,6 @@
 """Tests für bauen.py ohne Netz: Teil-Download per Bereichsanfragen und Versionsprüfung.
 
-    python3 schacht-9/tests/test_bauen.py
+    python3 tests/test_bauen.py
 """
 
 import io

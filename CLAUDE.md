@@ -1,0 +1,26 @@
+# Hinweise für Claude
+
+Schacht 9: Zombie-Survival-Shooter in Godot 4.7.2 (Forward+, GDScript), Linux-App. Bauplan und Stand: `README.md`, Aufbau des Bunkers:
+`doku/schritt-2-bunker.md`. Tests: `python3 pruefen.py` (lädt Godot bei Bedarf selbst) – muss grün sein.
+
+Sprache: Oberfläche, Kommentare, Commit-Nachrichten und Antworten auf **Deutsch**.
+
+Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/`; die Git-Historie ist mit umgezogen.
+
+- `spiel/` ist nach Bereichen geordnet: `kern/` (Steuerung, Grafik), `spieler/`, `waffen/` (Werte in `waffen/daten/*.tres`), `gegner/`,
+  `kaufen/` (Konto, Kaufpunkte), `modi/wellen/`, `maps/<map>/` plus `maps/baukasten/`, `tarnung/`, `ui/`, `effekte/`, `klang/`; fremde Dateien nur in
+  `assets/`. Neues kommt in den Ordner seines Bereichs (Tabelle „Was kommt wohin“ in `README.md`), ein neuer Bereich bekommt einen
+  eigenen Ordner. Beim Verschieben alle `res://`-Pfade (`.gd`, `.tscn`, `.tres`, `project.godot`) mitziehen und `.uid`-Dateien mitnehmen.
+- Szenen bauen sich aus Code auf (keine großen `.tscn`): Map in `spiel/maps/<map>/` (Bunker: Grundriss in `plan.gd`), alles Feste über
+  `Bau` (`maps/baukasten/`), damit Kollision und Navigationsnetz stimmen. Rechenlogik ohne Szene liegt im Ordner ihres Bereichs
+  (z. B. `waffen/schaden.gd`, `modi/wellen/wellen.gd`) mit Tests in `spiel/tests/test_logik.gd`.
+  Was im Bunker passiert, prüft `spiel/tests/test_ablauf.gd` – neue Mechaniken dort mit aufnehmen.
+- Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
+  `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
+- Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.
+- `pruefen.py` wertet jede Godot-Zeile mit `ERROR:` oder `SCRIPT ERROR` als rot, auch Warnungen beim Beenden.
+- Jede Lampe beleuchtet nur die Render-Ebene ihres Bereichs (`Bunker.ebene_von`), sonst scheint Licht durch Wände. Neue Lampen über `Beleuchtung`.
+- Tarnung (`doku/tarnung.md`): Zombies jagen nur, wen sie sehen (Licht am Spieler aus dem `Lichtmesser`, Ducken, Tempo) oder hören.
+  Neue laute Dinge rufen `Tarnung.laerm(baum, ort, weite)` auf; Zeitpunkte der Tarnung laufen über `spieler.tarnung.uhr` (Spielzeit).
+- Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
+- Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel). Bildrate misst Joni.

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bildschirmfotos zur Sichtkontrolle (braucht ein Fenster, z. B. Xvfb):
-##   godot --path schacht-9/spiel --rendering-method gl_compatibility --script res://tests/foto.gd -- /tmp/fotos [schlüssel=wert …]
+##   godot --path spiel --rendering-method gl_compatibility --script res://tests/foto.gd -- /tmp/fotos [schlüssel=wert …]
 ## Schlüssel: szene=schiessstand (Ordner in maps/, ohne: bunker; menue = Hauptmenü) · strom=1 · welle=1 (Zombies kommen lassen) · warten=Sekunden · schuesse=3 · zielen=1
 ##            waffe=pumpgun (Startwaffe, Kennung aus Arsenal.ALLE; wird nicht gespeichert)
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)

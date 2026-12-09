@@ -144,7 +144,7 @@ def quelle_finden(angabe: str | None) -> Path:
 
 def bauen_und_finden() -> Path:
     if not ist_repo():
-        raise SystemExit("Bauen geht nur im Repo-Ordner schacht-9/ (dort liegen spiel/ und bauen.py).")
+        raise SystemExit("Bauen geht nur im Repo-Ordner von Schacht 9 (dort liegen spiel/ und bauen.py).")
     sys.path.insert(0, str(HIER))
     import bauen  # noqa: PLC0415 – gibt es nur im Repo, nicht in der Zip
 

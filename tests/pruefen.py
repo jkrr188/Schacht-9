@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Alle Tests von Schacht 9 auf einmal: Spiellogik und Ablauf (Godot, headless) und die Python-Skripte.
 
-    python3 schacht-9/tests/pruefen.py
+    python3 tests/pruefen.py
 
 Godot wird wie in bauen.py gefunden ($GODOT, godot im Suchpfad oder die geladene Kopie in ~/.cache/schacht-9/).
 Ein Lauf gilt nur als grün, wenn Godot keine Skriptfehler meldet – GDScript-Fehler brechen Tests sonst nicht ab.

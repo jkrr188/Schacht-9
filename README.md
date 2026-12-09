@@ -108,8 +108,15 @@ unzip schacht-9.zip && cd schacht-9
 python3 installieren.py              # entfernen: python3 installieren.py --entfernen
 ```
 
-Ohne entpackte Zip geht es auch direkt aus dem Repo: `python3 schacht-9/installieren.py` sucht die neueste
-`schacht-9*.zip` im Download-Ordner; `python3 schacht-9/installieren.py --bauen` baut die App vorher selbst.
+Aus dem Repo holen und aktualisieren (baut die App und installiert sie):
+
+```bash
+git clone https://github.com/jkrr188/Schacht-9.git ~/Schacht-9   # einmalig
+cd ~/Schacht-9 && git pull && python3 installieren.py --bauen
+```
+
+Ohne entpackte Zip geht es auch direkt aus dem Repo: `python3 installieren.py` sucht die neueste
+`schacht-9*.zip` im Download-Ordner; `python3 installieren.py --bauen` baut die App vorher selbst.
 Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` lädt Godot 4.7.2 nach
 `~/.cache/schacht-9/` und holt aus dem Vorlagenpaket nur die Linux-Vorlage (rund 75 MB statt 1,3 GB).
 
@@ -121,9 +128,9 @@ Esc Pause · F11 Vollbild
 
 ```bash
 export GODOT=/pfad/zu/Godot_v4.7.2-stable_linux.x86_64           # optional; sonst sucht/lädt bauen.py Godot selbst
-$GODOT --path schacht-9/spiel                                      # im Editor öffnen bzw. starten
-python3 schacht-9/pruefen.py                                       # alle Tests, streng: jeder Skriptfehler zählt als rot
-python3 schacht-9/bauen.py                                         # App exportieren → build/schacht-9.zip
+$GODOT --path spiel                                                # im Editor öffnen bzw. starten
+python3 pruefen.py                                                 # alle Tests, streng: jeder Skriptfehler zählt als rot
+python3 bauen.py                                                   # App exportieren → build/schacht-9.zip
 ```
 
 ### Aufbau von `spiel/`
@@ -183,6 +190,6 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Geräusche, auf die Zombies hören (Schalldämpfer, Fallen, Köder) | `Tarnung.laerm(...)` aufrufen; Hörweiten als Konstanten in `tarnung/tarnung.gd` |
 
 Nach dem Umzug in diese Ordner (Dezember 2026) kennt ein alter Godot-Zwischenspeicher noch die alten Pfade. Einmal
-`rm -rf schacht-9/spiel/.godot` oder `python3 schacht-9/pruefen.py` ausführen, dann baut Godot ihn neu.
+`rm -rf spiel/.godot` oder `python3 pruefen.py` ausführen, dann baut Godot ihn neu.
 
 Spielstände und Einstellungen landen in `~/.local/share/schacht-9/`. Die exportierte App (`build/`) kommt nicht ins Git.

@@ -1,6 +1,6 @@
 """Tests für installieren.py – laufen in einem temporären HOME, ändern also nichts am echten System.
 
-    python3 schacht-9/tests/test_installieren.py
+    python3 tests/test_installieren.py
 """
 
 import io

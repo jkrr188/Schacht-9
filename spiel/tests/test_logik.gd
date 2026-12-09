@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless-Tests der Spiellogik:
-##   godot --headless --path schacht-9/spiel --script res://tests/test_logik.gd
+##   godot --headless --path spiel --script res://tests/test_logik.gd
 
 var fehler := 0
 var anzahl := 0

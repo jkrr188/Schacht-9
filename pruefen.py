@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kurzform für alle Tests von Schacht 9:  python3 schacht-9/pruefen.py  (ruft tests/pruefen.py auf)."""
+"""Kurzform für alle Tests von Schacht 9:  python3 pruefen.py  (ruft tests/pruefen.py auf)."""
 
 import runpy
 import sys

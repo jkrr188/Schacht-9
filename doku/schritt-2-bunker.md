@@ -82,7 +82,7 @@ Gemessen wird auf Jonis Rechner – die Bau-Umgebung hat keine Grafikkarte.
 ## Sichtkontrolle ohne Grafikkarte
 
 ```bash
-xvfb-run -a godot --path schacht-9/spiel --rendering-method gl_compatibility --resolution 1280x720 --windowed \
+xvfb-run -a godot --path spiel --rendering-method gl_compatibility --resolution 1280x720 --windowed \
   --script res://tests/foto.gd -- /tmp/fotos strom=1 "ansichten=labor:-17.5:-15.5:45;reaktor:0:-18:0"
 ```
 
