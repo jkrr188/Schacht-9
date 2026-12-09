@@ -17,6 +17,7 @@ var werkbank: Werkbank
 var resonanzkammer: Resonanzkammer
 var anzugstation: Anzugstation
 var rohrpost: Rohrpost
+var talente: Talente         ## Skilltree-Knoten, die während der Partie wirken (skilltree/talente.gd)
 var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
@@ -79,6 +80,9 @@ func _ready() -> void:
 	regie = RunRegie.new(self) if Steuerung.modus == Steuerung.RUN else Regie.new(self)
 	add_child(regie)
 	regie.partie_vorbei.connect(_splitter_abrechnen)   # vor dem HUD, damit das Endbild die Splitter kennt
+	talente = Talente.new()
+	add_child(talente)
+	talente.einrichten(self)
 	hud = Hud.new()
 	add_child(hud)
 	hud.verbinden(spieler.waffe)
@@ -483,6 +487,8 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 			bool(statistik.get("geschafft", false)), int(statistik.get("kills", 0))))
 	else:
 		statistik["splitter"] = Steuerung.skilltree.partie_abrechnen(int(statistik.get("welle", 0)), int(statistik.get("kills", 0)))
+	statistik["funde"] = talente.funde   # schon beim Einsammeln gutgeschrieben (Kernmagnet)
+	statistik["splitter"] += talente.funde
 	Steuerung._speichern()
 
 

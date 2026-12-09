@@ -487,13 +487,13 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		var geschafft: bool = statistik.get("geschafft", false)
 		_ende_titel.text = "Run geschafft" if geschafft else "Du bist gefallen"
 		_ende_titel.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35) if geschafft else Color(0.85, 0.12, 0.08))
-		_ende_text.text = "%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n\nEnter: neuer Run · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" % [
+		_ende_text.text = "%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neuer Run · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" % [
 			Run.ende_zeile(statistik), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
-			splitter, Steuerung.skilltree.splitter, " · ".join(stufen)]
+			splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), " · ".join(stufen)]
 		return
-	_ende_text.text = "Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n\nEnter: neue Partie · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" % [
+	_ende_text.text = "Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neue Partie · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" % [
 		statistik.get("welle", 0), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
-		zeit / 60, zeit % 60, splitter, Steuerung.skilltree.splitter, " · ".join(stufen)]
+		zeit / 60, zeit % 60, splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), " · ".join(stufen)]
 
 
 func _unhandled_input(event: InputEvent) -> void:

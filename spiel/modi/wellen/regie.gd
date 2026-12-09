@@ -7,6 +7,7 @@ signal welle_beginnt(nummer: int)
 signal welle_endet(nummer: int)
 signal partie_vorbei(statistik: Dictionary)
 signal spezial_erscheint(art: String)   ## eine Art Spezialgegner taucht zum ersten Mal in der Partie auf
+signal kill(zombie: Zombie, zone: StringName)   ## ein Zombie der Partie ist gestorben (Skilltree: Talente)
 
 const MIN_ABSTAND := 6.0       ## so nah taucht kein Zombie neben dem Spieler auf
 const ZU_WEIT := 42.0          ## wer so weit weg ist, wird näher neu eingesetzt
@@ -151,6 +152,7 @@ func _gestorben(z: Zombie, zone: StringName) -> void:
 		statistik.kopfschuesse += 1
 	lebend.erase(z)
 	_weit_weg.erase(z)
+	kill.emit(z, zone)
 
 
 func _weg(z: Zombie) -> void:

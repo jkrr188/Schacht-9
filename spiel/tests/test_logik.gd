@@ -259,6 +259,52 @@ func teste_ausruestung() -> void:
 	pruefe(zurueck is Dictionary and Ausruestung.bereinigen("sturmgewehr", zurueck.sturmgewehr).resonanz == "echo", "Editor: Ausrüstung lässt sich speichern")
 
 
+## Kernstücke, Rang und das nächste Ziel (die Karotte am Ende jeder Partie).
+func teste_skilltree_ziele() -> void:
+	var baum := Skilltree.new()
+	for zweig: String in Skilltree.ZWEIGE:
+		var kerne := Skilltree.knoten_im_zweig(zweig).filter(func(id): return Skilltree.KNOTEN[id].get("kern", false))
+		pruefe(kerne.size() == 1, "%s hat genau ein Kernstück" % zweig)
+		var summe := 0
+		for id: String in Skilltree.knoten_im_zweig(zweig):
+			if not Skilltree.KNOTEN[id].get("kern", false):
+				for s in Skilltree.max_stufe(id):
+					summe += Skilltree.kosten(id, s)
+		pruefe(summe >= int(Skilltree.KNOTEN[kerne[0]].einsatz), "%s: der Zweig reicht für das Kernstück (%d)" % [zweig, summe])
+	baum.splitter = 1000
+	for id in ["ruhige_hand", "schnellgriff", "schnellgriff", "kaltes_blut", "jagdfieber"]:
+		baum.lernen(id)
+	pruefe(baum.einsatz("schuetze") == 3 + 4 + 6 + 8 + 12 and baum.einsatz("arkan") == 0, "Einsatz je Zweig (%d)" % baum.einsatz("schuetze"))
+	pruefe(baum.hindernis("abpraller").begins_with("Erst 90 Kernsplitter in Schütze"), "Kernstück braucht Einsatz im Zweig (%s)" % baum.hindernis("abpraller"))
+	for id in ["ruhige_hand", "ruhige_hand", "schnellgriff", "kopfgeld", "kopfgeld", "kopfgeld", "kriegskasse", "kriegskasse", "jagdfieber"]:
+		baum.lernen(id)
+	pruefe(baum.einsatz("schuetze") >= 90 and baum.lernen("abpraller"), "mit genug Einsatz geht das Kernstück")
+	pruefe(baum.wirkung().get("abpraller", 0) == 1, "Kernstück wirkt")
+	pruefe(Skilltree.rang(0).nummer == 1 and Skilltree.rang(0).titel == "Neuling" and Skilltree.rang(30).nummer == 3, "Rang nach Einsatz")
+	var letzter: Array = Skilltree.RAENGE[-1]
+	pruefe(Skilltree.rang(99999).bis == -1 and Skilltree.rang(99999).titel == letzter[1], "höchster Rang")
+	pruefe(Skilltree.stufen_text("zaeh", 2) == "+30 Leben" and Skilltree.stufen_text("zaeh", 0) == "", "Text je Stufe")
+	var neu := Skilltree.new()
+	pruefe(neu.naechstes_ziel().id in ["ruhige_hand", "zaeh", "kernsinn"] and neu.naechstes_ziel().fehlt == 3, "ohne Splitter: günstigster Einstieg als Ziel")
+	pruefe(neu.ziel_text().contains("noch 3 Kernsplitter"), "Endbild nennt das nächste Ziel (%s)" % neu.ziel_text())
+	neu.splitter = 3
+	pruefe(neu.ziel_text().contains("jetzt lernbar"), "Endbild sagt, wenn etwas lernbar ist")
+	neu.fund_gutschreiben(2)
+	pruefe(neu.splitter == 5, "gefundene Kernsplitter werden gutgeschrieben")
+	var voll := Skilltree.new()
+	voll.splitter = 10000
+	for runde in 6:
+		for id: String in Skilltree.KNOTEN:
+			voll.lernen(id)
+	pruefe(voll.naechstes_ziel().is_empty() and voll.ziel_text().begins_with("Skilltree komplett"), "alles gelernt: kein Ziel mehr")
+	var gesamt := 0
+	for id: String in Skilltree.KNOTEN:
+		pruefe(voll.stufe(id) == Skilltree.max_stufe(id), "%s lässt sich ganz lernen" % id)
+		for s in Skilltree.max_stufe(id):
+			gesamt += Skilltree.kosten(id, s)
+	pruefe(voll.eingesetzt() == gesamt and gesamt >= 450, "der ganze Baum ist ein langes Ziel (%d Kernsplitter)" % gesamt)
+
+
 func teste_fortschritt_und_sonderwaffen() -> void:
 	var baum := Skilltree.new()
 	pruefe(Skilltree.splitter_fuer(1, 7) == 0 and Skilltree.splitter_fuer(4, 16) == 11 and Skilltree.splitter_fuer(4, 16, 0.2) == 13,
@@ -272,9 +318,11 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 	for i in 5:
 		baum.lernen("zaeh")
 	pruefe(baum.stufe("zaeh") == 3 and baum.hindernis("zaeh") == "Ausgereizt", "Zäh hat höchstens drei Stufen")
-	pruefe(baum.lernen("anzugtasche"), "Anzugtasche nach Zäh Stufe 2")
+	pruefe(baum.hindernis("anzugtasche").begins_with("Erst Lange Beine") and baum.lernen("lange_beine") and baum.lernen("anzugtasche"),
+		"Anzugtasche nach Lange Beine")
 	var w := baum.wirkung()
-	pruefe(is_equal_approx(w.leben, 45.0) and w.anzug_plaetze == 1 and is_equal_approx(w.kopfschuss, 0.1) and not w.has("sprint"),
+	pruefe(is_equal_approx(w.leben, 45.0) and w.anzug_plaetze == 1 and is_equal_approx(w.kopfschuss, 0.1) and is_equal_approx(w.sprint, 0.06)
+		and not w.has("lebensfunke"),
 		"Wirkungen summieren sich je Stufe (%s)" % w)
 	for id: String in Skilltree.KNOTEN:
 		var k: Dictionary = Skilltree.KNOTEN[id]
@@ -283,6 +331,11 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 			"Knoten %s ist vollständig" % id)
 		for schluessel: String in k.wirkung:
 			pruefe(Skilltree.WIRKUNGEN.has(schluessel), "Wirkung %s ist bekannt" % schluessel)
+		pruefe((k.stufen_text as Array).size() == int(k.stufen) and String(k.symbol) != "", "Knoten %s hat Text je Stufe und ein Bild" % id)
+		for anderer: String in Skilltree.KNOTEN:
+			if anderer != id and Skilltree.KNOTEN[anderer].zweig == k.zweig:
+				pruefe(Skilltree.KNOTEN[anderer].platz != k.platz, "%s und %s liegen nicht übereinander" % [id, anderer])
+	teste_skilltree_ziele()
 	var cfg := ConfigFile.new()
 	baum.speichern(cfg)
 	var geladen := Skilltree.new()

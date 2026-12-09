@@ -41,10 +41,14 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Das Rückenhalfter gibt einen dritten Waffenplatz (Taste 3). Der Notfallinjektor fängt einmal pro Partie einen tödlichen
   Treffer ab; seine Ampulle am Anzug und das Feld im HUD werden danach dunkel. Unten links unter den Punkten zeigt das HUD
   die Anzugplätze mit einem Symbol je Modul, die Restlichtlinse legt grüne Visierwinkel in die Bildecken.
-- **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit acht Knoten und bis zu drei Stufen. Bezahlt wird
-  mit Kernsplittern, die es am Ende jeder Partie im Bunker gibt (drei je überstandene Welle, einer je acht Kills).
-  Wirkt im Bunker: Kopfschuss-Schaden, Nachladen, Startpunkte, Leben, Sprint, fünfter Anzugplatz, mehr Splitter,
-  öfter Sonderwaffen aus der Rohrpost. Neue Knoten sind eine Zeile in `skilltree/skilltree.gd`.
+- **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit je sieben Knoten als Baum aus Sechsecken
+  (`ui/skillmenue.gd`, `ui/skillknoten.gd`, Bilder in `ui/skillbilder.gd`). Bezahlt wird mit Kernsplittern, die es am Ende
+  jeder Partie gibt (drei je überstandene Welle, einer je acht Kills, im Run mehr). Am Ende jedes Zweigs wartet ein
+  Kernstück (Abpraller, Zweites Herz, Kernbruch), das erst aufgeht, wenn 90 Splitter im Zweig stecken; Ränge nach allen
+  eingesetzten Splittern, das Endbild nennt das nächste Ziel. Werte zum Start setzt `Bunker._skilltree_anwenden`, was
+  während der Partie wirkt (Kopfgeld, Kaltes Blut, Jagdfieber, Lebensfunke, Adrenalin, Dickes Fell, Kernmagnet mit
+  Kernsplittern zum Einsammeln, Bunkerzins, Funkenschlag, Zeitsplitter, Kernstücke) läuft in `skilltree/talente.gd` über
+  `Regie.kill`. Neue Knoten sind eine Zeile in `skilltree/skilltree.gd`.
 - **Werkbank** in der Werkstatt: An einer Lochwand hängen in zwei Reihen 18 Aufsätze für sechs Plätze (Optik: Rotpunkt-,
   Holovisier, Zielfernrohr für Gewehr und Revolver · Lauf: Schalldämpfer, langer, kurzer, Präzisions- und schwerer Lauf ·
   Unterlauf: Griff, Laser mit sichtbarem Strahl · Magazin: groß, Trommel, Schnellwechsel, Gurt · Schaft: Klapp- und
