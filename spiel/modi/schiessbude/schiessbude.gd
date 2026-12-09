@@ -46,9 +46,8 @@ func _physics_process(delta: float) -> void:
 	for w in grube.spieler.arsenal.waffen:
 		if w.magazin.reserve < w.daten.reserve:
 			w.munition_auffuellen()
-	var jetzt := Time.get_ticks_msec() / 1000.0
 	for z in lebend.duplicate():
-		if z.zustand == Zombie.Zustand.JAGEN and jetzt - z.steckt_seit > FEST_DAUER:
+		if z.zustand == Zombie.Zustand.JAGEN and z.steckt() > FEST_DAUER:
 			z.zurueckziehen()
 	_naechster -= delta
 	if _naechster <= 0.0 and lebend.size() < soll_anzahl() and grube.navigation_bereit():

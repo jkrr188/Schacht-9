@@ -36,6 +36,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_spezialgegner_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_rudel_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_menue()
 	Engine.time_scale = 1.0
 	Steuerung.ausruestung = ausruestung_vorher
@@ -1261,6 +1263,146 @@ func teste_spezialgegner_im_testraum() -> void:
 	for i in 6:
 		await physics_frame
 
+
+
+## Verhalten im Kampf (gegner/zombie.gd): Umzingeln im Rudel, Anspringen, Haken schlagen, Taumeln mit Wucht,
+## Treffer im Einstieg, Festnageln, Pause und was nach dem Tod des Spielers passiert. Im Testraum wie die Tarnung.
+func teste_rudel_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)   # die Sichtbarkeit setzt der Test selbst
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	# 1) Rudel: der erste geht direkt, die nächsten scheren abwechselnd links und rechts aus
+	var rudel: Array[Zombie] = []
+	for i in 3:
+		var z := _spezial(raum, sp, "", Vector3(-1.0 + i, 0.05, -4.0))
+		z.entdecken(false)
+		rudel.append(z)
+	pruefe(is_zero_approx(rudel[0]._flanke), "der erste Jäger läuft direkt auf den Spieler zu")
+	pruefe(rudel[1]._flanke * rudel[2]._flanke < 0.0, "die nächsten kommen von links und rechts (%.2f, %.2f)" % [rudel[1]._flanke, rudel[2]._flanke])
+	var seitlich := rudel[1].anlaufpunkt()
+	pruefe(seitlich.distance_to(rudel[1].spur) > 2.0, "aus der Ferne läuft ein Flankierer neben den Spieler (%.1f m)" % seitlich.distance_to(rudel[1].spur))
+	rudel[1].global_position = sp.global_position + Vector3(0, 0, -2.0)
+	pruefe(rudel[1].anlaufpunkt().is_equal_approx(rudel[1].spur), "aus der Nähe geht er direkt auf ihn los")
+	for z in rudel:
+		z.set_physics_process(true)
+	pruefe(await warte_bis(func(): return rudel.all(func(k: Zombie): return k.global_position.distance_to(sp.global_position) < 2.2), 20.0),
+		"das Rudel erreicht den Spieler")
+	var winkel := rudel.map(func(k: Zombie): return rad_to_deg(atan2(k.global_position.x - sp.global_position.x, k.global_position.z - sp.global_position.z)))
+	pruefe(winkel.max() - winkel.min() > 50.0, "das Rudel kommt von verschiedenen Seiten (Winkel: %s)" % [winkel])
+	for z in rudel:
+		z.zurueckziehen()
+	# 2) Wucht: kleine Treffer stecken zähe Zombies weg, ein harter wirft sie zurück, danach sind sie kurz standfest
+	var zaeh := _spezial(raum, sp, "", Vector3(0, 0.05, 3.0))
+	zaeh.max_leben = 1000.0
+	zaeh.leben = 1000.0
+	zaeh.entdecken(false)
+	zaeh.treffer(20.0, &"koerper", zaeh.global_position, Vector3.BACK)
+	pruefe(zaeh._stolpern == 0.0, "ein kleiner Treffer bringt einen zähen Zombie nicht ins Taumeln")
+	zaeh.treffer(180.0, &"koerper", zaeh.global_position, Vector3.BACK)
+	pruefe(zaeh._stolpern > 0.0 and zaeh._stoss.z > 1.0, "ein harter Treffer wirft ihn in Schussrichtung zurück (%s)" % zaeh._stoss)
+	zaeh._stolpern = 0.0
+	zaeh.treffer(180.0, &"koerper", zaeh.global_position, Vector3.BACK)
+	pruefe(zaeh._stolpern == 0.0, "gleich danach ist er standfest: Dauerfeuer hält ihn nicht fest")
+	zaeh._wucht = 0.0
+	zaeh.treffer(80.0, &"kopf", zaeh.global_position, Vector3.BACK)
+	pruefe(zaeh._wucht > 0.15, "Kopftreffer zählen doppelt")
+	zaeh.zurueckziehen()
+	# 3) Anspringen: ein schneller Zombie springt aus 3,5 m an; wer stehen bleibt, wird getroffen
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	var springer := _spezial(raum, sp, "", Vector3(0, 0.05, 4.5))
+	springer.gang = Wellen.Gang.RENNEN
+	springer.tempo = 4.0
+	springer.schaden = 5.0
+	pruefe(not _spezial(raum, sp, "", Vector3(9, 0.05, 9))._schnell(), "Schlurfer springen nicht")
+	springer.rotation.y = 0.0
+	springer.entdecken(false)
+	pruefe(springer.kann_springen(), "aus 3,5 m mit freier Bahn springt er an")
+	var leben_vorher := sp.gesundheit.wert
+	springer._sprung_ab = 0.0
+	springer.set_physics_process(true)
+	pruefe(await warte_bis(func(): return springer._sprung, 2.0), "der schnelle Zombie holt zum Sprung aus")
+	pruefe(await warte_bis(func(): return sp.gesundheit.wert < leben_vorher, 2.0), "der Ansprung trifft (%.0f → %.0f)" % [leben_vorher, sp.gesundheit.wert])
+	pruefe(await warte_bis(func(): return not springer._sprung, 2.0), "danach fängt er sich und jagt weiter")
+	pruefe(not springer.kann_springen(), "gleich danach springt er nicht noch einmal")
+	# … wer während des Ausholens zur Seite geht, bleibt heil
+	springer.global_position = Vector3(0, 0.05, 4.5)
+	springer.rotation.y = 0.0
+	springer.reset_physics_interpolation()
+	springer._sprung_ab = 0.0
+	springer._angriff_pause = 1.0
+	pruefe(await warte_bis(func(): return springer._sprung, 2.0), "er holt noch einmal aus")
+	await warte_bis(func(): return springer._angriff_zeit > Zombie.SPRUNG_AUSHOLEN * Zombie.SPRUNG_ZIELEN, 1.0)
+	_spieler_hin(sp, Vector3(2.6, 0.05, 8), 1.0, false)
+	leben_vorher = sp.gesundheit.wert
+	await warte_bis(func(): return not springer._sprung, 2.0)
+	pruefe(sp.gesundheit.wert == leben_vorher, "zur Seite ausgewichen: der Sprung geht ins Leere")
+	# 4) Haken schlagen: zielt der Spieler auf ihn, weicht er seitlich aus
+	springer.global_position = Vector3(0, 0.05, -2.0)
+	springer.reset_physics_interpolation()
+	springer._haken_ab = 0.0
+	springer._zuletzt_gesehen = sp.tarnung.uhr
+	sp.kamera.look_at(springer.global_position + Vector3(0, 1.2, 0))
+	springer._haken_pruefen(0.0, sp.global_position - springer.global_position)
+	pruefe(springer._haken > 0.0, "angezielt: der schnelle Zombie schlägt einen Haken")
+	springer.zurueckziehen()
+	# 5) im Einstieg getroffen: danach weiß er, wo der Schütze steht
+	var kriecher := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 200.0, "tempo": 1.0, "ziel": sp, "schaden": 0.0})
+	raum.add_child(kriecher)
+	kriecher.global_position = Vector3(-8, 0.05, -8)
+	sp.tarnung.sichtbarkeit = 0.0
+	kriecher.treffer(10.0, &"koerper", kriecher.global_position, Vector3.FORWARD)
+	pruefe(kriecher.zustand == Zombie.Zustand.AUFTAUCHEN, "im Einstieg zuckt er nicht")
+	kriecher._aufgetaucht()
+	pruefe(_jagt(kriecher), "draußen jagt er gleich den, der auf ihn geschossen hat")
+	kriecher.zurueckziehen()
+	# 6) festgenagelt beim Suchen: er weiß, wer vor ihm steht, und läuft danach weiter
+	var genagelt := _spezial(raum, sp, "", Vector3(4, 0.05, 6))
+	genagelt.suchen_bei(Vector3(8, 0, 0), 0)
+	genagelt.festnieten(0.3)
+	pruefe(_jagt(genagelt) and genagelt.ziel.tarnung.uhr - genagelt._zuletzt_gesehen < 0.1, "festgenagelt: jagt den Schützen")
+	genagelt.set_physics_process(true)
+	await warte(0.6)
+	pruefe(genagelt._anim.current_animation in ["Walk", "Run", "Run_Arms", "HitReact"], "losgerissen läuft er weiter (%s)" % genagelt._anim.current_animation)
+	genagelt.zurueckziehen()
+	# 7) Pause: die eigene Uhr steht, niemand gilt danach als festgesteckt
+	var wartend := _spezial(raum, sp, "", Vector3(-6, 0.05, 2))
+	wartend.set_physics_process(true)
+	await warte(0.3)
+	var vorher := wartend.steckt()
+	paused = true
+	await create_timer(1.0, true).timeout
+	paused = false
+	pruefe(wartend.steckt() - vorher < 0.3, "die Pause zählt nicht als Festhängen (%.1f s)" % (wartend.steckt() - vorher))
+	wartend.zurueckziehen()
+	# 8) der Spieler ist tot: die Zombies laufen nicht weiter geradeaus, sondern bleiben bei ihm stehen
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	var jaeger := _spezial(raum, sp, "", Vector3(0, 0.05, -6))
+	jaeger.tempo = 1.6
+	jaeger.entdecken(false)
+	jaeger.set_physics_process(true)
+	await warte(1.5)
+	sp.tot = true
+	pruefe(await warte_bis(func(): return jaeger._ruht, 15.0), "nach dem Tod des Spielers bleibt er stehen")
+	var halt := jaeger.global_position
+	await warte(1.5)
+	pruefe(jaeger.global_position.distance_to(halt) < 0.3 and halt.distance_to(sp.global_position) < 2.5,
+		"und zwar beim Spieler, ohne weiterzulaufen (%.1f m vom Spieler, %.2f m bewegt)" % [halt.distance_to(sp.global_position), jaeger.global_position.distance_to(halt)])
+	sp.tot = false
+	jaeger.zurueckziehen()
+	await warte(0.3)
+	raum.queue_free()
+	current_scene = null
+	for i in 6:
+		await physics_frame
 
 ## Zombie einer Art (oder normal) ohne Schaden, schon aus dem Einstieg heraus; er bewegt sich erst, wenn der Test es will.
 func _spezial(welt: Node3D, sp: Spieler, art: String, ort: Vector3) -> Zombie:

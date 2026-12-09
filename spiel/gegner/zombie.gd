@@ -6,6 +6,11 @@ extends CharacterBody3D
 ## der Spieler zu sehen ist (Licht, Ducken); Lärm lockt ihn an. Er weiß nur, was er selbst sieht oder hört: ohne
 ## freie Sicht und ohne Geräusch verliert er die Spur und sucht dort, wo er den Spieler zuletzt sah. Ohne Spur streift
 ## er im weiten Umkreis herum (Witterung). Wer im Dunkeln geduckt still hält, an dem läuft er vorbei.
+## Im Rudel: Wer jagt, kommt nicht im Gänsemarsch, sondern fächert auf und kreist den Spieler von der Seite ein (Flanke).
+## Schnelle springen aus kurzer Entfernung an (Anlauf mit Ausholen, man kann zur Seite weg) und schlagen Haken, wenn man
+## auf sie zielt. Treffer bringen ihn erst ins Taumeln, wenn genug Wucht zusammenkommt (Anteil am Leben, Kopf doppelt);
+## danach ist er kurz standfest, damit Dauerfeuer ihn nicht festhält. Hängt er fest, tritt er seitlich weg.
+## Zeiten (Festhängen, Taumeln) laufen über die eigene Spielzeit, damit die Pause nichts durcheinanderbringt.
 ## Harmlos (Zombie-Grube): greift nie an, sondern bleibt unter dem Spieler stehen und greift ins Leere.
 
 signal verletzt(zombie: Zombie, zone: StringName, menge: float, toedlich: bool)
@@ -28,6 +33,32 @@ const AUGEN := 1.6                ## Augenhöhe über den Füßen
 const WAHRNEHMEN_TAKT := 0.2      ## Sekunden zwischen zwei Blicken
 const SUCH_TEMPO := 0.6           ## Anteil des Tempos beim Suchen (alarmiert: volles Tempo)
 const UMSEHEN := Vector2(1.2, 2.6)   ## so lange steht er an einer Stelle und sieht sich um
+# --- Rudel: Umzingeln ----------------------------------------------------------------------------
+const FLANKE_SCHRITT := 38.0      ## Grad, um die jeder weitere Jäger seitlich ausschert (abwechselnd links, rechts)
+const FLANKE_MAX := 100.0
+const FLANKE_UMKREIS := 20.0      ## Jäger in diesem Umkreis um die Spur zählen zum Rudel
+const FLANKE_WEITE := 7.0         ## so weit vom Spieler liegt der Anlaufpunkt höchstens …
+const FLANKE_NAH := 2.5           ## … und ab hier geht er direkt auf ihn zu
+# --- Anspringen und Haken schlagen (nur Schnelle) --------------------------------------------------
+const SPRUNG_WEITE := Vector2(2.4, 4.3)   ## aus diesem Abstand springt er an
+const SPRUNG_AUSHOLEN := 0.3      ## duckt sich (Zeit zum Ausweichen) …
+const SPRUNG_ZIELEN := 0.6        ## … und legt nach diesem Anteil davon die Richtung fest
+const SPRUNG_DAUER := 0.42        ## fliegt
+const SPRUNG_FANGEN := 0.4        ## fängt sich danach (Zeit für einen Kopfschuss)
+const SPRUNG_TEMPO := 7.5
+const SPRUNG_PAUSE := Vector2(4.0, 7.5)
+const HAKEN_ZIELEN := 0.985       ## so genau muss der Spieler auf ihn zielen (Kosinus, etwa 10°)
+const HAKEN_WEITE := Vector2(4.0, 16.0)
+const HAKEN_DAUER := Vector2(0.45, 0.8)
+const HAKEN_PAUSE := Vector2(1.0, 2.2)
+# --- Treffer --------------------------------------------------------------------------------------
+const WUCHT_TAUMELN := 0.14       ## so viel Wucht (Schaden als Anteil am Leben, Kopf doppelt) bringt ihn ins Taumeln
+const WUCHT_ABBAU := 0.35         ## Wucht pro Sekunde, die er wegsteckt
+const TAUMEL_SPERRE := 0.9        ## danach so lange standfest
+const STOSS := 2.4                ## Rückstoß (m/s) bei einem Treffer, der ihn taumeln lässt; doppelte Wucht: mehr
+# --- Festhängen ----------------------------------------------------------------------------------
+const KLEMMT_NACH := 1.0          ## so lange will er laufen und kommt nicht voran, dann tritt er seitlich weg
+const WEGTRETEN := 0.6
 
 var leben := 100.0
 var max_leben := 100.0
@@ -44,7 +75,7 @@ var groesse := 1.0
 var ziel: Spieler
 var zustand := Zustand.AUFTAUCHEN
 var agent: NavigationAgent3D
-## Zeitpunkt (Sekunden seit Start), seit dem der Zombie nicht vorankommt; für die Regie.
+## Zeitpunkt (eigene Spielzeit, siehe steckt()), seit dem der Zombie nicht vorankommt.
 var steckt_seit := 0.0
 
 var sorte: String = ZombieKoerper.VARIANTEN[0]
@@ -79,6 +110,23 @@ var _wahrnehmen := 0.0
 var _umsehen := 0.0
 var _umsehen_dreh := 0.0
 var _zufall := RandomNumberGenerator.new()
+var _uhr := 0.0                    ## eigene Spielzeit (steht in der Pause, folgt Engine.time_scale)
+var _ruht := false                 ## steht mit Absicht und spielt dabei Idle (statt im Stand weiterzulaufen)
+var _flanke := 0.0                 ## Winkel (Bogenmaß), um den er beim Jagen seitlich ausschert; 0 = direkt
+var _angeschossen := false         ## beim Herauskriechen getroffen: weiß danach, wo der Schütze steht
+var _wucht := 0.0
+var _taumel_ab := 0.0
+var _stoss := Vector3.ZERO
+var _sprung := false               ## der laufende Angriff ist ein Ansprung
+var _sprung_richtung := Vector3.ZERO
+var _sprung_ab := 0.0
+var _sprung_pruefen := 0.0
+var _haken := 0.0                  ## Sekunden, die er noch seitlich ausweicht
+var _haken_seite := 1.0
+var _haken_ab := 0.0
+var _klemmt := 0.0
+var _wegtreten := 0.0
+var _wegtreten_seite := 1.0
 
 
 func einrichten(werte: Dictionary) -> Zombie:
@@ -183,11 +231,17 @@ func _aufgetaucht() -> void:
 	elif zustand == Zustand.AUFTAUCHEN:
 		# weiß nicht, wo der Spieler ist: der Witterung nach
 		suchen_bei(ziel.tarnung.witterung(ziel.global_position, ziel.tarnung.uhr, _zufall), 0, false)
+		if _angeschossen:
+			entdecken()   # wurde schon im Einstieg getroffen: weiß, wo der Schütze steht
 
 
 func _physics_process(delta: float) -> void:
+	_uhr += delta
+	_wucht = maxf(_wucht - WUCHT_ABBAU * delta, 0.0)
 	if _festgenietet > 0.0 and zustand != Zustand.TOT:
 		_festgenietet = maxf(0.0, _festgenietet - delta)
+		if _festgenietet <= 0.0 and zustand == Zustand.JAGEN:
+			_gehen()   # los: wieder laufen statt im Stand die alte Bewegung weiterzuspielen
 		return
 	match zustand:
 		Zustand.AUFTAUCHEN, Zustand.TOT:
@@ -211,15 +265,15 @@ func _physics_process(delta: float) -> void:
 
 func _jagen(delta: float) -> void:
 	if ziel == null or ziel.tot:
-		_bewegen(Vector3.ZERO)
+		_am_toten(delta)
 		return
 	_stolpern = maxf(_stolpern - delta, 0.0)
 	_angriff_pause = maxf(_angriff_pause - delta, 0.0)
 	_pfad_zeit -= delta
 	if _pfad_zeit <= 0.0:
 		_pfad_zeit = randf_range(0.2, 0.35)
-		# harmlos: immer zum Spieler; sonst dorthin, wo er ihn zuletzt gesehen hat
-		agent.target_position = (ziel.global_position + _versatz) if harmlos else spur
+		# harmlos: immer zum Spieler; sonst dorthin, wo er ihn zuletzt gesehen hat (im Rudel von der Seite)
+		agent.target_position = (ziel.global_position + _versatz) if harmlos else anlaufpunkt()
 	var zum_spieler := ziel.global_position - global_position
 	zum_spieler.y = 0.0
 	if harmlos:
@@ -233,18 +287,162 @@ func _jagen(delta: float) -> void:
 			agent.velocity = Vector3.ZERO
 			rotation.y = lerp_angle(rotation.y, atan2(zum_spieler.x, zum_spieler.z), 1.0 - exp(-10.0 * delta))
 		return
+	elif _schnell() and _stolpern <= 0.0:
+		_sprung_pruefen -= delta
+		if _sprung_pruefen <= 0.0:
+			_sprung_pruefen = 0.35
+			if kann_springen():
+				_sprung_beginnen()
+				return
+		_haken_pruefen(delta, zum_spieler)
 	_laufen(delta, tempo)
 
 
+## Wohin er beim Jagen läuft: allein direkt zur Spur. Im Rudel zu einem Punkt auf einem Kreis um den Spieler, um den
+## Flankenwinkel weitergedreht; der Kreis wird beim Näherkommen enger. So läuft er in einer Spirale um den Spieler
+## herum und mehrere kommen von verschiedenen Seiten statt hintereinander. Liegt der Punkt hinter einer Wand (vom
+## Spieler aus gesehen), nimmt er einen näheren oder geht direkt.
+func anlaufpunkt() -> Vector3:
+	var weg := global_position - spur
+	weg.y = 0.0
+	var d := weg.length()
+	if is_zero_approx(_flanke) or d < FLANKE_NAH:
+		return spur
+	var richtung := weg.normalized().rotated(Vector3.UP, _flanke)
+	var r := minf((d - FLANKE_NAH) * 0.7, FLANKE_WEITE)
+	var raum := get_world_3d().direct_space_state
+	var von := spur + Vector3(0, 0.8, 0)
+	for anteil in [1.0, 0.5]:
+		var punkt: Vector3 = spur + richtung * r * anteil
+		if raum.intersect_ray(PhysicsRayQueryParameters3D.create(von, punkt + Vector3(0, 0.8, 0), 1)).is_empty():
+			return punkt
+	return spur
+
+
+## Beim Entdecken: die wievielte im Rudel? Der erste geht direkt, die nächsten scheren abwechselnd links und rechts aus.
+func _flanke_waehlen() -> void:
+	var andere := 0
+	for z in get_tree().get_nodes_in_group(Tarnung.GRUPPE_HOERER):
+		if z == self or not z is Zombie:
+			continue
+		var k := z as Zombie
+		if (k.zustand == Zustand.JAGEN or k.zustand == Zustand.ANGRIFF) and k.global_position.distance_to(spur) < FLANKE_UMKREIS:
+			andere += 1
+	if andere == 0 or sicht_faktor <= 0.0 or groesse > 1.3:
+		_flanke = 0.0   # allein (oder blind, oder ein Riese): direkt hin
+		return
+	var stufe := minf(FLANKE_SCHRITT * ceili(andere / 2.0), FLANKE_MAX)
+	_flanke = deg_to_rad(stufe) * (1.0 if andere % 2 == 1 else -1.0)
+
+
+## Der Spieler ist tot: hingehen, sich über ihn beugen und danach greifen.
+func _am_toten(delta: float) -> void:
+	if ziel == null:
+		_anhalten()
+		return
+	_pfad_zeit -= delta
+	if _pfad_zeit <= 0.0:
+		_pfad_zeit = 0.5
+		agent.target_position = ziel.global_position + _versatz
+	if _versatz == Vector3.ZERO:
+		var winkel := _zufall.randf() * TAU
+		_versatz = Vector3(cos(winkel), 0.0, sin(winkel)) * _zufall.randf_range(0.9, 1.5)
+	var zum_toten := ziel.global_position - global_position
+	zum_toten.y = 0.0
+	if zum_toten.length() < 1.9 or agent.is_navigation_finished():
+		_anhalten("Idle_Attack", 0.7)
+		if zum_toten.length() > 0.1:
+			rotation.y = lerp_angle(rotation.y, atan2(zum_toten.x, zum_toten.z), 1.0 - exp(-4.0 * delta))
+		steckt_seit = _jetzt()
+		return
+	_laufen(delta, minf(tempo, 1.4))
+
+
+## Schnelle (Traben, Rennen) springen an und schlagen Haken; Schlurfer, Blinde, Riesen und Harmlose nicht.
+func _schnell() -> bool:
+	return gang != Wellen.Gang.SCHLURFEN and not harmlos and sicht_faktor > 0.0 and groesse <= 1.3 \
+		and spezial != Reaktorwesen.SORTE
+
+
+## Springt er jetzt an? Spieler im richtigen Abstand, auf gleicher Höhe, eben gesehen und nichts im Weg.
+func kann_springen() -> bool:
+	if ziel == null or ziel.tot or _uhr < _sprung_ab or not _schnell():
+		return false
+	var weg := ziel.global_position - global_position
+	if absf(weg.y) > 0.6:
+		return false
+	weg.y = 0.0
+	if weg.length() < SPRUNG_WEITE.x or weg.length() > SPRUNG_WEITE.y:
+		return false
+	if ziel.tarnung.uhr - _zuletzt_gesehen > 0.4:
+		return false
+	# Kniehöhe frei (kein Geländer, keine Kiste dazwischen)
+	var raum := get_world_3d().direct_space_state
+	var von := global_position + Vector3(0, 0.5, 0)
+	return raum.intersect_ray(PhysicsRayQueryParameters3D.create(von, ziel.global_position + Vector3(0, 0.5, 0), 1)).is_empty()
+
+
+func _sprung_beginnen() -> void:
+	zustand = Zustand.ANGRIFF
+	_sprung = true
+	_angriff_zeit = 0.0
+	_schlag_gesetzt = false
+	_haken = 0.0
+	_sprung_ab = _uhr + _zufall.randf_range(SPRUNG_PAUSE.x, SPRUNG_PAUSE.y)
+	agent.velocity = Vector3.ZERO
+	_spiele("Jump", 1.4)
+	_rufen(Klang.zombie_angriff(), 1.0)
+
+
+## Zielt der Spieler auf ihn, schlägt er einen Haken (kurz seitlich), damit ein Kopfschuss schwerer wird.
+func _haken_pruefen(delta: float, zum_spieler: Vector3) -> void:
+	if _haken > 0.0:
+		_haken -= delta
+		return
+	if _uhr < _haken_ab or ziel.kamera == null:
+		return
+	var d := zum_spieler.length()
+	if d < HAKEN_WEITE.x or d > HAKEN_WEITE.y or ziel.tarnung.uhr - _zuletzt_gesehen > 0.4:
+		return
+	var blick := -ziel.kamera.global_basis.z
+	var zu_mir := (global_position + Vector3(0, 1.2 * groesse, 0)) - ziel.kamera.global_position
+	if blick.dot(zu_mir.normalized()) < HAKEN_ZIELEN:
+		return
+	_haken = _zufall.randf_range(HAKEN_DAUER.x, HAKEN_DAUER.y)
+	_haken_seite = 1.0 if _zufall.randf() < 0.5 else -1.0
+	_haken_ab = _uhr + _haken + _zufall.randf_range(HAKEN_PAUSE.x, HAKEN_PAUSE.y)
+
+
 ## Dem Weg des Agenten folgen (Ausweichen übernimmt _bewegen) und merken, ob er vorankommt.
+## Haken schlagen und Wegtreten (wenn er festhängt) lenken seitlich ab.
 func _laufen(delta: float, wie_schnell: float) -> void:
+	if _ruht:
+		_gehen()
 	var naechster := agent.get_next_path_position()
 	var richtung := naechster - global_position
 	richtung.y = 0.0
 	var gewollt := Vector3.ZERO
 	if richtung.length() > 0.05:
-		gewollt = richtung.normalized() * wie_schnell * (0.25 if _stolpern > 0.0 else 1.0)
+		var vor := richtung.normalized()
+		var quer := Vector3(-vor.z, 0.0, vor.x)
+		if _wegtreten > 0.0:
+			_wegtreten -= delta
+			vor = (vor * 0.3 + quer * _wegtreten_seite).normalized()
+		elif _haken > 0.0:
+			vor = (vor + quer * _haken_seite * 1.1).normalized()
+		gewollt = vor * wie_schnell * (0.25 if _stolpern > 0.0 else 1.0)
 	agent.velocity = gewollt
+	# will laufen, kommt aber nicht voran (Ecke, Kiste, Gedränge an einer Tür): kurz seitlich wegtreten
+	var echt := get_real_velocity()
+	if gewollt.length() > 0.3 and Vector2(echt.x, echt.z).length() < gewollt.length() * 0.15 \
+			and global_position.distance_to(agent.target_position) > FLANKE_NAH:
+		_klemmt += delta
+		if _klemmt > KLEMMT_NACH:
+			_klemmt = 0.0
+			_wegtreten = WEGTRETEN
+			_wegtreten_seite = 1.0 if _zufall.randf() < 0.5 else -1.0
+	else:
+		_klemmt = maxf(_klemmt - delta, 0.0)
 	_ort_pruefen -= delta
 	if _ort_pruefen <= 0.0:
 		_ort_pruefen = 2.0
@@ -274,7 +472,7 @@ func _suchen(delta: float) -> void:
 	_stolpern = maxf(_stolpern - delta, 0.0)
 	if aufmerksamkeit > 0.4 and not alarmiert:
 		# hat etwas bemerkt: bleibt stehen und starrt hin (die Drehung macht _wahrnehmung)
-		agent.velocity = Vector3.ZERO
+		_anhalten()
 		steckt_seit = _jetzt()
 		return
 	if _umsehen > 0.0:
@@ -379,6 +577,7 @@ func entdecken(rufen := true) -> void:
 	zustand = Zustand.JAGEN
 	_umsehen = 0.0
 	_pfad_zeit = 0.0
+	_flanke_waehlen()
 	_gehen()
 	if rufen:
 		_rufen(Klang.zombie_stimme(), 2.0)
@@ -439,12 +638,14 @@ func _harmlos_angekommen(delta: float, zum_spieler: Vector3) -> bool:
 
 ## Bewegung mit der von der Ausweich-Logik korrigierten Geschwindigkeit.
 func _bewegen(sicher: Vector3) -> void:
-	if zustand == Zustand.TOT or zustand == Zustand.AUFTAUCHEN or _festgenietet > 0.0:
+	# im Angriff bewegt _angreifen ihn selbst (sonst liefe er zweimal pro Bild)
+	if zustand == Zustand.TOT or zustand == Zustand.AUFTAUCHEN or zustand == Zustand.ANGRIFF or _festgenietet > 0.0:
 		return
 	var dt := get_physics_process_delta_time()
 	var zeit: float = get_meta(Wirkung.ZEITLUPE_META, 1.0)   # Zeitriss (Resonanz) bremst
-	velocity.x = sicher.x * zeit
-	velocity.z = sicher.z * zeit
+	velocity.x = (sicher.x + _stoss.x) * zeit
+	velocity.z = (sicher.z + _stoss.z) * zeit
+	_stoss = _stoss * exp(-7.0 * dt)
 	if is_on_floor():
 		velocity.y = -0.5
 	else:
@@ -457,6 +658,7 @@ func _bewegen(sicher: Vector3) -> void:
 
 func _angriff_beginnen() -> void:
 	zustand = Zustand.ANGRIFF
+	_sprung = false
 	_angriff_zeit = 0.0
 	_schlag_gesetzt = false
 	agent.velocity = Vector3.ZERO
@@ -466,6 +668,9 @@ func _angriff_beginnen() -> void:
 
 
 func _angreifen(delta: float) -> void:
+	if _sprung:
+		_springen(delta)
+		return
 	_angriff_zeit += delta
 	velocity.x = move_toward(velocity.x, 0.0, delta * 10.0)
 	velocity.z = move_toward(velocity.z, 0.0, delta * 10.0)
@@ -483,10 +688,54 @@ func _angreifen(delta: float) -> void:
 		if zum_spieler.length() < TREFFER_ABSTAND and vorne.dot(zum_spieler.normalized()) > 0.3 and not ziel.tot:
 			ziel.schaden_nehmen(schaden, global_position)
 	if _angriff_zeit >= ANGRIFF_DAUER:
-		zustand = Zustand.JAGEN
-		_angriff_pause = ANGRIFF_PAUSE
-		_pfad_zeit = 0.0
-		_gehen()
+		_angriff_ende()
+
+
+func _angriff_ende() -> void:
+	zustand = Zustand.JAGEN
+	_sprung = false
+	_angriff_pause = ANGRIFF_PAUSE
+	_pfad_zeit = 0.0
+	_gehen()
+
+
+## Ansprung: ausholen (dreht sich zum Spieler), geradeaus fliegen, sich fangen. Wer rechtzeitig zur Seite geht, wird
+## nicht getroffen; danach steht er einen Moment ungeschützt.
+func _springen(delta: float) -> void:
+	_angriff_zeit += delta
+	var zeit: float = get_meta(Wirkung.ZEITLUPE_META, 1.0)
+	var zum_spieler := Vector3.ZERO
+	if ziel:
+		zum_spieler = ziel.global_position - global_position
+		zum_spieler.y = 0.0
+	var flug := _angriff_zeit - SPRUNG_AUSHOLEN
+	if flug < 0.0:
+		# ausholen: abbremsen und zum Spieler drehen; kurz vor dem Absprung steht die Richtung fest
+		if zum_spieler.length() > 0.1 and _angriff_zeit < SPRUNG_AUSHOLEN * SPRUNG_ZIELEN:
+			rotation.y = lerp_angle(rotation.y, atan2(zum_spieler.x, zum_spieler.z), 1.0 - exp(-12.0 * delta))
+			_sprung_richtung = zum_spieler.normalized()
+		velocity.x = move_toward(velocity.x, 0.0, delta * 12.0)
+		velocity.z = move_toward(velocity.z, 0.0, delta * 12.0)
+	elif flug < SPRUNG_DAUER:
+		if not _schlag_gesetzt and flug < delta * 1.5:
+			_spiele("Run_Attack", 1.6)
+		var v := _sprung_richtung * SPRUNG_TEMPO * zeit
+		velocity.x = v.x
+		velocity.z = v.z
+		if not _schlag_gesetzt and ziel and not ziel.tot and zum_spieler.length() < TREFFER_ABSTAND * 0.8 \
+				and absf(ziel.global_position.y - global_position.y) < 1.2:
+			_schlag_gesetzt = true
+			ziel.schaden_nehmen(schaden, global_position)
+			velocity.x *= 0.2   # prallt am Spieler ab
+			velocity.z *= 0.2
+			_angriff_zeit = SPRUNG_AUSHOLEN + SPRUNG_DAUER
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, delta * 14.0)
+		velocity.z = move_toward(velocity.z, 0.0, delta * 14.0)
+	velocity.y = -0.5 if is_on_floor() else velocity.y - _schwerkraft * delta
+	move_and_slide()
+	if _angriff_zeit >= SPRUNG_AUSHOLEN + SPRUNG_DAUER + SPRUNG_FANGEN:
+		_angriff_ende()
 
 
 func zeitfeld_setzen(id: int, faktor: float) -> void:
@@ -507,6 +756,10 @@ func festnieten(sekunden: float) -> void:
 	_festgenietet = maxf(_festgenietet, sekunden)
 	velocity = Vector3.ZERO
 	agent.velocity = Vector3.ZERO
+	_stoss = Vector3.ZERO
+	_sprung = false
+	if zustand == Zustand.SUCHEN:
+		entdecken(false)   # wer ihn festnagelt, steht vor ihm
 	zustand = Zustand.JAGEN
 
 
@@ -519,13 +772,33 @@ func treffer(menge: float, zone: StringName, _punkt: Vector3, richtung: Vector3)
 	verletzt.emit(self, zone, menge, toedlich)
 	if toedlich:
 		_sterben(zone, richtung)
-	else:
-		_stolpern = 0.5 if zone == &"kopf" else 0.3
-		if zustand == Zustand.SUCHEN:
-			entdecken()   # getroffen: jetzt weiß er, wo der Schütze ist
-		if zustand == Zustand.JAGEN:
-			_spiele("HitReact", 1.3)
-	return toedlich
+		return true
+	if zustand == Zustand.AUFTAUCHEN:
+		_angeschossen = true
+		return false
+	if zustand == Zustand.SUCHEN:
+		entdecken()   # getroffen: jetzt weiß er, wo der Schütze ist
+	_wucht += menge / maxf(max_leben, 1.0) * (2.0 if zone == &"kopf" else 1.0)
+	if _wucht >= WUCHT_TAUMELN and _uhr >= _taumel_ab:
+		_taumeln(zone, richtung)
+	return false
+
+
+## Genug Wucht beisammen: er taumelt zurück (mehr Wucht, weiter) und ist danach kurz standfest. Ein harter Treffer
+## unterbricht auch einen Schlag oder Ansprung, solange der noch nicht sitzt.
+func _taumeln(zone: StringName, richtung: Vector3) -> void:
+	var staerke := clampf(_wucht / WUCHT_TAUMELN, 1.0, 2.5)
+	_wucht = 0.0
+	_taumel_ab = _uhr + TAUMEL_SPERRE
+	_stolpern = 0.5 if zone == &"kopf" else 0.3
+	var flach := Vector3(richtung.x, 0.0, richtung.z)
+	if flach.length() > 0.01 and _festgenietet <= 0.0:
+		_stoss = flach.normalized() * STOSS * staerke
+	if zustand == Zustand.ANGRIFF and staerke >= 2.0 and not _schlag_gesetzt:
+		_angriff_ende()   # aus dem Schlag gerissen
+	if zustand == Zustand.JAGEN:
+		_ruht = false
+		_spiele("HitReact", 1.3)
 
 
 func _sterben(zone: StringName, richtung: Vector3) -> void:
@@ -572,7 +845,16 @@ func ist_tot() -> bool:
 	return zustand == Zustand.TOT
 
 
+## Steht mit Absicht still: einmal Idle (oder eine andere Stand-Animation) statt im Stand weiterzulaufen.
+func _anhalten(stand := "Idle", tempo_faktor := 1.0) -> void:
+	agent.velocity = Vector3.ZERO
+	if not _ruht:
+		_spiele(stand, tempo_faktor)
+		_ruht = true
+
+
 func _gehen() -> void:
+	_ruht = false
 	if zustand == Zustand.SUCHEN and not alarmiert:
 		_spiele("Walk", clampf(minf(tempo, maxf(tempo * SUCH_TEMPO, 1.0)) / 0.9, 0.7, 1.7))
 		return
@@ -605,5 +887,11 @@ func _rufen(strom: AudioStream, lautstaerke: float) -> void:
 	_stimme.play()
 
 
-static func _jetzt() -> float:
-	return Time.get_ticks_msec() / 1000.0
+## Sekunden, die er schon nicht vorankommt (Spielzeit; für die Regie).
+func steckt() -> float:
+	return _uhr - steckt_seit
+
+
+## Eigene Spielzeit: steht in der Pause, damit danach niemand als festgesteckt gilt.
+func _jetzt() -> float:
+	return _uhr
