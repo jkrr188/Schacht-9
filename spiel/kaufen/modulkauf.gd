@@ -28,6 +28,8 @@ func _pruefen(sp: Spieler) -> String:
 
 
 func _gekauft(sp: Spieler) -> void:
+	if station:
+		station.einbauen(modul)   # vor dem Einsetzen: der Greifer trägt das Modul erst zum Anzug
 	sp.modul_einsetzen(modul)
 	if station:
 		station.verbinden(sp.anzug)

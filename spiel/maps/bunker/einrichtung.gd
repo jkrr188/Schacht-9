@@ -336,12 +336,32 @@ func _gang_lager() -> void:
 
 
 func _lager() -> void:
-	for x in [-29.5, -25.0, -20.5]:
-		for z in [-1.75, 0.75, 3.25, 5.75]:
+	# Hochregal-Gassen A–C mit Quergang in der Mitte, gelbe Linien am Boden, Buchstaben an den Stirnseiten
+	var gassen := {"A": [-29.5, [-2.5, 0.0, 4.5, 7.0]], "B": [-25.0, [-2.5, 0.0, 4.5, 7.0]], "C": [-20.5, [-2.5, 0.0, 4.5]]}
+	for name: String in gassen:
+		var x: float = gassen[name][0]
+		var reihe: Array = gassen[name][1]
+		for z in reihe:
 			_regal(_s(Vector3(x, 0, z)))
+		var nord := _s(Vector3(x, 0, reihe[0] - 1.25))
+		var sued := _s(Vector3(x, 0, reihe[-1] + 1.25))
+		_gassenschild(name, nord, Vector3(0, 0, -1))
+		_gassenschild(name, sued, Vector3(0, 0, 1))
+		for seite in [-0.8, 0.8]:
+			_bodenlinie(Vector3(nord.x + seite, 0, nord.z - 0.4), Vector3(sued.x + seite, 0, sued.z + 0.4))
 	bau.modell(PROPS + "container_red.gltf", _s(Vector3(-32.3, 0, -2.6)), 90.0, 1.0)
-	bau.modell(PROPS + "container_green.gltf", _s(Vector3(-19.6, 0, 10.6)), 0.0, 1.0)
+	bau.modell(PROPS + "container_green.gltf", _s(Vector3(-32.6, 0, 6.2)), 90.0, 1.0)
 	_palette(_s(Vector3(-16.2, 0, -4.4)), 70.0)
+	# Ladezone im Südosten: Rolltor, Gabelstapler mit Palette, markierte Fläche, Palettenstapel
+	_rolltor(_s(Vector3(-17.8, 0, 12)), Vector3(0, 0, -1))
+	_gabelstapler(_s(Vector3(-17.9, 0, 9.4)), 200.0)
+	var zone_a := _s(Vector3(-21.6, 0, 7.4))
+	var zone_b := _s(Vector3(-15.6, 0, 11.6))
+	_bodenlinie(Vector3(zone_a.x, 0, zone_a.z), Vector3(zone_b.x, 0, zone_a.z))
+	_bodenlinie(Vector3(zone_a.x, 0, zone_a.z), Vector3(zone_a.x, 0, zone_b.z))
+	_bodenlinie(Vector3(zone_b.x, 0, zone_a.z), Vector3(zone_b.x, 0, zone_b.z))
+	_palette(_s(Vector3(-20.8, 0, 10.9)), 92.0)
+	_palette(_s(Vector3(-20.8, 0, 9.5)), 86.0)
 	_palette(_s(Vector3(-27.3, 0, 9.6)), 5.0)
 	bau.modell(PROPS + "wheels_stack.gltf", _s(Vector3(-33.1, 0, 10.8)), 0.0, 1.6)
 	bau.modell(PROPS + "barrel.gltf", _s(Vector3(-15.0, 0, 11.1)), 0.0, 1.15)
@@ -643,10 +663,23 @@ func _kantine() -> void:
 	for x in [28.5, 30.0, 31.5]:
 		bau.modell(FABRIK + "box-small.glb", _s(Vector3(x, 1.01, -5.2)), _zufall.randf_range(-10, 10), 0.7, false)
 	_schild("AUSGABE", _s(Vector3(30.3, 2.6, -5.97)), Vector3(0, 0, 1), 0.008, Color(0.9, 0.85, 0.7, 0.8))
-	# Tische mit Stühlen
-	for x in [18.5, 24.0, 29.5]:
-		for z in [-1.0, 4.0]:
-			_esstisch(_s(Vector3(x, 0, z)))
+	# Tische in lockeren Gruppen statt im Raster; vor dem Gang zum Generator eine Barrikade aus umgekippten Tischen
+	_esstisch(_s(Vector3(19.4, 0, 0.9)), 8.0)
+	_esstisch(_s(Vector3(24.2, 0, 5.0)), -6.0)
+	_esstisch(_s(Vector3(30.0, 0, 2.4)), 87.0)
+	_esstisch(_s(Vector3(18.2, 0, -2.8)), -4.0)
+	for t in [[22.6, -2.3, 18.0], [25.0, -1.6, 0.0], [27.4, -2.3, -18.0]]:
+		_barrikadentisch(_s(Vector3(t[0], 0, t[1])), t[2])
+	bau.modell(STATION + "chair.glb", _s(Vector3(23.8, 0, 0.2)), 140.0, 1.7, false)
+	bau.modell(STATION + "chair.glb", _s(Vector3(26.4, 0, -0.4)), -60.0, 1.7, false)
+	# Getränkeautomaten an der Nordwand, schwarzes Brett neben dem Eingang
+	_automat(_s(Vector3(19.5, 0, -6)), Vector3(0, 0, 1), Color(0.45, 0.07, 0.06), Color(1.0, 0.75, 0.5))
+	_automat(_s(Vector3(20.9, 0, -6)), Vector3(0, 0, 1), Color(0.08, 0.16, 0.32), Color(0.6, 0.85, 1.0))
+	_brett(_s(Vector3(14, 1.55, -2.8)), Vector3(1, 0, 0))
+	# Spindwand trennt die Quartiere ab (Durchgang im Osten)
+	var spind := _s(Vector3(14.9, 0, 7.6))
+	for i in 9:
+		_spinde(spind + Vector3(0.6 + i * 1.22, 0, 0), Vector3(0, 0, -1), i % 3 == 1)
 	# Quartiere im Süden: Stockbetten, Spinde, Sofa
 	for x in [17.0, 21.0, 25.0]:
 		_stockbett(_s(Vector3(x, 0, 10.6)))
@@ -670,16 +703,134 @@ func _kantine() -> void:
 	bunker.wandkauf("maschinenpistole", _s(Vector3(14, 0, 1.2)), Vector3(1, 0, 0))
 
 
-func _esstisch(ort: Vector3) -> void:
-	bau.modell(STATION + "table-large.glb", ort, 0.0, 1.85)
+func _esstisch(ort: Vector3, drehung := 0.0) -> void:
+	bau.modell(STATION + "table-large.glb", ort, drehung, 1.85)
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	# Tablett mit Becher auf dem Tisch
+	var tablett := ort + b * Vector3(_zufall.randf_range(-0.6, 0.6), 0.755, _zufall.randf_range(-0.2, 0.2))
+	bau.block(tablett, Vector3(0.42, 0.02, 0.3), Stoffe.farbe(Color(0.5, 0.44, 0.32), 0.6), false, drehung + _zufall.randf_range(-15, 15), false)
+	bau.zylinder(tablett + Vector3(0.08, 0.06, 0.04), 0.035, 0.1, Stoffe.farbe(Color(0.85, 0.84, 0.8), 0.4), Vector3.UP, false, 10)
 	for x in [-0.8, 0.8]:
 		for seite in [-1.0, 1.0]:
-			var stuhl := ort + Vector3(x + _zufall.randf_range(-0.1, 0.1), 0, seite * 1.15)
+			var stuhl := ort + b * Vector3(x + _zufall.randf_range(-0.1, 0.1), 0, seite * 1.15)
 			var umgekippt := _zufall.randf() < 0.15
-			var m := bau.modell(STATION + "chair.glb", stuhl, (0.0 if seite < 0 else 180.0) + _zufall.randf_range(-20, 20), 1.7, false)
+			var m := bau.modell(STATION + "chair.glb", stuhl, drehung + (0.0 if seite < 0 else 180.0) + _zufall.randf_range(-20, 20), 1.7, false)
 			if m and umgekippt:
 				m.rotation.x = deg_to_rad(-80.0)
 				m.position.y = 0.2
+
+
+## Tisch auf die lange Kante gekippt, Platte nach vorn (lokal −Z): brusthohe Deckung.
+func _barrikadentisch(ort: Vector3, drehung: float) -> void:
+	var m := bau.modell(STATION + "table-large.glb", ort + Vector3(0, 0.675, 0), drehung, 1.5, false)
+	if m:
+		m.rotation = Vector3(deg_to_rad(-90.0), deg_to_rad(drehung), 0.0)
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	bau.kollision(Transform3D(b, ort + b * Vector3(0, 0.675, -0.3)), Vector3(2.1, 1.35, 0.6))
+
+
+## Getränkeautomat an der Wand mit leuchtender Front (selbstleuchtend, keine Lampe).
+func _automat(wand: Vector3, normale: Vector3, farbe: Color, licht_farbe: Color) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	var mitte := wand + normale * 0.42
+	bau.block(mitte + Vector3(0, 0.95, 0), Vector3(1.0, 1.9, 0.8), Stoffe.metall(farbe, 0.4, 0.5), true, dreh)
+	bau.block(mitte + b * Vector3(-0.12, 1.2, 0.405), Vector3(0.62, 1.1, 0.02), Stoffe.leucht(licht_farbe, 1.4), false, dreh, false)
+	for y in [0.85, 1.1, 1.35]:
+		bau.block(mitte + b * Vector3(-0.12, y, 0.418), Vector3(0.58, 0.025, 0.01), Stoffe.farbe(farbe.darkened(0.5), 0.6), false, dreh, false)
+	bau.block(mitte + b * Vector3(0.33, 1.25, 0.405), Vector3(0.16, 0.5, 0.02), Stoffe.metall(Color(0.15, 0.15, 0.16), 0.4), false, dreh, false)
+	bau.block(mitte + b * Vector3(0.0, 0.32, 0.405), Vector3(0.6, 0.2, 0.02), Stoffe.dunkel(), false, dreh, false)
+	_schild("KALT", mitte + b * Vector3(-0.12, 1.82, 0.41), normale, 0.0028, Color(1, 1, 1, 0.8))
+
+
+## Schwarzes Brett mit Zetteln an der Wand.
+func _brett(ort: Vector3, normale: Vector3) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(ort + normale * 0.03, Vector3(1.5, 0.95, 0.05), Stoffe.farbe(Color(0.42, 0.3, 0.18), 0.9), false, dreh, false)
+	var papier := Stoffe.farbe(Color(0.82, 0.8, 0.72), 0.9)
+	for i in 6:
+		var p := Vector3(-0.5 + (i % 3) * 0.5 + _zufall.randf_range(-0.08, 0.08), 0.2 - int(i / 3.0) * 0.42 + _zufall.randf_range(-0.05, 0.05), 0.06)
+		var zettel := bau.block(ort + b * p, Vector3(0.24, 0.3, 0.005), papier, false, dreh, false)
+		zettel.rotate_object_local(Vector3.FORWARD, _zufall.randf_range(-0.15, 0.15))
+	_schild("AUSHANG", ort + b * Vector3(0, 0.6, 0.03), normale, 0.003)
+
+
+## Gelbe Linie am Boden von a nach b (nur Farbe, keine Kollision).
+func _bodenlinie(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var dreh := rad_to_deg(atan2(d.x, d.z))
+	bau.block((a + b) / 2.0 + Vector3(0, 0.012, 0), Vector3(0.08, 0.01, d.length()), Stoffe.farbe(Color(0.85, 0.65, 0.1), 0.7), false, dreh, false)
+
+
+## Gassenschild an der Stirnseite eines Hochregals: gelbe Tafel mit Buchstabe.
+func _gassenschild(name: String, ort: Vector3, normale: Vector3) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	bau.block(ort + Vector3(0, 3.95, 0) + normale * 0.02, Vector3(0.9, 0.5, 0.03), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), false, dreh, false)
+	_schild(name, ort + Vector3(0, 3.92, 0) + normale * 0.04, normale, 0.004, Color(0.06, 0.06, 0.06))
+
+
+## Rolltor in der Wand: geripptes Torblatt, Führungsschienen mit Warnstreifen, Kasten oben, Bedienkasten daneben.
+func _rolltor(wand: Vector3, normale: Vector3, breite := 3.6, hoehe := 3.4) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	var blech := Stoffe.metall(Color(0.42, 0.44, 0.43), 0.55, 0.7)
+	bau.block(wand + b * Vector3(0, hoehe / 2.0, 0.05), Vector3(breite, hoehe, 0.1), blech, true, dreh)
+	var y := 0.25
+	while y < hoehe:
+		bau.block(wand + b * Vector3(0, y, 0.11), Vector3(breite - 0.04, 0.05, 0.03), Stoffe.metall(Color(0.33, 0.35, 0.34), 0.6, 0.7), false, dreh, false)
+		y += 0.42
+	for s in [-1.0, 1.0]:
+		bau.block(wand + b * Vector3(s * (breite / 2.0 + 0.1), hoehe / 2.0, 0.1), Vector3(0.2, hoehe, 0.2), Stoffe.warnstreifen(), true, dreh)
+	bau.block(wand + b * Vector3(0, hoehe + 0.25, 0.2), Vector3(breite + 0.4, 0.5, 0.4), Stoffe.metall(Color(0.2, 0.22, 0.24), 0.5, 0.7), true, dreh)
+	var kasten := wand + b * Vector3(breite / 2.0 + 0.6, 1.35, 0.08)
+	bau.block(kasten, Vector3(0.3, 0.42, 0.14), Stoffe.metall(Color(0.7, 0.55, 0.1), 0.5, 0.5), false, dreh, false)
+	bau.block(kasten + b * Vector3(0, 0.08, 0.075), Vector3(0.07, 0.07, 0.02), Stoffe.leucht(Color(0.3, 1.0, 0.4), 1.5), false, dreh, false)
+	bau.block(kasten + b * Vector3(0, -0.06, 0.075), Vector3(0.07, 0.07, 0.02), Stoffe.leucht(Color(1.0, 0.2, 0.1), 1.5), false, dreh, false)
+	_schild("LADERAMPE 2", wand + b * Vector3(0, hoehe + 0.25, 0.41), normale, 0.005, Color(0.95, 0.85, 0.3, 0.85))
+
+
+## Gabelstapler aus Kästen; Gabeln zeigen nach lokal +Z und tragen eine Palette mit Kisten.
+func _gabelstapler(ort: Vector3, drehung: float) -> void:
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	var gelb := Stoffe.metall(Color(0.85, 0.58, 0.08), 0.5, 0.35)
+	var dunkel := Stoffe.metall(Color(0.12, 0.12, 0.13), 0.6, 0.6)
+	var teil := func(lokal: Vector3, groesse: Vector3, stoff: Material, schatten := true) -> void:
+		bau.block(ort + b * lokal, groesse, stoff, false, drehung, schatten)
+	teil.call(Vector3(0, 0.6, 0), Vector3(1.1, 0.7, 1.8), gelb)
+	teil.call(Vector3(0, 0.8, -0.8), Vector3(1.1, 0.9, 0.4), dunkel)
+	teil.call(Vector3(0, 1.0, -0.1), Vector3(0.5, 0.12, 0.5), dunkel, false)
+	teil.call(Vector3(0, 1.3, -0.35), Vector3(0.5, 0.5, 0.1), dunkel, false)
+	teil.call(Vector3(0, 1.3, 0.5), Vector3(0.06, 0.4, 0.06), dunkel, false)
+	for x in [-0.5, 0.5]:
+		for z in [-0.6, 0.6]:
+			teil.call(Vector3(x, 1.65, z), Vector3(0.06, 1.3, 0.06), dunkel, false)
+		teil.call(Vector3(x * 0.8, 1.35, 1.0), Vector3(0.1, 2.5, 0.1), dunkel)
+	teil.call(Vector3(0, 2.32, 0), Vector3(1.1, 0.05, 1.3), gelb)
+	var gabel := 0.85
+	teil.call(Vector3(0, gabel + 0.2, 1.08), Vector3(0.9, 0.4, 0.06), dunkel)
+	for x in [-0.25, 0.25]:
+		teil.call(Vector3(x, gabel, 1.6), Vector3(0.1, 0.05, 1.0), dunkel, false)
+	for x in [-0.58, 0.58]:
+		for z in [-0.6, 0.6]:
+			var rad := bau.zylinder(ort + b * Vector3(x, 0.25, z), 0.25, 0.2, Stoffe.farbe(Color(0.06, 0.06, 0.06), 0.9), Vector3.RIGHT, false, 14)
+			rad.basis = b * rad.basis
+	bau.modell(PROPS + "pallet.gltf", ort + b * Vector3(0, gabel + 0.03, 1.6), drehung, 1.2, false)
+	bau.modell(FABRIK + "box-large.glb", ort + b * Vector3(0, gabel + 0.2, 1.55), drehung + 4.0, 0.95, false)
+	bau.kollision(Transform3D(b, ort + b * Vector3(0, 1.2, 0.35)), Vector3(1.2, 2.4, 2.9))
+
+
+## Zwei Spinde nebeneinander (1,2 m breit), Türen zeigen zur normale; offen = eine Tür steht auf.
+func _spinde(ort: Vector3, normale: Vector3, offen := false) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	var blech := Stoffe.metall(Color(0.3, 0.37, 0.34), 0.5, 0.6)
+	bau.block(ort + Vector3(0, 0.95, 0), Vector3(1.2, 1.9, 0.5), blech, true, dreh)
+	bau.block(ort + b * Vector3(0, 0.95, 0.255), Vector3(0.02, 1.86, 0.01), Stoffe.dunkel(), false, dreh, false)
+	bau.block(ort + b * Vector3(0, 1.6, 0.256), Vector3(0.96, 0.1, 0.01), Stoffe.farbe(Color(0.1, 0.11, 0.11), 0.8), false, dreh, false)
+	if offen:
+		bau.block(ort + b * Vector3(-0.6, 0.95, 0.53), Vector3(0.02, 1.84, 0.56), blech, false, dreh + 12.0, false)
+		bau.block(ort + b * Vector3(-0.3, 0.95, 0.252), Vector3(0.56, 1.84, 0.02), Stoffe.dunkel(), false, dreh, false)
 
 
 func _stockbett(ort: Vector3) -> void:
