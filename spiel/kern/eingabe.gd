@@ -8,7 +8,7 @@ const BELEGUNG := {
 	"vor": [KEY_W], "zurueck": [KEY_S], "links": [KEY_A], "rechts": [KEY_D],
 	"springen": [KEY_SPACE], "sprinten": [KEY_SHIFT], "ducken": [KEY_CTRL, KEY_C],
 	"nachladen": [KEY_R], "benutzen": [KEY_E], "vollbild": [KEY_F11], "pause": [KEY_ESCAPE], "grafik": [KEY_F2],
-	"szene": [KEY_F3], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
+	"szene": [KEY_F3], "messwerte": [KEY_F4], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
 }
 ## Diese Tasten zählen nach dem aufgedruckten Zeichen (deutsches Layout: + neben Ü, - neben .)
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}
@@ -35,6 +35,7 @@ static var startwaffe := Arsenal.START            ## Kennung der Waffe, mit der 
 static var frei := true                           ## freier Modus: Startwaffe mit Aufsätzen und Resonanz aus dem Editor
 static var skilltree := Skilltree.new()
 static var ausruestung := {}                      ## Kennung → Eintrag aus dem Waffeneditor (siehe Ausruestung)
+static var messwerte := false                     ## F4: Messwerte (Grafikkarte, Prozessor, Draw Calls) neben der Bildrate
 static var meldung := ""
 static var meldung_bis := 0
 static var _gefangen_seit := 0
@@ -76,6 +77,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Grafik.anwenden(get_tree(), grafik_stufe)
 		melden("Grafik: %s" % Grafik.NAMEN[grafik_stufe])
 		_speichern()
+	elif event.is_action_pressed("messwerte"):
+		messwerte = not messwerte
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), messwerte)
 	elif im_menue():
 		return
 	elif event.is_action_pressed("pause"):

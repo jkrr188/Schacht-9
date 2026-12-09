@@ -165,6 +165,7 @@ func teste_bunker() -> void:
 	await teste_resonanzkammer(b)
 	await teste_resonanz_aussehen(b)
 	await teste_strom(b)
+	await teste_lichtblick(b)
 	await teste_lampenschlaeger(b)
 	await teste_verstecken(b)
 	teste_skilltree_im_bunker(b)
@@ -547,6 +548,51 @@ func teste_strom(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return an[0], 6.0), "alle Lampen sind angesprungen")
 	Engine.time_scale = 1.0
 	b.regie.set_physics_process(true)
+
+
+## Lichtblick (maps/bunker/lichtblick.gd): Lampen von Bereichen, die man nicht sieht, sind aus. Headless meldet kein
+## Raum-Melder „zu sehen“, also zählen nur eigener Bereich, Lampenreichweite und die Zeit nach dem Strom.
+func teste_lichtblick(b: Bunker) -> void:
+	var lb := b.lichtblick
+	pruefe(lb.halter.size() == BunkerPlan.NAMEN.size(), "ein Lampenhalter je Bereich")
+	var gesamt := 0
+	for bereich: int in lb.halter:
+		var n := (lb.halter[bereich] as Node).find_children("*", "Light3D", true, false).size()
+		pruefe(n > 0, "Lampen im Bereich %s eingesammelt (%d)" % [BunkerPlan.NAMEN[bereich], n])
+		gesamt += n
+	pruefe(gesamt >= 80, "fast alle Lampen des Bunkers hängen am Lichtblick (%d)" % gesamt)
+	var sp := b.spieler
+	var vorher := sp.global_position
+	var punkte: Array[Vector3] = [BunkerPlan.strecken(Vector3(0, 1.0, 6.0)), BunkerPlan.strecken(Vector3(0, 1.6, 6.0))]
+	sp.global_position = BunkerPlan.strecken(Vector3(0, 0.05, 6.0))   # Mitte der Schachthalle
+	lb.alle_an(0.0, 0)
+	pruefe(await warte_bis(func(): return not lb.an(BunkerPlan.REAKTOR), 2.0), "Reaktorhalle hinter Wänden: Lampen aus")
+	pruefe(lb.an(BunkerPlan.EINGANG), "eigener Bereich bleibt an")
+	# im selben Bild messen, damit flackernde Lampen nicht dazwischenfunken
+	var hell := sp.lichtmesser.messen(punkte)
+	var aus: Array[Node3D] = []
+	for h: Node3D in lb.halter.values():
+		if not h.visible:
+			aus.append(h)
+			h.visible = true
+	nahe_genug(hell, sp.lichtmesser.messen(punkte), "Licht am Spieler (Verstecken) ändert sich nicht")
+	for h in aus:
+		h.visible = false
+	# eine Lampe im abgeschalteten Bereich findet der Lampenschläger trotzdem
+	var fern: Light3D = null
+	for l in (lb.halter[BunkerPlan.REAKTOR] as Node).find_children("*", "Light3D", true, false):
+		if (l as Light3D).visible and b.licht.lampe_bei((l as Node3D).global_position, 0.3) == l:
+			fern = l
+	pruefe(fern != null, "Lampenschläger sieht Lampen in abgeschalteten Bereichen")
+	# in Reichweite einer Lampe des Nachbarbereichs geht er an (Waffe und Zombies nehmen dessen Licht an)
+	sp.global_position = BunkerPlan.strecken(Vector3(-6.4, 0.05, 5.0))   # Schachthalle, an der Tür zum Lager
+	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.EINGANG and lb._in_reichweite(BunkerPlan.LAGER, sp.global_position),
+		"an der Tür zum Lager reichen dessen Lampen herein")
+	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.LAGER), 1.0), "Bereich in Lampenreichweite ist an")
+	lb.alle_an()
+	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.REAKTOR), 0.5) and lb.erzwungen(), "alle_an schaltet für die Spiegelungssonden alles ein")
+	sp.global_position = vorher
+	sp.reset_physics_interpolation()
 
 
 ## Zombie für die Tarnung: ohne Schaden, schon aus dem Einstieg heraus. Er sucht nach der Witterung.

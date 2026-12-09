@@ -115,6 +115,7 @@ func _staub_partikel(ebene: int) -> GPUParticles3D:
 	p.explosiveness = 0.7
 	p.emitting = false
 	p.layers = ebene | 1
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = Vector3(0, 0.3, 0) if art == "gitter" else blick * 0.5 + Vector3(0, 0.4, 0)
 	var m := ParticleProcessMaterial.new()
 	m.direction = Vector3(0, 1, 0) if art == "gitter" else blick

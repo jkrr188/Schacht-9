@@ -468,6 +468,7 @@ static func _funken(welt: Node, ort: Vector3, farbe: Color, menge: int) -> void:
 	p.initial_velocity_min = 1.5
 	p.initial_velocity_max = 4.0
 	p.gravity = Vector3(0, -6.0, 0)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	welt.add_child(p)
 	p.global_position = ort
 	p.emitting = true

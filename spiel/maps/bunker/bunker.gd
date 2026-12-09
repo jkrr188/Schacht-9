@@ -25,6 +25,7 @@ var _navigation: NavigationRegion3D
 var _backt := false
 var _nochmal_backen := false
 var _sonden: Array[ReflectionProbe] = []
+var lichtblick: Lichtblick   ## schaltet Lampen hinter Wänden ab (spart Grafikleistung)
 var _hall: Array[Dictionary] = []          ## Geräusche der Umgebung: {zeit, klang, orte}
 var _zufall := RandomNumberGenerator.new()
 
@@ -69,6 +70,9 @@ func _ready() -> void:
 	add_child(spieler)
 	spieler.gestorben.connect(_spieler_gestorben)
 	spieler.lichtmesser.ebene_bei = ebene_bei
+	lichtblick = Lichtblick.new()
+	add_child(lichtblick)
+	lichtblick.einrichten(self, spieler)
 	regie = RunRegie.new(self) if Steuerung.modus == Steuerung.RUN else Regie.new(self)
 	add_child(regie)
 	regie.partie_vorbei.connect(_splitter_abrechnen)   # vor dem HUD, damit das Endbild die Splitter kennt
@@ -386,6 +390,7 @@ func stromhebel(k: Kaufpunkt) -> void:
 func _strom_ist_an() -> void:
 	if hud:
 		hud.ansage("Der Strom ist an")
+	lichtblick.alle_an()   # die Sonden sehen nur Lampen, die gerade an sind
 	for s in _sonden:
 		s.max_distance += 0.001   # Spiegelungen neu aufnehmen, jetzt mit Licht
 	for h in _hall:
