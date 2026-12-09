@@ -170,6 +170,7 @@ func teste_bunker() -> void:
 	await teste_verstecken(b)
 	teste_skilltree_im_bunker(b)
 	await teste_rohrpost_und_anzug(b)
+	await teste_spielgefuehl(b)
 	await teste_tod(b)
 
 
@@ -1103,6 +1104,53 @@ func _spezial(welt: Node3D, sp: Spieler, art: String, ort: Vector3) -> Zombie:
 	z._aufgetaucht()
 	z.set_physics_process(false)
 	return z
+
+
+## Spielgefühl im Bunker: Rückstoß mit Erholung, Rutschen, Erschütterung, Hitstop bei Kills.
+func teste_spielgefuehl(b: Bunker) -> void:
+	var sp := b.spieler
+	_spieler_hin(sp, BunkerPlan.strecken(Vector3(-4.4, 0.05, 9.0)), 0.5, false)
+	await warte(0.3)
+	pruefe(sp.is_on_floor(), "Spieler steht für die Bewegungstests")
+	# Rückstoß: Blick geht hoch, nach der Feuerpause holt er einen Teil zurück
+	sp._blick = Vector2(0.0, 0.0)
+	sp.rueckstoss_geben(Vector2(0.0, 4.0))
+	var oben := sp._blick.y
+	pruefe(oben > 1.0 and sp.rueckzug().y > 0.5, "Rückstoß hebt den Blick (%.2f)" % oben)
+	await warte(0.8)
+	pruefe(sp.rueckzug().length() < 0.05, "Rückstoß ist zurückgeholt")
+	pruefe(sp._blick.y < oben - 0.5 and sp._blick.y > 0.0, "Blick sinkt zurück, aber nicht ganz (%.2f)" % sp._blick.y)
+	sp.rueckstoss_geben(Vector2(0.0, 4.0))
+	sp.blick_drehen(Vector2(0.0, -3.0))
+	pruefe(sp.rueckzug().y == 0.0, "selbst nach unten gezogen: nichts mehr zurückzuholen")
+	# Rutschen aus vollem Lauf: schneller als Sprinten, geduckt, aber für die Tarnung nicht versteckt
+	sp._blick = Vector2(0.0, 0.0)
+	sp.velocity = Vector3(0.0, 0.0, -Spieler.TEMPO_SPRINT)
+	pruefe(sp.rutschen_starten(), "Aus vollem Lauf rutscht man los")
+	pruefe(sp.horizontal_tempo() > Spieler.TEMPO_SPRINT, "Rutschen ist schneller als Sprinten (%.1f)" % sp.horizontal_tempo())
+	await warte(Lichtmesser.TAKT + 0.1)
+	pruefe(sp.rutscht() and sp._duckt, "beim Rutschen ist man unten")
+	pruefe(not sp.tarnung.duckt, "Rutschen zählt für die Zombies nicht als Ducken")
+	pruefe(sp.fov_zusatz() > 1.0, "Sichtfeld wird beim Rutschen weiter")
+	pruefe(await warte_bis(func(): return not sp.rutscht(), 2.0), "Rutschen endet von selbst")
+	pruefe(sp.kann_springen() or not sp.is_on_floor(), "nach dem Rutschen kann man springen")
+	sp.velocity = Vector3.ZERO
+	pruefe(not sp.rutschen_starten(), "im Stehen rutscht man nicht")
+	# Erschütterung bei Schlägen klingt ab
+	sp.schaden_nehmen(1.0, sp.global_position + Vector3.RIGHT)
+	pruefe(sp.erschuetterung() > 0.2, "Schlag lässt das Bild beben")
+	await warte(1.0)
+	pruefe(sp.erschuetterung() == 0.0, "Beben klingt ab")
+	# Hitstop: ein Kill hält die Welt kurz an, danach läuft sie im alten Tempo weiter
+	Trefferpause._letzte_ms = -100000   # Abstand zur letzten Pause zählt in echter Zeit
+	var tempo := Engine.time_scale
+	sp.waffe.getroffen.emit(Waffe.KILL)
+	pruefe(Trefferpause.laeuft() and Engine.time_scale < tempo, "Kill hält die Welt kurz an")
+	pruefe(b.hud._marker_zeit > 0.0 and b.hud._marker_art == Waffe.KILL, "HUD zeigt den Kill-Marker")
+	sp.waffe.getroffen.emit(Waffe.TREFFER)
+	pruefe(b.hud._marker_art == Waffe.KILL, "ein Treffer überschreibt den Kill-Marker nicht")
+	await create_timer(0.2, true, false, true).timeout
+	pruefe(not Trefferpause.laeuft() and is_equal_approx(Engine.time_scale, tempo), "danach läuft die Zeit wieder")
 
 
 func teste_tod(b: Bunker) -> void:

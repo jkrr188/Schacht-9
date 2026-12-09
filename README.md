@@ -109,7 +109,22 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   und greifen ins Leere. Munition geht nie aus; Punkte, Kills, Trefferquote und eine Kopfschuss-Serie (bis ×5) zählen mit.
   Gelbe Geländer halten den Spieler über eine unsichtbare Sperre, Schüsse gehen durch.
 - Der **Schießstand** aus Schritt 1 ist geblieben: stehende Ziele zum Üben.
-- Bewegung und Schießen wie in Schritt 1 (Zielen, Rückstoß, Trefferanzeige, Schadenszahlen)
+- **Bewegung und Schießen** (Zielen, Schadenszahlen wie in Schritt 1), seit dem Spielgefühl-Umbau mit mehr Wucht:
+  - **Rutschen**: Im Sprint Strg drücken, und man rutscht geduckt mit Schwung über den Boden (rund 3,5 m, schneller als
+    Sprinten). Loslassen steht wieder auf, Springen aus dem Rutschen behält den Schwung, nach einer Wand ist Schluss.
+    Beim Rutschen darf man schießen; für die Zombies zählt es nicht als Ducken, und es macht Lärm wie Sprinten.
+  - **Springen** verzeiht mehr: kurz nach einer Kante geht der Sprung noch (Kojotenzeit), kurz vor der Landung gedrückt
+    springt man beim Aufsetzen.
+  - **Rückstoß** als Feder: Die Kamera kickt hoch, rollt ein wenig und federt zurück. Nach einer Feuerpause holt der
+    Blick den bleibenden Rückstoß zum größten Teil zurück; wer selbst gegenzieht, bekommt nichts doppelt.
+  - **Waffe in der Hand** hängt beim Umsehen nach und kippt in die Drehung, lehnt sich beim Seitwärtsgehen in die
+    Richtung, schwingt beim Sprinten als liegende Acht, atmet im Stehen, sackt beim Landen ein und kippt beim Rutschen.
+    Beim Zielen bleibt davon fast nichts.
+  - **Sichtfeld** geht beim Sprinten (+5°) und Rutschen (+9°) weiter auf, beim Zielen nicht.
+  - **Erschütterung**: Schläge und harte Landungen lassen das Bild kurz beben, die Waffe wird zur Seite gestoßen.
+  - **Hitstop**: Bei einem Kill steht die Welt für einen Wimpernschlag fast still (45 ms, höchstens alle 0,22 s).
+  - **Treffermarker** springen groß auf und ziehen sich zusammen: weiß Treffer, gold Kopfschuss, rot und dicker mit
+    Ring der Kill; schnelle Treffer hintereinander lassen ihn etwas weiter aufgehen.
 - Bildrate oben links; Ziel sind mindestens 100 fps in 2560 × 1440 (RTX 4060). F2 schaltet die Grafikstufe:
   Ultra, Hoch (Standard), Mittel, Leistung (mit FSR 2).
   F4 zeigt darunter, wie lange ein Bild auf Grafikkarte und Prozessor braucht (dazu Draw Calls). Lampen von Bereichen,
@@ -137,7 +152,7 @@ Ohne entpackte Zip geht es auch direkt aus dem Repo: `python3 installieren.py` s
 Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` lädt Godot 4.7.2 nach
 `~/.cache/schacht-9/` und holt aus dem Vorlagenpaket nur die Linux-Vorlage (rund 75 MB statt 1,3 GB).
 
-Steuerung: WASD laufen · Shift sprinten · Strg ducken · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
+Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
 R nachladen · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
 F4 Messwerte · Esc Pause · F11 Vollbild
 
@@ -160,7 +175,8 @@ mit Lizenz (Modelle, Texturen, Klänge) bleiben gesammelt in `assets/`.
 spiel/
 ├── project.godot · icon.svg · CREDITS.md · export_presets.cfg
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
-├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd)
+├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
+│                         (haltung.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
 ├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd)
@@ -185,7 +201,8 @@ spiel/
 └── tests/                test_logik.gd, test_ablauf.gd (Partie im Bunker, Hauptmenü, Zombie-Grube), foto.gd (Bildschirmfotos), masse.gd
 ```
 
-Rechenlogik ohne Szene (Schaden, Rückstoß, Magazin, Wellen, Punktekonto, Wertung der Grube, Gesundheit, Tarnung, Kästen und Atlas der Blockmänner) liegt im
+Rechenlogik ohne Szene (Schaden, Rückstoß, Magazin, Wellen, Punktekonto, Wertung der Grube, Gesundheit, Tarnung, Kästen und Atlas der Blockmänner,
+Feder, Rutschen, Waffenhaltung, Hitstop) liegt im
 Ordner ihres Bereichs und wird in `tests/test_logik.gd` headless geprüft. Skripte finden sich über `class_name`, daher braucht ein neues Skript keine Pfade.
 
 **Physik** rechnet Godot selbst (120 Takte pro Sekunde, `project.godot`). Die Bewegung des Spielers steht in `spieler/spieler.gd`,

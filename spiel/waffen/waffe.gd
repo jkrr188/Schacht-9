@@ -46,8 +46,6 @@ var _blitz_netz: MeshInstance3D
 var _blitz_zeit := 0.0
 var _federweg := 0.0
 var _tritt := 0.0                ## Geschwindigkeit der visuellen Rückstoßfeder
-var _schwanken := Vector2.ZERO
-var _maus := Vector2.ZERO
 var _nachlade_dreh := 0.0
 var _audio: AudioStreamPlayer          ## nur Schüsse: Stream bleibt gesetzt, damit sich Ausklänge überlagern
 var _audio_klein: AudioStreamPlayer
@@ -239,12 +237,7 @@ func _process(delta: float) -> void:
 	_halter.visible = not durchs_zielfernrohr() and not in_kammer
 	_laser_aktualisieren(delta)
 	var ziel_fov := lerpf(FOV_HUEFTE, werte.fov_visier, ease(zielen, -2.0))
-	kamera.fov = lerpf(kamera.fov, ziel_fov, 1.0 - exp(-delta * 18.0))
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Steuerung.ist_gefangen():
-		_maus += event.relative
+	kamera.fov = lerpf(kamera.fov, ziel_fov + spieler.fov_zusatz(), 1.0 - exp(-delta * 18.0))
 
 
 func kann_schiessen() -> bool:
@@ -723,22 +716,15 @@ func position_visier() -> Vector3:
 	return _pos_visier
 
 
-## Position zwischen Hüfte, Visier und Sprint; Schwanken, Wippen, Rückstoß und Nachladekippen.
+## Position zwischen Hüfte, Visier und Sprint; Rückstoß und Nachladekippen. Schwanken, Wippen, Lehnen, Atmen
+## und Landen kommen aus der Haltung des Spielers (spieler/haltung.gd).
 func _bewegung(delta: float) -> void:
 	var sprint := 1.0 if spieler.sprintet() else 0.0
 	var ziel_pos := _pos_huefte.lerp(_pos_visier, ease(zielen, -2.0)).lerp(_pos_sprint, sprint)
 	var ziel_rot := Vector3(0, deg_to_rad(3.5) * (1.0 - zielen), 0).lerp(ROT_SPRINT, sprint)
 	position = position.lerp(ziel_pos, 1.0 - exp(-delta * 14.0))
 	rotation = rotation.lerp(ziel_rot, 1.0 - exp(-delta * 10.0))
-	# Schwanken: Waffe hängt der Maus leicht hinterher
-	var staerke := lerpf(1.0, 0.15, zielen)
-	_schwanken = _schwanken.lerp(-_maus * 0.0009 * staerke, 1.0 - exp(-delta * 9.0))
-	_schwanken = _schwanken.clamp(Vector2(-0.08, -0.08), Vector2(0.08, 0.08))
-	_maus = Vector2.ZERO
-	# Wippen beim Gehen
-	var schritt := spieler.schritt_phase
-	var tempo := clampf(spieler.horizontal_tempo() / 4.5, 0.0, 1.6) * lerpf(1.0, 0.12, zielen)
-	var wipp := Vector3(sin(schritt) * 0.006, -absf(cos(schritt)) * 0.007, 0.0) * tempo
+	var haltung := spieler.haltung
 	# Rückstoß der Waffe: nach hinten und nach oben kippen, dann zurückfedern
 	# Gedämpfte Feder analytisch fortschreiben, auch bei langen Frames stabil.
 	var phase := 36.0 * delta
@@ -751,12 +737,12 @@ func _bewegung(delta: float) -> void:
 	var schwer := clampf(0.65 + 0.18 * werte.rueckstoss_hoch, 0.75, 1.65)
 	var pump := sin(_pump * PI)
 	var zieh := ease(_zieh, 1.8)
-	_halter.position = wipp + Vector3(0, 0.004, 0.045 * schwer * lerpf(1.0, 0.6, zielen)) * kick
-	_halter.rotation = Vector3(
-		deg_to_rad(9.0 * schwer * lerpf(1.0, 0.45, zielen)) * kick + _schwanken.y - deg_to_rad(28.0) * _nachlade_dreh
+	_halter.position = haltung.position + Vector3(0, 0.004, 0.045 * schwer * lerpf(1.0, 0.6, zielen)) * kick
+	_halter.rotation = haltung.drehung + Vector3(
+		deg_to_rad(9.0 * schwer * lerpf(1.0, 0.45, zielen)) * kick - deg_to_rad(28.0) * _nachlade_dreh
 			- deg_to_rad(45.0) * zieh + deg_to_rad(5.0) * pump,
-		_schwanken.x,
-		_schwanken.x * 0.6 + deg_to_rad(22.0) * _nachlade_dreh - deg_to_rad(10.0) * zieh)
+		0.0,
+		deg_to_rad(22.0) * _nachlade_dreh - deg_to_rad(10.0) * zieh)
 	_halter.position.y -= 0.06 * _nachlade_dreh + 0.24 * zieh
 	_halter.position.z += 0.035 * pump
 
