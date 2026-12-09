@@ -75,6 +75,7 @@ func _ready() -> void:
 	lichtblick = Lichtblick.new()
 	add_child(lichtblick)
 	lichtblick.einrichten(self, spieler)
+	add_child(Klangregie.new(BunkerPlan.RAEUME))   # Hall je Raum, Boden für Schritte, Geräusche der Ferne
 	regie = RunRegie.new(self) if Steuerung.modus == Steuerung.RUN else Regie.new(self)
 	add_child(regie)
 	regie.partie_vorbei.connect(_splitter_abrechnen)   # vor dem HUD, damit das Endbild die Splitter kennt

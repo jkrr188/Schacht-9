@@ -1,12 +1,19 @@
 class_name Klang
 extends RefCounted
-## Klänge: Waffe, Treffer und Zombiestimmen werden prozedural als AudioStreamWAV erzeugt,
-## Geräusche der Umgebung kommen aus den Kenney-Paketen in assets/klang/ (CC0).
-## Ergebnisse werden zwischengespeichert, jeder Klang wird nur einmal berechnet bzw. geladen.
+## Klänge: Waffe und Treffer werden prozedural als AudioStreamWAV erzeugt, Zombie-Stimmen und Fernes aus dem
+## Sprachsynthesizer (Stimme, Atmo) sind gebacken (klang/gebacken/), Schritte je Boden baut Boden,
+## Geräusche der Umgebung kommen aus den Kenney-Paketen in assets/klang/ (CC0). Hall je Raum und die
+## Atmo im Bunker steuert die Klangregie. Ergebnisse werden zwischengespeichert, jeder Klang wird nur einmal
+## berechnet bzw. geladen.
 
 const RATE := 44100
 const ORDNER := "res://assets/klang/"
-const STIMMEN := 4   ## Varianten je Zombie-Laut
+## Zombie-Stimmen nach Abstand zum Spieler: näher als NAH knurrt es, weiter als FERN heult es.
+const NAH := 5.0
+const FERN := 16.0
+## Höchstens so viele Leerlauf-Rufe in STIMMEN_FENSTER Sekunden (ferne zählen strenger), sonst wird es ein Chor.
+const STIMMEN_HOECHSTENS := 3
+const STIMMEN_FENSTER := 2.0
 ## Schussklänge je Waffenart: Druck (Hz), Abklingen von Knall und Körper, Länge des Ausklangs (s), Körper, Lautstärke, Saat.
 const SCHUSS := {
 	"pistole": {"druck": 90.0, "knall": 55.0, "koerper": 14.0, "dauer": 0.9, "tief": 3.0, "laut": 0.75, "saat": 9},
@@ -25,6 +32,7 @@ const SCHUSS := {
 }
 
 static var _cache := {}
+static var _rufe: Array[float] = []   ## Zeitpunkte der letzten Leerlauf-Rufe (s)
 
 
 ## Erzeugt alle Klänge vorab, damit der erste Schuss nicht ruckelt.
@@ -34,28 +42,48 @@ static func vorbereiten() -> void:
 		pass
 	for art in SCHUSS:
 		schuss(art)
-	for i in STIMMEN:
-		_hole(StringName("stimme%d" % i), func(): return _knurren(0.9 + 0.15 * i, 85.0 + 12.0 * i, 40 + i, 0.0))
-		_hole(StringName("angriff%d" % i), func(): return _knurren(0.5, 120.0 + 10.0 * i, 60 + i, 0.6))
-		_hole(StringName("tod%d" % i), func(): return _knurren(1.2, 95.0 + 8.0 * i, 80 + i, -0.5))
+	for art in Stimme.ARTEN:
+		for v in Stimme.VARIANTEN:
+			datei_unter(Stimme.pfad(art, v))
+	for art in Atmo.ARTEN:
+		atmo(art)
 
 
-## Bus „Raum“ mit Hall für alle Geräusche in einer Map (Schritte der Zombies, Schotte, Tropfen …). Einmal anlegen genügt.
+## Bus „Raum“ mit Hall für alle Geräusche in einer Map (Schritte der Zombies, Schotte, Tropfen …). Legt ihn einmal
+## an und stellt den Hall auf den Grundwert zurück; im Bunker führt die Klangregie ihn danach Raum für Raum nach.
 static func raum_hall() -> void:
-	if AudioServer.get_bus_index(&"Raum") >= 0:
-		return
-	AudioServer.add_bus()
-	var i := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(i, &"Raum")
-	AudioServer.set_bus_send(i, &"Master")
-	var hall := AudioEffectReverb.new()
+	if AudioServer.get_bus_index(&"Raum") < 0:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, &"Raum")
+		AudioServer.set_bus_send(i, &"Master")
+		AudioServer.add_bus_effect(i, AudioEffectReverb.new())
+	var hall := raum_effekt()
 	hall.room_size = 0.7
 	hall.damping = 0.45
 	hall.wet = 0.28
 	hall.dry = 0.9
 	hall.spread = 0.8
+	hall.hipass = 0.1
 	hall.predelay_msec = 30.0
-	AudioServer.add_bus_effect(i, hall)
+	hall.predelay_feedback = 0.12
+
+
+## Der Hall auf dem Bus „Raum“ (null, solange es ihn nicht gibt).
+static func raum_effekt() -> AudioEffectReverb:
+	var i := AudioServer.get_bus_index(&"Raum")
+	if i < 0 or AudioServer.get_bus_effect_count(i) == 0:
+		return null
+	return AudioServer.get_bus_effect(i, 0) as AudioEffectReverb
+
+
+## Wo der Spieler hört: Ort der aktiven Kamera (Vector3.INF ohne Kamera).
+static func hoerer() -> Vector3:
+	var baum := Engine.get_main_loop() as SceneTree
+	var kamera := baum.root.get_camera_3d() if baum and baum.root else null
+	if kamera == null or not kamera.is_inside_tree():
+		return Vector3.INF
+	return kamera.global_position
 
 
 static func schuss(art := "pistole") -> AudioStreamWAV:
@@ -170,22 +198,61 @@ static func einschlag() -> AudioStreamWAV:
 	return _hole(&"einschlag", func(): return _einschlag())
 
 
-## Zombie stöhnt (zufällige Variante).
-static func zombie_stimme() -> AudioStreamWAV:
-	var i := randi() % STIMMEN
-	return _hole(StringName("stimme%d" % i), func(): return _knurren(0.9 + 0.15 * i, 85.0 + 12.0 * i, 40 + i, 0.0))
+## Zombie ruft im Leerlauf. Mit ort klingt es nach Abstand zum Spieler (nah knurrt, fern heult) und es gibt
+## null, wenn gerade schon genug Zombies gerufen haben. Ohne ort: Stöhnen.
+static func zombie_stimme(ort := Vector3.INF) -> AudioStream:
+	if ort == Vector3.INF:
+		return zombie_laut("stoehnen")
+	var ohr := hoerer()
+	if ohr == Vector3.INF:
+		return zombie_laut("stoehnen")
+	var abstand := ort.distance_to(ohr)
+	if not stimme_frei(abstand, Time.get_ticks_msec() / 1000.0):
+		return null
+	return zombie_laut("knurren" if abstand < NAH else ("heulen" if abstand > FERN else "stoehnen"))
 
 
-## Kurzer, heller Schrei vor dem Schlag.
-static func zombie_angriff() -> AudioStreamWAV:
-	var i := randi() % STIMMEN
-	return _hole(StringName("angriff%d" % i), func(): return _knurren(0.5, 120.0 + 10.0 * i, 60 + i, 0.6))
+## Darf jetzt noch ein Zombie rufen? Höchstens STIMMEN_HOECHSTENS in STIMMEN_FENSTER Sekunden, ferne nur, wenn
+## es gerade still ist. Ein freier Ruf wird gleich gezählt.
+static func stimme_frei(abstand: float, jetzt: float) -> bool:
+	while not _rufe.is_empty() and jetzt - _rufe[0] > STIMMEN_FENSTER:
+		_rufe.pop_front()
+	var grenze := 1 if abstand > FERN else STIMMEN_HOECHSTENS
+	if _rufe.size() >= grenze:
+		return false
+	_rufe.append(jetzt)
+	return true
+
+
+## Kurzer, rauer Schrei vor dem Schlag.
+static func zombie_angriff() -> AudioStream:
+	return zombie_laut("schrei")
 
 
 ## Absterbendes Röcheln.
-static func zombie_tod() -> AudioStreamWAV:
-	var i := randi() % STIMMEN
-	return _hole(StringName("tod%d" % i), func(): return _knurren(1.2, 95.0 + 8.0 * i, 80 + i, -0.5))
+static func zombie_tod() -> AudioStream:
+	return zombie_laut("tod")
+
+
+## Ein gebackener Zombie-Laut (Stimme.ARTEN: stoehnen, knurren, heulen, schrei, tod), zufällige Variante.
+static func zombie_laut(art: String) -> AudioStream:
+	return datei_unter(Stimme.pfad(art, randi() % Stimme.VARIANTEN))
+
+
+## Ein gebackenes Geräusch der Ferne (Atmo.ARTEN); der Grundton läuft als Schleife.
+static func atmo(art: String) -> AudioStream:
+	if art == "grundton":
+		var schluessel := "atmo_grundton"
+		if not _cache.has(schluessel):
+			var strom := datei_unter(Atmo.pfad("grundton")) as AudioStreamWAV
+			if strom:
+				strom = strom.duplicate() as AudioStreamWAV
+				strom.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				strom.loop_begin = 0
+				strom.loop_end = int(Atmo.ARTEN["grundton"] * Atmo.RATE)
+			_cache[schluessel] = strom
+		return _cache[schluessel]
+	return datei_unter(Atmo.pfad(art, randi() % Atmo.VARIANTEN))
 
 
 ## Kaufen hat geklappt: zwei helle Töne nacheinander.
@@ -225,8 +292,9 @@ static func schott_ende() -> AudioStream:
 	return datei("doorClose_000.ogg")
 
 
+## Schritt des Spielers: der Boden unter der Kamera entscheidet (Beton, nass, Fliesen, Metall; siehe Boden).
 static func schritt() -> AudioStream:
-	return datei("footstep_concrete_00%d.ogg" % (randi() % 5))
+	return Boden.schritt(Boden.unter_hoerer())
 
 
 ## Panzerschott fährt hoch: schweres Schleifen.
@@ -241,7 +309,11 @@ static func strom() -> AudioStream:
 
 ## Ogg aus assets/klang/ (zwischengespeichert).
 static func datei(name: String) -> AudioStream:
-	var pfad := ORDNER + name
+	return datei_unter(ORDNER + name)
+
+
+## Beliebige Klangdatei (zwischengespeichert, null wenn es sie nicht gibt).
+static func datei_unter(pfad: String) -> AudioStream:
 	if not _cache.has(pfad):
 		_cache[pfad] = load(pfad) if ResourceLoader.exists(pfad) else null
 	return _cache[pfad]
@@ -386,33 +458,6 @@ static func _einschlag() -> AudioStreamWAV:
 		tp += (r - tp) * 0.25
 		p[i] = tp * exp(-t * 40.0) * 0.8
 	return _zu_wav(p)
-
-
-## Zombie-Laut: Sägezahn mit zitternder Tonhöhe, durch Rauschen „verschleimt“, Formant über einen
-## wandernden Tiefpass. gleiten > 0 lässt die Stimme ansteigen (Schrei), < 0 abfallen (Tod).
-static func _knurren(dauer: float, grund: float, saat: int, gleiten: float) -> AudioStreamWAV:
-	var z := RandomNumberGenerator.new()
-	z.seed = saat
-	var n := int(RATE * dauer)
-	var p := PackedFloat32Array()
-	p.resize(n)
-	var phase := 0.0
-	var tp := 0.0
-	var tp2 := 0.0
-	var zittern := z.randf_range(5.0, 9.0)
-	for i in n:
-		var t := float(i) / RATE
-		var u := t / dauer
-		var f := grund * (1.0 + gleiten * u) * (1.0 + 0.06 * sin(TAU * zittern * t) + 0.03 * z.randf_range(-1, 1))
-		phase = fmod(phase + f / RATE, 1.0)
-		var saege := phase * 2.0 - 1.0
-		var roh := saege * 0.7 + z.randf_range(-1, 1) * 0.45
-		var offen := 0.05 + 0.12 * (0.5 + 0.5 * sin(TAU * (1.3 + saat % 3) * t))
-		tp += (roh - tp) * offen
-		tp2 += (tp - tp2) * offen
-		var huelle := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(dauer * 0.6, dauer, t))
-		p[i] = tp2 * huelle * 1.6
-	return _zu_wav(_weich(p))
 
 
 static func _zweiklang(a: float, b: float) -> AudioStreamWAV:

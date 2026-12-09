@@ -206,7 +206,7 @@ func _physics_process(delta: float) -> void:
 	_naechste_stimme -= delta
 	if _naechste_stimme <= 0.0:
 		_naechste_stimme = randf_range(2.5, 6.5)
-		_rufen(Klang.zombie_stimme(), randf_range(-6.0, -1.0))
+		_rufen(Klang.zombie_stimme(global_position), randf_range(-6.0, -1.0))
 
 
 func _jagen(delta: float) -> void:
