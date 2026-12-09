@@ -32,8 +32,9 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 		u.volumetric_fog_enabled = true
 		# ohne globale Beleuchtung etwas mehr Grundlicht, damit es nicht absäuft
 		u.ambient_light_energy = 0.25 if stufe <= HOCH else 0.45
-	# Ab „Hoch“ rechnet die globale Beleuchtung in halber Auflösung: kaum sichtbar, spart in QHD deutlich Zeit.
-	RenderingServer.gi_set_use_half_resolution(stufe >= HOCH)
+	# Die globale Beleuchtung rechnet auf jeder Stufe in halber Auflösung: Sie ist weich und wird kantenbewusst
+	# hochgerechnet, kaum sichtbar. In QHD auf einer RTX 4060 kostete sie voll 1,3 ms statt 0,3 ms je Bild (messen.py).
+	RenderingServer.gi_set_use_half_resolution(true)
 	for licht in baum.get_nodes_in_group(GRUPPE_SCHATTEN):
 		(licht as Light3D).shadow_enabled = stufe <= MITTEL
 	var ansicht := baum.root
