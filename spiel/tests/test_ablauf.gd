@@ -1128,6 +1128,9 @@ func teste_menue() -> void:
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
 	pruefe(m.eintraege.size() == 4, "Bunker, Run, Grube und Schießstand zur Wahl")
 	pruefe(m.figur != null and m.figur.anim != null and m.figur.anim.is_playing(), "Blockmann im Menü bewegt sich")
+	pruefe(m.buehne != null and m.buehne.figur == m.figur, "3D-Bühne mit Blockmann hinter dem Menü")
+	await warte_bis(func(): return m.buehne.licht.strom and m.buehne.kegel.visible, 5.0)
+	pruefe(m.buehne.licht.strom and m.buehne.kegel.visible, "im Menü geht der Strom an, die Lampe über dem Blockmann leuchtet")
 	# Skilltree-Seite: drei Spalten mit allen Knoten, Klick lernt die nächste Stufe
 	var seite := Skillmenue.new()
 	seite.menue = m
@@ -1164,6 +1167,7 @@ func teste_menue() -> void:
 	Steuerung.modus = Steuerung.RUN
 	m.eintraege[2].pressed.emit()
 	pruefe(Steuerung.modus == Steuerung.WELLEN, "Maps außer dem Run setzen den Modus zurück")
+	pruefe(m.startet and current_scene == m, "Map-Wahl blendet erst ab, dann wechselt die Map")
 	await warte_bis(func(): return current_scene is Grube and current_scene.is_node_ready(), 20.0)
 	var g := current_scene as Grube
 	pruefe(g != null, "Knopf startet die Zombie-Grube")

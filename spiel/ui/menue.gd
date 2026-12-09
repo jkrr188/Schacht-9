@@ -4,8 +4,11 @@ extends Control
 ## Schwierigkeit, Startwaffe und Beenden. Bunker und Run laden dieselbe Map, der Eintrag setzt Steuerung.modus.
 ## „Anpassen“ öffnet den Waffeneditor (ui/waffeneditor.gd); oben rechts schaltet man zwischen „Frei“ (Startwaffe mit
 ## Aufsätzen und Resonanz aus dem Editor) und „Normal“ (nackte Startwaffe).
-## Rechts steht ein Blockmann im Lichtkegel und zeigt, was einen in der gewählten Map erwartet.
+## Dahinter liegt eine 3D-Bühne (ui/menue_buehne.gd): ein Bunkergang, rechts steht ein Blockmann unter einer Lampe
+## und zeigt, was einen in der gewählten Map erwartet.
 ## Mit F3 kommt man aus jeder Map hierher zurück (Steuerung.zum_menue).
+## Feinschliff (nur im Menü, kostet im Spiel nichts): Auftritt aus dem Schwarzen, Hintergrund und Kamera folgen leicht
+## der Maus, Staub im Lichtkegel, die Lampe flackert ab und zu, leise Bunker-Atmo, Klicks beim Wählen, Abblende zur Map.
 
 const EINTRAEGE := [
 	{"titel": "Bunker", "text": "Wellen überleben, Schotte kaufen, den Strom einschalten", "pfad": Steuerung.BUNKER, "animation": "Walk"},
@@ -16,8 +19,11 @@ const EINTRAEGE := [
 ]
 const KNOCHEN := Color(0.9, 0.86, 0.76)
 const AKZENT := Color(0.78, 0.1, 0.06)
+## Schleier über der 3D-Bühne: links dunkel, damit die Schrift gut lesbar bleibt, dazu Nebelschwaden, Vignette,
+## ein Hauch Rot von unten und feines Filmkorn.
 const GRUND_SHADER := """
 shader_type canvas_item;
+uniform vec2 blick = vec2(0.0);  // Mausversatz: Schwaden ziehen leicht gegen die Kamera
 float zufall(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float wert(vec2 p) {
 	vec2 i = floor(p);
@@ -34,18 +40,18 @@ float nebel(vec2 p) {
 void fragment() {
 	vec2 uv = UV;
 	float t = TIME * 0.025;
-	float n = nebel(uv * vec2(3.0, 2.0) + vec2(t, -t * 0.4));
-	vec3 farbe = mix(vec3(0.012, 0.016, 0.02), vec3(0.07, 0.085, 0.09), n * smoothstep(1.0, 0.2, uv.y));
-	// Lichtkegel von oben auf den Blockmann
-	float kegel = smoothstep(0.32, 0.0, abs(uv.x - 0.72 + (uv.y - 0.5) * 0.08)) * smoothstep(1.05, 0.05, uv.y);
-	farbe += vec3(0.2, 0.18, 0.14) * kegel * (0.55 + 0.45 * n);
-	// rotes Notlicht von unten
-	farbe += vec3(0.22, 0.02, 0.01) * smoothstep(0.6, 1.0, uv.y) * (0.4 + 0.6 * n);
-	farbe *= smoothstep(1.0, 0.3, length((uv - 0.5) * vec2(1.25, 1.0)));
-	farbe += (zufall(uv * 900.0 + fract(TIME) * 17.0) - 0.5) * 0.018;
-	COLOR = vec4(farbe, 1.0);
+	float n = nebel(uv * vec2(3.0, 2.0) + vec2(t, -t * 0.4) - blick * 0.06);
+	float links = smoothstep(0.66, 0.02, uv.x) * (0.7 + 0.2 * n);
+	float rand = smoothstep(0.38, 1.0, length((uv - vec2(0.55, 0.5)) * vec2(1.15, 1.0)));
+	float deckung = clamp(links + rand * 0.85, 0.0, 0.95);
+	vec3 farbe = mix(vec3(0.008, 0.01, 0.012), vec3(0.05, 0.06, 0.065), n * 0.6);
+	farbe += vec3(0.16, 0.015, 0.008) * smoothstep(0.7, 1.0, uv.y) * (0.4 + 0.6 * n);
+	deckung = max(deckung, 0.35 * smoothstep(0.75, 1.0, uv.y));
+	farbe += (zufall(uv * 900.0 + fract(TIME) * 17.0) - 0.5) * 0.03;
+	COLOR = vec4(farbe, deckung);
 }
 """
+const FEIN := Color(0.62, 0.08, 0.05)   ## dunkles Rot für Verläufe
 
 var eintraege: Array[Button] = []
 var stufen: Array[Button] = []
@@ -61,6 +67,24 @@ var _figur_viewport: SubViewport
 var figur: Blockfigur
 var _etikett: Label
 var _zufall := RandomNumberGenerator.new()
+# Feinschliff
+var _grund_stoff: ShaderMaterial
+var _rand: MarginContainer
+var _blende: ColorRect               ## Schwarz über allem: Auftritt und Abblende zur Map
+var _kegel: SpotLight3D
+var _kegel_kraft := 9.0
+var _kamera: Camera3D
+var buehne: MenueBuehne              ## 3D-Bunkergang hinter dem Menü (ui/menue_buehne.gd)
+var _blick := Vector2.ZERO           ## geglättete Mausposition (-1 … 1)
+var _zeit := 0.0
+var _flackern_in := 4.0
+var _tropfen_in := 7.0
+var _atmo: AudioStreamPlayer
+var _tick: AudioStreamPlayer
+var _bestaetigen: AudioStreamPlayer
+var _tropfen: AudioStreamPlayer
+var _ruhig_bis := 0                  ## bis dahin keine Klicks (erster Fokus beim Laden)
+var startet := false                 ## Abblende zur Map läuft schon
 
 
 func _ready() -> void:
@@ -71,10 +95,13 @@ func _ready() -> void:
 	_zufall.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_hintergrund()
+	_ruhig_bis = Time.get_ticks_msec() + 600
 	_vorschau()
+	_hintergrund()
 	_spalte()
 	_modus_schalter()
+	_klang()
+	_auftritt()
 	eintraege[0].grab_focus.call_deferred()
 
 
@@ -83,6 +110,7 @@ func _hintergrund() -> void:
 	var stoff := ShaderMaterial.new()
 	stoff.shader = Shader.new()
 	stoff.shader.code = GRUND_SHADER
+	_grund_stoff = stoff
 	grund.material = stoff
 	grund.set_anchors_preset(Control.PRESET_FULL_RECT)
 	grund.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -95,31 +123,36 @@ func _spalte() -> void:
 	rand.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rand.anchor_right = 0.55
 	for seite in ["left", "top", "bottom"]:
-		rand.add_theme_constant_override("margin_" + seite, 110 if seite == "left" else 50)
+		rand.add_theme_constant_override("margin_" + seite, 110 if seite == "left" else 34)
 	rand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rand)
+	_rand = rand
 	var spalte := VBoxContainer.new()
 	spalte.alignment = BoxContainer.ALIGNMENT_CENTER
-	spalte.add_theme_constant_override("separation", 12)
+	spalte.add_theme_constant_override("separation", 9)
 	rand.add_child(spalte)
-	var titel := _text("SCHACHT 9", 112, KNOCHEN)
-	titel.add_theme_constant_override("outline_size", 18)
+	var kopf := _text("SPERRGEBIET  ·  EBENE −9", 15, Color(AKZENT, 0.95))
+	kopf.add_theme_font_override("font", _gesperrt(6, 0.3))
+	spalte.add_child(kopf)
+	var titel := _text("SCHACHT 9", 104, KNOCHEN)
+	titel.add_theme_font_override("font", _gesperrt(12, 0.5))
+	titel.add_theme_constant_override("outline_size", 0)
+	titel.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	titel.add_theme_constant_override("shadow_offset_x", 0)
+	titel.add_theme_constant_override("shadow_offset_y", 5)
+	titel.add_theme_constant_override("shadow_outline_size", 6)
 	spalte.add_child(titel)
-	spalte.add_child(_text("Forschungsbunker · Zombie-Survival", 22, Color(KNOCHEN, 0.6)))
-	var linie := ColorRect.new()
-	linie.color = AKZENT
-	linie.custom_minimum_size = Vector2(440, 3)
-	linie.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	spalte.add_child(linie)
+	var unterzeile := _text("Forschungsbunker  ·  Zombie-Survival", 21, Color(KNOCHEN, 0.6))
+	unterzeile.add_theme_font_override("font", _gesperrt(2))
+	spalte.add_child(unterzeile)
+	spalte.add_child(_verlauf(Vector2(520, 2), AKZENT))
 	spalte.add_child(_abstand(18))
 	for e in EINTRAEGE:
-		var knopf := _eintrag(e.titel, e.text)
+		var knopf := _eintrag(e.titel, e.text, eintraege.size() + 1)
 		var pfad: String = e.pfad
 		var animation: String = e.animation
 		var modus: String = e.get("modus", Steuerung.WELLEN)
-		knopf.pressed.connect(func():
-			Steuerung.modus = modus
-			Steuerung.wechseln(pfad))
+		knopf.pressed.connect(starten.bind(modus, pfad))
 		knopf.focus_entered.connect(_zeige.bind(animation))
 		knopf.mouse_entered.connect(knopf.grab_focus)
 		spalte.add_child(knopf)
@@ -167,7 +200,7 @@ func _spalte() -> void:
 	spalte.add_child(_abstand(12))
 	var ende := _knopf("Beenden", 20, Vector2(150, 46))
 	ende.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	ende.pressed.connect(func(): get_tree().quit())
+	ende.pressed.connect(_beenden)
 	var aktionen := HBoxContainer.new()
 	aktionen.add_theme_constant_override("separation", 12)
 	spalte.add_child(aktionen)
@@ -183,6 +216,9 @@ func _spalte() -> void:
 		add_child(fenster))
 	spalte.add_child(_abstand(8))
 	spalte.add_child(_text("Pfeiltasten und Enter oder Maus · F2 Grafikstufe · F11 Vollbild · im Spiel: Esc Pause, F3 zurück hierher, Mausrad Waffe wechseln", 16, Color(1, 1, 1, 0.35)))
+	# leiser Klick bei jedem Knopf der Spalte (Editor und Skilltree bleiben wie sie sind)
+	for b: Button in spalte.find_children("*", "Button", true, false):
+		b.focus_entered.connect(_klick)
 
 
 ## Nächste (schritt = 1) oder vorige Startwaffe; wird gespeichert und gilt ab der nächsten Map.
@@ -260,12 +296,32 @@ func _modus_schalter() -> void:
 	kasten.add_child(hinweis)
 
 
-## Ein Map-Eintrag: großer Name, darunter eine Zeile, worum es geht.
-func _eintrag(titel: String, text: String) -> Button:
-	var knopf := _knopf("", 30, Vector2(620, 86))
+## Ein Map-Eintrag: Nummer, großer Name, darunter eine Zeile, worum es geht. Mit Fokus wird ein roter Verlauf
+## hell, der Balken links breiter und der Text gleitet ein Stück nach rechts.
+func _eintrag(titel: String, text: String, nummer: int) -> Button:
+	var knopf := _knopf("", 30, Vector2(620, 80))
+	var leer := _kasten(Color(0.03, 0.035, 0.04, 0.35), Color(0, 0, 0, 0))
+	leer.border_width_left = 0
+	for art in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		knopf.add_theme_stylebox_override(art, leer if art == "normal" else StyleBoxEmpty.new())
+	var glanz := _verlauf(Vector2.ZERO, Color(FEIN, 0.5))
+	glanz.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glanz.stretch_mode = TextureRect.STRETCH_SCALE
+	glanz.modulate.a = 0.0
+	knopf.add_child(glanz)
+	var balken := ColorRect.new()
+	balken.color = Color(1, 1, 1, 0.14)
+	balken.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	balken.offset_right = 2
+	balken.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	knopf.add_child(balken)
+	var zahl := _text("%02d" % nummer, 15, Color(KNOCHEN, 0.35))
+	zahl.add_theme_font_override("font", _gesperrt(2))
+	zahl.position = Vector2(24, 14)
+	knopf.add_child(zahl)
 	var inhalt := VBoxContainer.new()
 	inhalt.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inhalt.offset_left = 26
+	inhalt.offset_left = 64
 	inhalt.offset_right = -16
 	inhalt.alignment = BoxContainer.ALIGNMENT_CENTER
 	inhalt.add_theme_constant_override("separation", 2)
@@ -273,6 +329,15 @@ func _eintrag(titel: String, text: String) -> Button:
 	knopf.add_child(inhalt)
 	inhalt.add_child(_text(titel, 30, KNOCHEN))
 	inhalt.add_child(_text(text, 18, Color(1, 1, 1, 0.55)))
+	var weich := func(an: bool) -> void:
+		var t := knopf.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(glanz, "modulate:a", 1.0 if an else 0.0, 0.22)
+		t.tween_property(balken, "offset_right", 5.0 if an else 2.0, 0.22)
+		t.tween_property(balken, "color", AKZENT if an else Color(1, 1, 1, 0.14), 0.22)
+		t.tween_property(inhalt, "offset_left", 78.0 if an else 64.0, 0.28)
+		t.tween_property(zahl, "modulate", Color(1.4, 0.45, 0.35, 2.6) if an else Color.WHITE, 0.22)
+	knopf.focus_entered.connect(weich.bind(true))
+	knopf.focus_exited.connect(weich.bind(false))
 	return knopf
 
 
@@ -333,69 +398,23 @@ func _vorschau() -> void:
 	var rahmen := SubViewportContainer.new()
 	rahmen.stretch = true
 	rahmen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rahmen.anchor_left = 0.48
 	rahmen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rahmen)
 	var ansicht := SubViewport.new()
 	_figur_viewport = ansicht
 	ansicht.own_world_3d = true
-	ansicht.transparent_bg = true
-	ansicht.msaa_3d = Viewport.MSAA_4X
+	ansicht.msaa_3d = Viewport.MSAA_2X
 	rahmen.add_child(ansicht)
-	var buehne := Node3D.new()
+	buehne = MenueBuehne.new(_zufall)
 	ansicht.add_child(buehne)
-	var u := Environment.new()
-	u.background_mode = Environment.BG_CLEAR_COLOR
-	u.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	u.ambient_light_color = Color(0.3, 0.36, 0.45)
-	u.ambient_light_energy = 0.35
-	u.tonemap_mode = Environment.TONE_MAPPER_AGX
-	var welt := WorldEnvironment.new()
-	welt.environment = u
-	buehne.add_child(welt)
-	var kamera := Camera3D.new()
-	kamera.fov = 34.0
-	kamera.position = Vector3(0.0, 1.45, 5.8)
-	buehne.add_child(kamera)
-	kamera.look_at(Vector3(0, 1.2, 0))
-	# weicher Schatten unter den Füßen, damit er nicht in der Luft hängt
-	var verlauf := Gradient.new()
-	verlauf.colors = PackedColorArray([Color(0, 0, 0, 0.75), Color(0, 0, 0, 0)])
-	var fleck := GradientTexture2D.new()
-	fleck.gradient = verlauf
-	fleck.fill = GradientTexture2D.FILL_RADIAL
-	fleck.fill_from = Vector2(0.5, 0.5)
-	fleck.fill_to = Vector2(1.0, 0.5)
-	var schatten_stoff := StandardMaterial3D.new()
-	schatten_stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	schatten_stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	schatten_stoff.albedo_texture = fleck
-	var boden := MeshInstance3D.new()
-	var platte := PlaneMesh.new()
-	platte.size = Vector2(2.2, 1.6)
-	platte.material = schatten_stoff
-	boden.mesh = platte
-	boden.position.y = 0.01
-	boden.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	buehne.add_child(boden)
-	var kegel := SpotLight3D.new()
-	kegel.light_color = Color(1.0, 0.88, 0.7)
-	kegel.light_energy = 9.0
-	kegel.spot_range = 8.0
-	kegel.spot_angle = 30.0
-	kegel.position = Vector3(0.6, 4.2, 1.6)
-	buehne.add_child(kegel)
-	kegel.look_at(Vector3(0, 1.0, 0))
-	var rot := OmniLight3D.new()
-	rot.light_color = Color(1.0, 0.16, 0.06)
-	rot.light_energy = 2.5
-	rot.omni_range = 4.0
-	rot.position = Vector3(-1.2, 1.4, -1.3)
-	buehne.add_child(rot)
-	var sorte := ZombieKoerper.zufall(_zufall)
-	figur = ZombieKoerper.laden(buehne, sorte)
-	figur.rotation.y = -0.35
-	_etikett = _text("Probe %02d · %s" % [_zufall.randi_range(3, 41), sorte.capitalize()], 18, Color(KNOCHEN, 0.5))
+	figur = buehne.figur
+	_kamera = buehne.kamera
+	_kegel = buehne.kegel
+	_kegel_kraft = MenueBuehne.KEGEL_KRAFT
+	var staub := _staub()
+	staub.position = Vector3(0.1, 1.8, 0.9)
+	buehne.add_child(staub)
+	_etikett = _text("Probe %02d · %s" % [_zufall.randi_range(3, 41), buehne.sorte.capitalize()], 18, Color(KNOCHEN, 0.5))
 	_etikett.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_etikett.offset_left = -420
 	_etikett.offset_right = -80
@@ -411,3 +430,197 @@ func _zeige(animation: String) -> void:
 	if figur == null or figur.anim == null or not figur.anim.has_animation(animation):
 		return
 	figur.anim.play(animation, 0.3)
+
+
+# --- Feinschliff: Schrift, Verlauf, Auftritt, Bewegung, Klang ------------------------------------
+
+## Standardschrift mit Sperrung (Abstand zwischen den Buchstaben) und etwas mehr Gewicht.
+func _gesperrt(abstand: int, gewicht := 0.0) -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = ThemeDB.fallback_font
+	f.spacing_glyph = abstand
+	f.variation_embolden = gewicht
+	return f
+
+
+## Waagerechter Verlauf von farbe nach durchsichtig (Linie unter dem Titel, Glanz der Einträge).
+func _verlauf(groesse: Vector2, farbe: Color) -> TextureRect:
+	var verlauf := Gradient.new()
+	verlauf.colors = PackedColorArray([farbe, Color(farbe, 0.0)])
+	var bild := GradientTexture2D.new()
+	bild.gradient = verlauf
+	bild.width = 256
+	bild.height = 4
+	var r := TextureRect.new()
+	r.texture = bild
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = groesse
+	r.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## Feine Staubkörner, die im Lichtkegel schweben (nur dort sieht man sie, weil sie Licht brauchen).
+func _staub() -> CPUParticles3D:
+	var korn := QuadMesh.new()
+	korn.size = Vector2(0.012, 0.012)
+	var stoff := StandardMaterial3D.new()
+	stoff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stoff.albedo_color = Color(1.0, 0.95, 0.85, 0.5)
+	stoff.disable_ambient_light = true
+	stoff.vertex_color_use_as_albedo = true
+	korn.material = stoff
+	var staub := CPUParticles3D.new()
+	staub.mesh = korn
+	staub.amount = 140
+	staub.lifetime = 12.0
+	staub.preprocess = 12.0
+	staub.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	staub.emission_box_extents = Vector3(1.3, 1.7, 1.1)
+	staub.direction = Vector3(0.2, 0.1, 0.0)
+	staub.spread = 180.0
+	staub.gravity = Vector3(0.0, -0.006, 0.0)
+	staub.initial_velocity_min = 0.01
+	staub.initial_velocity_max = 0.06
+	staub.scale_amount_min = 0.5
+	staub.scale_amount_max = 1.4
+	var blenden := Gradient.new()
+	blenden.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	blenden.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	staub.color_ramp = blenden
+	staub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return staub
+
+
+## Alles kommt aus dem Schwarzen: Spalte gleitet von links herein, Zeilen nacheinander, der Blockmann zuletzt.
+func _auftritt() -> void:
+	_blende = ColorRect.new()
+	_blende.color = Color.BLACK
+	_blende.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blende.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_blende)
+	var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(_blende, "modulate:a", 0.0, 0.9).from(1.0)
+	t.tween_property(_rand, "offset_left", 0.0, 0.9).from(-40.0)
+	var spalte := _rand.get_child(0) as Control
+	for i in spalte.get_child_count():
+		var zeile := spalte.get_child(i) as CanvasItem
+		zeile.modulate.a = 0.0
+		t.tween_property(zeile, "modulate:a", 1.0, 0.5).set_delay(0.15 + 0.035 * i)
+	_figur_viewport.get_parent().modulate.a = 0.0
+	t.tween_property(_figur_viewport.get_parent(), "modulate:a", 1.0, 1.6).set_delay(0.35)
+	_schalter.modulate.a = 0.0
+	t.tween_property(_schalter, "modulate:a", 1.0, 0.8).set_delay(0.5)
+	t.tween_property(_atmo, "volume_db", -24.0, 2.5).from(-60.0)
+	t.tween_callback(_strom).set_delay(0.45)
+
+
+## Strom an: erst ist nur das Notlicht da, dann springen die Lampen im Gang nacheinander an.
+func _strom() -> void:
+	if not is_inside_tree() or startet:
+		return
+	buehne.strom_an()
+	_tropfen.stream = Klang.strom()
+	_tropfen.volume_db = -14.0
+	_tropfen.play()
+	_flackern_in = 6.0
+
+
+## Map starten: Modus sofort setzen, dann kurz abblenden (Bild und Klang) und wechseln.
+func starten(modus: String, pfad: String) -> void:
+	if startet:
+		return
+	startet = true
+	Steuerung.modus = modus
+	_bestaetigen.play()
+	_abblenden(func(): Steuerung.wechseln(pfad))
+
+
+func _beenden() -> void:
+	if startet:
+		return
+	startet = true
+	_abblenden(func():
+		for s: AudioStreamPlayer in [_atmo, _tick, _bestaetigen, _tropfen]:
+			s.stop()
+		get_tree().quit())
+
+
+func _abblenden(danach: Callable) -> void:
+	_blende.mouse_filter = Control.MOUSE_FILTER_STOP
+	move_child(_blende, -1)
+	var t := create_tween().set_parallel()
+	t.tween_property(_blende, "modulate:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+	t.tween_property(_atmo, "volume_db", -60.0, 0.45)
+	t.chain().tween_callback(danach)
+
+
+func _klang() -> void:
+	# eigene Kopie als Schleife, die mit dem Menü verschwindet (nicht im Zwischenspeicher von Klang)
+	var brummen := (load(Klang.ORDNER + "spaceEngineLow_000.ogg") as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+	brummen.loop = true
+	_atmo = _spieler(brummen, -60.0)
+	_atmo.pitch_scale = 0.8
+	_atmo.play()
+	_tick = _spieler(Klang.klick(), -20.0)
+	_bestaetigen = _spieler(Klang.datei("woosh2.ogg"), -9.0)
+	_tropfen = _spieler(null, -27.0)
+
+
+func _spieler(strom: AudioStream, lautstaerke: float) -> AudioStreamPlayer:
+	var s := AudioStreamPlayer.new()
+	s.stream = strom
+	s.volume_db = lautstaerke
+	add_child(s)
+	return s
+
+
+## Leiser Klick, wenn ein Knopf der Spalte den Fokus bekommt (nicht beim ersten Fokus nach dem Laden).
+func _klick() -> void:
+	if Time.get_ticks_msec() < _ruhig_bis or startet:
+		return
+	_tick.pitch_scale = _zufall.randf_range(0.92, 1.08)
+	_tick.play()
+
+
+## Bewegung im Menü: Hintergrund und Kamera folgen leicht der Maus, die Kamera atmet, die Lampe flackert manchmal,
+## ab und zu tropft es irgendwo. Läuft nur, solange das Menü offen ist.
+func _process(delta: float) -> void:
+	_zeit += delta
+	var fenster := get_viewport_rect().size
+	if fenster.x > 0.0 and fenster.y > 0.0:
+		var maus := get_viewport().get_mouse_position() / fenster * 2.0 - Vector2.ONE
+		_blick = _blick.lerp(maus.clampf(-1.0, 1.0), 1.0 - exp(-delta * 2.5))
+	_grund_stoff.set_shader_parameter("blick", _blick)
+	if _kamera and editor == null:
+		# langsame Fahrt vor und zurück, leichtes Atmen, dazu ein wenig Maus
+		_kamera.position = MenueBuehne.KAMERA_ORT + Vector3(_blick.x * 0.18 + sin(_zeit * 0.31) * 0.05,
+			-_blick.y * 0.08 + sin(_zeit * 0.47) * 0.03, sin(_zeit * 0.11) * 0.35)
+		_kamera.look_at(MenueBuehne.KAMERA_ZIEL + Vector3(_blick.x * 0.1, 0.0, 0.0))
+	_flackern_in -= delta
+	if _flackern_in <= 0.0 and buehne.licht.strom:
+		_flackern_in = _zufall.randf_range(5.0, 11.0)
+		_flackern()
+	_tropfen_in -= delta
+	if _tropfen_in <= 0.0:
+		_tropfen_in = _zufall.randf_range(6.0, 14.0)
+		_tropfen.stream = Klang.datei("drip%d.ogg" % _zufall.randi_range(1, 4))
+		_tropfen.volume_db = -27.0
+		_tropfen.pitch_scale = _zufall.randf_range(0.85, 1.1)
+		_tropfen.play()
+
+
+## Die Lampe über dem Blockmann setzt kurz aus (zwei, drei Zuckungen), Kegel im Hintergrund zuckt mit.
+func _flackern() -> void:
+	var t := create_tween()
+	for i in _zufall.randi_range(2, 4):
+		var tief := _zufall.randf_range(0.15, 0.6)
+		t.tween_method(_licht, 1.0, tief, 0.04)
+		t.tween_method(_licht, tief, 1.0, _zufall.randf_range(0.05, 0.12))
+
+
+func _licht(staerke: float) -> void:
+	_kegel.light_energy = _kegel_kraft * staerke
+
