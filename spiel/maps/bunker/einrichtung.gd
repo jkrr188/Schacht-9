@@ -664,7 +664,7 @@ func _kantine() -> void:
 		bau.modell(FABRIK + "box-small.glb", _s(Vector3(x, 1.01, -5.2)), _zufall.randf_range(-10, 10), 0.7, false)
 	_schild("AUSGABE", _s(Vector3(30.3, 2.6, -5.97)), Vector3(0, 0, 1), 0.008, Color(0.9, 0.85, 0.7, 0.8))
 	# Tische in lockeren Gruppen statt im Raster; vor dem Gang zum Generator eine Barrikade aus umgekippten Tischen
-	_esstisch(_s(Vector3(18.6, 0, 3.4)), 8.0)
+	_esstisch(_s(Vector3(19.4, 0, 0.9)), 8.0)
 	_esstisch(_s(Vector3(24.2, 0, 5.0)), -6.0)
 	_esstisch(_s(Vector3(30.0, 0, 2.4)), 87.0)
 	_esstisch(_s(Vector3(18.2, 0, -2.8)), -4.0)
@@ -827,8 +827,7 @@ func _spinde(ort: Vector3, normale: Vector3, offen := false) -> void:
 	var blech := Stoffe.metall(Color(0.3, 0.37, 0.34), 0.5, 0.6)
 	bau.block(ort + Vector3(0, 0.95, 0), Vector3(1.2, 1.9, 0.5), blech, true, dreh)
 	bau.block(ort + b * Vector3(0, 0.95, 0.255), Vector3(0.02, 1.86, 0.01), Stoffe.dunkel(), false, dreh, false)
-	for x in [-0.3, 0.3]:
-		bau.block(ort + b * Vector3(x, 1.6, 0.256), Vector3(0.3, 0.12, 0.01), Stoffe.farbe(Color(0.1, 0.11, 0.11), 0.8), false, dreh, false)
+	bau.block(ort + b * Vector3(0, 1.6, 0.256), Vector3(0.96, 0.1, 0.01), Stoffe.farbe(Color(0.1, 0.11, 0.11), 0.8), false, dreh, false)
 	if offen:
 		bau.block(ort + b * Vector3(-0.6, 0.95, 0.53), Vector3(0.02, 1.84, 0.56), blech, false, dreh + 12.0, false)
 		bau.block(ort + b * Vector3(-0.3, 0.95, 0.252), Vector3(0.56, 1.84, 0.02), Stoffe.dunkel(), false, dreh, false)
