@@ -85,6 +85,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Blockmänner**: Die Zombies sind kantige Figuren aus Kästen mit Pixeltexturen und glühenden Augen, in fünf Sorten aus
   dem Bunker: Laborant (Kittel, Brille), Arbeiter (Overall, Helm), Wachmann (Weste, Mütze), Techniker und der seltene,
   breite Koloss. Trefferzonen sind genau die Kästen; ein tödlicher Kopfschuss lässt den Kopf als Klotz davonfliegen.
+- **Kampfverhalten**: Wer jagt, kommt im Rudel nicht im Gänsemarsch, sondern fächert auf und kreist einen in einer
+  Spirale von den Seiten ein (nie durch Wände). Schnelle Zombies springen aus drei, vier Metern an: kurz ducken, dann
+  geradeaus fliegen – wer rechtzeitig zur Seite geht, bleibt heil, danach stehen sie einen Moment offen. Zielt man auf
+  sie, schlagen sie Haken. Treffer werfen einen Zombie erst zurück, wenn genug Wucht zusammenkommt (Anteil am Leben,
+  Kopf doppelt, die Schrotflinte also fast immer); danach ist er kurz standfest. Hängt einer fest, tritt er seitlich weg.
 - **Strom**: Bis der Hebel im Generatorraum umgelegt ist, brennen nur Notlicht und Akku-Scheinwerfer. Danach springen
   die Lampen vom Generator aus nacheinander an, der Reaktor leuchtet.
 - **Munitionsschrank** in der Schachthalle (250 Punkte, nur für Pistolen), Benutzen mit E
