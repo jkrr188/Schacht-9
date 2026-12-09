@@ -43,8 +43,9 @@ func _init() -> void:
 			(szene as Hauptmenue).editor_oeffnen()
 		if wahl.has("skilltree"):
 			# Skilltree-Seite mit Beispielstand (nur für das Foto, nicht gespeichert)
-			Steuerung.skilltree.splitter = 12
-			Steuerung.skilltree.stufen = {"ruhige_hand": 2, "schnellgriff": 1, "zaeh": 3, "kernsinn": 1}
+			Steuerung.skilltree.splitter = 23
+			Steuerung.skilltree.stufen = {"ruhige_hand": 3, "schnellgriff": 2, "kopfgeld": 1, "kaltes_blut": 1, "zaeh": 3, "lebensfunke": 2,
+				"lange_beine": 1, "adrenalin": 1, "kernsinn": 2, "kernmagnet": 1}
 			var seite := Skillmenue.new()
 			seite.menue = szene
 			szene.add_child(seite)

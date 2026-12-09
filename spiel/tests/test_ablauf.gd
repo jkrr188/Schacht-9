@@ -169,6 +169,7 @@ func teste_bunker() -> void:
 	await teste_lampenschlaeger(b)
 	await teste_verstecken(b)
 	teste_skilltree_im_bunker(b)
+	await teste_talente(b)
 	await teste_rohrpost_und_anzug(b)
 	await teste_tod(b)
 
@@ -894,6 +895,136 @@ func teste_skilltree_im_bunker(b: Bunker) -> void:
 	b.rohrpost.sonder_chance = Rohrpost.SONDER_CHANCE
 
 
+## Zombie für die Talente-Tests: steht still, zählt zur Partie (Kills laufen über Regie.kill).
+func _talent_zombie(b: Bunker, roh: Vector3, leben: float, art := "") -> Zombie:
+	var werte := {"sorte": ZombieKoerper.VARIANTEN[0], "leben": leben, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN,
+		"schaden": 0.0, "ziel": b.spieler}
+	if art != "":
+		werte = Spezialgegner.werte(art, werte)
+		werte.leben = leben
+	var z := Zombie.new().einrichten(werte)
+	Spezialgegner.ausstatten(z)
+	b.add_child(z)
+	z.global_position = BunkerPlan.strecken(roh)
+	z.reset_physics_interpolation()
+	z._aufgetaucht()
+	z.set_physics_process(false)
+	b.regie.anmelden(z)
+	return z
+
+
+## Skilltree-Knoten, die während der Partie wirken (skilltree/talente.gd), mit allem gelernt.
+func teste_talente(b: Bunker) -> void:
+	var sp := b.spieler
+	var r := b.regie
+	var t := b.talente
+	pruefe(t != null and r.has_signal("kill"), "Talente laufen im Bunker")
+	if t == null:
+		return
+	r.set_physics_process(false)
+	for k: Zombie in r.lebend.duplicate():
+		k.zurueckziehen()
+	await process_frame
+	var baum := Steuerung.skilltree
+	var splitter_vorher := baum.splitter
+	var statistik_vorher := r.statistik.duplicate()
+	baum.stufen = {}
+	for id: String in Skilltree.KNOTEN:
+		baum.stufen[id] = Skilltree.max_stufe(id)
+	t.einrichten(b)
+	Talente.immer = true
+	var zurueck := sp.global_position
+	sp.global_position = BunkerPlan.strecken(Vector3(4.5, 0.05, 11.0))
+	sp.reset_physics_interpolation()
+	var normal := Wellen.leben(maxi(r.welle, 1), r.stufe)
+	# Kopfschuss-Kill: Kopfgeld, Kaltes Blut, Lebensfunke
+	var z := _talent_zombie(b, Vector3(4.5, 0.05, 8.0), normal)
+	var waffe := sp.waffe
+	waffe.magazin.inhalt = 1
+	waffe.magazin.reserve = maxi(waffe.magazin.reserve, 20)
+	sp.gesundheit.wert = 50.0
+	var stand := b.konto.stand
+	z.treffer(normal * 3.0, &"kopf", z.global_position, Vector3.FORWARD)
+	pruefe(b.konto.stand >= stand + Konto.KILL_KOPF + 60, "Kopfgeld: Kopfschuss-Kill bringt 60 Punkte mehr (%d)" % (b.konto.stand - stand))
+	pruefe(waffe.magazin.inhalt == mini(3, waffe.magazin.groesse), "Kaltes Blut: zwei Patronen gleich ins Magazin (%d)" % waffe.magazin.inhalt)
+	pruefe(is_equal_approx(sp.gesundheit.wert, 59.0), "Lebensfunke: Kill heilt 9 Leben (%.1f)" % sp.gesundheit.wert)
+	# Abpraller: ein Kopfschuss springt von Kopf zu Kopf und tötet alle drei
+	var kette: Array[Zombie] = []
+	for x in [1.0, 3.0, 5.0]:
+		kette.append(_talent_zombie(b, Vector3(x, 0.05, 9.5), normal))
+	var raum := b.get_world_3d().direct_space_state
+	var frei := true
+	for i in 2:
+		frei = frei and raum.intersect_ray(PhysicsRayQueryParameters3D.create(Talente._kopf_von(kette[i]), Talente._kopf_von(kette[i + 1]), 1)).is_empty()
+	pruefe(frei, "Testaufbau: die Köpfe sehen sich")
+	kette[0].treffer(normal * 3.0, &"kopf", Talente._kopf_von(kette[0]), Vector3.FORWARD)
+	pruefe(await warte_bis(func(): return kette.all(func(k: Zombie): return not is_instance_valid(k) or k.ist_tot()), 2.0),
+		"Abpraller: Kopfschuss springt weiter und tötet die Kette")
+	# Jagdfieber: fünf Kills in kurzer Zeit, dann leert sich das Magazin nicht
+	t.fieber_bis = -1.0
+	t._serie.clear()
+	for i in Talente.FIEBER_KILLS:
+		t._serie_zaehlen()
+	pruefe(t.fiebert(), "Jagdfieber nach fünf schnellen Kills")
+	waffe.magazin.inhalt = 0
+	await physics_frame
+	await physics_frame
+	pruefe(waffe.magazin.inhalt == waffe.magazin.groesse, "im Jagdfieber bleibt das Magazin voll")
+	t.fieber_bis = -1.0
+	# Funkenschlag und Kernbruch treffen Zombies in der Nähe
+	var zaeh: Array[Zombie] = [_talent_zombie(b, Vector3(3.5, 0.05, 8.5), 100000.0), _talent_zombie(b, Vector3(5.5, 0.05, 8.5), 100000.0)]
+	t.funkenschlag(sp.global_position + Vector3(0, 1.1, 0), 3)
+	pruefe(zaeh.all(func(k: Zombie): return k.leben < 100000.0), "Funkenschlag trifft nahe Zombies")
+	var vorher := zaeh.map(func(k: Zombie): return k.leben)
+	t.kernbruch()
+	pruefe(zaeh[0].leben < vorher[0] and zaeh[1].leben < vorher[1], "Kernbruch trifft jeden Zombie in Reichweite")
+	# Adrenalin und Dickes Fell beim Treffer
+	var nah := _talent_zombie(b, Vector3(4.5, 0.05, 10.0), 100000.0)
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	var tempo := sp.sprint_faktor
+	sp.schaden_nehmen(20.0, nah.global_position)
+	pruefe(is_equal_approx(sp.gesundheit.wert, sp.gesundheit.maximum - 20.0 + 20.0 * 0.24), "Dickes Fell: ein Teil des Schlags heilt gleich (%.1f)" % sp.gesundheit.wert)
+	pruefe(is_equal_approx(sp.sprint_faktor, tempo * 1.3) and nah._festgenietet > 0.0, "Adrenalin: schneller und nahe Zombies taumeln")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return is_equal_approx(sp.sprint_faktor, tempo), 3.0), "Adrenalin lässt wieder nach")
+	Engine.time_scale = 1.0
+	# Zweites Herz: ein tödlicher Schlag lässt den Spieler stehen
+	sp.anzug.injektor_bereit = false
+	t.herz_ab = 0.0
+	sp.gesundheit.wert = 5.0
+	sp.schaden_nehmen(1000.0, nah.global_position)
+	pruefe(not sp.tot and sp.gesundheit.wert > sp.gesundheit.maximum * 0.4, "Zweites Herz: der Spieler steht wieder")
+	pruefe(not t.herz_bereit() and not sp.anzug.injektor_bereit, "Zweites Herz lädt erst wieder nach")
+	t._welle_beginnt(9)
+	pruefe(t.herz_bereit(), "neue Welle: Zweites Herz wieder bereit")
+	# Bunkerzins am Wellenende
+	b.konto.stand = 1000
+	t._welle_endet(1)
+	pruefe(b.konto.stand == 1120, "Bunkerzins: 12 %% Zinsen am Wellenende (%d)" % b.konto.stand)
+	# Kernmagnet: Spezialgegner lassen Kernsplitter fallen, die man einsammelt
+	var horcher := _talent_zombie(b, Vector3(4.5, 0.05, 9.0), 50.0, "horcher")
+	var splitter := baum.splitter
+	horcher.treffer(1000.0, &"koerper", horcher.global_position, Vector3.FORWARD)
+	var funde := b.find_children("*", "Splitterfund", false, false)
+	pruefe(funde.size() == 2, "Kernmagnet: Spezialgegner lässt zwei Kernsplitter fallen (%d)" % funde.size())
+	pruefe(await warte_bis(func(): return b.find_children("*", "Splitterfund", false, false).is_empty(), 4.0), "Kernsplitter fliegen zum Spieler")
+	pruefe(baum.splitter == splitter + 2 and t.funde == 2, "eingesammelte Kernsplitter sind gutgeschrieben")
+	# aufräumen
+	for k: Zombie in zaeh + [nah]:
+		k.zurueckziehen()
+	Talente.immer = false
+	baum.stufen = {}
+	baum.splitter = splitter_vorher
+	t.einrichten(b)
+	t.funde = 0
+	r.statistik = statistik_vorher
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	sp.global_position = zurueck
+	sp.reset_physics_interpolation()
+	await process_frame
+	r.set_physics_process(true)
+
+
 func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	var sp := b.spieler
 	var rohr := b.rohrpost
@@ -1146,7 +1277,11 @@ func teste_menue() -> void:
 	pruefe(seite.knoepfe.size() == Skilltree.KNOTEN.size(), "Skilltree-Seite zeigt alle Knoten")
 	Steuerung.skilltree.splitter = 3
 	pruefe(seite.lernen("ruhige_hand") and Steuerung.skilltree.stufe("ruhige_hand") == 1, "Klick auf einen Knoten lernt eine Stufe")
-	pruefe(not seite.lernen("ruhige_hand") and seite._stand.text.contains("0"), "ohne Splitter geht nichts mehr")
+	pruefe(not seite.lernen("ruhige_hand") and Steuerung.skilltree.splitter == 0, "ohne Splitter geht nichts mehr")
+	pruefe(seite.knoepfe.ruhige_hand.stufe == 1 and seite.gewaehlt == "ruhige_hand", "Knoten zeigt die gelernte Stufe, rechts steht er erklärt")
+	pruefe(seite._info_naechste.text.begins_with("Stufe 2") and seite._info_grund.text.contains("fehlen noch 5"), "Erklärung nennt nächste Stufe und was fehlt (%s)" % seite._info_grund.text)
+	pruefe(await warte_bis(func(): return seite._stand.text == "0", 2.0), "Splitterzahl zählt herunter")
+	pruefe((seite.knoepfe.abpraller as Skillknoten).zustand == Skillknoten.Zustand.GESPERRT, "Kernstück ist anfangs gesperrt")
 	seite.queue_free()
 	Steuerung.skilltree.zuruecksetzen()
 	var vorher := Steuerung.schwierigkeit
