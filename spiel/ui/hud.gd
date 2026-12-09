@@ -43,6 +43,9 @@ var _kreuz: Control
 var _marker: Control
 var _marker_farbe := FARBE_TREFFER
 var _marker_zeit := 0.0
+var _marker_dauer := 0.14
+var _marker_art := 0
+var _marker_serie := 0                 ## Treffer kurz hintereinander: der Marker geht etwas weiter auf
 var _munition: Label
 var _reserve: Label
 var _waffen_name: Label
@@ -219,7 +222,7 @@ func _ready() -> void:
 	_hilfe.offset_right = 900
 	_hilfe.offset_bottom = -36
 	_hilfe.modulate = Color(1, 1, 1, 0.5)
-	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause"
+	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause"
 	_pause = _label(34, HORIZONTAL_ALIGNMENT_CENTER)
 	_pause.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_pause.offset_left = -700
@@ -518,7 +521,14 @@ func _munition_neu(inhalt: int, reserve: int) -> void:
 
 
 func _getroffen(art: int) -> void:
-	_marker_zeit = 0.22 if art == Waffe.KILL else 0.14
+	# Kill und Kopfschuss stehen länger; ein schwächerer Treffer überschreibt einen laufenden Kill-Marker nicht
+	if _marker_zeit > 0.0 and art < _marker_art:
+		_marker_serie = mini(_marker_serie + 1, 4)
+		return
+	_marker_serie = mini(_marker_serie + 1, 4) if _marker_zeit > 0.0 else 0
+	_marker_art = art
+	_marker_dauer = [0.16, 0.24, 0.34][art]
+	_marker_zeit = _marker_dauer
 	_marker_farbe = [FARBE_TREFFER, FARBE_KOPF, FARBE_KILL][art]
 
 
@@ -551,8 +561,18 @@ func _zeichne_marker() -> void:
 	var a := clampf(_marker_zeit / 0.12, 0.0, 1.0)
 	var f := _marker_farbe
 	f.a = a
-	var gross := 1.35 if _marker_farbe == FARBE_KILL else 1.0
+	# Aufschlag: springt groß auf und zieht sich zusammen; Kills größer und dicker, Kopfschüsse etwas größer
+	var alter := _marker_dauer - _marker_zeit
+	var puls := 1.0 + 0.6 * exp(-alter * 28.0)
+	var gross := ([1.0, 1.15, 1.4][_marker_art] as float) * puls
+	var innen := 8.0 * gross + 1.5 * _marker_serie
+	var aussen := innen + (10.0 if _marker_art == Waffe.TREFFER else 13.0) * gross
+	var breite := 3.0 if _marker_art == Waffe.KILL else 2.5
 	for r in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var v: Vector2 = r.normalized()
-		_marker.draw_line(mitte + v * 9.0 * gross, mitte + v * 19.0 * gross, Color(0, 0, 0, 0.5 * a), 5.0)
-		_marker.draw_line(mitte + v * 9.0 * gross, mitte + v * 19.0 * gross, f, 2.5)
+		_marker.draw_line(mitte + v * innen, mitte + v * aussen, Color(0, 0, 0, 0.5 * a), breite + 2.5)
+		_marker.draw_line(mitte + v * innen, mitte + v * aussen, f, breite)
+	if _marker_art == Waffe.KILL and alter < 0.12:
+		# kurzer Ring beim Kill, der nach außen läuft und verblasst
+		var ring := 1.0 - alter / 0.12
+		_marker.draw_arc(mitte, aussen + 6.0 * (1.0 - ring), 0.0, TAU, 32, Color(f.r, f.g, f.b, 0.55 * ring), 2.0)

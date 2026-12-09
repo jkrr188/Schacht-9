@@ -40,6 +40,8 @@ func _alle() -> void:
 	teste_gesundheit()
 	teste_tarnung()
 	teste_atlas()
+	teste_spielgefuehl()
+	await teste_trefferpause()
 	await teste_blockmaenner()
 	for methode in get_method_list():
 		if String(methode.name).begins_with("teste_szene_"):
@@ -631,6 +633,109 @@ func teste_rueckstoss(p: WaffenDaten) -> void:
 	for i in 10:
 		b = Rueckstoss.erholen(b, 0.01, 10.0)
 	nahe(a.y, b.y, "Erholen bildratenunabhängig")
+
+
+## Spielgefühl (spieler/): Feder, Rutschen, Waffenhaltung.
+func teste_spielgefuehl() -> void:
+	var t := 1.0 / 60.0
+	var f := Feder.new()
+	f.versetzen(Vector3(3.0, 0.0, 0.0))
+	var tiefst := 0.0
+	for i in 120:
+		f.tick(t)
+		tiefst = minf(tiefst, f.wert.x)
+	pruefe(absf(f.wert.x) < 0.01 and f.ruhig(), "Feder kommt nach zwei Sekunden zur Ruhe (%.3f)" % f.wert.x)
+	pruefe(tiefst > -0.4 and tiefst < 0.0, "Feder schwingt nur leicht über (%.3f)" % tiefst)
+	var lang := Feder.new()
+	lang.versetzen(Vector3(3.0, 0.0, 0.0))
+	lang.tick(5.0)
+	pruefe(is_finite(lang.wert.x) and absf(lang.wert.x) <= 3.0, "Feder bleibt bei einem langen Bild stabil")
+	# Rutschen: aus dem Sprint schneller als Sprinten, Reibung bremst, endet von selbst, dann kurze Pause
+	var r := Rutschen.new()
+	pruefe(not r.starten(Vector3.ZERO, 0.0), "Ohne Lauf kein Rutschen")
+	pruefe(r.starten(Vector3(0, 0, -7.0), 7.0), "Rutschen startet aus dem Sprint")
+	pruefe(r.tempo >= Rutschen.START_MIN and r.tempo > Spieler.TEMPO_SPRINT, "Rutschen ist schneller als Sprinten (%.1f)" % r.tempo)
+	pruefe(not r.starten(Vector3(0, 0, -7.0), 7.0), "kein zweites Rutschen, solange eins läuft")
+	var zeit := 0.0
+	var weg := 0.0
+	var anteil_start := r.anteil()
+	while r.aktiv and zeit < 3.0:
+		weg += r.tick(t, Vector3.ZERO).length() * t
+		zeit += t
+	pruefe(zeit > 0.3 and zeit <= Rutschen.MAX_DAUER + 0.02, "Rutschen endet nach %.2f s" % zeit)
+	pruefe(weg > 3.0 and weg < 7.0, "Rutschweg %.1f m" % weg)
+	pruefe(anteil_start > 0.9 and r.anteil() == 0.0, "Anteil fällt von voll auf null")
+	pruefe(not r.kann_starten(), "kurz nach dem Rutschen geht es nicht gleich wieder")
+	for i in int(Rutschen.PAUSE / t) + 2:
+		r.tick(t, Vector3.ZERO)
+	pruefe(r.kann_starten(), "nach der Pause geht es wieder")
+	r.starten(Vector3(0, 0, -8.0), 8.0)
+	for i in 10:
+		r.tick(t, Vector3(0, 0, 1))
+	pruefe(r.richtung.z < -0.99, "Rückwärts drücken dreht das Rutschen nicht um")
+	for i in 10:
+		r.tick(t, Vector3(1, 0, 0))
+	pruefe(r.richtung.x > 0.05 and r.richtung.z < -0.8, "Lenken geht nur wenig (%s)" % r.richtung)
+	r.beenden()
+	pruefe(not r.aktiv and r.tick(t, Vector3.ZERO) == Vector3.ZERO, "beendetes Rutschen schiebt nicht mehr")
+	# Waffenhaltung: hängt beim Drehen hinterher, kippt in die Drehung, beim Zielen fast ruhig
+	var h := Haltung.new()
+	var hz := Haltung.new()
+	for i in 30:
+		h.tick(t, Vector2(3.0, 0.0), Vector3.ZERO, true, 0.0, 0.0, 0.0, 0.0)   # 180 Grad/s nach rechts
+		hz.tick(t, Vector2(3.0, 0.0), Vector3.ZERO, true, 1.0, 0.0, 0.0, 0.0)
+	pruefe(h.drehung.y > 0.0 and h.drehung.z < 0.0, "Waffe hängt beim Rechtsdrehen hinterher und kippt (%s)" % h.drehung)
+	pruefe(rad_to_deg(h.drehung.y) <= Haltung.SCHWANKEN_MAX * 1.3, "Schwanken ist begrenzt")
+	pruefe(absf(hz.drehung.y) < absf(h.drehung.y) * 0.3, "beim Zielen schwankt die Waffe kaum")
+	var flick := Haltung.new()
+	for i in 5:
+		flick.tick(t, Vector2(40.0, -30.0), Vector3.ZERO, true, 0.0, 0.0, 0.0, 0.0)
+	pruefe(rad_to_deg(flick.drehung.length()) < 15.0, "auch ein schneller Schwenk reißt die Waffe nicht weg")
+	var seit := Haltung.new()
+	for i in 60:
+		seit.tick(t, Vector2.ZERO, Vector3(4.5, 0, 0), true, 0.0, 0.0, 0.0, 0.0)
+	pruefe(seit.drehung.z < 0.0, "beim Rechtsgehen lehnt die Waffe nach rechts")
+	var land := Haltung.new()
+	land.landen(1.0)
+	var tief := 0.0
+	for i in 30:
+		land.tick(t, Vector2.ZERO, Vector3.ZERO, true, 0.0, 0.0, 0.0, 0.0)
+		tief = minf(tief, land.position.y)
+	pruefe(tief < -0.015, "Landung lässt die Waffe einsacken (%.3f)" % tief)
+	for i in 120:
+		land.tick(t, Vector2.ZERO, Vector3.ZERO, true, 0.0, 0.0, 0.0, 0.0)
+	pruefe(absf(land.position.y) <= Haltung.ATMEN + 0.002, "danach liegt sie wieder ruhig (%.4f)" % land.position.y)
+	var rutsch := Haltung.new()
+	for i in 30:
+		rutsch.tick(t, Vector2.ZERO, Vector3(0, 0, -8.0), true, 0.0, 0.0, 1.0, float(i) * 0.3)
+	pruefe(rad_to_deg(rutsch.drehung.z) > Haltung.RUTSCH_KIPPEN * 0.7, "beim Rutschen kippt die Waffe zur Seite")
+	h.tick(0.0, Vector2(100.0, 0.0), Vector3.ZERO, true, 0.0, 0.0, 0.0, 0.0)
+	pruefe(is_finite(h.drehung.y), "ein Bild ohne Zeit bleibt ohne Folgen")
+
+
+## Hitstop: hält die Zeit kurz an, gibt den alten Wert zurück, lässt fremde Zeitlupe stehen.
+func teste_trefferpause() -> void:
+	Engine.time_scale = 1.0
+	pruefe(Trefferpause.ausloesen(self), "Trefferpause startet")
+	pruefe(Engine.time_scale < 0.2 and Trefferpause.laeuft(), "Welt läuft fast nicht (%.2f)" % Engine.time_scale)
+	pruefe(not Trefferpause.ausloesen(self), "keine zweite Pause gleichzeitig")
+	await create_timer(0.2, true, false, true).timeout
+	nahe(Engine.time_scale, 1.0, "danach läuft die Zeit wieder normal")
+	pruefe(not Trefferpause.laeuft(), "Trefferpause ist vorbei")
+	Trefferpause._letzte_ms = -100000   # Abstand in echter Zeit; Timer laufen headless nach Bildzeit
+	Engine.time_scale = 2.0
+	pruefe(Trefferpause.ausloesen(self), "Trefferpause auch bei schnellerer Zeit")
+	await create_timer(0.2, true, false, true).timeout
+	nahe(Engine.time_scale, 2.0, "vorheriges Tempo kommt zurück")
+	Trefferpause._letzte_ms = -100000
+	Trefferpause.ausloesen(self)
+	Engine.time_scale = 0.5   # jemand anderes stellt die Zeit um
+	await create_timer(0.2, true, false, true).timeout
+	nahe(Engine.time_scale, 0.5, "fremde Zeitlupe bleibt stehen")
+	Trefferpause.an = false
+	pruefe(not Trefferpause.ausloesen(self), "abgeschaltet: keine Pause")
+	Trefferpause.an = true
+	Engine.time_scale = 1.0
 
 
 func teste_szene_klang(_p: WaffenDaten) -> void:

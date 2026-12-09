@@ -1,6 +1,10 @@
 class_name Spieler
 extends CharacterBody3D
-## Ich-Perspektive: Gehen, Sprinten, Ducken, Springen, Umsehen, Kopfwippen und Rückstoß der Kamera.
+## Ich-Perspektive: Gehen, Sprinten, Rutschen (aus dem Sprint ducken), Ducken, Springen (mit Kojotenzeit und
+## Sprungpuffer), Umsehen, Kopfwippen. Rückstoß der Kamera als Feder mit Erholung: Was man beim Dauerfeuer nicht
+## selbst nach unten zieht, holt der Blick nach dem Feuern zum Teil zurück. Erschütterung bei Schlägen und harten
+## Landungen, Hitstop bei Kills (Trefferpause), Sichtfeld weiter beim Sprinten und Rutschen.
+## Die Waffenhaltung (Schwanken, Lehnen, Atmen, Landen) rechnet Haltung, die Waffe übernimmt sie.
 ## Dazu Leben (heilt nach kurzer Ruhe), Tod und die Benutzen-Taste E für Kaufpunkte.
 ## Tarnung: Der Lichtmesser schätzt, wie hell es am Spieler ist; daraus, aus Ducken und Tempo wird die Sichtbarkeit.
 ## Schritte machen Lärm (geduckt keinen), auf den Zombies hören.
@@ -19,6 +23,17 @@ const LUFTSTEUERUNG := 2.5
 const SPRUNG := 4.6
 const KOPF_STEHEN := 1.62
 const KOPF_DUCKEN := 1.0
+const KOPF_RUTSCHEN := 0.82
+const KOJOTENZEIT := 0.12      ## so lange nach dem Verlassen einer Kante darf man noch springen
+const SPRUNG_PUFFER := 0.12    ## so früh vor der Landung gedrückt, springt man beim Aufsetzen
+const ERHOLUNG_PAUSE := 0.14   ## nach dieser Feuerpause holt der Blick den Rückstoß zurück
+const ERHOLUNG_ANTEIL := 0.7   ## Teil des bleibenden Rückstoßes, der zurückgeholt wird
+const ERHOLUNG_TEMPO := 7.0    ## 1/s
+const RUECKSTOSS_ROLLEN := 0.35   ## Grad Rollen der Kamera je Grad Rückstoß nach oben
+const FOV_SPRINT := 5.0        ## Grad mehr Sichtfeld beim Sprinten
+const FOV_RUTSCHEN := 9.0
+const RUTSCH_NEIGUNG := 4.5    ## Grad, so weit kippt die Kamera beim Rutschen
+const ZITTERN_MAX := Vector3(2.4, 2.4, 3.2)   ## Grad bei voller Erschütterung (Nick, Gier, Rollen)
 const EBENE_SPERRE := 16       ## unsichtbare Sperren nur für den Spieler (Schüsse und Zombies gehen hindurch)
 const ANTEIL_BLEIBT := 0.35   ## Teil des Rückstoßes, der die Blickrichtung dauerhaft hebt
 const BLICK_WINKEL := 0.55    ## Kaufpunkt gilt als „im Blick“ ab diesem Skalarprodukt (etwa 57°)
@@ -35,6 +50,8 @@ var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
 var gesundheit := Gesundheit.new()
+var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)
+var rutschen := Rutschen.new()
 var tarnung := Tarnung.new()
 var lichtmesser: Lichtmesser
 var tot := false
@@ -42,7 +59,15 @@ var tot := false
 var kaufpunkt: Kaufpunkt
 
 var _blick := Vector2.ZERO        ## x = Gier (Grad), y = Nick (Grad)
-var _rueckstoss := Vector2.ZERO   ## federt zurück
+var _kamera_feder := Feder.new(160.0, 18.0)   ## Rückstoß und Stöße der Kamera (Grad: Nick, Gier, Rollen)
+var _rueckzug := Vector2.ZERO     ## bleibender Rückstoß, den der Blick nach dem Feuern zurückholt (Grad)
+var _seit_rueckstoss := 10.0
+var _trauma := 0.0                ## Erschütterung 0..1, wirkt im Quadrat
+var _zitter_zeit := 0.0
+var _fov := 0.0                   ## Zusatz-Sichtfeld (Sprint, Rutschen), geglättet
+var _blick_dreh := Vector2.ZERO   ## Blickdrehung seit dem letzten Bild (für die Waffenhaltung)
+var _boden_zeit := 0.0            ## Zeit seit dem letzten Bodenkontakt
+var _sprung_wunsch := 0.0
 var _duckt := false
 var _form: CapsuleShape3D
 var _schwerkraft: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -89,6 +114,8 @@ func _ready() -> void:
 	arsenal.einrichten(self, kamera)
 	arsenal.gewechselt.connect(func(w: Waffe):
 		waffe = w
+		if not w.getroffen.is_connected(_getroffen):
+			w.getroffen.connect(_getroffen)
 		waffe_gewechselt.emit(w))
 	if start_waffe:
 		Steuerung.ausruesten(arsenal.geben(start_waffe, false))   # freier Modus: Aufsätze und Resonanz aus dem Editor
@@ -108,15 +135,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		if waffe and waffe.werte.fov_visier < Waffe.FOV_VISIER:
 			# Optik mit Vergrößerung: Maus im selben Verhältnis langsamer wie das Bild größer
 			e *= lerpf(1.0, tan(deg_to_rad(waffe.werte.fov_visier) / 2.0) / tan(deg_to_rad(Waffe.FOV_VISIER) / 2.0), zielt)
-		_blick.x -= event.relative.x * e * 57.2958
-		_blick.y = clampf(_blick.y - event.relative.y * e * 57.2958, -88.0, 88.0)
+		blick_drehen(Vector2(event.relative.x, -event.relative.y) * e * 57.2958)
+
+
+## Blick um dreh Grad drehen (x = nach rechts, y = nach oben).
+func blick_drehen(dreh: Vector2) -> void:
+	_blick.x -= dreh.x
+	_blick.y = clampf(_blick.y + dreh.y, -88.0, 88.0)
+	_blick_dreh += dreh
+	# Wer den Rückstoß selbst nach unten zieht, bekommt ihn nicht noch einmal zurückgeholt
+	if dreh.y < 0.0:
+		_rueckzug.y = maxf(_rueckzug.y + dreh.y, 0.0)
+	_rueckzug.x = move_toward(_rueckzug.x, 0.0, absf(dreh.x))
 
 
 func _physics_process(delta: float) -> void:
 	tarnung.uhr += delta
 	var steuert := Steuerung.ist_gefangen() and not tot
 	var eingabe := Input.get_vector("links", "rechts", "vor", "zurueck") if steuert else Vector2.ZERO
-	_duckt = Input.is_action_pressed("ducken") and steuert
+	# aus dem Sprint ducken startet das Rutschen; Loslassen beendet es (man steht wieder auf)
+	var lief := sprintet_mit(eingabe)
+	var ducken := Input.is_action_pressed("ducken") and steuert
+	if lief and steuert and Input.is_action_just_pressed("ducken"):
+		rutschen_starten()
+	if rutschen.aktiv and ((steuert and not ducken) or _boden_zeit > 0.15 or tot):
+		rutschen.beenden()
+	_duckt = ducken or rutschen.aktiv
 	var richtung := (Basis(Vector3.UP, deg_to_rad(_blick.x)) * Vector3(eingabe.x, 0, eingabe.y)).normalized()
 	var ziel_tempo := TEMPO_GEHEN
 	if _duckt:
@@ -127,23 +171,37 @@ func _physics_process(delta: float) -> void:
 		ziel_tempo = TEMPO_ZIELEN
 	var ziel := richtung * ziel_tempo
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
-	var rate := (BESCHLEUNIGUNG if richtung != Vector3.ZERO else BREMSEN) if is_on_floor() else LUFTSTEUERUNG
-	horizontal = horizontal.lerp(ziel, 1.0 - exp(-rate * delta))
+	var rutsch := rutschen.tick(delta, richtung)
+	if rutschen.aktiv:
+		horizontal = rutsch
+	else:
+		_duckt = ducken   # Rutschen ist gerade zu Ende gegangen: wieder stehen, wenn Ducken nicht gehalten wird
+		var rate := (BESCHLEUNIGUNG if richtung != Vector3.ZERO else BREMSEN) if is_on_floor() else LUFTSTEUERUNG
+		horizontal = horizontal.lerp(ziel, 1.0 - exp(-rate * delta))
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
-	if is_on_floor():
-		if Input.is_action_just_pressed("springen") and steuert and not _duckt:
-			velocity.y = SPRUNG
+	_boden_zeit = 0.0 if is_on_floor() else _boden_zeit + delta
+	if steuert and Input.is_action_just_pressed("springen"):
+		_sprung_wunsch = SPRUNG_PUFFER
 	else:
+		_sprung_wunsch = maxf(_sprung_wunsch - delta, 0.0)
+	if _sprung_wunsch > 0.0 and steuert and kann_springen():
+		springen()
+	elif not is_on_floor():
 		velocity.y -= _schwerkraft * delta
 	var fall := velocity.y
 	move_and_slide()
+	if rutschen.aktiv and horizontal_tempo() < Rutschen.ENDE_TEMPO * 0.5:
+		rutschen.beenden()   # gegen eine Wand gerutscht
 	if is_on_floor() and not _war_am_boden:
 		_landung = clampf(-fall / 8.0, 0.0, 1.0)
+		haltung.landen(_landung)
+		if fall < -7.5:
+			erschuettern(0.15 + clampf((-fall - 7.5) / 10.0, 0.0, 0.45))
 		if fall < -4.0:
 			Tarnung.laerm(get_tree(), global_position, Tarnung.LAERM_LANDUNG * _trittlautstaerke())
 	_war_am_boden = is_on_floor()
-	_form.height = move_toward(_form.height, 1.2 if _duckt else 1.8, delta * 4.0)
+	_form.height = move_toward(_form.height, 1.2 if _duckt else 1.8, delta * (9.0 if rutschen.aktiv else 4.0))
 	get_child(0).position.y = _form.height / 2.0
 	var tempo := horizontal_tempo()
 	if is_on_floor() and tempo > 0.3:
@@ -173,16 +231,26 @@ func _process(delta: float) -> void:
 		if kaufpunkt and benutzen:
 			if not kaufpunkt.benutzen(self):
 				_spiele(Klang.absage(), -8.0)
-	_rueckstoss = Rueckstoss.erholen(_rueckstoss, delta, 9.0)
+	var stoss := _kamera_feder.tick(delta)
+	_rueckstoss_erholen(delta)
+	var zittern := _zittern(delta)
 	_landung = move_toward(_landung, 0.0, delta * 4.0)
-	var hoehe := 0.35 if tot else (KOPF_DUCKEN if _duckt else KOPF_STEHEN)
+	var rutsch := rutschen.anteil()
+	var hoehe := 0.35 if tot else (KOPF_RUTSCHEN if rutschen.aktiv else (KOPF_DUCKEN if _duckt else KOPF_STEHEN))
 	var zielt := waffe.zielen if waffe else 0.0
-	var wipp := clampf(horizontal_tempo() / TEMPO_GEHEN, 0.0, 1.6) * lerpf(1.0, 0.25, zielt) if is_on_floor() else 0.0
-	_kopf_hoehe = lerpf(_kopf_hoehe, hoehe, 1.0 - exp(-delta * (2.5 if tot else 12.0)))
+	var wipp := clampf(horizontal_tempo() / TEMPO_GEHEN, 0.0, 1.6) * lerpf(1.0, 0.25, zielt) * (1.0 - rutsch) if is_on_floor() else 0.0
+	_kopf_hoehe = lerpf(_kopf_hoehe, hoehe, 1.0 - exp(-delta * (2.5 if tot else (16.0 if rutschen.aktiv else 12.0))))
 	var fuesse := get_global_transform_interpolated().origin
 	kopf.global_position = fuesse + Vector3(0, _kopf_hoehe - absf(sin(schritt_phase)) * 0.035 * wipp - ease(_landung, 0.5) * 0.08, 0)
-	kopf.rotation_degrees = Vector3(_blick.y + _rueckstoss.y, _blick.x + _rueckstoss.x, 0.0)
-	kamera.rotation_degrees.z = _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + (_todes_neigung if tot else 0.0)
+	kopf.rotation_degrees = Vector3(_blick.y + stoss.x + zittern.x, _blick.x + stoss.y + zittern.y, 0.0)
+	kamera.rotation_degrees.z = _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + stoss.z + zittern.z \
+		+ RUTSCH_NEIGUNG * rutsch + (_todes_neigung if tot else 0.0)
+	# Waffenhaltung und Sichtfeld folgen der Bewegung
+	var lokal := Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	haltung.tick(delta, _blick_dreh, lokal, is_on_floor(), zielt, 1.0 if sprintet() else 0.0, rutsch, schritt_phase)
+	_blick_dreh = Vector2.ZERO
+	var fov_ziel := (FOV_SPRINT if sprintet() else 0.0) + FOV_RUTSCHEN * rutsch
+	_fov = lerpf(_fov, 0.0 if tot else fov_ziel, 1.0 - exp(-delta * 7.0))
 
 
 var _todes_neigung := 0.0
@@ -192,7 +260,7 @@ var _todes_neigung := 0.0
 func tarnung_messen() -> void:
 	var huefte := global_position + Vector3(0, 0.5, 0)
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
-	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]), _duckt, horizontal_tempo())
+	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]), _duckt and not rutschen.aktiv, horizontal_tempo())
 
 
 ## Schlag eines Zombies. von = Ort des Angreifers (für die Richtungsanzeige im HUD).
@@ -200,8 +268,11 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 	if tot or menge <= 0.0:
 		return
 	var toedlich := gesundheit.schaden(menge)
-	# Kopf ruckt vom Schlag weg
-	_rueckstoss += Vector2(randf_range(-2.5, 2.5), randf_range(2.0, 3.5))
+	# Kopf ruckt vom Schlag weg, das Bild bebt, die Waffe wird zur Seite gestoßen
+	var seite := clampf((Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * (von - global_position)).x, -1.0, 1.0)
+	_kamera_feder.versetzen(Vector3(randf_range(2.0, 3.5), randf_range(-2.5, 2.5), -seite * randf_range(2.0, 3.5)))
+	erschuettern(clampf(0.22 + menge / 120.0, 0.0, 0.6))
+	haltung.stoss(-seite)
 	_spiele(Klang.spieler_treffer(), -4.0, randf_range(0.9, 1.05))
 	verletzt.emit(menge, von)
 	if toedlich:
@@ -283,11 +354,103 @@ func _spiele(strom: AudioStream, lautstaerke: float, tonhoehe := 1.0, spieler: A
 	s.play()
 
 
-## Wird von der Waffe pro Schuss aufgerufen (Grad).
+## Wird von der Waffe pro Schuss aufgerufen (Grad, x = seitlich, y = hoch). Ein Teil hebt den Blick (davon holt
+## der Blick nach dem Feuern ERHOLUNG_ANTEIL zurück), der Rest ist ein Kick der Kamerafeder mit etwas Rollen.
 func rueckstoss_geben(kick: Vector2) -> void:
-	_blick.y = clampf(_blick.y + kick.y * ANTEIL_BLEIBT, -88.0, 88.0)
-	_blick.x -= kick.x * ANTEIL_BLEIBT
-	_rueckstoss += Vector2(-kick.x, kick.y) * (1.0 - ANTEIL_BLEIBT)
+	var bleibt := kick * ANTEIL_BLEIBT
+	_blick.y = clampf(_blick.y + bleibt.y, -88.0, 88.0)
+	_blick.x -= bleibt.x
+	_rueckzug += bleibt * ERHOLUNG_ANTEIL
+	_seit_rueckstoss = 0.0
+	var rest := kick * (1.0 - ANTEIL_BLEIBT)
+	_kamera_feder.versetzen(Vector3(rest.y, -rest.x, randf_range(-1.0, 1.0) * kick.y * RUECKSTOSS_ROLLEN))
+	_kamera_feder.stoss(Vector3(rest.y * 5.0, 0.0, 0.0))
+
+
+## Nach einer kurzen Feuerpause wandert der Blick um den gemerkten Rückstoß zurück.
+func _rueckstoss_erholen(delta: float) -> void:
+	_seit_rueckstoss += delta
+	if _seit_rueckstoss < ERHOLUNG_PAUSE or _rueckzug == Vector2.ZERO or tot:
+		return
+	var schritt := _rueckzug * (1.0 - exp(-ERHOLUNG_TEMPO * delta))
+	_blick.y = clampf(_blick.y - schritt.y, -88.0, 88.0)
+	_blick.x += schritt.x
+	_rueckzug -= schritt
+	if _rueckzug.length() < 0.01:
+		_rueckzug = Vector2.ZERO
+
+
+## Rest des Rückstoßes, den der Blick noch zurückholt (Grad).
+func rueckzug() -> Vector2:
+	return _rueckzug
+
+
+## Bild beben lassen (staerke 0..1, addiert sich, klingt in gut einer halben Sekunde ab). Für Schläge, harte
+## Landungen und alles Laute in der Nähe (Explosionen, Stampfen).
+func erschuettern(staerke: float) -> void:
+	_trauma = clampf(_trauma + staerke, 0.0, 1.0)
+
+
+func erschuetterung() -> float:
+	return _trauma
+
+
+func _zittern(delta: float) -> Vector3:
+	if _trauma <= 0.0:
+		return Vector3.ZERO
+	_trauma = maxf(_trauma - delta * 1.6, 0.0)
+	_zitter_zeit += delta
+	var t := _zitter_zeit * 22.0
+	var welle := Vector3(sin(t) + 0.5 * sin(t * 2.3 + 1.0), sin(t * 1.3 + 2.0) + 0.5 * sin(t * 2.9), sin(t * 0.9 + 4.0) + 0.5 * sin(t * 2.1 + 3.0))
+	return welle / 1.5 * ZITTERN_MAX * _trauma * _trauma
+
+
+## Zusätzliches Sichtfeld (Grad) beim Sprinten und Rutschen; beim Zielen keins.
+func fov_zusatz() -> float:
+	var zielt := waffe.zielen if waffe else 0.0
+	return _fov * (1.0 - zielt)
+
+
+## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.
+func _getroffen(art: int) -> void:
+	if art == Waffe.KILL and not tot:
+		Trefferpause.ausloesen(get_tree())
+		_kamera_feder.stoss(Vector3(6.0, 0.0, randf_range(-1.0, 1.0) * 10.0))
+
+
+func kann_springen() -> bool:
+	return not tot and _boden_zeit <= KOJOTENZEIT and (not _duckt or rutschen.aktiv) and velocity.y <= 0.5
+
+
+## Absprung; aus dem Rutschen bleibt der Schwung erhalten.
+func springen() -> void:
+	velocity.y = SPRUNG
+	_sprung_wunsch = 0.0
+	_boden_zeit = KOJOTENZEIT + 1.0
+	if rutschen.aktiv:
+		rutschen.beenden()
+		_duckt = false
+	haltung.springen()
+
+
+## Rutschen aus vollem Lauf starten (sonst false). Für Tests auch direkt aufrufbar.
+func rutschen_starten() -> bool:
+	if tot or not is_on_floor() or horizontal_tempo() < TEMPO_GEHEN * 0.8:
+		return false
+	if not rutschen.starten(Vector3(velocity.x, 0.0, velocity.z), horizontal_tempo(), sprint_faktor):
+		return false
+	_duckt = true
+	velocity.x = rutschen.richtung.x * rutschen.tempo
+	velocity.z = rutschen.richtung.z * rutschen.tempo
+	_spiele(Klang.hieb(), -10.0, randf_range(0.7, 0.8))
+	_spiele(Klang.schritt(), -11.0, 0.65, _schritte)
+	Tarnung.laerm(get_tree(), global_position, Tarnung.LAERM_SPRINT * _trittlautstaerke())
+	erschuettern(0.12)
+	return true
+
+
+func rutscht() -> bool:
+	return rutschen.aktiv
 
 
 func sprintet() -> bool:
