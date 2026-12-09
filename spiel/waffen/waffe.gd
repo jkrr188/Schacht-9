@@ -65,6 +65,8 @@ var _vorn := 0.16
 var _muendung_y := 0.06
 var _visier_ohne := POS_VISIER
 var _anbau: Node3D                     ## sichtbare Aufsätze
+var _netz: MeshInstance3D              ## das Netz des Modells (Aufsätze können Teile davon ersetzen)
+var _netz_ganz: Mesh                   ## das Netz mit allen Teilen
 var _laserpunkt: MeshInstance3D
 var _resonanzbahn: Node3D
 var _optik: ResonanzOptik            ## Bauteil, Schussspur und Klang der Resonanz (magie/resonanzoptik.gd)
@@ -123,6 +125,9 @@ func _baue_modell() -> void:
 	for netz in _modell.find_children("*", "MeshInstance3D", true, false):
 		(netz as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(netz as MeshInstance3D).layers = EBENE_WAFFE
+		if _netz == null:
+			_netz = netz
+			_netz_ganz = _netz.mesh
 	# Fülllicht nur für die Waffe (wirkt nicht auf die Welt), damit sie auch im Dunkeln gut lesbar ist
 	var fuell := OmniLight3D.new()
 	fuell.light_cull_mask = EBENE_WAFFE
@@ -575,6 +580,8 @@ func _resonanz_zeigen() -> void:
 
 
 ## Setzt die Modelle der Aufsätze an die Waffe und verschiebt Mündung und Visierlinie.
+## Mit Eintrag in Halterungen sitzt jeder Aufsatz an seinem Punkt am Modell, ersetzte Teile (Magazin, Schaft, Abzug)
+## verschwinden aus dem Modell. Ohne Eintrag (Sonderwaffen haben keine Aufsätze) gilt eine grobe Schätzung aus dem Umriss.
 func _anbau_zeigen() -> void:
 	for k in _anbau.get_children():
 		_anbau.remove_child(k)
@@ -582,32 +589,44 @@ func _anbau_zeigen() -> void:
 	var muendung_z := -_vorn
 	_pos_visier = _visier_ohne
 	var pistole := daten.art == "pistole"
+	var kennung := Arsenal.kennung(daten)
+	var halterung := Halterungen.hat(kennung)
+	var s := daten.skala
+	var am_modell := _modell_netz_transform()
+	if _netz and _netz_ganz:
+		_netz.mesh = Halterungen.ohne_teile(_netz_ganz, Halterungen.verdeckt(kennung, aufsaetze))
 	for id in aufsaetze:
-		var m := Aufsaetze.modell(id, EBENE_WAFFE)
-		for netz in m.find_children("*", "MeshInstance3D", true, false):
-			(netz as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		match Aufsaetze.platz_von(id):
-			"optik":
-				var klein := 0.75 if pistole else 1.0   # Pistolen bekommen kleinere Visiere
-				m.scale = Vector3.ONE * klein
-				m.position = Vector3(0, _oben - 0.002, -_vorn * (0.3 if pistole else 0.42))
-				var mitte: float = 0.03 if id == "zielfernrohr" else (0.024 if id == "holo" else 0.021)
-				_pos_visier = _visier_ohne - Vector3(0, mitte * klein - 0.002, 0)
-			"lauf":
-				m.position = Vector3(0, _muendung_y, -_vorn + 0.004)
-				muendung_z = -_vorn - float(Aufsaetze.LAUF_LAENGE.get(id, 0.0))
-			"unterlauf":
-				var unter := _muendung_y - (0.03 if pistole else 0.035)
-				m.position = Vector3(0, unter, -_vorn * (0.8 if pistole else 0.68))
-				if id == "laser":
-					_laser_quelle = Vector3(0, unter - 0.01, m.position.z - 0.025)
-			"magazin":
-				m.position = Vector3(0, _unten + 0.03, -_vorn * (0.05 if pistole else 0.3))
-			"schaft":
-				m.position = Vector3(0, _oben * 0.35, 0.0)
-			"abzug":
-				m.position = Vector3(0, _unten * 0.35, -_vorn * 0.12)
-		_anbau.add_child(m)
+		var platz := Aufsaetze.platz_von(id)
+		var orte: Array[Vector3] = Halterungen.orte(kennung, id) if halterung else []
+		if orte.is_empty():
+			orte = [Vector3.INF]
+		for ort in orte:
+			var m := Aufsaetze.modell(id, EBENE_WAFFE, Halterungen.form(kennung, id, s) if halterung else {})
+			for netz in m.find_children("*", "MeshInstance3D", true, false):
+				(netz as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var hier := am_modell * ort if ort != Vector3.INF else Vector3.INF
+			match platz:
+				"optik":
+					var klein := 0.75 if pistole else 1.0   # Pistolen bekommen kleinere Visiere
+					m.scale = Vector3.ONE * klein
+					m.position = hier if hier != Vector3.INF else Vector3(0, _oben - 0.002, -_vorn * (0.3 if pistole else 0.42))
+					var mitte: float = 0.03 if id == "zielfernrohr" else (0.024 if id == "holo" else 0.021)
+					_pos_visier = _visier_ohne - Vector3(0, (m.position.y - _oben) + mitte * klein - 0.002, 0)
+				"lauf":
+					m.position = hier + Vector3(0, 0, 0.004) if hier != Vector3.INF else Vector3(0, _muendung_y, -_vorn + 0.004)
+					muendung_z = minf(muendung_z, m.position.z - 0.004 - float(Aufsaetze.LAUF_LAENGE.get(id, 0.0)))
+				"unterlauf":
+					var unter := _muendung_y - (0.03 if pistole else 0.035)
+					m.position = hier if hier != Vector3.INF else Vector3(0, unter, -_vorn * (0.8 if pistole else 0.68))
+					if id == "laser":
+						_laser_quelle = m.position + Vector3(0, -0.01, -0.025)
+				"magazin":
+					m.position = hier if hier != Vector3.INF else Vector3(0, _unten + 0.03, -_vorn * (0.05 if pistole else 0.3))
+				"schaft":
+					m.position = hier if hier != Vector3.INF else Vector3(0, _oben * 0.35, 0.0)
+				"abzug":
+					m.position = hier if hier != Vector3.INF else Vector3(0, _unten * 0.35, -_vorn * 0.12)
+			_anbau.add_child(m)
 	_muendung.position.z = muendung_z - 0.08 * daten.skala
 	_blitz_quad.size = Vector2(0.13, 0.13) * (1.6 if daten.ist_schrot() else 1.0) * (0.35 if gedaempft() else 1.0)
 	if aufsaetze.has("laser") and _laserpunkt == null:
@@ -648,6 +667,22 @@ func _anbau_zeigen() -> void:
 		_laserpunkt = null
 		_laserstrahl.queue_free()
 		_laserstrahl = null
+
+
+## Punkt am Modell (Modelleinheiten wie in Halterungen) in Weltkoordinaten (Marken im Waffeneditor).
+func ort_am_modell(p: Vector3) -> Vector3:
+	return _halter.global_transform * (_modell_netz_transform() * p)
+
+
+## Von Modelleinheiten (Netz des Modells, siehe Halterungen) in den Halter umrechnen.
+func _modell_netz_transform() -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var k: Node = _netz if _netz else _modell
+	while k != null and k != _halter:
+		if k is Node3D:
+			t = (k as Node3D).transform * t
+		k = k.get_parent()
+	return t
 
 
 ## Roter Punkt dort, wohin die Waffe aus der Hüfte zeigt (nur mit Laser, nicht beim Zielen).

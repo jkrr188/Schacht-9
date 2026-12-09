@@ -174,19 +174,63 @@ func teste_aufsaetze() -> void:
 			if Aufsaetze.passt(id, Arsenal.daten(kennung)) == "":
 				anzahl += 1
 		pruefe(anzahl >= 4, "an %s passen mindestens vier Aufsätze (%d)" % [kennung, anzahl])
+	teste_halterungen()
+
+
+## Halterungen: was an welche Waffe passt, wo es sitzt und welche Teile des Modells es ersetzt.
+func teste_halterungen() -> void:
+	for kennung: String in Arsenal.ALLE:
+		pruefe(Halterungen.hat(kennung), "%s hat Halterungen" % kennung)
+		var h: Dictionary = Halterungen.WAFFEN.get(kennung, {})
+		for id: String in h.get("passt", []):
+			pruefe(Aufsaetze.ALLE.has(id), "%s: bekannter Aufsatz %s" % [kennung, id])
+			pruefe(not Halterungen.orte(kennung, id).is_empty(), "%s: %s hat einen Ort" % [kennung, id])
+			var form := Halterungen.form(kennung, id, Arsenal.daten(kennung).skala)
+			var m := Aufsaetze.modell(id, 1, form)
+			pruefe(m.find_children("*", "MeshInstance3D", true, false).size() > 0, "%s: %s hat ein Modell an der Waffe" % [kennung, id])
+			m.free()
+	for kennung: String in Arsenal.SONDER:
+		pruefe(not Halterungen.hat(kennung) and Aufsaetze.passt("rotpunkt", Arsenal.daten(kennung)) == "Eigenes Rohrpost-System", "%s: keine Aufsätze" % kennung)
+	var flinte := Arsenal.daten("doppelflinte")
+	var pumpe := Arsenal.daten("pumpgun")
+	var revolver := Arsenal.daten("revolver")
+	for id in ["schalldaempfer", "rotpunkt", "holo", "kurzlauf", "magazin_gross", "gurt", "klappschaft", "schnellabzug"]:
+		pruefe(Aufsaetze.passt(id, flinte) != "", "Doppelflinte: kein %s" % Aufsaetze.name_von(id))
+	for id in ["schalldaempfer", "griff", "trommel", "gurt", "zielfernrohr"]:
+		pruefe(Aufsaetze.passt(id, pumpe) != "", "Pumpgun: kein %s" % Aufsaetze.name_von(id))
+	pruefe(Aufsaetze.passt("schnellwechsel", revolver) == "" and Aufsaetze.passt("schalldaempfer", revolver) != "",
+		"Revolver: Schnelllader ja, Dämpfer nein")
+	pruefe(Aufsaetze.passt("zielfernrohr", pumpe) == "Nur für Revolver und Sturmgewehr", "Grund nennt die passenden Waffen")
+	pruefe(Halterungen.orte("doppelflinte", "langer_lauf").size() == 2, "Doppelflinte: Laufaufsatz an beiden Läufen")
+	pruefe(Halterungen.magazin_art("pumpgun", "schnellwechsel") == "halter" and Halterungen.magazin_art("pumpgun", "magazin_gross") == "rohr",
+		"Pumpgun: Patronenhalter und Röhrenverlängerung")
+	# ersetzte Teile: genau das Magazin (Schaft, Abzug) fällt aus dem Netz, der Rest bleibt
+	for kennung: String in Arsenal.ALLE:
+		var d := Arsenal.daten(kennung)
+		var modell := (load(d.modell) as PackedScene).instantiate()
+		var netz := (modell.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		var alle := (netz.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+		for id: String in ["magazin_gross", "klappschaft", "feinabzug"]:
+			var weg := Halterungen.verdeckt(kennung, [id])
+			if weg.is_empty() or not Halterungen.passt_an(kennung, id):
+				continue
+			var ohne := Halterungen.ohne_teile(netz, weg)
+			var rest := (ohne.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+			pruefe(rest < alle and rest > alle * 0.55, "%s: %s ersetzt ein Teil des Modells (%d von %d Ecken bleiben)" % [kennung, id, rest, alle])
+		modell.free()
 
 
 ## Ausrüstung aus dem Waffeneditor: nur Passendes bleibt, Blättern mit „nichts“, Speicherform.
 func teste_ausruestung() -> void:
 	var e := Ausruestung.bereinigen("dienstpistole", {"aufsaetze": ["rotpunkt", "holo", "griff", "gibt_es_nicht", "laser", 7],
 		"resonanz": "echo", "stufe": 9})
-	pruefe(e.aufsaetze == ["holo", "laser"], "Editor: eine Optik, kein Griff an der Pistole (%s)" % [e.aufsaetze])
+	pruefe(e.aufsaetze == ["rotpunkt", "laser"], "Editor: eine Optik, kein Holo und kein Griff an der Pistole (%s)" % [e.aufsaetze])
 	pruefe(e.resonanz == "echo" and e.stufe == Resonanz.STUFEN, "Editor: Stufe wird begrenzt")
 	pruefe(Ausruestung.bereinigen("pumpgun", "Unsinn") == {"aufsaetze": [], "resonanz": "", "stufe": 0}, "Editor: kaputter Eintrag wird leer")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "zauber", "stufe": 2}).resonanz == "", "Editor: unbekannte Resonanz fällt weg")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "echo", "stufe": 0}).resonanz == "", "Editor: Resonanz braucht Stufe")
 	var mp := Arsenal.daten("maschinenpistole")
-	pruefe(Ausruestung.auswahl("magazin", mp) == ["magazin_gross", "trommel", "schnellwechsel", "gurt"], "Editor: alle Magazine für die MP")
+	pruefe(Ausruestung.auswahl("magazin", mp) == ["magazin_gross", "trommel", "schnellwechsel"], "Editor: Magazine für die MP, kein Gurt")
 	pruefe(Ausruestung.auswahl("schaft", Arsenal.daten("dienstpistole")).is_empty(), "Editor: kein Schaft für Pistolen")
 	for kennung: String in Arsenal.ALLE:
 		var d := Arsenal.daten(kennung)

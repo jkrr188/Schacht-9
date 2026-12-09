@@ -451,10 +451,11 @@ func teste_werkbank(b: Bunker) -> void:
 	w.set_process(true)
 	pruefe(_aufsatzkauf(b, "rotpunkt").benutzen(sp) and not w.hat_aufsatz("zielfernrohr"), "Rotpunkt ersetzt das Fernrohr")
 	pruefe(w._anbau.get_child_count() >= 3, "Aufsätze sitzen sichtbar an der Waffe")
+	pruefe(w._netz.mesh != w._netz_ganz, "großes Magazin ersetzt das Magazin des Modells")
 	# Pistole: kein Griff, kein Fernrohr
 	sp.arsenal.wechseln(1)
 	pruefe(not sp.waffe.hat_aufsatz("rotpunkt"), "jede Waffe hat ihre eigenen Aufsätze")
-	pruefe(_aufsatzkauf(b, "zielfernrohr").hindernis(sp) == "Nur für Gewehr und Revolver", "kein Zielfernrohr an der Pumpgun")
+	pruefe(_aufsatzkauf(b, "zielfernrohr").hindernis(sp) == "Nur für Revolver und Sturmgewehr", "kein Zielfernrohr an der Pumpgun")
 	# Aufsätze bleiben beim Munitionskauf an der Wand
 	sp.arsenal.wechseln(0)
 	sp.arsenal.geben(Arsenal.daten("sturmgewehr"))
@@ -1181,7 +1182,7 @@ func teste_menue() -> void:
 		pruefe(not Steuerung.im_menue(), "in der Grube gilt wieder die Spielsteuerung")
 		pruefe(g.spieler.waffe.daten.name == "Pumpgun", "Startwaffe aus dem Menü (%s)" % g.spieler.waffe.daten.name)
 		var w := g.spieler.waffe
-		pruefe(w.hat_aufsatz("griff") and w.hat_aufsatz("schalldaempfer") and w.resonanz == "seelenfaden" and w.resonanz_stufe == 2,
+		pruefe(w.hat_aufsatz("laser") and w.hat_aufsatz("kurzlauf") and w.resonanz == "seelenfaden" and w.resonanz_stufe == 2,
 			"freier Modus: Pumpgun spawnt mit Ausrüstung aus dem Editor (%s, %s %d)" % [w.aufsaetze, w.resonanz, w.resonanz_stufe])
 		pruefe(w.magazin.inhalt == w.magazin.groesse and w.werte.schaden > w.daten.schaden, "freier Modus: voll geladen und verstärkt")
 		pruefe(g.hud._waffen_name.text.contains("Seelenfaden"), "HUD zeigt die Resonanz der Startwaffe")
@@ -1220,13 +1221,27 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	while ed.kennung != "pumpgun":
 		ed.waffe_waehlen(1)
 	ed.alles_abnehmen()
-	pruefe(ed.reihen.optik.disabled and ed.reihen.optik.text == "passt nicht" or not ed.reihen.optik.disabled, "Editor: Platz ohne Auswahl ist gesperrt")
-	pruefe(ed.reihen.schaft.text == "—", "Editor: leerer Platz zeigt einen Strich")
+	pruefe(ed.waffen_knoepfe.pumpgun.button_pressed and not ed.waffen_knoepfe.revolver.button_pressed, "Editor: Liste zeigt die gewählte Waffe")
+	pruefe(ed._namen.schaft.text == "leer" and not ed.reihen.schaft.disabled, "Editor: leerer Platz heißt „leer“")
+	# Kompatibilität: an der Pumpgun kein Griff und kein Dämpfer, an der Doppelflinte keine Optik
 	ed.reihen.unterlauf.pressed.emit()
-	pruefe(ed.reihen.unterlauf.text == "Griff" and ed.vorschau.hat_aufsatz("griff"), "Editor: Griff an der Vorschau")
-	(ed.reihen.lauf.get_parent().get_child(3) as Button).pressed.emit()
-	pruefe(ed.vorschau.hat_aufsatz("schalldaempfer") and ed.vorschau.gedaempft(), "Editor: Schalldämpfer an der Vorschau")
-	pruefe(ed.vorschau._anbau.get_child_count() >= 2, "Editor: Aufsätze sind an der Vorschau zu sehen")
+	var ids := ed.optionen.map(func(b: Button): return b.get_meta("id"))
+	pruefe(ed.aktiver_platz == "unterlauf" and ids == ["", "laser"], "Editor: am Unterlauf der Pumpgun nur der Laser (%s)" % [ids])
+	ed.optionen[1].pressed.emit()
+	pruefe(ed._namen.unterlauf.text == "Laser" and ed.vorschau.hat_aufsatz("laser") and ed.optionen[1].button_pressed, "Editor: Laser an der Vorschau")
+	ed.platz_waehlen("lauf")
+	ids = ed.optionen.map(func(b: Button): return b.get_meta("id"))
+	pruefe(not ids.has("schalldaempfer") and ids.has("kurzlauf"), "Editor: kein Schalldämpfer an der Pumpgun (%s)" % [ids])
+	ed.aufsatz_setzen("lauf", "kurzlauf")
+	pruefe(ed.vorschau.hat_aufsatz("kurzlauf") and ed.vorschau._anbau.get_child_count() >= 2, "Editor: Aufsätze sind an der Vorschau zu sehen")
+	ed.optionen[0].mouse_entered.emit()
+	pruefe(ed._werte_zeilen.schaden[0].text == str(roundi(Arsenal.daten("pumpgun").schaden)), "Editor: Zeigen auf „ohne“ zeigt die Werte vorab")
+	ed.optionen[0].mouse_exited.emit()
+	pruefe(ed.marke("lauf") != Vector2.INF and ed.marke("schaft") != Vector2.INF, "Editor: Marken an der Waffe")
+	ed.waffe_setzen("doppelflinte")
+	pruefe(ed.reihen.optik.disabled and ed._namen.optik.text == "passt nicht" and ed.marke("optik") == Vector2.INF, "Editor: keine Optik an der Doppelflinte")
+	ed.waffe_setzen("pumpgun")
+	pruefe(ed.vorschau.hat_aufsatz("laser") and ed.vorschau.hat_aufsatz("kurzlauf"), "Editor: Pumpgun behält ihre Aufsätze")
 	ed.resonanz_waehlen(-1)
 	pruefe(ed.eintrag.resonanz == Resonanz.ARTEN.keys()[-1] and ed.eintrag.stufe == 1, "Editor: Resonanz rückwärts, Stufe I")
 	while ed.eintrag.resonanz != "seelenfaden":
@@ -1236,7 +1251,7 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	pruefe(ed.resonanz_knopf.text == "Seelenfaden", "Editor: Name der Resonanz")
 	pruefe(ed._werte_zeilen.schaden[1].text.begins_with("+"), "Editor: Werte zeigen den Gewinn an Schaden")
 	var e := Steuerung.ausruestung_von("pumpgun")
-	pruefe(e.aufsaetze.has("griff") and e.resonanz == "seelenfaden" and e.stufe == 2, "Editor: Ausrüstung ist gespeichert")
+	pruefe(e.aufsaetze.has("laser") and e.resonanz == "seelenfaden" and e.stufe == 2, "Editor: Ausrüstung ist gespeichert")
 	# Modus: Normal blendet einen Hinweis ein, Frei nicht
 	m.normal_knopf.pressed.emit()
 	pruefe(not Steuerung.frei and ed._modus_hinweis.visible and m.normal_knopf.button_pressed and not m.frei_knopf.button_pressed, "Schalter auf Normal")
@@ -1245,7 +1260,7 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	ed.fertig.pressed.emit()
 	await process_frame
 	pruefe(m.editor == null and m.startwahl.text == "Pumpgun", "Fertig schließt den Editor, Menü zeigt die Waffe")
-	pruefe(m._ausruestung_text.text.contains("Griff") and m._ausruestung_text.text.contains("Seelenfaden II"), "Menü zeigt die Ausrüstung")
+	pruefe(m._ausruestung_text.text.contains("Laser") and m._ausruestung_text.text.contains("Seelenfaden II"), "Menü zeigt die Ausrüstung")
 	# Normal: nackte Waffe beim Spawn
 	Steuerung.frei = false
 	var sp := Spieler.new()
