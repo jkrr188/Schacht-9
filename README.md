@@ -17,10 +17,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   repetiert nach jedem Schuss), Doppelflinte · Maschinenpistole · Sturmgewehr (Holzschaft, Dauerfeuer). Schrot verteilt
   8 bis 10 Kugeln, die pro Zombie als ein Treffer zählen. Jede Art hat ihren eigenen Schussklang.
 - **Startwaffe** im Hauptmenü wählen (alle Waffen, gilt für alle Maps und wird gespeichert).
-- **Waffeneditor** im Hauptmenü („Anpassen“): links dreht sich die Startwaffe in 3D (mit der Maus drehbar), rechts für
-  jeden der sechs Plätze ein Aufsatz zum Durchblättern, dazu eine Resonanz mit Stufe I–III und die Werte im Vergleich zur
-  nackten Waffe. Der Schalter oben
-  rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
+- **Waffeneditor** im Hauptmenü („Anpassen“): Die Startwaffe steht groß über die ganze Fläche (ziehen dreht, Mausrad
+  zoomt), Marken an der Waffe zeigen die Plätze. Links alle Waffen nach Art, rechts die sechs Plätze als Kacheln: ein Klick
+  zeigt darunter nur die Aufsätze, die an diese Waffe passen, mit ihrer Wirkung; Zeigen auf einen Aufsatz zeigt vorab, was er
+  an den Werten ändert. Dazu eine Resonanz mit Stufe I–III und unten die Werte als Balken im Vergleich zur nackten Waffe.
+  Der Schalter oben rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
 - **Wandkauf**: Jede Standardwaffe außer der Dienstpistole hängt im Bunker als beleuchtete Tafel an einer Wand (Preis 500 bis
   1400): Wachpistole in der Schachthalle, Pumpgun und Doppelflinte im Lager, Maschinenpistole in der Kantine,
   Schnellfeuerpistole in der Werkstatt, Sturmgewehr im Labor, Revolver im Generatorraum. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
@@ -44,7 +45,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Unterlauf: Griff, Laser mit sichtbarem Strahl · Magazin: groß, Trommel, Schnellwechsel, Gurt · Schaft: Klapp- und
   Präzisionsschaft · Abzug: Schnell- und Feinabzug), 500 bis 2000 Punkte. Damit lässt sich umbauen: die MP mit schwerem
   Lauf, Präzisionsschaft und Feinabzug zum Gewehr, das Sturmgewehr mit Kurzlauf, Klappschaft und Schnellabzug fast zur MP. Draufschauen und E baut den Aufsatz an die Waffe in der Hand, ohne Menü; ein neuer
-  Aufsatz ersetzt den im selben Platz. Aufsätze sitzen sichtbar an der Waffe. Mit Schalldämpfer hören Zombies einen Schuss
+  Aufsatz ersetzt den im selben Platz. Was an welche Waffe passt und wo es sitzt, steht je Waffe in `waffen/halterungen.gd`
+  (kein Dämpfer an Schrotflinten und Revolver, keine Optik an der Doppelflinte, Gurt nur am Sturmgewehr …); das gilt für
+  Werkbank, Waffeneditor und Run-Karten. Magazine, Schäfte und Abzüge ersetzen das Teil des Modells (das Originalmagazin
+  verschwindet), Läufe sitzen an der Mündung (an der Doppelflinte an beiden), an Pumpgun, Doppelflinte und Revolver wird
+  „Schnellwechsel“ zum Patronenhalter an der Seite. Mit Schalldämpfer hören Zombies einen Schuss
   nur noch 6 statt 30 m weit; das Zielfernrohr vergrößert und zeigt beim Zielen den runden Blick durchs Glas.
 - **Resonanzkammer** neben der Schachthalle (braucht Strom): Waffe in der Hand mit einer von sechs Resonanzen aufladen,
   Stufe I/II/III für 5000/15000/30000 Punkte. Mehr Schaden und Munition, die Waffe leuchtet in ihrer Farbe, dazu ein Effekt:
@@ -147,7 +152,7 @@ spiel/
 ├── project.godot · icon.svg · CREDITS.md · export_presets.cfg
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
