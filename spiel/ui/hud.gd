@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Fadenkreuz, Trefferanzeige, Munition, Bildrate, Tastenhilfe und Pausenhinweis.
 ## In einer Partie zusätzlich: Punkte, Welle, Ansagen, Kaufhinweis, Verletzung (roter Rand und Richtung), Partie-Ende
-## und die Tarnung (VersteckAnzeige: Auge, Stufe, Ring, wenn ein Zombie etwas bemerkt). Im Run statt der Welle die
+## und die Tarnung (VersteckAnzeige: Auge, Stufe, Ring, wenn ein Zombie etwas bemerkt), dazu die Anzugmodule (Modulleiste). Im Run statt der Welle die
 ## Abschnitte, das Ziel und der Balken des Reaktorwesens (RunAnzeige).
 ## In der Zombie-Grube (Schießbude): Punkte, Kopfschuss-Serie als großes „×3“ und Statistik oben links.
 
@@ -76,6 +76,7 @@ var _bude: Schiessbude
 var _statistik: Label
 var _faktor_gezeigt := 0
 var versteck: VersteckAnzeige
+var module: Modulleiste
 
 
 func verbinden(w: Waffe) -> void:
@@ -126,6 +127,10 @@ func verbinden_partie(b: Bunker) -> void:
 	versteck.verbinden(b.spieler)
 	add_child(versteck)
 	move_child(versteck, 0)   # unter Texten und Pausenschleier
+	module = Modulleiste.new()
+	module.verbinden(b.spieler.anzug)
+	add_child(module)
+	move_child(module, 1)
 	if b.regie is RunRegie:
 		_run_verbinden(b.regie as RunRegie)
 

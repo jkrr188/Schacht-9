@@ -37,6 +37,11 @@ static func einschlag(welt: Node, punkt: Vector3, normale: Vector3) -> void:
 	_klang(welt, Klang.einschlag(), punkt, -8.0)
 
 
+## Nur Funken, ohne Loch und Klang (z. B. wenn die Anzugstation ein Modul anschweißt).
+static func funken(welt: Node, punkt: Vector3, normale: Vector3, menge := 18) -> void:
+	_partikel(welt, punkt, normale, _funken(), menge, 3.0, 0.35, Vector3(0.012, 0.012, 0.012))
+
+
 ## Blutspritzer bei Treffern auf Gegner.
 static func blut(welt: Node, punkt: Vector3, richtung: Vector3, kopf: bool) -> void:
 	var menge := 22 if kopf else 10

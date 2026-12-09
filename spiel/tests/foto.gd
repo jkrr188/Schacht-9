@@ -4,6 +4,7 @@ extends SceneTree
 ## Schlüssel: szene=schiessstand (Ordner in maps/, ohne: bunker; menue = Hauptmenü) · strom=1 · welle=1 (Zombies kommen lassen) · warten=Sekunden · schuesse=3 · zielen=1
 ##            waffe=pumpgun (Startwaffe, Kennung aus Arsenal.ALLE; wird nicht gespeichert)
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)
+##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
@@ -73,6 +74,9 @@ func _init() -> void:
 			run.boss_wecken()
 			run.boss.festnieten(1000.0)   # fürs Foto an Ort und Stelle (kein Ansturm)
 			run.reaktorwesen.process_mode = Node.PROCESS_MODE_DISABLED
+	if wahl.has("module"):
+		for id in String(wahl.module).split(","):
+			spieler.modul_einsetzen(id)
 	if wahl.has("aufsaetze"):
 		for id in String(wahl.aufsaetze).split(","):
 			spieler.waffe.aufsatz_anbringen(id)

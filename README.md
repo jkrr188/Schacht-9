@@ -33,8 +33,13 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Nietkanone und Bohrkopf gibt es regulär über die Rohrpost. Im Freien Modus kannst du sie auch als Startwaffe wählen
   und mit einer Resonanz ausrüsten.
 - **Anzugmodule**: An der Anzugstation im Generatorraum hängt ein Schutzanzug, daneben stehen die sechs Module in Vitrinen
-  (Blick auf eine Vitrine, E kauft). Ein Lämpchen zeigt grün, was eingebaut ist. Vier Module passen gleichzeitig in den Anzug.
-  Das Rückenhalfter gibt einen dritten Waffenplatz (Taste 3). Der Notfallinjektor fängt einmal pro Partie einen tödlichen Treffer ab.
+  (Blick auf eine Vitrine, E kauft). Beim Kauf geht die Vitrine auf, ein Greifer an einer Laufschiene trägt das Modul zum
+  Anzug und setzt es mit Funken an. Was eingebaut ist, sitzt danach sichtbar am Anzug (Brustpanzer mit Schulterstücken,
+  Handschuhe, dicke Sohlen, Linse vor dem Visier, Ampulle am Gürtel, Gurt mit Waffe über der Schulter), die Vitrine ist leer
+  und ein Leuchtband am Sockel zeigt die belegten Plätze. Vier Module passen gleichzeitig in den Anzug.
+  Das Rückenhalfter gibt einen dritten Waffenplatz (Taste 3). Der Notfallinjektor fängt einmal pro Partie einen tödlichen
+  Treffer ab; seine Ampulle am Anzug und das Feld im HUD werden danach dunkel. Unten links unter den Punkten zeigt das HUD
+  die Anzugplätze mit einem Symbol je Modul, die Restlichtlinse legt grüne Visierwinkel in die Bildecken.
 - **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit acht Knoten und bis zu drei Stufen. Bezahlt wird
   mit Kernsplittern, die es am Ende jeder Partie im Bunker gibt (drei je überstandene Welle, einer je acht Kills).
   Wirkt im Bunker: Kopfschuss-Schaden, Nachladen, Startpunkte, Leben, Sprint, fünfter Anzugplatz, mehr Splitter,
@@ -62,6 +67,10 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Außentor (Versteck mit nur einem Ausweg).
 - **Werkstatt** (Schott 1000): Versuchsstand an der Nordwand als Platz für die Upgrade-Maschine, Lochwand im Westen als Platz
   für die Werkbank (`BunkerPlan.PLAETZE`), zwei Pfeiler zum Umkreisen, Wandwaffe an der Ostwand mit Platz für weitere Tafeln
+- **Kantine**: Tische in lockeren Gruppen, vor dem Gang zum Generatorraum eine Barrikade aus umgekippten Tischen,
+  Getränkeautomaten mit Leuchtfront, schwarzes Brett; eine Spindwand trennt die Quartiere ab (Durchgang im Osten).
+- **Lager**: Hochregal-Gassen A bis C mit Quergang und gelben Bodenlinien, im Südosten eine Ladezone mit Rolltor
+  („Laderampe 2“), Gabelstapler mit Palette und Palettenstapeln.
 - **Schotte** zwischen den Bereichen kosten Punkte (750 bis 1250) und fahren rumpelnd hoch; Zombies kommen nur aus offenen Bereichen
 - **Wellen**: jede bringt mehr, zähere und schnellere Zombies; Punkte für Treffer (10) und Kills (60, Kopfschuss 100)
 - **Spezialgegner** ab Welle 3 (bis ein Viertel der Zombies, auf Schwer häufiger, angekündigt beim ersten Auftauchen):

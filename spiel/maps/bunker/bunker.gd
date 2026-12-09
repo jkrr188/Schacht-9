@@ -70,6 +70,8 @@ func _ready() -> void:
 	add_child(spieler)
 	spieler.gestorben.connect(_spieler_gestorben)
 	spieler.lichtmesser.ebene_bei = ebene_bei
+	if anzugstation:
+		anzugstation.verbinden(spieler.anzug)
 	lichtblick = Lichtblick.new()
 	add_child(lichtblick)
 	lichtblick.einrichten(self, spieler)

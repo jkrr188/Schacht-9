@@ -11,6 +11,9 @@ const MODULE := {
 	"rueckenhalfter": ["Rückenhalfter", 1500, "Dritter Waffenplatz"],
 }
 
+## ein Modul steckt jetzt im Anzug (Anzugstation und HUD zeigen es)
+signal eingesetzt(id: String)
+
 var plaetze := PLAETZE            ## der Skilltree (Anzugtasche) kann einen dazugeben
 var belegt: Array[String] = []
 var injektor_bereit := false
@@ -36,4 +39,5 @@ func einsetzen(id: String) -> bool:
 	belegt.append(id)
 	if id == "injektor":
 		injektor_bereit = true
+	eingesetzt.emit(id)
 	return true

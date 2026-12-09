@@ -943,18 +943,24 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	pruefe(modul != null and not modul.benutzen(sp), "Modul kann nur einmal gekauft werden")
 	var lampe: StandardMaterial3D = st._lampen["rueckenhalfter"]
 	pruefe(lampe.albedo_color.g > 0.9 and lampe.albedo_color.r < 0.5, "Lämpchen der Vitrine zeigt grün")
+	pruefe(not st.am_anzug("rueckenhalfter"), "Greifer trägt das gekaufte Modul erst zum Anzug")
+	pruefe(await warte_bis(func(): return st.am_anzug("rueckenhalfter"), 5.0), "gekauftes Modul sitzt danach sichtbar am Anzug")
+	pruefe(not st._modelle["rueckenhalfter"].visible, "Vitrine des eingebauten Moduls ist leer")
 	for id in Arsenal.SONDER:
 		sp.arsenal.geben(Arsenal.daten(id), false)
 	sp.arsenal.wechseln(0)
 	pruefe(sp.arsenal.waffen.size() == 3 and sp.arsenal.wechseln(2), "drei Waffen können getragen und gewechselt werden")
 	sp.modul_einsetzen("panzerplatte")
 	pruefe(sp.gesundheit.maximum == Gesundheit.MAX + 30.0, "Panzerplatte vergrößert den Lebensvorrat")
+	pruefe(st.am_anzug("panzerplatte"), "Modul ohne Vitrinenkauf erscheint sofort am Anzug der Station")
 	sp.modul_einsetzen("handschuh")
 	pruefe(is_equal_approx(sp.nachlade_faktor, 0.75), "Handschuh verkürzt Nachladen")
 	sp.modul_einsetzen("injektor")
 	pruefe(sp.anzug.hindernis("restlicht") != "", "vier Module belegen alle Plätze")
 	sp.schaden_nehmen(1000.0, sp.global_position)
 	pruefe(not sp.tot and not sp.anzug.injektor_bereit and sp.gesundheit.wert > 0.0, "Injektor fängt genau einen tödlichen Treffer ab")
+	pruefe(await warte_bis(func(): return st._injektor_stoff.emission_energy_multiplier < 0.5, 1.0),
+		"verbrauchter Injektor leuchtet am Anzug nicht mehr")
 
 
 ## Lampenschläger im Bunker: schlägt in der Schachthalle eine Lampe kaputt, solange er den Spieler nicht sieht.

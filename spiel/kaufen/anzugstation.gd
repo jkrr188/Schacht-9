@@ -4,6 +4,10 @@ extends Node3D
 ## Man schaut auf eine Vitrine und drückt E (Modulkauf), das Modul steckt danach im Anzug des Spielers
 ## (Spieler.modul_einsetzen).
 ## Ein Lämpchen an jeder Vitrine zeigt grün, was schon eingebaut ist. Lokales +Z zeigt in den Raum.
+## Was im Anzug des Spielers steckt, sitzt auch sichtbar am Anzug der Station (Anbauten), die Vitrine ist dann leer.
+## Beim Kauf öffnet sich die Vitrine, ein Greifer an einer Laufschiene trägt das Modul zum Anzug und setzt es an.
+## Ein Leuchtband am Sockel zeigt die belegten Plätze. Alles ohne zusätzliche Lampen und ohne Schatten der
+## bewegten Teile, damit keine Schattenkarte neu gezeichnet wird.
 
 const BREITE := 3.0
 const HOEHE := 2.5
@@ -12,11 +16,45 @@ const VITRINE := Vector3(0.62, 0.38, 0.26)
 const SPALTE := 1.0                        ## Abstand der Vitrinen-Spalten zur Mitte
 const REIHEN := [2.0, 1.45, 0.9]           ## Höhe der Vitrinen-Mitten
 const ANZUG_FARBE := Color(0.78, 0.42, 0.1)
+const PUPPE := Vector3(0, 0, 0.2)          ## Ort des Anzugs in der Station
+const GREIFER_Z := 0.44                    ## Ebene, in der der Greifer vor den Vitrinen fährt
+const SCHIENE_Y := 2.42
+const OBEN := 2.27                         ## Höhe des Greiferkopfs beim Verfahren
+const GREIF_ABSTAND := 0.1                 ## Modul hängt so weit unter dem Greiferkopf
+const RUHE := Vector2(0.0, OBEN)
+## Wo am Anzug das Modul ansetzt (Puppe lokal); dorthin trägt der Greifer
+const ANKER := {
+	"panzerplatte": Vector3(0, 1.6, 0.17),
+	"handschuh": Vector3(0.34, 1.2, 0.09),
+	"leisesohlen": Vector3(0.11, 0.42, 0.2),
+	"restlicht": Vector3(0, 2.1, 0.19),
+	"injektor": Vector3(-0.2, 1.27, 0.19),
+	"rueckenhalfter": Vector3(0.16, 1.9, 0.1),
+}
+const BAND := 5                            ## Segmente im Leuchtband (vier Plätze, einer aus dem Skilltree)
 
 var kaeufe: Array[Modulkauf] = []
 var _ebene := 1
 var _lampen := {}                          ## Modul → Material des Lämpchens
 var _anzug: Anzug
+var _modelle := {}                         ## Modul → Modell in der Vitrine
+var _modell_ort := {}
+var _anbauten := {}                        ## Modul → Anbau am Anzug (sichtbar, wenn eingebaut)
+var _tueren := {}                          ## Modul → [Scharnier, Öffnungswinkel]
+var _schilder := {}                        ## Modul → Beschriftung unter der Vitrine
+var _band: Array[StandardMaterial3D] = []
+var _injektor_stoff: StandardMaterial3D
+var _injektor_an := true
+var _puppe_knoten: Node3D
+var _greifer := RUHE
+var _katze: Node3D
+var _seil: Node3D
+var _kopf: Node3D
+var _backen: Array[Node3D] = []
+var _haelt: Node3D
+var _schlange: Array[String] = []
+var _im_flug := {}
+var _laeuft := false
 
 
 ## Stellt die Station auf. wand = Punkt auf der Wandlinie in Bodenhöhe, normale zeigt in den Raum.
@@ -44,13 +82,17 @@ func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene :
 		var ort := Vector3((-SPALTE if i < 3 else SPALTE), REIHEN[i % 3], 0.0)
 		_vitrine(id, ort, rahmen)
 		var daten: Array = Anzug.MODULE[id]
-		_schrift("%s\n%s" % [daten[0], str(daten[1]) if konto else "frei"],
+		_schilder[id] = _schrift("%s\n%s" % [daten[0], str(daten[1]) if konto else "frei"],
 			ort + Vector3(0, -VITRINE.y / 2.0 - 0.07, VITRINE.z + 0.07), 40, 0.0009, Color(0.9, 0.88, 0.8, 0.95))
 		var k := Modulkauf.new().fuer_modul(id, konto, self)
 		k.position = ort + Vector3(0, 0, VITRINE.z)
 		add_child(k)
 		kaeufe.append(k)
+	_nische()
+	_greifer_bauen()
+	_leuchtband()
 	_ebene_setzen(self)
+	anzeigen()
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, HOEHE - 0.1, 0.9)
 	l.light_color = Color(0.85, 0.92, 1.0)
@@ -63,9 +105,36 @@ func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene :
 
 
 ## Lämpchen an den Vitrinen zeigen, was im Anzug des Spielers steckt (nach jedem Kauf neu).
+## Auch Module, die nicht hier gekauft wurden (Karte im Run), erscheinen sofort am Anzug.
 func verbinden(anzug: Anzug) -> void:
+	if _anzug == anzug:
+		anzeigen()
+		return
+	if _anzug and _anzug.eingesetzt.is_connected(_eingesetzt):
+		_anzug.eingesetzt.disconnect(_eingesetzt)
 	_anzug = anzug
+	if _anzug:
+		_anzug.eingesetzt.connect(_eingesetzt)
 	anzeigen()
+
+
+func _eingesetzt(_id: String) -> void:
+	anzeigen()
+
+
+## Gekauft an der Vitrine: der Greifer trägt das Modul zum Anzug (vor Spieler.modul_einsetzen aufrufen).
+func einbauen(id: String) -> void:
+	if not _modelle.has(id) or _im_flug.has(id):
+		return
+	_im_flug[id] = true
+	_schlange.append(id)
+	if not _laeuft:
+		_naechster()
+
+
+## Steckt das Modul (schon) sichtbar am Anzug? Für Tests und den Greifer.
+func am_anzug(id: String) -> bool:
+	return _anbauten.has(id) and (_anbauten[id] as Node3D).visible
 
 
 func anzeigen() -> void:
@@ -76,6 +145,42 @@ func anzeigen() -> void:
 		m.albedo_color = f
 		m.emission = f
 		m.emission_energy_multiplier = 3.0 if an else 1.2
+		var fliegt := _im_flug.has(id)
+		if _modelle.has(id):
+			(_modelle[id] as Node3D).visible = not an or fliegt
+		if _anbauten.has(id):
+			(_anbauten[id] as Node3D).visible = an and not fliegt
+		if _schilder.has(id):
+			var daten: Array = Anzug.MODULE[id]
+			var s: Label3D = _schilder[id]
+			s.text = "%s\n%s" % [daten[0], "eingebaut" if an else (str(daten[1]) if _mit_preis() else "frei")]
+	var belegt := _anzug.belegt.size() if _anzug else 0
+	var plaetze := _anzug.plaetze if _anzug else Anzug.PLAETZE
+	for i in _band.size():
+		var m := _band[i]
+		var f := Color(0.3, 1.0, 0.4) if i < belegt else (Color(1.0, 0.55, 0.15) if i < plaetze else Color(0.06, 0.06, 0.06))
+		m.albedo_color = f
+		m.emission = f
+		m.emission_energy_multiplier = 2.6 if i < belegt else (0.5 if i < plaetze else 0.0)
+	_injektor_zeigen()
+
+
+func _mit_preis() -> bool:
+	return not kaeufe.is_empty() and kaeufe[0].kosten > 0
+
+
+## Der Injektor am Gürtel leuchtet rot, solange er bereit ist, und wird nach Gebrauch dunkel.
+func _process(_delta: float) -> void:
+	if _anzug and _anzug.hat("injektor") and _anzug.injektor_bereit != _injektor_an:
+		_injektor_zeigen()
+
+
+func _injektor_zeigen() -> void:
+	if _injektor_stoff == null:
+		return
+	_injektor_an = _anzug == null or _anzug.injektor_bereit or not _anzug.hat("injektor")
+	_injektor_stoff.emission_energy_multiplier = 2.4 if _injektor_an else 0.08
+	_injektor_stoff.albedo_color = Color(1.0, 0.15, 0.1, 0.6) if _injektor_an else Color(0.25, 0.22, 0.22, 0.5)
 
 
 func _vitrine(id: String, ort: Vector3, rahmen: Material) -> void:
@@ -86,7 +191,14 @@ func _vitrine(id: String, ort: Vector3, rahmen: Material) -> void:
 		_teil(self, Vector3(v.x + 0.04, 0.03, v.z), ort + Vector3(0, y * v.y / 2.0, v.z / 2.0 + 0.06), rahmen)
 	for x in [-1.0, 1.0]:
 		_teil(self, Vector3(0.03, v.y, v.z), ort + Vector3(x * v.x / 2.0, 0, v.z / 2.0 + 0.06), rahmen)
-	_teil(self, Vector3(v.x, v.y, 0.01), ort + Vector3(0, 0, v.z + 0.05), Stoffe.glas())
+	# Glastür mit Scharnier an der Außenkante, öffnet zum Raum hin
+	var seite := signf(ort.x)
+	var scharnier := Node3D.new()
+	scharnier.position = ort + Vector3(seite * v.x / 2.0, 0, v.z + 0.05)
+	add_child(scharnier)
+	_teil(scharnier, Vector3(v.x, v.y, 0.01), Vector3(-seite * v.x / 2.0, 0, 0), Stoffe.glas())
+	_teil(scharnier, Vector3(0.02, 0.1, 0.03), Vector3(-seite * (v.x - 0.05), 0, 0.02), rahmen)
+	_tueren[id] = [scharnier, seite * 1.75]
 	var lampe := Stoffe.leucht(Color(1.0, 0.55, 0.15), 1.2)
 	_teil(self, Vector3(0.05, 0.05, 0.03), ort + Vector3(v.x / 2.0 - 0.06, v.y / 2.0 - 0.05, 0.1), lampe)
 	_lampen[id] = lampe
@@ -94,13 +206,17 @@ func _vitrine(id: String, ort: Vector3, rahmen: Material) -> void:
 	m.position = ort + Vector3(0, 0, 0.18)
 	m.rotation.y = 0.35
 	add_child(m)
+	_ohne_schatten(m)
+	_modelle[id] = m
+	_modell_ort[id] = m.position
 
 
 ## Der Schutzanzug in der Mitte, aus Kästen gebaut.
 func _puppe() -> void:
 	var p := Node3D.new()
-	p.position = Vector3(0, 0, 0.2)
+	p.position = PUPPE
 	add_child(p)
+	_puppe_knoten = p
 	var anzug := Stoffe.farbe(ANZUG_FARBE, 0.8)
 	var gummi := Stoffe.farbe(Color(0.1, 0.1, 0.1), 0.9)
 	var stahl := Stoffe.metall(Color(0.5, 0.52, 0.5), 0.4, 0.8)
@@ -117,6 +233,196 @@ func _puppe() -> void:
 		_teil(p, Vector3(0.12, 0.13, 0.13), Vector3(s * 0.34, 1.2, 0), gummi)
 		_teil(p, Vector3(0.17, 0.72, 0.2), Vector3(s * 0.11, 0.86, 0), anzug)
 		_teil(p, Vector3(0.18, 0.14, 0.28), Vector3(s * 0.11, 0.44, 0.03), gummi)
+	for id: String in ANKER:
+		var a := Node3D.new()
+		a.visible = false
+		p.add_child(a)
+		_anbau(a, id)
+		_ohne_schatten(a)
+		_anbauten[id] = a
+
+
+## Was ein eingebautes Modul am Anzug zeigt (Koordinaten der Puppe, Front zeigt nach +Z).
+func _anbau(a: Node3D, id: String) -> void:
+	var stahl := Stoffe.metall(Color(0.3, 0.32, 0.33), 0.38, 0.85)
+	var dunkel := Stoffe.farbe(Color(0.09, 0.09, 0.1), 0.85)
+	match id:
+		"panzerplatte":
+			# Brustplatte mit Rippen und Nieten, dazu Schulterstücke
+			_teil(a, Vector3(0.36, 0.36, 0.035), Vector3(0, 1.6, 0.15), stahl)
+			for y in [1.52, 1.6, 1.68]:
+				_teil(a, Vector3(0.3, 0.025, 0.012), Vector3(0, y, 0.172), Stoffe.metall(Color(0.2, 0.21, 0.22), 0.5, 0.8))
+			for x in [-0.15, 0.15]:
+				for y in [1.45, 1.75]:
+					_teil(a, Vector3(0.022, 0.022, 0.012), Vector3(x, y, 0.172), Stoffe.metall(Color(0.7, 0.66, 0.55), 0.35, 0.9))
+			for s in [-1.0, 1.0]:
+				_teil(a, Vector3(0.19, 0.07, 0.24), Vector3(s * 0.3, 1.86, 0), stahl, Vector3(0, 0, s * -0.25))
+		"handschuh":
+			# Technik-Handschuhe über beiden Händen, mit leuchtendem Streifen am Handrücken
+			for s in [-1.0, 1.0]:
+				_teil(a, Vector3(0.15, 0.15, 0.16), Vector3(s * 0.34, 1.19, 0), Stoffe.farbe(Color(0.2, 0.2, 0.19), 0.8))
+				_teil(a, Vector3(0.16, 0.05, 0.17), Vector3(s * 0.34, 1.28, 0), Stoffe.farbe(ANZUG_FARBE.darkened(0.2), 0.8))
+				_teil(a, Vector3(0.1, 0.018, 0.01), Vector3(s * 0.34, 1.2, 0.083), Stoffe.leucht(Color(0.3, 0.7, 1.0), 2.0))
+		"leisesohlen":
+			# dicke, dunkle Sohlen unter den Stiefeln mit schmalem Leuchtrand
+			for s in [-1.0, 1.0]:
+				_teil(a, Vector3(0.2, 0.05, 0.32), Vector3(s * 0.11, 0.35, 0.03), Stoffe.farbe(Color(0.12, 0.13, 0.15), 0.95))
+				_teil(a, Vector3(0.205, 0.012, 0.25), Vector3(s * 0.11, 0.36, 0.05), Stoffe.leucht(Color(0.3, 0.9, 0.85), 1.0))
+		"restlicht":
+			# Kopfband mit Doppellinse vor dem Visier
+			_teil(a, Vector3(0.3, 0.04, 0.3), Vector3(0, 2.1, 0), dunkel)
+			_teil(a, Vector3(0.2, 0.08, 0.05), Vector3(0, 2.1, 0.16), stahl)
+			for x in [-0.05, 0.05]:
+				var linse := _rohr(0.028, 0.05, Stoffe.leucht(Color(0.35, 1.0, 0.45), 2.5))
+				linse.position = Vector3(x, 2.1, 0.19)
+				linse.rotation.x = PI / 2.0
+				a.add_child(linse)
+		"injektor":
+			# Halter am Gürtel mit leuchtender Ampulle (dunkel, sobald verbraucht)
+			_teil(a, Vector3(0.07, 0.13, 0.05), Vector3(-0.2, 1.25, 0.16), dunkel)
+			_injektor_stoff = Stoffe.fluessigkeit(Color(1.0, 0.15, 0.1), 2.4)
+			var ampulle := _rohr(0.022, 0.15, _injektor_stoff)
+			ampulle.position = Vector3(-0.2, 1.29, 0.19)
+			a.add_child(ampulle)
+			_teil(a, Vector3(0.05, 0.03, 0.05), Vector3(-0.2, 1.38, 0.19), stahl)
+		"rueckenhalfter":
+			# Gurt quer über die Brust, auf dem Rücken eine Waffe, deren Kolben über die Schulter ragt
+			var leder := Stoffe.farbe(Color(0.36, 0.2, 0.09), 0.75)
+			_teil(a, Vector3(0.06, 0.78, 0.02), Vector3(0, 1.55, 0.18), leder, Vector3(0, 0, 0.55))
+			_teil(a, Vector3(0.07, 0.07, 0.025), Vector3(0.08, 1.67, 0.19), Stoffe.metall(Color(0.75, 0.6, 0.3), 0.35, 0.9))
+			# Rückwand der Station ist direkt hinter dem Anzug: nur was über die Schulter ragt, ist zu sehen
+			_teil(a, Vector3(0.06, 0.62, 0.05), Vector3(-0.02, 1.68, -0.1), Stoffe.metall(Color(0.12, 0.12, 0.13), 0.5, 0.7), Vector3(0, 0, -0.5))
+			_teil(a, Vector3(0.08, 0.17, 0.06), Vector3(0.15, 2.0, -0.1), Stoffe.farbe(Color(0.3, 0.18, 0.09), 0.7), Vector3(0, 0, -0.5))
+
+
+## Nische um den Anzug: Leuchtleisten an der Rückwand und zwei Schläuche, die in den Rücken des Anzugs führen.
+func _nische() -> void:
+	var leiste := Stoffe.leucht(Color(0.55, 0.75, 1.0), 1.3)
+	for x in [-0.52, 0.52]:
+		_teil(self, Vector3(0.035, 1.9, 0.02), Vector3(x, 1.3, 0.07), leiste)
+	_teil(self, Vector3(1.0, 0.03, 0.02), Vector3(0, 2.3, 0.07), leiste)
+	var gummi := Stoffe.farbe(Color(0.08, 0.08, 0.09), 0.9)
+	for s in [-1.0, 1.0]:
+		var a := Vector3(s * 0.4, 2.25, 0.08)
+		var b := PUPPE + Vector3(s * 0.2, 1.84, -0.08)
+		var schlauch := _rohr(0.022, a.distance_to(b), gummi)
+		schlauch.position = (a + b) / 2.0
+		schlauch.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized()))
+		add_child(schlauch)
+
+
+## Laufschiene unter dem Dach mit Laufkatze, Seil und Greifer (zwei Backen).
+func _greifer_bauen() -> void:
+	var stahl := Stoffe.metall(Color(0.35, 0.36, 0.36), 0.4, 0.85)
+	var gelb := Stoffe.metall(Color(0.85, 0.62, 0.12), 0.5, 0.6)
+	_teil(self, Vector3(BREITE - 0.2, 0.04, 0.05), Vector3(0, SCHIENE_Y, GREIFER_Z), stahl)
+	_katze = Node3D.new()
+	add_child(_katze)
+	_teil(_katze, Vector3(0.14, 0.07, 0.09), Vector3(0, -0.05, 0), gelb)
+	_seil = Node3D.new()
+	add_child(_seil)
+	_teil(_seil, Vector3(0.01, 1.0, 0.01), Vector3(0, -0.5, 0), Stoffe.farbe(Color(0.15, 0.15, 0.15), 0.6))
+	_kopf = Node3D.new()
+	add_child(_kopf)
+	_teil(_kopf, Vector3(0.12, 0.04, 0.07), Vector3.ZERO, gelb)
+	for s in [-1.0, 1.0]:
+		var backe := Node3D.new()
+		backe.position = Vector3(s * 0.055, 0, 0)
+		_kopf.add_child(backe)
+		_teil(backe, Vector3(0.018, 0.1, 0.05), Vector3(0, -0.06, 0), stahl)
+		_backen.append(backe)
+	for n: Node3D in [_katze, _seil, _kopf]:
+		_ohne_schatten(n)
+	_greifer_setzen(RUHE)
+
+
+## Leuchtband am Sockel: grün = belegt, gelb = frei, dunkel = Platz fehlt noch (Skilltree).
+func _leuchtband() -> void:
+	_teil(self, Vector3(0.2 * BAND + 0.06, 0.1, 0.012), Vector3(0, 0.08, TIEFE + 0.006), Stoffe.farbe(Color(0.06, 0.06, 0.06), 0.8))
+	for i in BAND:
+		var m := Stoffe.leucht(Color(1.0, 0.55, 0.15), 0.5)
+		_teil(self, Vector3(0.16, 0.05, 0.01), Vector3((i - (BAND - 1) / 2.0) * 0.2, 0.08, TIEFE + 0.014), m)
+		_band.append(m)
+
+
+## g = (x, Höhe) des Greiferkopfs; die Laufkatze fährt mit, das Seil reicht bis zum Kopf.
+func _greifer_setzen(g: Vector2) -> void:
+	_greifer = g
+	_katze.position = Vector3(g.x, SCHIENE_Y, GREIFER_Z)
+	_kopf.position = Vector3(g.x, g.y, GREIFER_Z)
+	var laenge := maxf(SCHIENE_Y - 0.08 - g.y, 0.01)
+	_seil.position = Vector3(g.x, SCHIENE_Y - 0.08, GREIFER_Z)
+	_seil.scale = Vector3(1, laenge, 1)
+	if _haelt:
+		_haelt.position = Vector3(g.x, g.y - GREIF_ABSTAND, GREIFER_Z)
+
+
+func _backen_setzen(zu: bool) -> void:
+	for i in _backen.size():
+		var s := -1.0 if i == 0 else 1.0
+		create_tween().tween_property(_backen[i], "position:x", s * (0.035 if zu else 0.055), 0.12)
+
+
+func _naechster() -> void:
+	if _schlange.is_empty() or not is_inside_tree():
+		_laeuft = false
+		return
+	_laeuft = true
+	var id: String = _schlange.pop_front()
+	var m: Node3D = _modelle[id]
+	var start: Vector3 = _modell_ort[id]
+	var ziel: Vector3 = PUPPE + ANKER[id]
+	var tuer: Node3D = _tueren[id][0]
+	var hoch := Vector2(start.x, OBEN)
+	var greifen := Vector2(start.x, start.y + GREIF_ABSTAND)
+	var ueber_ziel := Vector2(ziel.x, OBEN)
+	var ansetzen := Vector2(ziel.x, ziel.y + GREIF_ABSTAND)
+	var tw := create_tween()
+	tw.tween_property(tuer, "rotation:y", float(_tueren[id][1]), 0.3)
+	tw.parallel().tween_method(_greifer_setzen, _greifer, hoch, 0.4)
+	tw.tween_method(_greifer_setzen, hoch, greifen, 0.3)
+	tw.tween_property(m, "position", Vector3(start.x, start.y, GREIFER_Z), 0.2)
+	tw.parallel().tween_property(m, "rotation:y", 0.0, 0.2)
+	tw.tween_callback(func():
+		_haelt = m
+		_backen_setzen(true)
+		Effekte.klang_bei(get_parent(), Klang.schlitten(), global_position, -10.0, 0.7))
+	tw.tween_method(_greifer_setzen, greifen, hoch, 0.3)
+	tw.tween_method(_greifer_setzen, hoch, ueber_ziel, 0.45)
+	tw.parallel().tween_property(tuer, "rotation:y", 0.0, 0.35)
+	tw.tween_method(_greifer_setzen, ueber_ziel, ansetzen, 0.35)
+	tw.tween_callback(func():
+		_haelt = null
+		_backen_setzen(false))
+	tw.tween_property(m, "position", ziel, 0.15)
+	tw.parallel().tween_property(m, "scale", Vector3.ONE * 0.6, 0.15)
+	tw.tween_callback(_angesetzt.bind(id))
+	tw.tween_method(_greifer_setzen, ansetzen, RUHE, 0.4)
+	tw.tween_callback(_naechster)
+
+
+## Das Modul sitzt: Funken, Zischen, das Modell geht in die leere Vitrine zurück, der Anbau erscheint.
+func _angesetzt(id: String) -> void:
+	var m: Node3D = _modelle[id]
+	m.position = _modell_ort[id]
+	m.rotation = Vector3(0, 0.35, 0)
+	m.scale = Vector3.ONE
+	_im_flug.erase(id)
+	anzeigen()
+	var ort := to_global(PUPPE + ANKER[id])
+	Effekte.funken(get_parent(), ort, global_basis.z)
+	Effekte.klang_bei(get_parent(), Klang.datei("impactMetal_000.ogg"), ort, -6.0, 1.2)
+	Effekte.klang_bei(get_parent(), Klang.datei("woosh2.ogg"), ort, -8.0, 0.8)
+	var a: Node3D = _anbauten[id]
+	a.scale = Vector3.ONE * 0.9
+	create_tween().tween_property(a, "scale", Vector3.ONE, 0.15)
+
+
+static func _ohne_schatten(wurzel: Node) -> void:
+	for n in wurzel.find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if wurzel is GeometryInstance3D:
+		(wurzel as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Kleines Modell eines Moduls (etwa 0,3 m), aus Kästen und Zylindern.
@@ -201,7 +507,7 @@ func _ebene_setzen(wurzel: Node) -> void:
 		(n as MeshInstance3D).layers = _ebene
 
 
-func _schrift(text: String, ort: Vector3, groesse: int, pixel: float, farbe: Color) -> void:
+func _schrift(text: String, ort: Vector3, groesse: int, pixel: float, farbe: Color) -> Label3D:
 	var s := Label3D.new()
 	s.text = text
 	s.font_size = groesse
@@ -213,3 +519,4 @@ func _schrift(text: String, ort: Vector3, groesse: int, pixel: float, farbe: Col
 	s.shaded = true
 	s.double_sided = false
 	add_child(s)
+	return s
