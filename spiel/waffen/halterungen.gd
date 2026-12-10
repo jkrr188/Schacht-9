@@ -204,7 +204,16 @@ static func verdeckt(kennung: String, liste: Array) -> Array[Rect2]:
 static func ohne_teile(netz: Mesh, rechtecke: Array[Rect2]) -> Mesh:
 	if rechtecke.is_empty() or netz == null:
 		return netz
-	var schluessel := "%d|%s" % [netz.get_instance_id(), str(rechtecke)]
+	return _teile_waehlen(netz, rechtecke, false)
+
+
+## Nur die Einzelteile, deren Mitte in einem der Rechtecke liegt (z. B. das Magazin allein, zum Herausziehen).
+static func nur_teile(netz: Mesh, rechtecke: Array[Rect2]) -> Mesh:
+	return _teile_waehlen(netz, rechtecke, true)
+
+
+static func _teile_waehlen(netz: Mesh, rechtecke: Array[Rect2], nur: bool) -> Mesh:
+	var schluessel := "%d|%s|%s" % [netz.get_instance_id(), str(rechtecke), nur]
 	if _ohne_cache.has(schluessel):
 		return _ohne_cache[schluessel]
 	var neu := ArrayMesh.new()
@@ -224,7 +233,7 @@ static func ohne_teile(netz: Mesh, rechtecke: Array[Rect2]) -> Mesh:
 					weg[wurzel] = true
 		var bleibt := PackedInt32Array()
 		for i in range(0, index.size(), 3):
-			if not weg.has(wurzeln[index[i]]):
+			if weg.has(wurzeln[index[i]]) == nur:
 				bleibt.append_array([index[i], index[i + 1], index[i + 2]])
 		arrays[Mesh.ARRAY_INDEX] = bleibt
 		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

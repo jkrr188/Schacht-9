@@ -88,8 +88,7 @@ xvfb-run -a godot --path spiel --rendering-method gl_compatibility --resolution 
 
 Der Kompatibilitäts-Renderer zeigt Aufbau, Licht und HUD, aber weder SDFGI noch Volumen-Nebel oder Spiegelungen.
 
-## Noch nicht drin (kommt laut Bauplan später)
+## Was seit Schritt 2 dazukam
 
-Weitere Waffen, Wandkauf, Zufallskiste und Werkbank (Schritt 3), Upgrade-Maschine (4), Spezialgegner und Bosse (5),
-Karten, Zauber und Skilltree (6), Run-Modus (7), Menüs und Abendmodus (8). Die Schwierigkeit wählt man bis dahin nach dem Tod
-mit 1/2/3.
+Wandkauf, Rohrpost (Zufallskiste) und Werkbank, Resonanzkammer (Upgrade-Maschine), Spezialgegner und Reaktorwesen,
+Skilltree, Run-Modus und Hauptmenü sind inzwischen drin; der Stand steht in `README.md`. Offen laut Bauplan: Abendmodus.
