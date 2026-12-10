@@ -499,7 +499,8 @@ func teste_werkbank(b: Bunker) -> void:
 	w.zielen = 0.0
 	w.set_process(true)
 	pruefe(_aufsatzkauf(b, "rotpunkt").benutzen(sp) and not w.hat_aufsatz("zielfernrohr"), "Rotpunkt ersetzt das Fernrohr")
-	pruefe(w._anbau.get_child_count() >= 3, "Aufsätze sitzen sichtbar an der Waffe")
+	pruefe(w._anbau.get_child_count() + w._magazin_halter.get_child_count() >= 3, "Aufsätze sitzen sichtbar an der Waffe")
+	pruefe(w._magazin_halter.get_child_count() == 1, "das große Magazin hängt im Magazinhalter (wandert beim Nachladen mit der Hand)")
 	pruefe(w._netz.mesh != w._netz_ganz, "großes Magazin ersetzt das Magazin des Modells")
 	# Pistole: kein Griff, kein Fernrohr
 	sp.arsenal.wechseln(1)
@@ -2117,6 +2118,7 @@ func teste_zielwahl_im_testraum() -> void:
 	fest.ziel_waehlen()
 	pruefe(fest.ziel == sp and fest.ziele.size() == 1, "mit eigener Liste zählt nur die Liste")
 	# im Lauf: der Takt wählt von selbst
+	_spieler_hin(sp, Vector3(-8, 0.05, 8), 1.0, false)   # sein Ziel steht weit weg, der zweite Spieler nah
 	var lauf := _spezial(raum, sp, "", Vector3(7, 0.05, 5))
 	lauf.set_physics_process(true)
 	pruefe(await warte_bis(func(): return lauf.ziel == zweiter, 3.0), "im Spiel wählt er sein Ziel von selbst")

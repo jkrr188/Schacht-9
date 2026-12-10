@@ -138,6 +138,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   - **Waffe in der Hand** hängt beim Umsehen nach und kippt in die Drehung, lehnt sich beim Seitwärtsgehen in die
     Richtung, schwingt beim Sprinten als liegende Acht, atmet im Stehen, sackt beim Landen ein und kippt beim Rutschen.
     Beim Zielen bleibt davon fast nichts.
+  - **Hände**: Handschuhe und orange Ärmel des Schutzanzugs aus Kästen halten die Waffe (`spieler/haende.gd`). Beim
+    Nachladen kippt die Waffe mit der Unterseite zur linken Hand: Die greift das Magazin, zieht es heraus, holt ein
+    neues von unten, setzt es ein und lädt durch – passend zu den Klängen. Bei der Pumpgun bringt sie Patrone für
+    Patrone zur Ladeluke und fährt beim Repetieren mit dem Vorderschaft zurück. Das Magazin ist dafür ein eigenes Teil
+    (aus dem Modell geschnitten oder der Magazin-Aufsatz), bei Pistolen rutscht es aus dem Griff.
   - **Sichtfeld** geht beim Sprinten (+5°) und Rutschen (+9°) weiter auf, beim Zielen nicht.
   - **Erschütterung**: Schläge und harte Landungen lassen das Bild kurz beben, die Waffe wird zur Seite gestoßen.
   - **Hitstop**: Bei einem Kill steht die Welt für einen Wimpernschlag fast still (45 ms, höchstens alle 0,22 s).
@@ -145,6 +150,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
     Ring der Kill; schnelle Treffer hintereinander lassen ihn etwas weiter aufgehen.
 - Bildrate oben links; Ziel sind mindestens 100 fps in 2560 × 1440 (RTX 4060). F2 schaltet die Grafikstufe:
   Ultra, Hoch (Standard), Mittel, Leistung (mit FSR 2).
+  Kanten glättet MSAA 2× mit SMAA dahinter (Ultra, Hoch) bzw. FXAA (Mittel); Ultra spart außerdem bei Spiegelungen
+  (64 Schritte), indirektem Licht im Bildraum (niedrige Güte, weichgezeichnet) und im Nebelgitter, was man im Spiel
+  kaum sieht (`kern/grafik.gd`). Vergleich mit dem Stand davor: `python3 messen.py stufen=0 alt=1`.
   F4 zeigt darunter, wie lange ein Bild auf Grafikkarte und Prozessor braucht (dazu Draw Calls). Lampen von Bereichen,
   die man gerade nicht sehen kann, sind aus (`maps/bunker/lichtblick.gd`): Hinter Wänden tragen sie nichts zum Bild bei,
   kosten aber Grafikleistung. Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln).
@@ -194,8 +202,8 @@ spiel/
 ├── project.godot · icon.svg · CREDITS.md · export_presets.cfg
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
-│                         (haltung.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
+│                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer der Modelle (waffenoptik.gd, Normal-Maps backen mit optik_backen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
