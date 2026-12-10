@@ -41,6 +41,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Das Rückenhalfter gibt einen dritten Waffenplatz (Taste 3). Der Notfallinjektor fängt einmal pro Partie einen tödlichen
   Treffer ab; seine Ampulle am Anzug und das Feld im HUD werden danach dunkel. Unten links unter den Punkten zeigt das HUD
   die Anzugplätze mit einem Symbol je Modul, die Restlichtlinse legt grüne Visierwinkel in die Bildecken.
+- **Pausenmenü und Einstellungen**: Esc hält das Spiel an und zeigt das Pausenmenü (`ui/pausenmenue.gd`: Weiter,
+  Einstellungen, Neu starten, Hauptmenü) über dem weichgezeichneten Bild. Die Einstellungen (`ui/einstellungsmenue.gd`,
+  auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner),
+  Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
+  `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
 - **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit je sieben Knoten als Baum aus Sechsecken
   (`ui/skillmenue.gd`, `ui/skillknoten.gd`, Bilder in `ui/skillbilder.gd`). Bezahlt wird mit Kernsplittern, die es am Ende
   jeder Partie gibt (drei je überstandene Welle, einer je acht Kills, im Run mehr). Am Ende jedes Zweigs wartet ein
@@ -163,7 +168,7 @@ Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` 
 
 Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
 R nachladen · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
-F4 Messwerte · Esc Pause · F11 Vollbild
+F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild
 
 ## Entwickeln
 
@@ -203,7 +208,7 @@ spiel/
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd), Bauteil an der Waffe (resonanzoptik.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
-├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs
+├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
 ├── klang/                Klänge (prozedural, gebackene Zombie-Stimmen in klang/gebacken/, Hall je Raum, Atmo)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props

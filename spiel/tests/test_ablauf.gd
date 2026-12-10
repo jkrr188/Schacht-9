@@ -40,6 +40,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_menue()
 	Engine.time_scale = 1.0
+	await teste_pause_und_einstellungen()
+	Engine.time_scale = 1.0
 	Steuerung.ausruestung = ausruestung_vorher
 	Steuerung.frei = frei_vorher
 	Steuerung.skilltree = skilltree_vorher
@@ -1935,3 +1937,90 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 func nahe_genug(a: float, b: float, text: String) -> void:
 	pruefe(absf(a - b) < 0.01, "%s (ist %s, erwartet %s)" % [text, a, b])
 
+
+
+# --- Pausenmenü und Einstellungen ----------------------------------------------------------------
+
+func teste_pause_und_einstellungen() -> void:
+	# nichts davon darf in Jonis Einstellungen bleiben: Stand merken, am Ende zurück
+	var stand := Einstellungen.stand()
+	var maus := Steuerung.maus_stufe
+	var visier := Steuerung.visier_faktor
+	var grafik := Steuerung.grafik_stufe
+	Steuerung.zum_menue()
+	await warte_bis(func(): return current_scene is Hauptmenue and current_scene.is_node_ready(), 10.0)
+	var m := current_scene as Hauptmenue
+	pruefe(m != null and m.einstellungen != null, "Hauptmenü hat einen Knopf „Einstellungen“")
+	if m:
+		var seite := m.einstellungen_oeffnen()
+		await process_frame
+		pruefe(seite != null and seite.is_inside_tree() and m.einstellungen_oeffnen() == seite, "Einstellungen gehen im Hauptmenü auf (nur einmal)")
+		for name: String in ["maus", "visier", "sichtfeld", "ton_Master", "ton_Raum"]:
+			pruefe(seite.regler.has(name), "Regler %s ist da" % name)
+		pruefe(seite.stufen.size() == Grafik.NAMEN.size() and seite.stufen[Steuerung.grafik_stufe].button_pressed, "alle Grafikstufen zur Wahl, die aktuelle ist gedrückt")
+		(seite.regler.maus as HSlider).value = 2.0
+		pruefe(is_equal_approx(Steuerung.maus_stufe, 2.0) and is_equal_approx(Steuerung.empfindlichkeit, Steuerung.GRUND_EMPFINDLICHKEIT * 2.0), "Regler stellt die Mausempfindlichkeit")
+		(seite.regler.visier as HSlider).value = 0.5
+		pruefe(is_equal_approx(Steuerung.empfindlichkeit_visier, Steuerung.empfindlichkeit * 0.5), "Maus beim Zielen folgt ihrem Regler")
+		(seite.regler.ton_Master as HSlider).value = 50.0
+		pruefe(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01 and not AudioServer.is_bus_mute(0), "Lautstärke Gesamt wirkt auf den Bus Master")
+		(seite.regler.ton_Master as HSlider).value = 0.0
+		pruefe(AudioServer.is_bus_mute(0) and (seite.werte.ton_Master as Label).text == "stumm", "Lautstärke 0 schaltet stumm")
+		seite.stufen[Grafik.MITTEL].pressed.emit()
+		pruefe(Steuerung.grafik_stufe == Grafik.MITTEL, "Knopf wählt die Grafikstufe")
+		seite.grenzen[2].pressed.emit()
+		pruefe(Engine.max_fps == Einstellungen.GRENZEN[2], "Bildratengrenze wirkt")
+		seite.zuruecksetzen()
+		pruefe(is_equal_approx(Steuerung.maus_stufe, 1.0) and Engine.max_fps == 0 and not AudioServer.is_bus_mute(0)
+			and Steuerung.grafik_stufe == Grafik.HOCH and absf(Einstellungen.sichtfeld_versatz()) < 0.01, "Standardwerte setzen alles zurück")
+		pruefe((seite.regler.maus as HSlider).value == 1.0 and (seite.werte.sichtfeld as Label).text == "94°", "Regler zeigen die Standardwerte")
+		seite.schliessen()
+		await process_frame
+		await process_frame
+		pruefe(not is_instance_valid(seite), "„Zurück“ schließt die Einstellungen")
+	# Pausenmenü im Schießstand
+	Steuerung.wechseln(Steuerung.SCHIESSSTAND)
+	await warte_bis(func(): return current_scene != null and not (current_scene is Hauptmenue) and current_scene.is_node_ready(), 10.0)
+	var huds := current_scene.find_children("*", "Hud", false, false) if current_scene else []
+	var spieler := current_scene.find_children("*", "Spieler", false, false) if current_scene else []
+	pruefe(huds.size() == 1 and spieler.size() == 1, "Schießstand lädt mit HUD und Spieler")
+	if huds.size() == 1 and spieler.size() == 1:
+		var hud := huds[0] as Hud
+		var sp := spieler[0] as Spieler
+		var p := hud.pause
+		pruefe(p != null and not p.visible, "Pausenmenü ist da und im Spiel unsichtbar")
+		pruefe(absf(sp.fov_zusatz()) < 0.01, "Sichtfeld steht ohne Einstellung wie bisher")
+		paused = true
+		await process_frame
+		await process_frame
+		pruefe(p.visible and p._lage.text == "Schießstand", "Pause zeigt das Pausenmenü (%s)" % p._lage.text)
+		p.einstellungen_oeffnen()
+		await process_frame
+		pruefe(p.seite != null and not p._spalte.visible, "Einstellungen gehen aus der Pause auf")
+		(p.seite.regler.sichtfeld as HSlider).value = 110.0
+		pruefe(sp.fov_zusatz() > 8.0, "Sichtfeld 110° macht das Bild weiter (%.1f)" % sp.fov_zusatz())
+		(p.seite.regler.ton_Raum as HSlider).value = 25.0
+		var raum := AudioServer.get_bus_index(&"Raum")
+		pruefe(raum >= 0 and absf(AudioServer.get_bus_volume_db(raum) - linear_to_db(0.25)) < 0.01, "Lautstärke „Welt und Gegner“ wirkt auf den Bus Raum")
+		p.seite.schliessen()
+		await process_frame
+		await process_frame
+		pruefe(p.seite == null and p._spalte.visible and paused, "nach den Einstellungen wieder im Pausenmenü")
+		p.hauptmenue.pressed.emit()
+		pruefe(current_scene == hud.get_parent() and p.hauptmenue.text.begins_with("Wirklich"), "Hauptmenü fragt erst nach")
+		p.weiter.pressed.emit()
+		await process_frame
+		await process_frame
+		pruefe(not paused and not p.visible, "„Weiter“ spielt weiter, das Menü ist weg")
+		paused = true
+		await process_frame
+		await process_frame
+		p.hauptmenue.pressed.emit()
+		p.hauptmenue.pressed.emit()
+		pruefe(await warte_bis(func(): return current_scene is Hauptmenue, 10.0) and not paused, "zweiter Klick führt ins Hauptmenü")
+	paused = false
+	Einstellungen.zurueck(stand)
+	Engine.max_fps = Einstellungen.bildrate
+	Steuerung.setze_maus_stufe(maus)
+	Steuerung.setze_visier_faktor(visier)
+	Steuerung.grafik_stufe = grafik

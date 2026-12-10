@@ -7,6 +7,7 @@ extends SceneTree
 ##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand)
+##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
@@ -49,6 +50,8 @@ func _init() -> void:
 			var seite := Skillmenue.new()
 			seite.menue = szene
 			szene.add_child(seite)
+		if wahl.has("einstellungen"):
+			(szene as Hauptmenue).einstellungen_oeffnen()
 		var bis := Time.get_ticks_msec() + int(float(wahl.get("warten", "1.0")) * 1000.0)
 		while Time.get_ticks_msec() < bis:
 			await process_frame
@@ -93,6 +96,15 @@ func _init() -> void:
 		spieler.waffe._abklingen = 0.0
 		spieler.waffe.schiessen()
 		for j in 3:
+			await process_frame
+	if wahl.has("pause") or wahl.has("einstellungen"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		paused = true
+		for i in 3:
+			await process_frame
+		if wahl.has("einstellungen"):
+			(szene.find_children("*", "Pausenmenue", true, false)[0] as Pausenmenue).einstellungen_oeffnen()
+		for i in 40:
 			await process_frame
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:

@@ -41,6 +41,7 @@ func _alle() -> void:
 	teste_tarnung()
 	teste_atlas()
 	teste_spielgefuehl()
+	teste_einstellungen()
 	await teste_trefferpause()
 	await teste_blockmaenner()
 	for methode in get_method_list():
@@ -1254,3 +1255,55 @@ func teste_runkarten() -> void:
 				pruefe(k.wert[0] == "zeitriss" and k.wert[1] == 2, "Resonanz: dieselbe eine Stufe höher")
 	pruefe(Runkarten.ziehen(z, {}, kraefte, 3).size() <= 3, "ohne Waffe geht es auch")
 
+
+
+# --- Einstellungen (ui/einstellungen.gd) -----------------------------------------------------------
+
+func teste_einstellungen() -> void:
+	var stand := Einstellungen.stand()
+	var maus := Steuerung.maus_stufe
+	var visier := Steuerung.visier_faktor
+	nahe(Einstellungen.senkrecht(Einstellungen.waagerecht(62.0)), 62.0, "Sichtfeld waagerecht und senkrecht passen zusammen")
+	pruefe(absf(Einstellungen.waagerecht(Waffe.FOV_HUEFTE) - 94.0) < 1.0, "Sichtfeld der Hüfte sind rund 94° waagerecht")
+	Einstellungen.setze_sichtfeld(Einstellungen.waagerecht(Waffe.FOV_HUEFTE))
+	pruefe(absf(Einstellungen.sichtfeld_versatz()) < 0.001, "ohne Einstellung bleibt das Sichtfeld, wie es war")
+	Einstellungen.setze_sichtfeld(500.0)
+	pruefe(Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MAX and Einstellungen.sichtfeld_versatz() > 10.0, "Sichtfeld ist begrenzt und wird weiter")
+	Einstellungen.setze_sichtfeld(80.0)
+	pruefe(Einstellungen.sichtfeld_versatz() < -5.0, "kleines Sichtfeld wird enger")
+	Einstellungen.setze_lautstaerke("Master", 0.5)
+	nahe(AudioServer.get_bus_volume_db(0), linear_to_db(0.5), "halbe Lautstärke in Dezibel")
+	Einstellungen.setze_lautstaerke("Master", 0.0)
+	pruefe(AudioServer.is_bus_mute(0), "Lautstärke 0 ist stumm")
+	Einstellungen.setze_lautstaerke("Raum", 0.3)   # den Bus gibt es hier vielleicht noch nicht: nur merken
+	Einstellungen.setze_bildrate(77)
+	pruefe(Einstellungen.bildrate == 0, "unbekannte Bildratengrenze heißt keine")
+	Einstellungen.bildrate = 144
+	Einstellungen.vsync = true
+	Einstellungen.vollbild = false
+	Steuerung.setze_maus_stufe(1.5)
+	Steuerung.setze_visier_faktor(0.5)
+	nahe(Steuerung.empfindlichkeit_visier, Steuerung.GRUND_EMPFINDLICHKEIT * 0.75, "Maus beim Zielen rechnet mit ihrem Faktor")
+	# Speichern lässt stehen, was sonst in der Datei steht, und alles kommt wieder
+	var cfg := ConfigFile.new()
+	cfg.set_value("fremd", "wert", 7)
+	cfg.set_value("editor", "ausruestung", {"dienstpistole": {"aufsaetze": {}, "resonanz": "echo"}})
+	var ausruestung := Steuerung.ausruestung
+	Steuerung._eintragen(cfg)
+	pruefe(int(cfg.get_value("fremd", "wert", 0)) == 7, "Speichern lässt fremde Abschnitte stehen")
+	pruefe(cfg.get_value("editor", "ausruestung") == ausruestung, "Ausrüstung wird mit dem Stand der Steuerung gespeichert")
+	Einstellungen.zurueck(stand)
+	Einstellungen.laden(cfg)
+	pruefe(is_equal_approx(Einstellungen.sichtfeld, 80.0) and is_equal_approx(Einstellungen.lautstaerke_von("Raum"), 0.3)
+		and Einstellungen.lautstaerke_von("Master") == 0.0 and Einstellungen.bildrate == 144 and Einstellungen.vsync
+		and not Einstellungen.vollbild, "Einstellungen überstehen Speichern und Laden")
+	pruefe(is_equal_approx(float(cfg.get_value("maus", "stufe")), 1.5) and is_equal_approx(float(cfg.get_value("maus", "visier")), 0.5), "Maus wird gespeichert")
+	var kaputt := ConfigFile.new()
+	kaputt.set_value("einstellungen", "lautstaerke", {"Master": "laut", 3: 0.5, "Raum": 9.0})
+	kaputt.set_value("einstellungen", "sichtfeld", 10.0)
+	Einstellungen.laden(kaputt)
+	pruefe(Einstellungen.lautstaerke_von("Master") == 1.0 and Einstellungen.lautstaerke_von("Raum") == 1.0
+		and Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MIN, "kaputte Werte werden beim Laden bereinigt")
+	Einstellungen.zurueck(stand)
+	Steuerung.setze_maus_stufe(maus)
+	Steuerung.setze_visier_faktor(visier)
