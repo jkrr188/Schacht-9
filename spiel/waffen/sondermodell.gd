@@ -1,5 +1,9 @@
 class_name Sondermodell
 extends RefCounted
+## Die drei Wunderwaffen aus Kästen und Rohren: schweres Bunkergerät mit Bolzen, Kühlrippen, Leitungen und einer
+## glimmenden Anzeige in der Kennfarbe (FARBEN).
+
+const DICHTE := 1.6   ## Kacheln je Einheit des Modells: Pixel so groß wie auf den anderen Waffen
 
 const FARBEN := {
 	"zerleger": Color(0.18, 0.87, 0.78),
@@ -11,14 +15,11 @@ const FARBEN := {
 static func bauen(id: String) -> Node3D:
 	var modell := Node3D.new()
 	var farbe: Color = FARBEN[id]
-	var stahl := Stoffe.metall(Color(0.22, 0.27, 0.31), 0.42, 0.74).duplicate() as StandardMaterial3D
-	Waffe.oberflaeche(stahl, "stahl")
-	var dunkel := Stoffe.metall(Color(0.065, 0.08, 0.09), 0.61, 0.35).duplicate() as StandardMaterial3D
-	Waffe.oberflaeche(dunkel, "griff")
-	var hell := Stoffe.metall(Color(0.52, 0.58, 0.61), 0.31, 0.8).duplicate() as StandardMaterial3D
-	Waffe.oberflaeche(hell, "stahl")
-	var lack := Stoffe.metall(farbe.darkened(0.47), 0.43, 0.54).duplicate() as StandardMaterial3D
-	Waffe.oberflaeche(lack, "lack")
+	# Bunker-Stil: brünierter Stahl, Gummigriff, Gehäuseplatten in gedämpfter Kennfarbe (Pixel-Kacheln wie Waffen und Hände)
+	var stahl := Werkstoffe.stoff("stahl", Color(0.16, 0.165, 0.17), DICHTE)
+	var dunkel := Werkstoffe.stoff("gummi", Color(0.13, 0.135, 0.14), DICHTE * 1.5)
+	var hell := Werkstoffe.stoff("stahl", Color(0.32, 0.33, 0.34), DICHTE, 0.5, 0.8)
+	var lack := Werkstoffe.stoff("platte", farbe.darkened(0.55), DICHTE, 0.6, 0.35)
 	var kern := StandardMaterial3D.new()
 	kern.albedo_color = farbe.darkened(0.27)
 	kern.emission_enabled = true
@@ -29,6 +30,14 @@ static func bauen(id: String) -> Node3D:
 	_kasten(modell, Vector3(0.65, 0.30, 0.43), Vector3(-0.54, 0.16, 0), dunkel)
 	for seite in [-1, 1]:
 		_kasten(modell, Vector3(0.9, 0.15, 0.038), Vector3(0.34, 0.28, 0.33 * seite), lack)
+		for i in 5:   # Bolzen auf den Seitenplatten
+			_kasten(modell, Vector3(0.045, 0.045, 0.03), Vector3(-0.04 + i * 0.19, 0.28, 0.355 * seite), hell)
+		_rohr(modell, Vector3(0.3, -0.07, 0.3 * seite), 0.035, 0.035, 1.05, hell)   # Leitung unten am Gehäuse
+	for i in 6:   # Kühlrippen oben
+		_kasten(modell, Vector3(0.05, 0.08, 0.52), Vector3(0.02 + i * 0.15, 0.445, 0), stahl)
+	_kasten(modell, Vector3(0.2, 0.035, 0.2), Vector3(-0.5, 0.325, 0), stahl)        # Anzeige hinten oben: Rahmen …
+	_kasten(modell, Vector3(0.13, 0.04, 0.13), Vector3(-0.5, 0.33, 0), kern)        # … und Glimmfeld
+	_kasten(modell, Vector3(0.22, 0.06, 0.5), Vector3(-0.15, 0.2, 0), hell)        # Klemmring zwischen Gehäuse und Rückteil
 	match id:
 		"zerleger":
 			for seite in [-1, 1]:

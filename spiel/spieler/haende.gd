@@ -1,13 +1,15 @@
 class_name Haende
 extends Node3D
 ## Hände in der Ich-Perspektive: Handschuhe und Ärmel des Schutzanzugs aus Kästen (wie die Blockmänner).
+## Stoffe aus Werkstoffe (Gummi mit Riffelung, Anzugstoff, Stahlplatten) wie die Waffen in der Hand.
 ## Hängen im Halter der Waffe und machen deren Rückstoß, Schwanken und Ziehen mit. Die rechte Hand hält den Griff,
 ## die linke stützt (Pistole) oder liegt am Handschutz (lange Waffen). Beim Nachladen führt die linke Hand das Magazin:
 ## greifen, herausziehen, neues holen, einsetzen, durchladen. Patrone für Patrone holt sie Patronen vom Gürtel.
 ## Der Ablauf (ablauf, patronentakt) ist reine Rechnung und wird headless getestet.
 
-const ANZUG := Color(0.78, 0.42, 0.1)        ## wie der Schutzanzug an der Anzugstation
-const GUMMI := Color(0.035, 0.037, 0.04)
+const ANZUG := Color(0.78, 0.42, 0.1)        ## wie der Schutzanzug an der Anzugstation (in der Hand verschmutzt)
+const GUMMI := Color(0.11, 0.115, 0.12)
+const DICHTE := 9.0                           ## Kacheln je Meter: Pixel so groß wie auf den Waffen
 const GREIFEN := 0.13                         ## Anteil des Nachladens, bis die Hand am Magazin ist
 const HERAUS := 0.30                          ## … bis das alte Magazin unten aus dem Bild ist
 const GROESSE := 0.72                         ## die Waffen sind etwas kleiner als echte, die Hände passen dazu
@@ -32,7 +34,6 @@ var _links: Node3D
 var _patrone: MeshInstance3D
 var _ort_links := Vector3.ZERO
 var _lang := false
-static var _stoffe: Dictionary = {}
 
 
 ## Wo im Nachladen (0..1) welcher Griff dran ist. rein/hebel: Anteile, an denen das Magazin sitzt bzw. durchgeladen wird.
@@ -134,10 +135,10 @@ func _ausrichten(hand: Node3D, ort: Vector3, ellbogen: Vector3, rollen: float) -
 ## Eine Hand: Faust mit Fingern und Daumen, Knöchelschutz, Manschette und Ärmel. +Z zeigt zum Ellbogen.
 func _hand(ebene: int, links: bool) -> Node3D:
 	var hand := Node3D.new()
-	var gummi := _stoff(GUMMI, 0.8)
-	var stoff := _stoff(ANZUG * 0.8, 0.95)
-	var dunkel := _stoff(ANZUG.darkened(0.6), 0.95)
-	var platte := _stoff(Color(0.2, 0.21, 0.22), 0.55)
+	var gummi := Werkstoffe.stoff("gummi", GUMMI, DICHTE)
+	var stoff := Werkstoffe.stoff("anzug", ANZUG * Color(0.9, 0.85, 0.8), DICHTE)
+	var dunkel := Werkstoffe.stoff("anzug", ANZUG.darkened(0.6), DICHTE)
+	var platte := Werkstoffe.stoff("platte", Color(0.26, 0.27, 0.28), DICHTE, 0.7, 0.3)
 	var seite := -1.0 if links else 1.0
 	_kasten(hand, Vector3(0.078, 0.088, 0.07), Vector3(0, 0, 0), gummi, ebene)                     # Faust
 	for i in 4:                                                                                   # Finger, leicht gestaffelt
@@ -148,18 +149,6 @@ func _hand(ebene: int, links: bool) -> Node3D:
 	_kasten(hand, Vector3(0.076, 0.082, 0.5), Vector3(0, 0, 0.315), stoff, ebene)                # Ärmel
 	_kasten(hand, Vector3(0.078, 0.03, 0.46), Vector3(0, 0.03, 0.33), dunkel, ebene)             # Naht oben
 	return hand
-
-
-## Matter Stoff ohne Glanzlichter (das Fülllicht der Waffe sitzt nah an den Händen); je Farbe einmal.
-static func _stoff(f: Color, rauheit: float) -> StandardMaterial3D:
-	var name := "%s%s" % [f, rauheit]
-	if not _stoffe.has(name):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = f
-		m.roughness = rauheit
-		m.metallic_specular = 0.05
-		_stoffe[name] = m
-	return _stoffe[name]
 
 
 func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene: int) -> void:

@@ -2,21 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqjquh5egjedl"
-path.s3tc="res://.godot/imported/werklack.png-c6489e821235b5e4007912f677ed15e4.s3tc.ctex"
+uid="uid://bx3wokjbfs3o5"
+path="res://.godot/imported/dienstpistole_pixel_orm.png-1f98e11c746d39bc95e1475637c020b9.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://waffen/oberflaechen/werklack.png"
-dest_files=["res://.godot/imported/werklack.png-c6489e821235b5e4007912f677ed15e4.s3tc.ctex"]
+source_file="res://assets/waffen/werkstoff/dienstpistole_pixel_orm.png"
+dest_files=["res://.godot/imported/dienstpistole_pixel_orm.png-1f98e11c746d39bc95e1475637c020b9.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

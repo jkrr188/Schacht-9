@@ -1232,7 +1232,13 @@ func teste_herausforderungen() -> void:
 	var h := Herausforderungen.new()
 	var baum := Skilltree.new()
 	pruefe(h.abholen(baum).is_empty() and h.text("wellen_welle") == "–" and h.anteil("erste_schicht") == 0.0, "am Anfang ist nichts geschafft")
+	var frei_vorher := Steuerung.frei
+	Steuerung.frei = false
 	pruefe(h.lackierung_frei("werk") and not h.lackierung_frei("rost") and not h.setze_lackierung("rost"), "Lackierungen sind anfangs gesperrt")
+	Steuerung.frei = true
+	pruefe(h.lackierung_frei("rost") and h.lackierung_frei("splitter") and not h.lackierung_frei("gibtsnicht"),
+		"im freien Modus sind alle Lackierungen frei")
+	Steuerung.frei = false
 	# Wellen: Welle 6 mit 45 Kills, davon 30 Kopfschüsse
 	var zeilen := h.partie_melden({"welle": 6, "kills": 45, "kopfschuesse": 30, "punkte": 4200, "zeit": 300.0}, Wellen.Stufe.NORMAL)
 	pruefe("Neuer Bestwert: Welle 6" in zeilen, "neuer Bestwert wird gemeldet (%s)" % [zeilen])
@@ -1278,6 +1284,7 @@ func teste_herausforderungen() -> void:
 	wieder.laden(cfg)
 	pruefe(wieder.lackierung == Herausforderungen.WERK and Array(wieder.erledigt) == ["erste_schicht"] and wieder.werte == {"wellen_welle": 6.0},
 		"kaputter Stand wird beim Laden bereinigt (%s, %s)" % [wieder.erledigt, wieder.werte])
+	Steuerung.frei = frei_vorher
 
 
 # --- Run-Modus -------------------------------------------------------------------------------------
@@ -1544,11 +1551,31 @@ func teste_waffenoptik() -> void:
 			"%s: veredeltes Netz hat dieselben Ecken" % kennung)
 		var stoff := b.surface_get_material(0) as BaseMaterial3D
 		pruefe(stoff != null and stoff.normal_enabled and stoff.normal_texture != null, "%s: Relief aus gebackener Normal-Map" % kennung)
+		pruefe(stoff != null and stoff.albedo_texture != null and stoff.albedo_texture.resource_path.ends_with("_pixel.png")
+			and stoff.detail_enabled and stoff.detail_mask != null, "%s: Pixel-Atlas mit Lackmaske" % kennung)
 		var zweites := Waffe.modell_bauen(d)
 		pruefe(zweites.find_children("*", "MeshInstance3D", true, false)[0].mesh == b, "%s: Netz wird geteilt" % kennung)
 		zweites.free()
 		roh.free()
 		fein.free()
+	# Lackierungen: einfarbig bleibt einfarbig (bis aufs Rauschen), Tarnmuster haben mehrere Farbfelder, alles dunkler als das Farbfeld
+	var werk := Waffenoptik.lack_bild(Herausforderungen.WERK)
+	var tarn := Waffenoptik.lack_bild("splitter")
+	var farben_werk := {}
+	var farben_tarn := {}
+	for y in range(0, Waffenoptik.LACK_PIXEL, 4):
+		for x in range(0, Waffenoptik.LACK_PIXEL, 4):
+			farben_werk[snappedf(werk.get_pixel(x, y).get_luminance(), 0.05)] = true
+			farben_tarn[snappedf(tarn.get_pixel(x, y).get_luminance(), 0.05)] = true
+	pruefe(farben_werk.size() <= 2 and farben_tarn.size() >= 3, "Tarnmuster hat Flecken, Werklack nicht (%d / %d)" % [farben_werk.size(), farben_tarn.size()])
+	pruefe(werk.get_pixel(5, 5).get_luminance() < Herausforderungen.LACKIERUNGEN.werk.farbe.get_luminance(), "Lack ist dunkler als sein Farbfeld")
+	# Werkstoffe für Hände, Wunderwaffen und Aufsätze: nahtlose Kacheln, je Art und Farbe ein geteilter Stoff
+	for art: String in Werkstoffe.ARTEN:
+		var k := Werkstoffe.kachel_bild(art)
+		pruefe(k.get_width() == Werkstoffe.PIXEL and k.get_pixel(0, 7).get_luminance() < 0.9, "Kachel %s ist dunkel gemalt" % art)
+	var s1 := Werkstoffe.stoff("gummi", Color.DIM_GRAY, 9.0)
+	pruefe(s1 == Werkstoffe.stoff("gummi", Color.DIM_GRAY, 9.0) and s1 != Werkstoffe.stoff("anzug", Color.DIM_GRAY, 9.0)
+		and s1.uv1_triplanar and s1.albedo_texture != null, "Werkstoff wird geteilt und triplanar gekachelt")
 
 
 ## Hände: Ablauf des Magazinwechsels und Takt beim Laden Patrone für Patrone (spieler/haende.gd).

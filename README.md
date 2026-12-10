@@ -51,11 +51,14 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
 - **Bestwerte und Herausforderungen**: Im Hauptmenü unter „Herausforderungen“ (`ui/bestenseite.gd`) stehen die Bestwerte
   je Map und Modus (Bunker Wellen, Run, Zombie-Grube, insgesamt) und 15 Herausforderungen mit Fortschrittsbalken.
-  Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Lackierung (neun Farben, auf der Seite
-  wählbar). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
+  Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Lackierung (neun Farben und vier Tarnmuster, auf der Seite
+  wählbar; im freien Modus sind alle frei). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
   angesagt. Logik und Liste: `herausforderungen/herausforderungen.gd` (neue Herausforderung = ein Eintrag in `LISTE`).
-  Die gewählte Lackierung färbt die Waffen noch nicht: `Steuerung.herausforderungen.lackierung_farbe()` wartet auf
-  den Anschluss in `waffen/`.
+  Die gewählte Lackierung liegt auf den Lackflächen der Waffen (`Waffenoptik.lack_bild`, Maske `*_lack.png`).
+- **Waffen-Look**: düster und leicht pixelig, passend zu den Kasten-Händen. `waffen/optik_backen.gd` backt aus den
+  Farbatlanten der Modelle eigene Pixel-Atlanten (brünierter Stahl mit abgewetzten Kanten, Holz, geriffelter Griff,
+  Lackflächen) samt Rauheit, Lackmaske und Normal-Map: `godot --headless --path spiel --script res://waffen/optik_backen.gd`,
+  dann `--import`. Hände, Wunderwaffen und Aufsätze nehmen dieselben Pixel-Kacheln aus `waffen/werkstoffe.gd`.
 - **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit je sieben Knoten als Baum aus Sechsecken
   (`ui/skillmenue.gd`, `ui/skillknoten.gd`, Bilder in `ui/skillbilder.gd`). Bezahlt wird mit Kernsplittern, die es am Ende
   jeder Partie gibt (drei je überstandene Welle, einer je acht Kills, im Run mehr). Am Ende jedes Zweigs wartet ein
@@ -218,7 +221,7 @@ spiel/
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer der Modelle (waffenoptik.gd, Normal-Maps backen mit optik_backen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqls6eb7dsu8p"
-path="res://.godot/imported/stahl.png-8bb3f95627c9c8b528d31617aba9ec6d.ctex"
+uid="uid://b78d1os1hytaa"
+path="res://.godot/imported/wachpistole_lack.png-903dfdcc7487eff78a32026afc37ba00.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://waffen/oberflaechen/stahl.png"
-dest_files=["res://.godot/imported/stahl.png-8bb3f95627c9c8b528d31617aba9ec6d.ctex"]
+source_file="res://assets/waffen/werkstoff/wachpistole_lack.png"
+dest_files=["res://.godot/imported/wachpistole_lack.png-903dfdcc7487eff78a32026afc37ba00.ctex"]
 
 [params]
 

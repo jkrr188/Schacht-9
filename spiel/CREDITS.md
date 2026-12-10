@@ -18,7 +18,7 @@ Selbst gemacht (keine fremden Quellen): Spielcode, Materialien und Shader, die B
 Pixeltexturen entstehen in `gegner/` aus Code, nach keinem Vorbild aus einem anderen Spiel), der Bunker (Wände, Böden, Schotte, Tanks,
 Reaktor, Regale, Lampen – alles aus Code gebaut), Schießstand, Wandkauf-Tafeln, Symbol sowie die Klänge aller Waffen (Schuss je Waffenart, Pumpe, Patrone),
 Trefferanzeige (werden beim Start prozedural erzeugt, `klang/klang.gd`), die Bodenschichten der Schritte (`klang/boden.gd`)
-die Normal-Maps der Waffen (`assets/waffen/werkstoff/*_normal.png`, aus den eigenen Farbatlanten gebacken mit `waffen/optik_backen.gd`)
+die Pixel-Atlanten, Lackmasken und Normal-Maps der Waffen (`assets/waffen/werkstoff/*_pixel.png`, `*_pixel_orm.png`, `*_lack.png`, `*_normal.png`, aus den Farbatlanten der Modelle gebacken mit `waffen/optik_backen.gd`), die Pixel-Kacheln für Hände, Wunderwaffen und Aufsätze (`waffen/werkstoffe.gd`, aus Code)
 sowie Zombie-Stimmen und Geräusche der Ferne in `klang/gebacken/` (eigener Sprachsynthesizer `klang/stimme.gd` und `klang/atmo.gd`,
 gebacken mit `klang/backen.gd`).
 

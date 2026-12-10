@@ -1874,9 +1874,14 @@ func teste_herausforderungen() -> void:
 			and seite.lacke.size() == Herausforderungen.LACKIERUNGEN.size(), "Seite zeigt alle Herausforderungen, Bestwerte und Lackierungen")
 		pruefe((seite.bestwerte.wellen_welle as Label).text == "10" and (seite.zeilen.nachtschicht.stand as Label).text == "geschafft"
 			and (seite.zeilen.doppelschicht.stand as Label).text == "10 / 15", "Seite zeigt den Stand")
+		var frei_alt := Steuerung.frei
+		Steuerung.frei = false
 		pruefe(not seite.lack_waehlen("altgold") and Steuerung.herausforderungen.lackierung == Herausforderungen.WERK, "gesperrte Lackierung lässt sich nicht wählen")
 		pruefe(seite.lack_waehlen("rost") and Steuerung.herausforderungen.lackierung == "rost" and (seite.lacke.rost as Button).button_pressed
 			and seite._lack_text.text == "Rostschutz · gewählt", "freie Lackierung wird gewählt")
+		Steuerung.frei = true
+		pruefe(seite.lack_waehlen("asche") and Steuerung.herausforderungen.lackierung == "asche", "im freien Modus ist jedes Tarnmuster wählbar")
+		Steuerung.frei = frei_alt
 		seite.schliessen()
 		await process_frame
 		await process_frame
