@@ -56,11 +56,15 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   `sprache/englisch.gd`; Godots TranslationServer übersetzt Labels, Knöpfe und Schilder von selbst (`sprache/sprache.gd`).
   Fehlt ein Eintrag, bleibt der Text deutsch; `test_ablauf` sucht im englischen Menü, HUD und Bunker nach deutschen Resten.
 - **Bestwerte und Herausforderungen**: Im Hauptmenü unter „Herausforderungen“ (`ui/bestenseite.gd`) stehen die Bestwerte
-  je Map und Modus (Bunker Wellen, Run, Zombie-Grube, insgesamt) und 15 Herausforderungen mit Fortschrittsbalken.
-  Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Lackierung (neun Farben und vier Tarnmuster, auf der Seite
-  wählbar; im freien Modus sind alle frei). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
+  je Map und Modus (Bunker Wellen, Run, Zombie-Grube, insgesamt) und 17 Herausforderungen mit Fortschrittsbalken.
+  Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Tarnung (18 Stück: Werklack, Reaktorgrün, zehn realistische und sechs in Pixel-Art; wählbar auf der Seite
+  und im Waffeneditor; im freien Modus sind alle frei). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
   angesagt. Logik und Liste: `herausforderungen/herausforderungen.gd` (neue Herausforderung = ein Eintrag in `LISTE`).
-  Die gewählte Lackierung liegt auf den Lackflächen der Waffen (`Waffenoptik.lack_bild`, Maske `*_lack.png`).
+  Die gewählte Tarnung liegt auf den Lackflächen der Waffen (Maske `*_lack.png`). Die Muster malt `waffen/tarnmuster.gd`
+  (eigene Entwürfe aus Code: Rostschutz, Bunkerbeton, Grünspan, Beinhaus, Tinte, Kohlefaser, Obsidian, Lagekarte, Glutriss,
+  Damastgold, Warnanstrich, Kernwabe, Überspannung, Blockschädel, Platine, Störsignal); gebacken nach `waffen/tarnungen/`
+  mit `godot --headless --path spiel --script res://waffen/tarnung_backen.gd`, dann `--import`. Neue Tarnung = Eintrag in
+  `Herausforderungen.LACKIERUNGEN` mit „art“ plus Malfunktion in `Tarnmuster`.
 - **Waffen-Look**: düster und leicht pixelig, passend zu den Kasten-Händen. `waffen/optik_backen.gd` backt aus den
   Farbatlanten der Modelle eigene Pixel-Atlanten (brünierter Stahl mit abgewetzten Kanten, Holz, geriffelter Griff,
   Lackflächen) samt Rauheit, Lackmaske und Normal-Map: `godot --headless --path spiel --script res://waffen/optik_backen.gd`,

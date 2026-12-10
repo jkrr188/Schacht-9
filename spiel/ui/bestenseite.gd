@@ -173,8 +173,10 @@ func _bestwerte_bauen(eltern: Control) -> void:
 
 func _lacke_bauen(eltern: Control) -> void:
 	_abschnitt(eltern, "Lackierungen")
-	var reihe := HBoxContainer.new()
-	reihe.add_theme_constant_override("separation", int(8 * _k))
+	var reihe := GridContainer.new()
+	reihe.columns = 9
+	reihe.add_theme_constant_override("h_separation", int(8 * _k))
+	reihe.add_theme_constant_override("v_separation", int(8 * _k))
 	eltern.add_child(reihe)
 	var gruppe := ButtonGroup.new()
 	for id: String in Herausforderungen.LACKIERUNGEN:
@@ -189,6 +191,19 @@ func _lacke_bauen(eltern: Control) -> void:
 		b.add_theme_stylebox_override("focus", _feld(Color(0, 0, 0, 0), KNOCHEN, 2))
 		b.add_theme_stylebox_override("pressed", _feld(farbe, Color.WHITE, 4))
 		b.add_theme_stylebox_override("hover_pressed", _feld(farbe.lightened(0.15), Color.WHITE, 4))
+		var muster := TextureRect.new()   # das Muster der Tarnung im Feld
+		muster.texture = Tarnmuster.textur(id)
+		muster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		muster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		muster.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		muster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var rand := 4.0 * _k
+		muster.offset_left = rand
+		muster.offset_top = rand
+		muster.offset_right = -rand
+		muster.offset_bottom = -rand
+		muster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(muster)
 		b.pressed.connect(lack_waehlen.bind(id))
 		b.mouse_entered.connect(_lack_zeigen.bind(id))
 		b.focus_entered.connect(_lack_zeigen.bind(id))

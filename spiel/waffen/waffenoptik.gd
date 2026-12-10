@@ -36,6 +36,7 @@ static func geglaettet(mesh: Mesh, kennung: String) -> ArrayMesh:
 		var felder := mesh.surface_get_arrays(f)
 		felder[Mesh.ARRAY_NORMAL] = weiche_normalen(felder[Mesh.ARRAY_VERTEX], felder[Mesh.ARRAY_NORMAL],
 			felder[Mesh.ARRAY_INDEX], KANTE_GRAD)
+		felder[Mesh.ARRAY_TEX_UV2] = felder[Mesh.ARRAY_TEX_UV]   # zweite UV-Ebene: darüber kachelt die Tarnung feiner
 		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder)
 		neu.surface_set_material(f, stoff(mesh.surface_get_material(f), kennung))
 	return neu
@@ -74,10 +75,7 @@ static func weiche_normalen(orte: PackedVector3Array, normalen: PackedVector3Arr
 	return aus
 
 
-const LACK_DUNKEL := 0.42     ## Lack ist matter und dunkler als das Farbfeld der Lackierung (düsterer Bunker)
-const LACK_PIXEL := 128       ## Auflösung der Lackschicht im Atlas: Tarnflecken in groben Pixeln
-
-static var _lacke: Dictionary = {}   ## Lackierung → ImageTexture
+static var _lacke: Dictionary = {}   ## Lackierung → Texture2D
 
 
 ## Die gewählte Lackierung (Kennung aus Herausforderungen.LACKIERUNGEN).
@@ -86,37 +84,15 @@ static func lackierung() -> String:
 	return h.lackierung if h and h.lackierung_frei(h.lackierung) else Herausforderungen.WERK   # frei: auch nach Moduswechsel
 
 
-## Kennfarbe der gewählten Lackierung (für die Schlüssel der Netze).
+## Kennfarbe der gewählten Lackierung.
 static func lack_farbe() -> Color:
 	return Herausforderungen.LACKIERUNGEN[lackierung()].farbe
 
 
-## Lackschicht einer Lackierung im Atlas: einfarbig mit leicht fleckigem Pixelrauschen oder ein Tarnmuster aus bis zu
-## drei Farben („muster“). Liegt über den Lackflächen der Maske (Detail-Ebene). Reine Rechnung, je Lackierung einmal.
-static func lack_bild(id: String) -> Image:
-	var eintrag: Dictionary = Herausforderungen.LACKIERUNGEN.get(id, Herausforderungen.LACKIERUNGEN[Herausforderungen.WERK])
-	var farben: Array = eintrag.get("muster", [eintrag.farbe])
-	var flecken := FastNoiseLite.new()
-	flecken.seed = hash(id)
-	flecken.frequency = float(eintrag.get("groesse", 0.06))
-	flecken.fractal_octaves = 2
-	if eintrag.get("art", "") == "splitter":
-		flecken.noise_type = FastNoiseLite.TYPE_CELLULAR
-		flecken.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
-		flecken.fractal_type = FastNoiseLite.FRACTAL_NONE
-	var bild := Image.create(LACK_PIXEL, LACK_PIXEL, false, Image.FORMAT_RGB8)
-	for y in LACK_PIXEL:
-		for x in LACK_PIXEL:
-			var wert := clampf(flecken.get_noise_2d(x, y) * 0.5 + 0.5, 0.0, 0.999)
-			var f: Color = farben[int(wert * farben.size())]
-			var rausch := float(hash(Vector2i(x, y)) % 1000) / 1000.0
-			bild.set_pixel(x, y, f * LACK_DUNKEL * (0.92 + 0.14 * rausch))
-	return bild
-
-
-static func _lack_textur(id: String) -> ImageTexture:
+## Lackschicht einer Lackierung: liegt über den Lackflächen der Maske (Detail-Ebene). Bilder aus Tarnmuster (gebacken).
+static func _lack_textur(id: String) -> Texture2D:
 	if not _lacke.has(id):
-		_lacke[id] = ImageTexture.create_from_image(lack_bild(id))
+		_lacke[id] = Tarnmuster.textur(id)
 	return _lacke[id]
 
 
@@ -145,7 +121,8 @@ static func stoff(vorlage: Material, kennung: String) -> Material:
 			b.detail_mask = load(pfad + "_lack.png")
 			b.detail_albedo = _lack_textur(lackierung())
 			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			b.uv2_scale = Vector3.ONE * Tarnmuster.KACHELN
 		if ResourceLoader.exists(pfad + "_normal.png"):
 			b.normal_enabled = true
 			b.normal_texture = load(pfad + "_normal.png")
