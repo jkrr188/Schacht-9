@@ -90,8 +90,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   mit Herz, tickende Uhrringe; Stufe III mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
   eingesaugt, verkohlt, Nachbilder, Kristall zerspringt, Seele fliegt zum Spieler, Gold rieselt weg.
-- **Map** mit sieben Bereichen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen): Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
-  dazu die Werkstatt als Seitenflügel nördlich der Schachthalle
+- **Map** mit zehn Bereichen auf zwei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
+  dazu die Werkstatt als Seitenflügel nördlich der Schachthalle. Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
+- **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er mit E am
+  Fahrpult kostenlos zwischen Schachthalle und Hängebank (`maps/bunker/foerderkorb.gd`). Zombies kommen immer auf der Etage des Spielers;
+  wer auf der anderen zurückbleibt, wird nachgeholt. Im Run-Modus bleibt der Korb außer Betrieb
 - **Schachthalle**: In der Mitte steckt ein Förderkorb im Schacht fest, oben im Schacht hängt ein Arbeitslicht (Lichtsäule im
   Nebel). Durch das Gitter des Korbs schießt man hindurch, hinein kommt man nicht; man umkreist ihn. Deckung: Betonleitwände,
   Kabeltrommel, Kisten und Spinde mit dunklen Ecken dahinter. Im Süden die fast dunkle Schleusenkammer vor dem verriegelten

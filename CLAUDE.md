@@ -15,6 +15,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Bau` (`maps/baukasten/`), damit Kollision und Navigationsnetz stimmen. Rechenlogik ohne Szene liegt im Ordner ihres Bereichs
   (z. B. `waffen/schaden.gd`, `modi/wellen/wellen.gd`) mit Tests in `spiel/tests/test_logik.gd`.
   Was im Bunker passiert, prüft `spiel/tests/test_ablauf.gd` – neue Mechaniken dort mit aufnehmen.
+- Der Bunker hat zwei Etagen (`BunkerPlan.ETAGE_HOEHE`, Räume mit `etage = 1`); dazwischen fährt der Förderkorb (`maps/bunker/foerderkorb.gd`).
+  Orte gehören nach ihrer Höhe zu einer Etage (`BunkerPlan.etage_von`). Neues für oben in `einrichtung_oben.gd` (Orte über `_ort`).
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

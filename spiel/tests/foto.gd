@@ -142,7 +142,8 @@ func _init() -> void:
 	for ansicht in ansichten:
 		var t := ansicht.split(":")
 		if t.size() >= 4:
-			spieler.global_position = Vector3(float(t[1]), 0.05, float(t[2]))
+			# sechster Wert: Höhe des Bodens (12 = obere Etage), z. B. leitstand:-3:-9:30:0:12
+			spieler.global_position = Vector3(float(t[1]), 0.05 + (float(t[5]) if t.size() > 5 else 0.0), float(t[2]))
 			spieler.velocity = Vector3.ZERO
 			spieler.reset_physics_interpolation()
 			spieler._blick = Vector2(float(t[3]), float(t[4]) if t.size() > 4 else 0.0)

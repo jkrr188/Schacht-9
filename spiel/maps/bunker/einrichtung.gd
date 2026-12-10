@@ -47,6 +47,7 @@ func alles() -> void:
 	_gang_werkstatt()
 	_werkstatt()
 	_geraeusche()
+	Ausbau.new(bunker).alles()
 
 
 ## Ort aus dem Rohmaß des Grundrisses in Spielkoordinaten (siehe BunkerPlan.strecken).
@@ -63,7 +64,7 @@ func _bereich(b: int) -> void:
 
 func _eingang() -> void:
 	var mitte := BunkerPlan.SCHACHT
-	_foerderkorb(mitte)
+	bunker.foerderkorb_aufstellen(mitte)
 	_schacht_oben(mitte)
 	# Warnstreifen am Boden rund um den Schacht, Schienen von der Schleuse zum Korb
 	var s := BunkerPlan.SCHACHT_GROESSE / 2.0 + 0.25
@@ -110,52 +111,26 @@ func _eingang() -> void:
 	_schleuse()
 
 
-## Förderkorb: Stahlrahmen mit Gitterwänden, steckt unten im Schacht fest. Durch das Gitter sieht und schießt man
-## hindurch, nur der Spieler kommt nicht hinein (Sperre auf Ebene 16); die Eckpfosten sind fest.
-func _foerderkorb(mitte: Vector3) -> void:
-	var b := 1.5
-	var h := 3.1
-	var rahmen := Stoffe.metall(Color(0.36, 0.3, 0.16), 0.6, 0.7)
-	bau.block(mitte + Vector3(0, 0.07, 0), Vector3(2 * b, 0.14, 2 * b), Stoffe.metall(Color(0.2, 0.2, 0.2), 0.7, 0.6), false)
-	for x in [-b, b]:
-		for z in [-b, b]:
-			bau.block(mitte + Vector3(x, h / 2.0, z), Vector3(0.16, h, 0.16), rahmen)
-	bau.block(mitte + Vector3(0, h + 0.06, 0), Vector3(2 * b + 0.16, 0.12, 2 * b + 0.16), rahmen, false)
-	for seite in [-1.0, 1.0]:
-		for y in [0.1, 1.1, 2.2, h]:
-			bau.block(mitte + Vector3(0, y, seite * b), Vector3(2 * b, 0.08, 0.08), rahmen, false, 0.0, false)
-			bau.block(mitte + Vector3(seite * b, y, 0), Vector3(0.08, 0.08, 2 * b), rahmen, false, 0.0, false)
-		bau.block(mitte + Vector3(0, h / 2.0, seite * b), Vector3(2 * b - 0.1, h - 0.1, 0.03), Stoffe.gitter(), false, 0.0, true)
-		bau.block(mitte + Vector3(seite * b, h / 2.0, 0), Vector3(0.03, h - 0.1, 2 * b - 0.1), Stoffe.gitter(), false, 0.0, true)
-	bau.kollision(Transform3D(Basis.IDENTITY, mitte + Vector3(0, 1.6, 0)), Vector3(2 * b + 0.1, 3.2, 2 * b + 0.1), Spieler.EBENE_SPERRE)
-	# Tor nach Süden mit Kette, Schild „außer Betrieb“
-	bau.block(mitte + Vector3(0, 1.3, b + 0.07), Vector3(0.08, 0.5, 0.06), Stoffe.metall(Color(0.12, 0.12, 0.12), 0.5), false, 0.0, false)
-	bau.block(mitte + Vector3(0, 1.05, b + 0.09), Vector3(0.12, 0.14, 0.08), Stoffe.metall(Color(0.55, 0.45, 0.18), 0.4, 0.9), false, 0.0, false)
-	_schild("FÖRDERKORB 2", mitte + Vector3(0, 2.75, b + 0.06), Vector3(0, 0, 1), 0.0024, Color(0.9, 0.82, 0.55, 0.9))
-	_schild("AUSSER BETRIEB", mitte + Vector3(0, 1.55, b + 0.06), Vector3(0, 0, 1), 0.0019, Color(0.95, 0.35, 0.2, 0.9))
-	# drinnen: Birne im Drahtkorb (flackert, Akku), umgestürzte Kiste, Blut
-	licht.kaefiglampe(mitte + Vector3(0, h - 0.25, 0), 1.6, 5.5, true)
-	bau.modell(FABRIK + "box-large.glb", mitte + Vector3(-0.7, 0.14, -0.6), 25.0, 0.9, false)
-	bau.modell(PROPS + "blood_1.gltf", mitte + Vector3(0.4, 0.15, 0.3), 70.0, 0.7, false)
-
-
-## Schacht über dem Korb: vier Wände bis 20 m, Führungsschienen, Seile, Querstreben und oben das Arbeitslicht.
+## Schacht über der Halle: Betonwände zwischen den Etagen und über der Hängebank bis 20 m, Führungsschienen,
+## Querstreben an den Wänden (die Mitte bleibt für den Korb frei) und oben das Arbeitslicht. Auf Höhe der
+## Hängebank stehen statt Beton die Gitter der oberen Haltestelle (Foerderkorb).
 func _schacht_oben(mitte: Vector3) -> void:
 	var s := BunkerPlan.SCHACHT_GROESSE / 2.0
 	var oben := 20.0
-	var unten := 6.0
 	var wand := Stoffe.beton(Color(0.27, 0.27, 0.26), 0.9, 0.3)
-	var hoehe := oben - unten
-	for seite in [-1.0, 1.0]:
-		bau.block(mitte + Vector3(0, unten + hoehe / 2.0, seite * (s + 0.2)), Vector3(2 * s + 0.8, hoehe, 0.4), wand, false)
-		bau.block(mitte + Vector3(seite * (s + 0.2), unten + hoehe / 2.0, 0), Vector3(0.4, hoehe, 2 * s), wand, false)
+	var decke_oben: float = BunkerPlan.ETAGE_HOEHE + float(BunkerPlan.raum("haengebank").hoehe)
+	for stueck in [[6.0, BunkerPlan.ETAGE_HOEHE - 0.5], [decke_oben, oben]]:
+		var unten: float = stueck[0]
+		var hoehe: float = stueck[1] - unten
+		for seite in [-1.0, 1.0]:
+			bau.block(mitte + Vector3(0, unten + hoehe / 2.0, seite * (s + 0.2)), Vector3(2 * s + 0.8, hoehe, 0.4), wand, false)
+			bau.block(mitte + Vector3(seite * (s + 0.2), unten + hoehe / 2.0, 0), Vector3(0.4, hoehe, 2 * s), wand, false)
 	bau.block(mitte + Vector3(0, oben + 0.25, 0), Vector3(2 * s + 0.8, 0.5, 2 * s + 0.8), wand, false)
 	for x in [-1.0, 1.0]:
-		bau.block(mitte + Vector3(x * (s - 0.12), oben / 2.0, 0), Vector3(0.14, oben, 0.22), _stahl, false)
-		_rohr(mitte + Vector3(x * 0.45, 3.2, 0), mitte + Vector3(x * 0.45, oben - 0.5, 0), 0.045, Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.6))
-	for y in [8.5, 11.5, 14.5, 17.5]:
-		bau.block(mitte + Vector3(0, y, -0.9), Vector3(2 * s, 0.18, 0.14), _stahl, false)
-		bau.block(mitte + Vector3(0.9, y + 1.0, 0), Vector3(0.14, 0.18, 2 * s), _stahl, false)
+		bau.block(mitte + Vector3(x * (s - 0.07), oben / 2.0, 0), Vector3(0.1, oben, 0.22), _stahl, false)
+	for y in [8.5, 10.5, 17.6, 19.0]:
+		bau.block(mitte + Vector3(0, y, -(s - 0.07)), Vector3(2 * s, 0.18, 0.14), _stahl, false)
+		bau.block(mitte + Vector3(0, y + 0.5, s - 0.07), Vector3(2 * s, 0.18, 0.14), _stahl, false)
 	licht.schachtlicht(mitte + Vector3(0, oben - 1.2, 0), 18.0, 11.0)
 
 
@@ -908,6 +883,18 @@ func _munitionsschrank(wand: Vector3, normale: Vector3) -> void:
 	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
 	bau.wurzel.add_child(l)
 	bunker.munitionsschrank(ort, normale)
+
+
+## Kabelbahn unter der Decke: flache Blechrinne mit schwarzen Kabeln, gerade von a nach b (entlang x oder z).
+func _kabelbahn(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var laengs_x := absf(d.x) > absf(d.z)
+	var laenge := d.length()
+	var mitte := (a + b) / 2.0
+	bau.block(mitte, Vector3(laenge, 0.04, 0.34) if laengs_x else Vector3(0.34, 0.04, laenge), Stoffe.metall(Color(0.3, 0.31, 0.3), 0.55, 0.8), false, 0.0, false)
+	for versatz in [-0.09, 0.02, 0.1]:
+		var quer := Vector3(0, 0.05, versatz) if laengs_x else Vector3(versatz, 0.05, 0)
+		bau.block(mitte + quer, Vector3(laenge, 0.05, 0.06) if laengs_x else Vector3(0.06, 0.05, laenge), Stoffe.farbe(Color(0.05, 0.05, 0.05), 0.8), false, 0.0, false)
 
 
 ## Gerades Rohr von a nach b.

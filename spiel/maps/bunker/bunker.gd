@@ -22,6 +22,9 @@ var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
 
+var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
+
+var _boden_y := 0.0          ## Bodenhöhe des Raums, der gerade gebaut wird (obere Etage: BunkerPlan.ETAGE_HOEHE)
 var _navigation: NavigationRegion3D
 var _backt := false
 var _nochmal_backen := false
@@ -31,7 +34,7 @@ var _hall: Array[Dictionary] = []          ## Geräusche der Umgebung: {zeit, kl
 var _zufall := RandomNumberGenerator.new()
 
 
-## Render-Ebene eines Bereichs: Ebenen 4 bis 9, die Werkstatt auf 11 (Ebene 10 gehört den Zombies).
+## Render-Ebene eines Bereichs: Ebenen 4 bis 9, die Werkstatt auf 11 (Ebene 10 gehört den Zombies), die obere Etage 12 bis 14.
 static func ebene_von(bereich: int) -> int:
 	var bit := 3 + bereich
 	if bit >= 9:
@@ -56,6 +59,7 @@ func _ready() -> void:
 		_raum(i)
 	var einrichtung := Einrichtung.new(self)
 	einrichtung.alles()
+	EinrichtungOben.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -168,6 +172,12 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.beton(Color(0.36, 0.35, 0.33), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.42, 0.17, 0.1)), "hoehe": 1.3, "streifen": true}
 		"reaktor", "gang_reaktor_west", "gang_reaktor_ost":
 			return {"wand": Stoffe.beton(Color(0.3, 0.3, 0.3), 0.9, 0.25), "sockel": Stoffe.warnstreifen(), "hoehe": 0.6, "streifen": false}
+		"haengebank":
+			return {"wand": Stoffe.beton(Color(0.33, 0.33, 0.32), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.2, 0.21, 0.17)), "hoehe": 1.2, "streifen": true}
+		"leitstand", "gang_leitstand":
+			return {"wand": Stoffe.beton(Color(0.4, 0.41, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.13, 0.2, 0.17)), "hoehe": 1.5, "streifen": true}
+		"archiv", "gang_archiv", "gang_archiv_nord":
+			return {"wand": Stoffe.beton(Color(0.43, 0.41, 0.37), 0.9, 0.35), "sockel": Stoffe.farbe(Color(0.26, 0.19, 0.13)), "hoehe": 1.4, "streifen": false}
 	return {"wand": beton, "sockel": null, "hoehe": 0.0, "streifen": false}
 
 
@@ -177,18 +187,22 @@ func _raum(i: int) -> void:
 	var h: float = raum.hoehe
 	var w := BunkerPlan.WAND
 	bau.ebene = ebene_von(raum.bereich)
-	var mitte := Vector3(r.get_center().x, 0, r.get_center().y)
+	_boden_y = raum.y
+	var mitte := Vector3(r.get_center().x, _boden_y, r.get_center().y)
 	var boden: Material
 	match raum.boden:
 		"fliesen":
-			boden = Stoffe.fliesen(Color(0.5, 0.52, 0.5) if raum.name == "kantine" else Color(0.66, 0.7, 0.7), 0.4, true)
+			var hell := {"kantine": Color(0.5, 0.52, 0.5), "leitstand": Color(0.3, 0.34, 0.32)}
+			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
 		"werk":
 			boden = Stoffe.nasser_boden(Color(0.36, 0.37, 0.36))
 		_:
 			boden = Stoffe.nasser_boden()
-	var b := bau.block(mitte + Vector3(0, -0.25, 0), Vector3(r.size.x, 0.5, r.size.y), boden)
-	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_decke(r.grow(w), h, raum.get("deckenloch", Rect2()))
+	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
+		var t: Rect2 = teil
+		var b := bau.block(Vector3(t.get_center().x, _boden_y - 0.25, t.get_center().y), Vector3(t.size.x, 0.5, t.size.y), boden)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decke(r.grow(w), _boden_y + h, raum.get("deckenloch", Rect2()))
 	_verdecker(mitte + Vector3(0, h + 0.25, 0), Vector3(r.size.x, 0.5, r.size.y), raum.get("deckenloch", Rect2()))
 	var stil := _stil(raum)
 	for seite in BunkerPlan.seiten(r):
@@ -215,7 +229,7 @@ func _traeger(r: Rect2, h: float, loch: Rect2) -> void:
 	var anzahl := maxi(int(round(laenge / 5.0)) - 1, 1)
 	for k in anzahl:
 		var t := (k + 1) * laenge / (anzahl + 1)
-		var ort := Vector3(r.get_center().x, h - 0.22, r.position.y + t) if quer_x else Vector3(r.position.x + t, h - 0.22, r.get_center().y)
+		var ort := Vector3(r.get_center().x, _boden_y + h - 0.22, r.position.y + t) if quer_x else Vector3(r.position.x + t, _boden_y + h - 0.22, r.get_center().y)
 		var groesse := Vector3(r.size.x, 0.44, 0.3) if quer_x else Vector3(0.3, 0.44, r.size.y)
 		var streifen := Rect2(ort.x - groesse.x / 2.0, ort.z - groesse.z / 2.0, groesse.x, groesse.z)
 		if loch.size != Vector2.ZERO and streifen.intersects(loch.grow(0.3)):
@@ -224,7 +238,7 @@ func _traeger(r: Rect2, h: float, loch: Rect2) -> void:
 		bau.block(ort + Vector3(0, -0.2, 0), Vector3(groesse.x + 0.0, 0.04, groesse.z + 0.0) * (Vector3(1, 1, 1.6) if quer_x else Vector3(1.6, 1, 1)), stahl, false, 0.0, false)
 	for x in [r.position.x + 0.25, r.end.x - 0.25]:
 		for z in [r.position.y + 0.25, r.end.y - 0.25]:
-			bau.block(Vector3(x, h / 2.0, z), Vector3(0.5, h, 0.5), Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4))
+			bau.block(Vector3(x, _boden_y + h / 2.0, z), Vector3(0.5, h, 0.5), Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4))
 
 
 ## Decke über dem Rechteck r, mit Loch (z. B. für den Förderschacht der Schachthalle).
@@ -267,17 +281,17 @@ func _wandstueck(seite: Dictionary, a: float, b: float, y0: float, y1: float, st
 	var w := BunkerPlan.WAND
 	var n: Vector3 = seite.normale
 	var laengs: bool = seite.seite in ["n", "s"]
-	var ort := BunkerPlan.punkt(seite, (a + b) / 2.0, (y0 + y1) / 2.0) + n * (w / 2.0)
+	var ort := BunkerPlan.punkt(seite, (a + b) / 2.0, _boden_y + (y0 + y1) / 2.0) + n * (w / 2.0)
 	var groesse := Vector3(b - a, y1 - y0, w) if laengs else Vector3(w, y1 - y0, b - a)
 	bau.block(ort, groesse, stil.wand)
 	_verdecker(ort, groesse)
 	if sockel and stil.sockel and stil.hoehe > 0.0:
 		var sh: float = stil.hoehe
-		var s_ort := BunkerPlan.punkt(seite, (a + b) / 2.0, sh / 2.0) - n * 0.02
+		var s_ort := BunkerPlan.punkt(seite, (a + b) / 2.0, _boden_y + sh / 2.0) - n * 0.02
 		var s_groesse := Vector3(b - a, sh, 0.04) if laengs else Vector3(0.04, sh, b - a)
 		bau.block(s_ort, s_groesse, stil.sockel, false, 0.0, false)
 		if stil.streifen:
-			var st_ort := BunkerPlan.punkt(seite, (a + b) / 2.0, sh + 0.03) - n * 0.025
+			var st_ort := BunkerPlan.punkt(seite, (a + b) / 2.0, _boden_y + sh + 0.03) - n * 0.025
 			var st_groesse := Vector3(b - a, 0.06, 0.05) if laengs else Vector3(0.05, 0.06, b - a)
 			bau.block(st_ort, st_groesse, Stoffe.farbe(Color(0.75, 0.6, 0.12)), false, 0.0, false)
 
@@ -385,6 +399,24 @@ func resonanzkammer_aufstellen(ort: Vector3, blick: Vector3) -> Resonanzkammer:
 	return resonanzkammer
 
 
+## Förderkorb im Schacht der Schachthalle (ort = Schachtmitte am Boden); fährt nach der Instandsetzung zur Hängebank.
+func foerderkorb_aufstellen(ort: Vector3) -> Foerderkorb:
+	var ebene := bau.ebene
+	foerderkorb = Foerderkorb.new()
+	add_child(foerderkorb)
+	foerderkorb.bauen(self, ort)
+	bau.ebene = ebene
+	foerderkorb.instandgesetzt.connect(func():
+		offen[BunkerPlan.HAENGEBANK] = true
+		if hud:
+			hud.ansage(tr("Förderkorb in Betrieb"))
+		navigation_backen())
+	foerderkorb.angekommen.connect(func(etage: int):
+		if hud:
+			hud.ansage(tr("Ebene -2 · Hängebank") if etage == 1 else tr("Ebene -3 · Schachthalle")))
+	return foerderkorb
+
+
 ## Hebel im Generatorraum: schaltet den Strom ein (kostenlos, nur einmal).
 func stromhebel(k: Kaufpunkt) -> void:
 	k.einrichten("Strom einschalten", 0, konto, 2.4)
@@ -426,6 +458,9 @@ func navigation_backen() -> void:
 		if not s.offen:
 			var g := Vector3(s.breite, s.hoehe, Schott.DICKE + 0.1)
 			quelle.add_faces(Bau.quader_flaechen(g), s.transform * Transform3D(Basis.IDENTITY, Vector3(0, s.hoehe / 2.0, 0)))
+	if foerderkorb:
+		for h in foerderkorb.nav_quader():
+			quelle.add_faces(Bau.quader_flaechen(h.groesse), h.xform)
 	var netz := NavigationMesh.new()
 	# Werte als Vielfache der Zellgröße, sonst rundet Godot sie mit Warnung
 	netz.agent_radius = 0.5

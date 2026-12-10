@@ -1,7 +1,7 @@
 class_name BunkerPlan
 extends RefCounted
-## Grundriss des Forschungsbunkers: sieben Bereiche aus Räumen und Gängen, Schotte zwischen den Bereichen
-## und die Einstiege, aus denen Zombies kriechen. Meter, Boden auf y = 0, Norden ist -z.
+## Grundriss des Forschungsbunkers: zehn Bereiche aus Räumen und Gängen auf zwei Etagen, Schotte zwischen den
+## Bereichen und die Einstiege, aus denen Zombies kriechen. Meter, Boden der unteren Etage auf y = 0, Norden ist -z.
 ##
 ##                 [Reaktorhalle]
 ##                 /            \
@@ -14,10 +14,22 @@ extends RefCounted
 ##
 ## Wer alle Schotte öffnet, kann einmal im Kreis laufen. Die Werkstatt ist ein Seitenflügel nördlich der
 ## Schachthalle mit Platz für Upgrade-Maschine, Werkbank und Wandwaffen.
+##
+## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
+##
+##   [        Leitstand        ]
+##        |                |
+##      Schott           Schott
+##        |                |
+##   [Archiv] ── Schott ─ [Hängebank]   (Hängebank = Ankunft des Förderkorbs, liegt über der Schachthalle)
+##
+## Räume der oberen Etage haben etage = 1; ihr Boden liegt auf y = ETAGE_HOEHE (Feld y). Was auf welcher Etage
+## liegt, entscheidet die Höhe eines Orts (etage_von).
 
-enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT }
+enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV }
 
-const NAMEN := ["Schachthalle", "Lager", "Kantine und Quartiere", "Labor", "Generatorraum", "Reaktorhalle", "Werkstatt"]
+const NAMEN := ["Schachthalle", "Lager", "Kantine und Quartiere", "Labor", "Generatorraum", "Reaktorhalle", "Werkstatt",
+	"Hängebank", "Leitstand", "Archiv"]
 const WAND := 0.4
 ## Der Grundriss ist in einem Raster entworfen (RAEUME_ROH usw.) und wird für das Spiel um SKALA gestreckt:
 ## Räume, Gänge und Abstände wachsen, Möbel, Türen und Höhen bleiben gleich groß. Alles, was im Rohmaß nah an
@@ -31,6 +43,10 @@ const START_ROH := Vector3(0, 0.05, 11.0)
 ## Mitte des Förderschachts in der Schachthalle (Korb unten, Schacht durch die Decke nach oben)
 const SCHACHT_ROH := Vector3(0, 0, 6.0)
 const SCHACHT_GROESSE := 3.5
+## Boden der oberen Etage über dem der unteren. Der Förderkorb fährt im Schacht dazwischen.
+const ETAGE_HOEHE := 12.0
+## Loch im Boden der Hängebank: knapp so groß wie der Korb, damit man ohne Spalt aussteigt
+const BODENLOCH_GROESSE := 3.1
 
 ## Freie Plätze für das, was in späteren Schritten dazukommt: ort auf dem Boden, blick zeigt zum Spieler hin.
 ## Die Werkstatt hält sie frei (Sockel mit Anschlüssen bzw. Lochwand), dort wird das Gerät aufgestellt.
@@ -41,6 +57,7 @@ const PLAETZE_ROH := {
 
 ## rechteck = (x, z, Breite, Tiefe). Gänge haben gang = true (keine Eckverlängerung der Wände).
 ## deckenloch: Mitte (x, z) eines quadratischen Lochs der Größe SCHACHT_GROESSE (wird nicht gestreckt).
+## bodenloch: dasselbe im Boden (Größe BODENLOCH_GROESSE). etage = 1: Raum der oberen Etage.
 const RAEUME_ROH := [
 	{"name": "eingang", "bereich": EINGANG, "rechteck": Rect2(-7, 0, 14, 12), "hoehe": 6.5, "boden": "nass",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
@@ -58,6 +75,14 @@ const RAEUME_ROH := [
 	{"name": "gang_generator", "bereich": GENERATOR, "rechteck": Rect2(23, -14, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true},
 	{"name": "kantine", "bereich": KANTINE, "rechteck": Rect2(14, -6, 20, 18), "hoehe": 4.0, "boden": "fliesen"},
 	{"name": "gang_kantine", "bereich": KANTINE, "rechteck": Rect2(7, 3.5, 7, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
+	# obere Etage
+	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6, 1, 12, 11), "hoehe": 5.0, "boden": "werk",
+		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z), "bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
+	{"name": "gang_leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-1.5, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
+	{"name": "leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-18, -14, 28, 12), "hoehe": 4.2, "boden": "fliesen"},
+	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
+	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
+	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
 ]
 
 const SCHOTTE := [
@@ -68,7 +93,13 @@ const SCHOTTE := [
 	{"von": KANTINE, "nach": GENERATOR, "kosten": 1000},
 	{"von": LABOR, "nach": REAKTOR, "kosten": 1250},
 	{"von": GENERATOR, "nach": REAKTOR, "kosten": 1250},
+	{"von": HAENGEBANK, "nach": LEITSTAND, "kosten": 1250},
+	{"von": HAENGEBANK, "nach": ARCHIV, "kosten": 1250},
+	{"von": LEITSTAND, "nach": ARCHIV, "kosten": 1500},
 ]
+
+## Förderkorb: was die Instandsetzung kostet (danach fährt er kostenlos zwischen den Etagen)
+const FOERDERKORB_KOSTEN := 3000
 
 ## art: schacht = Lüftungsschacht unten in der Wand, rohr = großes Rohr, gitter = Bodengitter.
 ## ort liegt auf der Wandlinie (bzw. im Boden), blick zeigt in den Raum.
@@ -99,6 +130,17 @@ const EINSTIEGE_ROH := [
 	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(6, 0, -46), "blick": Vector3(0, 0, 1)},
 	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(-7, 0, -20)},
 	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(7, 0, -20)},
+	# obere Etage (y = ETAGE_HOEHE)
+	{"bereich": HAENGEBANK, "art": "schacht", "ort": Vector3(6, ETAGE_HOEHE, 3.0), "blick": Vector3(-1, 0, 0)},
+	{"bereich": HAENGEBANK, "art": "rohr", "ort": Vector3(2.2, ETAGE_HOEHE, 12), "blick": Vector3(0, 0, -1)},
+	{"bereich": HAENGEBANK, "art": "gitter", "ort": Vector3(-3.8, ETAGE_HOEHE, 10.2)},
+	{"bereich": LEITSTAND, "art": "schacht", "ort": Vector3(10, ETAGE_HOEHE, -8), "blick": Vector3(-1, 0, 0)},
+	{"bereich": LEITSTAND, "art": "schacht", "ort": Vector3(-18, ETAGE_HOEHE, -9), "blick": Vector3(1, 0, 0)},
+	{"bereich": LEITSTAND, "art": "rohr", "ort": Vector3(-4, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},
+	{"bereich": LEITSTAND, "art": "gitter", "ort": Vector3(4, ETAGE_HOEHE, -4.2)},
+	{"bereich": ARCHIV, "art": "schacht", "ort": Vector3(-26, ETAGE_HOEHE, 7), "blick": Vector3(1, 0, 0)},
+	{"bereich": ARCHIV, "art": "rohr", "ort": Vector3(-20, ETAGE_HOEHE, 13), "blick": Vector3(0, 0, -1)},
+	{"bereich": ARCHIV, "art": "gitter", "ort": Vector3(-18, ETAGE_HOEHE, 7)},
 ]
 
 
@@ -111,14 +153,22 @@ static var PLAETZE: Dictionary = _plaetze()
 
 ## Punkt aus dem Rohmaß in Spielkoordinaten: x und z wachsen um SKALA, y bleibt. Liegt eine Koordinate nah an einer
 ## Wandlinie, behält sie ihren Abstand zu dieser Wand (Lampen, Schilder, Tafeln bleiben an der Wand).
-static func strecken(v: Vector3) -> Vector3:
-	return Vector3(_strecke(v.x, true), v.y, _strecke(v.z, false))
+## etage: an den Wänden welcher Etage sich der Ort ausrichtet (0 = unten, 1 = oben).
+static func strecken(v: Vector3, etage := 0) -> Vector3:
+	return Vector3(_strecke(v.x, true, etage), v.y, _strecke(v.z, false, etage))
 
 
-static func _strecke(c: float, ist_x: bool) -> float:
+## Etage zu einer Höhe: 1 ab knapp unter dem Boden der oberen Etage (auch im Schacht dicht darunter), sonst 0.
+static func etage_von(y: float) -> int:
+	return 1 if y > ETAGE_HOEHE - 2.0 else 0
+
+
+static func _strecke(c: float, ist_x: bool, etage := 0) -> float:
 	var beste := INF
 	var linie := 0.0
 	for raum in RAEUME_ROH:
+		if int(raum.get("etage", 0)) != etage:
+			continue
 		var r: Rect2 = raum.rechteck
 		for e in ([r.position.x, r.end.x] if ist_x else [r.position.y, r.end.y]):
 			var d := absf(c - float(e))
@@ -136,18 +186,29 @@ static func _raeume() -> Array[Dictionary]:
 		var raum: Dictionary = roh.duplicate()
 		var r: Rect2 = roh.rechteck
 		raum.rechteck = Rect2(r.position * SKALA, r.size * SKALA)
+		raum.etage = int(roh.get("etage", 0))
+		raum.y = raum.etage * ETAGE_HOEHE
 		if roh.has("deckenloch"):
-			var m: Vector2 = roh.deckenloch * SKALA
+			var m := _loch_mitte(roh.deckenloch)
 			raum.deckenloch = Rect2(m - Vector2.ONE * SCHACHT_GROESSE / 2.0, Vector2.ONE * SCHACHT_GROESSE)
+		if roh.has("bodenloch"):
+			var m := _loch_mitte(roh.bodenloch)
+			raum.bodenloch = Rect2(m - Vector2.ONE * BODENLOCH_GROESSE / 2.0, Vector2.ONE * BODENLOCH_GROESSE)
 		liste.append(raum)
 	return liste
+
+
+## Mitte eines Lochs für den Förderschacht: genau dort, wo der Schacht steht (SCHACHT, an der unteren Etage ausgerichtet).
+static func _loch_mitte(roh: Vector2) -> Vector2:
+	var m := strecken(Vector3(roh.x, 0, roh.y))
+	return Vector2(m.x, m.z)
 
 
 static func _einstiege() -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
 	for roh in EINSTIEGE_ROH:
 		var e: Dictionary = roh.duplicate()
-		e.ort = strecken(roh.ort)
+		e.ort = strecken(roh.ort, etage_von(roh.ort.y))
 		liste.append(e)
 	return liste
 
@@ -184,6 +245,8 @@ static func durchgaenge(i: int, seite: Dictionary) -> Array[Dictionary]:
 		if j == i:
 			continue
 		var anderer: Dictionary = RAEUME[j]
+		if anderer.etage != raum.etage:
+			continue
 		for s in seiten(anderer.rechteck):
 			if s.seite != GEGENUEBER[seite.seite] or absf(s.fest - seite.fest) > 0.01:
 				continue
@@ -218,31 +281,42 @@ static func schott_lage(von: int, nach: int) -> Dictionary:
 				# Das Schott steckt in der Wand des Raums, der kein Gang ist.
 				if raum.get("gang", false):
 					continue
-				var mitte: Vector3 = punkt(seite, (d.von + d.bis) / 2.0) + seite.normale * (WAND / 2.0)
+				var mitte: Vector3 = punkt(seite, (d.von + d.bis) / 2.0, raum.y) + seite.normale * (WAND / 2.0)
 				return {"mitte": mitte, "breite": d.bis - d.von, "hoehe": d.hoehe, "normale": seite.normale,
 					"raum": i, "gang": d.nachbar}
 	return {}
 
 
 static func bereich_von(ort: Vector3) -> int:
+	var etage := etage_von(ort.y)
 	for raum in RAEUME:
 		var r: Rect2 = raum.rechteck
-		if r.grow(0.05).has_point(Vector2(ort.x, ort.z)):
+		if raum.etage == etage and r.grow(0.05).has_point(Vector2(ort.x, ort.z)):
 			return raum.bereich
 	return -1
 
 
+## Raum mit diesem Namen (leer, wenn es ihn nicht gibt).
+static func raum(name: String) -> Dictionary:
+	for r in RAEUME:
+		if r.name == name:
+			return r
+	return {}
+
+
 ## Punkt auf der Wand hinter ort (entgegen blick) im Raum, der ort enthält; für Dinge, die an der Wand stehen (Werkbank).
 static func wand_hinter(ort: Vector3, blick: Vector3) -> Vector3:
+	var etage := etage_von(ort.y)
 	for raum: Dictionary in RAEUME:
 		var r: Rect2 = raum.rechteck
-		if raum.get("gang", false) or not r.has_point(Vector2(ort.x, ort.z)):
+		if raum.get("gang", false) or raum.etage != etage or not r.has_point(Vector2(ort.x, ort.z)):
 			continue
+		var y: float = raum.y
 		if blick.x > 0.5:
-			return Vector3(r.position.x, 0, ort.z)
+			return Vector3(r.position.x, y, ort.z)
 		if blick.x < -0.5:
-			return Vector3(r.end.x, 0, ort.z)
+			return Vector3(r.end.x, y, ort.z)
 		if blick.z > 0.5:
-			return Vector3(ort.x, 0, r.position.y)
-		return Vector3(ort.x, 0, r.end.y)
+			return Vector3(ort.x, y, r.position.y)
+		return Vector3(ort.x, y, r.end.y)
 	return ort

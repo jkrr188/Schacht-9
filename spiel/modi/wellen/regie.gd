@@ -84,6 +84,8 @@ func waehle_einstieg(spieler_ort: Vector3, jetzt: float) -> Einstieg:
 	for e in bunker.einstiege:
 		if not bunker.offen.get(e.bereich, false) or e.frei_ab > jetzt:
 			continue
+		if BunkerPlan.etage_von(e.ausgang.y) != BunkerPlan.etage_von(spieler_ort.y):
+			continue   # Zombies kommen auf der Etage des Spielers; zwischen den Etagen fährt nur der Förderkorb
 		var d := e.ausgang.distance_to(spieler_ort)
 		if d < MIN_ABSTAND:
 			continue
@@ -169,7 +171,8 @@ func _nachzuegler_pruefen() -> void:
 	for z: Zombie in lebend.duplicate():
 		if z.zustand != Zombie.Zustand.JAGEN and z.zustand != Zombie.Zustand.SUCHEN:
 			continue
-		var weit := z.global_position.distance_to(ort) > ZU_WEIT
+		var weit := z.global_position.distance_to(ort) > ZU_WEIT or \
+			BunkerPlan.etage_von(z.global_position.y) != BunkerPlan.etage_von(ort.y)   # auf der anderen Etage zurückgeblieben
 		_weit_weg[z] = (_weit_weg.get(z, 0.0) + 1.0) if weit else 0.0
 		var fest := z.steckt() > FEST_DAUER and z.global_position.distance_to(ort) > 4.0
 		if _weit_weg[z] >= ZU_WEIT_DAUER or fest:

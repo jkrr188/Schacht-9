@@ -93,6 +93,10 @@ func _raum_pruefen() -> void:
 
 static func raum_bei(liste: Array, ort: Vector3) -> Dictionary:
 	for r in liste:
+		# Räume auf mehreren Etagen: y = Bodenhöhe des Raums (fehlt sie, liegt er auf 0)
+		var boden: float = r.get("y", 0.0)
+		if ort.y < boden - 1.0 or ort.y > boden + float(r.get("hoehe", 4.0)) + 1.0:
+			continue
 		if (r.rechteck as Rect2).grow(0.05).has_point(Vector2(ort.x, ort.z)):
 			return r
 	return {}
