@@ -66,6 +66,10 @@ const ARTEN := {
 	"bohrkopf": {"knack": 0.4, "knack_hz": 1200.0, "knack_ab": 200.0, "knall": 1.0, "knall_hz": 360.0, "knall_ab": 20.0, "biss": 3.0,
 		"druck": 1.8, "druck_hz": [94.0, 44.0], "druck_ab": 11.0, "mechanik": [[0.012, 840.0, 0.22, 22.0]],
 		"wand": 0.5, "grollen": 0.6, "dauer": 1.3, "laut": 0.94, "surren": [130.0, 520.0, 0.3]},
+	# Handgranate (waffen/granate.gd): tiefer, breiter Schlag, Splitter klirren, langes Grollen im Beton
+	"explosion": {"knack": 0.6, "knack_hz": 900.0, "knack_ab": 150.0, "knall": 1.4, "knall_hz": 240.0, "knall_ab": 8.0, "biss": 4.8,
+		"druck": 2.4, "druck_hz": [72.0, 30.0], "druck_ab": 5.0, "mechanik": [[0.05, 3100.0, 0.08, 30.0], [0.09, 2300.0, 0.06, 26.0]],
+		"wand": 0.72, "grollen": 1.1, "dauer": 2.6, "laut": 0.99},
 }
 
 const BAUCH := 0.8    ## Anteil des Bauchs am Knall

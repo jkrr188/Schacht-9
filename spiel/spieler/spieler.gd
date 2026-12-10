@@ -50,6 +50,7 @@ var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
 var gesundheit := Gesundheit.new()
+var granaten := Granaten.new()   ## Handgranaten (G) und Resonanzkerne (Q) am Gürtel
 var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)
 var rutschen := Rutschen.new()
 var tarnung := Tarnung.new()
@@ -80,6 +81,7 @@ var _geraeusch: AudioStreamPlayer
 var _schritte: AudioStreamPlayer
 var _messen := 0.0
 var _kauf_suche := 0.0
+var _wurf_pause := 0.0
 
 
 func _ready() -> void:
@@ -119,6 +121,9 @@ func _ready() -> void:
 		waffe_gewechselt.emit(w))
 	if start_waffe:
 		Steuerung.ausruesten(arsenal.geben(start_waffe, false))   # freier Modus: Aufsätze und Resonanz aus dem Editor
+	var vorrat := Granaten.fuer_start(Steuerung.frei and Steuerung.modus != Steuerung.RUN)   # freier Modus: Gürtel voll
+	granaten.hand = vorrat.hand
+	granaten.kerne = vorrat.kerne
 	_geraeusch = AudioStreamPlayer.new()
 	_geraeusch.max_polyphony = 3
 	add_child(_geraeusch)
@@ -231,6 +236,12 @@ func _process(delta: float) -> void:
 		if kaufpunkt and benutzen:
 			if not kaufpunkt.benutzen(self):
 				_spiele(Klang.absage(), -8.0)
+		_wurf_pause -= delta
+		if Steuerung.ist_gefangen():
+			if Input.is_action_just_pressed("granate"):
+				granate_werfen("hand")
+			elif Input.is_action_just_pressed("kern"):
+				granate_werfen("kern")
 	var stoss := _kamera_feder.tick(delta)
 	_rueckstoss_erholen(delta)
 	var zittern := _zittern(delta)
@@ -261,6 +272,19 @@ func tarnung_messen() -> void:
 	var huefte := global_position + Vector3(0, 0.5, 0)
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
 	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]), _duckt and not rutschen.aktiv, horizontal_tempo())
+
+
+## Wirft eine Handgranate ("hand") oder einen Resonanzkern ("kern"); null, wenn keine da ist oder gerade geworfen wurde.
+func granate_werfen(art: String) -> Granate:
+	if tot or _wurf_pause > 0.0:
+		return null
+	if not granaten.nehmen(art):
+		_spiele(Klang.absage(), -10.0)
+		return null
+	_wurf_pause = Granate.PAUSE
+	haltung.stoss(0.6)
+	_kamera_feder.versetzen(Vector3(-1.4, 0.8, 1.2))
+	return Granate.werfen(self, art)
 
 
 ## Schlag eines Zombies. von = Ort des Angreifers (für die Richtungsanzeige im HUD).

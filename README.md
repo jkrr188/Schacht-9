@@ -146,6 +146,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Strom**: Bis der Hebel im Generatorraum umgelegt ist, brennen nur Notlicht und Akku-Scheinwerfer. Danach springen
   die Lampen vom Generator aus nacheinander an, der Reaktor leuchtet.
 - **Munitionsschrank** in der Schachthalle (250 Punkte, nur für Pistolen), Benutzen mit E
+- **Granaten** (`waffen/granaten.gd`, `waffen/granate.gd`): **G** wirft eine Handgranate (prallt ab, zündet nach 2 s, 6,5 m Radius,
+  nah reißt sie Glieder ab; wer zu nah steht, bekommt selbst etwas ab). Man startet mit 2 (höchstens 4), jede neue Welle legt eine nach,
+  Granatkisten in Lager und Hängebank füllen auf (200 je fehlende). **Q** wirft einen Resonanzkern: Er zündet beim Aufprall die Resonanz
+  der Waffe in der Hand im Großen (Loch, Kettenblitz, Nachhall, Kristalle, Seelenlichter, Zeitblase); ohne Resonanz ist es ein Schockkern,
+  der lähmt. Kerne (2500, höchstens 2) gibt es neben der Resonanzkammer und in der Waffenkammer. Im freien Modus ist der Gürtel voll.
 - **Munitionskiste** (`kaufen/munitionskiste.gd`) in Kantine, Leitstand und Waffenkammer: füllt jede Waffe in der Hand auf,
   auch Sonderwaffen aus der Rohrpost. Preis: halber Waffenpreis + 250, Sonderwaffen 1500.
 - **Verstecken im Dunkeln**: Zombies jagen nur, wen sie bemerkt haben. Wie weit sie einen sehen, hängt vom Licht am
@@ -221,7 +226,7 @@ Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` 
 `~/.cache/schacht-9/` und holt aus dem Vorlagenpaket nur die Linux-Vorlage (rund 75 MB statt 1,3 GB).
 
 Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
-R nachladen · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
+R nachladen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
 F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild
 
 ## Entwickeln
@@ -245,7 +250,7 @@ spiel/
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)

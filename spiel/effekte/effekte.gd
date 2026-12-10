@@ -42,6 +42,99 @@ static func einschlag(welt: Node, punkt: Vector3, normale: Vector3) -> void:
 	_klang(welt, Klang.einschlag(), punkt, -8.0)
 
 
+## Explosion einer Handgranate: Lichtblitz, Feuerball aus groben glühenden Würfeln, Splitter, dunkler Qualm,
+## ein Brandfleck am Boden und der Knall. Alles ohne Schatten (kurzlebig).
+static func explosion(welt: Node, ort: Vector3) -> void:
+	if welt == null or not welt.is_inside_tree():
+		return
+	lichtblitz(welt, ort + Vector3(0, 0.4, 0), Color(1.0, 0.62, 0.3), 12.0, 11.0)
+	var glut := Gradient.new()
+	glut.set_color(0, Color(2.6, 2.2, 1.4, 1.0))
+	glut.add_point(0.3, Color(2.0, 0.9, 0.25, 1.0))
+	glut.add_point(0.7, Color(0.6, 0.12, 0.03, 0.9))
+	glut.set_color(glut.get_point_count() - 1, Color(0.1, 0.05, 0.04, 0.0))
+	_wolke(welt, ort, 34, 6.5, 0.55, 0.22, glut, -1.0, 4.0, Vector2(1.0, 0.25))
+	var qualm := Gradient.new()
+	qualm.set_color(0, Color(0.18, 0.15, 0.13, 0.0))
+	qualm.add_point(0.15, Color(0.14, 0.12, 0.11, 0.75))
+	qualm.set_color(qualm.get_point_count() - 1, Color(0.08, 0.08, 0.08, 0.0))
+	_wolke(welt, ort + Vector3(0, 0.3, 0), 18, 2.2, 2.2, 0.38, qualm, 1.4, 1.8, Vector2(0.6, 1.7))
+	_partikel(welt, ort, Vector3.UP, _funken(), 40, 12.0, 0.6, Vector3(0.02, 0.02, 0.02))
+	var fleck := Decal.new()
+	fleck.texture_albedo = _loch()
+	fleck.size = Vector3(2.6, 1.0, 2.6)
+	fleck.modulate = Color(1, 1, 1, 0.85)
+	welt.add_child(fleck)
+	fleck.global_position = ort
+	_ausrichten(fleck, Vector3.UP)
+	fleck.rotate_object_local(Vector3.UP, randf() * TAU)
+	_loecher.append(fleck)
+	if _loecher.size() > MAX_LOECHER:
+		var alt: Node = _loecher.pop_front()
+		if is_instance_valid(alt):
+			alt.queue_free()
+	klang_bei(welt, Klang.schuss("explosion"), ort, 6.0, randf_range(0.92, 1.05))
+
+
+## Kurzer Lichtschein ohne Schatten; im Bunker nur im eigenen Bereich (sonst schiene er durch die Wände).
+static func lichtblitz(welt: Node, ort: Vector3, farbe: Color, staerke: float, weite: float, dauer := 0.4) -> void:
+	var licht := OmniLight3D.new()
+	licht.light_color = farbe
+	licht.light_energy = staerke
+	licht.omni_range = weite
+	licht.shadow_enabled = false
+	if welt is Bunker:
+		var ebene := Bunker.ebene_bei(ort)
+		if ebene != 0:
+			licht.light_cull_mask = ebene | Beleuchtung.ALLGEMEIN
+	welt.add_child(licht)
+	licht.global_position = ort
+	var t := licht.create_tween()
+	t.tween_property(licht, "light_energy", 0.0, dauer).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(licht.queue_free)
+
+
+## Würfelwolke nach allen Seiten: Farbe über das Leben aus farben, Größe von groesse.x bis groesse.y (Faktor).
+static func _wolke(welt: Node, ort: Vector3, menge: int, tempo: float, leben: float, wuerfel: float, farben: Gradient,
+		auftrieb: float, bremse: float, groesse: Vector2) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = menge
+	p.lifetime = leben
+	var stoff := StandardMaterial3D.new()
+	stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stoff.vertex_color_use_as_albedo = true
+	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var netz := BoxMesh.new()
+	netz.size = Vector3.ONE * wuerfel
+	netz.material = stoff
+	p.mesh = netz
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.flatness = 0.35
+	p.initial_velocity_min = tempo * 0.35
+	p.initial_velocity_max = tempo
+	p.gravity = Vector3(0, auftrieb, 0)
+	p.damping_min = bremse
+	p.damping_max = bremse * 1.4
+	p.angular_velocity_min = -180.0
+	p.angular_velocity_max = 180.0
+	p.color_ramp = farben
+	var kurve := Curve.new()
+	kurve.max_value = maxf(groesse.x, groesse.y)
+	kurve.add_point(Vector2(0, groesse.x))
+	kurve.add_point(Vector2(1, groesse.y))
+	p.scale_amount_curve = kurve
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.3
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	welt.add_child(p)
+	p.global_position = ort
+	p.emitting = true
+	welt.get_tree().create_timer(leben + 0.3).timeout.connect(p.queue_free)
+
+
 ## Nur Funken, ohne Loch und Klang (z. B. wenn die Anzugstation ein Modul anschweißt).
 static func funken(welt: Node, punkt: Vector3, normale: Vector3, menge := 18) -> void:
 	_partikel(welt, punkt, normale, _funken(), menge, 3.0, 0.35, Vector3(0.012, 0.012, 0.012))

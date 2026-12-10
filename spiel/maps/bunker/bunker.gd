@@ -90,6 +90,7 @@ func _ready() -> void:
 	regie = RunRegie.new(self) if Steuerung.modus == Steuerung.RUN else Regie.new(self)
 	add_child(regie)
 	regie.partie_vorbei.connect(_splitter_abrechnen)   # vor dem HUD, damit das Endbild die Splitter kennt
+	regie.welle_beginnt.connect(_granaten_nachschub)
 	talente = Talente.new()
 	add_child(talente)
 	talente.einrichten(self)
@@ -638,6 +639,12 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 	statistik["splitter"] += talente.funde
 	statistik["erfolge"] = Steuerung.partie_melden(statistik)   # Bestwerte und Herausforderungen (fürs Endbild)
 	Steuerung._speichern()
+
+
+## Jede neue Welle legt eine Handgranate an den Gürtel (die erste Welle nicht: man startet mit zwei).
+func _granaten_nachschub(welle: int) -> void:
+	if welle > 1 and is_instance_valid(spieler) and not spieler.tot:
+		spieler.granaten.nachschub()
 
 
 func _spieler_gestorben() -> void:

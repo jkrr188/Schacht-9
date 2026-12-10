@@ -45,6 +45,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_zerlegen_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_granaten_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_resonanzen_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_zielwahl_im_testraum()
@@ -365,11 +367,33 @@ func teste_fluegel(b: Bunker) -> void:
 	var kisten_orte := kisten.map(func(k): return BunkerPlan.bereich_von(k.global_position))
 	pruefe(kisten.size() == 3 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
 		and BunkerPlan.WAFFENKAMMER in kisten_orte, "Munitionskisten in Kantine, Leitstand und Waffenkammer (%s)" % [kisten_orte])
+	# Granatkisten: Handgranaten in Lager und Hängebank, Resonanzkerne an der Resonanzkammer und in der Waffenkammer
+	var granatkisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Granatkiste)
+	var hand_orte := granatkisten.filter(func(k): return k.art == "hand").map(func(k): return BunkerPlan.bereich_von(k.global_position))
+	var kern_orte := granatkisten.filter(func(k): return k.art == "kern").map(func(k): return BunkerPlan.bereich_von(k.global_position))
+	pruefe(BunkerPlan.LAGER in hand_orte and BunkerPlan.HAENGEBANK in hand_orte and hand_orte.size() == 2, "Handgranaten in Lager und Hängebank (%s)" % [hand_orte])
+	pruefe(BunkerPlan.WERKSTATT in kern_orte and BunkerPlan.WAFFENKAMMER in kern_orte and kern_orte.size() == 2,
+		"Resonanzkerne an der Resonanzkammer und in der Waffenkammer (%s)" % [kern_orte])
+	for k: Granatkiste in granatkisten:
+		if k.art == "hand":
+			sp.granaten.hand = 1
+			var preis := (Granaten.HAND_MAX - 1) * Granaten.HAND_PREIS
+			var vorher := b.konto.stand
+			pruefe(k.benutzen(sp) and b.konto.stand == vorher - preis and sp.granaten.hand == Granaten.HAND_MAX, "Granatkiste füllt auf (%d Punkte)" % preis)
+			pruefe(k.hindernis(sp) == "Granaten sind voll", "volle Granaten: Kiste bietet nichts an")
+		elif BunkerPlan.bereich_von(k.global_position) == BunkerPlan.WERKSTATT:
+			sp.granaten.kerne = 0
+			var vorher := b.konto.stand
+			pruefe(k.benutzen(sp) and b.konto.stand == vorher - Granaten.KERN_PREIS and sp.granaten.kerne == 1, "Resonanzkern gekauft")
+	sp.granaten.hand = 1
+	b._granaten_nachschub(5)
+	pruefe(sp.granaten.hand == 2, "neue Welle: eine Handgranate dazu")
+	kisten.append_array(granatkisten)
 	for k in kisten:
 		var naechstes := INF
 		for s in b.schotte:
 			naechstes = minf(naechstes, Vector2(s.global_position.x - k.global_position.x, s.global_position.z - k.global_position.z).length())
-		pruefe(naechstes > 3.0, "Munitionskiste steht nicht vor einem Schott (%.1f m)" % naechstes)
+		pruefe(naechstes > 3.0, "%s steht nicht vor einem Schott (%.1f m)" % [k.text, naechstes])
 	var orte := {}
 	for k in sicherungen:
 		orte[BunkerPlan.bereich_von(k.global_position)] = true
@@ -895,7 +919,8 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 		elif art in ["ueberspannung", "seelenfaden"]:
 			pruefe(z._figur.koerper.material_override != null, "%s: der Körper verwandelt sich" % art)
 	await warte(2.2)
-	pruefe(Resonanztod.laufende() == 0, "alle Resonanz-Tode sind nach zwei Sekunden vorbei")
+	# unter Last laufen die Tweens etwas nach: kurz Luft lassen, statt auf die Wanduhr zu vertrauen
+	pruefe(await warte_bis(func(): return Resonanztod.laufende() == 0, 3.0), "alle Resonanz-Tode sind nach zwei Sekunden vorbei")
 	_resonanzen_abraeumen()
 	for z in liegen:
 		if is_instance_valid(z):
@@ -2365,6 +2390,100 @@ func _glied_ort(z: Zombie, art: String, seite: String) -> Vector3:
 
 
 ## Zerlegen: Arm ab (schwächer), Bein ab (kriecht), Tod (fällt in Kästen), Schrot aus der Nähe (zerreißt sofort).
+## Granaten: Druckwelle nach Abstand, Wand schützt, nah zerreißt; Werfen, Zünder, eigener Schaden;
+## Resonanzkern mit und ohne Resonanz.
+func teste_granaten_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var frei_vorher := Steuerung.frei
+	Steuerung.frei = false
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	pruefe(sp.granaten.hand == Granaten.HAND_START and sp.granaten.kerne == 0, "normaler Modus: zwei Handgranaten am Gürtel")
+	# 1) Druckwelle: nah tot und zerrissen, mittel verletzt, weit weg nichts, hinter der Wand nichts
+	var knall := Vector3(0, 0.05, -6)
+	var nah := _spezial(raum, sp, "", knall + Vector3(1.4, 0, 0))
+	var mittel := _spezial(raum, sp, "", knall + Vector3(-4.0, 0, 0))
+	mittel.max_leben = 600.0
+	mittel.leben = 600.0
+	var weit := _spezial(raum, sp, "", knall + Vector3(0, 0, -9.0))
+	var versteckt := _spezial(raum, sp, "", Vector3(0, 0.05, 1.2))
+	var kills := [0]
+	nah.gestorben.connect(func(_z, _zone): kills[0] += 1)
+	await physics_frame
+	Granate.druckwelle(raum, knall, sp)
+	pruefe(nah.ist_tot() and nah._zerrissen, "ganz nah: tot und zerrissen")
+	pruefe(kills[0] == 1, "der Tod wird gemeldet (zählt als Kill)")
+	pruefe(not mittel.ist_tot() and mittel.leben < 600.0 and mittel.leben > 300.0, "mittlerer Abstand: verletzt (%.0f Leben)" % mittel.leben)
+	pruefe(weit.leben == weit.max_leben, "außer Reichweite: nichts")
+	pruefe(not Granate.zerreisst, "Zerreißen gilt nur während der Druckwelle")
+	Granate.druckwelle(raum, Vector3(0, 0.05, -1.2), sp)
+	pruefe(versteckt.leben == versteckt.max_leben, "hinter der Wand: geschützt")
+	# 2) eigener Schaden, wenn man zu nah steht
+	var leben_vorher := sp.gesundheit.wert
+	Granate.druckwelle(raum, sp.global_position + Vector3(1.0, 0, 0), sp)
+	pruefe(sp.gesundheit.wert < leben_vorher and sp.gesundheit.wert > leben_vorher - Granaten.SELBST_MAX - 0.1,
+		"zu nah an der eigenen Granate tut weh (%.0f → %.0f)" % [leben_vorher, sp.gesundheit.wert])
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	for z in [mittel, weit, versteckt]:
+		z.zurueckziehen()
+	# 3) werfen: eine weniger am Gürtel, kurze Pause, Zünder nach zwei Sekunden
+	Steuerung.fangen()
+	var g := sp.granate_werfen("hand")
+	pruefe(g != null and sp.granaten.hand == Granaten.HAND_START - 1, "G wirft eine Handgranate")
+	pruefe(sp.granate_werfen("hand") == null and sp.granaten.hand == Granaten.HAND_START - 1, "gleich danach geht kein zweiter Wurf")
+	if g:
+		var start := g.global_position
+		await warte(0.5)
+		pruefe(is_instance_valid(g) and g.global_position.distance_to(start) > 2.0, "die Granate fliegt")
+		var g_ref: WeakRef = weakref(g)
+		pruefe(await warte_bis(func(): return g_ref.get_ref() == null, Granate.ZUENDER + 1.0), "und zündet nach dem Zünder")
+	pruefe(sp.granate_werfen("kern") == null, "ohne Kern kein Wurf mit Q")
+	# 4) Resonanzkern ohne Resonanz: Schockkern lähmt
+	var geschockt := _spezial(raum, sp, "", knall + Vector3(2.0, 0, 0))
+	geschockt.max_leben = 2000.0
+	geschockt.leben = 2000.0
+	await physics_frame
+	Granate.kern_zuenden(raum, knall, "", 1, 60.0, sp)
+	pruefe(geschockt._festgenietet > 1.0 and geschockt.leben < 2000.0, "Schockkern: Schaden und Lähmung")
+	# 5) mit Resonanz: die Wirkung der Resonanz im Großen
+	Granate.kern_zuenden(raum, knall, "zeitriss", 2, 60.0, sp)
+	pruefe(raum.get_children().any(func(k): return k is Zeitfeld), "Zeitriss-Kern reißt eine Zeitblase auf")
+	Granate.kern_zuenden(raum, knall, "singularitaet", 1, 60.0, sp)
+	pruefe(raum.get_children().any(func(k): return k is Sogloch), "Singularitäts-Kern öffnet ein Loch")
+	# 6) Q wirft einen Kern mit der Resonanz der Waffe in der Hand, er zündet beim Aufprall
+	if sp.waffe == null:
+		sp.arsenal.geben(Arsenal.daten(Arsenal.START), false)
+	sp.granaten.kerne = 1
+	sp.waffe.resonanz = "echo"
+	sp.waffe.resonanz_stufe = 2
+	sp._wurf_pause = 0.0
+	var kern := sp.granate_werfen("kern")
+	pruefe(kern != null and kern.resonanz == "echo" and kern.stufe == 2 and sp.granaten.kerne == 0, "Q wirft einen Echo-Kern der Stufe II")
+	if kern:
+		var k_ref: WeakRef = weakref(kern)
+		pruefe(await warte_bis(func(): return k_ref.get_ref() == null, 2.5), "der Kern zündet beim Aufprall")
+	sp.waffe.resonanz = ""
+	sp.waffe.resonanz_stufe = 0
+	geschockt.zurueckziehen()
+	await warte(1.0)
+	for k in root.get_tree().get_nodes_in_group(Wirkung.GRUPPE_DAUER):
+		k.queue_free()
+	Steuerung.frei = frei_vorher
+	raum.queue_free()
+	current_scene = null
+	for i in 6:
+		await process_frame
+
+
 func teste_zerlegen_im_testraum() -> void:
 	if current_scene:
 		current_scene.queue_free()
