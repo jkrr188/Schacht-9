@@ -129,6 +129,10 @@ const RAEUME_ROH := [
 	{"name": "flur_sued", "bereich": UNTERKUENFTE, "rechteck": Rect2(-14, 24, 28, 3), "hoehe": 3.4, "boden": "werk", "gang": true, "linien": false},
 	{"name": "schlafsaal_ost", "bereich": UNTERKUENFTE, "rechteck": Rect2(14, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
 	{"name": "gang_unterkuenfte_ost", "bereich": UNTERKUENFTE, "rechteck": Rect2(26, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	# Geheimkammer hinter der Nordwand des Labors (Code am Zahlenpad): Der Stichgang gehört noch zum Labor, die Kammer
+	# liegt offen an der Westwand der Reaktorhalle (Ausguck) und zählt zu deren Bereich. Kein Schott, die Tür ist die Wand.
+	{"name": "gang_geheim", "bereich": LABOR, "rechteck": Rect2(-19.5, -36, 3, 4), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
+	{"name": "geheimkammer", "bereich": REAKTOR, "rechteck": Rect2(-20, -44, 8, 8), "hoehe": 6.0, "boden": "werk", "linien": false},
 	# Erweiterung oben: Funkzentrale im Osten, Lüftungszentrale im Norden, dahinter die Waffenkammer
 	{"name": "gang_funk_bank", "bereich": FUNK, "etage": 1, "rechteck": Rect2(6, 6, 6, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
 	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, -14, 14, 24), "hoehe": 4.6, "boden": "werk", "linien": false},

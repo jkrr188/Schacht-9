@@ -1,6 +1,7 @@
 class_name Geheimtuer
 extends Node3D
-## Versteckte Tür: ein Bücherregal, das genauso aussieht wie die Regale daneben und einen Durchgang verschließt.
+## Versteckte Tür: ein Bücherregal, das genauso aussieht wie die Regale daneben und einen Durchgang verschließt
+## (bauen), oder ein Stück Wand (bauen_wand, Geheimkammer hinter dem Labor).
 ## Ein unscheinbarer Wandleuchter daneben ist der Griff (E): Das Regal versinkt im Boden und gibt den Raum dahinter
 ## frei. Solange sie zu ist, zählt sie im Navigationsnetz als Wand (Bunker.geheimtueren).
 
@@ -20,23 +21,8 @@ var _form: CollisionShape3D
 ## mitte = Mitte des Durchgangs am Boden auf der Wandlinie, normale zeigt in den Raum mit dem Regal.
 ## griff_seite: der Leuchter hängt links (-1) oder rechts (+1) neben dem Regal (vom Raum aus gesehen).
 func bauen(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: float, ebene: int, griff_seite := 1.0) -> void:
-	bunker = b
-	groesse = Vector3(breite, hoehe, 0.5)
-	position = mitte
-	rotation.y = atan2(normale.x, normale.z)
-	_blatt = Node3D.new()
-	add_child(_blatt)
+	_grund(b, mitte, normale, breite, hoehe)
 	regal(_blatt, breite, hoehe, ebene, 5)
-	var koerper := StaticBody3D.new()
-	koerper.collision_layer = 1
-	koerper.collision_mask = 0
-	_form = CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = groesse
-	_form.shape = box
-	_form.position = Vector3(0, hoehe / 2.0, 0)
-	koerper.add_child(_form)
-	add_child(koerper)
 	# Wandleuchter als Griff: Messingarm mit Kerzenbirne, glimmt ein wenig heller als die anderen
 	var x := griff_seite * (breite / 2.0 + 0.55)
 	var messing := Stoffe.metall(Color(0.72, 0.55, 0.22), 0.3, 1.0)
@@ -51,6 +37,35 @@ func bauen(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: fl
 	add_child(griff)
 
 
+## Wandstück statt Regal: füllt den Durchgang bündig mit der Wand (Stoff und Sockel wie die Wand daneben) und hat
+## keinen Griff. Geöffnet wird von außen (oeffnen), z. B. durch ein Zahlenschloss. tiefe = Wanddicke.
+func bauen_wand(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: float, ebene: int, wand: Material, sockel: Material,
+		sockel_hoehe: float, tiefe := 0.4) -> void:
+	_grund(b, mitte, normale, breite, hoehe)
+	_teil(_blatt, Vector3(0, hoehe / 2.0, -tiefe / 2.0), Vector3(breite, hoehe, tiefe), wand, ebene)
+	if sockel and sockel_hoehe > 0.0:
+		_teil(_blatt, Vector3(0, minf(sockel_hoehe, hoehe) / 2.0, 0.02), Vector3(breite, minf(sockel_hoehe, hoehe), 0.04), sockel, ebene, false)
+
+
+func _grund(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: float) -> void:
+	bunker = b
+	groesse = Vector3(breite, hoehe, 0.5)
+	position = mitte
+	rotation.y = atan2(normale.x, normale.z)
+	_blatt = Node3D.new()
+	add_child(_blatt)
+	var koerper := StaticBody3D.new()
+	koerper.collision_layer = 1
+	koerper.collision_mask = 0
+	_form = CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = groesse
+	_form.shape = box
+	_form.position = Vector3(0, hoehe / 2.0, 0)
+	koerper.add_child(_form)
+	add_child(koerper)
+
+
 func _gezogen(_sp: Spieler) -> void:
 	oeffnen()
 
@@ -59,7 +74,8 @@ func oeffnen() -> void:
 	if offen:
 		return
 	offen = true
-	griff.aktiv = false
+	if griff:
+		griff.aktiv = false
 	_form.set_deferred("disabled", true)
 	if is_inside_tree():
 		create_tween().tween_property(_blatt, "position:y", -(groesse.y + 0.1), DAUER).set_trans(Tween.TRANS_SINE)

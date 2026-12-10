@@ -35,6 +35,11 @@ kommt sich nicht in die Quere. Der `Lichtblick` ordnet Lampen geteilter Ebenen n
 Der Förderkorb hält dreimal (E hoch, F runter); ganz nach oben fährt er nur mit dem Ausweis (`Foerderkorb.ausweis`, liegt im Leitstand,
 im freien Modus von Anfang an dabei). Die Geheimtür zum Pokerraum (`geheimtuer.gd`) zählt geschlossen als Wand im Navigationsnetz.
 
+**Kammer K:** Zwei Räume ohne Schott hinter dem Labor (`gang_geheim`, `geheimkammer`, gebaut in `geheimkammer.gd`). Die Tür ist ein
+Wandstück (`Geheimtuer.bauen_wand`), das der Code am `Zahlenschloss` öffnet (`Geheimkammer.CODE`); geschlossen zählt es als Wand im
+Navigationsnetz. Die Ostseite der Kammer liegt an der Reaktorhalle: Dort steht statt der Raumwand die Brüstung des Ausgucks mit einer
+Sperre nur für den Spieler (`Spieler.EBENE_SPERRE`). Die Rampe aufs Podest ist ein gedrehter Kollisionsquader, das Navigationsnetz nimmt sie mit.
+
 **Erweiterung:** Sechs weitere Bereiche (Krankenstation, Unterkünfte, Pumpwerk, Funkzentrale, Lüftungszentrale, Waffenkammer) legen Ringe
 um die alten Räume. Ihre Räume tragen `linien = false`: ihre Wände zählen beim Strecken nicht als Wandlinien, damit sich keine Orte der
 älteren Räume verschieben; eingerichtet werden sie in `fluegel.gd` über `_ort`. Damit sind alle 20 Render-Ebenen belegt (Bereiche 15 bis 20).
@@ -70,6 +75,7 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/bunker/einrichtung.gd` | Möbel, Maschinen, Tanks, Reaktor, Schilder und Lampen je Bereich; Geräusche der Umgebung |
 | `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
 | `maps/bunker/chefetage.gd`, `geheimtuer.gd` | Chefetage: Empfang, Konferenz, Salon, Pokerraum (hinter der Geheimtür), Bibliothek, Speisesaal, Direktion, Gemächer, Bad, Privatlabor |
+| `maps/bunker/geheimkammer.gd`, `zahlenschloss.gd`, `ui/zahlenpad.gd` | Kammer K hinter dem Labor: Zahlenpad mit Code, Wandtür, Schlagwetter, Ausguck in die Reaktorhalle |
 | `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
 | `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze |
 | `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |

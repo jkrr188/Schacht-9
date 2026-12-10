@@ -1,9 +1,10 @@
 class_name Sondermodell
 extends RefCounted
 ## Die Wunderwaffen aus Kästen und Rohren: schweres Bunkergerät mit Bolzen, Kühlrippen, Leitungen und einer
-## glimmenden Anzeige in der Kennfarbe (FARBEN). Dazu die „Wespe“, die vergoldete Maschinenpistole des Direktors.
+## glimmenden Anzeige in der Kennfarbe (FARBEN). Dazu die Einzelstücke, die nur an einer Wand hängen: die „Wespe“,
+## die vergoldete Maschinenpistole des Direktors, und die „Schlagwetter“, die glühende Schrotflinte der Geheimkammer.
 
-const VISIER_OBEN := 0.44   ## Oberkante von Kimme und Korn der Wespe (zugleich höchster Punkt des Modells)
+const VISIER_OBEN := 0.44   ## Oberkante von Kimme und Korn der Einzelstücke (zugleich höchster Punkt des Modells)
 const DICHTE := 1.6   ## Kacheln je Einheit des Modells: Pixel so groß wie auf den anderen Waffen
 
 const FARBEN := {
@@ -11,12 +12,16 @@ const FARBEN := {
 	"nietkanone": Color(1.0, 0.56, 0.16),
 	"bohrkopf": Color(0.45, 0.68, 1.0),
 	"wespe": Color(1.0, 0.78, 0.3),
+	"schlagwetter": Color(1.0, 0.42, 0.1),
 }
+const GLUT := preload("res://waffen/glut.gdshader")
 
 
 static func bauen(id: String) -> Node3D:
 	if id == "wespe":
 		return _wespe()
+	if id == "schlagwetter":
+		return _schlagwetter()
 	var modell := Node3D.new()
 	var farbe: Color = FARBEN[id]
 	# Bunker-Stil: brünierter Stahl, Gummigriff, Gehäuseplatten in gedämpfter Kennfarbe (Pixel-Kacheln wie Waffen und Hände)
@@ -109,6 +114,62 @@ static func _wespe() -> Node3D:
 	_kasten(modell, Vector3(0.03, 0.03, 0.03), Vector3(1.3, VISIER_OBEN - 0.015, 0), stein)                          # … Bernsteinperle
 	_kasten(modell, Vector3(0.12, 0.07, 0.24), Vector3(0.5, 0.2, 0), stein)               # Stachel-Zeichen: Bernsteinband
 	return modell
+
+
+## Die Schlagwetter: Magazin-Schrotflinte, lang und kantig. Gehäuse, Handschutz und Schaft tragen die Tarnung „Glut“
+## (schwarzer Stein mit glühenden Rissen, glut.gdshader), Lauf und Gasrohr sind brünierter Stahl, das Magazin ist
+## ein dicker gebogener Kasten, vorn sitzt eine große Mündungsbremse, in der es glimmt.
+static func _schlagwetter() -> Node3D:
+	var modell := Node3D.new()
+	var stahl := Werkstoffe.stoff("stahl", Color(0.1, 0.1, 0.105), DICHTE * 1.4, 0.4, 0.8)
+	var gummi := Werkstoffe.stoff("gummi", Color(0.05, 0.05, 0.055), DICHTE * 1.5)
+	var kern := StandardMaterial3D.new()
+	kern.albedo_color = Color(1.0, 0.45, 0.1)
+	kern.emission_enabled = true
+	kern.emission = Color(1.0, 0.4, 0.05)
+	kern.emission_energy_multiplier = 2.2
+	_kasten(modell, Vector3(1.1, 0.3, 0.2), Vector3(0.15, 0.14, 0), _glut(0))                 # Gehäuse
+	_kasten(modell, Vector3(0.98, 0.07, 0.16), Vector3(0.17, 0.32, 0), stahl)                 # Gehäusedeckel
+	_kasten(modell, Vector3(0.7, 0.2, 0.22), Vector3(1.02, 0.1, 0), _glut(1))                 # Handschutz
+	for i in 3:   # Kühlschlitze im Handschutz
+		for seite in [-1, 1]:
+			_kasten(modell, Vector3(0.14, 0.035, 0.02), Vector3(0.82 + i * 0.2, 0.12, 0.112 * seite), stahl)
+	_rohr(modell, Vector3(1.3, 0.12, 0), 0.06, 0.06, 1.3, stahl)                              # Lauf
+	_rohr(modell, Vector3(1.08, 0.26, 0), 0.04, 0.04, 0.8, stahl)                             # Gasrohr darüber
+	_kasten(modell, Vector3(0.07, 0.2, 0.09), Vector3(1.5, 0.2, 0), stahl)                    # Gasblock
+	_rohr(modell, Vector3(2.02, 0.12, 0), 0.1, 0.1, 0.24, stahl)                              # Mündungsbremse …
+	for i in 2:
+		_kasten(modell, Vector3(0.05, 0.215, 0.215), Vector3(1.96 + i * 0.1, 0.12, 0), kern)  # … mit Glut in den Schlitzen
+	# Visier wie bei der Wespe: Kimme mit Kerbe weit vorn, Korn gleich hoch, beides die Oberkante des Modells
+	_kasten(modell, Vector3(0.08, 0.03, 0.12), Vector3(0.5, 0.37, 0), stahl)                  # Kimme: Fuß …
+	for seite in [-1, 1]:
+		_kasten(modell, Vector3(0.04, VISIER_OBEN - 0.385, 0.024), Vector3(0.5, (VISIER_OBEN + 0.385) / 2.0, 0.03 * seite), stahl)   # … und Backen
+	_kasten(modell, Vector3(0.06, 0.12, 0.07), Vector3(1.82, 0.24, 0), stahl)                 # Korn: Turm …
+	_kasten(modell, Vector3(0.024, VISIER_OBEN - 0.3, 0.024), Vector3(1.82, (VISIER_OBEN + 0.3) / 2.0, 0), stahl)                  # … Stift …
+	_kasten(modell, Vector3(0.03, 0.03, 0.03), Vector3(1.82, VISIER_OBEN - 0.015, 0), kern)                                         # … Glutperle
+	_kasten(modell, Vector3(0.08, 0.05, 0.1), Vector3(0.35, 0.2, 0.15), stahl)                # Spannhebel
+	_kasten(modell, Vector3(0.2, 0.5, 0.17), Vector3(-0.18, -0.2, 0), gummi, 14)              # Griff
+	_kasten(modell, Vector3(0.36, 0.04, 0.05), Vector3(0.06, -0.13, 0), stahl)                # Abzugsbügel
+	_kasten(modell, Vector3(0.04, 0.14, 0.05), Vector3(0.22, -0.06, 0), stahl)
+	# dickes, gebogenes Kastenmagazin aus drei Stücken
+	_kasten(modell, Vector3(0.3, 0.3, 0.17), Vector3(0.5, -0.14, 0), _glut(2), -6)
+	_kasten(modell, Vector3(0.3, 0.3, 0.17), Vector3(0.55, -0.4, 0), _glut(2), -16)
+	_kasten(modell, Vector3(0.3, 0.26, 0.17), Vector3(0.65, -0.63, 0), _glut(2), -28)
+	_kasten(modell, Vector3(0.34, 0.05, 0.19), Vector3(0.72, -0.76, 0), stahl, -28)
+	# Schaft: Glut mit Durchbruch, Gummikappe
+	_kasten(modell, Vector3(0.8, 0.12, 0.17), Vector3(-0.78, 0.2, 0), _glut(3))
+	_kasten(modell, Vector3(0.62, 0.1, 0.15), Vector3(-0.8, -0.06, 0), _glut(3), 16)
+	_kasten(modell, Vector3(0.08, 0.42, 0.19), Vector3(-1.2, 0.08, 0), gummi)
+	_kasten(modell, Vector3(0.16, 0.05, 0.215), Vector3(0.0, 0.14, 0), kern)                  # Glutband am Gehäuse
+	return modell
+
+
+## Tarnung „Glut“: je Teil ein eigener Ausschnitt des Musters, damit gleiche Kästen nicht gleich aussehen.
+static func _glut(teil: int) -> ShaderMaterial:
+	var s := ShaderMaterial.new()
+	s.shader = GLUT
+	s.set_shader_parameter("versatz", Vector3(teil * 1.7, teil * 0.6, teil * 2.3))
+	return s
 
 
 ## Gold, das auch im Dunkeln als Gold zu lesen ist: eigene Kopie des Stoffs mit einem schwachen warmen Schimmer.

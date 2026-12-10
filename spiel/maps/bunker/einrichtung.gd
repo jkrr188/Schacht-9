@@ -418,8 +418,8 @@ func _labor() -> void:
 	_labortisch(_s(Vector3(-23.0, 0, -27.0)), 0.0)
 	bau.modell(FABRIK + "scanner-high.glb", _s(Vector3(-17.4, 0, -29.0)), -90.0, 1.7)
 	bau.modell(FABRIK + "robot-arm-a.glb", _s(Vector3(-27.6, 0, -22.8)), 30.0, 0.9)
-	for x in [-31.0, -19.0]:
-		bau.modell(FABRIK + "screen-panel-wide.glb", _s(Vector3(x, 1.3, -31.75)), 0.0, 1.0, false)
+	# (rechts daneben, bei x = -19, ist die Wand frei: Dort sitzt die Tür der Geheimkammer, maps/bunker/geheimkammer.gd)
+	bau.modell(FABRIK + "screen-panel-wide.glb", _s(Vector3(-31.0, 1.3, -31.75)), 0.0, 1.0, false)
 	_schild("LABOR 3 · BIOCHEMIE", _s(Vector3(-25.0, 3.6, -31.97)), Vector3(0, 0, 1), 0.008, Color(0.85, 0.88, 0.9, 0.8))
 	_schild("ZUTRITT NUR MIT SCHUTZANZUG", _s(Vector3(-25.0, 3.15, -31.97)), Vector3(0, 0, 1), 0.004, Color(0.95, 0.4, 0.2, 0.85))
 	bau.modell(PROPS + "blood_1.gltf", _s(Vector3(-21.5, 0.0, -23.0)), 10.0, 0.7, false)

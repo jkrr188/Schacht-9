@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WaffenDaten" format=3]
+
+[ext_resource type="Script" path="res://waffen/waffen_daten.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Schlagwetter"
+beschreibung = "Magazin-Schrotflinte aus der Geheimkammer: Schuss auf Schuss, enge Garbe, glüht wie der Reaktor"
+art = "sonder"
+schaden = 25.0
+kopf_faktor = 1.6
+feuerrate = 3.6
+magazin = 8
+reserve = 64
+nachladezeit = 1.9
+reichweite_voll = 13.0
+reichweite_null = 36.0
+min_faktor = 0.35
+streuung_huefte = 1.6
+streuung_visier = 0.5
+rueckstoss_hoch = 2.3
+rueckstoss_seite = 0.7
+halbautomatisch = true
+schrot = 8
+schrot_streuung = 2.2
+durchschlag = 1
+preis = 5000
+klang = "schrot"
+skala = 0.2
+halten = Vector3(0.03, -0.06, -0.06)
+visier_abstand = 0.14

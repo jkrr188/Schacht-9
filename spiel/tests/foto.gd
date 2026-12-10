@@ -16,6 +16,7 @@ extends SceneTree
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
 ##            wirkung=singularitaet:3 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
+##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -101,6 +102,16 @@ func _init() -> void:
 		await process_frame
 	if wahl.has("strom") and szene is Bunker:
 		(szene as Bunker).licht.strom_an()
+	if wahl.has("kammer") and szene is Bunker:
+		# Geheimkammer: kammer=1 tippt den Code (Tür offen), kammer=pad zeigt das Zahlenpad mit zwei getippten Stellen
+		var schloss := (szene as Bunker).zahlenschloss
+		if String(wahl.kammer) == "pad":
+			schloss._bedienen(spieler)
+			schloss.eingeben(1)
+			schloss.eingeben(8)
+		else:
+			for z in Geheimkammer.CODE:
+				schloss.eingeben(int(z))
 	if wahl.has("welle") and szene is Bunker:
 		(szene as Bunker).regie._pause = 0.0
 	if szene is Bunker and (szene as Bunker).regie is RunRegie:
