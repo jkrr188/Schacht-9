@@ -227,8 +227,6 @@ func teste_bunker() -> void:
 	pruefe(b.konto.stand == Konto.START, "Partie beginnt mit 500 Punkten")
 	pruefe(b.offen.keys() == [BunkerPlan.EINGANG], "am Anfang ist nur die Schachthalle offen")
 	var sp := b.spieler
-	sp.verletzt.connect(func(m: float, von: Vector3) -> void: print("DEBUG verletzt %.0f von %s bei Prüfung %d, Spieler %s, leben %.0f" % [m, von, anzahl, sp.global_position, sp.gesundheit.wert]))
-	sp.gestorben.connect(func() -> void: print("DEBUG GESTORBEN bei Prüfung %d, Spieler %s" % [anzahl, sp.global_position]))
 	pruefe(sp.global_position.distance_to(BunkerPlan.START) < 0.5, "Spieler startet in der Schleuse")
 	# Zombies kommen am Anfang nur aus der Schleuse und nie direkt neben dem Spieler
 	for i in 40:
@@ -571,14 +569,16 @@ func teste_chefetage(b: Bunker) -> void:
 		return
 	pruefe(ausweis.benutzen(sp) and korb.ausweis and not ausweis.aktiv, "Ausweis genommen")
 	pruefe(korb.hoechste() == BunkerPlan.CHEFETAGE and korb.rufe[2].aktiv, "mit Ausweis ist die Chefetage ein Ziel")
-	# E fährt Etage für Etage nach oben, F eine Etage runter
+	# E fährt Etage für Etage nach oben, F eine Etage runter. Geprüft wird der Korb, nicht das Überleben: Zombies, die mit
+	# einsteigen, fahren mit und erschlagen den reglosen Spieler in der Zeitraffer-Fahrt. Darum pausiert hier die Regie
+	# (der Drohnentest weiter unten schaltet sie wieder ein).
+	b.regie.set_physics_process(false)
+	for k: Zombie in b.regie.lebend.duplicate():
+		k.zurueckziehen()
 	sp.global_position = BunkerPlan.SCHACHT + Vector3(0, 0.1, 0)
 	sp.velocity = Vector3.ZERO
 	await warte(0.3)
 	Engine.time_scale = 4.0
-	for dz: Zombie in b.regie.lebend:
-		print("DEBUG korbstart zombie %s zustand %d abstand %.1f grund %s" % [dz.global_position, dz.zustand, dz.global_position.distance_to(sp.global_position), dz.such_grund])
-	print("DEBUG korbstart welle %s lebend %d" % [b.regie.get("welle"), b.regie.lebend.size()])
 	pruefe(korb.fahrt.text == "Nach oben fahren" and korb.fahrt.benutzen(sp), "unten: E fährt nach oben")
 	pruefe(await warte_bis(func(): return korb.offen_bei(1), 30.0), "erster Halt: Hängebank")
 	pruefe(korb.fahrt.text == "Nach oben fahren  ·  F nach unten" and korb.fahrt.benutzen(sp), "Hängebank: E fährt weiter nach oben")
@@ -670,14 +670,9 @@ func teste_chefetage(b: Bunker) -> void:
 		b.konto.gutschrift(Chefetage.DROHNE_PREIS)
 		pruefe(dock.benutzen(sp) and b.drohne != null and not dock.aktiv, "Drohne gestartet")
 		var d := b.drohne
-		print("DEBUG drohne: tot=%s leben=%s drohne_sp=%s pos=%s d=%s proc=%s pause=%s zeit=%s" % [sp.tot, sp.gesundheit.wert, d.spieler == sp, sp.global_position, d.global_position, d.is_processing(), b.get_tree().paused, Engine.time_scale])
 		sp.global_position = mitte + Vector3(0, 0.1, 6.0)
 		sp.velocity = Vector3.ZERO
-		var debug_pf := Engine.get_process_frames()
-		var debug_ff := Engine.get_physics_frames()
-		var debug_t := Time.get_ticks_msec()
 		pruefe(await warte_bis(func(): return d.global_position.distance_to(sp.global_position) < 3.5, 4.0), "Drohne folgt dem Spieler (%.1f m)" % d.global_position.distance_to(sp.global_position))
-		print("DEBUG drohne danach: tot=%s process=%d physik=%d ms=%d gueltig=%s" % [sp.tot, Engine.get_process_frames() - debug_pf, Engine.get_physics_frames() - debug_ff, Time.get_ticks_msec() - debug_t, is_instance_valid(d)])
 		b.regie.set_physics_process(false)
 		var z := Zombie.new().einrichten({"leben": 1000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
 		b.add_child(z)
@@ -690,6 +685,7 @@ func teste_chefetage(b: Bunker) -> void:
 		b.regie.set_physics_process(true)
 		d.queue_free()   # die übrigen Tests zählen ihre Kills selbst
 		b.drohne = null
+	b.regie.set_physics_process(true)
 	# zurück nach unten: F fährt eine Etage runter
 	sp.global_position = BunkerPlan.SCHACHT + Vector3(0, 2 * h + 0.1, 0)
 	sp.velocity = Vector3.ZERO
@@ -1063,7 +1059,7 @@ func teste_leitsystem(b: Bunker) -> void:
 				weit = maxf(weit, Vector2(nah.x - p.x, nah.z - p.z).length())
 		# an geschlossenen Schotten fehlt dem Netz ein knapper Meter, ein Regal oder Tisch wäre weiter weg
 		pruefe(weit < 0.95, "Leitlinie %s läuft über freien Boden (%.2f m neben dem Netz)" % [name, weit])
-	var plaene := b.find_children("Lageplan*", "Node3D", true, false)
+	var plaene := b.get_tree().get_nodes_in_group(Leitsystem.GRUPPE_PLAENE)
 	pruefe(plaene.size() == Leitsystem.PLAENE.size(), "%d Lagepläne hängen" % Leitsystem.PLAENE.size())
 	for p: Node3D in plaene:
 		pruefe(BunkerPlan.bereich_von(p.global_position + p.global_basis.z * 0.6 - Vector3(0, 1.0, 0)) >= 0, "Lageplan hängt in einem Raum")

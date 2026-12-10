@@ -105,9 +105,6 @@ static func stufe_von(s: float) -> int:
 static func laerm(baum: SceneTree, ort: Vector3, weite: float) -> void:
 	if baum == null:
 		return
-	if OS.has_environment("S9_DEBUG"):
-		var st := get_stack()
-		print("DEBUG laerm %s weite %.0f von %s:%s" % [ort, weite, st[1].source.get_file() if st.size() > 1 else "?", st[1].line if st.size() > 1 else 0])
 	for z in baum.get_nodes_in_group(GRUPPE_HOERER):
 		var d: float = (z as Node3D).global_position.distance_to(ort)
 		var w := weite * ((z as Zombie).hoer_faktor if z is Zombie else 1.0)   # Horcher hören weiter
@@ -120,9 +117,6 @@ static func laerm(baum: SceneTree, ort: Vector3, weite: float) -> void:
 static func locken(baum: SceneTree, ort: Vector3, weite: float) -> void:
 	if baum == null:
 		return
-	if OS.has_environment("S9_DEBUG"):
-		var st := get_stack()
-		print("DEBUG locken %s weite %.0f von %s:%s" % [ort, weite, st[1].source.get_file() if st.size() > 1 else "?", st[1].line if st.size() > 1 else 0])
 	for z in baum.get_nodes_in_group(GRUPPE_HOERER):
 		var d: float = (z as Node3D).global_position.distance_to(ort)
 		var w := weite * ((z as Zombie).hoer_faktor if z is Zombie else 1.0)

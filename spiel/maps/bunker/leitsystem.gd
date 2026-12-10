@@ -30,6 +30,8 @@ const KURZ := {BunkerPlan.KANTINE: "Kantine", BunkerPlan.GENERATOR: "Generator",
 ## Schotte ohne Tafel: Dort steht der Name schon groß an der Wand über dem Durchgang.
 const OHNE_TAFEL := [[BunkerPlan.HAENGEBANK, BunkerPlan.LEITSTAND]]
 
+const GRUPPE_PLAENE := &"lageplaene"
+const AUSLEGER := 0.34       ## so weit hängt ein Leuchtkasten vor der Wand (vor dem Rahmen des Schotts)
 const BREITE := 0.11        ## Breite einer Leitlinie
 const SPUR := 0.26          ## Abstand zweier Linien nebeneinander
 const PLAN_BREITE := 2.3    ## Breite eines Lageplans an der Wand
@@ -79,6 +81,7 @@ var _karten := {}
 
 
 func alles() -> void:
+	_dunkel = Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.7)
 	for l: Dictionary in LINIEN:
 		_leitlinie(l)
 	for s: Dictionary in BunkerPlan.SCHOTTE:
@@ -176,24 +179,31 @@ func _wegweiser(von: int, nach: int) -> void:
 	var drueben: int = nach if hier == von else von
 	var n: Vector3 = lage.normale
 	var mitte: Vector3 = lage.mitte
-	# Raumseite: Tafel über dem Durchgang; in niedrigen Räumen (Kantine, Leitstand) eine schmale ohne Zusatzzeile
+	# Raumseite: Leuchtkasten über dem Durchgang, an zwei Auslegern vor dem Rahmen des Schotts. Oben der Name des
+	# Bereichs dahinter in dessen Farbe, darunter klein, wohin es von dort weitergeht. Niedrige Räume (Kantine,
+	# Leitstand) haben dafür keinen Platz, dort führen Linien und Bodenschrift.
 	var platz: float = raum.hoehe - lage.hoehe
-	if platz > 0.35 and not [von, nach] in OHNE_TAFEL:
-		var hoch := platz > 0.7
+	if platz > 1.5 and not [von, nach] in OHNE_TAFEL:
+		var hoch := true
 		bau.ebene = Bunker.ebene_von(hier)
 		var text := name_von(drueben)
-		var punkt := 0.0036 if hoch else 0.0027
-		var tafel := 0.44 if hoch else 0.3
-		var breite := text.length() * punkt * 56.0 + 0.5
-		var ort := mitte - n * (BunkerPlan.WAND / 2.0) + Vector3(0, lage.hoehe + (0.42 if hoch else 0.2), 0)
+		var weiter := _weiter_von(drueben, hier) if hoch else PackedStringArray()
+		var zusatz := "→ " + " · ".join(weiter)
+		var punkt := 0.0036 if hoch else 0.0026
+		var feld := 0.44 if hoch else 0.3
+		var leiste := 0.2 if not weiter.is_empty() else 0.0
+		var breite := maxf(text.length() * punkt * 56.0 + 0.5, zusatz.length() * 0.0016 * 56.0 + 0.3 if leiste > 0.0 else 0.0)
+		var mitte_y: float = lage.hoehe + 1.05
+		var vorn := mitte - n * (BunkerPlan.WAND / 2.0 + AUSLEGER) + Vector3(0, mitte_y, 0)
 		var dreh := rad_to_deg(atan2(-n.x, -n.z))
-		# Leuchtkasten: auch im Halbdunkel am Schott zu lesen
-		bau.block(ort - n * 0.03, Vector3(breite + 0.08, tafel + 0.08, 0.04), _dunkel, false, dreh, false)
-		bau.block(ort - n * 0.04, Vector3(breite, tafel, 0.04), _stoff_der_tafel(drueben), false, dreh, false)
-		_fertig(text, ort - n * 0.064, -n, punkt, Color(0.04, 0.04, 0.04)).shaded = false
-		var weiter := _weiter_von(drueben, hier)
-		if hoch and not weiter.is_empty():
-			_fertig("→ " + " · ".join(weiter), ort - n * 0.03 + Vector3(0, -0.45, 0), -n, 0.0019, Color(0.86, 0.84, 0.76, 0.9)).shaded = false
+		var quer := Vector3(n.z, 0, -n.x)
+		bau.block(vorn + n * 0.05 + Vector3(0, -leiste / 2.0, 0), Vector3(breite + 0.08, feld + leiste + 0.08, 0.1), _dunkel, false, dreh, false)
+		bau.block(vorn, Vector3(breite, feld, 0.02), _stoff_der_tafel(drueben), false, dreh, false)
+		for seite in [-1.0, 1.0]:
+			bau.block(vorn + n * (AUSLEGER / 2.0 + 0.05) + quer * seite * (breite / 2.0 - 0.1), Vector3(0.05, 0.05, AUSLEGER), _dunkel, false, dreh, false)
+		_fertig(text, vorn - n * 0.013, -n, punkt, Color(0.04, 0.04, 0.04)).shaded = false
+		if leiste > 0.0:
+			_fertig(zusatz, vorn - n * 0.003 + Vector3(0, -feld / 2.0 - leiste / 2.0, 0), -n, 0.0016, Color(0.9, 0.88, 0.8)).shaded = false
 	# Gangseite: Name des Raums auf dem Boden vor dem Schott, rechts neben der Gangmitte (dort laufen die Linien)
 	var rechts := Vector3(n.z, 0, -n.x)
 	_bodenschrift(name_von(hier), mitte + n * 1.3 + rechts * 1.25, -n, FARBEN[hier])
@@ -289,6 +299,7 @@ func _lageplan(etage: int, ort: Vector3, normale: Vector3) -> void:
 	var hoch := g.size.y * m
 	var halter := Node3D.new()
 	halter.name = "Lageplan"
+	halter.add_to_group(GRUPPE_PLAENE)
 	halter.position = wand + normale * 0.09   # vor dem Sockelanstrich der Wand
 	halter.rotation.y = atan2(normale.x, normale.z)
 	bau.wurzel.add_child(halter)
