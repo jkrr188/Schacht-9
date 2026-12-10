@@ -348,7 +348,7 @@ const TEXTE := {
 	"Bereits eingebaut": "Already installed",
 	"Alle %d Plätze belegt": "All %d slots taken",
 	"Panzerplatte": "Armor Plate",
-	"+30 maximales Leben": "+30 max health",
+	"+30 maximales Leben, fängt nach Ruhe den ersten Schlag ab": "+30 max health, absorbs the first hit after a lull",
 	"Schnelllade-Handschuh": "Speed-Load Glove",
 	"25 % schneller nachladen": "25 % faster reloads",
 	"Leisesohlen": "Quiet Soles",
@@ -356,7 +356,7 @@ const TEXTE := {
 	"Restlichtlinse": "Low-Light Lens",
 	"Schwaches persönliches Restlicht": "Faint personal night vision",
 	"Notfallinjektor": "Emergency Injector",
-	"Fängt einmal einen tödlichen Treffer ab": "Absorbs one lethal hit",
+	"Fängt einmal einen tödlichen Treffer ab, danach kurz schneller": "Absorbs one lethal hit, then briefly faster",
 	"Rückenhalfter": "Back Holster",
 	"Dritter Waffenplatz": "Third weapon slot",
 

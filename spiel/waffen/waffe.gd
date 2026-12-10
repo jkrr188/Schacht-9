@@ -193,6 +193,7 @@ func _baue_modell() -> void:
 	_halter.add_child(_magazin_halter)
 	if spieler:
 		_haende = Haende.new()
+		_haende.anzug = spieler.anzug   # eingebaute Module sieht man an Händen und Ärmeln
 		_halter.add_child(_haende)
 
 

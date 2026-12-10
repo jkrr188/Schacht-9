@@ -6,6 +6,10 @@ extends Node3D
 ## die linke stützt (Pistole) oder liegt am Handschutz (lange Waffen). Beim Nachladen führt die linke Hand das Magazin:
 ## greifen, herausziehen, neues holen, einsetzen, durchladen. Patrone für Patrone holt sie Patronen vom Gürtel.
 ## Der Ablauf (ablauf, patronentakt) ist reine Rechnung und wird headless getestet.
+## Eingebaute Anzugmodule (anzug, setzt die Waffe) sitzen sichtbar an Händen und Ärmeln (_module_anbauen): Panzerschienen
+## auf beiden Unterarmen, Ladeclips und Leuchtstreifen am linken Handschuh (glüht beim Nachladen), Dämpfpolster an den
+## Fingern, Restlichtlinse an der rechten Manschette, Injektor-Kartusche auf dem linken Unterarm (leert sich, wenn er
+## spritzt), Halfterriemen am rechten Ärmel und ein Armbandrechner mit je einem Leuchtpunkt pro Modul.
 
 const ANZUG := Color(0.78, 0.42, 0.1)        ## wie der Schutzanzug an der Anzugstation (in der Hand verschmutzt)
 const GUMMI := Color(0.11, 0.115, 0.12)
@@ -34,6 +38,17 @@ var _links: Node3D
 var _patrone: MeshInstance3D
 var _ort_links := Vector3.ZERO
 var _lang := false
+var anzug: Anzug                              ## Module des Spielers (ohne: nackte Handschuhe, z. B. im Waffeneditor)
+var _module_stand := "-"
+var _module_l: Node3D                         ## Anbauten je Hand (werden bei jedem neuen Modul neu gebaut)
+var _module_r: Node3D
+var _ebene := 2
+var _glut_handschuh: StandardMaterial3D       ## Leuchtstreifen des Schnelllade-Handschuhs
+var _platten: Array[StandardMaterial3D] = []  ## Panzerschienen (blitzen auf, wenn sie einen Schlag abfangen)
+var _fuellung: MeshInstance3D                 ## Injektor-Kartusche
+var _fuellstand := 1.0
+var _laedt := false
+var _blitz := 0.0
 
 
 ## Wo im Nachladen (0..1) welcher Griff dran ist. rein/hebel: Anteile, an denen das Magazin sitzt bzw. durchgeladen wird.
@@ -75,10 +90,20 @@ func einrichten(mass: Dictionary, lang: bool, magazin := Vector3.INF, ebene := 2
 	magazin_ort = magazin + Vector3(-0.012, -0.03, 0.0) if magazin != Vector3.INF else Vector3(-0.01, unten - 0.02, -vorn * 0.2)
 	luke_ort = Vector3(-0.004, unten * 0.4 - 0.035, -vorn * 0.22)
 	if _rechts == null:
+		_ebene = ebene
 		_rechts = _hand(ebene, false)
 		_links = _hand(ebene, true)
 		add_child(_rechts)
 		add_child(_links)
+		_module_r = Node3D.new()
+		_rechts.add_child(_module_r)
+		_module_l = Node3D.new()
+		_links.add_child(_module_l)
+		if anzug:
+			anzug.platte_faengt.connect(_platte_blitzt)
+			anzug.injiziert.connect(_spritzt)
+		_module_stand = "-"
+		_module_pruefen(0.0)
 		_patrone = MeshInstance3D.new()
 		var huelse := BoxMesh.new()
 		huelse.size = Vector3(0.016, 0.016, 0.05)
@@ -100,6 +125,8 @@ func bewegen(delta: float, phase: float, rein: float, hebel: float, takt: float,
 	var ziel := ruhe_links
 	var haelt := false
 	_patrone.visible = false
+	_laedt = takt >= 0.0 or phase > 0.0
+	_module_pruefen(delta)
 	if takt >= 0.0:
 		var weg := patronentakt(takt)
 		ziel = weg_ort.lerp(luke_ort, weg)
@@ -151,7 +178,7 @@ func _hand(ebene: int, links: bool) -> Node3D:
 	return hand
 
 
-func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene: int) -> void:
+func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene: int) -> MeshInstance3D:
 	var netz := MeshInstance3D.new()
 	var form := BoxMesh.new()
 	form.size = groesse
@@ -161,3 +188,126 @@ func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene:
 	netz.layers = ebene
 	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	an.add_child(netz)
+	return netz
+
+
+# --- Anzugmodule am Körper ----------------------------------------------------------------------------------
+
+## Baut die Anbauten neu, wenn sich die Module geändert haben, und lässt Leuchtteile leben.
+func _module_pruefen(delta: float) -> void:
+	if anzug == null or _module_l == null:
+		return
+	var stand := ",".join(anzug.belegt)
+	if stand != _module_stand:
+		_module_stand = stand
+		_module_anbauen()
+	var ziel := 1.0 if anzug.injektor_bereit else 0.0
+	_fuellstand = move_toward(_fuellstand, ziel, delta * (0.8 if ziel < _fuellstand else 0.5))
+	if _fuellung:
+		_fuellung.scale = Vector3(1, 1, maxf(_fuellstand, 0.02))
+		_fuellung.position.z = 0.355 - 0.055 * _fuellstand   # leert sich zur Hand hin
+	if _glut_handschuh:
+		var ziel_glut := 6.0 if _laedt else 1.2
+		_glut_handschuh.emission_energy_multiplier = lerpf(_glut_handschuh.emission_energy_multiplier, ziel_glut, 1.0 - exp(-delta * 10.0))
+	if _blitz > 0.0:
+		_blitz = maxf(_blitz - delta * 2.5, 0.0)
+		for m in _platten:
+			m.emission_energy_multiplier = 3.0 * _blitz
+
+
+## Module, die gerade eingebaut sind (zum Prüfen): Namen der Anbauten je Hand.
+func anbauten() -> Array[String]:
+	var namen: Array[String] = []
+	for halter: Node3D in [_module_l, _module_r]:
+		if halter:
+			for teil in halter.get_children():
+				if not namen.has(String(teil.name)):
+					namen.append(String(teil.name))
+	return namen
+
+
+func _module_anbauen() -> void:
+	for halter: Node3D in [_module_l, _module_r]:
+		for teil in halter.get_children():
+			halter.remove_child(teil)   # gleich weg: die neuen Teile tragen dieselben Namen
+			teil.queue_free()
+	_glut_handschuh = null
+	_platten.clear()
+	_fuellung = null
+	if anzug == null or anzug.belegt.is_empty():
+		return
+	var stahl := Werkstoffe.stoff("platte", Color(0.2, 0.21, 0.22), DICHTE, 0.6, 0.6)
+	var dunkel := Werkstoffe.stoff("gummi", Color(0.06, 0.065, 0.07), DICHTE)
+	for id: String in anzug.belegt:
+		var farbe: Color = Anzug.FARBEN.get(id, Color.WHITE)
+		match id:
+			"panzerplatte":   # Schienen auf beiden Unterarmen, Warnstreifen und Nieten
+				for halter: Node3D in [_module_l, _module_r]:
+					var teil := _teil(halter, id)
+					var platte := Werkstoffe.stoff("platte", Color(0.3, 0.31, 0.32), DICHTE, 0.7, 0.4).duplicate() as StandardMaterial3D
+					platte.emission_enabled = true
+					platte.emission = farbe
+					platte.emission_energy_multiplier = 0.0
+					_platten.append(platte)
+					_kasten(teil, Vector3(0.094, 0.02, 0.22), Vector3(0, 0.05, 0.21), platte, _ebene)
+					_kasten(teil, Vector3(0.096, 0.022, 0.016), Vector3(0, 0.052, 0.105), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), _ebene)
+					_kasten(teil, Vector3(0.096, 0.022, 0.016), Vector3(0, 0.052, 0.315), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), _ebene)
+					for x in [-0.036, 0.036]:
+						for z in [0.14, 0.28]:
+							_kasten(teil, Vector3(0.01, 0.008, 0.01), Vector3(x, 0.062, z), stahl, _ebene)
+			"handschuh":   # Ladeclips am linken Unterarm, Leuchtstreifen über den Knöcheln
+				var teil := _teil(_module_l, id)
+				_glut_handschuh = Stoffe.leucht(farbe, 1.2)
+				_kasten(teil, Vector3(0.05, 0.008, 0.012), Vector3(0, 0.058, -0.004), _glut_handschuh, _ebene)
+				_kasten(teil, Vector3(0.088, 0.094, 0.016), Vector3(0, 0, 0.185), dunkel, _ebene)
+				for z in [0.165, 0.205]:
+					_kasten(teil, Vector3(0.022, 0.05, 0.03), Vector3(0.05, -0.005, z), stahl, _ebene)
+					_kasten(teil, Vector3(0.024, 0.006, 0.032), Vector3(0.05, 0.022, z), Stoffe.farbe(Color(0.6, 0.1, 0.06), 0.6), _ebene)
+			"leisesohlen":   # Dämpfpolster an den Fingern
+				for halter: Node3D in [_module_l, _module_r]:
+					var teil := _teil(halter, id)
+					_kasten(teil, Vector3(0.074, 0.012, 0.03), Vector3(0, -0.07, -0.03), Stoffe.farbe(Color(0.3, 0.36, 0.42), 0.95), _ebene)
+					_kasten(teil, Vector3(0.03, 0.006, 0.006), Vector3(0, -0.077, -0.03), Stoffe.leucht(farbe, 0.8), _ebene)
+			"restlicht":   # Linse auf der rechten Manschette
+				var teil := _teil(_module_r, id)
+				_kasten(teil, Vector3(0.034, 0.03, 0.045), Vector3(0, 0.062, 0.08), dunkel, _ebene)
+				_kasten(teil, Vector3(0.024, 0.02, 0.006), Vector3(0, 0.064, 0.056), Stoffe.leucht(farbe, 3.0), _ebene)
+			"injektor":   # Kartusche auf dem linken Unterarm: leuchtet grün, solange er bereit ist
+				var teil := _teil(_module_l, id)
+				_kasten(teil, Vector3(0.042, 0.008, 0.15), Vector3(0, 0.046, 0.3), stahl, _ebene)
+				for z in [0.24, 0.36]:
+					_kasten(teil, Vector3(0.036, 0.036, 0.012), Vector3(0, 0.066, z), stahl, _ebene)
+				_kasten(teil, Vector3(0.03, 0.03, 0.108), Vector3(0, 0.066, 0.3), Stoffe.glas(), _ebene)
+				_kasten(teil, Vector3(0.008, 0.008, 0.04), Vector3(0, 0.06, 0.215), stahl, _ebene)
+				_fuellung = _kasten(teil, Vector3(0.022, 0.022, 0.11), Vector3(0, 0.066, 0.315), Stoffe.leucht(farbe, 2.5), _ebene)
+				_fuellung.position.z = 0.3
+				_fuellstand = 1.0 if anzug.injektor_bereit else 0.0
+			"rueckenhalfter":   # Riemen des Halfters über dem rechten Ärmel
+				var teil := _teil(_module_r, id)
+				_kasten(teil, Vector3(0.086, 0.092, 0.034), Vector3(0, 0, 0.47), Stoffe.farbe(Color(0.3, 0.17, 0.08), 0.7), _ebene)
+				_kasten(teil, Vector3(0.032, 0.01, 0.026), Vector3(0, 0.05, 0.47), stahl, _ebene)
+	# Armbandrechner am linken Handgelenk: ein Leuchtpunkt je Modul in seiner Farbe
+	var rechner := _teil(_module_l, "rechner")
+	_kasten(rechner, Vector3(0.012, 0.05, 0.05), Vector3(-0.046, 0.0, 0.11), dunkel, _ebene)
+	for i in anzug.belegt.size():
+		var f: Color = Anzug.FARBEN.get(anzug.belegt[i], Color.WHITE)
+		var punkt := _kasten(rechner, Vector3(0.004, 0.009, 0.009), Vector3(-0.059, 0.016 - (i % 3) * 0.015, 0.098 + (i / 3) * 0.022),
+			Stoffe.leucht(f, 2.5), _ebene)
+		punkt.name = "punkt_%s" % anzug.belegt[i]
+
+
+func _teil(halter: Node3D, id: String) -> Node3D:
+	var teil := Node3D.new()
+	teil.name = id
+	halter.add_child(teil)
+	return teil
+
+
+## Die Panzerplatte hat einen Schlag abgefangen: die Schienen glühen kurz auf.
+func _platte_blitzt() -> void:
+	_blitz = 1.0
+
+
+## Der Injektor hat gespritzt: die Kartusche leert sich sichtbar (Füllung folgt anzug.injektor_bereit).
+func _spritzt() -> void:
+	_blitz = maxf(_blitz, 0.5)

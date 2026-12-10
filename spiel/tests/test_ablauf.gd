@@ -1653,6 +1653,38 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	pruefe(not sp.tot and not sp.anzug.injektor_bereit and sp.gesundheit.wert > 0.0, "Injektor fängt genau einen tödlichen Treffer ab")
 	pruefe(await warte_bis(func(): return st._injektor_stoff.emission_energy_multiplier < 0.5, 1.0),
 		"verbrauchter Injektor leuchtet am Anzug nicht mehr")
+	await teste_anzug_am_koerper(sp)
+
+
+## Eingebaute Module sitzen sichtbar an Händen und Ärmeln; Panzerplatte und Injektor wirken spürbar.
+func teste_anzug_am_koerper(sp: Spieler) -> void:
+	var haende: Haende = sp.waffe.find_children("*", "Haende", true, false)[0] if not sp.waffe.find_children("*", "Haende", true, false).is_empty() else null
+	pruefe(haende != null and haende.anzug == sp.anzug, "Hände kennen den Anzug")
+	if haende == null:
+		return
+	await process_frame
+	var teile := haende.anbauten()
+	for id in ["rueckenhalfter", "panzerplatte", "handschuh", "injektor", "rechner"]:
+		pruefe(id in teile, "%s sitzt sichtbar an Händen oder Ärmeln (%s)" % [id, teile])
+	pruefe(not "restlicht" in teile, "nicht eingebaute Module sieht man nicht")
+	pruefe(await warte_bis(func(): return haende._fuellstand < 0.05, 4.0), "Injektor-Kartusche am Arm ist nach dem Spritzen leer")
+	pruefe(sp.schub_bis > sp.tarnung.uhr, "Injektor: danach kurz schneller")
+	# Panzerplatte: nach Ruhe fängt sie einen Teil des ersten Schlags ab, gleich danach nicht mehr
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	sp._letzter_treffer = sp.tarnung.uhr - Anzug.PLATTE_RUHE - 1.0
+	sp.schaden_nehmen(20.0, sp.global_position)
+	pruefe(is_equal_approx(sp.gesundheit.wert, sp.gesundheit.maximum - 20.0 * (1.0 - Anzug.PLATTE_ANTEIL)), "Panzerplatte fängt den ersten Schlag ab")
+	pruefe(haende._blitz > 0.0, "Panzerschienen blitzen auf")
+	var vorher := sp.gesundheit.wert
+	sp.schaden_nehmen(20.0, sp.global_position)
+	pruefe(is_equal_approx(sp.gesundheit.wert, vorher - 20.0), "zweiter Schlag gleich danach trifft voll")
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	# Waffenwechsel: auch die andere Waffe trägt die Module
+	sp.arsenal.wechseln(0)
+	await process_frame
+	await process_frame
+	var andere: Array = sp.waffe.find_children("*", "Haende", true, false)
+	pruefe(not andere.is_empty() and "panzerplatte" in (andere[0] as Haende).anbauten(), "Module auch an den Händen der anderen Waffe")
 
 
 ## Lampenschläger im Bunker: schlägt in der Schachthalle eine Lampe kaputt, solange er den Spieler nicht sieht.
