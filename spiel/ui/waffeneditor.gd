@@ -64,6 +64,8 @@ var _waffen_info: Label
 var _werte_zeilen := {}              ## Feld → [Label Wert, Label Unterschied, Balken]
 var _schrot_hinweis: Label
 var _modus_hinweis: Label
+var tarnungen := {}                  ## Tarnung (Kennung aus Herausforderungen.LACKIERUNGEN) → Feld links unten
+var _tarn_text: Label
 var _sonder_hinweis: Label
 var _aufsatzgruppe: VBoxContainer
 var _sonder_gruppe: Control
@@ -191,6 +193,68 @@ func stufe_setzen(stufe: int) -> void:
 	_uebernehmen()
 
 
+## Tarnung für alle Waffen wählen (nur freie; im freien Modus sind alle frei). Die Vorschau zeigt sie sofort.
+func tarnung_setzen(id: String) -> bool:
+	var ok := Steuerung.herausforderungen.setze_lackierung(id)
+	if ok:
+		Steuerung._speichern()
+		_waffe_laden()
+	_tarnungen_zeigen(id)
+	return ok
+
+
+## Felder auf den Stand bringen; unter den Feldern steht die Tarnung „zeigen“ (Maus oder Fokus) samt Weg zum Freischalten.
+func _tarnungen_zeigen(zeigen := "") -> void:
+	var h := Steuerung.herausforderungen
+	for id: String in tarnungen:
+		var b: Button = tarnungen[id]
+		b.set_pressed_no_signal(id == h.lackierung)
+		(b.get_child(0) as CanvasItem).modulate = Color.WHITE if h.lackierung_frei(id) else Color(0.25, 0.25, 0.25)
+	var id := zeigen if zeigen != "" else h.lackierung
+	var e: Dictionary = Herausforderungen.LACKIERUNGEN[id]
+	var name := tr(e.name)
+	var stil := tr("Pixel-Art") if e.get("stil", "") == "pixel" else (tr("Realismus") if e.has("stil") else tr("einfarbig"))
+	if id == h.lackierung:
+		_tarn_text.text = tr("%s · %s · gewählt") % [name, stil]
+	elif h.lackierung_frei(id):
+		_tarn_text.text = tr("%s · %s") % [name, stil]
+	else:
+		_tarn_text.text = tr("%s · gesperrt: Herausforderung „%s“") % [name, tr(Herausforderungen.LISTE[Herausforderungen.quelle(id)].titel)]
+
+
+## Ein Feld mit dem Muster der Tarnung.
+func _tarnfeld(id: String, gruppe: ButtonGroup) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_group = gruppe
+	b.custom_minimum_size = Vector2(32, 32)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.tooltip_text = str(Herausforderungen.LACKIERUNGEN[id].name)
+	for zustand: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		var rahmen := StyleBoxFlat.new()
+		rahmen.bg_color = Color(0, 0, 0, 0.6)
+		rahmen.border_color = Color.WHITE if zustand.contains("pressed") else (Hauptmenue.KNOCHEN if zustand != "normal" else Color(1, 1, 1, 0.15))
+		rahmen.set_border_width_all(2)
+		b.add_theme_stylebox_override(zustand, rahmen)
+	var muster := TextureRect.new()
+	muster.texture = Tarnmuster.textur(id)
+	muster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	muster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	muster.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	muster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	muster.offset_left = 3
+	muster.offset_top = 3
+	muster.offset_right = -3
+	muster.offset_bottom = -3
+	muster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(muster)
+	b.pressed.connect(tarnung_setzen.bind(id))
+	b.mouse_entered.connect(_tarnungen_zeigen.bind(id))
+	b.focus_entered.connect(_tarnungen_zeigen.bind(id))
+	b.mouse_exited.connect(_tarnungen_zeigen)
+	return b
+
+
 func alles_abnehmen() -> void:
 	eintrag = Ausruestung.bereinigen(kennung, {})
 	_uebernehmen()
@@ -271,6 +335,7 @@ func _uebernehmen(speichern := true) -> void:
 		stufen[i].set_pressed_no_signal(art != "" and i + 1 == int(eintrag.stufe))
 	_werte_zeigen()
 	_modus_hinweis.visible = not Steuerung.frei
+	_tarnungen_zeigen()
 
 
 ## Aufsätze des aktiven Platzes als Liste („ohne“ zuerst).
@@ -483,7 +548,7 @@ func _links() -> void:
 	spalte.add_theme_constant_override("separation", 4)
 	add_child(spalte)
 	spalte.add_child(menue._text("WAFFENEDITOR", 40, Hauptmenue.KNOCHEN))
-	spalte.add_child(menue._text("Startwaffe, Aufsätze und Resonanz", 16, Color(Hauptmenue.KNOCHEN, 0.5)))
+	spalte.add_child(menue._text("Startwaffe, Aufsätze, Resonanz, Tarnung", 16, Color(Hauptmenue.KNOCHEN, 0.5)))
 	spalte.add_child(menue._abstand(18))
 	var gruppe := ButtonGroup.new()
 	for g: Array in GRUPPEN:
@@ -512,6 +577,22 @@ func _links() -> void:
 	platz.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	platz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spalte.add_child(platz)
+	spalte.add_child(menue._text("Tarnung", 15, Color(Hauptmenue.AKZENT, 0.95).lightened(0.25)))
+	var felder := GridContainer.new()
+	felder.columns = 9
+	felder.add_theme_constant_override("h_separation", 3)
+	felder.add_theme_constant_override("v_separation", 3)
+	spalte.add_child(felder)
+	var tarn_gruppe := ButtonGroup.new()
+	for id: String in Herausforderungen.LACKIERUNGEN:
+		var feld := _tarnfeld(id, tarn_gruppe)
+		felder.add_child(feld)
+		tarnungen[id] = feld
+	_tarn_text = menue._text("", 14, Color(Hauptmenue.KNOCHEN, 0.65))
+	_tarn_text.custom_minimum_size.y = 36
+	_tarn_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spalte.add_child(_tarn_text)
+	spalte.add_child(menue._abstand(6))
 	spalte.add_child(menue._text("Ziehen: drehen · Mausrad: zoomen\nMarken an der Waffe: Platz wählen", 14, Color(1, 1, 1, 0.32)))
 	spalte.add_child(menue._abstand(8))
 	var knoepfe := HBoxContainer.new()
