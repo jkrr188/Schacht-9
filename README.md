@@ -84,8 +84,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   nur noch 6 statt 30 m weit; das Zielfernrohr vergrößert und zeigt beim Zielen den runden Blick durchs Glas.
 - **Resonanzkammer** neben der Schachthalle (braucht Strom): Waffe in der Hand mit einer von sechs Resonanzen aufladen,
   Stufe I/II/III für 5000/15000/30000 Punkte. Mehr Schaden und Munition, die Waffe leuchtet in ihrer Farbe, dazu ein Effekt:
-  Singularität (violett, schwarzes Loch saugt an), Überspannung (cyan, Energiebogen springt über), Echo (Geisterschuss),
-  Kristallsaat (grün, Kristalle platzen), Seelenfaden (rot, Kills heilen), Zeitriss (gold, Zeitlupe-Blase).
+  Singularität (violett, jeder 5.–7. Treffer: schwarzes Loch fängt Zombies ein, zieht sie zusammen, zerreibt sie,
+  Kills verlängern es, am Ende Kollaps mit Druckwelle), Überspannung (cyan, nach ein paar Treffern springt ein Bogen über
+  und lähmt, aufgeladene Tote entladen sich), Echo (Geisterschuss, springt vom Toten zum Nächsten, Stufe III hallt nach),
+  Kristallsaat (grün, Kristall bremst den Träger und platzt, ein Kill sprengt ihn sofort, Splitter säen weiter),
+  Seelenfaden (rot, Kills heilen und rufen Seelenlichter, die um den Spieler kreisen und sich auf nahe Zombies stürzen),
+  Zeitriss (gold, jeder 7.–9. Treffer: Zeitlupe-Blase, Schaden darin zahlt sie beim Platzen als Zeitschuld noch einmal aus).
   Jede Resonanz hat ein eigenes Bauteil an der Waffe (Kern in Ringen, Spulen mit Funkenbögen, Geisterbild, Kristalle, Adern
   mit Herz, tickende Uhrringe; Stufe III mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
@@ -243,7 +247,7 @@ spiel/
 │   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte, Lampen nur bei Sicht (lichtblick.gd)
 │   ├── grube/            grube.tscn und grube.gd: Zombie-Grube (Galerie, Steg, Kanzel, Geländer mit Sperre)
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
-├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd), Bauteil an der Waffe (resonanzoptik.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
+├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd), Bauteil an der Waffe (resonanzoptik.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
 ├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)

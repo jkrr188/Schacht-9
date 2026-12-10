@@ -13,6 +13,7 @@ extends SceneTree
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
+##            wirkung=singularitaet:3 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -138,6 +139,8 @@ func _init() -> void:
 			(szene.find_children("*", "Pausenmenue", true, false)[0] as Pausenmenue).einstellungen_oeffnen()
 		for i in 40:
 			await process_frame
+	if wahl.has("wirkung"):
+		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:
 		var t := ansicht.split(":")
@@ -153,3 +156,46 @@ func _init() -> void:
 		get_root().get_texture().get_image().save_png(ziel)
 		print("Foto: ", ziel)
 	quit()
+
+
+## Resonanz-Wirkung fürs Foto: fünf stehende Zombies im Bogen vor dem Spieler, an der mittleren wird ausgelöst.
+func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> void:
+	var teile := wert.split(":")
+	var art := teile[0]
+	var stufe := int(teile[1]) if teile.size() > 1 else 3
+	sp.waffe.resonanz_setzen(art, stufe)
+	var vorne := -sp.kamera.global_basis.z
+	vorne.y = 0.0
+	vorne = vorne.normalized()
+	var seite := vorne.cross(Vector3.UP)
+	var zombies: Array[Zombie] = []
+	for i in 5:
+		var ort := sp.global_position + vorne * (5.5 + absf(i - 2) * -0.6) + seite * (i - 2) * 1.6
+		var z := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[i % ZombieKoerper.VARIANTEN.size()], "leben": 1.0e6, "tempo": 1.0,
+			"gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp})
+		welt.add_child(z)
+		z.global_position = ort
+		z.rotation.y = atan2(-vorne.x, -vorne.z)
+		z._aufgetaucht()
+		z.set_physics_process(false)
+		zombies.append(z)
+	for i in 10:
+		await process_frame
+	Wirkung.immer = true
+	var mitte := zombies[2]
+	var punkt := mitte.global_position + Vector3(0, 1.1, 0)
+	match art:
+		"ueberspannung":
+			for i in int(Resonanz.ueberspannung(stufe).ladung):
+				Wirkung.ausloesen(sp.waffe, mitte, 10.0, &"koerper", punkt, vorne, false)
+		"echo", "seelenfaden":
+			for z: Zombie in [mitte, zombies[0]]:
+				z.leben = 1.0
+				var tot: bool = z.treffer(10.0, &"koerper", z.global_position + Vector3(0, 1.1, 0), vorne)
+				Wirkung.ausloesen(sp.waffe, z, 10.0, &"koerper", z.global_position + Vector3(0, 1.1, 0), vorne, tot)
+		_:
+			Wirkung.ausloesen(sp.waffe, mitte, 10.0, &"koerper", punkt, vorne, false)
+	Wirkung.immer = false
+	var ende := Time.get_ticks_msec() + int(zeit * 1000.0)
+	while Time.get_ticks_msec() < ende:
+		await process_frame
