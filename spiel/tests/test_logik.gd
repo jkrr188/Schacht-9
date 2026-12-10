@@ -28,6 +28,7 @@ func _alle() -> void:
 	teste_rueckstoss(pistole)
 	teste_waffen()
 	teste_waffenoptik()
+	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
 	teste_ausruestung()
@@ -934,6 +935,7 @@ func teste_schuss_im_testraum() -> void:
 	pruefe(naechster._figur.hat_kopf() and not naechster.tot, "nach dem Aufstehen ist der Kopf wieder dran")
 	spieler.waffe.daten.streuung_visier = 0.25
 	await teste_pumpgun_im_testraum(szene, spieler, naechster)
+	await teste_haende_im_testraum(spieler)
 	var bohrer := spieler.arsenal.geben(Arsenal.daten("bohrkopf"), false)
 	bohrer.werte.streuung_huefte = 0.0
 	naechster.leben = 1000.0
@@ -1289,3 +1291,78 @@ func teste_waffenoptik() -> void:
 		zweites.free()
 		roh.free()
 		fein.free()
+
+
+## Hände: Ablauf des Magazinwechsels und Takt beim Laden Patrone für Patrone (spieler/haende.gd).
+func teste_haende() -> void:
+	var rein := 0.46
+	var hebel := 0.71
+	var a := Haende.ablauf(0.0, rein, hebel)
+	pruefe(a.von == "ruhe" and is_zero_approx(a.t) and not a.haelt, "Nachladen beginnt in Ruhe, Magazin sitzt")
+	a = Haende.ablauf(Haende.GREIFEN + 0.01, rein, hebel)
+	pruefe(a.von == "magazin" and a.nach == "weg" and a.haelt, "nach dem Greifen zieht die Hand das Magazin heraus")
+	a = Haende.ablauf(Haende.HERAUS + 0.01, rein, hebel)
+	pruefe(a.von == "weg" and a.nach == "weg" and a.haelt, "altes Magazin unten weg, neues wird geholt")
+	a = Haende.ablauf(rein - 0.02, rein, hebel)
+	pruefe(a.nach == "magazin" and a.haelt and a.t > 0.5, "kurz vor dem Klang ist das neue Magazin fast drin")
+	a = Haende.ablauf(rein + 0.01, rein, hebel)
+	pruefe(not a.haelt and a.von == "magazin", "ab dem Klang sitzt das Magazin, die Hand lässt los")
+	a = Haende.ablauf(hebel, rein, hebel)
+	pruefe(a.von == "hebel" and a.nach == "zug", "zum Klang des Durchladens ist die Hand am Hebel")
+	a = Haende.ablauf(1.0, rein, hebel)
+	pruefe(a.nach == "ruhe" and is_equal_approx(a.t, 1.0), "am Ende wieder in Ruhe")
+	var vorher := -1.0
+	for i in 101:   # sehr kurze und sehr lange Nachladezeiten: Marken bleiben in Reihenfolge, t bleibt in 0..1
+		for r: float in [0.34, 0.46, 0.6]:
+			var b := Haende.ablauf(i / 100.0, r, r + 0.25)
+			pruefe(b.t >= 0.0 and b.t <= 1.0, "Ablauf %d %%: t in 0..1" % i)
+	nahe(Haende.patronentakt(0.0), 0.0, "Takt beginnt am Gürtel")
+	nahe(Haende.patronentakt(0.8), 1.0, "bei 80 % steckt die Patrone")
+	pruefe(Haende.patronentakt(0.99) < 1.0 and Haende.patronentakt(0.99) > 0.5, "danach holt die Hand schon die nächste")
+	for i in 80:
+		var w := Haende.patronentakt(i / 100.0)
+		pruefe(w >= vorher, "Hand nähert sich der Luke stetig")
+		vorher = w
+	nahe(Haende.patronentakt(2.4), Haende.patronentakt(0.4), "jede Patrone derselbe Takt")
+
+
+## Hände an der Waffe: Das Magazin hängt für sich, wandert beim Nachladen mit der linken Hand hinaus und sitzt am Ende wieder.
+func teste_haende_im_testraum(spieler: Spieler) -> void:
+	var w := spieler.arsenal.geben(Arsenal.daten("sturmgewehr"), false)
+	w._zieh = 0.0
+	pruefe(w._haende != null and w._haende.get_child_count() == 2, "Waffe in der Hand hat zwei Hände")
+	pruefe(w._magazin_halter.get_child_count() == 1, "Sturmgewehr: Magazin hängt als eigenes Teil im Magazinhalter")
+	var ganz: int = w._netz_ganz.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+	var ohne: int = w._netz.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+	var nur: int = (w._magazin_halter.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+	pruefe(nur > 0 and ohne + nur == ganz, "Gehäuse und Magazin ergeben zusammen das ganze Modell (%d + %d = %d)" % [ohne, nur, ganz])
+	w.magazin.inhalt = 3
+	w.nachladen()
+	var tiefster := 0.0
+	var hand_weg := 0.0
+	var ruhe := w._haende.ruhe_links
+	while w.laedt_nach:
+		await process_frame
+		tiefster = minf(tiefster, w._magazin_halter.position.y)
+		hand_weg = maxf(hand_weg, w._haende._ort_links.distance_to(ruhe))
+	pruefe(tiefster < -0.1, "beim Nachladen wandert das Magazin mit der Hand nach unten hinaus (%.2f m)" % tiefster)
+	pruefe(hand_weg > 0.15, "die linke Hand verlässt dabei den Handschutz (%.2f m)" % hand_weg)
+	await process_frame
+	pruefe(w._magazin_halter.position.is_zero_approx() and w.magazin.inhalt == w.magazin.groesse, "danach sitzt das Magazin und ist voll")
+	w.aufsatz_anbringen("magazin_gross")
+	pruefe(w._magazin_halter.get_child_count() == 1 and not (w._magazin_halter.get_child(0) is MeshInstance3D),
+		"großes Magazin ersetzt das Original und hängt selbst im Magazinhalter")
+	var pistole := spieler.arsenal.geben(Arsenal.daten("wachpistole"), false)
+	pruefe(pistole._magazin_block != null and not pistole._magazin_block.visible, "Pistole: Magazin steckt unsichtbar im Griff")
+	var pump := spieler.arsenal.waffe_mit(Arsenal.daten("pumpgun"))
+	if pump:
+		spieler.arsenal.geben(Arsenal.daten("pumpgun"), false)
+		pump._zieh = 0.0
+		pump.magazin.inhalt = 2
+		pump.nachladen()
+		var patrone := false
+		while pump.laedt_nach:
+			await process_frame
+			patrone = patrone or pump._haende._patrone.visible
+		pruefe(patrone, "Pumpgun: die Hand bringt Patronen zur Ladeluke")
+		pruefe(not pump._haende._patrone.visible or not pump.laedt_nach, "nach dem Laden ist die Hand leer")

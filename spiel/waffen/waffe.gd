@@ -21,6 +21,9 @@ const FOV_HUEFTE := 62.0          ## vertikal, entspricht etwa 95° horizontal i
 const FOV_VISIER := 46.0
 const EBENE_WAFFE := 2           ## Render-Ebene der Waffe (für ihr eigenes Fülllicht)
 const ZIEH_DAUER := 0.35         ## so lange dauert das Ziehen nach einem Wechsel
+const ELLBOGEN_LINKS := Vector3(-0.1, -0.6, -0.42)    ## im Raum der Kamera: die Ärmel kommen von unten ins Bild
+const ELLBOGEN_RECHTS := Vector3(0.3, -0.5, -0.02)
+const HAND_WEG := Vector3(-0.06, -0.46, -0.3)          ## unter dem Bildrand (altes Magazin ablegen, Patronen holen)
 const MAX_EINSCHLAEGE := 4       ## Einschlagspuren pro Schrotschuss (spart Partikel)
 
 var daten: WaffenDaten           ## die Waffe selbst (Kennung, Name, Modell)
@@ -73,6 +76,16 @@ var _laser_treffer: Dictionary = {}
 static var _modellmasse: Dictionary = {}
 var _laserstrahl: MeshInstance3D
 var _laser_quelle := Vector3.ZERO       ## Austritt des Laserstrahls (im Halter)
+var _haende: Haende                    ## Hände des Spielers (spieler/haende.gd); im Waffeneditor keine
+var _magazin_halter: Node3D            ## trägt das Magazin (Teil des Modells oder Aufsatz): folgt beim Wechsel der Hand
+var _magazin_block: MeshInstance3D     ## Pistolen: das Magazin aus dem Griff, nur sichtbar, solange es draußen ist
+var _lade_phase := 0.0                 ## Fortschritt des Magazinwechsels (0 = keiner)
+var _lade_dauer := 1.0
+var _lade_rein := 0.5                  ## Anteil, an dem das neue Magazin sitzt
+var _lade_hebel := 0.75                ## Anteil, an dem durchgeladen wird
+var _lade_takt := -1.0                 ## Patrone für Patrone: Takte seit Beginn (-1 = lädt nicht)
+var _lade_warten := 0.0
+var _lade_anzahl := 0
 
 
 func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> void:
@@ -84,6 +97,7 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 	_halter = Node3D.new()
 	add_child(_halter)
 	_baue_modell()
+	_anbau_zeigen()
 	_audio = AudioStreamPlayer.new()
 	_audio.max_polyphony = 6
 	_audio.stream = Klang.schuss(daten.klang)
@@ -174,6 +188,11 @@ func _baue_modell() -> void:
 	_muendung.add_child(_blitz_netz)
 	_anbau = Node3D.new()
 	_halter.add_child(_anbau)
+	_magazin_halter = Node3D.new()
+	_halter.add_child(_magazin_halter)
+	if spieler:
+		_haende = Haende.new()
+		_halter.add_child(_haende)
 
 
 static func modell_bauen(d: WaffenDaten) -> Node3D:
@@ -243,6 +262,7 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("nachladen"):
 			nachladen()
 	_bewegung(delta)
+	_haende_bewegen(delta)
 	_blitz_zeit -= delta
 	_blitz.light_energy = (1.2 if gedaempft() else 6.0) if _blitz_zeit > 0.0 else 0.0
 	_blitz_netz.visible = _blitz_zeit > 0.0
@@ -410,6 +430,12 @@ func nachladen() -> void:
 		_einzeln_laden()
 		return
 	_spiele_klein(Klang.magazin_raus(), 1.0)
+	# Zeitpunkte für die Hände: dieselben wie die Klänge unten (Magazin sitzt, durchladen)
+	var gesamt := 0.25 + werte.nachladezeit * 0.6 + maxf(0.04, werte.nachladezeit * 0.4 - 0.25)
+	_lade_dauer = gesamt * (spieler.nachlade_faktor if spieler else 1.0)
+	_lade_rein = (0.25 + werte.nachladezeit * 0.35) / gesamt
+	_lade_hebel = _lade_rein + werte.nachladezeit * 0.25 / gesamt
+	_lade_phase = 0.0001
 	var t := create_tween()
 	t.set_speed_scale(1.0 / spieler.nachlade_faktor if spieler else 1.0)
 	_lade_tween = t
@@ -425,6 +451,9 @@ func nachladen() -> void:
 ## Patrone für Patrone: anheben, je Patrone einen Takt, am Ende durchladen.
 func _einzeln_laden() -> void:
 	var noetig := mini(magazin.groesse - magazin.inhalt, magazin.reserve)
+	_lade_takt = 0.0
+	_lade_anzahl = noetig
+	_lade_warten = 0.22 * (spieler.nachlade_faktor if spieler else 1.0)
 	var t := create_tween()
 	t.set_speed_scale(1.0 / spieler.nachlade_faktor if spieler else 1.0)
 	_lade_tween = t
@@ -452,6 +481,8 @@ func nachladen_abbrechen() -> void:
 	if not laedt_nach:
 		return
 	laedt_nach = false
+	_lade_phase = 0.0
+	_lade_takt = -1.0
 	if is_inside_tree():
 		_lade_tween = create_tween()
 		_lade_tween.tween_property(self, "_nachlade_dreh", 0.0, 0.12)
@@ -475,6 +506,8 @@ func _nachladen_fertig() -> void:
 	if not werte.einzeln_laden:
 		magazin.nachladen()
 	laedt_nach = false
+	_lade_phase = 0.0
+	_lade_takt = -1.0
 	_lade_tween = null
 	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
 
@@ -598,8 +631,41 @@ func _anbau_zeigen() -> void:
 	var halterung := Halterungen.hat(kennung)
 	var s := daten.skala
 	var am_modell := _modell_netz_transform()
+	for k in _magazin_halter.get_children():
+		_magazin_halter.remove_child(k)
+		k.queue_free()
+	_magazin_block = null
+	# Das Magazin hängt für sich im Magazinhalter, damit die Hand es beim Nachladen herausziehen kann
+	var verdeckt := Halterungen.verdeckt(kennung, aufsaetze)
+	var magazin_form: Dictionary = (Halterungen.WAFFEN[kennung] as Dictionary).get("magazin", {}) if halterung else {}
+	var magazin_art: String = magazin_form.get("art", "")
+	var magazin_punkt := Vector3.INF
+	if magazin_art in ["kasten", "griff"]:
+		magazin_punkt = am_modell * Halterungen.platz_ort(kennung, "magazin")
+	if magazin_art == "kasten" and magazin_form.has("teil") and _netz_ganz and not verdeckt.has(magazin_form.teil):
+		var eigen := MeshInstance3D.new()
+		eigen.mesh = Halterungen.nur_teile(_netz_ganz, [magazin_form.teil] as Array[Rect2])
+		eigen.transform = am_modell
+		eigen.layers = EBENE_WAFFE
+		eigen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_magazin_halter.add_child(eigen)
+		verdeckt.append(magazin_form.teil)
+	elif magazin_art == "griff":
+		_magazin_block = MeshInstance3D.new()
+		var block := BoxMesh.new()
+		block.size = Vector3(float(magazin_form.dicke) * s * 0.7, 0.1, float(magazin_form.tiefe) * s * 0.8)
+		block.material = Stoffe.metall(Color(0.12, 0.125, 0.13), 0.45, 0.8)
+		_magazin_block.mesh = block
+		_magazin_block.position = magazin_punkt + Vector3(0, 0.05, 0)
+		_magazin_block.layers = EBENE_WAFFE
+		_magazin_block.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_magazin_block.visible = false
+		_magazin_halter.add_child(_magazin_block)
 	if _netz and _netz_ganz:
-		_netz.mesh = Halterungen.ohne_teile(_netz_ganz, Halterungen.verdeckt(kennung, aufsaetze))
+		_netz.mesh = Halterungen.ohne_teile(_netz_ganz, verdeckt)
+	if _haende:
+		_haende.einrichten({"oben": _oben, "unten": _unten, "vorn": _vorn, "muendung_y": _muendung_y},
+			not pistole, magazin_punkt, EBENE_WAFFE)
 	for id in aufsaetze:
 		var platz := Aufsaetze.platz_von(id)
 		var orte: Array[Vector3] = Halterungen.orte(kennung, id) if halterung else []
@@ -631,7 +697,10 @@ func _anbau_zeigen() -> void:
 					m.position = hier if hier != Vector3.INF else Vector3(0, _oben * 0.35, 0.0)
 				"abzug":
 					m.position = hier if hier != Vector3.INF else Vector3(0, _unten * 0.35, -_vorn * 0.12)
-			_anbau.add_child(m)
+			if platz == "magazin" and Halterungen.magazin_art(kennung, id) in ["kasten", "griff"]:
+				_magazin_halter.add_child(m)   # wandert beim Nachladen mit der Hand
+			else:
+				_anbau.add_child(m)
 	_muendung.position.z = muendung_z - 0.08 * daten.skala
 	_blitz_quad.size = Vector2(0.13, 0.13) * (1.6 if daten.ist_schrot() else 1.0) * (0.35 if gedaempft() else 1.0)
 	if aufsaetze.has("laser") and _laserpunkt == null:
@@ -751,12 +820,36 @@ func _bewegung(delta: float) -> void:
 	var zieh := ease(_zieh, 1.8)
 	_halter.position = haltung.position + Vector3(0, 0.004, 0.045 * schwer * lerpf(1.0, 0.6, zielen)) * kick
 	_halter.rotation = haltung.drehung + Vector3(
-		deg_to_rad(9.0 * schwer * lerpf(1.0, 0.45, zielen)) * kick - deg_to_rad(28.0) * _nachlade_dreh
+		deg_to_rad(9.0 * schwer * lerpf(1.0, 0.45, zielen)) * kick + deg_to_rad(11.0) * _nachlade_dreh
 			- deg_to_rad(45.0) * zieh + deg_to_rad(5.0) * pump,
 		0.0,
-		deg_to_rad(22.0) * _nachlade_dreh - deg_to_rad(10.0) * zieh)
-	_halter.position.y -= 0.06 * _nachlade_dreh + 0.24 * zieh
+		-deg_to_rad(24.0) * _nachlade_dreh - deg_to_rad(10.0) * zieh)   # Nachladen: Mündung hoch, Unterseite zur linken Hand
+	_halter.position.y -= 0.012 * _nachlade_dreh + 0.24 * zieh
 	_halter.position.z += 0.035 * pump
+
+
+## Hände und Magazin: Fortschritt des Nachladens weiterzählen, die linke Hand führt das Magazin oder die Patronen.
+func _haende_bewegen(delta: float) -> void:
+	if laedt_nach and not werte.einzeln_laden and _lade_phase > 0.0:
+		_lade_phase = minf(_lade_phase + delta / _lade_dauer, 1.0)
+	var takt := -1.0
+	if laedt_nach and werte.einzeln_laden and _lade_takt >= 0.0:
+		_lade_warten -= delta
+		if _lade_warten <= 0.0:
+			_lade_takt += delta / (werte.nachladezeit * (spieler.nachlade_faktor if spieler else 1.0))
+		if _lade_takt < _lade_anzahl:
+			takt = _lade_takt
+	if _haende == null:
+		return
+	# Ellbogen sitzen fest unter der Kamera (links unten, rechts unten), umgerechnet in den Halter
+	var zum_halter := _halter.global_transform.affine_inverse() * get_parent_node_3d().global_transform
+	_haende.ellbogen_links = zum_halter * ELLBOGEN_LINKS
+	_haende.ellbogen_rechts = zum_halter * ELLBOGEN_RECHTS
+	_haende.weg_ort = zum_halter * HAND_WEG
+	_haende.bewegen(delta, _lade_phase if laedt_nach else 0.0, _lade_rein, _lade_hebel, takt, _pump)
+	_magazin_halter.position = _haende.magazin_versatz
+	if _magazin_block:
+		_magazin_block.visible = _haende.magazin_versatz.y < -0.04
 
 
 func _spiele_klein(strom: AudioStream, tonhoehe: float) -> void:

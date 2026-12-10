@@ -129,6 +129,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   - **Waffe in der Hand** hängt beim Umsehen nach und kippt in die Drehung, lehnt sich beim Seitwärtsgehen in die
     Richtung, schwingt beim Sprinten als liegende Acht, atmet im Stehen, sackt beim Landen ein und kippt beim Rutschen.
     Beim Zielen bleibt davon fast nichts.
+  - **Hände**: Handschuhe und orange Ärmel des Schutzanzugs aus Kästen halten die Waffe (`spieler/haende.gd`). Beim
+    Nachladen kippt die Waffe mit der Unterseite zur linken Hand: Die greift das Magazin, zieht es heraus, holt ein
+    neues von unten, setzt es ein und lädt durch – passend zu den Klängen. Bei der Pumpgun bringt sie Patrone für
+    Patrone zur Ladeluke und fährt beim Repetieren mit dem Vorderschaft zurück. Das Magazin ist dafür ein eigenes Teil
+    (aus dem Modell geschnitten oder der Magazin-Aufsatz), bei Pistolen rutscht es aus dem Griff.
   - **Sichtfeld** geht beim Sprinten (+5°) und Rutschen (+9°) weiter auf, beim Zielen nicht.
   - **Erschütterung**: Schläge und harte Landungen lassen das Bild kurz beben, die Waffe wird zur Seite gestoßen.
   - **Hitstop**: Bei einem Kill steht die Welt für einen Wimpernschlag fast still (45 ms, höchstens alle 0,22 s).
@@ -188,7 +193,7 @@ spiel/
 ├── project.godot · icon.svg · CREDITS.md · export_presets.cfg
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
-│                         (haltung.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
+│                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
 ├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer der Modelle (waffenoptik.gd, Normal-Maps backen mit optik_backen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd)
