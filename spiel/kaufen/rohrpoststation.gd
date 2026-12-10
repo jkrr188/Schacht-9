@@ -132,7 +132,7 @@ func stoerung_zeigen() -> void:
 
 func vorbereiten(_sp: Spieler) -> void:
 	kosten = Rohrpost.PREIS if _netz.angebot == "" else 0
-	text = "Rohrpost ziehen" if _netz.angebot == "" else "%s nehmen" % Arsenal.daten(_netz.angebot).name
+	text = "Rohrpost ziehen" if _netz.angebot == "" else tr("%s nehmen") % tr(Arsenal.daten(_netz.angebot).name)
 
 
 func _pruefen(sp: Spieler) -> String:

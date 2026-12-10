@@ -88,7 +88,7 @@ func _schritte_zeigen() -> void:
 	var geschafft := regie.abschnitte_geschafft if regie else 0
 	for i in schritte.size():
 		var l := schritte[i]
-		var name: String = Run.abschnitt(i).name
+		var name := tr(Run.abschnitt(i).name)
 		l.text = "%d %s" % [i + 1, name]
 		if i < geschafft:
 			l.modulate = Color(GESCHAFFT, 0.7)

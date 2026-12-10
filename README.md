@@ -49,6 +49,10 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner, Waffen),
   Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
+- **Sprache**: Deutsch (Standard) oder Englisch, umschaltbar oben rechts im Hauptmenü und in den Einstellungen,
+  gespeichert in `user://einstellungen.cfg`. Der deutsche Text im Code ist der Schlüssel, die englischen Texte stehen in
+  `sprache/englisch.gd`; Godots TranslationServer übersetzt Labels, Knöpfe und Schilder von selbst (`sprache/sprache.gd`).
+  Fehlt ein Eintrag, bleibt der Text deutsch; `test_ablauf` sucht im englischen Menü, HUD und Bunker nach deutschen Resten.
 - **Bestwerte und Herausforderungen**: Im Hauptmenü unter „Herausforderungen“ (`ui/bestenseite.gd`) stehen die Bestwerte
   je Map und Modus (Bunker Wellen, Run, Zombie-Grube, insgesamt) und 15 Herausforderungen mit Fortschrittsbalken.
   Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Lackierung (neun Farben und vier Tarnmuster, auf der Seite
@@ -268,6 +272,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
 | Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |
 | Menüs, Anzeigen | `ui/` |
+| Sichtbarer Text (Menü, HUD, Schild, Kaufhinweis, Name) | im Code deutsch lassen, die englische Fassung als Zeile in `Englisch.TEXTE` (`sprache/englisch.gd`); zusammengesetzte Texte mit `tr("Welle %d") % n` (statisch: `Sprache.t`) |
 | Klänge | `klang/`: kurze in `Klang` (prozedural), teure Synthese (Schüsse in `klang/schussklang.gd`, Stimmen, Atmo) backen mit `klang/backen.gd`, Schritte je Boden in `klang/boden.gd`, Hall und Atmo einer Map über `Klangregie` |
 | Geräusche, auf die Zombies hören (Schalldämpfer, Fallen, Köder) | `Tarnung.laerm(...)` aufrufen; Hörweiten als Konstanten in `tarnung/tarnung.gd` |
 

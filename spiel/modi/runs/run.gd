@@ -66,22 +66,22 @@ static func ziel_text(i: int, stand: int) -> String:
 	var menge: int = a.menge
 	match int(a.ziel):
 		Ziel.HALTEN:
-			return "%s · Welle %d von %d" % [a.auftrag, mini(stand + 1, menge), menge]
+			return Sprache.t("%s · Welle %d von %d") % [Sprache.t(a.auftrag), mini(stand + 1, menge), menge]
 		Ziel.BERGEN:
 			if stand >= menge:
-				return "Proben geborgen · erledige die letzten Zombies"
-			return "Birg die Proben · %d von %d" % [stand, menge]
-	return a.auftrag
+				return Sprache.t("Proben geborgen · erledige die letzten Zombies")
+			return Sprache.t("Birg die Proben · %d von %d") % [stand, menge]
+	return Sprache.t(a.auftrag)
 
 
 ## Erste Zeile des Endbilds: wie weit der Run kam.
 static func ende_zeile(statistik: Dictionary) -> String:
 	var zeit := int(statistik.get("zeit", 0.0))
 	if statistik.get("geschafft", false):
-		return "Run geschafft in %d:%02d min" % [zeit / 60, zeit % 60]
+		return Sprache.t("Run geschafft in %d:%02d min") % [zeit / 60, zeit % 60]
 	var i: int = statistik.get("abschnitt", 0)
 	var a := abschnitt(i)
-	var zeile := "Gefallen in Abschnitt %d von %d: %s" % [i + 1, anzahl(), a.name]
+	var zeile := Sprache.t("Gefallen in Abschnitt %d von %d: %s") % [i + 1, anzahl(), Sprache.t(a.name)]
 	if int(a.ziel) == Ziel.BERGEN:
-		zeile += " (%d von %d Proben)" % [int(statistik.get("proben", 0)), int(a.menge)]
+		zeile += Sprache.t(" (%d von %d Proben)") % [int(statistik.get("proben", 0)), int(a.menge)]
 	return zeile

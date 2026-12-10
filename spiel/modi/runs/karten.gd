@@ -89,7 +89,7 @@ static func _ausfuellen(id: String, lage: Dictionary, zufall: RandomNumberGenera
 				return {}
 			var a := liste[zufall.randi() % liste.size()]
 			k.wert = a
-			k.text = "%s an %s: %s" % [Aufsaetze.name_von(a), waffe.name, Aufsaetze.ALLE[a].info]
+			k.text = Sprache.t("%s an %s: %s") % [Aufsaetze.name_von(a), Sprache.t(waffe.name), Sprache.t(Aufsaetze.ALLE[a].info)]
 		"modul":
 			var module: Array = lage.get("module", [])
 			if module.size() >= int(lage.get("plaetze", Anzug.PLAETZE)):
@@ -102,7 +102,7 @@ static func _ausfuellen(id: String, lage: Dictionary, zufall: RandomNumberGenera
 				return {}
 			var m := liste[zufall.randi() % liste.size()]
 			k.wert = m
-			k.text = "%s: %s" % [Anzug.MODULE[m][0], Anzug.MODULE[m][2]]
+			k.text = "%s: %s" % [Sprache.t(Anzug.MODULE[m][0]), Sprache.t(Anzug.MODULE[m][2])]
 		"resonanz":
 			var stufe: int = lage.get("resonanz_stufe", 0)
 			if waffe == null or stufe >= Resonanz.STUFEN:
@@ -113,9 +113,9 @@ static func _ausfuellen(id: String, lage: Dictionary, zufall: RandomNumberGenera
 				art = arten[zufall.randi() % arten.size()]
 				stufe = 0
 			k.wert = [art, stufe + 1]
-			k.text = "%s: %s" % [Resonanz.waffen_name(waffe.name, art, stufe + 1), Resonanz.ARTEN[art].info]
+			k.text = "%s: %s" % [Resonanz.waffen_name(waffe.name, art, stufe + 1), Sprache.t(Resonanz.ARTEN[art].info)]
 		"punkte":
 			var menge: int = KRIEGSKASSE[clampi(int(lage.get("abschnitt", 0)), 0, KRIEGSKASSE.size() - 1)]
 			k.wert = menge
-			k.text = "+%d Punkte" % menge
+			k.text = Sprache.t("+%d Punkte") % menge
 	return k

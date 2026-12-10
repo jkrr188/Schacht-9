@@ -67,6 +67,7 @@ func _ready() -> void:
 	# neue Busse („Raum“ entsteht erst in einer Map) bekommen ihre Lautstärke aus den Einstellungen
 	AudioServer.bus_layout_changed.connect(_busse_neu, CONNECT_DEFERRED)
 	AudioServer.bus_renamed.connect(_bus_umbenannt, CONNECT_DEFERRED)
+	Sprache.setze(Sprache.STANDARD)   # Deutsch, auch auf einem englischen System; die gespeicherte Wahl lädt _laden
 	_laden()
 
 
@@ -89,7 +90,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_speichern()
 	elif event.is_action_pressed("grafik"):
 		setze_grafik((grafik_stufe + 1) % Grafik.NAMEN.size())
-		melden("Grafik: %s" % Grafik.NAMEN[grafik_stufe])
+		melden(tr("Grafik: %s") % tr(Grafik.NAMEN[grafik_stufe]))
 	elif event.is_action_pressed("messwerte"):
 		setze_messwerte(not messwerte)
 	elif im_menue():
@@ -105,7 +106,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("maus_schneller", true) or event.is_action_pressed("maus_langsamer", true):
 		var faktor := 1.1 if event.is_action("maus_schneller") else 1.0 / 1.1
 		setze_maus_stufe(maus_stufe * faktor)
-		melden("Mausempfindlichkeit: %.2f" % maus_stufe)
+		melden(tr("Mausempfindlichkeit: %.2f") % maus_stufe)
 		_speichern()
 
 

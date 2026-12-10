@@ -128,7 +128,7 @@ func abschnitt_starten(i: int) -> void:
 			phase = Phase.REAKTOR
 			munitionskiste.aktiv = true
 	abschnitt_beginnt.emit(i)
-	ansage.emit("Abschnitt %d · %s" % [i + 1, a.auftrag], FARBE)
+	ansage.emit(tr("Abschnitt %d · %s") % [i + 1, tr(a.auftrag)], FARBE)
 	_ziel_melden()
 
 
@@ -154,7 +154,7 @@ func ziel_erfuellt() -> void:
 	statistik.abschnitte = abschnitte_geschafft
 	laeuft = false
 	phase = Phase.KARTEN
-	ansage.emit("%s geschafft" % Run.abschnitt(abschnitt).name, Color(0.5, 1.0, 0.55))
+	ansage.emit(tr("%s geschafft") % tr(Run.abschnitt(abschnitt).name), Color(0.5, 1.0, 0.55))
 	abschnitt_beginnt.emit(abschnitt)   # Anzeige: Abschnitt abhaken
 	karten = Runkarten.ziehen(_zufall, lage(), genommen, Run.KARTEN)
 	karten_gezogen.emit(karten)
@@ -220,7 +220,7 @@ func karte_anwenden(k: Dictionary) -> void:
 				sp.waffe.resonanz_setzen(String(r[0]), int(r[1]))
 		"punkte":
 			bunker.konto.gutschrift(int(k.wert))
-	Steuerung.melden("%s: %s" % [k.name, k.text])
+	Steuerung.melden("%s: %s" % [tr(k.name), tr(k.text)])
 
 
 # --- Labor -----------------------------------------------------------------------------------------
@@ -263,7 +263,7 @@ func _probe_geborgen(s: Probenschrank) -> void:
 		ansage.emit("Alle Proben geborgen", FARBE)
 	else:
 		_extra += Run.PROBE_ALARM
-		ansage.emit("Probe %d von %d · Alarm" % [proben, menge], Color(1.0, 0.45, 0.35))
+		ansage.emit(tr("Probe %d von %d · Alarm") % [proben, menge], Color(1.0, 0.45, 0.35))
 	_ziel_melden()
 
 
@@ -297,7 +297,7 @@ func _munitionskiste_aufstellen() -> void:
 		if sp.waffe == null or sp.waffe.munition_voll():
 			return "Munition ist voll"
 		var rest: float = _munition_ab - float(statistik.zeit)
-		return "Wieder bereit in %d s" % ceili(rest) if rest > 0.0 else ""
+		return tr("Wieder bereit in %d s") % ceili(rest) if rest > 0.0 else ""
 	munitionskiste.benutzt.connect(func(sp: Spieler):
 		sp.waffe.munition_auffuellen()
 		_munition_ab = float(statistik.zeit) + MUNITION_PAUSE
@@ -461,8 +461,8 @@ func _schotte_sperren() -> void:
 		var a := Run.abschnitt(i)
 		var s := _schott(a.von, a.bereich)
 		if s:
-			s.sperren("öffnet sich gleich" if i == 0 else "öffnet sich nach: %s" % Run.abschnitt(i - 1).name)
+			s.sperren(tr("öffnet sich gleich") if i == 0 else tr("öffnet sich nach: %s") % tr(Run.abschnitt(i - 1).name))
 	for paar: Array in Run.ZU:
 		var s := _schott(paar[0], paar[1])
 		if s:
-			s.sperren("bleibt im Run zu")
+			s.sperren(tr("bleibt im Run zu"))

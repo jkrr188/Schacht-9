@@ -177,6 +177,18 @@ func hindernis(id: String) -> String:
 	return ""
 
 
+## hindernis() zum Anzeigen, in der eingestellten Sprache (hindernis selbst bleibt deutsch: Vergleiche hängen daran).
+func hindernis_text(id: String) -> String:
+	var grund := hindernis(id)
+	if not grund.begins_with("Erst "):
+		return Sprache.t(grund)
+	var k: Dictionary = KNOTEN[id]
+	var vorher: String = k.get("braucht", "")
+	if vorher != "" and grund.ends_with("Stufe %d" % int(k.get("braucht_stufe", 1))):
+		return Sprache.t("Erst %s Stufe %d") % [Sprache.t(KNOTEN[vorher].name), int(k.get("braucht_stufe", 1))]
+	return Sprache.t("Erst %d Kernsplitter in %s") % [int(k.get("einsatz", 0)), Sprache.t(ZWEIG_NAMEN[k.zweig])]
+
+
 ## Lernt die nächste Stufe. Gibt false zurück, wenn es nicht geht. Speichern macht der Aufrufer (Steuerung._speichern).
 func lernen(id: String) -> bool:
 	if hindernis(id) != "":
@@ -236,12 +248,12 @@ func naechstes_ziel() -> Dictionary:
 func ziel_text() -> String:
 	var ziel := naechstes_ziel()
 	if ziel.is_empty():
-		return "Skilltree komplett: %s" % rang(eingesetzt()).titel
+		return Sprache.t("Skilltree komplett: %s") % Sprache.t(rang(eingesetzt()).titel)
 	var k: Dictionary = KNOTEN[ziel.id]
-	var name: String = ("Kernstück " if k.get("kern", false) else "") + String(k.name)
+	var name: String = (Sprache.t("Kernstück ") if k.get("kern", false) else "") + Sprache.t(k.name)
 	if int(ziel.fehlt) == 0:
-		return "Im Skilltree wartet %s: jetzt lernbar" % name
-	return "Nächstes Ziel: %s, noch %d Kernsplitter" % [name, ziel.fehlt]
+		return Sprache.t("Im Skilltree wartet %s: jetzt lernbar") % name
+	return Sprache.t("Nächstes Ziel: %s, noch %d Kernsplitter") % [name, ziel.fehlt]
 
 
 ## Ein Kernsplitter, den ein Zombie fallen ließ, wird gleich gutgeschrieben (Kernmagnet). Speichern macht der Aufrufer.

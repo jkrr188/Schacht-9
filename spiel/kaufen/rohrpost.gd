@@ -72,7 +72,7 @@ func nehmen(sp: Spieler) -> void:
 	var daten := Arsenal.daten(angebot)
 	_lauf.kill()
 	sp.arsenal.geben(daten)
-	Steuerung.melden("Rohrpost · %s" % daten.name)
+	Steuerung.melden(Sprache.t("Rohrpost · %s") % Sprache.t(daten.name))
 	_abschliessen()
 
 
@@ -80,7 +80,7 @@ func nehmen(sp: Spieler) -> void:
 func _stoerung() -> void:
 	bunker.konto.erstatten(PREIS)
 	stationen[aktiv].stoerung_zeigen()
-	Steuerung.melden("Rohrpost gestört · %d Punkte zurück" % PREIS)
+	Steuerung.melden(Sprache.t("Rohrpost gestört · %d Punkte zurück") % PREIS)
 
 
 ## Stationen in anderen offenen Bereichen, in die die Kapsel umziehen kann.
@@ -105,7 +105,7 @@ func _abschliessen() -> void:
 			aktiv = moeglich[_zufall.randi_range(0, moeglich.size() - 1)]
 			zuege = 0
 			bleibt = _zufall.randi_range(3, 5)
-			Steuerung.melden("Rohrpost verlegt: %s" % BunkerPlan.NAMEN[stationen[aktiv].bereich])
+			Steuerung.melden(Sprache.t("Rohrpost verlegt: %s") % Sprache.t(BunkerPlan.NAMEN[stationen[aktiv].bereich]))
 	_anzeigen()
 
 
@@ -113,5 +113,5 @@ func _anzeigen() -> void:
 	for i in stationen.size():
 		var status := "AUSSER BETRIEB"
 		if i == aktiv:
-			status = "BEREIT" if angebot == "" else Arsenal.daten(angebot).name.to_upper()
+			status = "BEREIT" if angebot == "" else Sprache.t(Arsenal.daten(angebot).name).to_upper()
 		stationen[i].status_anzeigen(status, i == aktiv)

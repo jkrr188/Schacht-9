@@ -305,7 +305,7 @@ func modul_einsetzen(id: String) -> void:
 			licht.light_color = Color(0.67, 0.93, 0.77)
 			licht.light_energy = 0.5
 			kamera.add_child(licht)
-	Steuerung.melden("%s eingebaut · %d/%d" % [Anzug.MODULE[id][0], anzug.belegt.size(), anzug.plaetze])
+	Steuerung.melden(tr("%s eingebaut · %d/%d") % [tr(Anzug.MODULE[id][0]), anzug.belegt.size(), anzug.plaetze])
 
 
 func sterben() -> void:

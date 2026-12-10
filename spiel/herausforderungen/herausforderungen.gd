@@ -131,15 +131,15 @@ func partie_melden(statistik: Dictionary, schwierigkeit: int) -> PackedStringArr
 		if statistik.get("geschafft", false):
 			eintragen("run_siege", 1)
 			if eintragen("run_bestzeit", float(statistik.get("zeit", 0.0))):
-				zeilen.append("Neue Bestzeit: %s" % text("run_bestzeit"))
+				zeilen.append(Sprache.t("Neue Bestzeit: %s") % text("run_bestzeit"))
 		return zeilen
 	var welle := int(statistik.get("welle", 0))
 	if eintragen("wellen_welle", welle):
-		zeilen.append("Neuer Bestwert: Welle %d" % welle)
+		zeilen.append(Sprache.t("Neuer Bestwert: Welle %d") % welle)
 	if schwierigkeit >= Wellen.Stufe.SCHWER:
 		eintragen("wellen_welle_schwer", welle)
 	if eintragen("wellen_kills", kills) and kills >= 10:
-		zeilen.append("Neuer Bestwert: %d Kills" % kills)
+		zeilen.append(Sprache.t("Neuer Bestwert: %d Kills") % kills)
 	eintragen("wellen_kopf", kopf)
 	eintragen("wellen_punkte", int(statistik.get("punkte", 0)))
 	if kills >= QUOTE_AB:
@@ -168,16 +168,16 @@ func abholen(skilltree: Skilltree) -> Array[String]:
 
 ## Eine Zeile je geschaffter Herausforderung: „Herausforderung geschafft: Nachtschicht (+6 Kernsplitter, Lackierung Rostschutz)“.
 static func zeile(id: String) -> String:
-	return "Herausforderung geschafft: %s (%s)" % [LISTE[id].titel, belohnung_text(id)]
+	return Sprache.t("Herausforderung geschafft: %s (%s)") % [Sprache.t(LISTE[id].titel), belohnung_text(id)]
 
 
 static func belohnung_text(id: String) -> String:
 	var h: Dictionary = LISTE[id]
 	var teile := PackedStringArray()
 	if int(h.get("splitter", 0)) > 0:
-		teile.append("+%d Kernsplitter" % int(h.splitter))
+		teile.append(Sprache.t("+%d Kernsplitter") % int(h.splitter))
 	if h.has("lackierung"):
-		teile.append("Lackierung %s" % LACKIERUNGEN[h.lackierung].name)
+		teile.append(Sprache.t("Lackierung %s") % Sprache.t(LACKIERUNGEN[h.lackierung].name))
 	return ", ".join(teile)
 
 

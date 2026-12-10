@@ -359,7 +359,7 @@ func _welle_endet(_n: int) -> void:
 	var zins := mini(int(bunker.konto.stand * satz + 0.001), deckel)
 	if zins > 0:
 		bunker.konto.gutschrift(zins)
-		Steuerung.melden("Bunkerzins +%d" % zins)
+		Steuerung.melden(Sprache.t("Bunkerzins +%d") % zins)
 
 
 # --- Farbschleier am Bildrand ----------------------------------------------------------------------------

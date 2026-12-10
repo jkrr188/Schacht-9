@@ -24,7 +24,7 @@ static var wie_frueher := false
 ## Ist die Grafikkarten-Zeit fast so lang wie ein ganzes Bild, bremst die Grafik, sonst der Prozessor (Skripte, Physik).
 static func messwerte(ansicht: Viewport) -> String:
 	var rid := ansicht.get_viewport_rid()
-	return "GPU %.1f ms · CPU %.1f ms · Bild %.1f ms · %d Draw Calls · %d Objekte" % [
+	return Sprache.t("GPU %.1f ms · CPU %.1f ms · Bild %.1f ms · %d Draw Calls · %d Objekte") % [
 		RenderingServer.viewport_get_measured_render_time_gpu(rid),
 		RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu(),
 		1000.0 / maxf(Engine.get_frames_per_second(), 1.0),

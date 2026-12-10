@@ -104,8 +104,8 @@ func _waffe_binden(w: Waffe) -> void:
 	if _spieler and _spieler.arsenal:
 		for x in _spieler.arsenal.waffen:
 			if x != w:
-				andere.append(x.daten.name)
-	_zweitwaffe.text = "" if andere.is_empty() else "Mausrad: %s" % " · ".join(andere)
+				andere.append(tr(x.daten.name))
+	_zweitwaffe.text = "" if andere.is_empty() else tr("Mausrad: %s") % " · ".join(andere)
 
 
 ## Partie im Bunker: Punkte, Wellen und Ende anzeigen.
@@ -119,12 +119,12 @@ func verbinden_partie(b: Bunker) -> void:
 	b.regie.welle_beginnt.connect(func(n: int):
 		_welle.text = str(n)
 		_welle_puls()
-		ansage("Welle %d" % n, FARBE_WELLE))
-	b.regie.welle_endet.connect(func(n: int): ansage("Welle %d überstanden" % n))
+		ansage(tr("Welle %d") % n, FARBE_WELLE))
+	b.regie.welle_endet.connect(func(n: int): ansage(tr("Welle %d überstanden") % n))
 	b.regie.partie_vorbei.connect(_partie_vorbei)
 	b.regie.spezial_erscheint.connect(func(art: String):
-		ansage("%s – %s" % [Spezialgegner.name_von(art), Spezialgegner.ARTEN[art].text], Color(1.0, 0.6, 0.35)))
-	_stufe.text = "Schwierigkeit: %s" % Wellen.STUFEN_NAMEN[Steuerung.schwierigkeit]
+		ansage("%s – %s" % [tr(Spezialgegner.name_von(art)), tr(Spezialgegner.ARTEN[art].text)], Color(1.0, 0.6, 0.35)))
+	_stufe.text = tr("Schwierigkeit: %s") % tr(Wellen.STUFEN_NAMEN[Steuerung.schwierigkeit])
 	ansage("Schacht 9 · Wellen", Color(0.9, 0.88, 0.8))
 	versteck = VersteckAnzeige.new()
 	versteck.verbinden(b.spieler)
@@ -156,7 +156,7 @@ func verbinden_schiessbude(s: Schiessbude) -> void:
 	_statistik.visible = true
 	_punkte.text = "0"
 	s.wertung.geaendert.connect(_punkte_neu)
-	s.wertung.serie_erreicht.connect(func(n: int): ansage("%d Kopfschüsse in Folge" % n, FARBE_KOPF))
+	s.wertung.serie_erreicht.connect(func(n: int): ansage(tr("%d Kopfschüsse in Folge") % n, FARBE_KOPF))
 	s.wertung.geaendert.connect(_bude_melden)
 	ansage("Zombie-Grube · nur zum Spaß", Color(0.9, 0.88, 0.8))
 
@@ -313,13 +313,13 @@ func _ready() -> void:
 ## Zeile fürs Pausenmenü: wo man gerade ist und wie es steht.
 func _lage() -> String:
 	if _bunker:
-		var teile := PackedStringArray(["Run" if _bunker.regie is RunRegie else "Bunker · Welle %s" % (_welle.text if _welle.text != "" else "–")])
-		teile.append("%d Punkte" % _bunker.konto.stand)
-		teile.append(Wellen.STUFEN_NAMEN[Steuerung.schwierigkeit])
+		var teile := PackedStringArray([tr("Run") if _bunker.regie is RunRegie else tr("Bunker · Welle %s") % (_welle.text if _welle.text != "" else "–")])
+		teile.append(tr("%d Punkte") % _bunker.konto.stand)
+		teile.append(tr(Wellen.STUFEN_NAMEN[Steuerung.schwierigkeit]))
 		return "  ·  ".join(teile)
 	if _bude:
-		return "Zombie-Grube  ·  %s Punkte" % _punkte.text
-	return "Schießstand"
+		return tr("Zombie-Grube  ·  %s Punkte") % _punkte.text
+	return tr("Schießstand")
 
 
 func _label(groesse: int, ausrichtung: HorizontalAlignment) -> Label:
@@ -341,10 +341,10 @@ func _process(delta: float) -> void:
 	var anzeigen := _anzeige_takt <= 0.0
 	if anzeigen:
 		_anzeige_takt = 0.10
-		_fps.text = "%d fps · Grafik %s (F2)" % [Engine.get_frames_per_second(), Grafik.NAMEN[Steuerung.grafik_stufe]]
+		_fps.text = tr("%d fps · Grafik %s (F2)") % [Engine.get_frames_per_second(), tr(Grafik.NAMEN[Steuerung.grafik_stufe])]
 		if Steuerung.messwerte:
 			_fps.text += "\n" + Grafik.messwerte(get_viewport())
-	_meldung.text = Steuerung.meldung
+	_meldung.text = tr(Steuerung.meldung)
 	_meldung.visible = Time.get_ticks_msec() < Steuerung.meldung_bis
 	_blitz = maxf(_blitz - delta * 2.5, 0.0)
 	if _spieler:
@@ -370,12 +370,12 @@ func _kauf_hinweis() -> void:
 	if not _kauf.visible:
 		return
 	var grund := k.hindernis(_spieler)
-	var preis := "" if k.kosten <= 0 else " · %d Punkte" % k.kosten
+	var preis := "" if k.kosten <= 0 else tr(" · %d Punkte") % k.kosten
 	if grund == "":
-		_kauf.text = "E  %s%s" % [k.text, preis]
+		_kauf.text = "E  %s%s" % [tr(k.text), preis]
 		_kauf.modulate = Color(1, 1, 1, 0.95)
 	else:
-		_kauf.text = "%s%s  –  %s" % [k.text, preis, grund]
+		_kauf.text = "%s%s  –  %s" % [tr(k.text), preis, tr(grund)]
 		_kauf.modulate = Color(1.0, 0.55, 0.45, 0.9)
 
 
@@ -399,7 +399,7 @@ func _bude_melden(_punkte: int, _aenderung: int) -> void:
 
 func _bude_anzeigen() -> void:
 	var w := _bude.wertung
-	_statistik.text = "Kills %d · Kopfschüsse %d · Trefferquote %d %% · beste Serie %d" % [
+	_statistik.text = tr("Kills %d · Kopfschüsse %d · Trefferquote %d %% · beste Serie %d") % [
 		w.kills, w.kopfschuesse, roundi(w.quote() * 100.0), w.beste_serie]
 	# die laufende Kopfschuss-Serie steht groß da, wo im Bunker die Welle steht
 	var faktor := w.faktor() if w.serie >= 2 else 0
@@ -502,7 +502,7 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 	var zeit := int(statistik.get("zeit", 0.0))
 	var stufen := []
 	for i in Wellen.STUFEN_NAMEN.size():
-		var name: String = Wellen.STUFEN_NAMEN[i]
+		var name := tr(Wellen.STUFEN_NAMEN[i])
 		stufen.append("[%s]" % name if i == Steuerung.schwierigkeit else name)
 	var splitter: int = statistik.get("splitter", 0)
 	# neue Bestwerte und geschaffte Herausforderungen stehen golden über dem Text
@@ -513,11 +513,11 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		var geschafft: bool = statistik.get("geschafft", false)
 		_ende_titel.text = "Run geschafft" if geschafft else "Du bist gefallen"
 		_ende_titel.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35) if geschafft else Color(0.85, 0.12, 0.08))
-		_ende_text.text = "%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neuer Run · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" % [
+		_ende_text.text = tr("%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neuer Run · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s") % [
 			Run.ende_zeile(statistik), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
 			splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), " · ".join(stufen)]
 		return
-	_ende_text.text = "Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neue Partie · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" % [
+	_ende_text.text = tr("Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neue Partie · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s") % [
 		statistik.get("welle", 0), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
 		zeit / 60, zeit % 60, splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), " · ".join(stufen)]
 

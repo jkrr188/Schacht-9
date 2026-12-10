@@ -26,6 +26,8 @@ func _alle() -> void:
 	var skilltree_vorher := Steuerung.skilltree
 	Steuerung.skilltree = Skilltree.new()
 	var herausforderungen_vorher := Steuerung.herausforderungen
+	var sprache_vorher := Sprache.aktuell
+	Sprache.setze("de")   # die Tests prüfen deutsche Texte, egal was Joni eingestellt hat
 	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
 	teste_grundriss()
@@ -50,6 +52,9 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_herausforderungen()
 	Engine.time_scale = 1.0
+	await teste_englisch()
+	Engine.time_scale = 1.0
+	Sprache.setze(sprache_vorher)
 	Steuerung.ausruestung = ausruestung_vorher
 	Steuerung.frei = frei_vorher
 	Steuerung.skilltree = skilltree_vorher
@@ -2329,3 +2334,97 @@ func teste_zielwahl_im_testraum() -> void:
 	for k in [z, fest, lauf]:
 		k.zurueckziehen()
 	await warte(0.2)
+
+
+# --- Englisch -------------------------------------------------------------------------------------
+
+## Was auf Englisch noch deutsch aussieht: Umlaute, ß oder typisch deutsche Wörter.
+const DEUTSCHE_WOERTER := ["und", "der", "die", "das", "mit", "für", "nicht", "noch", "jetzt", "Welle", "Punkte", "Schuss",
+	"Waffe", "Waffen", "Zurück", "Stufe", "Leben", "schneller", "Lager", "Kernsplitter", "gesperrt", "geschafft", "frei",
+	"kaufen", "nehmen", "Einstellungen", "Herausforderungen", "Schott", "Munition", "Rohrpost", "Strom", "Aus", "An"]
+
+
+func _deutsch(text: String) -> bool:
+	for zeichen in ["ä", "ö", "ü", "Ä", "Ö", "Ü", "ß"]:
+		if text.contains(zeichen):
+			return true
+	var woerter := RegEx.create_from_string("[A-Za-z]+").search_all(text).map(func(m: RegExMatch): return m.get_string())
+	for w: String in DEUTSCHE_WOERTER:
+		if w in woerter:
+			return true
+	return false
+
+
+## Alle sichtbaren Texte unter einem Knoten (Labels, Knöpfe, Schilder in 3D) so, wie sie angezeigt werden.
+func _reste(wurzel: Node) -> PackedStringArray:
+	var reste := PackedStringArray()
+	for n in wurzel.find_children("*", "", true, false):
+		var text := ""
+		if n is Label or n is Button or n is Label3D:
+			text = n.atr(String(n.get("text")))
+		if text != "" and _deutsch(text):
+			reste.append(text.replace("\n", " / "))
+	return reste
+
+
+func teste_englisch() -> void:
+	var stand := Einstellungen.stand()
+	Steuerung.zum_menue()
+	await warte_bis(func(): return current_scene is Hauptmenue and current_scene.is_node_ready(), 10.0)
+	var m := current_scene as Hauptmenue
+	pruefe(m != null and m.sprach_knoepfe.size() == 2, "Hauptmenü bietet Deutsch und English")
+	if m == null:
+		return
+	(m.sprach_knoepfe.en as Button).pressed.emit()
+	await process_frame
+	pruefe(Sprache.aktuell == "en" and TranslationServer.get_locale() == "en", "Klick auf English stellt um")
+	pruefe(m.eintraege[0].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Bunker"), "Menüeinträge auf Englisch")
+	pruefe(m.startwahl.atr(m.startwahl.text) == "Service Pistol" or Steuerung.startwaffe != Arsenal.START, "Startwaffe heißt auf Englisch")
+	var reste := _reste(m)
+	pruefe(reste.is_empty(), "Hauptmenü ganz auf Englisch (%s)" % [reste])
+	# jede Seite des Menüs
+	for oeffnen: Callable in [m.einstellungen_oeffnen, m.bestwerte_oeffnen, m.editor_oeffnen]:
+		var seite: Node = oeffnen.call()
+		await process_frame
+		await process_frame
+		var s: Node = seite if seite else m.editor
+		reste = _reste(s)
+		pruefe(reste.is_empty(), "%s auf Englisch (%s)" % [s.get_class() if s.get_script() == null else s.get_script().get_global_name(), reste])
+		s.queue_free()
+		await process_frame
+	m.editor = null
+	var skills := Skillmenue.new()
+	skills.menue = m
+	m.add_child(skills)
+	await process_frame
+	skills._waehlen("abpraller")
+	reste = _reste(skills)
+	pruefe(reste.is_empty(), "Skilltree auf Englisch (%s)" % [reste])
+	skills.queue_free()
+	# Bunker: HUD, Kaufhinweise, Schilder an den Wänden, Pause und Endbild
+	Steuerung.modus = Steuerung.WELLEN
+	Steuerung.wechseln(Steuerung.BUNKER)
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null, "Bunker lädt auf Englisch")
+	if b:
+		b.regie.set_physics_process(false)
+		await process_frame
+		reste = _reste(b)
+		pruefe(reste.is_empty(), "Bunker und HUD auf Englisch (%s)" % [reste])
+		var kauf_reste := PackedStringArray()
+		for k: Kaufpunkt in get_nodes_in_group(Kaufpunkt.GRUPPE):
+			k.vorbereiten(b.spieler)
+			var zeile := "%s %s" % [b.hud.tr(k.text), b.hud.tr(k.hindernis(b.spieler))]
+			if _deutsch(zeile):
+				kauf_reste.append(zeile)
+		pruefe(kauf_reste.is_empty(), "Kaufhinweise auf Englisch (%s)" % [kauf_reste])
+		b.hud.ansage(b.hud.tr("Welle %d") % 4)
+		pruefe(b.hud._ansage.text == "Wave 4", "Ansage auf Englisch (%s)" % b.hud._ansage.text)
+		pruefe(not _deutsch(b.hud._lage()), "Lage im Pausenmenü auf Englisch (%s)" % b.hud._lage())
+		b.regie.partie_vorbei.emit(b.regie.statistik)
+		await process_frame
+		pruefe(not _deutsch(b.hud._ende_text.text + b.hud._ende_titel.atr(b.hud._ende_titel.text)), "Endbild auf Englisch (%s)" % b.hud._ende_text.text)
+	Sprache.setze("de")
+	Einstellungen.zurueck(stand)
+	Steuerung._speichern()
