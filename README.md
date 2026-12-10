@@ -89,6 +89,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Blockmänner**: Die Zombies sind kantige Figuren aus Kästen mit Pixeltexturen und glühenden Augen, in fünf Sorten aus
   dem Bunker: Laborant (Kittel, Brille), Arbeiter (Overall, Helm), Wachmann (Weste, Mütze), Techniker und der seltene,
   breite Koloss. Trefferzonen sind genau die Kästen; ein tödlicher Kopfschuss lässt den Kopf als Klotz davonfliegen.
+- **Zerlegen**: Arme und Beine lassen sich abschießen (jedes hält knapp ein Drittel des Lebens aus). Ohne Arm schlägt
+  ein Blockmann schwächer zu, ohne Bein fällt er hin und kriecht weiter. Wer stirbt, kippt kurz und fällt dann in seine
+  Kästen auseinander; eine Schrotladung aus der Nähe reißt Glieder sofort ab und zerlegt ihn auf der Stelle. Dazu
+  kantiges Blut: Würfel spritzen aus dem Stumpf, am Boden bleibt ein Fleck aus groben Pixeln. Lose Kästen (höchstens 56)
+  und Flecken (höchstens 20) sind begrenzt, die ältesten verschwinden zuerst. Resonanz-Tode und der Zerleger behalten
+  ihre eigenen Tode, das Reaktorwesen bleibt ganz.
 - **Kampfverhalten**: Wer jagt, kommt im Rudel nicht im Gänsemarsch, sondern fächert auf und kreist einen in einer
   Spirale von den Seiten ein (nie durch Wände). Schnelle Zombies springen aus drei, vier Metern an: kurz ducken, dann
   geradeaus fliegen – wer rechtzeitig zur Seite geht, bleibt heil, danach stehen sie einen Moment offen. Zielt man auf

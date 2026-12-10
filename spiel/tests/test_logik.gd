@@ -47,6 +47,7 @@ func _alle() -> void:
 		if String(methode.name).begins_with("teste_szene_"):
 			call(methode.name, pistole)
 	await teste_schuss_im_testraum()
+	await teste_zerlegen()
 	if fehler == 0:
 		print("Alle Tests bestanden (%d Prüfungen)" % anzahl)
 	else:
@@ -1254,3 +1255,77 @@ func teste_runkarten() -> void:
 				pruefe(k.wert[0] == "zeitriss" and k.wert[1] == 2, "Resonanz: dieselbe eine Stufe höher")
 	pruefe(Runkarten.ziehen(z, {}, kraefte, 3).size() <= 3, "ohne Waffe geht es auch")
 
+
+## Zerlegen der Blockmänner: Gliederketten, lose Kästen, abgetrennte Glieder, Obergrenzen für Brocken und Blutflecken.
+func teste_zerlegen() -> void:
+	pruefe(ZombieKoerper.glied_von("arm_u", "L") == "arm_L" and ZombieKoerper.glied_von("schuh", "R") == "bein_R", "Kästen gehören zu ihrem Glied")
+	pruefe(ZombieKoerper.glied_von("brust", "") == "" and ZombieKoerper.glied_von("kopf", "") == "", "Rumpf und Kopf sind kein Glied")
+	pruefe(ZombieKoerper.GLIED_KETTE.arm_o == ["arm_o", "arm_u"] and ZombieKoerper.GLIED_KETTE.arm_u == ["arm_u"], "Oberarm nimmt den Unterarm mit, nicht umgekehrt")
+	pruefe("schuh" in ZombieKoerper.GLIED_KETTE.bein_u and "bein_u" in ZombieKoerper.GLIED_KETTE.schuh, "Unterschenkel und Schuh gehen zusammen")
+	var welt := Node3D.new()
+	root.add_child(welt)
+	var f := ZombieKoerper.laden(welt, "arbeiter")
+	var zonen := f.zonen(RefCounted.new())
+	await process_frame
+	await process_frame
+	var bau := ZombieKoerper.bau_fuer("arbeiter", f.skelett)
+	var teile: Array[Dictionary] = bau.teile
+	var nummer := {}
+	for i in teile.size():
+		nummer[String(teile[i].art) + String(teile[i].seite_lr)] = i
+	var lose := ZombieKoerper.teil_netz(bau, nummer["arm_uL"])
+	pruefe(lose.get_surface_count() == 1 and lose.get_aabb().size.is_equal_approx(teile[nummer["arm_uL"]].groesse), "loser Kasten hat genau die Maße seines Teils")
+	pruefe(lose.get_aabb().get_center().length() < 0.001, "loser Kasten liegt um seine eigene Mitte")
+	pruefe(ZombieKoerper.teil_netz(bau, nummer["arm_uL"]) == lose, "lose Kästen werden nur einmal gebaut")
+	# Treffpunkt → Glied
+	var arm_zone: Area3D = zonen.filter(func(z: Area3D) -> bool: return z.get_meta("nummer") == nummer["arm_uL"])[0]
+	var punkt := (arm_zone.get_child(0) as Node3D).global_position
+	pruefe(f.glied_bei(punkt) == arm_zone, "Treffpunkt am linken Unterarm findet den linken Unterarm")
+	# Unterarm ab: nur der Unterarm, die Haut der anderen Zombies bleibt heil
+	var vorher := Blockfigur.brocken()
+	var entfernt := f.glied_ab(welt, nummer["arm_uL"], Vector3.FORWARD)
+	pruefe(entfernt == ["arm_u"] and f.ab.size() == 1, "Unterarm ab: nur der Unterarm (%s)" % [entfernt])
+	pruefe(Blockfigur.brocken() == vorher + 1, "der Unterarm fliegt als ein Brocken davon")
+	pruefe(f.koerper.skin != bau.haut, "die Figur hat eine eigene Haut bekommen")
+	var haut_ganz: Skin = bau.haut
+	var ganz := true
+	for b in haut_ganz.get_bind_count():
+		ganz = ganz and haut_ganz.get_bind_pose(b).basis.get_scale().x > 0.5
+	pruefe(ganz, "die gemeinsame Haut der Sorte ist unverändert")
+	pruefe(f.glied_ab(welt, nummer["arm_uL"], Vector3.FORWARD).is_empty(), "was ab ist, geht nicht noch einmal ab")
+	pruefe(f.glied_bei(punkt) != arm_zone, "abgetrennte Kästen werden nicht mehr getroffen")
+	pruefe(f.skelett.find_children("Stumpf_*", "BoneAttachment3D", false, false).size() == 1, "aus dem Stumpf spritzt Blut")
+	# Oberschenkel ab: das ganze Bein
+	entfernt = f.glied_ab(welt, nummer["bein_oR"], Vector3.FORWARD)
+	pruefe(entfernt == ["bein_o", "bein_u", "schuh"], "Oberschenkel ab: das ganze Bein (%s)" % [entfernt])
+	# Rest zerlegen: alle übrigen Kästen (ohne Halsstumpf, Kopfteile zählen als ein Kopf) werden Brocken
+	var kopfteile := teile.filter(func(t: Dictionary) -> bool: return t.art in ZombieKoerper.KOPF_TEILE).size()
+	var erwartet := teile.size() - 1 - kopfteile + 1 - 4
+	vorher = Blockfigur.brocken()
+	var menge := f.zerlegen(welt, Vector3.FORWARD, 1.0)
+	pruefe(menge == erwartet and Blockfigur.brocken() == vorher + erwartet, "zerlegt in %d Kästen (ist %d)" % [erwartet, menge])
+	pruefe(not f.visible and f.zerlegen(welt, Vector3.FORWARD) == 0, "die Figur ist weg und zerfällt nicht zweimal")
+	# Obergrenze: viele Zombies zerlegen, es bleiben höchstens MAX_BROCKEN
+	for i in 6:
+		var g := ZombieKoerper.laden(welt, "laborant")
+		g.position.x = 2.0 + i
+		g.zerlegen(welt, Vector3.FORWARD, 0.2)
+	pruefe(Blockfigur.brocken() == Blockfigur.MAX_BROCKEN, "höchstens %d Brocken liegen herum (%d)" % [Blockfigur.MAX_BROCKEN, Blockfigur.brocken()])
+	var schatten := 0
+	for b in Blockfigur._brocken:
+		if (b.get_child(1) as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			schatten += 1
+	pruefe(schatten <= 6, "zerlegte Kästen werfen keinen Schatten (%d mit)" % schatten)
+	for i in Effekte.MAX_LACHEN + 5:
+		Effekte.blutlache(welt, Vector3(i, 0, 0))
+	pruefe(Effekte.lachen() == Effekte.MAX_LACHEN, "höchstens %d Blutflecken" % Effekte.MAX_LACHEN)
+	var bild := Effekte._lachen_bilder()[0].get_image()
+	var kantig := true
+	for y in range(0, 64, 4):
+		for x in range(0, 64, 4):
+			kantig = kantig and bild.get_pixel(x, y) == bild.get_pixel(x + 3, y + 3)
+	pruefe(kantig and bild.get_pixel(30, 30).a > 0.5 and bild.get_pixel(0, 0).a == 0.0, "Blutfleck besteht aus groben Pixeln")
+	Effekte.pixelblut(welt, Vector3.ZERO, Vector3.UP)
+	welt.queue_free()
+	await process_frame
+	await process_frame
