@@ -89,6 +89,15 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Blockmänner**: Die Zombies sind kantige Figuren aus Kästen mit Pixeltexturen und glühenden Augen, in fünf Sorten aus
   dem Bunker: Laborant (Kittel, Brille), Arbeiter (Overall, Helm), Wachmann (Weste, Mütze), Techniker und der seltene,
   breite Koloss. Trefferzonen sind genau die Kästen; ein tödlicher Kopfschuss lässt den Kopf als Klotz davonfliegen.
+- **Zerlegen**: Arme und Beine lassen sich abschießen (jedes hält knapp ein Drittel des Lebens aus). Ohne Arm schlägt
+  ein Blockmann schwächer zu, ohne Bein fällt er hin und kriecht weiter. Wer stirbt, kippt kurz und fällt dann in seine
+  Kästen auseinander; eine Schrotladung aus der Nähe reißt Glieder sofort ab und zerlegt ihn auf der Stelle. Dazu
+  kantiges Blut: Würfel spritzen aus dem Stumpf, am Boden bleibt ein Fleck aus groben Pixeln. Lose Kästen (höchstens 56)
+  und Flecken (höchstens 20) sind begrenzt, die ältesten verschwinden zuerst. Resonanz-Tode und der Zerleger behalten
+  ihre eigenen Tode, das Reaktorwesen bleibt ganz.
+- **Zielwahl (Koop-Vorbereitung)**: Gibt es mehrere Spieler (Gruppe `Zielwahl.GRUPPE` oder Liste „ziele“ beim
+  Einrichten), jagt jeder Zombie den nächsten lebenden und bleibt ihm treu, bis ein anderer deutlich näher ist oder das
+  Ziel stirbt (`gegner/zielwahl.gd`). Allein ändert sich nichts; Netzwerk gibt es noch nicht.
 - **Kampfverhalten**: Wer jagt, kommt im Rudel nicht im Gänsemarsch, sondern fächert auf und kreist einen in einer
   Spirale von den Seiten ein (nie durch Wände). Schnelle Zombies springen aus drei, vier Metern an: kurz ducken, dann
   geradeaus fliegen – wer rechtzeitig zur Seite geht, bleibt heil, danach stehen sie einen Moment offen. Zielt man auf
@@ -196,7 +205,7 @@ spiel/
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
 ├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer der Modelle (waffenoptik.gd, Normal-Maps backen mit optik_backen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
-├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd)
+├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
 │   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer)
 ├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, resonanzwahl.gd)

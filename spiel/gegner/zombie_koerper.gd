@@ -15,6 +15,11 @@ const SHADER := preload("res://gegner/blockmann.gdshader")
 const DICHTE := 44.0          ## Pixel pro Meter (vor der Skalierung) – grob genug für den Look der frühen 2000er
 const ATLAS_BREITE := 128
 const KOPF_TEILE := ["kopf", "helm", "muetze", "schirm"]
+## Abtrennbare Glieder: Welche Kästen mitgehen, wenn dieser Kasten abgeschossen wird (er selbst und alles darunter).
+const GLIED_KETTE := {
+	"arm_o": ["arm_o", "arm_u"], "arm_u": ["arm_u"],
+	"bein_o": ["bein_o", "bein_u", "schuh"], "bein_u": ["bein_u", "schuh"], "schuh": ["bein_u", "schuh"],
+}
 
 ## Körperbau und Kleidung je Sorte. Maße in Metern vor der Skalierung (skala).
 ## oben: kittel, overall, uniform, hemd, unterhemd · aermel: lang, kurz, keine
@@ -197,12 +202,35 @@ static func bau_fuer(sorte: String, skelett: Skeleton3D) -> Dictionary:
 		"kopf_groesse": (kopf_teil.groesse as Vector3) * skala,
 		"skala": skala,
 		"atlas": format,
+		"flaechen": flaechen,
+		"lose": {},
 	}
 	for netz: ArrayMesh in [bau.koerper, bau.kopf, bau.kopf_frei]:
 		if netz.get_surface_count() > 0:
 			netz.surface_set_material(0, stoff)
 	_bauten[sorte] = bau
 	return bau
+
+
+## Ein einzelner Kasten als starres Netz um seine eigene Mitte, ohne Skalierung (für lose Brocken). Einmal gebaut, dann geteilt.
+static func teil_netz(bau: Dictionary, nummer: int) -> ArrayMesh:
+	var lose: Dictionary = bau.lose
+	if not lose.has(nummer):
+		var liste: Array[Dictionary] = bau.teile
+		var teil: Dictionary = liste[nummer]
+		var flaechen: Array[Dictionary] = bau.flaechen
+		var netz := _netz(liste, flaechen, bau.atlas, null, {}, func(t: Dictionary) -> bool: return is_same(t, teil), teil.lage)
+		if netz.get_surface_count() > 0:
+			netz.surface_set_material(0, bau.stoff)
+		lose[nummer] = netz
+	return lose[nummer]
+
+
+## Name des Glieds, zu dem ein Kasten gehört ("arm_L", "bein_R"), oder "" für Rumpf und Kopf.
+static func glied_von(art: String, seite: String) -> String:
+	if not GLIED_KETTE.has(art) or seite == "":
+		return ""
+	return ("arm_" if art.begins_with("arm") else "bein_") + seite
 
 
 ## Die Kästen eines Blockmanns aus der Ruhelage des Skeletts. Reine Rechnung, ohne Szene.
