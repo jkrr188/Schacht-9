@@ -4,6 +4,8 @@ extends RefCounted
 
 const MAX_LOECHER := 60
 const MAX_HUELSEN := 24
+const MAX_LACHEN := 20           ## so viele Blutflecken liegen höchstens gleichzeitig am Boden
+const LACHE_BLEIBT := 14.0
 
 static var _loecher: Array[Node] = []
 static var _huelsen: Array[Node] = []
@@ -12,6 +14,9 @@ static var _funken_material: StandardMaterial3D
 static var _blut_material: StandardMaterial3D
 static var _staub_material: StandardMaterial3D
 static var _netze := {}
+static var _lachen: Array[Node] = []
+static var _lachen_texturen: Array[Texture2D] = []
+static var _pixelblut_material: StandardMaterial3D
 static var _huelsen_material: StandardMaterial3D
 static var _huelsen_mesh: CylinderMesh
 
@@ -47,6 +52,81 @@ static func blut(welt: Node, punkt: Vector3, richtung: Vector3, kopf: bool) -> v
 	var menge := 22 if kopf else 10
 	_partikel(welt, punkt, richtung, _blut(), menge, 3.5 if kopf else 2.2, 0.5, Vector3(0.03, 0.03, 0.03))
 	klang_bei(welt, Klang.fleisch(), punkt, -12.0, randf_range(0.9, 1.2))
+
+
+## Kantiges Blut: ein Schwall grober roter Würfel (abgetrennte Glieder, zerlegte Blockmänner). Ohne Schatten.
+static func pixelblut(welt: Node, punkt: Vector3, richtung: Vector3, menge := 16, tempo := 3.5) -> void:
+	if welt == null or not welt.is_inside_tree():
+		return
+	_partikel(welt, punkt, richtung, _pixelblut(), menge, tempo, 0.7, Vector3(0.055, 0.055, 0.055))
+
+
+## Blut spritzt eine Weile aus einem Stumpf: hängt an „halter“ (dem Knochen) und räumt sich selbst weg. Ohne Schatten.
+static func blutstrahl(halter: Node3D, dauer := 1.3) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 12
+	p.lifetime = 0.55
+	p.local_coords = false
+	p.mesh = _wuerfel(_pixelblut(), Vector3(0.045, 0.045, 0.045))
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 40.0
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 2.0
+	p.gravity = Vector3(0, -9.8, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halter.add_child(p)
+	p.emitting = true
+	var t := p.create_tween()
+	t.tween_interval(dauer)
+	t.tween_callback(p.set_emitting.bind(false))
+	t.tween_interval(p.lifetime + 0.1)
+	t.tween_callback(p.queue_free)
+
+
+## Blutfleck aus groben Pixeln am Boden. Die ältesten verschwinden, wenn es zu viele werden.
+static func blutlache(welt: Node, ort: Vector3, groesse := 0.9) -> void:
+	if welt == null or not welt.is_inside_tree():
+		return
+	var fleck := Decal.new()
+	var bilder := _lachen_bilder()
+	fleck.texture_albedo = bilder[randi() % bilder.size()]
+	fleck.size = Vector3(groesse, 0.5, groesse)
+	fleck.upper_fade = 0.0
+	fleck.lower_fade = 0.0
+	fleck.cull_mask = 0xFFFFF & ~Zombie.EBENE_ZOMBIE   # nicht auf Zombies und ihren Brocken
+	welt.add_child(fleck)
+	fleck.global_position = ort
+	# in Vierteldrehungen, damit die Pixel am Raster bleiben
+	fleck.rotation.y = (randi() % 4) * PI * 0.5
+	fleck.scale = Vector3(0.3, 1.0, 0.3)
+	var t := fleck.create_tween()
+	t.tween_property(fleck, "scale", Vector3.ONE, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_interval(LACHE_BLEIBT)
+	t.tween_property(fleck, "modulate:a", 0.0, 1.5)
+	t.tween_callback(fleck.queue_free)
+	_lachen = lebende(_lachen)
+	_lachen.append(fleck)
+	while _lachen.size() > MAX_LACHEN:
+		var alt: Node = _lachen.pop_front()
+		if is_instance_valid(alt):
+			alt.queue_free()
+
+
+## Die Knoten der Liste, die es noch gibt (freigegebene fliegen raus).
+static func lebende(liste: Array) -> Array[Node]:
+	var da: Array[Node] = []
+	for i in liste.size():
+		var k: Variant = liste[i]
+		if is_instance_valid(k) and not (k as Node).is_queued_for_deletion():
+			da.append(k)
+	return da
+
+
+static func lachen() -> int:
+	_lachen = lebende(_lachen)
+	return _lachen.size()
 
 
 ## Ausgeworfene Messinghülse mit Physik.
@@ -136,14 +216,7 @@ static func _partikel(welt: Node, punkt: Vector3, normale: Vector3, material: Ma
 	p.explosiveness = 1.0
 	p.amount = menge
 	p.lifetime = leben
-	# ein Netz je Größe und Stoff, statt bei jedem Treffer ein neues hochzuladen
-	var schluessel := "%s|%s" % [material.get_rid(), groesse]
-	if not _netze.has(schluessel):
-		var quad := BoxMesh.new()
-		quad.size = groesse
-		quad.material = material
-		_netze[schluessel] = quad
-	p.mesh = _netze[schluessel]
+	p.mesh = _wuerfel(material, groesse)
 	p.direction = Vector3(0, 0, -1)
 	p.spread = 35.0
 	p.initial_velocity_min = tempo * 0.5
@@ -158,6 +231,17 @@ static func _partikel(welt: Node, punkt: Vector3, normale: Vector3, material: Ma
 	_ausrichten(p, normale)
 	p.emitting = true
 	welt.get_tree().create_timer(leben + 0.3).timeout.connect(p.queue_free)
+
+
+## Ein Netz je Größe und Stoff, statt bei jedem Treffer ein neues hochzuladen.
+static func _wuerfel(material: Material, groesse: Vector3) -> BoxMesh:
+	var schluessel := "%s|%s" % [material.get_rid(), groesse]
+	if not _netze.has(schluessel):
+		var quad := BoxMesh.new()
+		quad.size = groesse
+		quad.material = material
+		_netze[schluessel] = quad
+	return _netze[schluessel]
 
 
 ## Decal: +Y zeigt aus der Fläche (projiziert nach -Y). Partikel: -Z zeigt in Richtung `normale`.
@@ -211,6 +295,40 @@ static func _blut() -> StandardMaterial3D:
 		_blut_material.albedo_color = Color(0.35, 0.02, 0.02)
 		_blut_material.roughness = 0.3
 	return _blut_material
+
+
+static func _pixelblut() -> StandardMaterial3D:
+	if _pixelblut_material == null:
+		_pixelblut_material = StandardMaterial3D.new()
+		_pixelblut_material.albedo_color = Color(0.62, 0.03, 0.03)
+		_pixelblut_material.roughness = 0.45
+	return _pixelblut_material
+
+
+## Vier Blutflecken aus 16×16 groben Pixeln (auf 64×64 vergrößert, damit sie auch gefiltert kantig bleiben).
+static func _lachen_bilder() -> Array[Texture2D]:
+	if _lachen_texturen.is_empty():
+		var z := RandomNumberGenerator.new()
+		for nummer in 4:
+			z.seed = 7919 + nummer
+			var klein := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+			klein.fill(Color(0, 0, 0, 0))
+			# ein paar überlappende Kleckse: eine große Lache und Spritzer drumherum
+			var kleckse: Array[Vector3] = [Vector3(7.5 + z.randf_range(-1, 1), 7.5 + z.randf_range(-1, 1), z.randf_range(3.2, 4.4))]
+			for i in 6:
+				var w := z.randf() * TAU
+				var d := z.randf_range(3.0, 6.5)
+				kleckse.append(Vector3(7.5 + cos(w) * d, 7.5 + sin(w) * d, z.randf_range(0.6, 1.7)))
+			for y in 16:
+				for x in 16:
+					for k in kleckse:
+						if Vector2(x - k.x, y - k.y).length() <= k.z:
+							var dunkel := z.randf_range(0.0, 0.12)
+							klein.set_pixel(x, y, Color(0.42 - dunkel, 0.02, 0.02, 0.95))
+							break
+			klein.resize(64, 64, Image.INTERPOLATE_NEAREST)
+			_lachen_texturen.append(ImageTexture.create_from_image(klein))
+	return _lachen_texturen
 
 
 static func _messing() -> StandardMaterial3D:

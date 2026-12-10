@@ -12,6 +12,9 @@ extends CharacterBody3D
 ## danach ist er kurz standfest, damit Dauerfeuer ihn nicht festhält. Hängt er fest, tritt er seitlich weg.
 ## Zeiten (Festhängen, Taumeln) laufen über die eigene Spielzeit, damit die Pause nichts durcheinanderbringt.
 ## Harmlos (Zombie-Grube): greift nie an, sondern bleibt unter dem Spieler stehen und greift ins Leere.
+## Zerlegen: Arme und Beine halten nur einen Teil des Lebens aus und fliegen dann ab. Ohne Arm schlägt er schwächer,
+## ohne Bein kriecht er weiter. Beim Tod fällt er in seine Kästen auseinander; eine Schrotladung aus der Nähe zerreißt
+## ihn sofort (Blockfigur.zerlegen). Resonanz-Tode und der Zerleger gehen vor, das Reaktorwesen bleibt ganz.
 
 signal verletzt(zombie: Zombie, zone: StringName, menge: float, toedlich: bool)
 signal gestorben(zombie: Zombie, zone: StringName)
@@ -56,6 +59,14 @@ const WUCHT_TAUMELN := 0.14       ## so viel Wucht (Schaden als Anteil am Leben,
 const WUCHT_ABBAU := 0.35         ## Wucht pro Sekunde, die er wegsteckt
 const TAUMEL_SPERRE := 0.9        ## danach so lange standfest
 const STOSS := 2.4                ## Rückstoß (m/s) bei einem Treffer, der ihn taumeln lässt; doppelte Wucht: mehr
+# --- Zerlegen ------------------------------------------------------------------------------------
+const GLIED_LEBEN := 0.3          ## so viel Schaden (Anteil am Leben) hält ein Arm oder Bein aus, dann ist es ab
+const SCHROT_NAH := 5.5           ## bis zu diesem Abstand zerreißt eine Schrotladung …
+const SCHROT_GLIED := 0.5         ## … und Glieder halten nur diesen Anteil aus
+const ZERFALL_NACH := 0.55        ## so lange kippt der Tote, dann fällt er in seine Kästen auseinander
+const KRIECH_TEMPO := 0.45        ## ohne Bein: Anteil des Tempos (zwischen KRIECH_GRENZEN)
+const KRIECH_GRENZEN := Vector2(0.5, 1.5)
+const ARM_SCHADEN := 0.7          ## je fehlendem Arm schlägt er nur noch so stark zu
 # --- Festhängen ----------------------------------------------------------------------------------
 const KLEMMT_NACH := 1.0          ## so lange will er laufen und kommt nicht voran, dann tritt er seitlich weg
 const WEGTRETEN := 0.6
@@ -73,6 +84,8 @@ var hoer_faktor := 1.0             ## Lärm wird so viel weiter gehört
 var alarm_umkreis := Tarnung.ALARM_UMKREIS   ## wer im Umkreis das Knurren beim Entdecken hört (Schreier: viel weiter)
 var groesse := 1.0
 var ziel: Spieler
+## Koop-Vorbereitung: alle Spieler, unter denen er sein Ziel wählt (Zielwahl). Leer: die Gruppe Zielwahl.GRUPPE.
+var ziele: Array[Spieler] = []
 var zustand := Zustand.AUFTAUCHEN
 var agent: NavigationAgent3D
 ## Zeitpunkt (eigene Spielzeit, siehe steckt()), seit dem der Zombie nicht vorankommt.
@@ -127,6 +140,12 @@ var _haken_ab := 0.0
 var _klemmt := 0.0
 var _wegtreten := 0.0
 var _wegtreten_seite := 1.0
+var kriecht := false               ## ein Bein ist ab: kriecht am Boden weiter
+var glieder_ab: Array[String] = [] ## abgetrennte Glieder ("arm_L", "bein_R", …)
+var _glied_schaden := {}           ## Glied → Schaden, den es schon abbekommen hat
+var _zerrissen := false            ## der tödliche Treffer war eine Schrotladung aus der Nähe
+var _tod_richtung := Vector3.FORWARD
+var _ziel_pruefen := 0.0
 
 
 func einrichten(werte: Dictionary) -> Zombie:
@@ -143,6 +162,7 @@ func einrichten(werte: Dictionary) -> Zombie:
 	alarm_umkreis = werte.get("alarm", alarm_umkreis)
 	groesse = werte.get("groesse", groesse)
 	ziel = werte.get("ziel")
+	ziele.assign(werte.get("ziele", []))
 	return self
 
 
@@ -189,6 +209,7 @@ func _ready() -> void:
 	_naechste_stimme = randf_range(0.5, 4.0)
 	_zufall.randomize()
 	_wahrnehmen = randf() * WAHRNEHMEN_TAKT
+	_ziel_pruefen = randf() * Zielwahl.TAKT
 	if not harmlos:
 		add_to_group(Tarnung.GRUPPE_HOERER)
 	if harmlos:
@@ -243,6 +264,11 @@ func _physics_process(delta: float) -> void:
 		if _festgenietet <= 0.0 and zustand == Zustand.JAGEN:
 			_gehen()   # los: wieder laufen statt im Stand die alte Bewegung weiterzuspielen
 		return
+	if zustand == Zustand.JAGEN or zustand == Zustand.SUCHEN:
+		_ziel_pruefen -= delta
+		if _ziel_pruefen <= 0.0:
+			_ziel_pruefen = Zielwahl.TAKT
+			ziel_waehlen()
 	match zustand:
 		Zustand.AUFTAUCHEN, Zustand.TOT:
 			return
@@ -449,6 +475,30 @@ func _laufen(delta: float, wie_schnell: float) -> void:
 		if global_position.distance_to(_letzter_ort) > 0.6:
 			steckt_seit = _jetzt()
 		_letzter_ort = global_position
+
+
+# --- Zielwahl (Koop-Vorbereitung) ------------------------------------------------------------------
+
+## Sucht sich unter mehreren Spielern sein Ziel (Zielwahl). Mit nur einem Spieler ändert sich nichts.
+## Wechselt er auf der Jagd, läuft er zum neuen Ziel; beim Suchen muss er das neue Ziel erst selbst bemerken.
+func ziel_waehlen() -> void:
+	var kandidaten: Array = ziele if not ziele.is_empty() else get_tree().get_nodes_in_group(Zielwahl.GRUPPE)
+	if kandidaten.size() < 2 and ziel != null:
+		return
+	var jagt := zustand == Zustand.JAGEN or zustand == Zustand.ANGRIFF
+	var neu := Zielwahl.waehle(global_position, kandidaten, ziel, jagt)
+	if neu == null or neu == ziel:
+		return
+	ziel = neu
+	if not harmlos:
+		_versatz = Vector3.ZERO   # der Platz am Toten galt dem alten Ziel
+	if jagt:
+		spur = ziel.global_position
+		_zuletzt_gesehen = ziel.tarnung.uhr
+		_pfad_zeit = 0.0
+		_flanke_waehlen()
+	else:
+		aufmerksamkeit = 0.0
 
 
 # --- Suchen, Sehen, Hören --------------------------------------------------------------------------
@@ -764,13 +814,17 @@ func festnieten(sekunden: float) -> void:
 
 
 ## Von der Waffe aufgerufen. Gibt true zurück, wenn dieser Treffer tötet.
-func treffer(menge: float, zone: StringName, _punkt: Vector3, richtung: Vector3) -> bool:
+func treffer(menge: float, zone: StringName, punkt: Vector3, richtung: Vector3) -> bool:
 	if zustand == Zustand.TOT:
 		return false
 	leben -= menge
 	var toedlich := leben <= 0.0
+	var schrot := schrot_nah()
+	if zone == &"glied":
+		_glied_treffer(menge, punkt, richtung, schrot)
 	verletzt.emit(self, zone, menge, toedlich)
 	if toedlich:
+		_zerrissen = schrot
 		_sterben(zone, richtung)
 		return true
 	if zustand == Zustand.AUFTAUCHEN:
@@ -796,9 +850,87 @@ func _taumeln(zone: StringName, richtung: Vector3) -> void:
 		_stoss = flach.normalized() * STOSS * staerke
 	if zustand == Zustand.ANGRIFF and staerke >= 2.0 and not _schlag_gesetzt:
 		_angriff_ende()   # aus dem Schlag gerissen
-	if zustand == Zustand.JAGEN:
+	if zustand == Zustand.JAGEN and not kriecht:
 		_ruht = false
 		_spiele("HitReact", 1.3)
+
+
+# --- Zerlegen --------------------------------------------------------------------------------------
+
+## Hält der Spieler eine Schrotflinte und steht nah genug, dass die Ladung Glieder abreißt und Tote zerlegt?
+func schrot_nah() -> bool:
+	if ziel == null or not is_instance_valid(ziel.waffe) or ziel.waffe.werte == null:
+		return false
+	return ziel.waffe.werte.ist_schrot() and ziel.global_position.distance_to(global_position) < SCHROT_NAH
+
+
+## Treffer auf Arm oder Bein: Das getroffene Glied sammelt Schaden und fliegt ab, wenn es genug ist.
+func _glied_treffer(menge: float, punkt: Vector3, richtung: Vector3, schrot: bool) -> void:
+	if spezial == Reaktorwesen.SORTE or not is_instance_valid(_figur):
+		return
+	var flaeche := _figur.glied_bei(punkt)
+	if flaeche == null:
+		return
+	var glied := ZombieKoerper.glied_von(flaeche.get_meta("teil"), flaeche.get_meta("seite"))
+	var summe: float = float(_glied_schaden.get(glied, 0.0)) + menge
+	_glied_schaden[glied] = summe
+	if summe >= max_leben * GLIED_LEBEN * (SCHROT_GLIED if schrot else 1.0):
+		glied_abtrennen(int(flaeche.get_meta("nummer")), richtung)
+
+
+## Trennt den Kasten mit dieser Nummer (und was daran hängt) ab. Ohne Arm schlägt er schwächer, ohne Bein kriecht er.
+func glied_abtrennen(nummer: int, richtung: Vector3) -> void:
+	var welt := get_parent()
+	var entfernt := _figur.glied_ab(welt, nummer, richtung)
+	if entfernt.is_empty():
+		return
+	var bein := "bein_u" in entfernt
+	var teil: Dictionary = (_figur._bau.teile as Array[Dictionary])[nummer]
+	var glied := ZombieKoerper.glied_von(teil.art, teil.seite_lr)
+	_glied_schaden[glied] = 0.0
+	Effekte.blutlache(welt, global_position + Vector3(0, 0.05, 0), 0.7)
+	Effekte.klang_bei(welt, Klang.fleisch(), global_position + Vector3(0, 1.0, 0), -3.0, randf_range(0.6, 0.8))
+	if not glied in glieder_ab:
+		glieder_ab.append(glied)
+		if not bein:
+			schaden *= ARM_SCHADEN
+	if bein:
+		_hinfallen()
+
+
+## Ein Bein ist ab: Er fällt hin und kriecht langsamer weiter. Springen und Haken schlagen ist vorbei.
+func _hinfallen() -> void:
+	if kriecht:
+		return
+	kriecht = true
+	tempo = clampf(tempo * KRIECH_TEMPO, KRIECH_GRENZEN.x, KRIECH_GRENZEN.y)
+	gang = Wellen.Gang.SCHLURFEN
+	agent.max_speed = tempo * 1.3
+	var kapsel := _form.shape as CapsuleShape3D
+	kapsel.height = maxf(0.8 * groesse, kapsel.radius * 2.0 + 0.05)
+	_form.position.y = kapsel.height * 0.5
+	_haken = 0.0
+	if zustand == Zustand.ANGRIFF:
+		_angriff_ende()
+	elif zustand == Zustand.JAGEN or zustand == Zustand.SUCHEN:
+		_gehen()
+	_rufen(Klang.zombie_stimme(), 1.0)
+
+
+## Der Tote fällt in seine Kästen auseinander (oder fliegt auseinander, wenn ihn eine Schrotladung zerrissen hat).
+## Kommt erst nach dem Treffer dran, damit Resonanz-Tode und der Zerleger vorgehen.
+func _auseinanderfallen() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or has_meta(Resonanztod.TOD_META):
+		return
+	if not is_instance_valid(_figur) or not _figur.visible:
+		return
+	var welt := get_parent()
+	if _figur.zerlegen(welt, _tod_richtung, 1.0 if _zerrissen else 0.22) == 0:
+		return
+	Effekte.blutlache(welt, global_position + Vector3(0, 0.05, 0), 1.4 if _zerrissen else 1.0)
+	if _zerrissen:
+		Effekte.pixelblut(welt, global_position + Vector3(0, 1.0 * groesse, 0), _tod_richtung, 28, 5.0)
+		Effekte.klang_bei(welt, Klang.fleisch(), global_position + Vector3(0, 1.0, 0), 0.0, randf_range(0.5, 0.65))
 
 
 func _sterben(zone: StringName, richtung: Vector3) -> void:
@@ -815,6 +947,12 @@ func _sterben(zone: StringName, richtung: Vector3) -> void:
 	create_tween().tween_property(self, "global_position", global_position + weg, 0.35).set_ease(Tween.EASE_OUT)
 	_rufen(Klang.zombie_tod(), -1.0)
 	gestorben.emit(self, zone)
+	_tod_richtung = richtung
+	if spezial != Reaktorwesen.SORTE:
+		if _zerrissen or kriecht:
+			_auseinanderfallen.call_deferred()
+		else:
+			create_tween().tween_callback(_auseinanderfallen).set_delay(ZERFALL_NACH)
 	var t := create_tween()
 	t.tween_interval(LIEGEN_BLEIBEN)
 	t.tween_property(self, "global_position:y", global_position.y - 1.2, 1.6)
@@ -855,6 +993,9 @@ func _anhalten(stand := "Idle", tempo_faktor := 1.0) -> void:
 
 func _gehen() -> void:
 	_ruht = false
+	if kriecht:
+		_spiele("Crawl", clampf(tempo / 0.6, 0.8, 2.0))
+		return
 	if zustand == Zustand.SUCHEN and not alarmiert:
 		_spiele("Walk", clampf(minf(tempo, maxf(tempo * SUCH_TEMPO, 1.0)) / 0.9, 0.7, 1.7))
 		return
@@ -874,6 +1015,10 @@ func _animation_fertig(name: StringName) -> void:
 
 
 func _spiele(name: String, tempo_faktor := 1.0) -> void:
+	if kriecht and name != "Crawl" and name != "Death":
+		# am Boden gibt es nur Kriechen: Stehen wird zu langsamem, Schlagen zu hastigem Kriechen
+		tempo_faktor = 2.2 if name in ["Punch", "Run_Attack", "Jump"] else (0.2 if name.begins_with("Idle") else 1.0)
+		name = "Crawl"
 	if _anim and _anim.has_animation(name):
 		_anim.play(name, 0.2, tempo_faktor)
 
