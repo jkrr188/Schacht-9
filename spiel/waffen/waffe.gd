@@ -74,6 +74,7 @@ var _optik: ResonanzOptik            ## Bauteil, Schussspur und Klang der Resona
 var _laser_takt := 0.0
 var _laser_treffer: Dictionary = {}
 static var _modellmasse: Dictionary = {}
+static var schiesst: Waffe = null       ## die Waffe, deren Treffer gerade verteilt werden (wer schießt: schiesst.spieler)
 var _laserstrahl: MeshInstance3D
 var _laser_quelle := Vector3.ZERO       ## Austritt des Laserstrahls (im Halter)
 var _haende: Haende                    ## Hände des Spielers (spieler/haende.gd); im Waffeneditor keine
@@ -362,35 +363,50 @@ func _schuss_strahlen() -> void:
 	var spur_ende := start + mitte * 60.0   ## Resonanz: Ende der Schussspur (Treffpunkt der Mitte)
 	for i in maxi(werte.schrot, 1):
 		var richtung := mitte if werte.schrot <= 1 else streuen(mitte, werte.schrot_streuung, b.x, b.y)
-		var abfrage := PhysicsRayQueryParameters3D.create(start, start + richtung * 200.0, MASKE_SCHUSS, [spieler.get_rid()])
-		abfrage.collide_with_areas = true
-		var ergebnis := raum.intersect_ray(abfrage)
-		if ergebnis.is_empty():
-			continue
-		if i == 0:
-			spur_ende = ergebnis.position
-		var ziel: Object = ergebnis.collider
-		var punkt: Vector3 = ergebnis.position
-		if ziel is Area3D and ziel.has_meta("zone"):
+		# Die Kugel fliegt weiter, solange sie durchschlagen darf: durch den getroffenen Zombie hindurch zum nächsten
+		# dahinter (mit weniger Wucht), bis zur Wand. Schon durchschlagene Trefferzonen werden übersprungen.
+		var ausnahmen: Array[RID] = [spieler.get_rid()]
+		var durch := {}          ## Kennungen der Gegner, die diese Kugel schon getroffen hat
+		var von := start
+		for schritt in 24:
+			var abfrage := PhysicsRayQueryParameters3D.create(von, start + richtung * 200.0, MASKE_SCHUSS, ausnahmen)
+			abfrage.collide_with_areas = true
+			var ergebnis := raum.intersect_ray(abfrage)
+			if ergebnis.is_empty():
+				break
+			var ziel: Object = ergebnis.collider
+			var punkt: Vector3 = ergebnis.position
+			if i == 0 and durch.is_empty():
+				spur_ende = punkt
+			if not (ziel is Area3D and ziel.has_meta("zone")):
+				if einschlaege < MAX_EINSCHLAEGE:
+					einschlaege += 1
+					Effekte.einschlag(welt, punkt, ergebnis.normal)
+				break
+			ausnahmen.append(ergebnis.rid)
+			von = punkt
 			var zone: StringName = ziel.get_meta("zone")
 			var gegner = ziel.get_meta("besitzer")
 			var kennung: int = gegner.get_instance_id()
+			if durch.has(kennung):
+				continue   # weitere Zone desselben Zombies: zählt nicht noch einmal
+			var menge := Schaden.nach_durchschlag(Schaden.berechne(werte, zone, start.distance_to(punkt)), durch.size())
+			durch[kennung] = true
 			if not getroffene.has(kennung):
 				getroffene[kennung] = {"gegner": gegner, "menge": 0.0, "zone": zone, "punkt": punkt, "richtung": richtung}
 			var e: Dictionary = getroffene[kennung]
-			var menge := Schaden.berechne(werte, zone, start.distance_to(punkt))
 			if zone == &"kopf" and spieler:
 				menge *= spieler.kopfschuss_faktor   # Skilltree: Ruhige Hand
 			e.menge += menge
 			if zone == &"kopf":
 				e.zone = zone
 				e.punkt = punkt
-		elif einschlaege < MAX_EINSCHLAEGE:
-			einschlaege += 1
-			Effekte.einschlag(welt, punkt, ergebnis.normal)
+			if durch.size() > werte.durchschlag:
+				break
 	if is_instance_valid(_optik):
 		_optik.schuss(spur_ende)
 	var beste := -1
+	schiesst = self
 	for e: Dictionary in getroffene.values():
 		var gegner = e.gegner
 		if not is_instance_valid(gegner) or gegner.ist_tot():
@@ -410,6 +426,7 @@ func _schuss_strahlen() -> void:
 		Effekte.blut(welt, e.punkt, e.richtung, kopf)
 		Effekte.schadenszahl(welt, e.punkt, e.menge, kopf)
 		beste = maxi(beste, KILL if tot else (KOPF if kopf else TREFFER))
+	schiesst = null
 	if beste < 0:
 		return
 	getroffen.emit(beste)
