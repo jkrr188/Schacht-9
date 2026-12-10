@@ -2215,12 +2215,26 @@ func teste_zerlegen_im_testraum() -> void:
 	var waffe_vorher := sp.waffe
 	var flinte := Waffe.new()
 	flinte.werte = Arsenal.daten("pumpgun")
+	flinte.spieler = sp
 	sp.waffe = flinte
 	var s := _spezial(raum, sp, "", Vector3(0, 0.05, 8.0 - Zombie.SCHROT_NAH + 1.0))
 	var fern := _spezial(raum, sp, "", Vector3(0, 0.05, 8.0 - Zombie.SCHROT_NAH - 2.0))
 	await physics_frame
 	await physics_frame
+	pruefe(not s.schrot_nah() and s.schuetze() == null, "Flinte nur in der Hand: zerlegt nichts, solange sie nicht schießt")
+	# es zählt die Waffe, die schießt – auch wenn der Zombie einen anderen jagt (Koop)
+	Waffe.schiesst = flinte
+	s.ziel = null
+	pruefe(s.schuetze() == sp and s.schrot_nah(), "es zählt der Schütze, nicht das Ziel des Zombies")
+	s.ziel = sp
 	pruefe(s.schrot_nah() and not fern.schrot_nah(), "Schrot zerlegt nur aus der Nähe")
+	var pistole := Waffe.new()
+	pistole.werte = Arsenal.daten("dienstpistole")
+	pistole.spieler = sp
+	Waffe.schiesst = pistole
+	pruefe(not s.schrot_nah(), "schießt eine Pistole, zerreißt nichts – auch mit Flinte auf dem Rücken")
+	Waffe.schiesst = flinte
+	pistole.free()
 	s.treffer(s.max_leben * Zombie.GLIED_LEBEN * 0.6, &"glied", _glied_ort(s, "arm_o", "R"), Vector3.FORWARD)
 	pruefe(s.glieder_ab == ["arm_R"], "Schrot aus der Nähe reißt den Arm sofort ab")
 	pruefe(_glied_zone(s, "arm_u", "R").get_meta("nummer") in s._figur.ab, "mit dem Oberarm geht der Unterarm")
@@ -2230,6 +2244,7 @@ func teste_zerlegen_im_testraum() -> void:
 	await process_frame
 	await process_frame
 	pruefe(not s._figur.visible and s._zerrissen, "tödliche Schrotladung zerreißt ihn sofort")
+	Waffe.schiesst = null
 	pruefe(Blockfigur.brocken() <= Blockfigur.MAX_BROCKEN, "Obergrenze der Brocken hält (%d)" % Blockfigur.brocken())
 	sp.waffe = waffe_vorher
 	flinte.free()

@@ -831,6 +831,9 @@ func treffer(menge: float, zone: StringName, punkt: Vector3, richtung: Vector3) 
 		_angeschossen = true
 		return false
 	if zustand == Zustand.SUCHEN:
+		var wer := schuetze()
+		if wer != null and not wer.tot:
+			ziel = wer   # Koop: er geht auf den los, der geschossen hat
 		entdecken()   # getroffen: jetzt weiß er, wo der Schütze ist
 	_wucht += menge / maxf(max_leben, 1.0) * (2.0 if zone == &"kopf" else 1.0)
 	if _wucht >= WUCHT_TAUMELN and _uhr >= _taumel_ab:
@@ -857,11 +860,21 @@ func _taumeln(zone: StringName, richtung: Vector3) -> void:
 
 # --- Zerlegen --------------------------------------------------------------------------------------
 
-## Hält der Spieler eine Schrotflinte und steht nah genug, dass die Ladung Glieder abreißt und Tote zerlegt?
+## Wer gerade auf ihn schießt (Waffe.schiesst zeigt nur während eines Treffers auf die Waffe), sonst null.
+func schuetze() -> Spieler:
+	var waffe := Waffe.schiesst
+	if not is_instance_valid(waffe) or not is_instance_valid(waffe.spieler):
+		return null
+	return waffe.spieler
+
+
+## Kommt der laufende Treffer aus einer Schrotflinte und steht der Schütze nah genug, dass die Ladung Glieder abreißt
+## und Tote zerlegt? Es zählt die Waffe, die schießt – nicht die des Spielers, den er gerade jagt (Koop).
 func schrot_nah() -> bool:
-	if ziel == null or not is_instance_valid(ziel.waffe) or ziel.waffe.werte == null:
+	var wer := schuetze()
+	if wer == null or Waffe.schiesst.werte == null or not Waffe.schiesst.werte.ist_schrot():
 		return false
-	return ziel.waffe.werte.ist_schrot() and ziel.global_position.distance_to(global_position) < SCHROT_NAH
+	return wer.global_position.distance_to(global_position) < SCHROT_NAH
 
 
 ## Treffer auf Arm oder Bein: Das getroffene Glied sammelt Schaden und fliegt ab, wenn es genug ist.

@@ -106,7 +106,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   breite Koloss. Trefferzonen sind genau die Kästen; ein tödlicher Kopfschuss lässt den Kopf als Klotz davonfliegen.
 - **Zerlegen**: Arme und Beine lassen sich abschießen (jedes hält knapp ein Drittel des Lebens aus). Ohne Arm schlägt
   ein Blockmann schwächer zu, ohne Bein fällt er hin und kriecht weiter. Wer stirbt, kippt kurz und fällt dann in seine
-  Kästen auseinander; eine Schrotladung aus der Nähe reißt Glieder sofort ab und zerlegt ihn auf der Stelle. Dazu
+  Kästen auseinander; eine Schrotladung aus der Nähe (es zählt die Waffe, die schießt) reißt Glieder sofort ab und zerlegt ihn auf der Stelle. Dazu
   kantiges Blut: Würfel spritzen aus dem Stumpf, am Boden bleibt ein Fleck aus groben Pixeln. Lose Kästen (höchstens 56)
   und Flecken (höchstens 20) sind begrenzt, die ältesten verschwinden zuerst. Resonanz-Tode und der Zerleger behalten
   ihre eigenen Tode, das Reaktorwesen bleibt ganz.
