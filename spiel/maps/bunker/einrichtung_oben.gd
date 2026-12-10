@@ -5,11 +5,6 @@ extends Einrichtung
 ## Rohmaß der unteren Etage. Der Förderkorb fährt nur mit Strom – hier oben hängen deshalb alle Lampen am Netz
 ## und brennen, sobald man ankommt; Notlicht gibt es trotzdem.
 
-var _raum: Dictionary
-var _r: Rect2
-var _y := 0.0
-
-
 func alles() -> void:
 	_bereich(BunkerPlan.HAENGEBANK)
 	_haengebank()
@@ -21,32 +16,6 @@ func alles() -> void:
 	_gang("gang_archiv_nord", true)
 	_archiv()
 	_geraeusche_oben()
-
-
-func _in(name: String) -> void:
-	_raum = BunkerPlan.raum(name)
-	_r = _raum.rechteck
-	_y = _raum.y
-
-
-## Ort im aktuellen Raum: x Meter von der Westwand, z Meter von der Nordwand, y über dem Boden.
-## Negative Werte zählen von der Ost- bzw. Südwand.
-func _ort(x: float, y: float, z: float) -> Vector3:
-	return Vector3(_r.position.x + x if x >= 0.0 else _r.end.x + x, _y + y, _r.position.y + z if z >= 0.0 else _r.end.y + z)
-
-
-# --- Gänge ---------------------------------------------------------------------------------------
-
-func _gang(name: String, laengs_z: bool) -> void:
-	_in(name)
-	var mitte := Vector3(_r.get_center().x, _y, _r.get_center().y)
-	licht.neonroehre(mitte + Vector3(0, 3.0, 0), not laengs_z, false, name == "gang_archiv")
-	if laengs_z:
-		_rohr(Vector3(_r.position.x + 0.4, _y + 2.9, _r.position.y), Vector3(_r.position.x + 0.4, _y + 2.9, _r.end.y), 0.1)
-		_kabelbahn(Vector3(_r.end.x - 0.35, _y + 3.2, _r.position.y), Vector3(_r.end.x - 0.35, _y + 3.2, _r.end.y))
-	else:
-		_rohr(Vector3(_r.position.x, _y + 2.9, _r.position.y + 0.4), Vector3(_r.end.x, _y + 2.9, _r.position.y + 0.4), 0.1)
-		_kabelbahn(Vector3(_r.position.x, _y + 3.2, _r.end.y - 0.35), Vector3(_r.end.x, _y + 3.2, _r.end.y - 0.35))
 
 
 # --- Hängebank: Ankunft des Förderkorbs, Schacht in der Mitte ---------------------------------------
@@ -89,7 +58,7 @@ func _haengebank() -> void:
 	licht.haengelampe(_ort(4.4, 4.2, -4.2), true, false, 8.0, 56.0)
 	licht.haengelampe(_ort(-4.4, 4.2, 3.8), false, true, 7.5, 56.0)
 	licht.notlampe(_ort(0.07, 2.7, 3.0), Vector3(1, 0, 0))
-	licht.notlampe(_ort(-0.07, 2.7, -6.0), Vector3(-1, 0, 0), true)
+	licht.notlampe(_ort(-0.07, 2.7, 5.6), Vector3(-1, 0, 0), true)
 	# Rohre und Kabelbahn unter der Decke
 	_rohr(_ort(0, 4.5, 0.5), _ort(-0.001, 4.5, 0.5), 0.14)
 	_rohr(_ort(0.5, 4.3, 0), _ort(0.5, 4.3, -0.001), 0.1)
@@ -147,8 +116,9 @@ func _leitstand() -> void:
 	bau.block(_ort(glas_x, 3.1, t / 2.0), Vector3(0.12, 0.1, t - 2.4), _stahl, false)
 	bau.modell(STATION + "computer-system.glb", _ort(-2.0, 0, 0.6), 0.0, 1.8)
 	bau.modell(STATION + "computer-system.glb", _ort(-4.0, 0, 0.6), 0.0, 1.8)
-	_tisch(_ort(-3.4, 0, 13.0), 90.0, [STATION + "computer-screen.glb", STATION + "computer.glb"])
-	bau.modell(STATION + "chair-cushion.glb", _ort(-4.6, 0, 13.2), 90.0, 1.7, false)
+	_tisch(_ort(-3.4, 0, 4.4), 90.0, [STATION + "computer-screen.glb", STATION + "computer.glb"])
+	bau.modell(STATION + "chair-cushion.glb", _ort(-4.6, 0, 4.6), 90.0, 1.7, false)
+	_schild("→ FUNKZENTRALE", _ort(-0.03, 3.9, 13.3), Vector3(-1, 0, 0), 0.005)
 	_schild("FUNK", _ort(glas_x + 0.08, 2.6, 3.2), Vector3(1, 0, 0), 0.006, Color(0.8, 0.88, 0.85, 0.7))
 	# Pfeiler, Aktenschränke und Deckung im Westteil
 	for px in [10.0, 21.0]:
@@ -226,16 +196,16 @@ func _lagetisch(ort: Vector3) -> void:
 	bau.block(ort + Vector3(0, 0.965, 0), Vector3(3.1, 0.01, 1.9), Stoffe.leucht(Color(0.08, 0.3, 0.26), 0.8), false, 0.0, false)
 	# Räume der unteren Etage als helle Rahmen, der Schacht rot
 	var linie := Stoffe.leucht(Color(0.4, 1.0, 0.8), 1.6)
-	var m := 0.027   # Maßstab: Spielmeter -> Tisch
+	var m := 0.0165   # Maßstab: Spielmeter -> Tisch (die ganze untere Etage samt Flügeln passt auf die Platte)
 	for raum: Dictionary in BunkerPlan.RAEUME:
 		if raum.etage != 0 or raum.get("gang", false):
 			continue
 		var r: Rect2 = raum.rechteck
-		var mitte := ort + Vector3(r.get_center().x * m, 0.975, (r.get_center().y + 22.0) * m)
+		var mitte := ort + Vector3(r.get_center().x * m, 0.975, (r.get_center().y + 9.8) * m)
 		for seite in [-1.0, 1.0]:
 			bau.block(mitte + Vector3(0, 0, seite * r.size.y * m / 2.0), Vector3(r.size.x * m, 0.006, 0.02), linie, false, 0.0, false)
 			bau.block(mitte + Vector3(seite * r.size.x * m / 2.0, 0, 0), Vector3(0.02, 0.006, r.size.y * m), linie, false, 0.0, false)
-	bau.block(ort + Vector3(BunkerPlan.SCHACHT.x * m, 0.98, (BunkerPlan.SCHACHT.z + 22.0) * m), Vector3(0.09, 0.008, 0.09), Stoffe.leucht(Color(1.0, 0.25, 0.1), 2.5), false, 0.0, false)
+	bau.block(ort + Vector3(BunkerPlan.SCHACHT.x * m, 0.98, (BunkerPlan.SCHACHT.z + 9.8) * m), Vector3(0.09, 0.008, 0.09), Stoffe.leucht(Color(1.0, 0.25, 0.1), 2.5), false, 0.0, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.5, 0)), Vector3(3.4, 1.0, 2.2))
 
 

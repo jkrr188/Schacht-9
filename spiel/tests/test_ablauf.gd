@@ -96,7 +96,7 @@ func teste_grundriss() -> void:
 	var bereiche := {}
 	for r in raeume:
 		bereiche[r.bereich] = true
-	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 10, "zehn Bereiche (%d)" % bereiche.size())
+	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 16, "sechzehn Bereiche (%d)" % bereiche.size())
 	# jede Render-Ebene gehört genau einem Bereich und keine der Zombies, Waffe oder Effekte
 	var ebenen := 0
 	for i in BunkerPlan.NAMEN.size():
@@ -158,7 +158,7 @@ func teste_etagen() -> void:
 			for d in BunkerPlan.durchgaenge(i, seite):
 				pruefe(BunkerPlan.RAEUME[d.nachbar].etage == BunkerPlan.RAEUME[i].etage, "Durchgang bleibt auf der Etage")
 	for s in BunkerPlan.SCHOTTE:
-		if s.von >= BunkerPlan.HAENGEBANK:
+		if BunkerPlan.RAEUME.any(func(r: Dictionary) -> bool: return r.bereich == s.von and r.etage == 1):
 			var lage := BunkerPlan.schott_lage(s.von, s.nach)
 			pruefe(not lage.is_empty() and is_equal_approx(lage.mitte.y, h), "Schott der oberen Etage steht oben")
 	# Klang: der Raum am Ohr hängt von der Höhe ab
@@ -225,6 +225,7 @@ func teste_bunker() -> void:
 	await teste_rohrpost_und_anzug(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
+	await teste_fluegel(b)
 	await teste_tod(b)
 
 
@@ -334,6 +335,65 @@ func teste_schachthalle(b: Bunker) -> void:
 		pruefe(_weg_erreicht(b, BunkerPlan.START, vorn), "vor dem Platz %s ist Boden frei (%s)" % [name, vorn])
 
 
+## Erweiterung: Sicherungen in drei Flügeln öffnen die Waffenkammer; Aufbauspritze und Munitionskiste.
+func teste_fluegel(b: Bunker) -> void:
+	var sp := b.spieler
+	var kammer: Schott = null
+	for s in b.schotte:
+		if s.nach == BunkerPlan.WAFFENKAMMER:
+			kammer = s
+	pruefe(kammer != null and kammer.kosten == 5000, "Schott zur Waffenkammer kostet 5000")
+	if kammer == null:
+		return
+	b.konto.gutschrift(20000)
+	pruefe(b.sicherungen == 0 and kammer.kaufpunkt.hindernis(sp) == "Sicherungen fehlen", "ohne Sicherungen bleibt die Waffenkammer zu")
+	var sicherungen: Array[Kaufpunkt] = []
+	var spritze: Kaufpunkt = null
+	var kiste: Kaufpunkt = null
+	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
+		match k.text:
+			"Sicherung nehmen": sicherungen.append(k)
+			"Aufbauspritze (+50 Leben)": spritze = k
+			"Munitionskiste": kiste = k
+	var orte := {}
+	for k in sicherungen:
+		orte[BunkerPlan.bereich_von(k.global_position)] = true
+	pruefe(sicherungen.size() == BunkerPlan.SICHERUNGEN and orte.has(BunkerPlan.UNTERKUENFTE) and orte.has(BunkerPlan.PUMPWERK)
+		and orte.has(BunkerPlan.FUNK), "je eine Sicherung in Unterkünften, Pumpwerk und Funkzentrale (%s)" % [orte.keys()])
+	for k in sicherungen:
+		pruefe(k.benutzen(sp), "Sicherung aufgehoben")
+		pruefe(not k.benutzen(sp), "dieselbe Sicherung gibt es nur einmal")
+	pruefe(b.sicherungen == BunkerPlan.SICHERUNGEN, "alle Sicherungen gezählt (%d)" % b.sicherungen)
+	pruefe(kammer.kaufpunkt.hindernis(sp) == "", "mit allen Sicherungen lässt sich die Waffenkammer kaufen")
+	var stand := b.konto.stand
+	pruefe(kammer.kaufpunkt.benutzen(sp) and b.konto.stand == stand - 5000, "Waffenkammer gekauft (5000 Punkte)")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.WAFFENKAMMER, false), Schott.DAUER + 2.0), "Waffenkammer ist offen")
+	Engine.time_scale = 1.0
+	var ak := _wandkauf(b, "sturmgewehr")
+	pruefe(ak != null and BunkerPlan.bereich_von(ak.global_position) == BunkerPlan.WAFFENKAMMER, "das Sturmgewehr hängt in der Waffenkammer")
+	# Munitionskiste füllt jede Waffe, auch eine, die nicht an der Wand hängt
+	pruefe(kiste != null and BunkerPlan.bereich_von(kiste.global_position) == BunkerPlan.WAFFENKAMMER, "Munitionskiste steht in der Waffenkammer")
+	if kiste:
+		pruefe(kiste.hindernis(sp) == "Munition ist voll", "volle Waffe: Kiste bietet nichts an")
+		sp.waffe.magazin.reserve = 0
+		stand = b.konto.stand
+		pruefe(kiste.benutzen(sp) and b.konto.stand == stand - Fluegel.KISTE_PREIS, "Munitionskiste kostet %d" % Fluegel.KISTE_PREIS)
+		pruefe(sp.waffe.munition_voll(), "Waffe ist danach voll")
+	# Aufbauspritze: einmal mehr Leben
+	pruefe(spritze != null and BunkerPlan.bereich_von(spritze.global_position) == BunkerPlan.KRANKENSTATION, "Aufbauspritze in der Krankenstation")
+	if spritze:
+		var vorher := sp.gesundheit.maximum
+		pruefe(spritze.benutzen(sp) and is_equal_approx(sp.gesundheit.maximum, vorher + Fluegel.SPRITZE_LEBEN), "Aufbauspritze gibt %d Leben dazu" % int(Fluegel.SPRITZE_LEBEN))
+		pruefe(not spritze.benutzen(sp), "Aufbauspritze gibt es nur einmal")
+		sp.gesundheit.maximum = vorher
+		sp.gesundheit.wert = minf(sp.gesundheit.wert, vorher)
+	# Preise steigen nach außen: kein Schott eines Flügels ist billiger als die des ersten Rings
+	for s in b.schotte:
+		if s.nach >= BunkerPlan.KRANKENSTATION:
+			pruefe(s.kosten >= 1500, "%s kostet mindestens 1500 (%d)" % [BunkerPlan.NAMEN[s.nach], s.kosten])
+
+
 ## Förderkorb: instand setzen (Punkte, Strom), nach oben fahren, obere Etage mit Zombies und Schotten, zurück.
 func teste_foerderkorb(b: Bunker) -> void:
 	var korb := b.foerderkorb
@@ -393,10 +453,10 @@ func teste_foerderkorb(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.LEITSTAND, false), Schott.DAUER + 2.0), "Leitstand ist danach offen")
 	Engine.time_scale = 1.0
 	pruefe(await warte_bis(func(): return _weg_erreicht(b, oben, im_leitstand), 30.0), "Weg in den Leitstand ist frei")
+	# jeder Einstieg (auch die der Flügel) mündet auf freien Boden
 	for e in b.einstiege:
-		if e.bereich >= BunkerPlan.HAENGEBANK:
-			var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, e.ausgang)
-			pruefe(nah.distance_to(e.ausgang) < 0.8, "Einstieg oben liegt am Navigationsnetz (%s, %.2f m)" % [BunkerPlan.NAMEN[e.bereich], nah.distance_to(e.ausgang)])
+		var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, e.ausgang)
+		pruefe(nah.distance_to(e.ausgang) < 0.8, "Einstieg liegt am Navigationsnetz (%s, %s, %.2f m)" % [BunkerPlan.NAMEN[e.bereich], e.ausgang, nah.distance_to(e.ausgang)])
 	# Schachttor unten ist zu, solange der Korb oben steht; ein Zombie unten wird nachgeholt
 	var raum := b.get_world_3d().direct_space_state
 	var unten := BunkerPlan.SCHACHT

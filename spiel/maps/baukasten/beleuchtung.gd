@@ -346,7 +346,8 @@ func strom_an() -> void:
 	for n in _notlicht:
 		var nl: Light3D = n.licht
 		create_tween().tween_property(nl, "light_energy", n.energie * 0.35, 2.0).set_delay(1.0)
-	get_tree().create_timer(maximal + 0.8).timeout.connect(func(): strom_ist_an.emit())
+	# Tween am eigenen Node statt Timer: endet mit der Map, ruft danach nicht ins Leere
+	create_tween().tween_callback(strom_ist_an.emit).set_delay(maximal + 0.8)
 
 
 func _einschalten(e: Dictionary, verzug: float) -> void:

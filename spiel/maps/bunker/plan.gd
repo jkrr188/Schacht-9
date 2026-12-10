@@ -12,7 +12,10 @@ extends RefCounted
 ##   [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine]
 ##                          [Schleuse]
 ##
-## Wer alle Schotte öffnet, kann einmal im Kreis laufen. Die Werkstatt ist ein Seitenflügel nördlich der
+## Wer alle Schotte öffnet, kann einmal im Kreis laufen. Die Erweiterung legt weitere Ringe darum:
+##   Westflügel  [Krankenstation]/[Isolierstation] zwischen Lager und Labor,
+##   Ostflügel   [Pumpwerk] zwischen Kantine und Generatorraum,
+##   Südflügel   [Unterkünfte] (zwei Schlafsäle und ein langer Flur) zwischen Lager und Kantine. Die Werkstatt ist ein Seitenflügel nördlich der
 ## Schachthalle mit Platz für Upgrade-Maschine, Werkbank und Wandwaffen.
 ##
 ## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
@@ -23,13 +26,18 @@ extends RefCounted
 ##        |                |
 ##   [Archiv] ── Schott ─ [Hängebank]   (Hängebank = Ankunft des Förderkorbs, liegt über der Schachthalle)
 ##
+## Oben kommen dazu: [Funkzentrale] östlich (von Hängebank und Leitstand), [Lüftungszentrale] nördlich des Leitstands
+## und dahinter die [Waffenkammer], die erst mit drei Sicherungen aus den Flügeln aufgeht (Bunker.sicherungen).
+##
 ## Räume der oberen Etage haben etage = 1; ihr Boden liegt auf y = ETAGE_HOEHE (Feld y). Was auf welcher Etage
 ## liegt, entscheidet die Höhe eines Orts (etage_von).
 
-enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV }
+enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV,
+	KRANKENSTATION, UNTERKUENFTE, PUMPWERK, FUNK, LUEFTUNG, WAFFENKAMMER }
 
 const NAMEN := ["Schachthalle", "Lager", "Kantine und Quartiere", "Labor", "Generatorraum", "Reaktorhalle", "Werkstatt",
-	"Hängebank", "Leitstand", "Archiv"]
+	"Hängebank", "Leitstand", "Archiv", "Krankenstation", "Unterkünfte", "Pumpwerk", "Funkzentrale", "Lüftungszentrale",
+	"Waffenkammer"]
 const WAND := 0.4
 ## Der Grundriss ist in einem Raster entworfen (RAEUME_ROH usw.) und wird für das Spiel um SKALA gestreckt:
 ## Räume, Gänge und Abstände wachsen, Möbel, Türen und Höhen bleiben gleich groß. Alles, was im Rohmaß nah an
@@ -83,20 +91,57 @@ const RAEUME_ROH := [
 	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
 	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
 	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
+	# Erweiterung unten: Westflügel (Krankenstation), Ostflügel (Pumpwerk), Südflügel (Unterkünfte)
+	{"name": "gang_kranken_lager", "bereich": KRANKENSTATION, "rechteck": Rect2(-38, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "krankenstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-50, -16, 12, 18), "hoehe": 4.2, "boden": "fliesen", "linien": false},
+	{"name": "gang_isolier", "bereich": KRANKENSTATION, "rechteck": Rect2(-46, -18, 3, 2), "hoehe": 3.6, "boden": "fliesen", "gang": true, "linien": false},
+	{"name": "isolierstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-50, -32, 12, 14), "hoehe": 4.0, "boden": "fliesen", "linien": false},
+	{"name": "gang_kranken_labor", "bereich": KRANKENSTATION, "rechteck": Rect2(-38, -23.5, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "gang_pumpwerk_kantine", "bereich": PUMPWERK, "rechteck": Rect2(34, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "pumpwerk", "bereich": PUMPWERK, "rechteck": Rect2(38, -30, 14, 32), "hoehe": 8.0, "boden": "nass", "linien": false},
+	{"name": "gang_pumpwerk_generator", "bereich": PUMPWERK, "rechteck": Rect2(32, -23, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "gang_unterkuenfte_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-19, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "schlafsaal_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-32, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
+	{"name": "flur_sued", "bereich": UNTERKUENFTE, "rechteck": Rect2(-14, 24, 28, 3), "hoehe": 3.4, "boden": "werk", "gang": true, "linien": false},
+	{"name": "schlafsaal_ost", "bereich": UNTERKUENFTE, "rechteck": Rect2(14, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
+	{"name": "gang_unterkuenfte_ost", "bereich": UNTERKUENFTE, "rechteck": Rect2(26, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	# Erweiterung oben: Funkzentrale im Osten, Lüftungszentrale im Norden, dahinter die Waffenkammer
+	{"name": "gang_funk_bank", "bereich": FUNK, "etage": 1, "rechteck": Rect2(6, 6, 6, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, -14, 14, 24), "hoehe": 4.6, "boden": "werk", "linien": false},
+	{"name": "gang_funk_leitstand", "bereich": FUNK, "etage": 1, "rechteck": Rect2(10, -6, 2, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "gang_lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-17, -18, 3, 4), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-24, -32, 20, 14), "hoehe": 8.0, "boden": "werk", "linien": false},
+	{"name": "gang_waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(-4, -27, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(0, -32, 12, 12), "hoehe": 4.4, "boden": "werk", "linien": false},
 ]
 
+## Preise steigen nach außen: der erste Ring um die Schachthalle ist billig, die Flügel und die obere Etage kosten
+## deutlich mehr, die Waffenkammer am meisten (und braucht dazu SICHERUNGEN).
 const SCHOTTE := [
 	{"von": EINGANG, "nach": LAGER, "kosten": 750},
 	{"von": EINGANG, "nach": KANTINE, "kosten": 750},
 	{"von": EINGANG, "nach": WERKSTATT, "kosten": 1000},
-	{"von": LAGER, "nach": LABOR, "kosten": 1000},
-	{"von": KANTINE, "nach": GENERATOR, "kosten": 1000},
-	{"von": LABOR, "nach": REAKTOR, "kosten": 1250},
-	{"von": GENERATOR, "nach": REAKTOR, "kosten": 1250},
-	{"von": HAENGEBANK, "nach": LEITSTAND, "kosten": 1250},
-	{"von": HAENGEBANK, "nach": ARCHIV, "kosten": 1250},
-	{"von": LEITSTAND, "nach": ARCHIV, "kosten": 1500},
+	{"von": LAGER, "nach": LABOR, "kosten": 1250},
+	{"von": KANTINE, "nach": GENERATOR, "kosten": 1250},
+	{"von": LABOR, "nach": REAKTOR, "kosten": 1500},
+	{"von": GENERATOR, "nach": REAKTOR, "kosten": 1500},
+	{"von": LAGER, "nach": UNTERKUENFTE, "kosten": 1500},
+	{"von": KANTINE, "nach": UNTERKUENFTE, "kosten": 1500},
+	{"von": LAGER, "nach": KRANKENSTATION, "kosten": 2000},
+	{"von": LABOR, "nach": KRANKENSTATION, "kosten": 2000},
+	{"von": KANTINE, "nach": PUMPWERK, "kosten": 2000},
+	{"von": GENERATOR, "nach": PUMPWERK, "kosten": 2000},
+	{"von": HAENGEBANK, "nach": LEITSTAND, "kosten": 1750},
+	{"von": HAENGEBANK, "nach": ARCHIV, "kosten": 1750},
+	{"von": LEITSTAND, "nach": ARCHIV, "kosten": 2000},
+	{"von": HAENGEBANK, "nach": FUNK, "kosten": 2250},
+	{"von": LEITSTAND, "nach": FUNK, "kosten": 2250},
+	{"von": LEITSTAND, "nach": LUEFTUNG, "kosten": 2500},
+	{"von": LUEFTUNG, "nach": WAFFENKAMMER, "kosten": 5000},
 ]
+
+## Sicherungen, die in Unterkünften, Pumpwerk und Funkzentrale liegen; ohne alle drei bleibt die Waffenkammer zu.
+const SICHERUNGEN := 3
 
 ## Förderkorb: was die Instandsetzung kostet (danach fährt er kostenlos zwischen den Etagen)
 const FOERDERKORB_KOSTEN := 3000
@@ -118,10 +163,10 @@ const EINSTIEGE_ROH := [
 	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(30, 0, 12), "blick": Vector3(0, 0, -1)},
 	{"bereich": KANTINE, "art": "rohr", "ort": Vector3(17, 0, -6), "blick": Vector3(0, 0, 1)},
 	{"bereich": KANTINE, "art": "gitter", "ort": Vector3(21, 0, -1)},
-	{"bereich": LABOR, "art": "schacht", "ort": Vector3(-34, 0, -20), "blick": Vector3(1, 0, 0)},
+	{"bereich": LABOR, "art": "schacht", "ort": Vector3(-34, 0, -18.5), "blick": Vector3(1, 0, 0)},
 	{"bereich": LABOR, "art": "rohr", "ort": Vector3(-22, 0, -32), "blick": Vector3(0, 0, 1)},
 	{"bereich": LABOR, "art": "gitter", "ort": Vector3(-19, 0, -22)},
-	{"bereich": GENERATOR, "art": "schacht", "ort": Vector3(32, 0, -20), "blick": Vector3(-1, 0, 0)},
+	{"bereich": GENERATOR, "art": "schacht", "ort": Vector3(32, 0, -30.5), "blick": Vector3(-1, 0, 0)},
 	{"bereich": GENERATOR, "art": "rohr", "ort": Vector3(29, 0, -32), "blick": Vector3(0, 0, 1)},
 	{"bereich": GENERATOR, "art": "gitter", "ort": Vector3(19, 0, -18)},
 	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(-12, 0, -38), "blick": Vector3(1, 0, 0)},
@@ -141,6 +186,29 @@ const EINSTIEGE_ROH := [
 	{"bereich": ARCHIV, "art": "schacht", "ort": Vector3(-26, ETAGE_HOEHE, 7), "blick": Vector3(1, 0, 0)},
 	{"bereich": ARCHIV, "art": "rohr", "ort": Vector3(-20, ETAGE_HOEHE, 13), "blick": Vector3(0, 0, -1)},
 	{"bereich": ARCHIV, "art": "gitter", "ort": Vector3(-18, ETAGE_HOEHE, 7)},
+	# Erweiterung unten
+	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-50, 0, -8), "blick": Vector3(1, 0, 0)},
+	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-42, 0, 2), "blick": Vector3(0, 0, -1)},
+	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-50, 0, -25), "blick": Vector3(1, 0, 0)},
+	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-44, 0, -32), "blick": Vector3(0, 0, 1)},
+	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(52, 0, -6), "blick": Vector3(-1, 0, 0)},
+	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(52, 0, -22), "blick": Vector3(-1, 0, 0)},
+	{"bereich": PUMPWERK, "art": "rohr", "ort": Vector3(45, 0, -30), "blick": Vector3(0, 0, 1)},
+	{"bereich": PUMPWERK, "art": "gitter", "ort": Vector3(42, 0, -12)},
+	{"bereich": UNTERKUENFTE, "art": "schacht", "ort": Vector3(-32, 0, 26), "blick": Vector3(1, 0, 0)},
+	{"bereich": UNTERKUENFTE, "art": "rohr", "ort": Vector3(-21, 0, 32), "blick": Vector3(0, 0, -1)},
+	{"bereich": UNTERKUENFTE, "art": "schacht", "ort": Vector3(32, 0, 26), "blick": Vector3(-1, 0, 0)},
+	{"bereich": UNTERKUENFTE, "art": "rohr", "ort": Vector3(21, 0, 32), "blick": Vector3(0, 0, -1)},
+	{"bereich": UNTERKUENFTE, "art": "gitter", "ort": Vector3(0, 0, 25.5)},
+	# Erweiterung oben
+	{"bereich": FUNK, "art": "schacht", "ort": Vector3(26, ETAGE_HOEHE, -2), "blick": Vector3(-1, 0, 0)},
+	{"bereich": FUNK, "art": "rohr", "ort": Vector3(20, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},
+	{"bereich": FUNK, "art": "gitter", "ort": Vector3(15, ETAGE_HOEHE, 4)},
+	{"bereich": LUEFTUNG, "art": "schacht", "ort": Vector3(-24, ETAGE_HOEHE, -25), "blick": Vector3(1, 0, 0)},
+	{"bereich": LUEFTUNG, "art": "rohr", "ort": Vector3(-8, ETAGE_HOEHE, -32), "blick": Vector3(0, 0, 1)},
+	{"bereich": LUEFTUNG, "art": "gitter", "ort": Vector3(-7, ETAGE_HOEHE, -21)},
+	{"bereich": WAFFENKAMMER, "art": "schacht", "ort": Vector3(12, ETAGE_HOEHE, -26), "blick": Vector3(-1, 0, 0)},
+	{"bereich": WAFFENKAMMER, "art": "rohr", "ort": Vector3(8, ETAGE_HOEHE, -32), "blick": Vector3(0, 0, 1)},
 ]
 
 
@@ -167,7 +235,7 @@ static func _strecke(c: float, ist_x: bool, etage := 0) -> float:
 	var beste := INF
 	var linie := 0.0
 	for raum in RAEUME_ROH:
-		if int(raum.get("etage", 0)) != etage:
+		if int(raum.get("etage", 0)) != etage or not raum.get("linien", true):
 			continue
 		var r: Rect2 = raum.rechteck
 		for e in ([r.position.x, r.end.x] if ist_x else [r.position.y, r.end.y]):

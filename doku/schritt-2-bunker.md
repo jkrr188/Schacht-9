@@ -28,6 +28,11 @@ die Klangregie und der Lichtblick beachten das. Der Schacht ist an jeder Haltest
 Schachttor ist nur offen, wo der Korb steht, und nur dort lässt das Navigationsnetz Zombies in den Korb (`Foerderkorb.nav_quader`).
 Die Regie schickt Zombies nur aus Einstiegen der Etage, auf der der Spieler ist.
 
+**Erweiterung:** Sechs weitere Bereiche (Krankenstation, Unterkünfte, Pumpwerk, Funkzentrale, Lüftungszentrale, Waffenkammer) legen Ringe
+um die alten Räume. Ihre Räume tragen `linien = false`: ihre Wände zählen beim Strecken nicht als Wandlinien, damit sich keine Orte der
+älteren Räume verschieben; eingerichtet werden sie in `fluegel.gd` über `_ort`. Damit sind alle 20 Render-Ebenen belegt (Bereiche 15 bis 20).
+Die Waffenkammer braucht `BunkerPlan.SICHERUNGEN` (Bunker.sicherungen, `sicherung_auslegen`, Sicherungskasten in der Lüftungszentrale).
+
 Meter, Boden der unteren Etage auf y = 0, Norden ist −z.
 
 **Rohmaß und Streckung:** Der Grundriss und die Einrichtung sind in einem Rohmaß notiert (`RAEUME_ROH`, `EINSTIEGE_ROH`, die
@@ -57,6 +62,7 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/baukasten/beleuchtung.gd` | Neonröhren, Hängelampen, Notlicht, Scheinwerfer, Rundumlicht; Stromnetz mit Einschalt-Folge und Flackern |
 | `maps/bunker/einrichtung.gd` | Möbel, Maschinen, Tanks, Reaktor, Schilder und Lampen je Bereich; Geräusche der Umgebung |
 | `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
+| `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze, Munitionskiste |
 | `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |
 | `maps/bunker/foerderkorb.gd` | Förderkorb: Schachtgerüst, Tore, fahrende Plattform, Kaufpunkte |
 | `maps/bunker/schott.gd`, `kaufen/kaufpunkt.gd` | Panzerschott und alles, was man mit E benutzt (Schott, Munitionsschrank, Stromhebel) |
