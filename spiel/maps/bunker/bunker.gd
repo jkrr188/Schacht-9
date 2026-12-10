@@ -27,7 +27,8 @@ var umgebung: Environment
 
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
-var zahlenschloss: Zahlenschloss   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
+var zahlenschloss: Zahlenschloss
+var sammlung: Sammlung   ## zählt Wichtel, Notizen und die Schießbude (maps/bunker/leben.gd)   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
 var drohne: Waechterdrohne    ## Prototyp aus dem Privatlabor, begleitet den Spieler (spieler/waechterdrohne.gd)
 var sicherungen := 0          ## aufgehobene Sicherungen (öffnen zusammen mit Punkten die Waffenkammer)
 
@@ -73,6 +74,9 @@ func _ready() -> void:
 	Fluegel.new(self).alles()
 	Chefetage.new(self).alles()
 	Geheimkammer.new(self).alles()
+	Leben.new(self).alles()
+	Leitsystem.new(self).alles()
+	Fundstuecke.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -200,7 +204,7 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": beton, "sockel": Stoffe.farbe(Color(0.18, 0.3, 0.27)), "hoehe": 1.4, "streifen": true}
 		"pumpwerk", "gang_pumpwerk_kantine", "gang_pumpwerk_generator":
 			return {"wand": Stoffe.beton(Color(0.33, 0.34, 0.33), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.12, 0.22, 0.26)), "hoehe": 1.8, "streifen": true}
-		"schlafsaal_west", "schlafsaal_ost", "flur_sued", "gang_unterkuenfte_west", "gang_unterkuenfte_ost":
+		"schlafsaal_west", "gang_unterkuenfte_west":
 			return {"wand": Stoffe.beton(Color(0.46, 0.44, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.3, 0.28, 0.18)), "hoehe": 1.3, "streifen": true}
 		"funkzentrale", "gang_funk_bank", "gang_funk_leitstand":
 			return {"wand": Stoffe.beton(Color(0.4, 0.41, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.12, 0.17, 0.2)), "hoehe": 1.5, "streifen": true}
@@ -575,6 +579,13 @@ func pot_einstreichen(_sp: Spieler, k: Kaufpunkt, punkte: int) -> void:
 
 
 ## Der Code am Zahlenpad stimmt: Das Wandstück im Labor fährt in den Boden, die Kammer K ist offen.
+## Krach in der Map (Hupe des Gabelstaplers, Schaltknöpfe): Klang am Ort; ab weite > 0 kommen Zombies nachsehen.
+func krach(_sp: Spieler, ort: Vector3, art: String, weite: float) -> void:
+	Effekte.klang_bei(self, Kleinklang.hupe() if art == "hupe" else Kleinklang.knack(), ort, 0.0 if art == "hupe" else -6.0)
+	if weite > 0.0:
+		Tarnung.laerm(get_tree(), ort, weite)
+
+
 func kammer_oeffnen(tuer: Geheimtuer) -> void:
 	if is_instance_valid(tuer):
 		tuer.oeffnen()

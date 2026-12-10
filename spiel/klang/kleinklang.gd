@@ -67,3 +67,271 @@ static func _folge(toene: Array, laenge: float, staerke: float) -> AudioStreamWA
 				break
 			p[j] += (sin(TAU * f * t) + 0.3 * sin(TAU * f * 2.0 * t)) * exp(-t * 9.0) * staerke * smoothstep(0.0, 0.003, t)
 	return Klang._zu_wav(Klang._weich(p))
+
+
+## Glas zerspringt: heller Knack, dann Scherben, die ausklimpern.
+static func glas() -> AudioStreamWAV:
+	return _hole(&"glas", func():
+		var dauer := 0.55
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 77
+		var scherben := []
+		for i in 9:
+			scherben.append([z.randf_range(0.0, 0.22), z.randf_range(2600.0, 7200.0), z.randf_range(0.25, 0.6)])
+		var vor := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			var rausch := z.randf_range(-1.0, 1.0)
+			var hoch := rausch - vor   # nur die Höhen des Rauschens
+			vor = rausch
+			var s := hoch * 0.5 * exp(-t * 38.0)
+			for sch: Array in scherben:
+				var ts: float = t - sch[0]
+				if ts > 0.0:
+					s += sin(TAU * sch[1] * ts) * exp(-ts * 26.0) * sch[2] * 0.22
+			p[i] = s * smoothstep(0.0, 0.001, t)
+		return Klang._zu_wav(p))
+
+
+## Blech scheppert: Dose, die getroffen wird oder aufschlägt.
+static func blech() -> AudioStreamWAV:
+	return _hole(&"blech", func():
+		var dauer := 0.32
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 5
+		for i in n:
+			var t := float(i) / RATE
+			var s := 0.0
+			for f in [1180.0, 1730.0, 2890.0, 4310.0]:
+				s += sin(TAU * f * t + sin(TAU * 90.0 * t) * 0.8) * exp(-t * (16.0 + f * 0.004))
+			s = s * 0.16 + z.randf_range(-1.0, 1.0) * 0.3 * exp(-t * 90.0)
+			p[i] = s * smoothstep(0.0, 0.001, t)
+		return Klang._zu_wav(p))
+
+
+## Glocke: tiefer Schlag mit langem Nachklang (ruft Zombies).
+static func glocke() -> AudioStreamWAV:
+	return _hole(&"glocke", func():
+		var dauer := 2.6
+		var rate := RATE / 2
+		var n := int(rate * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		for i in n:
+			var t := float(i) / rate
+			var s := 0.0
+			# Teiltöne einer Glocke: Unterton, Prime, Terz, Quinte, Oberton
+			for teil: Array in [[0.5, 1.0, 1.1], [1.0, 0.9, 1.6], [1.19, 0.7, 2.2], [1.5, 0.5, 2.8], [2.0, 0.6, 3.4], [2.74, 0.3, 5.0]]:
+				s += sin(TAU * 392.0 * teil[0] * t) * teil[1] * exp(-t * teil[2])
+			p[i] = s * 0.12 * smoothstep(0.0, 0.002, t) * smoothstep(dauer, dauer - 0.2, t)
+		return _halb(p))
+
+
+## Der Grubenwichtel quiekt: kurzer Ton, der nach oben wegrutscht.
+static func quiek() -> AudioStreamWAV:
+	return _hole(&"quiek", func():
+		var dauer := 0.28
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var phase := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			var f := lerpf(900.0, 2300.0, pow(t / dauer, 0.6)) + sin(TAU * 31.0 * t) * 120.0
+			phase += TAU * f / RATE
+			p[i] = (sin(phase) + 0.35 * sin(phase * 2.0)) * 0.24 * smoothstep(0.0, 0.01, t) * smoothstep(dauer, dauer - 0.06, t)
+		return Klang._zu_wav(p))
+
+
+## Dumpfer Schlag gegen Stahl von innen (Isolierzelle, Spind, Leichensack).
+static func schlag() -> AudioStreamWAV:
+	return _hole(&"schlag", func():
+		var dauer := 0.5
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 12
+		var tief := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			tief = lerpf(tief, z.randf_range(-1.0, 1.0), 0.06)
+			var s := sin(TAU * (62.0 + 40.0 * exp(-t * 30.0)) * t) * exp(-t * 11.0) * 0.6
+			s += sin(TAU * 148.0 * t) * exp(-t * 16.0) * 0.25 + sin(TAU * 311.0 * t) * exp(-t * 24.0) * 0.12
+			s += tief * 1.2 * exp(-t * 30.0)
+			p[i] = s * 0.75 * smoothstep(0.0, 0.002, t)
+		return Klang._zu_wav(p))
+
+
+## Spindtür: Blech knarrt auf und schlägt an.
+static func spind() -> AudioStreamWAV:
+	return _hole(&"spind", func():
+		var dauer := 0.6
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 3
+		var phase := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			# Knarren: Sägezahn, dessen Tonhöhe stockend steigt
+			var f := 140.0 + 260.0 * t / dauer + sin(TAU * 13.0 * t) * 40.0
+			phase += f / RATE
+			var knarr := (fposmod(phase, 1.0) * 2.0 - 1.0) * 0.16 * smoothstep(0.0, 0.03, t) * smoothstep(0.42, 0.3, t)
+			var ts := t - 0.4
+			var anschlag := 0.0
+			if ts > 0.0:
+				anschlag = (sin(TAU * 520.0 * ts) + sin(TAU * 1370.0 * ts) * 0.6) * exp(-ts * 30.0) * 0.3 + z.randf_range(-1.0, 1.0) * 0.25 * exp(-ts * 80.0)
+			p[i] = knarr + anschlag
+		return Klang._zu_wav(Klang._weich(p)))
+
+
+## Schreck: zwei schrille Töne gegeneinander, schnell wieder weg.
+static func schreck() -> AudioStreamWAV:
+	return _hole(&"schreck", func():
+		var dauer := 0.9
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		for i in n:
+			var t := float(i) / RATE
+			var s := 0.0
+			for f in [587.0, 622.0, 1174.0, 1245.0, 1760.0]:
+				s += sin(TAU * f * t + sin(TAU * 6.0 * t) * 0.6)
+			p[i] = s * 0.07 * smoothstep(0.0, 0.004, t) * exp(-t * 3.2)
+		return Klang._zu_wav(p))
+
+
+## Dampf zischt (Schleife von einer Sekunde).
+static func dampf() -> AudioStreamWAV:
+	return _hole(&"dampf", func():
+		var n := RATE
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 21
+		var vor := 0.0
+		var band := 0.0
+		for i in n:
+			var rausch := z.randf_range(-1.0, 1.0)
+			var hoch := rausch - vor * 0.85
+			vor = rausch
+			band = lerpf(band, hoch, 0.5)
+			p[i] = band * 0.22 * (0.85 + 0.15 * sin(TAU * 7.0 * float(i) / RATE))
+		# Anfang und Ende ineinander blenden, damit die Schleife nicht knackt
+		var blende := int(RATE * 0.05)
+		for i in blende:
+			var f := float(i) / blende
+			p[i] = p[i] * f + p[n - blende + i] * (1.0 - f)
+		var w := Klang._zu_wav(p.slice(0, n - blende))
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n - blende
+		return w)
+
+
+## Radio: eigene kleine Melodie aus dem Kofferradio (Schleife), dünn und blechern, mit Rauschen darunter.
+static func radio() -> AudioStreamWAV:
+	return _hole(&"radio", func():
+		# Halbtöne über A (220 Hz), -99 = Pause; je Note ein Achtel
+		var melodie := [0, 4, 7, 12, 7, 4, 0, -99, 2, 5, 9, 14, 9, 5, 2, -99, 4, 7, 11, 16, 14, 11, 7, 4, 5, 9, 12, 9, 7, 4, 0, -99]
+		var bass := [0, 0, -5, -5, 2, 2, -3, -3, 4, 4, -1, -1, 5, 5, 0, 0]
+		var achtel := 0.19
+		var rate := RATE / 2
+		var je := int(rate * achtel)
+		var n := je * melodie.size()
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 9
+		var tief := 0.0
+		for i in n:
+			var k := int(i / float(je))
+			var t := float(i % je) / rate
+			var s := 0.0
+			var ton: int = melodie[k]
+			if ton > -50:
+				var f := 220.0 * pow(2.0, ton / 12.0)
+				s += signf(sin(TAU * f * t)) * 0.1 * exp(-t * 7.0) + sin(TAU * f * 2.0 * t) * 0.06 * exp(-t * 9.0)
+			var fb: float = 110.0 * pow(2.0, int(bass[int(k / 2.0)]) / 12.0)
+			s += sin(TAU * fb * (float(i) / rate)) * 0.07
+			# Mittelwellen-Klang: Tiefen weg, dazu Rauschen und ein langsames Schwanken des Empfangs
+			var rausch := z.randf_range(-1.0, 1.0)
+			tief = lerpf(tief, s, 0.02)
+			var schwank := 0.75 + 0.25 * sin(TAU * 0.4 * float(i) / rate)
+			p[i] = ((s - tief) * schwank + rausch * 0.018) * smoothstep(0.0, 0.002, t)
+		var w := _halb(p)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n
+		return w)
+
+
+## Radio geht an oder aus: Knacken des Schalters.
+static func knack() -> AudioStreamWAV:
+	return _hole(&"knack", func():
+		var n := int(RATE * 0.06)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 2
+		for i in n:
+			var t := float(i) / RATE
+			p[i] = (z.randf_range(-1.0, 1.0) * 0.5 + sin(TAU * 1900.0 * t) * 0.4) * exp(-t * 160.0) * 0.6
+		return Klang._zu_wav(p))
+
+
+## Wie Klang._zu_wav, aber mit halber Abtastrate (lange, dumpfe Klänge: halbe Rechenzeit).
+static func _halb(proben: PackedFloat32Array) -> AudioStreamWAV:
+	var w := Klang._zu_wav(proben)
+	w.mix_rate = RATE / 2
+	return w
+
+
+## Die langen Klänge einmal vorab rechnen (beim Laden der Map), damit der erste Glockenschlag nicht ruckelt.
+static func vorwaermen() -> void:
+	glocke()
+	radio()
+	dampf()
+	glas()
+
+
+## Papier raschelt (Zettel aufheben).
+static func papier() -> AudioStreamWAV:
+	return _hole(&"papier", func():
+		var dauer := 0.3
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 8
+		var vor := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			var rausch := z.randf_range(-1.0, 1.0)
+			var hoch := rausch - vor
+			vor = rausch
+			var huelle := (0.5 + 0.5 * sin(TAU * 11.0 * t)) * smoothstep(0.0, 0.03, t) * smoothstep(dauer, dauer - 0.1, t)
+			p[i] = hoch * 0.16 * huelle * (1.0 if z.randf() > 0.3 else 0.2)
+		return Klang._zu_wav(p))
+
+
+## Hupe des Gabelstaplers: zwei raue Töne übereinander.
+static func hupe() -> AudioStreamWAV:
+	return _hole(&"hupe", func():
+		var dauer := 0.55
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		for i in n:
+			var t := float(i) / RATE
+			var s := 0.0
+			for f in [349.0, 440.0]:
+				s += fposmod(t * f, 1.0) * 2.0 - 1.0
+			p[i] = s * 0.16 * smoothstep(0.0, 0.01, t) * smoothstep(dauer, dauer - 0.04, t)
+		return Klang._zu_wav(Klang._weich(p)))

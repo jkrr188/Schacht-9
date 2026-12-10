@@ -105,11 +105,29 @@ static func stufe_von(s: float) -> int:
 static func laerm(baum: SceneTree, ort: Vector3, weite: float) -> void:
 	if baum == null:
 		return
+	if OS.has_environment("S9_DEBUG"):
+		var st := get_stack()
+		print("DEBUG laerm %s weite %.0f von %s:%s" % [ort, weite, st[1].source.get_file() if st.size() > 1 else "?", st[1].line if st.size() > 1 else 0])
 	for z in baum.get_nodes_in_group(GRUPPE_HOERER):
 		var d: float = (z as Node3D).global_position.distance_to(ort)
 		var w := weite * ((z as Zombie).hoer_faktor if z is Zombie else 1.0)   # Horcher hören weiter
 		if d < w:
 			z.hoeren(ort, d < w * GENAU_ANTEIL)
+
+
+## Lärm, der nicht vom Spieler kommt (Radio, Glocke, zerspringendes Glas): Zombies in Hörweite gehen nachsehen,
+## wissen aber auch aus der Nähe nicht, wo der Spieler steht. So lockt man sie weg.
+static func locken(baum: SceneTree, ort: Vector3, weite: float) -> void:
+	if baum == null:
+		return
+	if OS.has_environment("S9_DEBUG"):
+		var st := get_stack()
+		print("DEBUG locken %s weite %.0f von %s:%s" % [ort, weite, st[1].source.get_file() if st.size() > 1 else "?", st[1].line if st.size() > 1 else 0])
+	for z in baum.get_nodes_in_group(GRUPPE_HOERER):
+		var d: float = (z as Node3D).global_position.distance_to(ort)
+		var w := weite * ((z as Zombie).hoer_faktor if z is Zombie else 1.0)
+		if d < w:
+			z.hoeren(ort, false)
 
 
 func aktualisieren(l: float, ist_geduckt: bool, tempo: float) -> void:

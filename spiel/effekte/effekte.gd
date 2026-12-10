@@ -140,6 +140,28 @@ static func funken(welt: Node, punkt: Vector3, normale: Vector3, menge := 18) ->
 	_partikel(welt, punkt, normale, _funken(), menge, 3.0, 0.35, Vector3(0.012, 0.012, 0.012))
 
 
+## Scherben, Spritzer, Konfetti: kleine Würfel in einer Farbe fliegen vom Treffpunkt weg (in Richtung normale).
+static func splitter(welt: Node, punkt: Vector3, normale: Vector3, farbe: Color, menge := 14, tempo := 3.5) -> void:
+	if welt == null or not welt.is_inside_tree():
+		return
+	_partikel(welt, punkt, normale, _splitter(farbe), menge, tempo, 0.6, Vector3(0.022, 0.022, 0.022))
+
+
+static var _splitter_stoffe := {}
+
+static func _splitter(farbe: Color) -> StandardMaterial3D:
+	var k := farbe.to_html(false)
+	if not _splitter_stoffe.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = farbe
+		m.roughness = 0.3
+		m.emission_enabled = true
+		m.emission = farbe
+		m.emission_energy_multiplier = 0.25
+		_splitter_stoffe[k] = m
+	return _splitter_stoffe[k]
+
+
 ## Blutspritzer bei Treffern auf Gegner.
 static func blut(welt: Node, punkt: Vector3, richtung: Vector3, kopf: bool) -> void:
 	var menge := 22 if kopf else 10
