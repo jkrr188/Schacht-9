@@ -50,6 +50,8 @@ var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
+var schub_bis := -1.0            ## Notfallinjektor: bis zu dieser Spielzeit (tarnung.uhr) schneller
+var _letzter_treffer := -100.0   ## Spielzeit des letzten Schlags (Panzerplatte)
 var gesundheit := Gesundheit.new()
 var granaten := Granaten.new()   ## Handgranaten (G) und Resonanzkerne (Q) am Gürtel
 var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)
@@ -172,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	if _duckt:
 		ziel_tempo = TEMPO_DUCKEN
 	elif sprintet_mit(eingabe):
-		ziel_tempo = TEMPO_SPRINT * sprint_faktor
+		ziel_tempo = TEMPO_SPRINT * sprint_faktor * (Anzug.SCHUB if tarnung.uhr < schub_bis else 1.0)
 	elif waffe and waffe.zielen > 0.5:
 		ziel_tempo = TEMPO_ZIELEN
 	var ziel := richtung * ziel_tempo
@@ -292,6 +294,11 @@ func granate_werfen(art: String) -> Granate:
 func schaden_nehmen(menge: float, von: Vector3) -> void:
 	if tot or menge <= 0.0:
 		return
+	# Panzerplatte: nach einer Weile Ruhe fängt sie den ersten Schlag zum Teil ab
+	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= Anzug.PLATTE_RUHE:
+		menge *= 1.0 - Anzug.PLATTE_ANTEIL
+		anzug.platte_faengt.emit()
+	_letzter_treffer = tarnung.uhr
 	var toedlich := gesundheit.schaden(menge)
 	# Kopf ruckt vom Schlag weg, das Bild bebt, die Waffe wird zur Seite gestoßen
 	var seite := clampf((Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * (von - global_position)).x, -1.0, 1.0)
@@ -305,6 +312,8 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 			anzug.injektor_bereit = false
 			gesundheit.tot = false
 			gesundheit.heilen(gesundheit.maximum * 0.55)
+			schub_bis = tarnung.uhr + Anzug.SCHUB_DAUER
+			anzug.injiziert.emit()
 			Steuerung.melden("Notfallinjektor verbraucht")
 		else:
 			sterben()
