@@ -20,7 +20,7 @@ const ALLE := {
 	"langer_lauf": {"name": "Langer Lauf", "platz": "lauf", "preis": 750, "info": "mehr Schaden und Reichweite"},
 	"kurzlauf": {"name": "Kurzlauf", "platz": "lauf", "preis": 500, "info": "handlich aus der Hüfte, kürzere Reichweite"},
 	"praezisionslauf": {"name": "Präzisionslauf", "platz": "lauf", "preis": 1000, "info": "trifft genau, auch auf Distanz"},
-	"schwerer_lauf": {"name": "Schwerer Lauf", "platz": "lauf", "preis": 1250, "info": "viel mehr Schaden, langsamer"},
+	"schwerer_lauf": {"name": "Schwerer Lauf", "platz": "lauf", "preis": 1250, "info": "viel mehr Schaden, durchschlägt einen Zombie, langsamer"},
 	"griff": {"name": "Griff", "platz": "unterlauf", "preis": 500, "info": "weniger Rückstoß"},
 	"laser": {"name": "Laser", "platz": "unterlauf", "preis": 750, "info": "trifft aus der Hüfte"},
 	"magazin_gross": {"name": "Großes Magazin", "platz": "magazin", "preis": 1000, "info": "anderthalbmal so viel Schuss"},
@@ -146,6 +146,7 @@ static func werte(d: WaffenDaten, liste: Array) -> WaffenDaten:
 				w.reichweite_voll *= 1.4
 				w.reichweite_null *= 1.4
 				w.rueckstoss_hoch *= 1.2
+				w.durchschlag += 1
 			"klappschaft":
 				w.streuung_huefte *= 0.75
 				w.rueckstoss_hoch *= 1.15

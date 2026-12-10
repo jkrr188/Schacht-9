@@ -16,6 +16,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Pistolen: Dienstpistole, Wachpistole, Schnellfeuerpistole, Revolver · Schrot: Pumpgun (lädt Patrone für Patrone,
   repetiert nach jedem Schuss), Doppelflinte · Maschinenpistole · Sturmgewehr (Holzschaft, Dauerfeuer). Schrot verteilt
   8 bis 10 Kugeln, die pro Zombie als ein Treffer zählen. Jede Art hat ihren eigenen Schussklang.
+  **Durchschlag**: Kugeln von Sturmgewehr (ein Zombie) und Revolver (zwei) fliegen durch den Getroffenen weiter und
+  treffen den nächsten dahinter mit 60 % der Wucht (`WaffenDaten.durchschlag`, `Schaden.nach_durchschlag`); der
+  schwere Lauf gibt jeder Waffe einen Zombie Durchschlag dazu. Lohnt sich, wenn das Rudel im Gang hintereinander kommt.
 - **Startwaffe** im Hauptmenü wählen (alle Waffen, gilt für alle Maps und wird gespeichert).
 - **Waffeneditor** im Hauptmenü („Anpassen“): Die Startwaffe steht groß über die ganze Fläche (ziehen dreht, Mausrad
   zoomt), Marken an der Waffe zeigen die Plätze. Links alle Waffen nach Art, rechts die sechs Plätze als Kacheln: ein Klick

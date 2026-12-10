@@ -23,6 +23,7 @@ rueckstoss_seite = 0.9
 halbautomatisch = true
 schrot = 1
 schrot_streuung = 0.0
+durchschlag = 2
 einzeln_laden = false
 repetieren = false
 preis = 900

@@ -949,6 +949,7 @@ func teste_schuss_im_testraum() -> void:
 	projektil.starten(bohrer, Vector3(110, 1, 2), Vector3.FORWARD)
 	pruefe(await warte_bis(func(): return hinten.leben < 1000.0, 3.0), "Bohrer trifft zwei Ziele hintereinander")
 	pruefe(vorne.leben < hinten.leben and vorne.leben >= 1000.0 - bohrer.werte.schaden, "Bohrer trifft jedes Ziel einmal und verliert Wirkung")
+	await teste_durchschlag_im_testraum(szene, spieler)
 
 
 func _bohrziel(szene: Node, ort: Vector3) -> ZielZombie:
@@ -1623,3 +1624,42 @@ func teste_haende_im_testraum(spieler: Spieler) -> void:
 			patrone = patrone or pump._haende._patrone.visible
 		pruefe(patrone, "Pumpgun: die Hand bringt Patronen zur Ladeluke")
 		pruefe(not pump._haende._patrone.visible or not pump.laedt_nach, "nach dem Laden ist die Hand leer")
+
+
+## Durchschlag: Gewehr und Revolver treffen durch den ersten Zombie den nächsten dahinter, mit weniger Wucht.
+func teste_durchschlag_im_testraum(szene: Node, spieler: Spieler) -> void:
+	nahe(Schaden.nach_durchschlag(100.0, 0), 100.0, "erster Zombie: voller Schaden")
+	nahe(Schaden.nach_durchschlag(100.0, 2), 100.0 * Schaden.FAKTOR_DURCHSCHLAG * Schaden.FAKTOR_DURCHSCHLAG, "dritter Zombie: zweimal geschwächt")
+	pruefe(Arsenal.daten("sturmgewehr").durchschlag == 1 and Arsenal.daten("revolver").durchschlag == 2
+		and Arsenal.daten("dienstpistole").durchschlag == 0 and Arsenal.daten("pumpgun").durchschlag == 0, "Durchschlag je Waffe")
+	pruefe(Aufsaetze.werte(Arsenal.daten("maschinenpistole"), ["schwerer_lauf"]).durchschlag == 1, "schwerer Lauf durchschlägt einen Zombie")
+	var ziele: Array[ZielZombie] = []
+	for i in 4:
+		ziele.append(_bohrziel(szene, Vector3(130, 1, -3.0 * i)))
+	await physics_frame
+	for fall: Array in [["dienstpistole", 1], ["sturmgewehr", 2], ["revolver", 3]]:
+		var w := spieler.arsenal.geben(Arsenal.daten(fall[0]), false)
+		w.werte.streuung_huefte = 0.0
+		w.werte.streuung_visier = 0.0
+		spieler.velocity = Vector3.ZERO
+		for z in ziele:
+			z.leben = 1000.0
+		spieler.kamera.global_transform = Transform3D(Basis.IDENTITY, Vector3(130, 1, 4))
+		var treffer := [0]
+		var zaehlen := func(_art): treffer[0] += 1
+		w.getroffen.connect(zaehlen)
+		w._schuss_strahlen()
+		w.getroffen.disconnect(zaehlen)
+		var getroffen := 0
+		for z in ziele:
+			if z.leben < 1000.0:
+				getroffen += 1
+		pruefe(getroffen == fall[1], "%s trifft %d Ziele in einer Reihe (%d)" % [fall[0], fall[1], getroffen])
+		pruefe(ziele[0].leben < 1000.0 and treffer[0] == 1, "%s: das vorderste Ziel ist getroffen, die Anzeige meldet einmal" % fall[0])
+		if fall[1] >= 2:
+			var erster := 1000.0 - ziele[0].leben
+			var zweiter := 1000.0 - ziele[1].leben
+			pruefe(zweiter < erster and zweiter > erster * 0.5, "%s: hinten kommt weniger an (%.0f, dann %.0f)" % [fall[0], erster, zweiter])
+	for z in ziele:
+		z.queue_free()
+	await create_timer(2.0).timeout   # Blut und Schadenszahlen ausklingen lassen, sonst meldet Godot beim Beenden belegte Ressourcen
