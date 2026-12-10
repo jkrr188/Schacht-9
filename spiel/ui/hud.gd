@@ -1,6 +1,6 @@
 class_name Hud
 extends CanvasLayer
-## Fadenkreuz, Trefferanzeige, Munition, Bildrate, Tastenhilfe und Pausenhinweis.
+## Fadenkreuz, Trefferanzeige, Munition, Bildrate, Tastenhilfe und das Pausenmenü (ui/pausenmenue.gd).
 ## In einer Partie zusätzlich: Punkte, Welle, Ansagen, Kaufhinweis, Verletzung (roter Rand und Richtung), Partie-Ende
 ## und die Tarnung (VersteckAnzeige: Auge, Stufe, Ring, wenn ein Zombie etwas bemerkt), dazu die Anzugmodule (Modulleiste). Im Run statt der Welle die
 ## Abschnitte, das Ziel und der Balken des Reaktorwesens (RunAnzeige).
@@ -52,9 +52,8 @@ var _waffen_name: Label
 var _zweitwaffe: Label
 var _fps: Label
 var _anzeige_takt := 0.0
-var _pause: Label
+var pause: Pausenmenue
 var _hilfe: Label
-var _rot: ColorRect
 var _meldung: Label
 var _spieler: Spieler
 var _bunker: Bunker
@@ -73,6 +72,7 @@ var _blitz := 0.0                      ## kurzes Aufflackern des roten Rands nac
 var _ende: Control
 var _ende_titel: Label
 var _ende_text: Label
+var _ende_erfolge: Label
 var _ansage_tween: Tween
 var _plus_tween: Tween
 var _bude: Schiessbude
@@ -129,7 +129,7 @@ func verbinden_partie(b: Bunker) -> void:
 	versteck = VersteckAnzeige.new()
 	versteck.verbinden(b.spieler)
 	add_child(versteck)
-	move_child(versteck, 0)   # unter Texten und Pausenschleier
+	move_child(versteck, 0)   # unter den Texten
 	module = Modulleiste.new()
 	module.verbinden(b.spieler.anzug)
 	add_child(module)
@@ -157,6 +157,7 @@ func verbinden_schiessbude(s: Schiessbude) -> void:
 	_punkte.text = "0"
 	s.wertung.geaendert.connect(_punkte_neu)
 	s.wertung.serie_erreicht.connect(func(n: int): ansage("%d Kopfschüsse in Folge" % n, FARBE_KOPF))
+	s.wertung.geaendert.connect(_bude_melden)
 	ansage("Zombie-Grube · nur zum Spaß", Color(0.9, 0.88, 0.8))
 
 
@@ -222,14 +223,7 @@ func _ready() -> void:
 	_hilfe.offset_right = 900
 	_hilfe.offset_bottom = -36
 	_hilfe.modulate = Color(1, 1, 1, 0.5)
-	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause"
-	_pause = _label(34, HORIZONTAL_ALIGNMENT_CENTER)
-	_pause.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_pause.offset_left = -700
-	_pause.offset_right = 700
-	_pause.offset_top = -40
-	_pause.offset_bottom = 40
-	_pause.text = "Pause – zum Weiterspielen ins Fenster klicken · F3 Hauptmenü"
+	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen"
 	_meldung = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_meldung.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_meldung.offset_left = -400
@@ -307,14 +301,25 @@ func _ready() -> void:
 	_richtung.draw.connect(_zeichne_richtung)
 	add_child(_richtung)
 	_ende_bauen()
-	_rot = ColorRect.new()
-	_rot.color = Color(0, 0, 0, 0.45)
-	_rot.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_rot)
-	move_child(_rot, 0)
-	get_tree().create_timer(15.0).timeout.connect(func():
-		create_tween().tween_property(_hilfe, "modulate:a", 0.0, 2.0))
+	pause = Pausenmenue.new()
+	pause.lage_von = _lage
+	add_child(pause)
+	# Tastenhilfe nach 15 s ausblenden (als Tween am HUD: Ein Timer am Baum würde nach einem Map-Wechsel ins Leere rufen)
+	var hilfe_weg := create_tween()
+	hilfe_weg.tween_interval(15.0)
+	hilfe_weg.tween_property(_hilfe, "modulate:a", 0.0, 2.0)
+
+
+## Zeile fürs Pausenmenü: wo man gerade ist und wie es steht.
+func _lage() -> String:
+	if _bunker:
+		var teile := PackedStringArray(["Run" if _bunker.regie is RunRegie else "Bunker · Welle %s" % (_welle.text if _welle.text != "" else "–")])
+		teile.append("%d Punkte" % _bunker.konto.stand)
+		teile.append(Wellen.STUFEN_NAMEN[Steuerung.schwierigkeit])
+		return "  ·  ".join(teile)
+	if _bude:
+		return "Zombie-Grube  ·  %s Punkte" % _punkte.text
+	return "Schießstand"
 
 
 func _label(groesse: int, ausrichtung: HorizontalAlignment) -> Label:
@@ -341,9 +346,6 @@ func _process(delta: float) -> void:
 			_fps.text += "\n" + Grafik.messwerte(get_viewport())
 	_meldung.text = Steuerung.meldung
 	_meldung.visible = Time.get_ticks_msec() < Steuerung.meldung_bis
-	var pausiert := get_tree().paused
-	_pause.visible = pausiert
-	_rot.visible = pausiert
 	_blitz = maxf(_blitz - delta * 2.5, 0.0)
 	if _spieler:
 		var schwach := 1.0 - _spieler.gesundheit.anteil()
@@ -387,6 +389,12 @@ func _punkte_neu(stand: int, aenderung: int) -> void:
 	_plus_tween = create_tween().set_parallel()
 	_plus_tween.tween_property(_punkte_plus, "modulate:a", 0.0, 0.9).set_delay(0.3)
 	_plus_tween.tween_property(_punkte_plus, "offset_top", PLUS_OBEN - 20.0, 1.2)
+
+
+## Zombie-Grube: Bestwerte laufend nachführen; eine geschaffte Herausforderung wird groß angesagt.
+func _bude_melden(_punkte: int, _aenderung: int) -> void:
+	for zeile in Steuerung.grube_melden(_bude.wertung.punkte, _bude.wertung.beste_serie):
+		ansage(zeile, FARBE_KOPF)
 
 
 func _bude_anzeigen() -> void:
@@ -466,6 +474,20 @@ func _ende_bauen() -> void:
 	_ende_text.offset_top = -120
 	_ende_text.offset_bottom = 260
 	_ende.add_child(_ende_text)
+	_ende_erfolge = Label.new()
+	_ende_erfolge.add_theme_font_size_override("font_size", 24)
+	_ende_erfolge.add_theme_color_override("font_color", FARBE_KOPF)
+	_ende_erfolge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_ende_erfolge.add_theme_constant_override("outline_size", 6)
+	_ende_erfolge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ende_erfolge.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_ende_erfolge.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_ende_erfolge.offset_left = -800
+	_ende_erfolge.offset_right = 800
+	_ende_erfolge.offset_top = -430
+	_ende_erfolge.offset_bottom = -250
+	_ende_erfolge.visible = false
+	_ende.add_child(_ende_erfolge)
 
 
 func _partie_vorbei(statistik: Dictionary) -> void:
@@ -483,6 +505,10 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		var name: String = Wellen.STUFEN_NAMEN[i]
 		stufen.append("[%s]" % name if i == Steuerung.schwierigkeit else name)
 	var splitter: int = statistik.get("splitter", 0)
+	# neue Bestwerte und geschaffte Herausforderungen stehen golden über dem Text
+	var erfolge: PackedStringArray = statistik.get("erfolge", PackedStringArray())
+	_ende_erfolge.text = "\n".join(erfolge)
+	_ende_erfolge.visible = not erfolge.is_empty()
 	if statistik.get("run", false):
 		var geschafft: bool = statistik.get("geschafft", false)
 		_ende_titel.text = "Run geschafft" if geschafft else "Du bist gefallen"

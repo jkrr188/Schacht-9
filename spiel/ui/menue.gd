@@ -60,6 +60,8 @@ var _waffen_text: Label
 var _ausruestung_text: Label
 var anpassen: Button               ## öffnet den Waffeneditor
 var editor: Waffeneditor
+var bestwerte: Button               ## öffnet Bestwerte und Herausforderungen (ui/bestenseite.gd)
+var einstellungen: Button           ## öffnet die Einstellungen (ui/einstellungsmenue.gd)
 var frei_knopf: Button
 var normal_knopf: Button
 var _schalter: Control
@@ -214,6 +216,12 @@ func _spalte() -> void:
 		fenster.name = "Skillmenue"
 		fenster.menue = self
 		add_child(fenster))
+	bestwerte = _knopf("Herausforderungen", 20, Vector2(230, 46))
+	aktionen.add_child(bestwerte)
+	bestwerte.pressed.connect(bestwerte_oeffnen)
+	einstellungen = _knopf("Einstellungen", 20, Vector2(190, 46))
+	aktionen.add_child(einstellungen)
+	einstellungen.pressed.connect(einstellungen_oeffnen)
 	spalte.add_child(_abstand(8))
 	spalte.add_child(_text("Pfeiltasten und Enter oder Maus · F2 Grafikstufe · F11 Vollbild · im Spiel: Esc Pause, F3 zurück hierher, Mausrad Waffe wechseln", 16, Color(1, 1, 1, 0.35)))
 	# leiser Klick bei jedem Knopf der Spalte (Editor und Skilltree bleiben wie sie sind)
@@ -254,6 +262,30 @@ func editor_oeffnen() -> void:
 		figur.process_mode = Node.PROCESS_MODE_INHERIT
 		_startwaffe_zeigen()
 		anpassen.grab_focus())
+
+
+## Bestwerte, Herausforderungen und Lackierungen über dem Menü öffnen.
+func bestwerte_oeffnen() -> Bestenseite:
+	var seite := get_node_or_null("Bestenseite") as Bestenseite
+	if seite or startet:
+		return seite
+	seite = Bestenseite.new()
+	seite.name = "Bestenseite"
+	add_child(seite)
+	seite.geschlossen.connect(bestwerte.grab_focus)
+	return seite
+
+
+## Einstellungen über dem Menü öffnen (Maus, Sichtfeld, Ton, Grafik).
+func einstellungen_oeffnen() -> Einstellungsmenue:
+	var seite := get_node_or_null("Einstellungsmenue") as Einstellungsmenue
+	if seite or startet:
+		return seite
+	seite = Einstellungsmenue.new()
+	seite.name = "Einstellungsmenue"
+	add_child(seite)
+	seite.geschlossen.connect(einstellungen.grab_focus)
+	return seite
 
 
 ## Schalter oben rechts: Frei (mit Ausrüstung spawnen) oder Normal (nackte Waffe). Wird gespeichert.

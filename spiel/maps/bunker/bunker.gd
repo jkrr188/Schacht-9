@@ -489,6 +489,7 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 		statistik["splitter"] = Steuerung.skilltree.partie_abrechnen(int(statistik.get("welle", 0)), int(statistik.get("kills", 0)))
 	statistik["funde"] = talente.funde   # schon beim Einsammeln gutgeschrieben (Kernmagnet)
 	statistik["splitter"] += talente.funde
+	statistik["erfolge"] = Steuerung.partie_melden(statistik)   # Bestwerte und Herausforderungen (fürs Endbild)
 	Steuerung._speichern()
 
 

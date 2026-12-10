@@ -405,10 +405,10 @@ func _zittern(delta: float) -> Vector3:
 	return welle / 1.5 * ZITTERN_MAX * _trauma * _trauma
 
 
-## Zusätzliches Sichtfeld (Grad) beim Sprinten und Rutschen; beim Zielen keins.
+## Zusätzliches Sichtfeld (Grad) beim Sprinten und Rutschen und aus den Einstellungen; beim Zielen keins.
 func fov_zusatz() -> float:
 	var zielt := waffe.zielen if waffe else 0.0
-	return _fov * (1.0 - zielt)
+	return (_fov + Einstellungen.sichtfeld_versatz()) * (1.0 - zielt)
 
 
 ## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.

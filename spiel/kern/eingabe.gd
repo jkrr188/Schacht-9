@@ -1,6 +1,7 @@
 class_name Steuerung
 extends Node
 ## Autoload „Eingabe“: Tastenbelegung, Mausfang, Pause, Vollbild, Mausempfindlichkeit, Grafikstufe, Schwierigkeit und Startwaffe.
+## Esc hält das Spiel an; das Pausenmenü dazu (Weiter, Einstellungen, Hauptmenü) hängt am HUD (ui/pausenmenue.gd).
 ## Im Hauptmenü (Gruppe „menue“) bleibt die Maus frei und es gibt keine Pause; F3 führt aus jeder Map dorthin zurück.
 ## Einstellungen werden in user://einstellungen.cfg gespeichert (~/.local/share/schacht-9/).
 
@@ -28,17 +29,20 @@ const SPERRE_NACH_FANG_MS := 200        ## so lange zählt ein Klick nach dem Zu
 static var maus_stufe := 1.0
 static var empfindlichkeit := GRUND_EMPFINDLICHKEIT
 static var empfindlichkeit_visier := GRUND_EMPFINDLICHKEIT * 0.7
+static var visier_faktor := 0.7                   ## Maus beim Zielen im Verhältnis zur Hüfte
 static var grafik_stufe := Grafik.HOCH
 static var schwierigkeit := Wellen.Stufe.NORMAL   ## gilt ab der nächsten Partie bzw. Welle
 static var modus := WELLEN                        ## Modus im Bunker, wählt das Hauptmenü (nicht gespeichert)
 static var startwaffe := Arsenal.START            ## Kennung der Waffe, mit der man in jede Map startet
 static var frei := true                           ## freier Modus: Startwaffe mit Aufsätzen und Resonanz aus dem Editor
 static var skilltree := Skilltree.new()
+static var herausforderungen := Herausforderungen.new()   ## Bestwerte, Herausforderungen und Lackierungen
 static var ausruestung := {}                      ## Kennung → Eintrag aus dem Waffeneditor (siehe Ausruestung)
 static var messwerte := false                     ## F4: Messwerte (Grafikkarte, Prozessor, Draw Calls) neben der Bildrate
 static var meldung := ""
 static var meldung_bis := 0
 static var _gefangen_seit := 0
+static var _bestwerte_offen := false              ## Bestwerte der Grube sind noch nicht gespeichert
 
 
 func _ready() -> void:
@@ -60,7 +64,18 @@ func _ready() -> void:
 		var m := InputEventMouseButton.new()
 		m.button_index = MAUS[aktion]
 		InputMap.action_add_event(aktion, m)
+	# neue Busse („Raum“ entsteht erst in einer Map) bekommen ihre Lautstärke aus den Einstellungen
+	AudioServer.bus_layout_changed.connect(_busse_neu, CONNECT_DEFERRED)
+	AudioServer.bus_renamed.connect(_bus_umbenannt, CONNECT_DEFERRED)
 	_laden()
+
+
+func _busse_neu() -> void:
+	Einstellungen.busse_anwenden()
+
+
+func _bus_umbenannt(_nummer: int, _alt: StringName, _neu: StringName) -> void:
+	Einstellungen.busse_anwenden()
 
 
 func _aktion(name: String) -> void:
@@ -70,24 +85,20 @@ func _aktion(name: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("vollbild"):
-		var w := get_window()
-		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-	elif event.is_action_pressed("grafik"):
-		grafik_stufe = (grafik_stufe + 1) % Grafik.NAMEN.size()
-		Grafik.anwenden(get_tree(), grafik_stufe)
-		melden("Grafik: %s" % Grafik.NAMEN[grafik_stufe])
+		Einstellungen.setze_vollbild(get_window().mode == Window.MODE_WINDOWED)
 		_speichern()
+	elif event.is_action_pressed("grafik"):
+		setze_grafik((grafik_stufe + 1) % Grafik.NAMEN.size())
+		melden("Grafik: %s" % Grafik.NAMEN[grafik_stufe])
 	elif event.is_action_pressed("messwerte"):
-		messwerte = not messwerte
-		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), messwerte)
+		setze_messwerte(not messwerte)
 	elif im_menue():
 		return
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().paused = true
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		fangen()
-		get_tree().paused = false
+		weiter()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("szene"):
 		zum_menue()
@@ -121,6 +132,8 @@ static func im_menue() -> bool:
 ## Map starten (aus dem Menü) bzw. zurück ins Hauptmenü (F3).
 static func wechseln(pfad: String) -> void:
 	var baum := Engine.get_main_loop() as SceneTree
+	if _bestwerte_offen:
+		_speichern()   # Bestwerte aus der Zombie-Grube
 	baum.paused = false
 	baum.change_scene_to_file(pfad)
 
@@ -130,10 +143,36 @@ static func zum_menue() -> void:
 	wechseln(MENUE)
 
 
+## Pause beenden: Maus fangen und weiterspielen (Klick ins Fenster oder „Weiter“ im Pausenmenü).
+static func weiter() -> void:
+	fangen()
+	(Engine.get_main_loop() as SceneTree).paused = false
+
+
 static func setze_maus_stufe(wert: float) -> void:
 	maus_stufe = clampf(wert, 0.2, 5.0)
 	empfindlichkeit = GRUND_EMPFINDLICHKEIT * maus_stufe
-	empfindlichkeit_visier = empfindlichkeit * 0.7
+	empfindlichkeit_visier = empfindlichkeit * visier_faktor
+
+
+## Maus beim Zielen im Verhältnis zur Hüfte (0,7 = etwas ruhiger).
+static func setze_visier_faktor(wert: float) -> void:
+	visier_faktor = clampf(wert, 0.3, 1.5)
+	empfindlichkeit_visier = empfindlichkeit * visier_faktor
+
+
+## Grafikstufe wählen (F2 oder Einstellungsmenü), sofort anwenden und speichern.
+static func setze_grafik(stufe: int) -> void:
+	grafik_stufe = clampi(stufe, 0, Grafik.NAMEN.size() - 1)
+	Grafik.anwenden(Engine.get_main_loop() as SceneTree, grafik_stufe)
+	_speichern()
+
+
+## Messwerte neben der Bildrate (F4 oder Einstellungsmenü); wird nicht gespeichert.
+static func setze_messwerte(an: bool) -> void:
+	messwerte = an
+	var baum := Engine.get_main_loop() as SceneTree
+	RenderingServer.viewport_set_measure_render_time(baum.root.get_viewport_rid(), an)
 
 
 static func ist_gefangen() -> bool:
@@ -160,6 +199,28 @@ static func setze_frei(an: bool) -> void:
 	if startwaffe not in Arsenal.startwahl(frei):
 		startwaffe = Arsenal.START
 	_speichern()
+
+
+## Ende einer Partie im Bunker: Bestwerte nachführen und Herausforderungen belohnen. Gibt die Zeilen fürs Endbild
+## zurück (neue Bestwerte, geschaffte Herausforderungen). Speichern macht der Aufrufer.
+static func partie_melden(statistik: Dictionary) -> PackedStringArray:
+	var zeilen := herausforderungen.partie_melden(statistik, schwierigkeit)
+	for id in herausforderungen.abholen(skilltree):
+		zeilen.append(Herausforderungen.zeile(id))
+	return zeilen
+
+
+## Zombie-Grube: Punkte und Serie laufend melden. Gibt die Zeilen der dabei geschafften Herausforderungen zurück
+## (dann wird gleich gespeichert, sonst erst beim Verlassen der Map).
+static func grube_melden(punkte: int, beste_serie: int) -> PackedStringArray:
+	herausforderungen.grube_melden(punkte, beste_serie)
+	_bestwerte_offen = true
+	var zeilen := PackedStringArray()
+	for id in herausforderungen.abholen(skilltree):
+		zeilen.append(Herausforderungen.zeile(id))
+	if not zeilen.is_empty():
+		_speichern()
+	return zeilen
 
 
 ## Ausrüstung einer Waffe aus dem Editor (bereinigt; leer, wenn nichts gewählt).
@@ -195,8 +256,14 @@ static func melden(text: String) -> void:
 func _laden() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(DATEI) != OK:
+		Einstellungen.anwenden()
 		return
 	skilltree.laden(cfg)
+	herausforderungen.laden(cfg)
+	herausforderungen.eintragen("wellen_welle", skilltree.beste_welle)   # Bestwert aus der Zeit vor den Herausforderungen
+	Einstellungen.laden(cfg)
+	Einstellungen.anwenden()
+	visier_faktor = clampf(float(cfg.get_value("maus", "visier", 0.7)), 0.3, 1.5)
 	setze_maus_stufe(float(cfg.get_value("maus", "stufe", 1.0)))
 	grafik_stufe = clampi(int(cfg.get_value("grafik", "stufe", Grafik.HOCH)), 0, Grafik.NAMEN.size() - 1)
 	schwierigkeit = clampi(int(cfg.get_value("partie", "schwierigkeit", Wellen.Stufe.NORMAL)), 0, Wellen.STUFEN_NAMEN.size() - 1)
@@ -211,13 +278,23 @@ func _laden() -> void:
 				ausruestung[kennung] = Ausruestung.bereinigen(kennung, gespeichert[kennung])
 
 
+## Speichert alles in user://einstellungen.cfg. Die Datei wird vorher gelesen: Was dort sonst noch steht, bleibt stehen.
 static func _speichern() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(DATEI)
+	_eintragen(cfg)
+	_bestwerte_offen = false
+	cfg.save(DATEI)
+
+
+static func _eintragen(cfg: ConfigFile) -> void:
 	cfg.set_value("maus", "stufe", maus_stufe)
+	cfg.set_value("maus", "visier", visier_faktor)
 	cfg.set_value("grafik", "stufe", grafik_stufe)
 	cfg.set_value("partie", "schwierigkeit", schwierigkeit)
 	cfg.set_value("partie", "startwaffe", startwaffe)
 	cfg.set_value("editor", "frei", frei)
 	cfg.set_value("editor", "ausruestung", ausruestung)
 	skilltree.speichern(cfg)
-	cfg.save(DATEI)
+	herausforderungen.speichern(cfg)
+	Einstellungen.speichern(cfg)
