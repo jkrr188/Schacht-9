@@ -136,6 +136,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
     Ring der Kill; schnelle Treffer hintereinander lassen ihn etwas weiter aufgehen.
 - Bildrate oben links; Ziel sind mindestens 100 fps in 2560 × 1440 (RTX 4060). F2 schaltet die Grafikstufe:
   Ultra, Hoch (Standard), Mittel, Leistung (mit FSR 2).
+  Kanten glättet MSAA 2× mit SMAA dahinter (Ultra, Hoch) bzw. FXAA (Mittel); Ultra spart außerdem bei Spiegelungen
+  (64 Schritte), indirektem Licht im Bildraum (niedrige Güte, weichgezeichnet) und im Nebelgitter, was man im Spiel
+  kaum sieht (`kern/grafik.gd`). Vergleich mit dem Stand davor: `python3 messen.py stufen=0 alt=1`.
   F4 zeigt darunter, wie lange ein Bild auf Grafikkarte und Prozessor braucht (dazu Draw Calls). Lampen von Bereichen,
   die man gerade nicht sehen kann, sind aus (`maps/bunker/lichtblick.gd`): Hinter Wänden tragen sie nichts zum Bild bei,
   kosten aber Grafikleistung. Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln).

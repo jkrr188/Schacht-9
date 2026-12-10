@@ -4,6 +4,7 @@ extends SceneTree
 ##   python3 messen.py                      (Fenster 2560 × 1440, alle Stufen; ruft dieses Skript auf)
 ##   godot --path spiel --script res://tests/messen.gd -- [stufen=0,1] [bilder=240] [zombies=12] [ansichten=halle,lager]
 ##         [lichtblick=aus]   (alle Lampen an lassen, zum Vergleich mit dem Lichtblick)
+##         [alt=1]            (Kantenglättung, Spiegelungen, Nebel wie vor Dezember 2026: Grafik.wie_frueher)
 ##         [fotos=/ordner]    (nach jeder Messung ein Bild <stufe>-<ansicht>.png, zum Vergleich zweier Läufe)
 ## Mit --gpu-profile (macht messen.py) druckt Godot jedes Bild die Zeit jedes Arbeitsschritts; die Zeilen
 ## „MESSUNG …“ grenzen ab, welche Bilder zu welcher Stufe und Ansicht gehören.
@@ -51,6 +52,7 @@ func _init() -> void:
 	var ansicht := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(ansicht, true)
 	print("Auflösung %s, Renderer %s" % [root.get_visible_rect().size, RenderingServer.get_current_rendering_driver_name()])
+	Grafik.wie_frueher = wahl.has("alt")
 	var tabelle: Array[String] = []
 	for stufe in stufen:
 		Steuerung.grafik_stufe = stufe
