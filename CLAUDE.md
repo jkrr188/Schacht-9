@@ -20,7 +20,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (`BunkerPlan.etage_von`). Neues für die mittlere Etage in `einrichtung_oben.gd`, für die Chefetage in `chefetage.gd` (Orte über `_ort`).
   Alle 20 Render-Ebenen sind belegt: Die Bereiche der Chefetage teilen ihre Ebene mit einem Bereich weiter unten (`BunkerPlan.TEILT`),
   ein weiterer Bereich braucht ebenfalls eine geteilte Ebene auf einer anderen Etage. Flügel und Chefetage haben Räume mit `linien = false`.
-  Sonderwaffen, die nur an der Wand hängen (Wespe), stehen in `Arsenal.SONDER`, aber nicht in `Arsenal.ROHRPOST`. Rückrufe, die länger leben können als die Map (Backen, Timer), nicht als Lambda auf ein Objekt der Map.
+  Sonderwaffen, die nur an der Wand hängen (Wespe, Schlagwetter), stehen in `Arsenal.SONDER`, aber nicht in `Arsenal.ROHRPOST`. Rückrufe, die länger leben können als die Map (Backen, Timer), nicht als Lambda auf ein Objekt der Map.
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

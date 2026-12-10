@@ -27,6 +27,7 @@ var umgebung: Environment
 
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
+var zahlenschloss: Zahlenschloss   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
 var drohne: Waechterdrohne    ## Prototyp aus dem Privatlabor, begleitet den Spieler (spieler/waechterdrohne.gd)
 var sicherungen := 0          ## aufgehobene Sicherungen (öffnen zusammen mit Punkten die Waffenkammer)
 
@@ -71,6 +72,7 @@ func _ready() -> void:
 	EinrichtungOben.new(self).alles()
 	Fluegel.new(self).alles()
 	Chefetage.new(self).alles()
+	Geheimkammer.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -182,6 +184,8 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.beton(Color(0.55, 0.56, 0.55), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.78, 0.82, 0.82), 0.25), "hoehe": 2.2, "streifen": false}
 		"generator", "gang_generator":
 			return {"wand": Stoffe.beton(Color(0.36, 0.35, 0.33), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.42, 0.17, 0.1)), "hoehe": 1.3, "streifen": true}
+		"geheimkammer", "gang_geheim":
+			return {"wand": Stoffe.beton(Color(0.27, 0.27, 0.26), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
 		"reaktor", "gang_reaktor_west", "gang_reaktor_ost":
 			return {"wand": Stoffe.beton(Color(0.3, 0.3, 0.3), 0.9, 0.25), "sockel": Stoffe.warnstreifen(), "hoehe": 0.6, "streifen": false}
 		"haengebank":
@@ -568,6 +572,14 @@ func pot_einstreichen(_sp: Spieler, k: Kaufpunkt, punkte: int) -> void:
 	Effekte.klang_bei(self, Klang.kaufen(), k.global_position, -4.0)
 	if hud:
 		hud.ansage(tr("Pot eingestrichen · +%d Punkte") % punkte, Color(1.0, 0.85, 0.4))
+
+
+## Der Code am Zahlenpad stimmt: Das Wandstück im Labor fährt in den Boden, die Kammer K ist offen.
+func kammer_oeffnen(tuer: Geheimtuer) -> void:
+	if is_instance_valid(tuer):
+		tuer.oeffnen()
+	if hud:
+		hud.ansage(tr("Kammer K ist offen"), Color(1.0, 0.55, 0.2))
 
 
 ## Wächterdrohne aus dem Privatlabor starten (k = Kaufpunkt am Dock, dock = das Ausstellungsstück, das verschwindet).

@@ -126,6 +126,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   24 Schuss je Sekunde, 75er Magazin, 4500; gibt es nicht in der Rohrpost). Im Privatlabor startet man für 6000 die **Wächterdrohne W-9**
   (`spieler/waechterdrohne.gd`): Sie folgt dem Spieler über der Schulter und sticht alle 1,15 s den nächsten Zombie in Sicht (13 m),
   ihr Schaden wächst mit der Welle
+- **Kammer K** (`maps/bunker/geheimkammer.gd`): Hinter der Nordwand des Labors liegt eine Geheimkammer. Am Zahlenpad neben dem
+  Wandstück (E öffnet die Eingabe, Tasten 0 bis 9 oder Nummernblock, `zahlenschloss.gd` und `ui/zahlenpad.gd`) öffnet der dreistellige
+  Code die Wand; die drei Ziffern stehen in drei Gängen an der Wand (so viele Punkte wie die Stelle). Ein falscher Code schnarrt, das
+  hören Zombies. Drinnen hängt das Einzelstück **Schlagwetter** (Schrotflinte mit Kastenmagazin, Einzelschuss, schnell und eng,
+  Glut-Tarnung aus `waffen/glut.gdshader`, 5000; nicht in der Rohrpost), dazu eine Munitionskiste. Eine Rampe führt aufs Podest des
+  Ausgucks: von dort schießt man durch einen Schlitz in die Reaktorhalle hinunter, Zombies müssen außen herum durchs Labor
 - **Schachthalle**: In der Mitte steckt ein Förderkorb im Schacht fest, oben im Schacht hängt ein Arbeitslicht (Lichtsäule im
   Nebel). Durch das Gitter des Korbs schießt man hindurch, hinein kommt man nicht; man umkreist ihn. Deckung: Betonleitwände,
   Kabeltrommel, Kisten und Spinde mit dunklen Ecken dahinter. Im Süden die fast dunkle Schleusenkammer vor dem verriegelten

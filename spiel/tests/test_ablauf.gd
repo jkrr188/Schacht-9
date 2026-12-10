@@ -252,6 +252,7 @@ func teste_bunker() -> void:
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
 	await teste_chefetage(b)
+	await teste_geheimkammer(b)
 	await teste_fluegel(b)
 	await teste_tod(b)
 
@@ -387,9 +388,10 @@ func teste_fluegel(b: Bunker) -> void:
 	# Kisten in Kantine, Leitstand und Waffenkammer, keine vor einem Schott
 	var kisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Munitionskiste)
 	var kisten_orte := kisten.map(func(k): return BunkerPlan.bereich_von(k.global_position))
-	pruefe(kisten.size() == 5 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
-		and BunkerPlan.WAFFENKAMMER in kisten_orte and BunkerPlan.EMPFANG in kisten_orte and BunkerPlan.DIREKTION in kisten_orte,
-		"Munitionskisten in Kantine, Leitstand, Waffenkammer, Empfangshalle und Direktion (%s)" % [kisten_orte])
+	pruefe(kisten.size() == 6 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
+		and BunkerPlan.WAFFENKAMMER in kisten_orte and BunkerPlan.EMPFANG in kisten_orte and BunkerPlan.DIREKTION in kisten_orte
+		and BunkerPlan.REAKTOR in kisten_orte,
+		"Munitionskisten in Kantine, Leitstand, Waffenkammer, Empfangshalle, Direktion und Kammer K (%s)" % [kisten_orte])
 	# Granatkisten: Handgranaten in Lager und Hängebank, Resonanzkerne an der Resonanzkammer und in der Waffenkammer
 	var granatkisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Granatkiste)
 	var hand_orte := granatkisten.filter(func(k): return k.art == "hand").map(func(k): return BunkerPlan.bereich_von(k.global_position))
@@ -598,7 +600,7 @@ func teste_chefetage(b: Bunker) -> void:
 			pruefe(Vector2(nah.x - ort.x, nah.z - ort.z).length() < 0.6 and absf(nah.y - ort.y) < 1.0, "am Schott %s → %s ist Platz (%.2f m)" % [
 				BunkerPlan.NAMEN[s.von], BunkerPlan.NAMEN[s.nach], Vector2(nah.x - ort.x, nah.z - ort.z).length()])
 	# Geheimtür: das Regal im Salon versperrt den Pokerraum, bis jemand am Leuchter zieht
-	pruefe(b.geheimtueren.size() == 1, "eine Geheimtür")
+	pruefe(b.geheimtueren.size() == 2, "zwei Geheimtüren: Bücherregal im Salon, Wandstück im Labor")
 	var tuer: Geheimtuer = b.geheimtueren[0]
 	var salon := BunkerPlan.raum("salon")
 	var poker := BunkerPlan.raum("pokerraum")
@@ -691,6 +693,93 @@ func teste_chefetage(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher   # die Drohne hat mitgeschossen; die Statistik am Ende zählt nur den Kill aus teste_welle
 
 
+## Kammer K hinter dem Labor: Zahlenpad mit dem Code 187, Wandstück als Tür, Schlagwetter, Ausguck in die Reaktorhalle.
+func teste_geheimkammer(b: Bunker) -> void:
+	var sp := b.spieler
+	var schloss := b.zahlenschloss
+	pruefe(schloss != null and b.geheimtueren.size() == 2, "Zahlenschloss und Wandtür sind gebaut")
+	if schloss == null or b.geheimtueren.size() < 2:
+		return
+	var tuer: Geheimtuer = b.geheimtueren[1]
+	var kr: Rect2 = BunkerPlan.raum("geheimkammer").rechteck
+	var vor := Vector3(tuer.global_position.x, 0, tuer.global_position.z + 2.5)
+	var drin := Vector3(kr.position.x + 3.0, 0, kr.get_center().y + 1.0)
+	var oben := Vector3(kr.end.x - 2.0, Geheimkammer.PODEST, kr.get_center().y)
+	pruefe(BunkerPlan.bereich_von(vor) == BunkerPlan.LABOR and BunkerPlan.bereich_von(schloss.global_position + schloss.global_basis.z * 0.5) == BunkerPlan.LABOR,
+		"Tür und Zahlenpad sitzen in der Nordwand des Labors")
+	var schott := BunkerPlan.schott_lage(BunkerPlan.LABOR, BunkerPlan.REAKTOR)
+	pruefe(not schott.is_empty() and absf((schott.mitte as Vector3).z - tuer.global_position.z) > 6.0, "das Schott Labor → Reaktor sitzt weiter an seinem Platz")
+	pruefe(not _weg_erreicht(b, vor, drin), "zu: kein Weg in die Kammer")
+	var raum := b.get_world_3d().direct_space_state
+	var durch := PhysicsRayQueryParameters3D.create(vor + Vector3(0, 1.2, 0), vor + Vector3(0, 1.2, -5.0), 1)
+	pruefe(not raum.intersect_ray(durch).is_empty(), "zu: das Wandstück ist fest")
+	# E öffnet das Pad auf dem Schirm; Tasten wie am Nummernblock, ← nimmt eine Stelle zurück
+	sp.global_position = schloss.global_position + schloss.global_basis.z * 1.0 - Vector3(0, 1.3, 0)
+	pruefe(schloss.punkt.benutzen(sp) and is_instance_valid(schloss._pad) and schloss._pad._stellen.size() == Zahlenschloss.STELLEN,
+		"E öffnet das Zahlenpad mit drei Stellen")
+	var pad := schloss._pad
+	pad.taste("1")
+	pad.taste("2")
+	pruefe(schloss.eingabe == "12" and pad._stellen[1].text == "2" and pad._stellen[2].text == "_", "getippte Ziffern stehen oben")
+	pad.taste("←")
+	pruefe(schloss.eingabe == "1", "← nimmt die letzte Ziffer zurück")
+	pad.taste("1")
+	pad.taste("1")
+	pruefe(schloss.zustand == Zahlenschloss.FALSCH and not tuer.offen and not schloss.offen and pad._titel.text == "FALSCHER CODE", "falscher Code: Tür bleibt zu")
+	for z in Geheimkammer.CODE:
+		pad.taste(z)
+	pruefe(Geheimkammer.CODE == "187" and schloss.offen and tuer.offen and not schloss.punkt.aktiv, "187 öffnet die Kammer")
+	pad.schliessen()
+	await warte(0.3)
+	pruefe(raum.intersect_ray(durch).is_empty() or (raum.intersect_ray(durch).position as Vector3).z < tuer.global_position.z - 1.0, "offen: man kann durch die Wand")
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, vor, drin), 30.0), "offen: der Weg in die Kammer ist frei")
+	pruefe(_weg_erreicht(b, drin, oben), "die Rampe führt aufs Podest des Ausgucks")
+	# vom Podest: freies Schussfeld in die Reaktorhalle, aber kein Sprung hinunter
+	var halle: Rect2 = BunkerPlan.raum("reaktor").rechteck
+	var auge := oben + Vector3(0, 1.6, 0)
+	var ziel := Vector3(halle.get_center().x - 6.0, 1.0, kr.get_center().y + 6.0)
+	var schuss := PhysicsRayQueryParameters3D.create(auge, ziel, Waffe.MASKE_SCHUSS)
+	var t := raum.intersect_ray(schuss)
+	pruefe(t.is_empty() or (t.position as Vector3).x > kr.end.x + 1.0, "vom Podest schießt man in die Reaktorhalle")
+	var sprung := PhysicsRayQueryParameters3D.create(auge, auge + Vector3(4.0, 0, 0), Spieler.EBENE_SPERRE)
+	pruefe(not raum.intersect_ray(sprung).is_empty(), "eine Sperre hält den Spieler auf dem Podest")
+	pruefe(not _weg_erreicht(b, Vector3(halle.get_center().x - 8.0, 0, kr.get_center().y + 6.0), oben) or _weg_erreicht(b, vor, oben),
+		"Zombies aus der Halle müssen außen herum")
+	# Schlagwetter: Schrot im Einzelschuss, schneller und enger als die Pumpgun, hängt nur hier
+	var sw := Arsenal.daten("schlagwetter")
+	var pump := Arsenal.daten("pumpgun")
+	pruefe(sw.schrot > 1 and sw.halbautomatisch and sw.feuerrate > pump.feuerrate * 1.5 and sw.schrot_streuung < pump.schrot_streuung and sw.magazin > pump.magazin,
+		"Schlagwetter: Einzelschuss-Schrot, schneller und enger als die Pumpgun")
+	pruefe("schlagwetter" in Arsenal.SONDER and "schlagwetter" not in Arsenal.ROHRPOST, "Schlagwetter kommt nicht aus der Rohrpost")
+	var tafel := _wandkauf(b, "schlagwetter")
+	pruefe(tafel != null and kr.has_point(Vector2(tafel.global_position.x, tafel.global_position.z)), "Schlagwetter hängt in der Kammer")
+	var glut := Sondermodell.bauen("schlagwetter")
+	pruefe(not glut.find_children("*", "MeshInstance3D", true, false).filter(
+		func(m: MeshInstance3D) -> bool: return m.mesh.surface_get_material(0) is ShaderMaterial or m.get_surface_override_material(0) is ShaderMaterial or m.material_override is ShaderMaterial).is_empty(),
+		"Schlagwetter trägt die Glut-Tarnung")
+	var umriss := Bau.umriss(glut)
+	var seite := 0.0
+	var spitzen := {}
+	for netz in glut.get_children():
+		var mi := netz as MeshInstance3D
+		if mi and mi.mesh is BoxMesh and absf(mi.position.y + (mi.mesh as BoxMesh).size.y / 2.0 - umriss.end.y) < 0.002:
+			seite += mi.position.z
+			spitzen[snappedf(mi.position.x, 0.01)] = true
+	pruefe(absf(umriss.end.y - Sondermodell.VISIER_OBEN) < 0.002 and spitzen.size() == 2 and absf(seite) < 0.001,
+		"Schlagwetter: Kimme und Korn enden an der Oberkante und sitzen mittig (%s)" % [spitzen.keys()])
+	glut.free()
+	# drei Hinweise in den Gängen: so viele Punkte wie die Stelle
+	var funde := 0
+	for l in b.find_children("*", "Label3D", true, false):
+		for i in 3:
+			if (l as Label3D).text == "%s %s" % ["·".repeat(i + 1), Geheimkammer.CODE[i]]:
+				funde += 1
+	pruefe(funde == 3, "die drei Ziffern stehen in den Gängen (%d)" % funde)
+	sp.global_position = BunkerPlan.START
+	sp.velocity = Vector3.ZERO
+	await warte(0.1)
+
+
 func teste_welle(b: Bunker) -> void:
 	var r := b.regie
 	var sp := b.spieler
@@ -776,7 +865,7 @@ func _wandkauf(b: Bunker, waffe: String) -> Wandkauf:
 
 
 func teste_wandkauf(b: Bunker) -> void:
-	pruefe(b.wandkaeufe.size() == Arsenal.ALLE.size(), "jede Waffe außer der Dienstpistole hängt an einer Wand, dazu die Wespe (%d)" % b.wandkaeufe.size())
+	pruefe(b.wandkaeufe.size() == Arsenal.ALLE.size() + 1, "jede Waffe außer der Dienstpistole hängt an einer Wand, dazu Wespe und Schlagwetter (%d)" % b.wandkaeufe.size())
 	var wespe := _wandkauf(b, "wespe")
 	pruefe(wespe != null and BunkerPlan.bereich_von(wespe.global_position) == BunkerPlan.DIREKTION and wespe.waffe.preis >= 4000,
 		"die goldene Wespe hängt in der Direktion und ist teuer")
