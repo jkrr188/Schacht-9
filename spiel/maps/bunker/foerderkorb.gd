@@ -360,7 +360,7 @@ func _kabine_bauen() -> void:
 	_teil(_tuer, Vector3(0, 1.05, 0.07), Vector3(0.12, 0.14, 0.08), Stoffe.metall(Color(0.55, 0.45, 0.18), 0.4, 0.9), _ebenen, false)
 	_schild("FÖRDERKORB 2", Vector3(0, 2.75, HALB + 0.2), 0.0024, Color(0.9, 0.82, 0.55, 0.9), false)
 	_schild("AUSSER BETRIEB", Vector3(0, 1.62, HALB + 0.2), 0.0019, Color(0.95, 0.35, 0.2, 0.9), true)
-	_schild("INSTANDSETZUNG · %d PUNKTE" % BunkerPlan.FOERDERKORB_KOSTEN, Vector3(0, 1.48, HALB + 0.2), 0.0011, Color(0.95, 0.88, 0.62, 0.9), true)
+	_schild(tr("INSTANDSETZUNG · %d PUNKTE") % BunkerPlan.FOERDERKORB_KOSTEN, Vector3(0, 1.48, HALB + 0.2), 0.0011, Color(0.95, 0.88, 0.62, 0.9), true)
 	# Körper: Plattform trägt (Ebene 1), Käfig hält nur den Spieler (Ebene 16)
 	_boden = AnimatableBody3D.new()
 	_boden.sync_to_physics = false
