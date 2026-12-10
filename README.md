@@ -110,10 +110,24 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Map** mit vierundzwanzig Bereichen auf drei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
   dazu die Werkstatt als Seitenflügel nördlich der Schachthalle. Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
 - **Erweiterung fürs späte Spiel** (`maps/bunker/fluegel.gd`): Krankenstation mit Isolierstation (West, zwischen Lager und Labor), Pumpwerk
-  (Ost, zwischen Kantine und Generator), Unterkünfte (Süd, zwei Schlafsäle und ein langer Flur zwischen Lager und Kantine); oben Funkzentrale,
+  (Ost, zwischen Kantine und Generator), Unterkünfte (ein Schlafsaal mit Wache als Sackgasse südlich des Lagers); oben Funkzentrale,
   Lüftungszentrale und dahinter die Waffenkammer. Schotte werden nach außen teurer (750 bis 2500). In Unterkünften, Pumpwerk und Funkzentrale
   liegt je eine Sicherung; erst mit allen drei lässt sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste.
   In der Krankenstation gibt es einmal die Aufbauspritze (+50 Leben, 2500)
+- **Leben in den unteren Etagen** (`maps/bunker/leben.gd`): Dosen, Flaschen und Gläser fliegen und zerspringen unter Beschuss
+  (`maps/baukasten/schiessding.gd`), in der Kantine steht eine Schießbude (zehn Büchsen, 300 Punkte), rote Gasflaschen explodieren
+  wie eine Handgranate, die Schichtglocke in der Schachthalle ruft alles herbei. Kofferradios (E) und zerspringendes Glas locken
+  Zombies an, ohne den Spieler zu verraten (`Tarnung.locken`). Bildschirme laufen (`maps/baukasten/bildschirm.gd`): Kantinen-TV mit
+  tanzenden Blockmännern, Bildschirmwand in der Funkzentrale mit acht Programmen und Senderwechsel, Überwachung im Leitstand.
+  Lichtschalter machen einen Raum dunkel (gut zum Schleichen), Spinde lassen sich öffnen (Punkte, Munition, Schreck), in den Gängen
+  zu Labor und Generator hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Gang). Neun Zettel der
+  letzten Schicht erzählen, was passiert ist (alle gelesen: 1000 Punkte), sechs versteckte Grubenwichtel wollen abgeschossen werden
+  (1500 Punkte). Leichensack, Zelle 4 und eine Kiste im Lager rühren sich von selbst
+- **Leitsystem** (`maps/bunker/leitsystem.gd`): Jeder Bereich der unteren zwei Etagen hat eine Farbe. In dieser Farbe läuft eine
+  Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
+  weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
+- **Fundstücke** (`maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd`): Auf vierzehn offenen Feldkisten liegen Aufsätze, zwei
+  Anzugmodule und zwei Resonanzkerne. Sie kosten nichts und sind einmal je Partie zu haben; alle gefunden: 1000 Punkte
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er
   kostenlos: **E** am Fahrpult eine Etage hoch, **F** eine Etage runter (`maps/bunker/foerderkorb.gd`). Zur Chefetage fährt er erst mit
   dem Ausweis der Bunkerleitung, der im Leitstand liegt. Zombies kommen immer auf der Etage des Spielers; wer auf einer anderen

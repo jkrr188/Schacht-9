@@ -366,7 +366,14 @@ func _schuss_strahlen() -> void:
 			if i == 0 and durch.is_empty():
 				spur_ende = punkt
 			if not (ziel is Area3D and ziel.has_meta("zone")):
-				if einschlaege < MAX_EINSCHLAEGE:
+				# Kleinkram und Geräte der Map (Dosen, Flaschen, Bildschirme, Radio) antworten selbst auf den Treffer;
+				# durch Kleinkram fliegt die Kugel weiter
+				var antwort := Schiessding.melden(ziel, punkt, richtung, werte.schaden * maxi(werte.schrot, 1))
+				if antwort == 2:
+					ausnahmen.append(ergebnis.rid)
+					von = punkt
+					continue
+				if antwort == 0 and einschlaege < MAX_EINSCHLAEGE:
 					einschlaege += 1
 					Effekte.einschlag(welt, punkt, ergebnis.normal)
 				break

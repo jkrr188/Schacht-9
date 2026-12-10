@@ -40,6 +40,15 @@ Wandstück (`Geheimtuer.bauen_wand`), das der Code am `Zahlenschloss` öffnet (`
 Navigationsnetz. Die Ostseite der Kammer liegt an der Reaktorhalle: Dort steht statt der Raumwand die Brüstung des Ausgucks mit einer
 Sperre nur für den Spieler (`Spieler.EBENE_SPERRE`). Die Rampe aufs Podest ist ein gedrehter Kollisionsquader, das Navigationsnetz nimmt sie mit.
 
+**Leben, Leitsystem, Fundstücke:** `leben.gd`, `leitsystem.gd` und `fundstuecke.gd` setzen ihre Dinge in echten Metern (nicht im
+Rohmaß). Schießdinge (`Schiessding`) sind `RigidBody3D` auf Kollisionsebene 4 wie die Trefferzonen: Schüsse treffen sie
+(`Schiessding.melden` in `waffe.gd`, Druckwellen über `Schiessding.druck`), Spieler und Zombies laufen hindurch; bis zum ersten Treffer
+sind sie eingefroren. Was der Spieler findet oder abschießt, zählt die `Sammlung` des Bunkers in Sätzen (Wichtel, Notizen, Schießbude,
+Fundstücke). Lärm, der nicht vom Spieler kommt, läuft über `Tarnung.locken` (Zombies gehen nachsehen, entdecken den Spieler aber nicht).
+Lichtschalter schalten über `Beleuchtung.schalten` nur die Netzlampen einer Render-Ebene auf einer Etage. Leitlinien liegen Stück für
+Stück auf der Render-Ebene des Bereichs, durch den sie laufen; ihre Wege (`Leitsystem.LINIEN`) meiden Möbel, das prüft `test_ablauf`
+am Navigationsnetz. Die Unterkünfte sind seit der Straffung ein einzelner Schlafsaal hinter dem Lager.
+
 **Erweiterung:** Sechs weitere Bereiche (Krankenstation, Unterkünfte, Pumpwerk, Funkzentrale, Lüftungszentrale, Waffenkammer) legen Ringe
 um die alten Räume. Ihre Räume tragen `linien = false`: ihre Wände zählen beim Strecken nicht als Wandlinien, damit sich keine Orte der
 älteren Räume verschieben; eingerichtet werden sie in `fluegel.gd` über `_ort`. Damit sind alle 20 Render-Ebenen belegt (Bereiche 15 bis 20).
@@ -76,6 +85,11 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
 | `maps/bunker/chefetage.gd`, `geheimtuer.gd` | Chefetage: Empfang, Konferenz, Salon, Pokerraum (hinter der Geheimtür), Bibliothek, Speisesaal, Direktion, Gemächer, Bad, Privatlabor |
 | `maps/bunker/geheimkammer.gd`, `zahlenschloss.gd`, `ui/zahlenpad.gd` | Kammer K hinter dem Labor: Zahlenpad mit Code, Wandtür, Schlagwetter, Ausguck in die Reaktorhalle |
+| `maps/bunker/leben.gd`, `sammlung.gd` | Leben in den unteren Etagen: Schießdinge, Schießbude, Bildschirme, Radios, Lichtschalter, Spinde, Notizen, Dampffallen, Wichtel |
+| `maps/baukasten/schiessding.gd`, `bildschirm.gd` | Dosen, Flaschen, Gläser, Gasflaschen, Glocke, Wichtel zum Beschießen; laufende Bildschirme mit Programmen |
+| `maps/bunker/radio.gd`, `lichtschalter.gd`, `spind.gd`, `notiz.gd`, `dampfventil.gd`, `schreck.gd`, `dosenautomat.gd` | die einzelnen Bausteine dazu (`ui/notizblatt.gd` zeigt einen Zettel) |
+| `maps/bunker/leitsystem.gd` | Leitlinien am Boden, Leuchttafeln über den Schotten, Lagepläne an der Wand |
+| `maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd` | Kostenlose Aufsätze, Anzugmodule und Resonanzkerne auf Feldkisten |
 | `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
 | `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze |
 | `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |

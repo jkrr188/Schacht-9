@@ -15,7 +15,8 @@ extends RefCounted
 ## Wer alle Schotte öffnet, kann einmal im Kreis laufen. Die Erweiterung legt weitere Ringe darum:
 ##   Westflügel  [Krankenstation]/[Isolierstation] zwischen Lager und Labor,
 ##   Ostflügel   [Pumpwerk] zwischen Kantine und Generatorraum,
-##   Südflügel   [Unterkünfte] (zwei Schlafsäle und ein langer Flur) zwischen Lager und Kantine. Die Werkstatt ist ein Seitenflügel nördlich der
+##   Südflügel   [Unterkünfte]: ein Schlafsaal als Sackgasse südlich des Lagers (der frühere zweite Saal und der lange
+##               Flur zur Kantine sind gestrichen, die Etage war zu weitläufig). Die Werkstatt ist ein Seitenflügel nördlich der
 ## Schachthalle mit Platz für Upgrade-Maschine, Werkbank und Wandwaffen.
 ##
 ## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
@@ -115,7 +116,7 @@ const RAEUME_ROH := [
 	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
 	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
 	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	# Erweiterung unten: Westflügel (Krankenstation), Ostflügel (Pumpwerk), Südflügel (Unterkünfte)
+	# Erweiterung unten: Westflügel (Krankenstation), Ostflügel (Pumpwerk), Schlafsaal im Südwesten (Unterkünfte)
 	{"name": "gang_kranken_lager", "bereich": KRANKENSTATION, "rechteck": Rect2(-38, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
 	{"name": "krankenstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-50, -16, 12, 18), "hoehe": 4.2, "boden": "fliesen", "linien": false},
 	{"name": "gang_isolier", "bereich": KRANKENSTATION, "rechteck": Rect2(-46, -18, 3, 2), "hoehe": 3.6, "boden": "fliesen", "gang": true, "linien": false},
@@ -126,9 +127,6 @@ const RAEUME_ROH := [
 	{"name": "gang_pumpwerk_generator", "bereich": PUMPWERK, "rechteck": Rect2(32, -23, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
 	{"name": "gang_unterkuenfte_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-19, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
 	{"name": "schlafsaal_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-32, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
-	{"name": "flur_sued", "bereich": UNTERKUENFTE, "rechteck": Rect2(-14, 24, 28, 3), "hoehe": 3.4, "boden": "werk", "gang": true, "linien": false},
-	{"name": "schlafsaal_ost", "bereich": UNTERKUENFTE, "rechteck": Rect2(14, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
-	{"name": "gang_unterkuenfte_ost", "bereich": UNTERKUENFTE, "rechteck": Rect2(26, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
 	# Geheimkammer hinter der Nordwand des Labors (Code am Zahlenpad): Der Stichgang gehört noch zum Labor, die Kammer
 	# liegt offen an der Westwand der Reaktorhalle (Ausguck) und zählt zu deren Bereich. Kein Schott, die Tür ist die Wand.
 	{"name": "gang_geheim", "bereich": LABOR, "rechteck": Rect2(-19.5, -36, 3, 4), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
@@ -179,7 +177,6 @@ const SCHOTTE := [
 	{"von": LABOR, "nach": REAKTOR, "kosten": 1500},
 	{"von": GENERATOR, "nach": REAKTOR, "kosten": 1500},
 	{"von": LAGER, "nach": UNTERKUENFTE, "kosten": 1500},
-	{"von": KANTINE, "nach": UNTERKUENFTE, "kosten": 1500},
 	{"von": LAGER, "nach": KRANKENSTATION, "kosten": 2000},
 	{"von": LABOR, "nach": KRANKENSTATION, "kosten": 2000},
 	{"von": KANTINE, "nach": PUMPWERK, "kosten": 2000},
@@ -262,9 +259,6 @@ const EINSTIEGE_ROH := [
 	{"bereich": PUMPWERK, "art": "gitter", "ort": Vector3(42, 0, -12)},
 	{"bereich": UNTERKUENFTE, "art": "schacht", "ort": Vector3(-32, 0, 26), "blick": Vector3(1, 0, 0)},
 	{"bereich": UNTERKUENFTE, "art": "rohr", "ort": Vector3(-21, 0, 32), "blick": Vector3(0, 0, -1)},
-	{"bereich": UNTERKUENFTE, "art": "schacht", "ort": Vector3(32, 0, 26), "blick": Vector3(-1, 0, 0)},
-	{"bereich": UNTERKUENFTE, "art": "rohr", "ort": Vector3(21, 0, 32), "blick": Vector3(0, 0, -1)},
-	{"bereich": UNTERKUENFTE, "art": "gitter", "ort": Vector3(0, 0, 25.5)},
 	# Erweiterung oben
 	{"bereich": FUNK, "art": "schacht", "ort": Vector3(26, ETAGE_HOEHE, -2), "blick": Vector3(-1, 0, 0)},
 	{"bereich": FUNK, "art": "rohr", "ort": Vector3(20, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},

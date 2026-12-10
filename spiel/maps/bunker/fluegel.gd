@@ -1,6 +1,6 @@
 class_name Fluegel
 extends Ausbau
-## Einrichtung und Licht der Erweiterung: unten Krankenstation (West), Pumpwerk (Ost) und Unterkünfte (Süd),
+## Einrichtung und Licht der Erweiterung: unten Krankenstation (West), Pumpwerk (Ost) und Unterkünfte (Südwest),
 ## oben Funkzentrale, Lüftungszentrale und die Waffenkammer. Orte über _ort (Meter ab West- und Nordwand).
 ##
 ## Die Flügel tragen das späte Spiel: In Unterkünften, Pumpwerk und Funkzentrale liegt je eine Sicherung
@@ -33,10 +33,7 @@ func alles() -> void:
 	_pumpwerk()
 	_bereich(BunkerPlan.UNTERKUENFTE)
 	_gang("gang_unterkuenfte_west", true)
-	_gang("gang_unterkuenfte_ost", true)
-	_flur_sued()
 	_schlafsaal_west()
-	_schlafsaal_ost()
 	_bereich(BunkerPlan.FUNK)
 	_gang("gang_funk_bank", false)
 	_gang("gang_funk_leitstand", false)
@@ -351,30 +348,9 @@ func _schaltwarte() -> void:
 	licht.kaefiglampe(_ort(w / 2.0, 2.8, t / 2.0), 1.2, 4.5, false, true)
 
 
-# --- Unterkünfte: zwei Schlafsäle (25,2 × 16,8 m) und der lange Flur dazwischen ------------------------
+# --- Unterkünfte: ein Schlafsaal (25,2 × 16,8 m) als Sackgasse hinter dem Lager -----------------------
 
-func _flur_sued() -> void:
-	_in("flur_sued")
-	var b := _r.size.x
-	for x in [5.0, b / 2.0, b - 5.0]:
-		licht.neonroehre(_ort(x, 3.05, 2.1), true, x == b / 2.0, x > b / 2.0, true, Beleuchtung.WEISS, 2.2, 10.0)
-	_rohr(_ort(0, 2.95, 0.35), _ort(-0.001, 2.95, 0.35), 0.1)
-	_rohr(_ort(0, 3.1, 0.65), _ort(-0.001, 3.1, 0.65), 0.06)
-	_kabelbahn(_ort(0, 3.2, -0.35), _ort(-0.001, 3.2, -0.35))
-	# Sandsackbarrikade halb über den Flur, Plakate, Feuerlöscherkasten
-	for i in 4:
-		bau.block(_ort(b / 2.0 - 6.0, 0.2 + i * 0.3, 0.6 + (i % 2) * 0.1), Vector3(0.7, 0.3, 1.6 - i * 0.2), Stoffe.farbe(Color(0.36, 0.32, 0.24), 0.95), true, 4.0 * i)
-	bau.block(_ort(b / 2.0 + 7.0, 0.35, -0.8), Vector3(1.4, 0.7, 0.6), Stoffe.metall(Color(0.3, 0.33, 0.3), 0.6, 0.6), true, -8.0)
-	for x in [8.0, b - 9.0]:
-		bau.block(_ort(x, 1.6, 0.03), Vector3(0.6, 0.85, 0.01), Stoffe.farbe(Color(0.62, 0.55, 0.4), 0.9), false, 0.0, false)
-	bau.block(_ort(b / 2.0 + 3.0, 1.2, -0.08), Vector3(0.5, 0.8, 0.16), Stoffe.metall(Color(0.6, 0.1, 0.06), 0.5, 0.5), false)
-	_schild("UNTERKÜNFTE · TRAKT S", _ort(b / 2.0, 2.4, 0.03), Vector3(0, 0, 1), 0.006, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("← SCHLAFSAAL A", _ort(4.0, 2.2, -0.03), Vector3(0, 0, -1), 0.005)
-	_schild("SCHLAFSAAL B →", _ort(-4.0, 2.2, -0.03), Vector3(0, 0, -1), 0.005)
-	licht.notlampe(_ort(b / 2.0 - 3.0, 2.5, 0.07), Vector3(0, 0, 1), true)
-
-
-## Schlafsaal A (West): Stockbetten in Reihen, Spinde in der Mitte, Munitionsschrank an der Ostwand.
+## Schlafsaal: Stockbetten in Reihen, Spinde in der Mitte, an der Ostwand die Wache mit der Sicherung.
 func _schlafsaal_west() -> void:
 	_in("schlafsaal_west")
 	var b := _r.size.x
@@ -394,47 +370,16 @@ func _schlafsaal_west() -> void:
 	bau.modell(PROPS + "trashbag_2.gltf", _ort(0.8, 0, 13.0), 40.0, 1.2)
 	bau.modell(PROPS + "blood_3.gltf", _ort(10.5, 0, 12.0), 210.0, 1.0, false)
 	_munitionsschrank(_ort(-0.001, 0, 13.0), Vector3(-1, 0, 0))
-	_schild("SCHLAFSAAL A", _ort(b / 2.0, 3.1, 0.03), Vector3(0, 0, 1), 0.009, Color(0.85, 0.82, 0.72, 0.75))
+	# Wache an der Ostwand: Tisch mit Funkgerät, darauf liegt die Sicherung
+	_tisch(_ort(-1.3, 0, 8.2), 90.0, [STATION + "computer-screen.glb"])
+	bau.modell(STATION + "chair.glb", _ort(-2.6, 0, 8.4), 90.0, 1.7, false)
+	bunker.sicherung_auslegen(_ort(-1.3, 0.78, 9.2), 30.0)
+	_schild("WACHE", _ort(-0.03, 2.8, 8.2), Vector3(-1, 0, 0), 0.007, Color(0.85, 0.82, 0.72, 0.75))
+	_schild("UNTERKÜNFTE · SCHLAFSAAL", _ort(b / 2.0, 3.1, 0.03), Vector3(0, 0, 1), 0.009, Color(0.85, 0.82, 0.72, 0.75))
 	_kabelbahn(_ort(0, 3.45, 0.5), _ort(-0.001, 3.45, 0.5))
 	for x in [5.5, 12.6, 19.7]:
 		licht.neonroehre(_ort(x, 3.5, 8.4), false, x == 12.6, x == 19.7, true, Color(0.95, 0.9, 0.8), 2.2, 10.0)
 	licht.notlampe(_ort(0.07, 2.6, 4.0), Vector3(1, 0, 0), true)
-
-
-## Schlafsaal B (Ost): Wachstube mit der Sicherung im Norden, Waschraum hinter Fliesenwand im Süden.
-func _schlafsaal_ost() -> void:
-	_in("schlafsaal_ost")
-	var b := _r.size.x
-	for x in [3.0, 5.6, 8.2]:
-		_stockbett(_ort(x, 0, 1.4))
-	for x in [12.4, 15.0]:
-		_stockbett(_ort(x, 0, 6.6))
-	# Waschraum: halbhohe Fliesenwand mit Durchgang, Waschbecken an der Südwand, Duschköpfe
-	var wand_z := -4.6
-	bau.block(_ort(6.0, 1.1, wand_z), Vector3(12.0, 2.2, 0.2), _fliese)
-	bau.block(_ort(-6.6, 1.1, wand_z), Vector3(13.2, 2.2, 0.2), _fliese)
-	for x in [2.0, 4.0, 6.0, 8.0, 14.6, 16.6]:
-		bau.block(_ort(x, 0.85, -0.3), Vector3(0.7, 0.15, 0.45), Stoffe.metall(Color(0.75, 0.77, 0.77), 0.3, 0.6), false)
-		bau.block(_ort(x, 1.5, -0.03), Vector3(0.5, 0.6, 0.02), Stoffe.metall(Color(0.6, 0.65, 0.66), 0.05, 1.0), false, 0.0, false)
-	for x in [19.5, 21.5, 23.5]:
-		_rohr(_ort(x, 2.1, -0.15), _ort(x, 2.1, -0.6), 0.03)
-	bau.block(_ort(b / 2.0, 0.006, -2.3), Vector3(b - 0.4, 0.012, 4.2), _fliese, false, 0.0, false)
-	_fleck(_ort(21.0, 0, -2.0), Vector2(3.0, 1.8), 0.0)
-	# Wachstube: Tisch mit Funkgerät, Waffenständer leer, die Sicherung liegt auf dem Tisch
-	_tisch(_ort(-4.0, 0, 3.2), 90.0, [STATION + "computer-screen.glb"])
-	bau.modell(STATION + "chair.glb", _ort(-5.3, 0, 3.4), 90.0, 1.7, false)
-	bunker.sicherung_auslegen(_ort(-4.0, 0.78, 4.2), 30.0)
-	_schrank(_ort(-0.001, 0, 2.0), Vector3(-1, 0, 0), Color(0.3, 0.37, 0.34))
-	bau.modell(PROPS + "couch.gltf", _ort(-2.0, 0, 13.6), -90.0, 1.1)
-	bau.modell(PROPS + "blood_1.gltf", _ort(14.0, 0, 9.4), 20.0, 0.9, false)
-	_schild("SCHLAFSAAL B", _ort(b / 2.0, 3.1, 0.03), Vector3(0, 0, 1), 0.009, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("WACHE", _ort(-0.03, 2.8, 3.4), Vector3(-1, 0, 0), 0.007, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("WASCHRAUM", _ort(6.0, 2.5, wand_z - 0.12), Vector3(0, 0, -1), 0.006)
-	_kabelbahn(_ort(0, 3.45, 0.5), _ort(-0.001, 3.45, 0.5))
-	for x in [5.5, 12.6, 19.7]:
-		licht.neonroehre(_ort(x, 3.5, 5.6), false, x == 5.5, x == 12.6, true, Color(0.95, 0.9, 0.8), 2.2, 10.0)
-	licht.neonroehre(_ort(12.6, 3.5, -2.3), true, false, true, true, Color(0.84, 0.95, 0.94), 1.6, 8.0)
-	licht.notlampe(_ort(-0.07, 2.6, 13.0), Vector3(-1, 0, 0))
 
 
 # --- Funkzentrale (oben): 19,6 × 33,6 m, Funkgeräte an der Nordwand, Antennenschaltung, Kartenwand ------
@@ -652,7 +597,7 @@ func _geraeusche_fluegel() -> void:
 		tropfen.append(load(KLANG + n + ".ogg"))
 	var pumpwerk := BunkerPlan.raum("pumpwerk").rechteck as Rect2
 	var orte := [Vector3(pumpwerk.get_center().x, 4.0, pumpwerk.get_center().y), Vector3(pumpwerk.end.x - 2.0, 3.0, pumpwerk.get_center().y)]
-	for name in ["isolierstation", "schlafsaal_ost"]:
+	for name in ["isolierstation", "schlafsaal_west"]:
 		var r: Rect2 = BunkerPlan.raum(name).rechteck
 		orte.append(Vector3(r.get_center().x, 3.0, r.get_center().y))
 	bunker.umgebungsgeraeusch(tropfen, orte, Vector2(2.0, 6.0), -10.0)

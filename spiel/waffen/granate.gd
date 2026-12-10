@@ -161,6 +161,7 @@ static func druckwelle(welt: Node, ort: Vector3, sp: Spieler) -> void:
 	var mitte := ort + Vector3(0, 0.25, 0)
 	Effekte.explosion(welt, mitte)
 	Tarnung.laerm(welt.get_tree(), ort, 45.0)
+	Schiessding.druck(welt.get_tree(), mitte, Granaten.RADIUS)   # Dosen fliegen, Flaschen zerspringen, Gasflaschen gehen mit hoch
 	for ziel in Wirkung.ziele(welt.get_tree()):
 		var z := ziel as Node3D
 		var brust := z.global_position + Vector3(0, 1.0, 0)

@@ -327,6 +327,25 @@ func zerschlagen(licht: Light3D) -> void:
 	licht.visible = false
 
 
+## Lichtschalter: schaltet die Netzlampen eines Bereichs aus oder wieder an. ebene = Render-Ebene des Bereichs,
+## von/bis = Höhenbereich seiner Etage (geteilte Ebenen liegen auf verschiedenen Etagen). Gibt die Zahl der Lampen zurück.
+## Ausgeschaltete Lampen bleiben auch dunkel, wenn der Strom erst später kommt; kaputte bleiben kaputt.
+func schalten(ebene: int, von: float, bis: float, an: bool) -> int:
+	var menge := 0
+	for e in _netz:
+		var l: Light3D = e.licht
+		if not is_instance_valid(l) or e.get("kaputt", false) or (l.light_cull_mask & ebene & ~ALLGEMEIN) == 0:
+			continue
+		var y := l.global_position.y if l.is_inside_tree() else l.position.y
+		if y < von or y >= bis:
+			continue
+		e["aus"] = not an
+		menge += 1
+		if strom:
+			_setze(e, 1.0 if an else 0.0)
+	return menge
+
+
 ## Anteil 0 = aus, 1 = volle Helligkeit. Unsichtbare Lichter kosten nichts.
 func _setze(e: Dictionary, anteil: float) -> void:
 	var l: Light3D = e.licht
@@ -343,6 +362,8 @@ func strom_an() -> void:
 	strom = true
 	var maximal := 0.0
 	for e in _netz:
+		if e.get("aus", false):
+			continue   # am Lichtschalter ausgeschaltet
 		var verzug: float = generator.distance_to(e.ort) * 0.035 + _zufall.randf_range(0.0, 0.35)
 		maximal = maxf(maximal, verzug)
 		_einschalten(e, verzug)
@@ -372,6 +393,8 @@ func _process(delta: float) -> void:
 		var an := _zufall.randf() > 0.35
 		f.zeit = _zufall.randf_range(0.03, 0.18) if _zufall.randf() < 0.7 else _zufall.randf_range(0.8, 3.0)
 		var l: Light3D = f.licht
+		if not l.visible:
+			continue   # am Lichtschalter aus
 		var anteil := 1.0 if an else 0.06
 		l.light_energy = f.energie * anteil * (1.0 if f.get("immer", false) or strom else 0.0)
 		if f.stoff:
