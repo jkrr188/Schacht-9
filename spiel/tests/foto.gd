@@ -121,6 +121,7 @@ func _init() -> void:
 		spieler.waffe.zielen = 1.0
 		spieler.waffe.set_process(false)
 		spieler.waffe.position = spieler.waffe.position_visier()
+		spieler.waffe.rotation = Vector3.ZERO
 		spieler.kamera.fov = spieler.waffe.werte.fov_visier
 	var ende := Time.get_ticks_msec() + int(float(wahl.get("warten", "1.0")) * 1000.0)
 	while Time.get_ticks_msec() < ende:
