@@ -77,9 +77,11 @@ func _ready() -> void:
 	Leben.new(self).alles()
 	Leitsystem.new(self).alles()
 	Fundstuecke.new(self).alles()
+	Anzugkammer.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
+	Dichte.new(self).alles()   # als Letztes: weicht allem aus, was schon steht
 	_schotte()
 	_einstiege()
 	_navigation_anlegen()
@@ -188,6 +190,8 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.beton(Color(0.55, 0.56, 0.55), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.78, 0.82, 0.82), 0.25), "hoehe": 2.2, "streifen": false}
 		"generator", "gang_generator":
 			return {"wand": Stoffe.beton(Color(0.36, 0.35, 0.33), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.42, 0.17, 0.1)), "hoehe": 1.3, "streifen": true}
+		"anzugkammer", "gang_anzugkammer":
+			return {"wand": Stoffe.beton(Color(0.46, 0.47, 0.47), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.72, 0.74, 0.7), 0.25), "hoehe": 1.4, "streifen": true}
 		"geheimkammer", "gang_geheim":
 			return {"wand": Stoffe.beton(Color(0.27, 0.27, 0.26), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
 		"reaktor", "gang_reaktor_west", "gang_reaktor_ost":

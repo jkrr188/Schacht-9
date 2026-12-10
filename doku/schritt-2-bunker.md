@@ -90,6 +90,8 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/bunker/radio.gd`, `lichtschalter.gd`, `spind.gd`, `notiz.gd`, `dampfventil.gd`, `schreck.gd`, `dosenautomat.gd` | die einzelnen Bausteine dazu (`ui/notizblatt.gd` zeigt einen Zettel) |
 | `maps/bunker/leitsystem.gd` | Leitlinien am Boden, Leuchttafeln über den Schotten, Lagepläne an der Wand |
 | `maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd` | Kostenlose Aufsätze, Anzugmodule und Resonanzkerne auf Feldkisten |
+| `maps/bunker/dichte.gd` | Füllt die Räume der unteren zwei Etagen mit Gruppen (Regalgassen, Kisten, Maschinen …) je Bereich; hält Durchgänge, Kaufpunkte, Einstiege und Leitlinien frei |
+| `maps/bunker/anzugkammer.gd` | Anzugkammer östlich der Werkstatt mit der Anzugstation |
 | `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
 | `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze |
 | `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |
