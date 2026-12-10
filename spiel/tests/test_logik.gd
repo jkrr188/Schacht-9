@@ -1164,6 +1164,122 @@ func teste_blockmaenner() -> void:
 	await process_frame
 
 
+# --- Einstellungen (ui/einstellungen.gd) -----------------------------------------------------------
+
+func teste_einstellungen() -> void:
+	var stand := Einstellungen.stand()
+	var maus := Steuerung.maus_stufe
+	var visier := Steuerung.visier_faktor
+	nahe(Einstellungen.senkrecht(Einstellungen.waagerecht(62.0)), 62.0, "Sichtfeld waagerecht und senkrecht passen zusammen")
+	pruefe(absf(Einstellungen.waagerecht(Waffe.FOV_HUEFTE) - 94.0) < 1.0, "Sichtfeld der Hüfte sind rund 94° waagerecht")
+	Einstellungen.setze_sichtfeld(Einstellungen.waagerecht(Waffe.FOV_HUEFTE))
+	pruefe(absf(Einstellungen.sichtfeld_versatz()) < 0.001, "ohne Einstellung bleibt das Sichtfeld, wie es war")
+	Einstellungen.setze_sichtfeld(500.0)
+	pruefe(Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MAX and Einstellungen.sichtfeld_versatz() > 10.0, "Sichtfeld ist begrenzt und wird weiter")
+	Einstellungen.setze_sichtfeld(80.0)
+	pruefe(Einstellungen.sichtfeld_versatz() < -5.0, "kleines Sichtfeld wird enger")
+	Einstellungen.setze_lautstaerke("Master", 0.5)
+	nahe(AudioServer.get_bus_volume_db(0), linear_to_db(0.5), "halbe Lautstärke in Dezibel")
+	Einstellungen.setze_lautstaerke("Master", 0.0)
+	pruefe(AudioServer.is_bus_mute(0), "Lautstärke 0 ist stumm")
+	Einstellungen.setze_lautstaerke("Raum", 0.3)   # den Bus gibt es hier vielleicht noch nicht: nur merken
+	Einstellungen.setze_bildrate(77)
+	pruefe(Einstellungen.bildrate == 0, "unbekannte Bildratengrenze heißt keine")
+	Einstellungen.bildrate = 144
+	Einstellungen.vsync = true
+	Einstellungen.vollbild = false
+	Steuerung.setze_maus_stufe(1.5)
+	Steuerung.setze_visier_faktor(0.5)
+	nahe(Steuerung.empfindlichkeit_visier, Steuerung.GRUND_EMPFINDLICHKEIT * 0.75, "Maus beim Zielen rechnet mit ihrem Faktor")
+	# Speichern lässt stehen, was sonst in der Datei steht, und alles kommt wieder
+	var cfg := ConfigFile.new()
+	cfg.set_value("fremd", "wert", 7)
+	cfg.set_value("editor", "ausruestung", {"dienstpistole": {"aufsaetze": {}, "resonanz": "echo"}})
+	var ausruestung := Steuerung.ausruestung
+	Steuerung._eintragen(cfg)
+	pruefe(int(cfg.get_value("fremd", "wert", 0)) == 7, "Speichern lässt fremde Abschnitte stehen")
+	pruefe(cfg.get_value("editor", "ausruestung") == ausruestung, "Ausrüstung wird mit dem Stand der Steuerung gespeichert")
+	Einstellungen.zurueck(stand)
+	Einstellungen.laden(cfg)
+	pruefe(is_equal_approx(Einstellungen.sichtfeld, 80.0) and is_equal_approx(Einstellungen.lautstaerke_von("Raum"), 0.3)
+		and Einstellungen.lautstaerke_von("Master") == 0.0 and Einstellungen.bildrate == 144 and Einstellungen.vsync
+		and not Einstellungen.vollbild, "Einstellungen überstehen Speichern und Laden")
+	pruefe(is_equal_approx(float(cfg.get_value("maus", "stufe")), 1.5) and is_equal_approx(float(cfg.get_value("maus", "visier")), 0.5), "Maus wird gespeichert")
+	var kaputt := ConfigFile.new()
+	kaputt.set_value("einstellungen", "lautstaerke", {"Master": "laut", 3: 0.5, "Raum": 9.0})
+	kaputt.set_value("einstellungen", "sichtfeld", 10.0)
+	Einstellungen.laden(kaputt)
+	pruefe(Einstellungen.lautstaerke_von("Master") == 1.0 and Einstellungen.lautstaerke_von("Raum") == 1.0
+		and Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MIN, "kaputte Werte werden beim Laden bereinigt")
+	Einstellungen.zurueck(stand)
+	Steuerung.setze_maus_stufe(maus)
+	Steuerung.setze_visier_faktor(visier)
+
+
+# --- Bestwerte und Herausforderungen (herausforderungen/herausforderungen.gd) ----------------------
+
+func teste_herausforderungen() -> void:
+	for id: String in Herausforderungen.LISTE:
+		var e: Dictionary = Herausforderungen.LISTE[id]
+		pruefe(Herausforderungen.WERTE.has(e.wert) and int(e.ziel) > 0 and String(e.titel) != "" and String(e.text) != "",
+			"Herausforderung %s ist vollständig" % id)
+		pruefe(int(e.get("splitter", 0)) > 0 or e.has("lackierung"), "Herausforderung %s hat eine Belohnung" % id)
+		pruefe(not e.has("lackierung") or Herausforderungen.LACKIERUNGEN.has(e.lackierung), "Lackierung von %s gibt es" % id)
+	for lack: String in Herausforderungen.LACKIERUNGEN:
+		pruefe(lack == Herausforderungen.WERK or Herausforderungen.quelle(lack) != "", "Lackierung %s kann man freischalten" % lack)
+	for schluessel: String in Herausforderungen.WERTE:
+		pruefe(Herausforderungen.GRUPPEN.has(Herausforderungen.WERTE[schluessel].gruppe), "Bestwert %s hat eine Gruppe" % schluessel)
+	var h := Herausforderungen.new()
+	var baum := Skilltree.new()
+	pruefe(h.abholen(baum).is_empty() and h.text("wellen_welle") == "–" and h.anteil("erste_schicht") == 0.0, "am Anfang ist nichts geschafft")
+	pruefe(h.lackierung_frei("werk") and not h.lackierung_frei("rost") and not h.setze_lackierung("rost"), "Lackierungen sind anfangs gesperrt")
+	# Wellen: Welle 6 mit 45 Kills, davon 30 Kopfschüsse
+	var zeilen := h.partie_melden({"welle": 6, "kills": 45, "kopfschuesse": 30, "punkte": 4200, "zeit": 300.0}, Wellen.Stufe.NORMAL)
+	pruefe("Neuer Bestwert: Welle 6" in zeilen, "neuer Bestwert wird gemeldet (%s)" % [zeilen])
+	pruefe(h.wert("wellen_welle") == 6.0 and h.wert("wellen_quote") == 66.0 and h.wert("wellen_welle_schwer") == 0.0
+		and h.wert("gesamt_kills") == 45.0 and h.wert("gesamt_partien") == 1.0, "Bestwerte der Partie stehen (%s)" % [h.werte])
+	var neu := h.abholen(baum)
+	pruefe(neu.has("erste_schicht") and neu.has("kopfarbeit") and neu.has("praezision") and neu.size() == 3, "drei Herausforderungen geschafft (%s)" % [neu])
+	pruefe(baum.splitter == 3 + 4 + 5, "Belohnung: Kernsplitter landen im Skilltree (%d)" % baum.splitter)
+	pruefe(h.abholen(baum).is_empty() and baum.splitter == 12, "jede Belohnung gibt es nur einmal")
+	pruefe(h.lackierung_frei("knochen") and h.setze_lackierung("knochen") and h.lackierung_farbe() == Herausforderungen.LACKIERUNGEN.knochen.farbe,
+		"Belohnung: Lackierung ist frei und wählbar")
+	pruefe(Herausforderungen.zeile("praezision") == "Herausforderung geschafft: Präzisionsarbeit (+5 Kernsplitter, Lackierung Knochenweiß)", "Zeile fürs Endbild")
+	nahe(h.anteil("nachtschicht"), 0.6, "Fortschritt zur nächsten Herausforderung")
+	pruefe(h.stand_text("nachtschicht") == "6 / 10" and h.stand_text("erste_schicht") == "5 / 5", "Stand als Text")
+	# schlechtere Partie: Bestwerte bleiben, Summen wachsen
+	zeilen = h.partie_melden({"welle": 3, "kills": 12, "kopfschuesse": 1, "punkte": 900, "zeit": 100.0}, Wellen.Stufe.SCHWER)
+	pruefe(zeilen.is_empty() and h.wert("wellen_welle") == 6.0 and h.wert("wellen_welle_schwer") == 3.0 and h.wert("wellen_quote") == 66.0
+		and h.wert("gesamt_kills") == 57.0, "schlechtere Partie ändert keine Bestwerte, zählt aber mit")
+	# Run: erst gefallen im Labor, dann geschafft
+	h.partie_melden({"run": true, "abschnitte": 1, "geschafft": false, "kills": 30, "zeit": 400.0}, Wellen.Stufe.NORMAL)
+	pruefe(h.wert("run_bestzeit") == 0.0 and h.wert("wellen_welle") == 6.0 and not h.erreicht("eilauftrag") and h.anteil("eilauftrag") == 0.0,
+		"ein verlorener Run setzt keine Bestzeit und keine Welle")
+	zeilen = h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 80, "zeit": 1000.0}, Wellen.Stufe.NORMAL)
+	pruefe("Neue Bestzeit: 16:40 min" in zeilen and Array(h.abholen(baum)) == ["probenehmer", "kern_gerettet"], "Run geschafft: Bestzeit und Herausforderungen (%s)" % [zeilen])
+	h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 70, "zeit": 1200.0}, Wellen.Stufe.NORMAL)
+	pruefe(h.wert("run_bestzeit") == 1000.0 and h.wert("run_siege") == 2.0, "langsamerer Run lässt die Bestzeit stehen")
+	h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 70, "zeit": 850.0}, Wellen.Stufe.NORMAL)
+	pruefe(Array(h.abholen(baum)) == ["eilauftrag"] and h.text("run_bestzeit") == "14:10 min", "schneller Run schafft den Eilauftrag")
+	# Zombie-Grube
+	h.grube_melden(900, 4)
+	h.grube_melden(2100, 11)
+	h.grube_melden(50, 0)
+	pruefe(h.wert("grube_punkte") == 2100.0 and h.wert("grube_serie") == 11.0 and h.abholen(baum).size() == 2, "Grube: Punkte und Serie zählen")
+	# Speichern und Laden
+	var cfg := ConfigFile.new()
+	h.speichern(cfg)
+	var wieder := Herausforderungen.new()
+	wieder.laden(cfg)
+	pruefe(wieder.werte == h.werte and wieder.erledigt == h.erledigt and wieder.lackierung == "knochen", "Herausforderungen überstehen Speichern und Laden")
+	cfg.set_value("herausforderungen", "lackierung", "altgold")
+	cfg.set_value("herausforderungen", "erledigt", ["erste_schicht", "gibtsnicht", 7, "erste_schicht"])
+	cfg.set_value("herausforderungen", "werte", {"wellen_welle": 6, "quatsch": 3, "run_bestzeit": "schnell"})
+	wieder.laden(cfg)
+	pruefe(wieder.lackierung == Herausforderungen.WERK and Array(wieder.erledigt) == ["erste_schicht"] and wieder.werte == {"wellen_welle": 6.0},
+		"kaputter Stand wird beim Laden bereinigt (%s, %s)" % [wieder.erledigt, wieder.werte])
+
+
 # --- Run-Modus -------------------------------------------------------------------------------------
 
 func teste_run() -> void:
@@ -1368,119 +1484,3 @@ func teste_haende_im_testraum(spieler: Spieler) -> void:
 			patrone = patrone or pump._haende._patrone.visible
 		pruefe(patrone, "Pumpgun: die Hand bringt Patronen zur Ladeluke")
 		pruefe(not pump._haende._patrone.visible or not pump.laedt_nach, "nach dem Laden ist die Hand leer")
-
-
-# --- Einstellungen (ui/einstellungen.gd) -----------------------------------------------------------
-
-func teste_einstellungen() -> void:
-	var stand := Einstellungen.stand()
-	var maus := Steuerung.maus_stufe
-	var visier := Steuerung.visier_faktor
-	nahe(Einstellungen.senkrecht(Einstellungen.waagerecht(62.0)), 62.0, "Sichtfeld waagerecht und senkrecht passen zusammen")
-	pruefe(absf(Einstellungen.waagerecht(Waffe.FOV_HUEFTE) - 94.0) < 1.0, "Sichtfeld der Hüfte sind rund 94° waagerecht")
-	Einstellungen.setze_sichtfeld(Einstellungen.waagerecht(Waffe.FOV_HUEFTE))
-	pruefe(absf(Einstellungen.sichtfeld_versatz()) < 0.001, "ohne Einstellung bleibt das Sichtfeld, wie es war")
-	Einstellungen.setze_sichtfeld(500.0)
-	pruefe(Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MAX and Einstellungen.sichtfeld_versatz() > 10.0, "Sichtfeld ist begrenzt und wird weiter")
-	Einstellungen.setze_sichtfeld(80.0)
-	pruefe(Einstellungen.sichtfeld_versatz() < -5.0, "kleines Sichtfeld wird enger")
-	Einstellungen.setze_lautstaerke("Master", 0.5)
-	nahe(AudioServer.get_bus_volume_db(0), linear_to_db(0.5), "halbe Lautstärke in Dezibel")
-	Einstellungen.setze_lautstaerke("Master", 0.0)
-	pruefe(AudioServer.is_bus_mute(0), "Lautstärke 0 ist stumm")
-	Einstellungen.setze_lautstaerke("Raum", 0.3)   # den Bus gibt es hier vielleicht noch nicht: nur merken
-	Einstellungen.setze_bildrate(77)
-	pruefe(Einstellungen.bildrate == 0, "unbekannte Bildratengrenze heißt keine")
-	Einstellungen.bildrate = 144
-	Einstellungen.vsync = true
-	Einstellungen.vollbild = false
-	Steuerung.setze_maus_stufe(1.5)
-	Steuerung.setze_visier_faktor(0.5)
-	nahe(Steuerung.empfindlichkeit_visier, Steuerung.GRUND_EMPFINDLICHKEIT * 0.75, "Maus beim Zielen rechnet mit ihrem Faktor")
-	# Speichern lässt stehen, was sonst in der Datei steht, und alles kommt wieder
-	var cfg := ConfigFile.new()
-	cfg.set_value("fremd", "wert", 7)
-	cfg.set_value("editor", "ausruestung", {"dienstpistole": {"aufsaetze": {}, "resonanz": "echo"}})
-	var ausruestung := Steuerung.ausruestung
-	Steuerung._eintragen(cfg)
-	pruefe(int(cfg.get_value("fremd", "wert", 0)) == 7, "Speichern lässt fremde Abschnitte stehen")
-	pruefe(cfg.get_value("editor", "ausruestung") == ausruestung, "Ausrüstung wird mit dem Stand der Steuerung gespeichert")
-	Einstellungen.zurueck(stand)
-	Einstellungen.laden(cfg)
-	pruefe(is_equal_approx(Einstellungen.sichtfeld, 80.0) and is_equal_approx(Einstellungen.lautstaerke_von("Raum"), 0.3)
-		and Einstellungen.lautstaerke_von("Master") == 0.0 and Einstellungen.bildrate == 144 and Einstellungen.vsync
-		and not Einstellungen.vollbild, "Einstellungen überstehen Speichern und Laden")
-	pruefe(is_equal_approx(float(cfg.get_value("maus", "stufe")), 1.5) and is_equal_approx(float(cfg.get_value("maus", "visier")), 0.5), "Maus wird gespeichert")
-	var kaputt := ConfigFile.new()
-	kaputt.set_value("einstellungen", "lautstaerke", {"Master": "laut", 3: 0.5, "Raum": 9.0})
-	kaputt.set_value("einstellungen", "sichtfeld", 10.0)
-	Einstellungen.laden(kaputt)
-	pruefe(Einstellungen.lautstaerke_von("Master") == 1.0 and Einstellungen.lautstaerke_von("Raum") == 1.0
-		and Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MIN, "kaputte Werte werden beim Laden bereinigt")
-	Einstellungen.zurueck(stand)
-	Steuerung.setze_maus_stufe(maus)
-	Steuerung.setze_visier_faktor(visier)
-
-
-# --- Bestwerte und Herausforderungen (herausforderungen/herausforderungen.gd) ----------------------
-
-func teste_herausforderungen() -> void:
-	for id: String in Herausforderungen.LISTE:
-		var e: Dictionary = Herausforderungen.LISTE[id]
-		pruefe(Herausforderungen.WERTE.has(e.wert) and int(e.ziel) > 0 and String(e.titel) != "" and String(e.text) != "",
-			"Herausforderung %s ist vollständig" % id)
-		pruefe(int(e.get("splitter", 0)) > 0 or e.has("lackierung"), "Herausforderung %s hat eine Belohnung" % id)
-		pruefe(not e.has("lackierung") or Herausforderungen.LACKIERUNGEN.has(e.lackierung), "Lackierung von %s gibt es" % id)
-	for lack: String in Herausforderungen.LACKIERUNGEN:
-		pruefe(lack == Herausforderungen.WERK or Herausforderungen.quelle(lack) != "", "Lackierung %s kann man freischalten" % lack)
-	for schluessel: String in Herausforderungen.WERTE:
-		pruefe(Herausforderungen.GRUPPEN.has(Herausforderungen.WERTE[schluessel].gruppe), "Bestwert %s hat eine Gruppe" % schluessel)
-	var h := Herausforderungen.new()
-	var baum := Skilltree.new()
-	pruefe(h.abholen(baum).is_empty() and h.text("wellen_welle") == "–" and h.anteil("erste_schicht") == 0.0, "am Anfang ist nichts geschafft")
-	pruefe(h.lackierung_frei("werk") and not h.lackierung_frei("rost") and not h.setze_lackierung("rost"), "Lackierungen sind anfangs gesperrt")
-	# Wellen: Welle 6 mit 45 Kills, davon 30 Kopfschüsse
-	var zeilen := h.partie_melden({"welle": 6, "kills": 45, "kopfschuesse": 30, "punkte": 4200, "zeit": 300.0}, Wellen.Stufe.NORMAL)
-	pruefe("Neuer Bestwert: Welle 6" in zeilen, "neuer Bestwert wird gemeldet (%s)" % [zeilen])
-	pruefe(h.wert("wellen_welle") == 6.0 and h.wert("wellen_quote") == 66.0 and h.wert("wellen_welle_schwer") == 0.0
-		and h.wert("gesamt_kills") == 45.0 and h.wert("gesamt_partien") == 1.0, "Bestwerte der Partie stehen (%s)" % [h.werte])
-	var neu := h.abholen(baum)
-	pruefe(neu.has("erste_schicht") and neu.has("kopfarbeit") and neu.has("praezision") and neu.size() == 3, "drei Herausforderungen geschafft (%s)" % [neu])
-	pruefe(baum.splitter == 3 + 4 + 5, "Belohnung: Kernsplitter landen im Skilltree (%d)" % baum.splitter)
-	pruefe(h.abholen(baum).is_empty() and baum.splitter == 12, "jede Belohnung gibt es nur einmal")
-	pruefe(h.lackierung_frei("knochen") and h.setze_lackierung("knochen") and h.lackierung_farbe() == Herausforderungen.LACKIERUNGEN.knochen.farbe,
-		"Belohnung: Lackierung ist frei und wählbar")
-	pruefe(Herausforderungen.zeile("praezision") == "Herausforderung geschafft: Präzisionsarbeit (+5 Kernsplitter, Lackierung Knochenweiß)", "Zeile fürs Endbild")
-	nahe(h.anteil("nachtschicht"), 0.6, "Fortschritt zur nächsten Herausforderung")
-	pruefe(h.stand_text("nachtschicht") == "6 / 10" and h.stand_text("erste_schicht") == "5 / 5", "Stand als Text")
-	# schlechtere Partie: Bestwerte bleiben, Summen wachsen
-	zeilen = h.partie_melden({"welle": 3, "kills": 12, "kopfschuesse": 1, "punkte": 900, "zeit": 100.0}, Wellen.Stufe.SCHWER)
-	pruefe(zeilen.is_empty() and h.wert("wellen_welle") == 6.0 and h.wert("wellen_welle_schwer") == 3.0 and h.wert("wellen_quote") == 66.0
-		and h.wert("gesamt_kills") == 57.0, "schlechtere Partie ändert keine Bestwerte, zählt aber mit")
-	# Run: erst gefallen im Labor, dann geschafft
-	h.partie_melden({"run": true, "abschnitte": 1, "geschafft": false, "kills": 30, "zeit": 400.0}, Wellen.Stufe.NORMAL)
-	pruefe(h.wert("run_bestzeit") == 0.0 and h.wert("wellen_welle") == 6.0 and not h.erreicht("eilauftrag") and h.anteil("eilauftrag") == 0.0,
-		"ein verlorener Run setzt keine Bestzeit und keine Welle")
-	zeilen = h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 80, "zeit": 1000.0}, Wellen.Stufe.NORMAL)
-	pruefe("Neue Bestzeit: 16:40 min" in zeilen and Array(h.abholen(baum)) == ["probenehmer", "kern_gerettet"], "Run geschafft: Bestzeit und Herausforderungen (%s)" % [zeilen])
-	h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 70, "zeit": 1200.0}, Wellen.Stufe.NORMAL)
-	pruefe(h.wert("run_bestzeit") == 1000.0 and h.wert("run_siege") == 2.0, "langsamerer Run lässt die Bestzeit stehen")
-	h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 70, "zeit": 850.0}, Wellen.Stufe.NORMAL)
-	pruefe(Array(h.abholen(baum)) == ["eilauftrag"] and h.text("run_bestzeit") == "14:10 min", "schneller Run schafft den Eilauftrag")
-	# Zombie-Grube
-	h.grube_melden(900, 4)
-	h.grube_melden(2100, 11)
-	h.grube_melden(50, 0)
-	pruefe(h.wert("grube_punkte") == 2100.0 and h.wert("grube_serie") == 11.0 and h.abholen(baum).size() == 2, "Grube: Punkte und Serie zählen")
-	# Speichern und Laden
-	var cfg := ConfigFile.new()
-	h.speichern(cfg)
-	var wieder := Herausforderungen.new()
-	wieder.laden(cfg)
-	pruefe(wieder.werte == h.werte and wieder.erledigt == h.erledigt and wieder.lackierung == "knochen", "Herausforderungen überstehen Speichern und Laden")
-	cfg.set_value("herausforderungen", "lackierung", "altgold")
-	cfg.set_value("herausforderungen", "erledigt", ["erste_schicht", "gibtsnicht", 7, "erste_schicht"])
-	cfg.set_value("herausforderungen", "werte", {"wellen_welle": 6, "quatsch": 3, "run_bestzeit": "schnell"})
-	wieder.laden(cfg)
-	pruefe(wieder.lackierung == Herausforderungen.WERK and Array(wieder.erledigt) == ["erste_schicht"] and wieder.werte == {"wellen_welle": 6.0},
-		"kaputter Stand wird beim Laden bereinigt (%s, %s)" % [wieder.erledigt, wieder.werte])

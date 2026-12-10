@@ -304,8 +304,10 @@ func _ready() -> void:
 	pause = Pausenmenue.new()
 	pause.lage_von = _lage
 	add_child(pause)
-	get_tree().create_timer(15.0).timeout.connect(func():
-		create_tween().tween_property(_hilfe, "modulate:a", 0.0, 2.0))
+	# Tastenhilfe nach 15 s ausblenden (als Tween am HUD: Ein Timer am Baum würde nach einem Map-Wechsel ins Leere rufen)
+	var hilfe_weg := create_tween()
+	hilfe_weg.tween_interval(15.0)
+	hilfe_weg.tween_property(_hilfe, "modulate:a", 0.0, 2.0)
 
 
 ## Zeile fürs Pausenmenü: wo man gerade ist und wie es steht.
