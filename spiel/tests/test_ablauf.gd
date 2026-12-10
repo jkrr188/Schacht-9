@@ -631,7 +631,20 @@ func teste_chefetage(b: Bunker) -> void:
 	var schnellste := 0.0
 	for id: String in Arsenal.ALLE:
 		schnellste = maxf(schnellste, Arsenal.daten(id).feuerrate)
-	pruefe(wespe.feuerrate >= schnellste * 1.5 and wespe.schaden < Arsenal.daten("maschinenpistole").schaden, "Wespe schießt viel schneller als alles andere, jeder Treffer ist kleiner")
+	pruefe(wespe.feuerrate >= schnellste * 1.5 and not wespe.halbautomatisch and wespe.magazin == 75, "Wespe: Dauerfeuer, viel schneller als alles andere, 75 Schuss")
+	var mp := Arsenal.daten("maschinenpistole")
+	pruefe(wespe.schaden >= mp.schaden and wespe.rueckstoss_hoch * wespe.feuerrate < mp.rueckstoss_hoch * mp.feuerrate and wespe.reichweite_voll > mp.reichweite_voll,
+		"Wespe: trifft mindestens so hart wie die MP, steigt weniger, reicht weiter")
+	# Kimme und Korn enden auf derselben Höhe, und das ist die Oberkante des Modells (dorthin zielt die Bildmitte)
+	var gold := Sondermodell.bauen("wespe")
+	var umriss := Bau.umriss(gold)
+	var spitzen := {}
+	for netz in gold.get_children():
+		var mi := netz as MeshInstance3D
+		if mi and mi.mesh is BoxMesh and absf(mi.position.y + (mi.mesh as BoxMesh).size.y / 2.0 - umriss.end.y) < 0.002:
+			spitzen[snappedf(mi.position.x, 0.01)] = true
+	pruefe(spitzen.size() == 2 and absf(umriss.get_center().z) < 0.001, "Wespe: Kimme und Korn liegen auf einer Höhe und mittig (%s)" % [spitzen.keys()])
+	gold.free()
 	pruefe("wespe" in Arsenal.SONDER and "wespe" not in Arsenal.ROHRPOST, "Wespe kommt nicht aus der Rohrpost")
 	var tafel := _wandkauf(b, "wespe")
 	pruefe(tafel != null and not tafel.find_children("*", "MeshInstance3D", true, false).filter(

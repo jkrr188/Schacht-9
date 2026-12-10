@@ -3,6 +3,7 @@ extends RefCounted
 ## Die Wunderwaffen aus Kästen und Rohren: schweres Bunkergerät mit Bolzen, Kühlrippen, Leitungen und einer
 ## glimmenden Anzeige in der Kennfarbe (FARBEN). Dazu die „Wespe“, die vergoldete Maschinenpistole des Direktors.
 
+const VISIER_OBEN := 0.44   ## Oberkante von Kimme und Korn der Wespe (zugleich höchster Punkt des Modells)
 const DICHTE := 1.6   ## Kacheln je Einheit des Modells: Pixel so groß wie auf den anderen Waffen
 
 const FARBEN := {
@@ -97,9 +98,15 @@ static func _wespe() -> Node3D:
 	for seite in [-1, 1]:   # Drahtschulterstütze
 		_kasten(modell, Vector3(0.62, 0.035, 0.035), Vector3(-0.62, 0.22, 0.085 * seite), gold)
 	_kasten(modell, Vector3(0.05, 0.36, 0.22), Vector3(-0.93, 0.12, 0), gold)
-	_kasten(modell, Vector3(0.06, 0.1, 0.06), Vector3(-0.2, 0.39, 0), altgold)            # Kimme
-	_kasten(modell, Vector3(0.05, 0.12, 0.05), Vector3(1.3, 0.3, 0), altgold)             # Korn mit Bernstein
-	_kasten(modell, Vector3(0.045, 0.045, 0.045), Vector3(1.3, 0.37, 0), stein)
+	# Visier: Kimme aus zwei Backen mit Kerbe, Korn mit Bernstein. Beide enden auf derselben Höhe, und nichts am
+	# Modell ragt höher: Beim Zielen liegt genau diese Oberkante in der Bildmitte (Waffe._pos_visier).
+	# Die Kimme sitzt weit vorn auf der Schiene (nah am Auge würde sie das halbe Bild verdecken).
+	_kasten(modell, Vector3(0.07, 0.03, 0.1), Vector3(0.45, 0.36, 0), altgold)            # Kimme: Fuß …
+	for seite in [-1, 1]:
+		_kasten(modell, Vector3(0.04, 0.065, 0.022), Vector3(0.45, VISIER_OBEN - 0.0325, 0.027 * seite), lack)   # … und Backen
+	_kasten(modell, Vector3(0.05, 0.1, 0.05), Vector3(1.3, 0.29, 0), altgold)             # Korn: Sockel …
+	_kasten(modell, Vector3(0.022, VISIER_OBEN - 0.34, 0.022), Vector3(1.3, (VISIER_OBEN + 0.34) / 2.0, 0), lack)   # … Stift …
+	_kasten(modell, Vector3(0.03, 0.03, 0.03), Vector3(1.3, VISIER_OBEN - 0.015, 0), stein)                          # … Bernsteinperle
 	_kasten(modell, Vector3(0.12, 0.07, 0.24), Vector3(0.5, 0.2, 0), stein)               # Stachel-Zeichen: Bernsteinband
 	return modell
 

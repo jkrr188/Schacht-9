@@ -122,8 +122,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   mit Marmor und Säulen, Konferenzsaal (die letzte Sitzung sitzt noch am Tisch), Salon mit Bar, Flügel und Billard, Bibliothek mit Kamin,
   Speisesaal, Ahnengalerie, Direktion, Privatgemächer mit Bad und ganz hinten das Privatlabor. Schotte kosten 2500 bis 6000.
   Im Salon ist ein Bücherregal eine Geheimtür (`maps/bunker/geheimtuer.gd`, am Wandleuchter ziehen): dahinter der Pokerraum, die Zigarre
-  qualmt noch, der Pot (2500 Punkte) liegt auf dem Tisch. In der Direktion hängt das Einzelstück **Wespe** (goldene MP, 24 Schuss je
-  Sekunde, 4500; gibt es nicht in der Rohrpost). Im Privatlabor startet man für 6000 die **Wächterdrohne W-9**
+  qualmt noch, der Pot (2500 Punkte) liegt auf dem Tisch. In der Direktion hängt das Einzelstück **Wespe** (goldene MP, Dauerfeuer mit
+  24 Schuss je Sekunde, 75er Magazin, 4500; gibt es nicht in der Rohrpost). Im Privatlabor startet man für 6000 die **Wächterdrohne W-9**
   (`spieler/waechterdrohne.gd`): Sie folgt dem Spieler über der Schulter und sticht alle 1,15 s den nächsten Zombie in Sicht (13 m),
   ihr Schaden wächst mit der Welle
 - **Schachthalle**: In der Mitte steckt ein Förderkorb im Schacht fest, oben im Schacht hängt ein Arbeitslicht (Lichtsäule im
