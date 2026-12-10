@@ -48,6 +48,7 @@ func _alle() -> void:
 			call(methode.name, pistole)
 	await teste_schuss_im_testraum()
 	await teste_zerlegen()
+	teste_zielwahl()
 	if fehler == 0:
 		print("Alle Tests bestanden (%d Prüfungen)" % anzahl)
 	else:
@@ -1329,3 +1330,18 @@ func teste_zerlegen() -> void:
 	welt.queue_free()
 	await process_frame
 	await process_frame
+
+
+## Koop-Vorbereitung: Welchen von mehreren Spielern ein Zombie jagt.
+func teste_zielwahl() -> void:
+	var lebt: Array[bool] = [false, false]
+	pruefe(Zielwahl.beste([], [], -1, false) == -1, "ohne Spieler kein Ziel")
+	pruefe(Zielwahl.beste([5.0], [false], -1, false) == 0, "ein Spieler: der ist das Ziel")
+	pruefe(Zielwahl.beste([8.0, 3.0], lebt, -1, false) == 1, "ohne Ziel: der nächste Spieler")
+	pruefe(Zielwahl.beste([8.0, 7.0], lebt, 0, false) == 0, "bleibt beim Ziel, wenn der andere kaum näher ist")
+	pruefe(Zielwahl.beste([8.0, 5.0], lebt, 0, false) == 1, "wechselt, wenn der andere deutlich näher ist")
+	pruefe(Zielwahl.beste([8.0, 5.0], lebt, 0, true) == 0, "auf der Jagd bleibt er eher dran …")
+	pruefe(Zielwahl.beste([8.0, 3.0], lebt, 0, true) == 1, "… wechselt aber, wenn ihm einer vor die Füße läuft")
+	pruefe(Zielwahl.beste([2.0, 9.0], [true, false], 0, true) == 1, "ist das Ziel tot, nimmt er den anderen")
+	pruefe(Zielwahl.beste([2.0, 9.0], [true, true], 0, true) == -1, "sind alle tot, gibt es kein neues Ziel")
+	pruefe(Zielwahl.TREUE_JAGD < Zielwahl.TREUE and Zielwahl.TREUE < 1.0, "Treue: auf der Jagd größer als beim Suchen")

@@ -40,6 +40,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_zerlegen_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_zielwahl_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_menue()
 	Engine.time_scale = 1.0
 	Steuerung.ausruestung = ausruestung_vorher
@@ -2055,3 +2057,69 @@ func teste_zerlegen_im_testraum() -> void:
 	pruefe(boss.glieder_ab.is_empty() and not boss.kriecht, "dem Reaktorwesen schießt man nichts ab")
 	boss.zurueckziehen()
 	await warte(0.3)
+
+
+## Koop-Vorbereitung: Zombies wählen ihr Ziel unter mehreren Spielern. Allein bleibt alles beim Alten.
+func teste_zielwahl_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(-8, 0.05, 8), 1.0, false)
+	# allein: die Zielwahl ändert nichts
+	var z := _spezial(raum, sp, "", Vector3(6, 0.05, 6))
+	z.ziel_waehlen()
+	pruefe(z.ziel == sp and z.ziele.is_empty(), "ein Spieler: das Ziel bleibt")
+	# zweiter Spieler steht näher: über die Gruppe gefunden
+	var zweiter := Spieler.new()
+	zweiter.name = "Spieler2"
+	zweiter.position = Vector3(8, 0.05, 8)
+	raum.add_child(zweiter)
+	zweiter.set_process(false)
+	for i in 3:
+		await physics_frame
+	zweiter.kamera.current = false
+	sp.add_to_group(Zielwahl.GRUPPE)
+	zweiter.add_to_group(Zielwahl.GRUPPE)
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter, "zwei Spieler: er nimmt den näheren")
+	pruefe(not _jagt(z) and z.aufmerksamkeit == 0.0, "beim Suchen muss er das neue Ziel erst selbst bemerken")
+	# auf der Jagd bleibt er dran, solange der andere nicht deutlich näher ist
+	z.entdecken(false)
+	_spieler_hin(sp, Vector3(1.0, 0.05, 6), 1.0, false)   # 5 m, das Ziel steht in 2,8 m
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter and _jagt(z), "auf der Jagd bleibt er an seinem Ziel")
+	_spieler_hin(sp, Vector3(5.2, 0.05, 6), 1.0, false)
+	z.ziel_waehlen()
+	pruefe(z.ziel == sp and _jagt(z) and z.spur.distance_to(sp.global_position) < 0.1, "läuft ihm einer vor die Füße, jagt er den")
+	# stirbt das Ziel, nimmt er den anderen; sind alle tot, bleibt er beim Toten
+	sp.tot = true
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter, "das Ziel ist tot: er jagt den anderen")
+	zweiter.tot = true
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter, "alle tot: er bleibt bei seinem Ziel")
+	sp.tot = false
+	zweiter.tot = false
+	# feste Liste aus einrichten geht vor der Gruppe
+	var fest := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "ziel": sp, "ziele": [sp], "schaden": 0.0})
+	raum.add_child(fest)
+	fest.global_position = Vector3(8, 0.05, 6)
+	fest._aufgetaucht()
+	fest.set_physics_process(false)
+	fest.ziel_waehlen()
+	pruefe(fest.ziel == sp and fest.ziele.size() == 1, "mit eigener Liste zählt nur die Liste")
+	# im Lauf: der Takt wählt von selbst
+	var lauf := _spezial(raum, sp, "", Vector3(7, 0.05, 5))
+	lauf.set_physics_process(true)
+	pruefe(await warte_bis(func(): return lauf.ziel == zweiter, 3.0), "im Spiel wählt er sein Ziel von selbst")
+	for k in [z, fest, lauf]:
+		k.zurueckziehen()
+	await warte(0.2)

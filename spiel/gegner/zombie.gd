@@ -84,6 +84,8 @@ var hoer_faktor := 1.0             ## Lärm wird so viel weiter gehört
 var alarm_umkreis := Tarnung.ALARM_UMKREIS   ## wer im Umkreis das Knurren beim Entdecken hört (Schreier: viel weiter)
 var groesse := 1.0
 var ziel: Spieler
+## Koop-Vorbereitung: alle Spieler, unter denen er sein Ziel wählt (Zielwahl). Leer: die Gruppe Zielwahl.GRUPPE.
+var ziele: Array[Spieler] = []
 var zustand := Zustand.AUFTAUCHEN
 var agent: NavigationAgent3D
 ## Zeitpunkt (eigene Spielzeit, siehe steckt()), seit dem der Zombie nicht vorankommt.
@@ -143,6 +145,7 @@ var glieder_ab: Array[String] = [] ## abgetrennte Glieder ("arm_L", "bein_R", �
 var _glied_schaden := {}           ## Glied → Schaden, den es schon abbekommen hat
 var _zerrissen := false            ## der tödliche Treffer war eine Schrotladung aus der Nähe
 var _tod_richtung := Vector3.FORWARD
+var _ziel_pruefen := 0.0
 
 
 func einrichten(werte: Dictionary) -> Zombie:
@@ -159,6 +162,7 @@ func einrichten(werte: Dictionary) -> Zombie:
 	alarm_umkreis = werte.get("alarm", alarm_umkreis)
 	groesse = werte.get("groesse", groesse)
 	ziel = werte.get("ziel")
+	ziele.assign(werte.get("ziele", []))
 	return self
 
 
@@ -205,6 +209,7 @@ func _ready() -> void:
 	_naechste_stimme = randf_range(0.5, 4.0)
 	_zufall.randomize()
 	_wahrnehmen = randf() * WAHRNEHMEN_TAKT
+	_ziel_pruefen = randf() * Zielwahl.TAKT
 	if not harmlos:
 		add_to_group(Tarnung.GRUPPE_HOERER)
 	if harmlos:
@@ -259,6 +264,11 @@ func _physics_process(delta: float) -> void:
 		if _festgenietet <= 0.0 and zustand == Zustand.JAGEN:
 			_gehen()   # los: wieder laufen statt im Stand die alte Bewegung weiterzuspielen
 		return
+	if zustand == Zustand.JAGEN or zustand == Zustand.SUCHEN:
+		_ziel_pruefen -= delta
+		if _ziel_pruefen <= 0.0:
+			_ziel_pruefen = Zielwahl.TAKT
+			ziel_waehlen()
 	match zustand:
 		Zustand.AUFTAUCHEN, Zustand.TOT:
 			return
@@ -465,6 +475,30 @@ func _laufen(delta: float, wie_schnell: float) -> void:
 		if global_position.distance_to(_letzter_ort) > 0.6:
 			steckt_seit = _jetzt()
 		_letzter_ort = global_position
+
+
+# --- Zielwahl (Koop-Vorbereitung) ------------------------------------------------------------------
+
+## Sucht sich unter mehreren Spielern sein Ziel (Zielwahl). Mit nur einem Spieler ändert sich nichts.
+## Wechselt er auf der Jagd, läuft er zum neuen Ziel; beim Suchen muss er das neue Ziel erst selbst bemerken.
+func ziel_waehlen() -> void:
+	var kandidaten: Array = ziele if not ziele.is_empty() else get_tree().get_nodes_in_group(Zielwahl.GRUPPE)
+	if kandidaten.size() < 2 and ziel != null:
+		return
+	var jagt := zustand == Zustand.JAGEN or zustand == Zustand.ANGRIFF
+	var neu := Zielwahl.waehle(global_position, kandidaten, ziel, jagt)
+	if neu == null or neu == ziel:
+		return
+	ziel = neu
+	if not harmlos:
+		_versatz = Vector3.ZERO   # der Platz am Toten galt dem alten Ziel
+	if jagt:
+		spur = ziel.global_position
+		_zuletzt_gesehen = ziel.tarnung.uhr
+		_pfad_zeit = 0.0
+		_flanke_waehlen()
+	else:
+		aufmerksamkeit = 0.0
 
 
 # --- Suchen, Sehen, Hören --------------------------------------------------------------------------

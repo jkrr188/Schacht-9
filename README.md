@@ -95,6 +95,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   kantiges Blut: Würfel spritzen aus dem Stumpf, am Boden bleibt ein Fleck aus groben Pixeln. Lose Kästen (höchstens 56)
   und Flecken (höchstens 20) sind begrenzt, die ältesten verschwinden zuerst. Resonanz-Tode und der Zerleger behalten
   ihre eigenen Tode, das Reaktorwesen bleibt ganz.
+- **Zielwahl (Koop-Vorbereitung)**: Gibt es mehrere Spieler (Gruppe `Zielwahl.GRUPPE` oder Liste „ziele“ beim
+  Einrichten), jagt jeder Zombie den nächsten lebenden und bleibt ihm treu, bis ein anderer deutlich näher ist oder das
+  Ziel stirbt (`gegner/zielwahl.gd`). Allein ändert sich nichts; Netzwerk gibt es noch nicht.
 - **Kampfverhalten**: Wer jagt, kommt im Rudel nicht im Gänsemarsch, sondern fächert auf und kreist einen in einer
   Spirale von den Seiten ein (nie durch Wände). Schnelle Zombies springen aus drei, vier Metern an: kurz ducken, dann
   geradeaus fliegen – wer rechtzeitig zur Seite geht, bleibt heil, danach stehen sie einen Moment offen. Zielt man auf
@@ -194,7 +197,7 @@ spiel/
 │                         (haltung.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
 ├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
-├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd)
+├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
 │   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer)
 ├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, resonanzwahl.gd)
