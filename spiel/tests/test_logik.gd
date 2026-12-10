@@ -27,6 +27,7 @@ func _alle() -> void:
 	teste_magazin(pistole)
 	teste_rueckstoss(pistole)
 	teste_waffen()
+	teste_waffenoptik()
 	teste_aufsaetze()
 	teste_resonanz()
 	teste_ausruestung()
@@ -1254,3 +1255,37 @@ func teste_runkarten() -> void:
 				pruefe(k.wert[0] == "zeitriss" and k.wert[1] == 2, "Resonanz: dieselbe eine Stufe höher")
 	pruefe(Runkarten.ziehen(z, {}, kraefte, 3).size() <= 3, "ohne Waffe geht es auch")
 
+
+
+## Waffenoptik: flache Kanten werden weich, rechte Winkel bleiben hart; jedes Waffenmodell bekommt Relief und behält seine Ecken.
+func teste_waffenoptik() -> void:
+	# zwei Dreiecke mit gemeinsamer Kante, einmal um 30° geknickt, einmal um 90°
+	for knick: float in [30.0, 90.0]:
+		var w := deg_to_rad(knick)
+		var orte := PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, 1), Vector3(1, 0, 0),
+			Vector3(0, 0, 0), Vector3(-cos(w), sin(w), 0), Vector3(0, 0, 1)])
+		var n1 := (orte[2] - orte[0]).cross(orte[1] - orte[0]).normalized()
+		var n2 := (orte[5] - orte[3]).cross(orte[4] - orte[3]).normalized()
+		var normalen := PackedVector3Array([n1, n1, n1, n2, n2, n2])
+		var weich := Waffenoptik.weiche_normalen(orte, normalen, PackedInt32Array(), 50.0)
+		nahe(rad_to_deg(n1.angle_to(n2)), knick, "Testknick hat %d°" % knick)
+		if knick < 50.0:
+			pruefe(weich[0].is_equal_approx(weich[3]) and weich[0].angle_to(n1) > 0.1, "flache Kante: gemeinsame, gemittelte Normale")
+		else:
+			pruefe(weich[0].is_equal_approx(n1) and weich[3].is_equal_approx(n2), "rechter Winkel bleibt hart")
+		pruefe(weich[2].is_equal_approx(n1), "Ecke ohne Nachbarn behält ihre Normale")
+	for kennung: String in Arsenal.ALLE:
+		var d := Arsenal.daten(kennung)
+		var roh := (load(d.modell) as PackedScene).instantiate() as Node3D
+		var fein := Waffe.modell_bauen(d)
+		var a := (roh.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		var b := (fein.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		pruefe(b.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == a.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(),
+			"%s: veredeltes Netz hat dieselben Ecken" % kennung)
+		var stoff := b.surface_get_material(0) as BaseMaterial3D
+		pruefe(stoff != null and stoff.normal_enabled and stoff.normal_texture != null, "%s: Relief aus gebackener Normal-Map" % kennung)
+		var zweites := Waffe.modell_bauen(d)
+		pruefe(zweites.find_children("*", "MeshInstance3D", true, false)[0].mesh == b, "%s: Netz wird geteilt" % kennung)
+		zweites.free()
+		roh.free()
+		fein.free()

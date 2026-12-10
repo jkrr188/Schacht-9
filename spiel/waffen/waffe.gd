@@ -135,6 +135,16 @@ func _baue_modell() -> void:
 	fuell.position = Vector3(-0.25, 0.25, 0.1)
 	fuell.shadow_enabled = false
 	add_child(fuell)
+	# Kantenlicht von vorn oben rechts: warme Glanzkante auf Lauf und Gehäuse, die beim Schwingen der Waffe wandert
+	var kante := OmniLight3D.new()
+	kante.light_cull_mask = EBENE_WAFFE
+	kante.light_color = Color(1.0, 0.86, 0.7)
+	kante.light_energy = 0.9
+	kante.light_specular = 1.6
+	kante.omni_range = 1.6
+	kante.position = Vector3(0.3, 0.28, -0.75)
+	kante.shadow_enabled = false
+	add_child(kante)
 	_muendung = Node3D.new()
 	_muendung.position = Vector3(0, float(mass.muendung_y) * s, -(vorn + 0.08) * s)
 	_halter.add_child(_muendung)
@@ -171,7 +181,9 @@ static func modell_bauen(d: WaffenDaten) -> Node3D:
 	if id in Arsenal.SONDER:
 		return Sondermodell.bauen(id)
 	if d.modell != "" and ResourceLoader.exists(d.modell):
-		return (load(d.modell) as PackedScene).instantiate() as Node3D
+		var m := (load(d.modell) as PackedScene).instantiate() as Node3D
+		Waffenoptik.veredeln(m, id)
+		return m
 	return Node3D.new()
 
 
