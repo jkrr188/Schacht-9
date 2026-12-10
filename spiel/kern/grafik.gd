@@ -7,6 +7,18 @@ const NAMEN := ["Ultra", "Hoch", "Mittel", "Leistung"]
 const GRUPPE_UMGEBUNG := &"umgebung"
 const GRUPPE_SCHATTEN := &"schattenlicht"
 
+## Kantenglättung: MSAA 2× statt 4× (in QHD kostet 4× bei jedem Arbeitsschritt mit, der Unterschied ist kaum zu sehen),
+## dafür glättet auf Ultra und Hoch SMAA nach, das Kanten schärfer lässt als FXAA.
+const MSAA := [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED]
+const NACHGLAETTEN := [Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_FXAA,
+	Viewport.SCREEN_SPACE_AA_FXAA]
+const SSR_SCHRITTE := [64, 48, 32, 32]
+## Nebelgitter (Breite/Höhe, Tiefe): Die Tiefe 64 reicht für 48 m Nebelweite, 96 kostete ein Drittel mehr.
+const NEBEL_GITTER := [Vector2i(96, 64), Vector2i(80, 64), Vector2i(64, 64), Vector2i(64, 64)]
+
+## Zum Vergleichen mit messen.py (alt=1): Kantenglättung, Spiegelungen, Nebel und indirektes Licht wie vor Dezember 2026.
+static var wie_frueher := false
+
 
 ## Eine Zeile für die Anzeige mit F4: wie lange das letzte Bild auf Grafikkarte und Prozessor gebraucht hat.
 ## Ist die Grafikkarten-Zeit fast so lang wie ein ganzes Bild, bremst die Grafik, sonst der Prozessor (Skripte, Physik).
@@ -27,7 +39,7 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 		u.sdfgi_enabled = stufe <= HOCH
 		u.ssil_enabled = stufe == ULTRA
 		u.ssr_enabled = stufe <= MITTEL
-		u.ssr_max_steps = [96, 56, 32, 32][stufe]
+		u.ssr_max_steps = [96, 56, 32, 32][stufe] if wie_frueher else SSR_SCHRITTE[stufe]
 		u.ssao_enabled = stufe <= MITTEL
 		u.volumetric_fog_enabled = true
 		# ohne globale Beleuchtung etwas mehr Grundlicht, damit es nicht absäuft
@@ -35,9 +47,20 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 	# Die globale Beleuchtung rechnet auf jeder Stufe in halber Auflösung: Sie ist weich und wird kantenbewusst
 	# hochgerechnet, kaum sichtbar. In QHD auf einer RTX 4060 kostete sie voll 1,3 ms statt 0,3 ms je Bild (messen.py).
 	RenderingServer.gi_set_use_half_resolution(true)
+	# Indirektes Licht im Bildraum (nur Ultra): niedrige Güte in halber Auflösung, vier Weichzeichner-Durchgänge glätten
+	# das Rauschen. Mittlere Güte kostete in QHD gut das Doppelte, zu sehen ist der Unterschied nur im Standbild.
+	RenderingServer.environment_set_ssil_quality(
+		RenderingServer.ENV_SSIL_QUALITY_MEDIUM if wie_frueher else RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 4, 50.0, 300.0)
+	# Lampen wandern nicht: Die globale Beleuchtung darf ihr direktes Licht über acht statt vier Bilder verteilen.
+	RenderingServer.environment_set_sdfgi_frames_to_update_light(
+		RenderingServer.ENV_SDFGI_UPDATE_LIGHT_IN_4_FRAMES if wie_frueher else RenderingServer.ENV_SDFGI_UPDATE_LIGHT_IN_8_FRAMES)
+	var gitter: Vector2i = Vector2i(96, 96) if wie_frueher else NEBEL_GITTER[stufe]
+	RenderingServer.environment_set_volumetric_fog_volume_size(gitter.x, gitter.y)
 	for licht in baum.get_nodes_in_group(GRUPPE_SCHATTEN):
 		(licht as Light3D).shadow_enabled = stufe <= MITTEL
 	var ansicht := baum.root
+	ansicht.msaa_3d = Viewport.MSAA_4X if wie_frueher else MSAA[stufe]
+	ansicht.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if wie_frueher else NACHGLAETTEN[stufe]
 	if stufe == LEISTUNG:
 		ansicht.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 		ansicht.scaling_3d_scale = 0.77
