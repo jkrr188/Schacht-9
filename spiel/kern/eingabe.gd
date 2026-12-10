@@ -36,11 +36,13 @@ static var modus := WELLEN                        ## Modus im Bunker, wählt das
 static var startwaffe := Arsenal.START            ## Kennung der Waffe, mit der man in jede Map startet
 static var frei := true                           ## freier Modus: Startwaffe mit Aufsätzen und Resonanz aus dem Editor
 static var skilltree := Skilltree.new()
+static var herausforderungen := Herausforderungen.new()   ## Bestwerte, Herausforderungen und Lackierungen
 static var ausruestung := {}                      ## Kennung → Eintrag aus dem Waffeneditor (siehe Ausruestung)
 static var messwerte := false                     ## F4: Messwerte (Grafikkarte, Prozessor, Draw Calls) neben der Bildrate
 static var meldung := ""
 static var meldung_bis := 0
 static var _gefangen_seit := 0
+static var _bestwerte_offen := false              ## Bestwerte der Grube sind noch nicht gespeichert
 
 
 func _ready() -> void:
@@ -62,7 +64,18 @@ func _ready() -> void:
 		var m := InputEventMouseButton.new()
 		m.button_index = MAUS[aktion]
 		InputMap.action_add_event(aktion, m)
+	# neue Busse („Raum“ entsteht erst in einer Map) bekommen ihre Lautstärke aus den Einstellungen
+	AudioServer.bus_layout_changed.connect(_busse_neu, CONNECT_DEFERRED)
+	AudioServer.bus_renamed.connect(_bus_umbenannt, CONNECT_DEFERRED)
 	_laden()
+
+
+func _busse_neu() -> void:
+	Einstellungen.busse_anwenden()
+
+
+func _bus_umbenannt(_nummer: int, _alt: StringName, _neu: StringName) -> void:
+	Einstellungen.busse_anwenden()
 
 
 func _aktion(name: String) -> void:
@@ -119,6 +132,8 @@ static func im_menue() -> bool:
 ## Map starten (aus dem Menü) bzw. zurück ins Hauptmenü (F3).
 static func wechseln(pfad: String) -> void:
 	var baum := Engine.get_main_loop() as SceneTree
+	if _bestwerte_offen:
+		_speichern()   # Bestwerte aus der Zombie-Grube
 	baum.paused = false
 	baum.change_scene_to_file(pfad)
 
@@ -186,6 +201,28 @@ static func setze_frei(an: bool) -> void:
 	_speichern()
 
 
+## Ende einer Partie im Bunker: Bestwerte nachführen und Herausforderungen belohnen. Gibt die Zeilen fürs Endbild
+## zurück (neue Bestwerte, geschaffte Herausforderungen). Speichern macht der Aufrufer.
+static func partie_melden(statistik: Dictionary) -> PackedStringArray:
+	var zeilen := herausforderungen.partie_melden(statistik, schwierigkeit)
+	for id in herausforderungen.abholen(skilltree):
+		zeilen.append(Herausforderungen.zeile(id))
+	return zeilen
+
+
+## Zombie-Grube: Punkte und Serie laufend melden. Gibt die Zeilen der dabei geschafften Herausforderungen zurück
+## (dann wird gleich gespeichert, sonst erst beim Verlassen der Map).
+static func grube_melden(punkte: int, beste_serie: int) -> PackedStringArray:
+	herausforderungen.grube_melden(punkte, beste_serie)
+	_bestwerte_offen = true
+	var zeilen := PackedStringArray()
+	for id in herausforderungen.abholen(skilltree):
+		zeilen.append(Herausforderungen.zeile(id))
+	if not zeilen.is_empty():
+		_speichern()
+	return zeilen
+
+
 ## Ausrüstung einer Waffe aus dem Editor (bereinigt; leer, wenn nichts gewählt).
 static func ausruestung_von(kennung: String) -> Dictionary:
 	return Ausruestung.bereinigen(kennung, ausruestung.get(kennung, {}))
@@ -222,6 +259,8 @@ func _laden() -> void:
 		Einstellungen.anwenden()
 		return
 	skilltree.laden(cfg)
+	herausforderungen.laden(cfg)
+	herausforderungen.eintragen("wellen_welle", skilltree.beste_welle)   # Bestwert aus der Zeit vor den Herausforderungen
 	Einstellungen.laden(cfg)
 	Einstellungen.anwenden()
 	visier_faktor = clampf(float(cfg.get_value("maus", "visier", 0.7)), 0.3, 1.5)
@@ -244,6 +283,7 @@ static func _speichern() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(DATEI)
 	_eintragen(cfg)
+	_bestwerte_offen = false
 	cfg.save(DATEI)
 
 
@@ -256,4 +296,5 @@ static func _eintragen(cfg: ConfigFile) -> void:
 	cfg.set_value("editor", "frei", frei)
 	cfg.set_value("editor", "ausruestung", ausruestung)
 	skilltree.speichern(cfg)
+	herausforderungen.speichern(cfg)
 	Einstellungen.speichern(cfg)

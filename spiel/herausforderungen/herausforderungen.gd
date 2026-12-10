@@ -1,0 +1,248 @@
+class_name Herausforderungen
+extends RefCounted
+## Bestwerte je Map und Modus und die Herausforderungen dazu (dauerhaft, wie der Skilltree). Am Ende einer Partie im
+## Bunker (Wellen oder Run) und laufend in der Zombie-Grube werden die Bestwerte nachgeführt; wer dabei das Ziel einer
+## Herausforderung erreicht, bekommt einmalig ihre Belohnung: Kernsplitter für den Skilltree und Lackierungen.
+## Reine Rechenlogik ohne Szene; Steuerung.herausforderungen hält den Stand und speichert ihn im Abschnitt
+## [herausforderungen] von user://einstellungen.cfg. Die Seite dazu: ui/bestenseite.gd.
+## Neue Herausforderung: Eintrag in LISTE (wert = Schlüssel aus WERTE, ziel, Belohnung) – die Seite zeigt sie von selbst.
+
+const ABSCHNITT := "herausforderungen"
+const QUOTE_AB := 40           ## erst ab so vielen Kills zählt die Kopfschussquote einer Partie
+const WERK := "werk"           ## Lackierung ab Werk, immer verfügbar
+## Alles, was gemerkt wird. „klein“: je kleiner, desto besser (Zeiten); „summe“: wächst über alle Partien.
+const WERTE := {
+	"wellen_welle": {"name": "Beste Welle", "gruppe": "wellen"},
+	"wellen_welle_schwer": {"name": "Beste Welle auf Schwer", "gruppe": "wellen"},
+	"wellen_kills": {"name": "Meiste Kills", "gruppe": "wellen"},
+	"wellen_kopf": {"name": "Meiste Kopfschüsse", "gruppe": "wellen"},
+	"wellen_quote": {"name": "Beste Kopfschussquote", "gruppe": "wellen", "einheit": "%"},
+	"wellen_punkte": {"name": "Meiste Punkte", "gruppe": "wellen"},
+	"run_abschnitte": {"name": "Abschnitte geschafft", "gruppe": "run"},
+	"run_siege": {"name": "Reaktorwesen besiegt", "gruppe": "run", "summe": true},
+	"run_bestzeit": {"name": "Schnellster Run", "gruppe": "run", "klein": true, "einheit": "zeit"},
+	"run_kills": {"name": "Meiste Kills", "gruppe": "run"},
+	"grube_punkte": {"name": "Meiste Punkte", "gruppe": "grube"},
+	"grube_serie": {"name": "Längste Kopfschuss-Serie", "gruppe": "grube"},
+	"gesamt_kills": {"name": "Kills", "gruppe": "gesamt", "summe": true},
+	"gesamt_kopf": {"name": "Kopfschüsse", "gruppe": "gesamt", "summe": true},
+	"gesamt_partien": {"name": "Partien und Runs", "gruppe": "gesamt", "summe": true},
+}
+const GRUPPEN := {"wellen": "Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
+const LACKIERUNGEN := {
+	"werk": {"name": "Werklack", "farbe": Color(0.42, 0.45, 0.47)},
+	"rost": {"name": "Rostschutz", "farbe": Color(0.62, 0.26, 0.12)},
+	"signal": {"name": "Signalgelb", "farbe": Color(0.95, 0.74, 0.1)},
+	"knochen": {"name": "Knochenweiß", "farbe": Color(0.9, 0.86, 0.76)},
+	"reaktor": {"name": "Reaktorgrün", "farbe": Color(0.35, 0.95, 0.45)},
+	"kern": {"name": "Kernblau", "farbe": Color(0.25, 0.6, 1.0)},
+	"spannung": {"name": "Überspannung", "farbe": Color(0.72, 0.46, 1.0)},
+	"glut": {"name": "Glutorange", "farbe": Color(1.0, 0.42, 0.12)},
+	"altgold": {"name": "Altgold", "farbe": Color(0.83, 0.66, 0.28)},
+}
+const LISTE := {
+	"erste_schicht": {"titel": "Erste Schicht", "text": "Im Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3},
+	"nachtschicht": {"titel": "Nachtschicht", "text": "Im Bunker Welle 10 erreichen", "wert": "wellen_welle", "ziel": 10, "splitter": 6, "lackierung": "rost"},
+	"doppelschicht": {"titel": "Doppelschicht", "text": "Im Bunker Welle 15 erreichen", "wert": "wellen_welle", "ziel": 15, "splitter": 10, "lackierung": "signal"},
+	"schwerstarbeit": {"titel": "Schwerstarbeit", "text": "Auf Schwer Welle 10 erreichen", "wert": "wellen_welle_schwer", "ziel": 10, "splitter": 8, "lackierung": "reaktor"},
+	"kopfarbeit": {"titel": "Kopfarbeit", "text": "25 Kopfschüsse in einer Partie", "wert": "wellen_kopf", "ziel": 25, "splitter": 4},
+	"praezision": {"titel": "Präzisionsarbeit", "text": "Jeder zweite Kill ein Kopfschuss (Partie ab %d Kills)" % QUOTE_AB,
+		"wert": "wellen_quote", "ziel": 50, "splitter": 5, "lackierung": "knochen"},
+	"akkord": {"titel": "Akkord", "text": "100 Kills in einer Partie", "wert": "wellen_kills", "ziel": 100, "splitter": 5},
+	"probenehmer": {"titel": "Probenehmer", "text": "Im Run das Labor schaffen", "wert": "run_abschnitte", "ziel": 2, "splitter": 4},
+	"kern_gerettet": {"titel": "Kern gesichert", "text": "Das Reaktorwesen besiegen", "wert": "run_siege", "ziel": 1, "splitter": 10, "lackierung": "kern"},
+	"eilauftrag": {"titel": "Eilauftrag", "text": "Einen Run in unter 15 Minuten schaffen", "wert": "run_bestzeit", "ziel": 900, "splitter": 8, "lackierung": "spannung"},
+	"grubenkoenig": {"titel": "Grubenkönig", "text": "2000 Punkte in der Zombie-Grube", "wert": "grube_punkte", "ziel": 2000, "splitter": 3},
+	"serie": {"titel": "Wie am Fließband", "text": "10 Kopfschüsse in Folge in der Zombie-Grube", "wert": "grube_serie", "ziel": 10, "splitter": 3, "lackierung": "glut"},
+	"stamm": {"titel": "Stammbelegschaft", "text": "Insgesamt 500 Kills im Bunker", "wert": "gesamt_kills", "ziel": 500, "splitter": 6},
+	"dauerbrenner": {"titel": "Dauerbrenner", "text": "10 Partien oder Runs beenden", "wert": "gesamt_partien", "ziel": 10, "splitter": 4},
+	"altgedient": {"titel": "Altgedient", "text": "Insgesamt 2000 Kills im Bunker", "wert": "gesamt_kills", "ziel": 2000, "splitter": 12, "lackierung": "altgold"},
+}
+
+var werte := {}                 ## Schlüssel aus WERTE → Zahl (fehlt = noch nichts)
+var erledigt: Array[String] = []   ## Herausforderungen, deren Belohnung schon ausgezahlt ist
+var lackierung := WERK          ## gewählte Lackierung der Waffen
+
+
+func wert(schluessel: String) -> float:
+	return float(werte.get(schluessel, 0))
+
+
+## Ein Ergebnis eintragen; gibt true zurück, wenn es ein neuer Bestwert ist (Summen wachsen einfach).
+func eintragen(schluessel: String, zahl: float) -> bool:
+	var art: Dictionary = WERTE[schluessel]
+	if zahl <= 0.0:
+		return false
+	if art.get("summe", false):
+		werte[schluessel] = wert(schluessel) + zahl
+		return false
+	var alt := wert(schluessel)
+	var besser := alt <= 0.0 or (zahl < alt if art.get("klein", false) else zahl > alt)
+	if besser:
+		werte[schluessel] = zahl
+	return besser
+
+
+func ist_erledigt(id: String) -> bool:
+	return id in erledigt
+
+
+## Ziel erreicht? Zeiten zählen erst, wenn es überhaupt eine gibt.
+func erreicht(id: String) -> bool:
+	var h: Dictionary = LISTE[id]
+	var ist := wert(h.wert)
+	if WERTE[h.wert].get("klein", false):
+		return ist > 0.0 and ist <= float(h.ziel)
+	return ist >= float(h.ziel)
+
+
+## Fortschritt 0 … 1 für den Balken auf der Seite.
+func anteil(id: String) -> float:
+	if ist_erledigt(id) or erreicht(id):
+		return 1.0
+	var h: Dictionary = LISTE[id]
+	if WERTE[h.wert].get("klein", false):
+		return 0.0
+	return clampf(wert(h.wert) / float(h.ziel), 0.0, 1.0)
+
+
+## Ende einer Partie im Bunker (Statistik der Regie): Bestwerte nachführen. Gibt die Zeilen fürs Endbild zurück
+## (neue Bestwerte); die frisch geschafften Herausforderungen holt danach abholen().
+func partie_melden(statistik: Dictionary, schwierigkeit: int) -> PackedStringArray:
+	var zeilen := PackedStringArray()
+	var kills := int(statistik.get("kills", 0))
+	var kopf := int(statistik.get("kopfschuesse", 0))
+	eintragen("gesamt_kills", kills)
+	eintragen("gesamt_kopf", kopf)
+	eintragen("gesamt_partien", 1)
+	if statistik.get("run", false):
+		var abschnitte := int(statistik.get("abschnitte", 0))
+		eintragen("run_abschnitte", abschnitte)
+		eintragen("run_kills", kills)
+		if statistik.get("geschafft", false):
+			eintragen("run_siege", 1)
+			if eintragen("run_bestzeit", float(statistik.get("zeit", 0.0))):
+				zeilen.append("Neue Bestzeit: %s" % text("run_bestzeit"))
+		return zeilen
+	var welle := int(statistik.get("welle", 0))
+	if eintragen("wellen_welle", welle):
+		zeilen.append("Neuer Bestwert: Welle %d" % welle)
+	if schwierigkeit >= Wellen.Stufe.SCHWER:
+		eintragen("wellen_welle_schwer", welle)
+	if eintragen("wellen_kills", kills) and kills >= 10:
+		zeilen.append("Neuer Bestwert: %d Kills" % kills)
+	eintragen("wellen_kopf", kopf)
+	eintragen("wellen_punkte", int(statistik.get("punkte", 0)))
+	if kills >= QUOTE_AB:
+		eintragen("wellen_quote", floorf(100.0 * kopf / kills))
+	return zeilen
+
+
+## Zombie-Grube: Punkte und beste Serie laufend nachführen.
+func grube_melden(punkte: int, beste_serie: int) -> void:
+	eintragen("grube_punkte", punkte)
+	eintragen("grube_serie", beste_serie)
+
+
+## Herausforderungen, die jetzt geschafft und noch nicht belohnt sind: als erledigt merken, Lackierungen sind damit
+## frei, die Kernsplitter landen im Skilltree. Gibt die Kennungen zurück (leer, wenn nichts Neues).
+func abholen(skilltree: Skilltree) -> Array[String]:
+	var neu: Array[String] = []
+	for id: String in LISTE:
+		if not ist_erledigt(id) and erreicht(id):
+			erledigt.append(id)
+			neu.append(id)
+			if skilltree:
+				skilltree.splitter += int(LISTE[id].get("splitter", 0))
+	return neu
+
+
+## Eine Zeile je geschaffter Herausforderung: „Herausforderung geschafft: Nachtschicht (+6 Kernsplitter, Lackierung Rostschutz)“.
+static func zeile(id: String) -> String:
+	return "Herausforderung geschafft: %s (%s)" % [LISTE[id].titel, belohnung_text(id)]
+
+
+static func belohnung_text(id: String) -> String:
+	var h: Dictionary = LISTE[id]
+	var teile := PackedStringArray()
+	if int(h.get("splitter", 0)) > 0:
+		teile.append("+%d Kernsplitter" % int(h.splitter))
+	if h.has("lackierung"):
+		teile.append("Lackierung %s" % LACKIERUNGEN[h.lackierung].name)
+	return ", ".join(teile)
+
+
+## Bestwert als Text („12“, „48 %“, „13:05 min“, „–“ ohne Wert).
+func text(schluessel: String) -> String:
+	var zahl := wert(schluessel)
+	if zahl <= 0.0:
+		return "–"
+	match String(WERTE[schluessel].get("einheit", "")):
+		"zeit": return "%d:%02d min" % [int(zahl) / 60, int(zahl) % 60]
+		"%": return "%d %%" % int(zahl)
+	return str(int(zahl))
+
+
+## Stand einer Herausforderung als Text („7 / 10“, bei Zeiten der Bestwert).
+func stand_text(id: String) -> String:
+	var h: Dictionary = LISTE[id]
+	if WERTE[h.wert].get("klein", false) or String(WERTE[h.wert].get("einheit", "")) == "%":
+		return text(h.wert)
+	return "%d / %d" % [mini(int(wert(h.wert)), int(h.ziel)), int(h.ziel)]
+
+
+# --- Lackierungen -----------------------------------------------------------------------------
+
+## Frei ist der Werklack und jede Lackierung, deren Herausforderung erledigt ist.
+func lackierung_frei(id: String) -> bool:
+	if id == WERK:
+		return true
+	for h: String in erledigt:
+		if LISTE.has(h) and LISTE[h].get("lackierung", "") == id:
+			return true
+	return false
+
+
+func setze_lackierung(id: String) -> bool:
+	if not LACKIERUNGEN.has(id) or not lackierung_frei(id):
+		return false
+	lackierung = id
+	return true
+
+
+func lackierung_farbe() -> Color:
+	return LACKIERUNGEN[lackierung if LACKIERUNGEN.has(lackierung) else WERK].farbe
+
+
+## Herausforderung, die eine Lackierung freischaltet ("" beim Werklack).
+static func quelle(lack: String) -> String:
+	for id: String in LISTE:
+		if LISTE[id].get("lackierung", "") == lack:
+			return id
+	return ""
+
+
+# --- Speichern ----------------------------------------------------------------------------------
+
+func laden(cfg: ConfigFile) -> void:
+	werte = {}
+	erledigt = []
+	var gespeichert: Variant = cfg.get_value(ABSCHNITT, "werte", {})
+	if gespeichert is Dictionary:
+		for schluessel: Variant in gespeichert:
+			var zahl: Variant = gespeichert[schluessel]
+			if schluessel is String and WERTE.has(schluessel) and (zahl is float or zahl is int) and float(zahl) > 0.0:
+				werte[schluessel] = float(zahl)
+	var ids: Variant = cfg.get_value(ABSCHNITT, "erledigt", [])
+	if ids is Array:
+		for id: Variant in ids:
+			if id is String and LISTE.has(id) and id not in erledigt:
+				erledigt.append(id)
+	lackierung = WERK
+	setze_lackierung(str(cfg.get_value(ABSCHNITT, "lackierung", WERK)))
+
+
+func speichern(cfg: ConfigFile) -> void:
+	cfg.set_value(ABSCHNITT, "werte", werte.duplicate())
+	cfg.set_value(ABSCHNITT, "erledigt", Array(erledigt))
+	cfg.set_value(ABSCHNITT, "lackierung", lackierung)

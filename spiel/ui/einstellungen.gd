@@ -8,17 +8,17 @@ const ABSCHNITT := "einstellungen"
 const SICHTFELD_MIN := 75.0          ## Grad waagerecht (16:9)
 const SICHTFELD_MAX := 120.0
 const SEITENVERHAELTNIS := 16.0 / 9.0
-## Busse, die das Menü zeigt: Master gibt es immer, „Raum“ legt Klang.raum_hall() erst in einer Map an.
-const BUSSE := {"Master": "Gesamt", "Raum": "Welt und Gegner"}
+## Busse, die das Menü zeigt: Master gibt es immer, „Raum“ legt Klang.raum_hall() erst in einer Map an, „Schuss“
+## gehört den Waffen (Schussklang). Gibt es einen Bus (noch) nicht, wird sein Wert nur gemerkt.
+const BUSSE := {"Master": "Gesamt", "Raum": "Welt und Gegner", "Schuss": "Waffen"}
 const GRENZEN := [0, 60, 120, 144, 165, 240]   ## Bildratengrenze (0 = keine)
 
 ## Waagerechtes Sichtfeld im Stehen; ohne Einstellung genau wie bisher (Waffe.FOV_HUEFTE, senkrecht).
 static var sichtfeld := waagerecht(Waffe.FOV_HUEFTE)
-static var lautstaerke := {"Master": 1.0, "Raum": 1.0}   ## Bus → 0 … 1
+static var lautstaerke := {"Master": 1.0, "Raum": 1.0, "Schuss": 1.0}   ## Bus → 0 … 1
 static var vollbild := true
 static var vsync := false
 static var bildrate := 0
-static var _verbunden := false
 
 
 ## Senkrechtes Sichtfeld (wie Camera3D.fov) zu einem waagerechten in 16:9 und zurück.
@@ -65,18 +65,15 @@ static func setze_bildrate(grenze: int) -> void:
 
 
 ## Alles auf Fenster und Klang übertragen (beim Start). Busse, die erst später entstehen („Raum“), bekommen ihre
-## Lautstärke, sobald es sie gibt.
+## Lautstärke, sobald es sie gibt: Die Steuerung hört dafür auf den AudioServer und ruft busse_anwenden() auf.
+## (Nicht von hier aus verbinden: Ein statisches Callable am AudioServer lässt Godot beim Beenden abbrechen.)
 static func anwenden() -> void:
-	if not _verbunden:
-		_verbunden = true
-		AudioServer.bus_layout_changed.connect(_busse_anwenden.call_deferred)
-		AudioServer.bus_renamed.connect(func(_i: int, _alt: StringName, _neu: StringName): _busse_anwenden.call_deferred())
-	_busse_anwenden()
+	busse_anwenden()
 	_fenster_anwenden()
 	Engine.max_fps = bildrate
 
 
-static func _busse_anwenden() -> void:
+static func busse_anwenden() -> void:
 	for bus: String in lautstaerke:
 		_bus_anwenden(bus)
 
@@ -106,7 +103,9 @@ static func _fenster_anwenden() -> void:
 static func laden(cfg: ConfigFile) -> void:
 	setze_sichtfeld(float(cfg.get_value(ABSCHNITT, "sichtfeld", waagerecht(Waffe.FOV_HUEFTE))))
 	var gespeichert: Variant = cfg.get_value(ABSCHNITT, "lautstaerke", {})
-	lautstaerke = {"Master": 1.0, "Raum": 1.0}
+	lautstaerke = {}
+	for bus: String in BUSSE:
+		lautstaerke[bus] = 1.0
 	if gespeichert is Dictionary:
 		for bus: Variant in gespeichert:
 			var wert: Variant = gespeichert[bus]
@@ -135,4 +134,4 @@ static func stand() -> Dictionary:
 
 static func zurueck(s: Dictionary) -> void:
 	laden(s.cfg as ConfigFile)
-	_busse_anwenden()
+	busse_anwenden()

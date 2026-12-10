@@ -25,6 +25,8 @@ func _alle() -> void:
 	var frei_vorher := Steuerung.frei
 	var skilltree_vorher := Steuerung.skilltree
 	Steuerung.skilltree = Skilltree.new()
+	var herausforderungen_vorher := Steuerung.herausforderungen
+	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
 	teste_grundriss()
 	teste_kaufpunkt()
@@ -42,9 +44,12 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_pause_und_einstellungen()
 	Engine.time_scale = 1.0
+	await teste_herausforderungen()
+	Engine.time_scale = 1.0
 	Steuerung.ausruestung = ausruestung_vorher
 	Steuerung.frei = frei_vorher
 	Steuerung.skilltree = skilltree_vorher
+	Steuerung.herausforderungen = herausforderungen_vorher
 	Steuerung._speichern()
 	# Szene abräumen und laufende Klänge ausklingen lassen, sonst meldet Godot beim Beenden belegte Ressourcen
 	if current_scene:
@@ -2024,3 +2029,50 @@ func teste_pause_und_einstellungen() -> void:
 	Steuerung.setze_maus_stufe(maus)
 	Steuerung.setze_visier_faktor(visier)
 	Steuerung.grafik_stufe = grafik
+
+
+# --- Bestwerte und Herausforderungen ---------------------------------------------------------------
+
+func teste_herausforderungen() -> void:
+	# eigener Stand nur für diesen Test (der Aufrufer stellt Jonis Stand am Ende wieder her)
+	Steuerung.herausforderungen = Herausforderungen.new()
+	var splitter := Steuerung.skilltree.splitter
+	var zeilen := Steuerung.partie_melden({"welle": 5, "kills": 20, "kopfschuesse": 4, "punkte": 2000, "zeit": 200.0})
+	pruefe("Neuer Bestwert: Welle 5" in zeilen and "Herausforderung geschafft: Erste Schicht (+3 Kernsplitter)" in zeilen,
+		"Ende der Partie meldet Bestwert und Herausforderung (%s)" % [zeilen])
+	pruefe(Steuerung.skilltree.splitter == splitter + 3, "Herausforderung zahlt Kernsplitter aus")
+	# Endbild im Bunker zeigt die Zeilen
+	Steuerung.modus = Steuerung.WELLEN
+	Steuerung.wechseln(Steuerung.BUNKER)
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null, "Bunker lädt für das Endbild")
+	if b:
+		b.regie.set_physics_process(false)
+		b.regie.statistik.merge({"welle": 10, "kills": 60, "kopfschuesse": 10}, true)
+		b.regie.partie_vorbei.emit(b.regie.statistik)
+		pruefe(b.hud._ende_erfolge.visible and b.hud._ende_erfolge.text.contains("Neuer Bestwert: Welle 10")
+			and b.hud._ende_erfolge.text.contains("Nachtschicht"), "Endbild zeigt Bestwert und Herausforderung (%s)" % b.hud._ende_erfolge.text)
+		pruefe(Steuerung.herausforderungen.lackierung_frei("rost"), "Welle 10 schaltet die Lackierung Rostschutz frei")
+	# Zombie-Grube meldet laufend
+	zeilen = Steuerung.grube_melden(2500, 3)
+	pruefe(zeilen.size() == 1 and zeilen[0].contains("Grubenkönig") and Steuerung.herausforderungen.wert("grube_punkte") == 2500.0, "Grube meldet Punkte und Herausforderung")
+	# Seite im Hauptmenü
+	Steuerung.zum_menue()
+	await warte_bis(func(): return current_scene is Hauptmenue and current_scene.is_node_ready(), 10.0)
+	var m := current_scene as Hauptmenue
+	pruefe(m != null and m.bestwerte != null, "Hauptmenü hat einen Knopf „Herausforderungen“")
+	if m:
+		var seite := m.bestwerte_oeffnen()
+		await process_frame
+		pruefe(seite.zeilen.size() == Herausforderungen.LISTE.size() and seite.bestwerte.size() == Herausforderungen.WERTE.size()
+			and seite.lacke.size() == Herausforderungen.LACKIERUNGEN.size(), "Seite zeigt alle Herausforderungen, Bestwerte und Lackierungen")
+		pruefe((seite.bestwerte.wellen_welle as Label).text == "10" and (seite.zeilen.nachtschicht.stand as Label).text == "geschafft"
+			and (seite.zeilen.doppelschicht.stand as Label).text == "10 / 15", "Seite zeigt den Stand")
+		pruefe(not seite.lack_waehlen("altgold") and Steuerung.herausforderungen.lackierung == Herausforderungen.WERK, "gesperrte Lackierung lässt sich nicht wählen")
+		pruefe(seite.lack_waehlen("rost") and Steuerung.herausforderungen.lackierung == "rost" and (seite.lacke.rost as Button).button_pressed
+			and seite._lack_text.text == "Rostschutz · gewählt", "freie Lackierung wird gewählt")
+		seite.schliessen()
+		await process_frame
+		await process_frame
+		pruefe(not is_instance_valid(seite), "„Zurück“ schließt die Seite")

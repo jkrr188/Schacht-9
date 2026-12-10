@@ -42,6 +42,7 @@ func _alle() -> void:
 	teste_atlas()
 	teste_spielgefuehl()
 	teste_einstellungen()
+	teste_herausforderungen()
 	await teste_trefferpause()
 	await teste_blockmaenner()
 	for methode in get_method_list():
@@ -1307,3 +1308,67 @@ func teste_einstellungen() -> void:
 	Einstellungen.zurueck(stand)
 	Steuerung.setze_maus_stufe(maus)
 	Steuerung.setze_visier_faktor(visier)
+
+
+# --- Bestwerte und Herausforderungen (herausforderungen/herausforderungen.gd) ----------------------
+
+func teste_herausforderungen() -> void:
+	for id: String in Herausforderungen.LISTE:
+		var e: Dictionary = Herausforderungen.LISTE[id]
+		pruefe(Herausforderungen.WERTE.has(e.wert) and int(e.ziel) > 0 and String(e.titel) != "" and String(e.text) != "",
+			"Herausforderung %s ist vollständig" % id)
+		pruefe(int(e.get("splitter", 0)) > 0 or e.has("lackierung"), "Herausforderung %s hat eine Belohnung" % id)
+		pruefe(not e.has("lackierung") or Herausforderungen.LACKIERUNGEN.has(e.lackierung), "Lackierung von %s gibt es" % id)
+	for lack: String in Herausforderungen.LACKIERUNGEN:
+		pruefe(lack == Herausforderungen.WERK or Herausforderungen.quelle(lack) != "", "Lackierung %s kann man freischalten" % lack)
+	for schluessel: String in Herausforderungen.WERTE:
+		pruefe(Herausforderungen.GRUPPEN.has(Herausforderungen.WERTE[schluessel].gruppe), "Bestwert %s hat eine Gruppe" % schluessel)
+	var h := Herausforderungen.new()
+	var baum := Skilltree.new()
+	pruefe(h.abholen(baum).is_empty() and h.text("wellen_welle") == "–" and h.anteil("erste_schicht") == 0.0, "am Anfang ist nichts geschafft")
+	pruefe(h.lackierung_frei("werk") and not h.lackierung_frei("rost") and not h.setze_lackierung("rost"), "Lackierungen sind anfangs gesperrt")
+	# Wellen: Welle 6 mit 45 Kills, davon 30 Kopfschüsse
+	var zeilen := h.partie_melden({"welle": 6, "kills": 45, "kopfschuesse": 30, "punkte": 4200, "zeit": 300.0}, Wellen.Stufe.NORMAL)
+	pruefe("Neuer Bestwert: Welle 6" in zeilen, "neuer Bestwert wird gemeldet (%s)" % [zeilen])
+	pruefe(h.wert("wellen_welle") == 6.0 and h.wert("wellen_quote") == 66.0 and h.wert("wellen_welle_schwer") == 0.0
+		and h.wert("gesamt_kills") == 45.0 and h.wert("gesamt_partien") == 1.0, "Bestwerte der Partie stehen (%s)" % [h.werte])
+	var neu := h.abholen(baum)
+	pruefe(neu.has("erste_schicht") and neu.has("kopfarbeit") and neu.has("praezision") and neu.size() == 3, "drei Herausforderungen geschafft (%s)" % [neu])
+	pruefe(baum.splitter == 3 + 4 + 5, "Belohnung: Kernsplitter landen im Skilltree (%d)" % baum.splitter)
+	pruefe(h.abholen(baum).is_empty() and baum.splitter == 12, "jede Belohnung gibt es nur einmal")
+	pruefe(h.lackierung_frei("knochen") and h.setze_lackierung("knochen") and h.lackierung_farbe() == Herausforderungen.LACKIERUNGEN.knochen.farbe,
+		"Belohnung: Lackierung ist frei und wählbar")
+	pruefe(Herausforderungen.zeile("praezision") == "Herausforderung geschafft: Präzisionsarbeit (+5 Kernsplitter, Lackierung Knochenweiß)", "Zeile fürs Endbild")
+	nahe(h.anteil("nachtschicht"), 0.6, "Fortschritt zur nächsten Herausforderung")
+	pruefe(h.stand_text("nachtschicht") == "6 / 10" and h.stand_text("erste_schicht") == "5 / 5", "Stand als Text")
+	# schlechtere Partie: Bestwerte bleiben, Summen wachsen
+	zeilen = h.partie_melden({"welle": 3, "kills": 12, "kopfschuesse": 1, "punkte": 900, "zeit": 100.0}, Wellen.Stufe.SCHWER)
+	pruefe(zeilen.is_empty() and h.wert("wellen_welle") == 6.0 and h.wert("wellen_welle_schwer") == 3.0 and h.wert("wellen_quote") == 66.0
+		and h.wert("gesamt_kills") == 57.0, "schlechtere Partie ändert keine Bestwerte, zählt aber mit")
+	# Run: erst gefallen im Labor, dann geschafft
+	h.partie_melden({"run": true, "abschnitte": 1, "geschafft": false, "kills": 30, "zeit": 400.0}, Wellen.Stufe.NORMAL)
+	pruefe(h.wert("run_bestzeit") == 0.0 and h.wert("wellen_welle") == 6.0 and not h.erreicht("eilauftrag") and h.anteil("eilauftrag") == 0.0,
+		"ein verlorener Run setzt keine Bestzeit und keine Welle")
+	zeilen = h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 80, "zeit": 1000.0}, Wellen.Stufe.NORMAL)
+	pruefe("Neue Bestzeit: 16:40 min" in zeilen and Array(h.abholen(baum)) == ["probenehmer", "kern_gerettet"], "Run geschafft: Bestzeit und Herausforderungen (%s)" % [zeilen])
+	h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 70, "zeit": 1200.0}, Wellen.Stufe.NORMAL)
+	pruefe(h.wert("run_bestzeit") == 1000.0 and h.wert("run_siege") == 2.0, "langsamerer Run lässt die Bestzeit stehen")
+	h.partie_melden({"run": true, "abschnitte": 3, "geschafft": true, "kills": 70, "zeit": 850.0}, Wellen.Stufe.NORMAL)
+	pruefe(Array(h.abholen(baum)) == ["eilauftrag"] and h.text("run_bestzeit") == "14:10 min", "schneller Run schafft den Eilauftrag")
+	# Zombie-Grube
+	h.grube_melden(900, 4)
+	h.grube_melden(2100, 11)
+	h.grube_melden(50, 0)
+	pruefe(h.wert("grube_punkte") == 2100.0 and h.wert("grube_serie") == 11.0 and h.abholen(baum).size() == 2, "Grube: Punkte und Serie zählen")
+	# Speichern und Laden
+	var cfg := ConfigFile.new()
+	h.speichern(cfg)
+	var wieder := Herausforderungen.new()
+	wieder.laden(cfg)
+	pruefe(wieder.werte == h.werte and wieder.erledigt == h.erledigt and wieder.lackierung == "knochen", "Herausforderungen überstehen Speichern und Laden")
+	cfg.set_value("herausforderungen", "lackierung", "altgold")
+	cfg.set_value("herausforderungen", "erledigt", ["erste_schicht", "gibtsnicht", 7, "erste_schicht"])
+	cfg.set_value("herausforderungen", "werte", {"wellen_welle": 6, "quatsch": 3, "run_bestzeit": "schnell"})
+	wieder.laden(cfg)
+	pruefe(wieder.lackierung == Herausforderungen.WERK and Array(wieder.erledigt) == ["erste_schicht"] and wieder.werte == {"wellen_welle": 6.0},
+		"kaputter Stand wird beim Laden bereinigt (%s, %s)" % [wieder.erledigt, wieder.werte])

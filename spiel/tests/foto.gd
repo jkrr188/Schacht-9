@@ -7,6 +7,7 @@ extends SceneTree
 ##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand)
+##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
@@ -52,6 +53,16 @@ func _init() -> void:
 			szene.add_child(seite)
 		if wahl.has("einstellungen"):
 			(szene as Hauptmenue).einstellungen_oeffnen()
+		if wahl.has("herausforderungen"):
+			# Seite mit Beispielstand (nur für das Foto, nicht gespeichert)
+			var h := Herausforderungen.new()
+			h.partie_melden({"welle": 11, "kills": 84, "kopfschuesse": 37, "punkte": 9450, "zeit": 840.0}, Wellen.Stufe.NORMAL)
+			h.partie_melden({"run": true, "abschnitte": 2, "kills": 61, "zeit": 700.0}, Wellen.Stufe.NORMAL)
+			h.grube_melden(1340, 6)
+			h.abholen(null)
+			h.setze_lackierung("rost")
+			Steuerung.herausforderungen = h
+			(szene as Hauptmenue).bestwerte_oeffnen()
 		var bis := Time.get_ticks_msec() + int(float(wahl.get("warten", "1.0")) * 1000.0)
 		while Time.get_ticks_msec() < bis:
 			await process_frame

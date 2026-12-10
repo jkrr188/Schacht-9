@@ -43,9 +43,16 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   die Anzugplätze mit einem Symbol je Modul, die Restlichtlinse legt grüne Visierwinkel in die Bildecken.
 - **Pausenmenü und Einstellungen**: Esc hält das Spiel an und zeigt das Pausenmenü (`ui/pausenmenue.gd`: Weiter,
   Einstellungen, Neu starten, Hauptmenü) über dem weichgezeichneten Bild. Die Einstellungen (`ui/einstellungsmenue.gd`,
-  auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner),
+  auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner, Waffen),
   Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
+- **Bestwerte und Herausforderungen**: Im Hauptmenü unter „Herausforderungen“ (`ui/bestenseite.gd`) stehen die Bestwerte
+  je Map und Modus (Bunker Wellen, Run, Zombie-Grube, insgesamt) und 15 Herausforderungen mit Fortschrittsbalken.
+  Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Lackierung (neun Farben, auf der Seite
+  wählbar). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
+  angesagt. Logik und Liste: `herausforderungen/herausforderungen.gd` (neue Herausforderung = ein Eintrag in `LISTE`).
+  Die gewählte Lackierung färbt die Waffen noch nicht: `Steuerung.herausforderungen.lackierung_farbe()` wartet auf
+  den Anschluss in `waffen/`.
 - **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit je sieben Knoten als Baum aus Sechsecken
   (`ui/skillmenue.gd`, `ui/skillknoten.gd`, Bilder in `ui/skillbilder.gd`). Bezahlt wird mit Kernsplittern, die es am Ende
   jeder Partie gibt (drei je überstandene Welle, einer je acht Kills, im Run mehr). Am Ende jedes Zweigs wartet ein
@@ -207,8 +214,9 @@ spiel/
 │   ├── grube/            grube.tscn und grube.gd: Zombie-Grube (Galerie, Steg, Kanzel, Geländer mit Sperre)
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd), Bauteil an der Waffe (resonanzoptik.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
+├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
-├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd)
+├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
 ├── klang/                Klänge (prozedural, gebackene Zombie-Stimmen in klang/gebacken/, Hall je Raum, Atmo)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props
@@ -235,6 +243,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
+| Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |
 | Menüs, Anzeigen | `ui/` |
 | Klänge | `klang/`: kurze in `Klang` (prozedural), teure Synthese (Stimmen, Atmo) backen mit `klang/backen.gd`, Schritte je Boden in `klang/boden.gd`, Hall und Atmo einer Map über `Klangregie` |
 | Geräusche, auf die Zombies hören (Schalldämpfer, Fallen, Köder) | `Tarnung.laerm(...)` aufrufen; Hörweiten als Konstanten in `tarnung/tarnung.gd` |

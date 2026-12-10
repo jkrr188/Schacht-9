@@ -72,6 +72,7 @@ var _blitz := 0.0                      ## kurzes Aufflackern des roten Rands nac
 var _ende: Control
 var _ende_titel: Label
 var _ende_text: Label
+var _ende_erfolge: Label
 var _ansage_tween: Tween
 var _plus_tween: Tween
 var _bude: Schiessbude
@@ -156,6 +157,7 @@ func verbinden_schiessbude(s: Schiessbude) -> void:
 	_punkte.text = "0"
 	s.wertung.geaendert.connect(_punkte_neu)
 	s.wertung.serie_erreicht.connect(func(n: int): ansage("%d Kopfschüsse in Folge" % n, FARBE_KOPF))
+	s.wertung.geaendert.connect(_bude_melden)
 	ansage("Zombie-Grube · nur zum Spaß", Color(0.9, 0.88, 0.8))
 
 
@@ -387,6 +389,12 @@ func _punkte_neu(stand: int, aenderung: int) -> void:
 	_plus_tween.tween_property(_punkte_plus, "offset_top", PLUS_OBEN - 20.0, 1.2)
 
 
+## Zombie-Grube: Bestwerte laufend nachführen; eine geschaffte Herausforderung wird groß angesagt.
+func _bude_melden(_punkte: int, _aenderung: int) -> void:
+	for zeile in Steuerung.grube_melden(_bude.wertung.punkte, _bude.wertung.beste_serie):
+		ansage(zeile, FARBE_KOPF)
+
+
 func _bude_anzeigen() -> void:
 	var w := _bude.wertung
 	_statistik.text = "Kills %d · Kopfschüsse %d · Trefferquote %d %% · beste Serie %d" % [
@@ -464,6 +472,20 @@ func _ende_bauen() -> void:
 	_ende_text.offset_top = -120
 	_ende_text.offset_bottom = 260
 	_ende.add_child(_ende_text)
+	_ende_erfolge = Label.new()
+	_ende_erfolge.add_theme_font_size_override("font_size", 24)
+	_ende_erfolge.add_theme_color_override("font_color", FARBE_KOPF)
+	_ende_erfolge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_ende_erfolge.add_theme_constant_override("outline_size", 6)
+	_ende_erfolge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ende_erfolge.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_ende_erfolge.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_ende_erfolge.offset_left = -800
+	_ende_erfolge.offset_right = 800
+	_ende_erfolge.offset_top = -430
+	_ende_erfolge.offset_bottom = -250
+	_ende_erfolge.visible = false
+	_ende.add_child(_ende_erfolge)
 
 
 func _partie_vorbei(statistik: Dictionary) -> void:
@@ -481,6 +503,10 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		var name: String = Wellen.STUFEN_NAMEN[i]
 		stufen.append("[%s]" % name if i == Steuerung.schwierigkeit else name)
 	var splitter: int = statistik.get("splitter", 0)
+	# neue Bestwerte und geschaffte Herausforderungen stehen golden über dem Text
+	var erfolge: PackedStringArray = statistik.get("erfolge", PackedStringArray())
+	_ende_erfolge.text = "\n".join(erfolge)
+	_ende_erfolge.visible = not erfolge.is_empty()
 	if statistik.get("run", false):
 		var geschafft: bool = statistik.get("geschafft", false)
 		_ende_titel.text = "Run geschafft" if geschafft else "Du bist gefallen"
