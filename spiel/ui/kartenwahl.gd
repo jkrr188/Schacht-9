@@ -106,7 +106,7 @@ func _karte(i: int, k: Dictionary) -> Button:
 	inhalt.add_theme_constant_override("separation", 10)
 	inhalt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rand.add_child(inhalt)
-	var kopf := _text("%d · %s%s" % [i + 1, Runkarten.ART_NAMEN.get(k.art, ""), " · selten" if k.get("selten", false) else ""],
+	var kopf := _text("%d · %s%s" % [i + 1, tr(Runkarten.ART_NAMEN.get(k.art, "")), tr(" · selten") if k.get("selten", false) else ""],
 		18, Color(farbe, 0.85), HORIZONTAL_ALIGNMENT_LEFT)
 	inhalt.add_child(kopf)
 	inhalt.add_child(_text(k.name, 34, KNOCHEN, HORIZONTAL_ALIGNMENT_LEFT))

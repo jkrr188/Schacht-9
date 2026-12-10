@@ -79,7 +79,7 @@ static func zusammenfassung(eintrag: Dictionary) -> String:
 	var teile: Array[String] = []
 	for id: String in eintrag.get("aufsaetze", []):
 		teile.append(Aufsaetze.name_von(id))
-	var text := ", ".join(teile) if not teile.is_empty() else "ohne Aufsätze"
+	var text := ", ".join(teile) if not teile.is_empty() else Sprache.t("ohne Aufsätze")
 	var art: String = eintrag.get("resonanz", "")
 	if art != "":
 		text += " · %s %s" % [Resonanz.name_von(art), Resonanz.ROEMISCH[int(eintrag.get("stufe", 1))]]

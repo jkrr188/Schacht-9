@@ -32,5 +32,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `godot --headless --path spiel --script res://klang/backen.gd`, dann `--import`. Hall je Raum, Boden der Schritte und Fernes macht die
   `Klangregie` (im Bunker). Zombie-Leerlaufrufe begrenzt `Klang.stimme_frei` (kein Chor). 3D-Klänge auf dem Bus „Raum“ schaltet die Klangregie
   hinter Wänden auf „Dumpf“ (Strahl vom Ohr); neue Klänge in der Map also über `Effekte.klang_bei` bzw. Bus „Raum“.
+- Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
+  (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
+  (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel). Bildrate misst Joni.

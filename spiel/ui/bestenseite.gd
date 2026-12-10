@@ -142,7 +142,7 @@ func auffrischen() -> void:
 		(z.stand as Label).text = "geschafft" if fertig else h.stand_text(id)
 		(z.stand as Label).add_theme_color_override("font_color", GOLD if fertig else Color(KNOCHEN, 0.7))
 		(z.titel as Label).add_theme_color_override("font_color", GOLD if fertig else KNOCHEN)
-	_zaehler.text = "%d von %d geschafft" % [geschafft, zeilen.size()]
+	_zaehler.text = tr("%d von %d geschafft") % [geschafft, zeilen.size()]
 	for id: String in lacke:
 		var b := lacke[id] as Button
 		var frei := h.lackierung_frei(id)
@@ -205,13 +205,13 @@ func _lack_zeigen(id: String) -> void:
 	if _lack_text == null:
 		return
 	var h := Steuerung.herausforderungen
-	var name: String = Herausforderungen.LACKIERUNGEN[id].name
+	var name := tr(Herausforderungen.LACKIERUNGEN[id].name)
 	if id == h.lackierung:
-		_lack_text.text = "%s · gewählt" % name
+		_lack_text.text = tr("%s · gewählt") % name
 	elif h.lackierung_frei(id):
-		_lack_text.text = "%s · frei, Klick wählt sie" % name
+		_lack_text.text = tr("%s · frei, Klick wählt sie") % name
 	else:
-		_lack_text.text = "%s · gesperrt: Herausforderung „%s“" % [name, Herausforderungen.LISTE[Herausforderungen.quelle(id)].titel]
+		_lack_text.text = tr("%s · gesperrt: Herausforderung „%s“") % [name, tr(Herausforderungen.LISTE[Herausforderungen.quelle(id)].titel)]
 
 
 func _feld(farbe: Color, kante: Color, breite: int) -> StyleBoxFlat:
@@ -271,7 +271,7 @@ func _fuellung(farbe: Color) -> StyleBoxFlat:
 
 
 func _abschnitt(eltern: Control, name: String) -> void:
-	var l := _text(name.to_upper(), 15, Color(UiStil.AKZENT.lightened(0.25), 0.95))
+	var l := _text(tr(name).to_upper(), 15, Color(UiStil.AKZENT.lightened(0.25), 0.95))
 	l.add_theme_font_override("font", UiStil.gesperrt(4, 0.3))
 	eltern.add_child(l)
 	var linie := ColorRect.new()

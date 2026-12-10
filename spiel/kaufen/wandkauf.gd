@@ -47,10 +47,10 @@ func fuer_waffe(d: WaffenDaten, punkte: Konto) -> Wandkauf:
 func vorbereiten(sp: Spieler) -> void:
 	var hat := sp != null and sp.arsenal != null and sp.arsenal.hat(waffe)
 	if konto == null:
-		text = ("Munition: %s" if hat else "%s nehmen") % waffe.name
+		text = tr("Munition: %s" if hat else "%s nehmen") % tr(waffe.name)
 		kosten = 0
 	else:
-		text = ("Munition: %s" if hat else "%s kaufen") % waffe.name
+		text = tr("Munition: %s" if hat else "%s kaufen") % tr(waffe.name)
 		kosten = munitionspreis(waffe.preis) if hat else waffe.preis
 
 
@@ -114,7 +114,7 @@ func aufhaengen(boden: Vector3, normale: Vector3, ebene := 1, maske := 0xFFFFF) 
 		for netz in modell.find_children("*", "MeshInstance3D", true, false):
 			(netz as MeshInstance3D).layers = ebene
 	var schrift := Label3D.new()
-	schrift.text = waffe.name.to_upper() + ("  ·  %d" % waffe.preis if konto else "")
+	schrift.text = tr(waffe.name).to_upper() + ("  ·  %d" % waffe.preis if konto else "")
 	schrift.font_size = 64
 	schrift.pixel_size = 0.0011
 	schrift.modulate = Color(0.95, 0.88, 0.7, 0.9)

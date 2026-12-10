@@ -55,7 +55,7 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 	for seite in [-1.0, 1.0]:
 		_teil(self, Vector3(0, hoehe + 0.42, seite * 0.25), Vector3(0.36, 0.14, 0.1), _lampe, ebenen)
 		var schild := Label3D.new()
-		schild.text = "%s\n%d Punkte" % [BunkerPlan.NAMEN[hinten if seite > 0 else vorne].to_upper(), kosten]
+		schild.text = tr("%s\n%d Punkte") % [tr(BunkerPlan.NAMEN[hinten if seite > 0 else vorne]).to_upper(), kosten]
 		schild.font_size = 64
 		schild.pixel_size = 0.0045
 		schild.outline_size = 10
@@ -93,7 +93,7 @@ func sperren(grund: String) -> void:
 	kaufpunkt.kosten = 0
 	kaufpunkt.pruefung = func(_sp: Spieler) -> String: return grund
 	for s in _schilder:
-		s.text = "%s\nGESPERRT" % s.text.get_slice("\n", 0)
+		s.text = tr("%s\nGESPERRT") % s.text.get_slice("\n", 0)
 
 
 func oeffnen() -> void:

@@ -22,7 +22,7 @@ const ARTEN := {
 
 
 static func name_von(art: String) -> String:
-	return ARTEN[art].name if ARTEN.has(art) else ""
+	return Sprache.t(ARTEN[art].name) if ARTEN.has(art) else ""
 
 
 static func farbe_von(art: String) -> Color:
@@ -36,8 +36,8 @@ static func preis(stufe: int) -> int:
 ## Name der aufgeladenen Waffe, z. B. „Sturmgewehr · Singularität II“.
 static func waffen_name(waffe: String, art: String, stufe: int) -> String:
 	if not ARTEN.has(art) or stufe <= 0:
-		return waffe
-	return "%s · %s %s" % [waffe, name_von(art), ROEMISCH[clampi(stufe, 1, STUFEN)]]
+		return Sprache.t(waffe)
+	return "%s · %s %s" % [Sprache.t(waffe), name_von(art), ROEMISCH[clampi(stufe, 1, STUFEN)]]
 
 
 ## Was die Kammer anbietet: dieselbe Resonanz eine Stufe höher, eine andere wieder ab Stufe 1. 0 = nichts mehr (Stufe 3).

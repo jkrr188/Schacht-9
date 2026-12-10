@@ -22,7 +22,7 @@ func vorbereiten(sp: Spieler) -> void:
 	stufe = Resonanz.naechste_stufe(w.resonanz, w.resonanz_stufe, art) if w else 1
 	var name := Resonanz.name_von(art)
 	if stufe > 0:
-		text = "%s %s für %s" % [name, Resonanz.ROEMISCH[stufe], w.daten.name] if w else name
+		text = tr("%s %s für %s") % [name, Resonanz.ROEMISCH[stufe], tr(w.daten.name)] if w else name
 	else:
 		text = name
 	kosten = Resonanz.preis(maxi(stufe, 1)) if konto else 0

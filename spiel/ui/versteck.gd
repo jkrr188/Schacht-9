@@ -120,6 +120,7 @@ func _draw() -> void:
 		draw_rect(Rect2(x0 + i * 28.0 - 1.0, y0 - 1.0, 24.0, 8.0), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(x0 + i * 28.0, y0, 22.0, 6.0), f)
 	var text_farbe := ROT if gejagt else (GELB if spur else Color(WEISS, 0.85))
+	text = tr(text)
 	var breite := _schrift.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	var ort := Vector2(mitte.x - breite / 2.0, y0 + 32.0)
 	draw_string_outline(_schrift, ort, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.85))

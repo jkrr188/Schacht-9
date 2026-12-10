@@ -141,7 +141,7 @@ func _draw() -> void:
 	# Name
 	var schrift := get_theme_default_font()
 	var groesse := int(round((19.0 if kern else 16.0) * masstab))
-	var name: String = Skilltree.KNOTEN[id].name
+	var name := tr(Skilltree.KNOTEN[id].name)
 	var y := m.y + r + 31.0 * masstab
 	var text_farbe := Color(0.93, 0.9, 0.84, 0.95 if hell or kern or zustand == Zustand.LERNBAR else 0.55 * deckung + 0.1)
 	draw_string_outline(schrift, Vector2(0, y), name, HORIZONTAL_ALIGNMENT_CENTER, size.x, groesse, 5, Color(0, 0, 0, 0.85))

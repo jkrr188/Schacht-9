@@ -12,6 +12,7 @@ extends SceneTree
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
+##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -30,6 +31,9 @@ func _init() -> void:
 		(func(): Steuerung.startwaffe = waffe).call_deferred()
 	if wahl.has("run"):
 		Steuerung.modus = Steuerung.RUN
+	if wahl.has("sprache"):
+		var sprache: String = wahl.sprache
+		(func(): Sprache.setze(sprache)).call_deferred()
 	if wahl.has("lack"):
 		# Lackierung der Waffen (frei geschaltet nur fürs Foto, nicht gespeichert)
 		var lack: String = wahl.lack

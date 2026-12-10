@@ -63,7 +63,7 @@ func _draw() -> void:
 			f = f.lerp(Color.WHITE, 0.35 * (0.5 + 0.5 * sin(_puls / 1.6 * TAU))) if anzug.injektor_bereit else Color(0.45, 0.42, 0.42)
 		draw_rect(r, Color(f, 0.75), false, 1.5)
 		_symbol(id, r.get_center(), f)
-	draw_string(_schrift, Vector2(LINKS, oben + FELD + 16), "Anzug %d/%d" % [anzug.belegt.size(), anzug.plaetze],
+	draw_string(_schrift, Vector2(LINKS, oben + FELD + 16), tr("Anzug %d/%d") % [anzug.belegt.size(), anzug.plaetze],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(WEISS, 0.5))
 	if anzug.hat("restlicht"):
 		_visier()

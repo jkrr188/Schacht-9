@@ -29,7 +29,7 @@ func hindernis(id: String) -> String:
 	if hat(id):
 		return "Bereits eingebaut"
 	if belegt.size() >= plaetze:
-		return "Alle %d Plätze belegt" % plaetze
+		return Sprache.t("Alle %d Plätze belegt") % plaetze
 	return ""
 
 

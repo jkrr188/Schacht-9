@@ -270,17 +270,17 @@ func _baum_zeichnen() -> void:
 		_baum.draw_style_box(kasten, spalte)
 		var glanz := Rect2(spalte.position, Vector2(spalte.size.x, 90.0 * k))
 		_baum.draw_rect(glanz, Color(farbe, 0.05))
-		var name: String = String(Skilltree.ZWEIG_NAMEN[zweig]).to_upper()
+		var name := tr(Skilltree.ZWEIG_NAMEN[zweig]).to_upper()
 		var y := _flaeche.position.y + 42.0 * k
 		_baum.draw_string_outline(schrift, Vector2(spalte.position.x, y), name, HORIZONTAL_ALIGNMENT_CENTER, spalte.size.x, int(28 * k), 6, Color(0, 0, 0, 0.7))
 		_baum.draw_string(schrift, Vector2(spalte.position.x, y), name, HORIZONTAL_ALIGNMENT_CENTER, spalte.size.x, int(28 * k), farbe)
-		_baum.draw_string(schrift, Vector2(spalte.position.x, y + 26.0 * k), Skilltree.ZWEIG_UNTERTITEL[zweig],
+		_baum.draw_string(schrift, Vector2(spalte.position.x, y + 26.0 * k), tr(Skilltree.ZWEIG_UNTERTITEL[zweig]),
 			HORIZONTAL_ALIGNMENT_CENTER, spalte.size.x, int(15 * k), Color(KNOCHEN, 0.5))
-		var zeile := "%d Kernsplitter im Zweig" % baum.einsatz(zweig)
+		var zeile := tr("%d Kernsplitter im Zweig") % baum.einsatz(zweig)
 		for id: String in Skilltree.knoten_im_zweig(zweig):
 			var schwelle: int = Skilltree.KNOTEN[id].get("einsatz", 0)
 			if schwelle > 0 and baum.einsatz(zweig) < schwelle:
-				zeile = "%d / %d Kernsplitter bis zum Kernstück" % [baum.einsatz(zweig), schwelle]
+				zeile = tr("%d / %d Kernsplitter bis zum Kernstück") % [baum.einsatz(zweig), schwelle]
 		_baum.draw_string(schrift, Vector2(spalte.position.x, y + 52.0 * k), zeile,
 			HORIZONTAL_ALIGNMENT_CENTER, spalte.size.x, int(15 * k), Color(farbe, 0.75))
 	# Leiterbahnen: vom Knoten nach unten, quer, dann senkrecht in den nächsten
@@ -354,9 +354,9 @@ func auffrischen() -> void:
 	_stand.text = str(roundi(_anzeige))
 	var r := Skilltree.rang(baum.eingesetzt())
 	if int(r.bis) > 0:
-		_rang.text = "Rang %d  ·  %s   —   noch %d Kernsplitter bis Rang %d" % [r.nummer, r.titel, int(r.bis) - baum.eingesetzt(), int(r.nummer) + 1]
+		_rang.text = tr("Rang %d  ·  %s   —   noch %d Kernsplitter bis Rang %d") % [r.nummer, tr(r.titel), int(r.bis) - baum.eingesetzt(), int(r.nummer) + 1]
 	else:
-		_rang.text = "Rang %d  ·  %s" % [r.nummer, r.titel]
+		_rang.text = tr("Rang %d  ·  %s") % [r.nummer, tr(r.titel)]
 	for id: String in knoepfe:
 		var kn: Skillknoten = knoepfe[id]
 		var n := baum.stufe(id)
@@ -375,8 +375,8 @@ func auffrischen() -> void:
 	_ziel.text = baum.ziel_text()
 	for id: String in _kerne:
 		var k: Dictionary = Skilltree.KNOTEN[id]
-		var stand := "gelernt" if baum.stufe(id) > 0 else "%d / %d" % [mini(baum.einsatz(k.zweig), int(k.einsatz)), k.einsatz]
-		(_kerne[id] as Label).text = "%s  ·  %s\n%s" % [k.name, stand, k.text]
+		var stand := tr("gelernt") if baum.stufe(id) > 0 else "%d / %d" % [mini(baum.einsatz(k.zweig), int(k.einsatz)), k.einsatz]
+		(_kerne[id] as Label).text = "%s  ·  %s\n%s" % [tr(k.name), stand, tr(k.text)]
 		(_kerne[id] as Label).modulate.a = 1.0 if baum.stufe(id) > 0 or baum.hindernis(id) == "" else 0.8
 	if gewaehlt != "":
 		_waehlen(gewaehlt)
@@ -393,34 +393,34 @@ func _waehlen(id: String) -> void:
 	var n := baum.stufe(id)
 	var hoch := Skilltree.max_stufe(id)
 	_info_rahmen.border_color = Color(farbe, 0.85)
-	var art := "Kernstück" if k.get("kern", false) else "Stufe %d von %d" % [n, hoch]
-	_info_zweig.text = "%s  ·  %s" % [String(Skilltree.ZWEIG_NAMEN[k.zweig]).to_upper(), art]
+	var art := tr("Kernstück") if k.get("kern", false) else tr("Stufe %d von %d") % [n, hoch]
+	_info_zweig.text = "%s  ·  %s" % [tr(Skilltree.ZWEIG_NAMEN[k.zweig]).to_upper(), art]
 	_info_zweig.add_theme_color_override("font_color", farbe)
 	_info_name.text = k.name
 	_info_text.text = k.text
-	_info_jetzt.text = "Jetzt: %s" % Skilltree.stufen_text(id, n) if n > 0 else "Noch nicht gelernt"
+	_info_jetzt.text = tr("Jetzt: %s") % tr(Skilltree.stufen_text(id, n)) if n > 0 else tr("Noch nicht gelernt")
 	var grund := baum.hindernis(id)
 	if n >= hoch:
 		_info_naechste.text = "Voll ausgebaut"
 		_info_preis.text = ""
 		_info_grund.text = ""
 		return
-	_info_naechste.text = ("Stufe %d: %s" % [n + 1, Skilltree.stufen_text(id, n + 1)]) if hoch > 1 else Skilltree.stufen_text(id, 1)
+	_info_naechste.text = (tr("Stufe %d: %s") % [n + 1, tr(Skilltree.stufen_text(id, n + 1))]) if hoch > 1 else tr(Skilltree.stufen_text(id, 1))
 	_info_naechste.add_theme_color_override("font_color", farbe.lerp(Color.WHITE, 0.55))
 	var preis := Skilltree.kosten(id, n)
-	_info_preis.text = "%d Kernsplitter" % preis
+	_info_preis.text = tr("%d Kernsplitter") % preis
 	if grund == "":
 		_info_grund.text = "Klick oder Enter: lernen"
 		_info_grund.add_theme_color_override("font_color", GRUEN)
 	elif grund == "Zu wenig Kernsplitter":
-		_info_grund.text = "Es fehlen noch %d Kernsplitter. Jede Welle bringt drei." % (preis - baum.splitter)
+		_info_grund.text = tr("Es fehlen noch %d Kernsplitter. Jede Welle bringt drei.") % (preis - baum.splitter)
 		_info_grund.add_theme_color_override("font_color", Color(1.0, 0.72, 0.4))
 	else:
 		var zusatz := ""
 		var schwelle: int = k.get("einsatz", 0)
 		if grund.begins_with("Erst %d" % schwelle) and schwelle > 0:
-			zusatz = " (jetzt %d)" % baum.einsatz(k.zweig)
-		_info_grund.text = grund + zusatz
+			zusatz = tr(" (jetzt %d)") % baum.einsatz(k.zweig)
+		_info_grund.text = baum.hindernis_text(id) + zusatz
 		_info_grund.add_theme_color_override("font_color", GRAU)
 
 

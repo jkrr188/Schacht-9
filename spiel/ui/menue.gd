@@ -64,10 +64,13 @@ var bestwerte: Button               ## öffnet Bestwerte und Herausforderungen (
 var einstellungen: Button           ## öffnet die Einstellungen (ui/einstellungsmenue.gd)
 var frei_knopf: Button
 var normal_knopf: Button
+var sprach_knoepfe := {}             ## Sprachcode → Button (Deutsch / English, oben rechts)
 var _schalter: Control
+var _sprachwahl: Control           ## Deutsch / English, verschwindet hinter dem Waffeneditor
 var _figur_viewport: SubViewport
 var figur: Blockfigur
 var _etikett: Label
+var _probe := 0                      ## Nummer der Probe auf dem Etikett unter dem Blockmann
 var _zufall := RandomNumberGenerator.new()
 # Feinschliff
 var _grund_stoff: ShaderMaterial
@@ -102,6 +105,7 @@ func _ready() -> void:
 	_hintergrund()
 	_spalte()
 	_modus_schalter()
+	_sprach_schalter()
 	_klang()
 	_auftritt()
 	eintraege[0].grab_focus.call_deferred()
@@ -239,9 +243,9 @@ func waffe_waehlen(schritt: int) -> void:
 func _startwaffe_zeigen() -> void:
 	var d := Steuerung.startwaffe_daten()
 	startwahl.text = d.name
-	_waffen_text.text = "%s · %d Schuss" % [d.beschreibung, d.magazin]
+	_waffen_text.text = tr("%s · %d Schuss") % [tr(d.beschreibung), d.magazin]
 	if Steuerung.frei:
-		_ausruestung_text.text = "Frei: " + Ausruestung.zusammenfassung(Steuerung.ausruestung_von(Steuerung.startwaffe))
+		_ausruestung_text.text = tr("Frei: ") + Ausruestung.zusammenfassung(Steuerung.ausruestung_von(Steuerung.startwaffe))
 	else:
 		_ausruestung_text.text = "Normal: nackte Waffe, Aufsätze und Resonanz gibt es im Bunker"
 
@@ -256,8 +260,10 @@ func editor_oeffnen() -> void:
 	figur.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(editor)
 	move_child(editor, _schalter.get_index())
+	_sprachwahl.visible = false
 	editor.geschlossen.connect(func():
 		editor = null
+		_sprachwahl.visible = true
 		_figur_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 		figur.process_mode = Node.PROCESS_MODE_INHERIT
 		_startwaffe_zeigen()
@@ -326,6 +332,45 @@ func _modus_schalter() -> void:
 	normal_knopf.pressed.connect(modus_setzen.bind(false))
 	var hinweis := _text("Frei: mit Aufsätzen und Resonanz aus dem Editor\nNormal: mit nackter Startwaffe", 14, Color(1, 1, 1, 0.35))
 	kasten.add_child(hinweis)
+
+
+## Sprachwahl oben rechts unter dem Spawn-Schalter. Die Namen stehen immer in ihrer eigenen Sprache.
+func _sprach_schalter() -> void:
+	var kasten := VBoxContainer.new()
+	kasten.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	kasten.offset_left = -430
+	kasten.offset_right = -60
+	kasten.offset_top = 176
+	kasten.offset_bottom = 250
+	kasten.add_theme_constant_override("separation", 6)
+	add_child(kasten)
+	_sprachwahl = kasten
+	kasten.add_child(_text("Sprache", 16, Color(KNOCHEN, 0.5)))
+	var reihe := HBoxContainer.new()
+	reihe.add_theme_constant_override("separation", 8)
+	kasten.add_child(reihe)
+	var gruppe := ButtonGroup.new()
+	gruppe.allow_unpress = false
+	for code: String in Sprache.SPRACHEN:
+		var b := _knopf(Sprache.SPRACHEN[code], 20, Vector2(176, 44))
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.toggle_mode = true
+		b.button_group = gruppe
+		b.button_pressed = code == Sprache.aktuell
+		b.pressed.connect(sprache_setzen.bind(code))
+		b.focus_entered.connect(_klick)
+		reihe.add_child(b)
+		sprach_knoepfe[code] = b
+
+
+## Sprache der Oberfläche umstellen (wird gespeichert). Feste Texte stellt Godot selbst um, zusammengesetzte hier.
+func sprache_setzen(code: String) -> void:
+	Sprache.setze(code)
+	Steuerung._speichern()
+	for c: String in sprach_knoepfe:
+		(sprach_knoepfe[c] as Button).set_pressed_no_signal(c == Sprache.aktuell)
+	_startwaffe_zeigen()
+	_etikett_zeigen()
 
 
 ## Ein Map-Eintrag: Nummer, großer Name, darunter eine Zeile, worum es geht. Mit Fokus wird ein roter Verlauf
@@ -446,7 +491,9 @@ func _vorschau() -> void:
 	var staub := _staub()
 	staub.position = Vector3(0.1, 1.8, 0.9)
 	buehne.add_child(staub)
-	_etikett = _text("Probe %02d · %s" % [_zufall.randi_range(3, 41), buehne.sorte.capitalize()], 18, Color(KNOCHEN, 0.5))
+	_etikett = _text("", 18, Color(KNOCHEN, 0.5))
+	_probe = _zufall.randi_range(3, 41)
+	_etikett_zeigen()
 	_etikett.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_etikett.offset_left = -420
 	_etikett.offset_right = -80
@@ -455,6 +502,10 @@ func _vorschau() -> void:
 	_etikett.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_etikett)
 	_zeige("Idle")
+
+
+func _etikett_zeigen() -> void:
+	_etikett.text = tr("Probe %02d · %s") % [_probe, tr(buehne.sorte.capitalize())]
 
 
 ## Der Blockmann zeigt, was einen in der Map erwartet (laufen, hochgreifen, stillstehen).

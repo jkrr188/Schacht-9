@@ -333,7 +333,7 @@ func _schott_offen(s: Schott) -> void:
 		if not offen.get(bereich, false):
 			offen[bereich] = true
 			if hud:
-				hud.ansage("%s geöffnet" % BunkerPlan.NAMEN[bereich])
+				hud.ansage(tr("%s geöffnet") % tr(BunkerPlan.NAMEN[bereich]))
 	navigation_backen()
 
 

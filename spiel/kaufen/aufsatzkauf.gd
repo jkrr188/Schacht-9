@@ -17,7 +17,7 @@ func fuer_aufsatz(id: String, punkte: Konto) -> Aufsatzkauf:
 ## Der Text nennt die Waffe in der Hand, damit klar ist, woran der Aufsatz kommt.
 func vorbereiten(sp: Spieler) -> void:
 	var w := sp.waffe if sp else null
-	text = "%s für %s" % [Aufsaetze.name_von(aufsatz), w.daten.name] if w else Aufsaetze.name_von(aufsatz)
+	text = tr("%s für %s") % [Aufsaetze.name_von(aufsatz), tr(w.daten.name)] if w else Aufsaetze.name_von(aufsatz)
 
 
 func _pruefen(sp: Spieler) -> String:

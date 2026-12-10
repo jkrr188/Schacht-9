@@ -14,6 +14,7 @@ var werte := {}                  ## Name → Label rechts neben dem Regler
 var stufen: Array[Button] = []   ## Grafikstufen
 var grenzen: Array[Button] = []  ## Bildratengrenze
 var schalter := {}               ## Name → Button (vollbild, vsync, messwerte)
+var sprachen: Array[Button] = [] ## Deutsch / English (Sprache.SPRACHEN)
 var zurueck: Button
 var standard: Button
 var _k := 1.0
@@ -87,6 +88,11 @@ func _ready() -> void:
 	_schalter(rechts, "vollbild", "Vollbild", Einstellungen.vollbild, _vollbild)
 	_schalter(rechts, "vsync", "VSync (kein Zerreißen, etwas mehr Verzögerung)", Einstellungen.vsync, _vsync)
 	_schalter(rechts, "messwerte", "Messwerte neben der Bildrate (F4)", Steuerung.messwerte, _messwerte)
+	rechts.add_child(UiStil.abstand(14 * _k))
+	_abschnitt(rechts, "Sprache")
+	sprachen = _wahl(rechts, Sprache.SPRACHEN.values(), Sprache.SPRACHEN.keys().find(Sprache.aktuell), _sprache, 150)
+	for b in sprachen:
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # jede Sprache heißt in ihrer eigenen Sprache
 	spalte.add_child(UiStil.abstand(18 * _k))
 	var unten := HBoxContainer.new()
 	unten.add_theme_constant_override("separation", int(12 * _k))
@@ -204,6 +210,18 @@ func _messwerte(an: bool) -> void:
 	Steuerung.setze_messwerte(an)
 
 
+## Sprache umstellen: Im Hauptmenü frischt das Menü dahinter seine Texte auf, im Spiel stellt Godot die festen um.
+func _sprache(i: int) -> void:
+	var code: String = Sprache.SPRACHEN.keys()[i]
+	var menue := get_parent() as Hauptmenue
+	if menue:
+		menue.sprache_setzen(code)
+	else:
+		Sprache.setze(code)
+	_geaendert = true
+	_zeigen()
+
+
 ## Regler, Knöpfe und Zahlen auf den Stand der Einstellungen bringen (ohne dass sie dabei selbst etwas auslösen).
 func _zeigen() -> void:
 	var soll := {"maus": Steuerung.maus_stufe, "visier": Steuerung.visier_faktor, "sichtfeld": roundf(Einstellungen.sichtfeld)}
@@ -224,6 +242,8 @@ func _zeigen() -> void:
 	(schalter.vollbild as Button).set_pressed_no_signal(Einstellungen.vollbild)
 	(schalter.vsync as Button).set_pressed_no_signal(Einstellungen.vsync)
 	(schalter.messwerte as Button).set_pressed_no_signal(Steuerung.messwerte)
+	for i in sprachen.size():
+		sprachen[i].set_pressed_no_signal(Sprache.SPRACHEN.keys()[i] == Sprache.aktuell)
 	for name: String in schalter:
 		var b := schalter[name] as Button
 		b.text = "An" if b.button_pressed else "Aus"
@@ -239,7 +259,7 @@ func _spalte(eltern: Control) -> VBoxContainer:
 
 
 func _abschnitt(eltern: Control, name: String) -> void:
-	var l := _text(name.to_upper(), 17, Color(UiStil.AKZENT.lightened(0.25), 0.95))
+	var l := _text(tr(name).to_upper(), 17, Color(UiStil.AKZENT.lightened(0.25), 0.95))
 	l.add_theme_font_override("font", UiStil.gesperrt(4, 0.3))
 	eltern.add_child(l)
 	var linie := ColorRect.new()
