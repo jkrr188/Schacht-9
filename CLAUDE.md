@@ -26,6 +26,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `waffe.gd` und `granate.gd`); Lärm, der Zombies nur anlocken soll, über `Tarnung.locken`. Ein Knoten, der erst später laufen soll,
   schaltet `_process` in `_ready()` ab: Ein `set_process(false)` vor `add_child` geht verloren. Wer Möbel in einen Laufweg stellt,
   prüft die Leitlinien (`Leitsystem.LINIEN`) mit.
+- `maps/bunker/dichte.gd` läuft als Letztes und füllt die unteren zwei Etagen mit Gruppen je Bereich (`Dichte.THEMEN`, Platzregeln in
+  `_passt`: bündig an der Wand oder `GASSE` Abstand). Wer dort etwas Neues von Hand aufstellt, baut es vor `Dichte`, dann weicht die
+  Füllung aus. Die Anzugstation steht in der Anzugkammer (`anzugkammer.gd`, Räume `gang_anzugkammer`/`anzugkammer` der Werkstatt).
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

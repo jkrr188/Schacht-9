@@ -258,6 +258,7 @@ func teste_bunker() -> void:
 	await teste_leben(b)
 	await teste_leitsystem(b)
 	await teste_fundstuecke(b)
+	await teste_dichte(b)
 	await teste_fluegel(b)
 	await teste_tod(b)
 
@@ -1077,6 +1078,51 @@ func teste_leitsystem(b: Bunker) -> void:
 
 
 ## Fundstücke: liegen erreichbar in den Räumen, kosten nichts, geben Aufsatz, Modul oder Kern genau einmal.
+## Dichte Einrichtung der unteren Etagen und die Anzugkammer: viel steht im Raum, aber um jede Gruppe kommt man herum.
+func teste_dichte(b: Bunker) -> void:
+	var karte := b.get_world_3d().navigation_map
+	var marken := b.get_tree().get_nodes_in_group(Dichte.GRUPPE)
+	pruefe(marken.size() >= 150, "die unteren Etagen sind dicht eingerichtet (%d Gruppen)" % marken.size())
+	var eng := 0
+	var verstellt := ""
+	for m: Node3D in marken:
+		var feld: Rect2 = m.get_meta("feld")
+		var raum_r := Rect2()
+		for r: Dictionary in BunkerPlan.RAEUME:
+			if r.etage == BunkerPlan.etage_von(m.position.y) and (r.rechteck as Rect2).has_point(Vector2(m.position.x, m.position.z)):
+				raum_r = r.rechteck
+		var mitte := feld.get_center()
+		for seite in [Vector2(feld.size.x / 2.0 + 0.75, 0), Vector2(-feld.size.x / 2.0 - 0.75, 0), Vector2(0, feld.size.y / 2.0 + 0.75), Vector2(0, -feld.size.y / 2.0 - 0.75)]:
+			var p: Vector2 = mitte + seite
+			if not raum_r.grow(-0.6).has_point(p):
+				continue
+			var ort := Vector3(p.x, m.position.y, p.y)
+			var nah := NavigationServer3D.map_get_closest_point(karte, ort)
+			if Vector2(nah.x - ort.x, nah.z - ort.z).length() > 0.45 or absf(nah.y - ort.y) > 1.0:
+				eng += 1
+				verstellt += " %s bei (%.1f, %.1f, %.1f)" % [m.get_meta("art"), ort.x, ort.y, ort.z]
+	pruefe(eng == 0, "um jede Gruppe führt ein Weg, den auch die Zombies gehen können (%d Engstellen:%s)" % [eng, verstellt])
+	for k: Kaufpunkt in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
+		var ort := k.global_position
+		if BunkerPlan.etage_von(ort.y) >= BunkerPlan.CHEFETAGE:
+			continue
+		for m: Node3D in marken:
+			if absf(m.position.y - ort.y) < 4.0 and (m.get_meta("feld") as Rect2).grow(1.0).has_point(Vector2(ort.x, ort.z)):
+				pruefe(false, "Kaufpunkt „%s“ bleibt frei (verstellt von %s)" % [k.text, m.get_meta("art")])
+	# Anzugkammer: eigener Raum an der Werkstatt, durch den Durchbruch erreichbar
+	var kammer: Rect2 = BunkerPlan.raum("anzugkammer").rechteck
+	var gang: Rect2 = BunkerPlan.raum("gang_anzugkammer").rechteck
+	pruefe(BunkerPlan.bereich_von(Vector3(kammer.get_center().x, 0.5, kammer.get_center().y)) == BunkerPlan.WERKSTATT, "die Anzugkammer gehört zur Werkstatt")
+	for p: Vector2 in [gang.get_center(), kammer.get_center() + Vector2(0, 1.5), Vector2(kammer.end.x - 1.5, kammer.get_center().y)]:
+		var nah := NavigationServer3D.map_get_closest_point(karte, Vector3(p.x, 0, p.y))
+		pruefe(Vector2(nah.x - p.x, nah.z - p.y).length() < 0.6 and absf(nah.y) < 1.0, "in der Anzugkammer kann man laufen (%s)" % p)
+	var start := NavigationServer3D.map_get_closest_point(karte, Vector3(0, 0, -12))
+	var ziel := NavigationServer3D.map_get_closest_point(karte, Vector3(kammer.end.x - 1.5, 0, kammer.get_center().y))
+	var weg := NavigationServer3D.map_get_path(karte, start, ziel, true)
+	pruefe(weg.size() >= 2 and weg[weg.size() - 1].distance_to(ziel) < 0.6, "von der Werkstatt führt ein Weg vor die Anzugstation")
+	await warte(0.05)
+
+
 func teste_fundstuecke(b: Bunker) -> void:
 	var sp := b.spieler
 	var karte := b.get_world_3d().navigation_map
@@ -2076,7 +2122,7 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 		return
 	var vorn := st.global_position + st.global_basis.z * 1.2
 	vorn.y = 0.0
-	pruefe(BunkerPlan.bereich_von(vorn) == BunkerPlan.GENERATOR, "Anzugstation steht im Generatorraum")
+	pruefe((BunkerPlan.raum("anzugkammer").rechteck as Rect2).has_point(Vector2(vorn.x, vorn.z)), "Anzugstation steht in der Anzugkammer")
 	var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, vorn)
 	pruefe(Vector2(nah.x - vorn.x, nah.z - vorn.z).length() < 0.3, "vor der Anzugstation ist Platz")
 	var modul: Modulkauf

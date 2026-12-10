@@ -258,7 +258,7 @@ func _werkstatt() -> void:
 	_regal(_s(Vector3(8.6, 0, -4.9)))   # Abstand zur Rohrpost an der Ostwand
 	_regal(_s(Vector3(-7.2, 0, -13.6)))
 	_palette(_s(Vector3(-2.6, 0, -6.6)), 20.0)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(10.2, 0, -7.0)), 0.0, 1.15)
+	bau.modell(PROPS + "barrel.gltf", _s(Vector3(10.3, 0, -5.7)), 0.0, 1.15)
 	bau.modell(PROPS + "wheels_stack.gltf", _s(Vector3(-10.1, 0, -3.8)), 0.0, 1.4)
 	bau.modell(PROPS + "blood_3.gltf", _s(Vector3(1.8, 0.0, -8.0)), 140.0, 1.0, false)
 	# Laufkran über dem Versuchsstand
@@ -282,7 +282,7 @@ func _werkstatt() -> void:
 	_rohr(_s(Vector3(-11, 5.0, -14.5)), _s(Vector3(11, 5.0, -14.5)), 0.16)
 	_rohr(_s(Vector3(10.5, 4.7, -15)), _s(Vector3(10.5, 4.7, -3)), 0.12)
 	# Wandwaffe an der Ostwand; daneben ist Platz für weitere Tafeln
-	bunker.wandkauf("schnellfeuerpistole", _s(Vector3(11, 0, -9.0)), Vector3(-1, 0, 0))
+	bunker.wandkauf("schnellfeuerpistole", _s(Vector3(11, 0, -10.3)), Vector3(-1, 0, 0))
 
 
 ## Versuchsstand: markierte Fläche mit Anschlusskasten und Kabeln, auf der später die Upgrade-Maschine steht.
@@ -639,8 +639,6 @@ func _generator() -> void:
 	licht.notlampe(_s(Vector3(18.0, 3.0, -14.07)), Vector3(0, 0, -1))
 	_schild("GENERATOR 2", _s(Vector3(31.97, 3.6, -22.0)), Vector3(-1, 0, 0), 0.01, Color(0.85, 0.82, 0.72, 0.75))
 	bunker.wandkauf("revolver", _s(Vector3(16, 0, -20.6)), Vector3(1, 0, 0))
-	# Anzugstation an der Südwand, westlich vom Gang zur Kantine
-	bunker.anzugstation_aufstellen(_s(Vector3(19.4, 0, -14)), Vector3(0, 0, -1))
 	# Brummen der Generatoren, sobald der Strom läuft
 	var brummen := AudioStreamPlayer3D.new()
 	brummen.position = licht.generator

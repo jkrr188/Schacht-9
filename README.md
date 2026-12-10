@@ -127,6 +127,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
   weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
 - **Fundstücke** (`maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd`): Auf vierzehn offenen Feldkisten liegen Aufsätze, zwei
+- **Dichte und Anzugkammer** (`maps/bunker/dichte.gd`, `anzugkammer.gd`): Die Räume der unteren zwei Etagen sind mit Gruppen
+  je Bereich gefüllt (enge Gassen neben offenen Flächen, fest gewürfelt je Raum). Die Anzugstation steht in einer eigenen Kammer
+  östlich der Werkstatt (Dekon-Schleuse, Glasspinde, Prüfstand).
   Anzugmodule und zwei Resonanzkerne. Sie kosten nichts und sind einmal je Partie zu haben; alle gefunden: 1000 Punkte
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er
   kostenlos: **E** am Fahrpult eine Etage hoch, **F** eine Etage runter (`maps/bunker/foerderkorb.gd`). Zur Chefetage fährt er erst mit

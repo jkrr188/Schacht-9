@@ -131,6 +131,9 @@ const RAEUME_ROH := [
 	# liegt offen an der Westwand der Reaktorhalle (Ausguck) und zählt zu deren Bereich. Kein Schott, die Tür ist die Wand.
 	{"name": "gang_geheim", "bereich": LABOR, "rechteck": Rect2(-19.5, -36, 3, 4), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
 	{"name": "geheimkammer", "bereich": REAKTOR, "rechteck": Rect2(-20, -44, 8, 8), "hoehe": 6.0, "boden": "werk", "linien": false},
+	# Anzugkammer östlich der Werkstatt (zwischen Generatorraum und Kantine), ein kurzer Durchbruch in der Ostwand
+	{"name": "gang_anzugkammer", "bereich": WERKSTATT, "rechteck": Rect2(11, -8.8, 1, 2), "hoehe": 3.0, "boden": "werk", "gang": true, "linien": false},
+	{"name": "anzugkammer", "bereich": WERKSTATT, "rechteck": Rect2(12, -13, 7, 6.2), "hoehe": 4.6, "boden": "labor", "linien": false},
 	# Erweiterung oben: Funkzentrale im Osten, Lüftungszentrale im Norden, dahinter die Waffenkammer
 	{"name": "gang_funk_bank", "bereich": FUNK, "etage": 1, "rechteck": Rect2(6, 6, 6, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
 	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, -14, 14, 24), "hoehe": 4.6, "boden": "werk", "linien": false},
