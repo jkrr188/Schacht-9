@@ -246,6 +246,7 @@ func _gang_werkstatt() -> void:
 func _werkstatt() -> void:
 	_versuchsstand(BunkerPlan.PLAETZE.upgrade_maschine.ort)
 	_werkbankplatz(BunkerPlan.PLAETZE.werkbank.ort)
+	_granatkiste(_s(Vector3(2.75, 0, -15)), Vector3(0, 0, 1), "kern")   # neben der Resonanzkammer
 	# Pfeiler mit Warnanstrich unten
 	for x in [-4.6, 4.6]:
 		bau.block(_s(Vector3(x, 2.75, -9.0)), Vector3(0.8, 5.5, 0.8), Stoffe.beton(Color(0.48, 0.47, 0.44), 0.85, 0.4))
@@ -387,6 +388,7 @@ func _lager() -> void:
 	_rohr(_s(Vector3(-34, 5.5, -5.5)), _s(Vector3(-14, 5.5, -5.5)), 0.18)
 	# Wandwaffe: Pumpgun an der Südwand (die Doppelflinte hängt im Labor)
 	bunker.wandkauf("pumpgun", _s(Vector3(-25.0, 0, 12)), Vector3(0, 0, -1))
+	_granatkiste(_s(Vector3(-29.8, 0, 12)), Vector3(0, 0, -1), "hand")
 	_rohr(_s(Vector3(-33.5, 5.4, -6)), _s(Vector3(-33.5, 5.4, 12)), 0.14)
 
 
@@ -938,6 +940,52 @@ func _munitionskiste(wand: Vector3, normale: Vector3) -> Munitionskiste:
 	k.konto = bunker.konto
 	k.reichweite = 2.4
 	k.position = wand + b * Vector3(0, 1.1, 0.9)
+	bunker.add_child(k)
+	return k
+
+
+## Granatkiste an der Wand (kaufen/granatkiste.gd). art "hand": offene Holzkiste voller Handgranaten, füllt den Gürtel auf.
+## art "kern": dunkler Stahlkoffer mit leuchtenden Resonanzkernen, gibt einen Kern (nur mit Strom).
+func _granatkiste(wand: Vector3, normale: Vector3, art: String) -> Granatkiste:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	var dunkel := Stoffe.metall(Color(0.07, 0.07, 0.07), 0.7, 0.4)
+	if art == "kern":
+		var koffer := Stoffe.metall(Color(0.13, 0.13, 0.15), 0.45, 0.8)
+		bau.block(wand + b * Vector3(0, 0.4, 0.45), Vector3(1.3, 0.8, 0.8), koffer, true, dreh)
+		bau.block(wand + b * Vector3(0, 0.82, 0.45), Vector3(1.34, 0.05, 0.84), dunkel, false, dreh, false)
+		var farbe := Color(0.62, 0.3, 1.0)
+		for i in 3:
+			var ort := wand + b * Vector3(-0.4 + i * 0.4, 0.93, 0.45)
+			bau.block(ort, Vector3(0.12, 0.12, 0.12), Wirkung._leucht(farbe.lerp(Color(0.25, 0.9, 1.0), i / 2.0), 0.95), false, dreh + 20.0 * i, false)
+			bau.block(ort, Vector3(0.17, 0.17, 0.17), Stoffe.glas(Color(0.7, 0.7, 0.9, 0.15)), false, dreh, false)
+		bau.block(wand + b * Vector3(0, 0.55, 0.86), Vector3(0.9, 0.08, 0.02), Stoffe.leucht(farbe, 2.0), false, dreh, false)
+	else:
+		var holz := Stoffe.farbe(Color(0.3, 0.22, 0.13), 0.85)
+		bau.block(wand + b * Vector3(0, 0.35, 0.5), Vector3(1.4, 0.7, 0.9), holz, true, dreh)
+		bau.block(wand + b * Vector3(0, 0.71, 0.5), Vector3(1.26, 0.02, 0.76), dunkel, false, dreh, false)
+		bau.block(wand + b * Vector3(0, 1.05, 0.06), Vector3(1.4, 0.7, 0.06), holz, false, dreh, false)   # Deckel an der Wand
+		bau.block(wand + b * Vector3(0, 0.35, 0.96), Vector3(0.8, 0.12, 0.02), Stoffe.farbe(Color(0.7, 0.66, 0.5), 0.8), false, dreh, false)
+		var oliv := Stoffe.metall(Color(0.2, 0.22, 0.17), 0.6, 0.6)
+		for i in 8:
+			var ort := wand + b * Vector3(-0.48 + (i % 4) * 0.32, 0.77, 0.32 + int(i / 4.0) * 0.36)
+			bau.block(ort, Vector3(0.1, 0.12, 0.1), oliv, false, dreh + _zufall.randf_range(-15, 15), false)
+			bau.block(ort + Vector3(0, 0.08, 0), Vector3(0.04, 0.04, 0.04), dunkel, false, dreh, false)
+	_schild("RESONANZKERNE" if art == "kern" else "HANDGRANATEN", wand + b * Vector3(0, 1.75, 0.16), normale, 0.0034,
+		Color(0.8, 0.7, 1.0) if art == "kern" else Color(0.9, 0.85, 0.65))
+	var l := OmniLight3D.new()
+	l.position = wand + b * Vector3(0, 1.5, 0.9)
+	l.light_color = Color(0.62, 0.3, 1.0) if art == "kern" else Color(1.0, 0.85, 0.6)
+	l.light_energy = 0.8
+	l.omni_range = 2.6
+	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+	bau.wurzel.add_child(l)
+	var k := Granatkiste.new(art)
+	k.konto = bunker.konto
+	k.reichweite = 2.4
+	if art == "kern":
+		k.strom_da = Callable(licht, "get").bind("strom")
+	k.position = wand + b * Vector3(0, 1.0, 0.9)
 	bunker.add_child(k)
 	return k
 

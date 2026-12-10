@@ -40,6 +40,7 @@ func _alle() -> void:
 	teste_runkarten()
 	teste_wellen(pistole)
 	teste_konto()
+	teste_granaten()
 	teste_wertung()
 	teste_gesundheit()
 	teste_tarnung()
@@ -577,6 +578,37 @@ func teste_konto() -> void:
 	pruefe(not k.ausgeben(-5), "Negative Kosten gibt es nicht")
 	k.gutschrift(0)
 	pruefe(meldungen.size() == 2 and meldungen[1] == [350, -250], "Änderungen werden gemeldet (%s)" % [meldungen])
+
+
+func teste_granaten() -> void:
+	var g := Granaten.fuer_start(false)
+	pruefe(g.hand == Granaten.HAND_START and g.kerne == 0, "normal: zwei Handgranaten, kein Kern")
+	var frei := Granaten.fuer_start(true)
+	pruefe(frei.hand == Granaten.HAND_MAX and frei.kerne == Granaten.KERN_MAX, "freier Modus: Gürtel voll")
+	pruefe(Granaten.schaden(0.0) == Granaten.SCHADEN_MITTE and Granaten.schaden(Granaten.RADIUS) == 0.0, "Handgranate: voller Schaden in der Mitte, nichts am Rand")
+	pruefe(Granaten.schaden(2.0) > Granaten.schaden(4.0) and Granaten.schaden(Granaten.RADIUS - 0.01) >= Granaten.SCHADEN_MITTE * Granaten.SCHADEN_RAND * 0.95,
+		"Schaden fällt nach außen ab")
+	pruefe(Granaten.selbst_schaden(0.5) > Granaten.selbst_schaden(2.0) and Granaten.selbst_schaden(Granaten.SELBST_RADIUS) == 0.0
+		and Granaten.selbst_schaden(0.0) <= Granaten.SELBST_MAX, "eigene Granate: nah tut weh, weiter weg nicht")
+	var meldungen := [0]
+	g.geaendert.connect(func(): meldungen[0] += 1)
+	pruefe(g.nehmen("hand") and g.nehmen("hand") and not g.nehmen("hand") and g.hand == 0, "zwei Handgranaten, dann ist der Gürtel leer")
+	pruefe(not g.nehmen("kern"), "ohne Kern kein Wurf")
+	pruefe(g.preis("hand") == Granaten.HAND_MAX * Granaten.HAND_PREIS, "Kiste: Preis je fehlende Granate")
+	g.auffuellen("hand")
+	pruefe(g.voll("hand") and g.preis("hand") == 0, "aufgefüllt")
+	g.auffuellen("kern")
+	g.auffuellen("kern")
+	g.auffuellen("kern")
+	pruefe(g.kerne == Granaten.KERN_MAX and g.voll("kern") and g.preis("kern") == Granaten.KERN_PREIS, "höchstens %d Kerne" % Granaten.KERN_MAX)
+	g.hand = 1
+	g.nachschub()
+	pruefe(g.hand == 2, "neue Welle legt eine Granate nach")
+	g.hand = Granaten.HAND_MAX
+	g.nachschub()
+	pruefe(g.hand == Granaten.HAND_MAX, "nicht über das Maximum")
+	pruefe(meldungen[0] >= 6, "Änderungen werden gemeldet (%d)" % meldungen[0])
+	pruefe(Klang.SCHUSS.has("explosion"), "Explosion hat einen gebackenen Klang")
 
 
 func teste_wertung() -> void:

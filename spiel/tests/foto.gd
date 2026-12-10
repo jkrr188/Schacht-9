@@ -14,6 +14,7 @@ extends SceneTree
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
 ##            wirkung=singularitaet:3 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
+##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -140,6 +141,7 @@ func _init() -> void:
 		for i in 40:
 			await process_frame
 	if wahl.has("wirkung"):
+		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:
@@ -158,12 +160,18 @@ func _init() -> void:
 	quit()
 
 
+var wahl_zeitlupe := 1.0   ## zeitlupe=0.03: Spieltempo während der Wirkung (Explosionen festhalten)
+
+
 ## Resonanz-Wirkung fürs Foto: fünf stehende Zombies im Bogen vor dem Spieler, an der mittleren wird ausgelöst.
 func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> void:
 	var teile := wert.split(":")
 	var art := teile[0]
 	var stufe := int(teile[1]) if teile.size() > 1 else 3
-	sp.waffe.resonanz_setzen(art, stufe)
+	if art == "kern":
+		stufe = int(teile[2]) if teile.size() > 2 else 2
+	if Resonanz.ARTEN.has(art):
+		sp.waffe.resonanz_setzen(art, stufe)
 	var vorne := -sp.kamera.global_basis.z
 	vorne.y = 0.0
 	vorne = vorne.normalized()
@@ -182,9 +190,16 @@ func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> vo
 	for i in 10:
 		await process_frame
 	Wirkung.immer = true
+	Engine.time_scale = float(wahl_zeitlupe)   # Explosionen sind bei einem Bild pro Sekunde sonst vorbei
 	var mitte := zombies[2]
 	var punkt := mitte.global_position + Vector3(0, 1.1, 0)
 	match art:
+		"granate":
+			for z in zombies:
+				z.leben = 150.0
+			Granate.druckwelle(welt, mitte.global_position - vorne * 1.2, sp)
+		"kern":
+			Granate.kern_zuenden(welt, mitte.global_position - vorne * 1.2, teile[1] if teile.size() > 1 else "", stufe, 80.0, sp)
 		"ueberspannung":
 			for i in int(Resonanz.ueberspannung(stufe).ladung):
 				Wirkung.ausloesen(sp.waffe, mitte, 10.0, &"koerper", punkt, vorne, false)

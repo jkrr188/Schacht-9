@@ -65,6 +65,7 @@ func _haengebank() -> void:
 	_kabelbahn(_ort(-0.6, 4.55, 0), _ort(-0.6, 4.55, -0.001))
 	# Munitionsschrank an der Südwand westlich der Schienen
 	_munitionsschrank(_ort(5.6, 0, -0.001), Vector3(0, 0, -1))
+	_granatkiste(_ort(0.001, 0, 12.6), Vector3(1, 0, 0), "hand")
 
 
 ## Fördermaschine: Seiltrommel zwischen zwei Lagerböcken, Motor, Schaltkasten mit Leuchten.

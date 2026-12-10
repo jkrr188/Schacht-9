@@ -93,8 +93,8 @@ const TEXTE := {
 	"Schacht 9 · Run": "Schacht 9 · Run",
 	"%d Kopfschüsse in Folge": "%d headshots in a row",
 	"Zombie-Grube · nur zum Spaß": "Zombie Pit · just for fun",
-	"WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen":
-		"WASD move · Shift sprint · Ctrl crouch (slide while sprinting) · Space jump · Left click shoot · Right click aim · R reload\nE use · Mouse wheel or 1–3 switch weapon · +/− mouse sensitivity · F2 graphics preset · F3 main menu · F11 fullscreen · Esc pause and settings",
+	"WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen":
+		"WASD move · Shift sprint · Ctrl crouch (slide while sprinting) · Space jump · Left click shoot · Right click aim · R reload\nE use · G hand grenade · Q resonance core · Mouse wheel or 1–3 switch weapon · +/− mouse sensitivity · F2 graphics preset · F3 main menu · F11 fullscreen · Esc pause and settings",
 	"Bunker · Welle %s": "Bunker · Wave %s",
 	"%d Punkte": "%d points",
 	"Zombie-Grube  ·  %s Punkte": "Zombie Pit  ·  %s points",
@@ -220,6 +220,12 @@ const TEXTE := {
 	"AUSGABE NUR AN BEFUGTE": "AUTHORIZED PERSONNEL ONLY",
 	"MUNITIONSKISTE": "AMMO CRATE",
 	"ALLE WAFFEN": "ALL WEAPONS",
+	"HANDGRANATEN": "HAND GRENADES",
+	"RESONANZKERNE": "RESONANCE CORES",
+	"Handgranaten auffüllen": "Refill hand grenades",
+	"Resonanzkern": "Resonance core",
+	"Granaten sind voll": "Grenades are full",
+	"Resonanzkerne sind voll": "Resonance cores are full",
 	"WERKSTATT": "WORKSHOP",
 	"SCHACHTHALLE ↓": "SHAFT HALL ↓",
 	"VERSUCHSSTAND 9": "TEST STAND 9",

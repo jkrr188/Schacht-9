@@ -871,6 +871,8 @@ func schuetze() -> Spieler:
 ## Kommt der laufende Treffer aus einer Schrotflinte und steht der Schütze nah genug, dass die Ladung Glieder abreißt
 ## und Tote zerlegt? Es zählt die Waffe, die schießt – nicht die des Spielers, den er gerade jagt (Koop).
 func schrot_nah() -> bool:
+	if Granate.zerreisst:
+		return true   # Handgranate ganz nah: zerreißt genauso
 	var wer := schuetze()
 	if wer == null or Waffe.schiesst.werte == null or not Waffe.schiesst.werte.ist_schrot():
 		return false

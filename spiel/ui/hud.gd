@@ -49,6 +49,8 @@ var _marker_serie := 0                 ## Treffer kurz hintereinander: der Marke
 var _munition: Label
 var _reserve: Label
 var _waffen_name: Label
+var _granate: Label   ## Handgranaten am Gürtel (G)
+var _kern: Label      ## Resonanzkerne (Q), in der Farbe, die sie zünden würden
 var _zweitwaffe: Label
 var _fps: Label
 var _anzeige_takt := 0.0
@@ -206,6 +208,18 @@ func _ready() -> void:
 	_waffen_name.offset_right = -44
 	_waffen_name.offset_bottom = -32
 	_waffen_name.modulate = Color(1, 1, 1, 0.55)
+	_granate = _label(24, HORIZONTAL_ALIGNMENT_RIGHT)
+	_granate.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_granate.offset_left = -330
+	_granate.offset_top = -186
+	_granate.offset_right = -132
+	_granate.offset_bottom = -152
+	_kern = _label(24, HORIZONTAL_ALIGNMENT_RIGHT)
+	_kern.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_kern.offset_left = -126
+	_kern.offset_top = -186
+	_kern.offset_right = -44
+	_kern.offset_bottom = -152
 	_zweitwaffe = _label(17, HORIZONTAL_ALIGNMENT_RIGHT)
 	_zweitwaffe.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_zweitwaffe.offset_left = -400
@@ -223,7 +237,7 @@ func _ready() -> void:
 	_hilfe.offset_right = 900
 	_hilfe.offset_bottom = -36
 	_hilfe.modulate = Color(1, 1, 1, 0.5)
-	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen"
+	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen"
 	_meldung = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_meldung.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_meldung.offset_left = -400
@@ -352,6 +366,8 @@ func _process(delta: float) -> void:
 		_rand_stoff.set_shader_parameter("staerke", clampf(schwach * 1.3 + _blitz, 0.0, 1.0))
 		if anzeigen or _spieler.kaufpunkt == null:
 			_kauf_hinweis()
+		if anzeigen:
+			_granaten_zeigen()
 	_fernrohr.visible = waffe != null and is_instance_valid(waffe) and waffe.durchs_zielfernrohr() and not waffe.spieler.tot
 	if _fernrohr.visible:
 		(_fernrohr.material as ShaderMaterial).set_shader_parameter("groesse", _fernrohr.size)
@@ -362,6 +378,19 @@ func _process(delta: float) -> void:
 	if not _schlaege.is_empty():
 		_schlaege = _schlaege.filter(func(s): return s.zeit > 0.0)
 		_richtung.queue_redraw()
+
+
+## Gürtel: „G ×2   Q ×1“; der Kern leuchtet in der Farbe der Resonanz, die er zünden würde.
+func _granaten_zeigen() -> void:
+	var g := _spieler.granaten
+	_granate.visible = not _spieler.tot
+	_kern.visible = not _spieler.tot
+	_granate.text = "G ×%d" % g.hand
+	_granate.modulate = Color(1, 1, 1, 0.85 if g.hand > 0 else 0.3)
+	_kern.text = "Q ×%d" % g.kerne
+	var art := waffe.resonanz if waffe and is_instance_valid(waffe) and waffe.resonanz_stufe > 0 else ""
+	var farbe := Resonanz.farbe_von(art) if art != "" else Granate.SCHOCK_FARBE
+	_kern.modulate = Color(farbe, 0.9 if g.kerne > 0 else 0.3)
 
 
 func _kauf_hinweis() -> void:

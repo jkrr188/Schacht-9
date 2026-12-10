@@ -619,6 +619,7 @@ func _waffenkammer() -> void:
 	# Sturmgewehr an der Südwand, Munitionskiste für jede Waffe an der Ostwand
 	bunker.wandkauf("sturmgewehr", _ort(b / 2.0, 0, -0.001), Vector3(0, 0, -1))
 	_munitionskiste(_ort(-0.001, 0, 13.4), Vector3(-1, 0, 0))
+	_granatkiste(_ort(-0.001, 0, 9.4), Vector3(-1, 0, 0), "kern")
 	_schild("WAFFENKAMMER", _ort(b / 2.0, 3.8, -0.03), Vector3(0, 0, -1), 0.01, Color(0.85, 0.82, 0.72, 0.8))
 	_schild("AUSGABE NUR AN BEFUGTE", _ort(b / 2.0, 3.4, -0.03), Vector3(0, 0, -1), 0.0042, Color(0.9, 0.86, 0.7, 0.7))
 	_kabelbahn(_ort(0, 4.05, 0.5), _ort(-0.001, 4.05, 0.5))
