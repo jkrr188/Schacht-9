@@ -2,6 +2,7 @@ extends SceneTree
 ## Bildschirmfotos zur Sichtkontrolle (braucht ein Fenster, z. B. Xvfb):
 ##   godot --path spiel --rendering-method gl_compatibility --script res://tests/foto.gd -- /tmp/fotos [schlüssel=wert …]
 ## Schlüssel: szene=schiessstand (Ordner in maps/, ohne: bunker; menue = Hauptmenü) · strom=1 · welle=1 (Zombies kommen lassen) · warten=Sekunden · schuesse=3 · zielen=1
+##            laden=0.4 (Waffe mitten im Nachladen zeigen: Anteil des Magazinwechsels, bei der Pumpgun Takt der Patronen)
 ##            waffe=pumpgun (Startwaffe, Kennung aus Arsenal.ALLE; wird nicht gespeichert)
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)
 ##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
@@ -94,6 +95,17 @@ func _init() -> void:
 		spieler.waffe.schiessen()
 		for j in 3:
 			await process_frame
+	if wahl.has("laden"):
+		# Nachladen bis zum Anteil laden=0.4 (Magazinwechsel) bzw. bis zum Takt laden=1.5 (Patrone für Patrone), dann anhalten
+		var w := spieler.waffe
+		w.magazin.inhalt = 0
+		w.nachladen()
+		var bis := float(wahl.laden)
+		while w.laedt_nach and (w._lade_takt if w.werte.einzeln_laden else w._lade_phase) < bis:
+			await process_frame
+		w.set_process(false)
+		if w._lade_tween:
+			w._lade_tween.pause()
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:
 		var t := ansicht.split(":")
