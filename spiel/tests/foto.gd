@@ -2,6 +2,7 @@ extends SceneTree
 ## Bildschirmfotos zur Sichtkontrolle (braucht ein Fenster, z. B. Xvfb):
 ##   godot --path spiel --rendering-method gl_compatibility --script res://tests/foto.gd -- /tmp/fotos [schlüssel=wert …]
 ## Schlüssel: szene=schiessstand (Ordner in maps/, ohne: bunker; menue = Hauptmenü) · strom=1 · welle=1 (Zombies kommen lassen) · warten=Sekunden · schuesse=3 · zielen=1
+##            lack=rosttarn (Lackierung der Waffen aus Herausforderungen.LACKIERUNGEN)
 ##            laden=0.4 (Waffe mitten im Nachladen zeigen: Anteil des Magazinwechsels, bei der Pumpgun Takt der Patronen)
 ##            waffe=pumpgun (Startwaffe, Kennung aus Arsenal.ALLE; wird nicht gespeichert)
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)
@@ -29,6 +30,10 @@ func _init() -> void:
 		(func(): Steuerung.startwaffe = waffe).call_deferred()
 	if wahl.has("run"):
 		Steuerung.modus = Steuerung.RUN
+	if wahl.has("lack"):
+		# Lackierung der Waffen (frei geschaltet nur fürs Foto, nicht gespeichert)
+		var lack: String = wahl.lack
+		(func(): Steuerung.frei = true; Steuerung.herausforderungen.setze_lackierung(lack)).call_deferred()
 	var karte: String = wahl.get("szene", "bunker")
 	var pfad := Steuerung.MENUE if karte == "menue" else "res://maps/%s/%s.tscn" % [karte, karte]
 	change_scene_to_file.call_deferred(pfad)

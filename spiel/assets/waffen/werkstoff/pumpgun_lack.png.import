@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvqnyx7auilm2"
-path="res://.godot/imported/griff.png-3e3c02e2941d360135828950c8c98819.ctex"
+uid="uid://bw84cmxfdqerf"
+path="res://.godot/imported/pumpgun_lack.png-92273d692fe92e566540b6ea6aa1123d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://waffen/oberflaechen/griff.png"
-dest_files=["res://.godot/imported/griff.png-3e3c02e2941d360135828950c8c98819.ctex"]
+source_file="res://assets/waffen/werkstoff/pumpgun_lack.png"
+dest_files=["res://.godot/imported/pumpgun_lack.png-92273d692fe92e566540b6ea6aa1123d.ctex"]
 
 [params]
 

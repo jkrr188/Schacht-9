@@ -207,20 +207,6 @@ static func modell_bauen(d: WaffenDaten) -> Node3D:
 	return Node3D.new()
 
 
-## Gekachelte Oberflächen für die prozeduralen Sondermodelle.
-static func oberflaeche(stoff: StandardMaterial3D, art: String) -> void:
-	var textur: Texture2D
-	match art:
-		"lack": textur = preload("res://waffen/oberflaechen/werklack.png")
-		"griff": textur = preload("res://waffen/oberflaechen/griff.png")
-		_: textur = preload("res://waffen/oberflaechen/stahl.png")
-	stoff.albedo_texture = textur
-	stoff.roughness_texture = textur
-	stoff.uv1_triplanar = art != "lack"
-	stoff.uv1_scale = Vector3.ONE if art == "lack" else Vector3.ONE * 0.9
-	stoff.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-
-
 ## Umriss des Modells (eigene Einheiten, ohne Skalierung der Wurzel) und die Höhe der Laufmitte vorn an der Mündung.
 static func vermessen(m: Node3D) -> Dictionary:
 	var box := Bau.umriss(m)

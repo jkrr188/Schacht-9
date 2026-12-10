@@ -30,7 +30,7 @@ const WERTE := {
 }
 const GRUPPEN := {"wellen": "Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
 const LACKIERUNGEN := {
-	"werk": {"name": "Werklack", "farbe": Color(0.42, 0.45, 0.47)},
+	"werk": {"name": "Werklack", "farbe": Color(0.3, 0.32, 0.33)},
 	"rost": {"name": "Rostschutz", "farbe": Color(0.62, 0.26, 0.12)},
 	"signal": {"name": "Signalgelb", "farbe": Color(0.95, 0.74, 0.1)},
 	"knochen": {"name": "Knochenweiß", "farbe": Color(0.9, 0.86, 0.76)},
@@ -39,23 +39,32 @@ const LACKIERUNGEN := {
 	"spannung": {"name": "Überspannung", "farbe": Color(0.72, 0.46, 1.0)},
 	"glut": {"name": "Glutorange", "farbe": Color(1.0, 0.42, 0.12)},
 	"altgold": {"name": "Altgold", "farbe": Color(0.83, 0.66, 0.28)},
+	# Tarnmuster: „muster“ sind die Farben der Flecken, „art“ splitter = kantige Felder statt weicher Flecken
+	"bunkertarn": {"name": "Bunkertarn", "farbe": Color(0.42, 0.43, 0.42),
+		"muster": [Color(0.22, 0.23, 0.23), Color(0.42, 0.43, 0.42), Color(0.6, 0.6, 0.57)]},
+	"rosttarn": {"name": "Rosttarn", "farbe": Color(0.5, 0.3, 0.18),
+		"muster": [Color(0.24, 0.17, 0.12), Color(0.5, 0.3, 0.18), Color(0.66, 0.42, 0.22)], "groesse": 0.08},
+	"splitter": {"name": "Splittertarn", "farbe": Color(0.4, 0.42, 0.33), "art": "splitter", "groesse": 0.09,
+		"muster": [Color(0.2, 0.21, 0.18), Color(0.4, 0.42, 0.33), Color(0.55, 0.5, 0.4)]},
+	"asche": {"name": "Asche", "farbe": Color(0.3, 0.3, 0.32), "groesse": 0.11,
+		"muster": [Color(0.12, 0.12, 0.13), Color(0.3, 0.3, 0.32), Color(0.5, 0.48, 0.45)]},
 }
 const LISTE := {
 	"erste_schicht": {"titel": "Erste Schicht", "text": "Im Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3},
 	"nachtschicht": {"titel": "Nachtschicht", "text": "Im Bunker Welle 10 erreichen", "wert": "wellen_welle", "ziel": 10, "splitter": 6, "lackierung": "rost"},
 	"doppelschicht": {"titel": "Doppelschicht", "text": "Im Bunker Welle 15 erreichen", "wert": "wellen_welle", "ziel": 15, "splitter": 10, "lackierung": "signal"},
 	"schwerstarbeit": {"titel": "Schwerstarbeit", "text": "Auf Schwer Welle 10 erreichen", "wert": "wellen_welle_schwer", "ziel": 10, "splitter": 8, "lackierung": "reaktor"},
-	"kopfarbeit": {"titel": "Kopfarbeit", "text": "25 Kopfschüsse in einer Partie", "wert": "wellen_kopf", "ziel": 25, "splitter": 4},
+	"kopfarbeit": {"titel": "Kopfarbeit", "text": "25 Kopfschüsse in einer Partie", "wert": "wellen_kopf", "ziel": 25, "splitter": 4, "lackierung": "splitter"},
 	"praezision": {"titel": "Präzisionsarbeit", "text": "Jeder zweite Kill ein Kopfschuss (Partie ab %d Kills)" % QUOTE_AB,
 		"wert": "wellen_quote", "ziel": 50, "splitter": 5, "lackierung": "knochen"},
-	"akkord": {"titel": "Akkord", "text": "100 Kills in einer Partie", "wert": "wellen_kills", "ziel": 100, "splitter": 5},
+	"akkord": {"titel": "Akkord", "text": "100 Kills in einer Partie", "wert": "wellen_kills", "ziel": 100, "splitter": 5, "lackierung": "bunkertarn"},
 	"probenehmer": {"titel": "Probenehmer", "text": "Im Run das Labor schaffen", "wert": "run_abschnitte", "ziel": 2, "splitter": 4},
 	"kern_gerettet": {"titel": "Kern gesichert", "text": "Das Reaktorwesen besiegen", "wert": "run_siege", "ziel": 1, "splitter": 10, "lackierung": "kern"},
 	"eilauftrag": {"titel": "Eilauftrag", "text": "Einen Run in unter 15 Minuten schaffen", "wert": "run_bestzeit", "ziel": 900, "splitter": 8, "lackierung": "spannung"},
 	"grubenkoenig": {"titel": "Grubenkönig", "text": "2000 Punkte in der Zombie-Grube", "wert": "grube_punkte", "ziel": 2000, "splitter": 3},
 	"serie": {"titel": "Wie am Fließband", "text": "10 Kopfschüsse in Folge in der Zombie-Grube", "wert": "grube_serie", "ziel": 10, "splitter": 3, "lackierung": "glut"},
-	"stamm": {"titel": "Stammbelegschaft", "text": "Insgesamt 500 Kills im Bunker", "wert": "gesamt_kills", "ziel": 500, "splitter": 6},
-	"dauerbrenner": {"titel": "Dauerbrenner", "text": "10 Partien oder Runs beenden", "wert": "gesamt_partien", "ziel": 10, "splitter": 4},
+	"stamm": {"titel": "Stammbelegschaft", "text": "Insgesamt 500 Kills im Bunker", "wert": "gesamt_kills", "ziel": 500, "splitter": 6, "lackierung": "rosttarn"},
+	"dauerbrenner": {"titel": "Dauerbrenner", "text": "10 Partien oder Runs beenden", "wert": "gesamt_partien", "ziel": 10, "splitter": 4, "lackierung": "asche"},
 	"altgedient": {"titel": "Altgedient", "text": "Insgesamt 2000 Kills im Bunker", "wert": "gesamt_kills", "ziel": 2000, "splitter": 12, "lackierung": "altgold"},
 }
 
@@ -194,8 +203,9 @@ func stand_text(id: String) -> String:
 # --- Lackierungen -----------------------------------------------------------------------------
 
 ## Frei ist der Werklack und jede Lackierung, deren Herausforderung erledigt ist.
+## Im freien Modus (Steuerung.frei, der Entwickler-Modus) sind alle Lackierungen frei.
 func lackierung_frei(id: String) -> bool:
-	if id == WERK:
+	if id == WERK or (Steuerung.frei and LACKIERUNGEN.has(id)):
 		return true
 	for h: String in erledigt:
 		if LISTE.has(h) and LISTE[h].get("lackierung", "") == id:

@@ -423,14 +423,17 @@ static func _stange(n: Node3D, start: Vector3, laenge: float, tiefe: float, dick
 	return {"ort": ort, "winkel": a}
 
 
+## Stoff der Aufsätze: dieselbe Pixel-Kachel wie die Waffen und Hände (Werkstoffe), nur Glas bleibt glatt.
 static func _stoff(farbe: Color, rauh: float, metall: float) -> StandardMaterial3D:
-	var s := StandardMaterial3D.new()
-	s.albedo_color = farbe
-	s.roughness = rauh
-	s.metallic = metall
-	s.rim_enabled = true
-	s.rim = 0.15
-	return s
+	if rauh < 0.2:
+		var s := StandardMaterial3D.new()
+		s.albedo_color = farbe
+		s.roughness = rauh
+		s.metallic = metall
+		s.rim_enabled = true
+		s.rim = 0.15
+		return s
+	return Werkstoffe.stoff("stahl", farbe, 9.0, rauh, metall)
 
 
 static func _kasten(n: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene: int, schatten := true) -> MeshInstance3D:
