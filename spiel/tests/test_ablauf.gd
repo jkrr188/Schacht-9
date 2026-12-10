@@ -29,6 +29,7 @@ func _alle() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
 	teste_grundriss()
+	teste_etagen()
 	teste_kaufpunkt()
 	await teste_bunker()
 	Engine.time_scale = 1.0
@@ -90,7 +91,7 @@ func teste_grundriss() -> void:
 	var bereiche := {}
 	for r in raeume:
 		bereiche[r.bereich] = true
-	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 7, "sieben Bereiche (%d)" % bereiche.size())
+	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 10, "zehn Bereiche (%d)" % bereiche.size())
 	# jede Render-Ebene gehört genau einem Bereich und keine der Zombies, Waffe oder Effekte
 	var ebenen := 0
 	for i in BunkerPlan.NAMEN.size():
@@ -105,10 +106,12 @@ func teste_grundriss() -> void:
 		for j in range(i + 1, raeume.size()):
 			var a: Rect2 = raeume[i].rechteck
 			var b: Rect2 = raeume[j].rechteck
-			pruefe(a.intersection(b).get_area() < 0.01, "Räume überlappen nicht (%s, %s)" % [raeume[i].name, raeume[j].name])
-	# jeder Raum ist über Durchgänge von der Schachthalle aus erreichbar
-	var erreicht := {0: true}
-	var offen := [0]
+			if raeume[i].etage == raeume[j].etage:   # die obere Etage liegt über der unteren
+				pruefe(a.intersection(b).get_area() < 0.01, "Räume überlappen nicht (%s, %s)" % [raeume[i].name, raeume[j].name])
+	# jeder Raum ist über Durchgänge von der Schachthalle aus erreichbar; zur Hängebank führt der Förderkorb
+	var oben := raeume.find(BunkerPlan.raum("haengebank"))
+	var erreicht := {0: true, oben: true}
+	var offen := [0, oben]
 	while not offen.is_empty():
 		var i: int = offen.pop_back()
 		for seite in BunkerPlan.seiten(raeume[i].rechteck):
@@ -126,6 +129,36 @@ func teste_grundriss() -> void:
 		var ausgang: Vector3 = e.ort if e.art == "gitter" else e.ort + e.blick * 1.4
 		pruefe(BunkerPlan.bereich_von(ausgang) == e.bereich, "Einstieg bei %s führt in seinen Bereich" % [e.ort])
 	pruefe(BunkerPlan.bereich_von(Vector3(100, 0, 100)) == -1, "außerhalb liegt kein Bereich")
+
+
+## Obere Etage im Grundriss: liegt über der unteren, Orte werden nach ihrer Höhe zugeordnet.
+func teste_etagen() -> void:
+	var h := BunkerPlan.ETAGE_HOEHE
+	var halle := BunkerPlan.raum("eingang")
+	var bank := BunkerPlan.raum("haengebank")
+	pruefe(not bank.is_empty() and bank.etage == 1 and is_equal_approx(bank.y, h), "Hängebank liegt auf der oberen Etage")
+	pruefe(halle.etage == 0 and is_equal_approx(halle.y, 0.0), "Schachthalle liegt unten")
+	pruefe(h > float(halle.hoehe) + 1.0, "obere Etage liegt über der Decke der Schachthalle")
+	var schacht := BunkerPlan.SCHACHT
+	pruefe(BunkerPlan.bereich_von(schacht + Vector3(2.5, 0.1, 0)) == BunkerPlan.EINGANG, "unten am Schacht: Schachthalle")
+	pruefe(BunkerPlan.bereich_von(schacht + Vector3(2.5, h + 0.1, 0)) == BunkerPlan.HAENGEBANK, "oben am Schacht: Hängebank")
+	pruefe(BunkerPlan.etage_von(1.7) == 0 and BunkerPlan.etage_von(h + 1.7) == 1, "Etage folgt der Höhe")
+	# Löcher für den Schacht liegen genau um die Schachtmitte, der Korb passt durch das Bodenloch
+	for loch: Rect2 in [halle.deckenloch, bank.bodenloch, bank.deckenloch]:
+		pruefe(loch.get_center().distance_to(Vector2(schacht.x, schacht.z)) < 0.01, "Loch sitzt über dem Schacht")
+	pruefe((bank.bodenloch as Rect2).size.x > 2.0 * Foerderkorb.KORB_HALB, "Korb passt durch den Boden der Hängebank")
+	# Durchgänge verbinden nur Räume derselben Etage
+	for i in BunkerPlan.RAEUME.size():
+		for seite in BunkerPlan.seiten(BunkerPlan.RAEUME[i].rechteck):
+			for d in BunkerPlan.durchgaenge(i, seite):
+				pruefe(BunkerPlan.RAEUME[d.nachbar].etage == BunkerPlan.RAEUME[i].etage, "Durchgang bleibt auf der Etage")
+	for s in BunkerPlan.SCHOTTE:
+		if s.von >= BunkerPlan.HAENGEBANK:
+			var lage := BunkerPlan.schott_lage(s.von, s.nach)
+			pruefe(not lage.is_empty() and is_equal_approx(lage.mitte.y, h), "Schott der oberen Etage steht oben")
+	# Klang: der Raum am Ohr hängt von der Höhe ab
+	pruefe(Klangregie.raum_bei(BunkerPlan.RAEUME, schacht + Vector3(2.5, 1.6, 0)).name == "eingang", "Hall unten: Schachthalle")
+	pruefe(Klangregie.raum_bei(BunkerPlan.RAEUME, schacht + Vector3(2.5, h + 1.6, 0)).name == "haengebank", "Hall oben: Hängebank")
 
 
 func teste_kaufpunkt() -> void:
@@ -186,6 +219,7 @@ func teste_bunker() -> void:
 	await teste_talente(b)
 	await teste_rohrpost_und_anzug(b)
 	await teste_spielgefuehl(b)
+	await teste_foerderkorb(b)
 	await teste_tod(b)
 
 
@@ -295,6 +329,90 @@ func teste_schachthalle(b: Bunker) -> void:
 		pruefe(_weg_erreicht(b, BunkerPlan.START, vorn), "vor dem Platz %s ist Boden frei (%s)" % [name, vorn])
 
 
+## Förderkorb: instand setzen (Punkte, Strom), nach oben fahren, obere Etage mit Zombies und Schotten, zurück.
+func teste_foerderkorb(b: Bunker) -> void:
+	var korb := b.foerderkorb
+	var sp := b.spieler
+	var h := BunkerPlan.ETAGE_HOEHE
+	pruefe(korb != null and korb.zustand == Foerderkorb.Zustand.GESPERRT, "Förderkorb steht am Anfang verriegelt unten")
+	if korb == null:
+		return
+	pruefe(not b.offen.get(BunkerPlan.HAENGEBANK, false), "obere Etage ist am Anfang zu")
+	pruefe(not korb.fahrt.aktiv and not korb.fahren(), "verriegelter Korb fährt nicht")
+	var strom := b.licht.strom
+	b.licht.strom = false
+	b.konto.gutschrift(BunkerPlan.FOERDERKORB_KOSTEN)
+	pruefe(korb.kauf.hindernis(sp) == "Kein Strom", "ohne Strom lässt sich der Korb nicht instand setzen")
+	b.licht.strom = true
+	b.konto.ausgeben(b.konto.stand)
+	pruefe(not korb.kauf.benutzen(sp), "ohne Punkte keine Instandsetzung")
+	b.konto.gutschrift(BunkerPlan.FOERDERKORB_KOSTEN + 3000)
+	pruefe(korb.kauf.benutzen(sp), "Förderkorb wird instand gesetzt")
+	pruefe(b.konto.stand == 3000, "Instandsetzung kostet %d (%d übrig)" % [BunkerPlan.FOERDERKORB_KOSTEN, b.konto.stand])
+	pruefe(korb.zustand == Foerderkorb.Zustand.STEHT and korb.offen_bei(0) and not korb.kauf.aktiv, "danach steht der Korb offen unten")
+	pruefe(b.offen.get(BunkerPlan.HAENGEBANK, false), "Hängebank gilt als geöffnet")
+	sp.global_position = BunkerPlan.START
+	await warte(0.1)
+	pruefe(not korb.fahrt.benutzen(sp), "von draußen fährt der Korb nicht los")
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, BunkerPlan.START, BunkerPlan.SCHACHT), 30.0), "Zombies finden in den offenen Korb")
+	sp.global_position = BunkerPlan.SCHACHT + Vector3(0, 0.1, 0)
+	sp.velocity = Vector3.ZERO
+	await warte(0.3)
+	pruefe(korb.im_korb(sp.global_position), "Spieler steht im Korb")
+	pruefe(korb.fahrt.benutzen(sp) and korb.zustand == Foerderkorb.Zustand.FAEHRT, "Fahrt nach oben beginnt")
+	pruefe(not korb.fahren(), "während der Fahrt nimmt der Korb keinen Auftrag an")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return korb.offen_bei(1), 30.0), "Korb kommt oben an")
+	Engine.time_scale = 1.0
+	await warte(0.3)
+	pruefe(absf(sp.global_position.y - h) < 0.4 and korb.im_korb(sp.global_position), "Spieler ist mitgefahren (y = %.2f)" % sp.global_position.y)
+	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.HAENGEBANK, "oben: Spieler steht in der Hängebank")
+	# Zombies kommen jetzt nur auf der oberen Etage
+	for i in 30:
+		var e := b.regie.waehle_einstieg(sp.global_position, 0.0)
+		pruefe(e != null and e.bereich == BunkerPlan.HAENGEBANK, "Einstieg auf der Etage des Spielers")
+	# aus dem Korb führt ein Weg in die Hängebank, der Leitstand ist noch zu
+	var bank := (BunkerPlan.raum("haengebank").rechteck as Rect2)
+	var ecke := Vector3(bank.position.x + 3.0, h, bank.end.y - 6.0)
+	var oben := BunkerPlan.SCHACHT + Vector3(0, h, 0)
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, oben, ecke), 30.0), "Weg aus dem Korb in die Hängebank")
+	var leit := (BunkerPlan.raum("leitstand").rechteck as Rect2)
+	var im_leitstand := Vector3(leit.get_center().x + 6.0, h, leit.get_center().y + 4.5)
+	pruefe(not _weg_erreicht(b, oben, im_leitstand), "Leitstand ist zu")
+	pruefe(not _weg_erreicht(b, BunkerPlan.START, ecke), "von unten führt kein Weg nach oben")
+	for s in b.schotte:
+		if s.von == BunkerPlan.HAENGEBANK and s.nach == BunkerPlan.LEITSTAND:
+			pruefe(absf(s.global_position.y - h) < 0.01, "Schott zum Leitstand steht auf der oberen Etage")
+			pruefe(s.kaufpunkt.benutzen(sp), "Schott zum Leitstand wird gekauft")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.LEITSTAND, false), Schott.DAUER + 2.0), "Leitstand ist danach offen")
+	Engine.time_scale = 1.0
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, oben, im_leitstand), 30.0), "Weg in den Leitstand ist frei")
+	for e in b.einstiege:
+		if e.bereich >= BunkerPlan.HAENGEBANK:
+			var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, e.ausgang)
+			pruefe(nah.distance_to(e.ausgang) < 0.8, "Einstieg oben liegt am Navigationsnetz (%s, %.2f m)" % [BunkerPlan.NAMEN[e.bereich], nah.distance_to(e.ausgang)])
+	# Schachttor unten ist zu, solange der Korb oben steht; ein Zombie unten wird nachgeholt
+	var raum := b.get_world_3d().direct_space_state
+	var unten := BunkerPlan.SCHACHT
+	pruefe(not raum.intersect_ray(PhysicsRayQueryParameters3D.create(unten + Vector3(0, 1.4, 4), unten + Vector3(0, 1.4, 0), Spieler.EBENE_SPERRE)).is_empty(),
+		"Schachttor unten ist zu, wenn der Korb oben ist")
+	# zurück nach unten
+	pruefe(korb.fahrt.text == "Nach unten fahren" and korb.fahrt.benutzen(sp), "Fahrt nach unten beginnt")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return korb.offen_bei(0), 30.0), "Korb kommt unten an")
+	Engine.time_scale = 1.0
+	await warte(0.3)
+	pruefe(sp.global_position.y < 0.5 and korb.im_korb(sp.global_position), "Spieler ist wieder unten (y = %.2f)" % sp.global_position.y)
+	pruefe(raum.intersect_ray(PhysicsRayQueryParameters3D.create(unten + Vector3(0, 1.4, 4), unten + Vector3(0, 1.4, 0), Spieler.EBENE_SPERRE)).is_empty(),
+		"unten sind Tor und Korbtür wieder offen")
+	# Ruftaster: holt den Korb, wenn er auf der anderen Etage steht
+	pruefe(not korb.rufe[0].aktiv and korb.rufe[1].aktiv, "Ruftaster nur dort, wo der Korb fehlt")
+	sp.global_position = BunkerPlan.START
+	sp.velocity = Vector3.ZERO
+	await warte(0.1)
+
+
 func teste_welle(b: Bunker) -> void:
 	var r := b.regie
 	var sp := b.spieler
@@ -346,7 +464,7 @@ func teste_welle(b: Bunker) -> void:
 func teste_munition(b: Bunker) -> void:
 	var schrank: Kaufpunkt = null
 	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
-		if k.text == "Pistolenmunition":
+		if k.text == "Pistolenmunition" and schrank == null:   # der erste steht unten, ein zweiter in der Hängebank
 			schrank = k
 	pruefe(schrank != null, "Munitionsschrank in der Schleuse")
 	if schrank == null:

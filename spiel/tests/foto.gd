@@ -12,7 +12,7 @@ extends SceneTree
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
-##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
+##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick:hoehe  (ohne: ein Foto vom Startpunkt; hoehe 12 = obere Etage)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
 func _init() -> void:
@@ -138,7 +138,7 @@ func _init() -> void:
 	for ansicht in ansichten:
 		var t := ansicht.split(":")
 		if t.size() >= 4:
-			spieler.global_position = Vector3(float(t[1]), 0.05, float(t[2]))
+			spieler.global_position = Vector3(float(t[1]), 0.05 + (float(t[5]) if t.size() > 5 else 0.0), float(t[2]))
 			spieler.velocity = Vector3.ZERO
 			spieler.reset_physics_interpolation()
 			spieler._blick = Vector2(float(t[3]), float(t[4]) if t.size() > 4 else 0.0)

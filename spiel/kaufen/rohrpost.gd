@@ -29,9 +29,10 @@ func aufstellen(b: Bunker) -> void:
 		[BunkerPlan.LABOR, Vector3(-32.8, 0, -31.7), Vector3.BACK],
 		[BunkerPlan.GENERATOR, Vector3(30.8, 0, -31.7), Vector3.BACK],
 		[BunkerPlan.WERKSTATT, Vector3(10.7, 0, -4.7), Vector3.LEFT],
+		[BunkerPlan.LEITSTAND, Vector3(9.7, BunkerPlan.ETAGE_HOEHE, -11.0), Vector3.LEFT],   # obere Etage, im Funkraum
 	]:
 		var station := RohrpostStation.new()
-		station.position = BunkerPlan.strecken(eintrag[1])
+		station.position = BunkerPlan.strecken(eintrag[1], BunkerPlan.etage_von((eintrag[1] as Vector3).y))
 		add_child(station)
 		station.aufstellen(self, eintrag[0], eintrag[2])
 		stationen.append(station)

@@ -1,6 +1,6 @@
 # Schacht 9 – Schritt 2: der Bunker
 
-Stand nach Schritt 2 des [Bauplans](https://claude.ai/artifact/3gmkCsayJ5vGaSXkmgLJeb): Bunker-Map mit sieben Bereichen (seit Dezember 2026 mit Schachthalle und Werkstatt), Licht und
+Stand nach Schritt 2 des [Bauplans](https://claude.ai/artifact/3gmkCsayJ5vGaSXkmgLJeb): Bunker-Map mit zehn Bereichen auf zwei Etagen (seit Dezember 2026 mit Schachthalle, Werkstatt und der oberen Etage), Licht und
 Nebel, Zombies, Wellen, Punkte, Schotte und HUD. Diese Seite erklärt, wie die Teile zusammenhängen und wo man etwas ändert.
 
 ## Grundriss
@@ -16,12 +16,19 @@ Nebel, Zombies, Wellen, Punkte, Schotte und HUD. Diese Seite erklärt, wie die T
                        [Schleuse]
 ```
 
-Die Schachthalle (Start, früher Eingangsschleuse) ist 6 m hoch; in der Mitte steckt der Förderkorb, über ihm führt der Schacht durch
+Die Schachthalle (Start, früher Eingangsschleuse) ist 6 m hoch; in der Mitte steht der Förderkorb, über ihm führt der Schacht durch
 ein Loch in der Decke (`deckenloch` in `RAEUME`, Lage in `BunkerPlan.SCHACHT`) 14 m nach oben. Das Gitter des Korbs ist eine Sperre nur
 für den Spieler (Ebene 16), Schüsse gehen hindurch. Die Werkstatt hält in `BunkerPlan.PLAETZE` je einen Platz für Upgrade-Maschine und
 Werkbank frei. Sie liegt auf Render-Ebene 11, weil Ebene 10 den Zombies gehört (`Bunker.ebene_von`).
 
-Meter, Boden auf y = 0, Norden ist −z.
+**Obere Etage:** `BunkerPlan.ETAGE_HOEHE` (12 m) über der unteren liegen Hängebank, Leitstand und Archiv (Räume mit `etage = 1`,
+Boden auf `y`). Dorthin fährt nur der Förderkorb (`maps/bunker/foerderkorb.gd`): instand setzen für `FOERDERKORB_KOSTEN`, braucht Strom.
+Auf welcher Etage ein Ort liegt, entscheidet seine Höhe (`BunkerPlan.etage_von`); `bereich_von`, `durchgaenge`, `strecken(ort, etage)`,
+die Klangregie und der Lichtblick beachten das. Der Schacht ist an jeder Haltestelle vergittert (Sperre nur für den Spieler); das
+Schachttor ist nur offen, wo der Korb steht, und nur dort lässt das Navigationsnetz Zombies in den Korb (`Foerderkorb.nav_quader`).
+Die Regie schickt Zombies nur aus Einstiegen der Etage, auf der der Spieler ist.
+
+Meter, Boden der unteren Etage auf y = 0, Norden ist −z.
 
 **Rohmaß und Streckung:** Der Grundriss und die Einrichtung sind in einem Rohmaß notiert (`RAEUME_ROH`, `EINSTIEGE_ROH`, die
 Koordinaten in `einrichtung.gd`). Im Spiel wird alles um `BunkerPlan.SKALA` (1,4) gestreckt: Räume, Gänge und Abstände wachsen, Möbel,
@@ -49,6 +56,9 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/baukasten/stoffe.gd` | Materialien (Beton, nasser Boden, Fliesen, Metall, Glas, Leuchtflächen), prozedural und zwischengespeichert |
 | `maps/baukasten/beleuchtung.gd` | Neonröhren, Hängelampen, Notlicht, Scheinwerfer, Rundumlicht; Stromnetz mit Einschalt-Folge und Flackern |
 | `maps/bunker/einrichtung.gd` | Möbel, Maschinen, Tanks, Reaktor, Schilder und Lampen je Bereich; Geräusche der Umgebung |
+| `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
+| `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |
+| `maps/bunker/foerderkorb.gd` | Förderkorb: Schachtgerüst, Tore, fahrende Plattform, Kaufpunkte |
 | `maps/bunker/schott.gd`, `kaufen/kaufpunkt.gd` | Panzerschott und alles, was man mit E benutzt (Schott, Munitionsschrank, Stromhebel) |
 | `maps/baukasten/einstieg.gd` | Schacht, Rohr oder Gitter mit Staubwolke; liefert Startlage und Ausgang für Zombies |
 | `modi/wellen/regie.gd` | Wellen-Modus: schickt Zombies aus offenen Bereichen, verbucht Punkte, holt Nachzügler näher, meldet das Ende |
