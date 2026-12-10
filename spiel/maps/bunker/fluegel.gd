@@ -5,11 +5,10 @@ extends Ausbau
 ##
 ## Die Flügel tragen das späte Spiel: In Unterkünften, Pumpwerk und Funkzentrale liegt je eine Sicherung
 ## (Bunker.sicherung_nehmen). Erst mit allen drei geht die Waffenkammer auf – dort hängen das Sturmgewehr und eine
-## Munitionskiste für jede Waffe. In der Krankenstation gibt es die Aufbauspritze (mehr Leben).
+## Munitionskiste (kaufen/munitionskiste.gd). In der Krankenstation gibt es die Aufbauspritze (mehr Leben).
 
 const SPRITZE_PREIS := 2500
 const SPRITZE_LEBEN := 50.0
-const KISTE_PREIS := 1500
 
 var _fliese: Material
 var _bett_stoff: Material
@@ -642,32 +641,6 @@ func _gestell(ort: Vector3) -> void:
 		var w := bau.modell(waffen[_zufall.randi() % waffen.size()], ort + Vector3(-0.9 + i * 0.9, 1.25, 0.22), 90.0, 0.55, false, -1.0)
 		if w:
 			w.rotation_degrees.z = 75.0
-
-
-## Munitionskiste: füllt die Waffe in der Hand auf, gleich welche (auch Sonderwaffen).
-func _munitionskiste(wand: Vector3, normale: Vector3) -> void:
-	var dreh := rad_to_deg(atan2(normale.x, normale.z))
-	var b := Basis(Vector3.UP, deg_to_rad(dreh))
-	var gruen := Stoffe.metall(Color(0.22, 0.28, 0.2), 0.6, 0.5)
-	bau.block(wand + b * Vector3(0, 0.45, 0.55), Vector3(1.8, 0.9, 1.0), gruen, true, dreh)
-	bau.block(wand + b * Vector3(0, 0.92, 0.55), Vector3(1.85, 0.06, 1.05), _dunkel, false, dreh, false)
-	bau.block(wand + b * Vector3(0, 0.6, 1.06), Vector3(1.0, 0.25, 0.02), Stoffe.warnstreifen(), false, dreh, false)
-	for i in 3:
-		bau.modell(FABRIK + "box-small.glb", wand + b * Vector3(-0.5 + i * 0.5, 0.95, 0.5), dreh + 90.0, 0.45, false)
-	_schild(tr("MUNITIONSKISTE · %d") % KISTE_PREIS, wand + b * Vector3(0, 2.0, 0.03), normale, 0.0055, Color(0.85, 0.95, 0.75))
-	var l := OmniLight3D.new()
-	l.position = wand + b * Vector3(0, 1.8, 1.0)
-	l.light_color = Color(0.75, 1.0, 0.7)
-	l.light_energy = 0.7
-	l.omni_range = 2.4
-	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
-	bau.wurzel.add_child(l)
-	var k := Kaufpunkt.new()
-	k.einrichten("Munitionskiste", KISTE_PREIS, bunker.konto, 2.4)
-	k.position = wand + b * Vector3(0, 1.1, 0.9)
-	k.pruefung = Bunker.munition_fehlt
-	k.benutzt.connect(bunker.munition_nachfuellen.bind(k))
-	bunker.add_child(k)
 
 
 # --- Geräusche -------------------------------------------------------------------------------------

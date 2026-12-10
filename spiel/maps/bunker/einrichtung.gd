@@ -254,7 +254,7 @@ func _werkstatt() -> void:
 	bau.modell(FABRIK + "machine-bed.glb", _s(Vector3(-7.4, 0, -4.4)), 90.0, 1.6, true, 0.55)
 	bau.modell(FABRIK + "piston-round.glb", _s(Vector3(9.7, 0, -12.6)), 0.0, 1.6, true, 0.55)
 	bau.modell(FABRIK + "machine-window.glb", _s(Vector3(4.6, 0, -13.6)), 0.0, 1.7, true, 0.55)
-	_regal(_s(Vector3(9.8, 0, -4.9)))
+	_regal(_s(Vector3(8.6, 0, -4.9)))   # Abstand zur Rohrpost an der Ostwand
 	_regal(_s(Vector3(-7.2, 0, -13.6)))
 	_palette(_s(Vector3(-2.6, 0, -6.6)), 20.0)
 	bau.modell(PROPS + "barrel.gltf", _s(Vector3(10.2, 0, -7.0)), 0.0, 1.15)
@@ -354,7 +354,7 @@ func _lager() -> void:
 		_gassenschild(name, sued, Vector3(0, 0, 1))
 		for seite in [-0.8, 0.8]:
 			_bodenlinie(Vector3(nord.x + seite, 0, nord.z - 0.4), Vector3(sued.x + seite, 0, sued.z + 0.4))
-	bau.modell(PROPS + "container_red.gltf", _s(Vector3(-30.6, 0, -4.9)), 0.0, 1.0)   # Westwand bleibt frei für den Gang zur Krankenstation
+	bau.modell(PROPS + "container_red.gltf", _s(Vector3(-27.6, 0, -4.9)), 0.0, 1.0)   # Westwand frei für den Gang, Ecke frei für die Rohrpost
 	bau.modell(PROPS + "container_green.gltf", _s(Vector3(-32.6, 0, 6.2)), 90.0, 1.0)
 	_palette(_s(Vector3(-16.2, 0, -4.4)), 70.0)
 	# Ladezone im Südosten: Gabelstapler mit Palette, markierte Fläche, Palettenstapel; im Süden der Gang zu den Unterkünften
@@ -704,6 +704,8 @@ func _kantine() -> void:
 	_rohr(_s(Vector3(14, 3.6, 11.55)), _s(Vector3(34, 3.6, 11.55)), 0.1)
 	# Wandwaffe: Maschinenpistole an der Westwand (die Schnellfeuerpistole hängt jetzt in der Werkstatt)
 	bunker.wandkauf("maschinenpistole", _s(Vector3(14, 0, 1.2)), Vector3(1, 0, 0))
+	# Munitionskiste an der Nordwand neben den Automaten (auch für Sonderwaffen aus der Rohrpost)
+	_munitionskiste(_s(Vector3(16.9, 0, -6)), Vector3(0, 0, 1))
 
 
 func _esstisch(ort: Vector3, drehung := 0.0) -> void:
@@ -911,6 +913,33 @@ func _munitionsschrank(wand: Vector3, normale: Vector3) -> void:
 	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
 	bau.wurzel.add_child(l)
 	bunker.munitionsschrank(ort, normale)
+
+
+## Munitionskiste an der Wand (kaufen/munitionskiste.gd): grüne Kiste mit Warnstreifen, füllt jede Waffe auf.
+func _munitionskiste(wand: Vector3, normale: Vector3) -> Munitionskiste:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	var dunkel := Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.7)
+	bau.block(wand + b * Vector3(0, 0.45, 0.55), Vector3(1.8, 0.9, 1.0), Stoffe.metall(Color(0.22, 0.28, 0.2), 0.6, 0.5), true, dreh)
+	bau.block(wand + b * Vector3(0, 0.92, 0.55), Vector3(1.85, 0.06, 1.05), dunkel, false, dreh, false)
+	bau.block(wand + b * Vector3(0, 0.6, 1.06), Vector3(1.0, 0.25, 0.02), Stoffe.warnstreifen(), false, dreh, false)
+	for i in 3:
+		bau.modell(FABRIK + "box-small.glb", wand + b * Vector3(-0.5 + i * 0.5, 0.95, 0.5), dreh + 90.0, 0.45, false)
+	_schild("MUNITIONSKISTE", wand + b * Vector3(0, 1.75, 0.16), normale, 0.0034, Color(0.85, 0.95, 0.75))
+	_schild("ALLE WAFFEN", wand + b * Vector3(0, 1.48, 0.16), normale, 0.0022, Color(0.85, 0.95, 0.75, 0.8))
+	var l := OmniLight3D.new()
+	l.position = wand + b * Vector3(0, 1.8, 1.0)
+	l.light_color = Color(0.75, 1.0, 0.7)
+	l.light_energy = 0.7
+	l.omni_range = 2.4
+	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+	bau.wurzel.add_child(l)
+	var k := Munitionskiste.new()
+	k.konto = bunker.konto
+	k.reichweite = 2.4
+	k.position = wand + b * Vector3(0, 1.1, 0.9)
+	bunker.add_child(k)
+	return k
 
 
 ## Kabelbahn unter der Decke: flache Blechrinne mit schwarzen Kabeln, gerade von a nach b (entlang x oder z).

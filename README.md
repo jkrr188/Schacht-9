@@ -27,7 +27,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Der Schalter oben rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
 - **Wandkauf**: Jede Standardwaffe außer der Dienstpistole hängt im Bunker als beleuchtete Tafel an einer Wand (Preis 500 bis
   1400): Wachpistole in der Schachthalle, Pumpgun und Doppelflinte im Lager, Maschinenpistole in der Kantine,
-  Schnellfeuerpistole in der Werkstatt, Sturmgewehr im Labor, Revolver im Generatorraum. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
+  Schnellfeuerpistole in der Werkstatt, Sturmgewehr in der Waffenkammer, Revolver im Generatorraum. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
   die in der Hand. Eine Waffe, die man schon trägt, bekommt an ihrer Tafel Munition zum halben Preis.
   In Zombie-Grube und Schießstand gibt es eine **Waffenwand** mit den Standardwaffen zum freien Nehmen.
 
@@ -35,7 +35,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   18 % Chance eine Sonderwaffe. Nach drei bis fünf Zügen ist die Leitung gestört, sobald ein anderer Bereich mit Station
   offen ist: Dampf statt Waffe, die Punkte kommen zurück, und die Kapsel zieht dorthin um. Zerleger,
   Nietkanone und Bohrkopf gibt es regulär über die Rohrpost. Im Freien Modus kannst du sie auch als Startwaffe wählen
-  und mit einer Resonanz ausrüsten.
+  und mit einer Resonanz ausrüsten. Stationen: Schachthalle, Lager, Labor, Generatorraum, Werkstatt, Pumpwerk und oben im Leitstand.
+- **Freier Modus**: Start mit 20000 Punkten und allen Aufsätzen zum Ausprobieren. Im normalen Modus startet man mit
+  500 Punkten und nackter Dienstpistole.
 - **Anzugmodule**: An der Anzugstation im Generatorraum hängt ein Schutzanzug, daneben stehen die sechs Module in Vitrinen
   (Blick auf eine Vitrine, E kauft). Beim Kauf geht die Vitrine auf, ein Greifer an einer Laufschiene trägt das Modul zum
   Anzug und setzt es mit Funken an. Was eingebaut ist, sitzt danach sichtbar am Anzug (Brustpanzer mit Schulterstücken,
@@ -99,7 +101,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Erweiterung fürs späte Spiel** (`maps/bunker/fluegel.gd`): Krankenstation mit Isolierstation (West, zwischen Lager und Labor), Pumpwerk
   (Ost, zwischen Kantine und Generator), Unterkünfte (Süd, zwei Schlafsäle und ein langer Flur zwischen Lager und Kantine); oben Funkzentrale,
   Lüftungszentrale und dahinter die Waffenkammer. Schotte werden nach außen teurer (750 bis 2500). In Unterkünften, Pumpwerk und Funkzentrale
-  liegt je eine Sicherung; erst mit allen drei lässt sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste für jede Waffe.
+  liegt je eine Sicherung; erst mit allen drei lässt sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste.
   In der Krankenstation gibt es einmal die Aufbauspritze (+50 Leben, 2500)
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er mit E am
   Fahrpult kostenlos zwischen Schachthalle und Hängebank (`maps/bunker/foerderkorb.gd`). Zombies kommen immer auf der Etage des Spielers;
@@ -140,6 +142,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Strom**: Bis der Hebel im Generatorraum umgelegt ist, brennen nur Notlicht und Akku-Scheinwerfer. Danach springen
   die Lampen vom Generator aus nacheinander an, der Reaktor leuchtet.
 - **Munitionsschrank** in der Schachthalle (250 Punkte, nur für Pistolen), Benutzen mit E
+- **Munitionskiste** (`kaufen/munitionskiste.gd`) in Kantine, Leitstand und Waffenkammer: füllt jede Waffe in der Hand auf,
+  auch Sonderwaffen aus der Rohrpost. Preis: halber Waffenpreis + 250, Sonderwaffen 1500.
 - **Verstecken im Dunkeln**: Zombies jagen nur, wen sie bemerkt haben. Wie weit sie einen sehen, hängt vom Licht am
   eigenen Platz, vom Ducken und vom Tempo ab: unter hellen Lampen rund 18 m, geduckt in einer dunklen Ecke knapp 2 m,
   direkt daneben immer, durch Wände nie. Schüsse hört man 30 m weit, Schritte 5 bis 10 m, geduckt gar nicht. Wer den

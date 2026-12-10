@@ -24,12 +24,13 @@ func aufstellen(b: Bunker) -> void:
 	_zufall.randomize()
 	bleibt = _zufall.randi_range(3, 5)
 	for eintrag: Array in [
-		[BunkerPlan.EINGANG, Vector3(6.7, 0, 9.0), Vector3.LEFT],
+		[BunkerPlan.EINGANG, Vector3(6.7, 0, 7.8), Vector3.LEFT],   # neben dem Munitionsschrank, nicht davor
 		[BunkerPlan.LAGER, Vector3(-32.8, 0, -5.7), Vector3.BACK],
 		[BunkerPlan.LABOR, Vector3(-32.8, 0, -31.7), Vector3.BACK],
 		[BunkerPlan.GENERATOR, Vector3(30.8, 0, -31.7), Vector3.BACK],
 		[BunkerPlan.WERKSTATT, Vector3(10.7, 0, -4.7), Vector3.LEFT],
 		[BunkerPlan.LEITSTAND, Vector3(9.7, BunkerPlan.ETAGE_HOEHE, -11.0), Vector3.LEFT],   # obere Etage, im Funkraum
+		[BunkerPlan.PUMPWERK, Vector3(48.0, 0, -29.7), Vector3.BACK],   # Nordwand des Pumpwerks (Ostflügel)
 	]:
 		var station := RohrpostStation.new()
 		station.position = BunkerPlan.strecken(eintrag[1], BunkerPlan.etage_von((eintrag[1] as Vector3).y))

@@ -6,6 +6,8 @@ extends RefCounted
 signal geaendert(stand: int, aenderung: int)
 
 const START := 500
+## Im freien Modus (Godmode zum Ausprobieren) beginnt eine Wellen-Partie mit so vielen Punkten.
+const START_FREI := 20000
 const TREFFER := 10
 const KILL := 60
 const KILL_KOPF := 100
@@ -13,6 +15,11 @@ const KILL_GLIED := 50
 
 var stand := START
 var verdient := 0   ## Summe aller Gutschriften (für die Statistik am Ende)
+
+
+## Startpunkte einer Wellen-Partie: im freien Modus reichlich zum Testen, im normalen Modus muss man haushalten.
+static func startpunkte(frei: bool) -> int:
+	return START_FREI if frei else START
 
 
 ## Punkte für einen Treffer; tödliche Treffer zählen als Kill statt als Treffer.

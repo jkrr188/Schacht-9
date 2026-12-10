@@ -558,6 +558,10 @@ func teste_sprache() -> void:
 func teste_konto() -> void:
 	var k := Konto.new()
 	pruefe(k.stand == 500, "Start mit 500 Punkten")
+	pruefe(Konto.startpunkte(false) == 500 and Konto.startpunkte(true) == 20000, "freier Modus startet mit 20000 Punkten")
+	pruefe(Munitionskiste.preis_fuer(Arsenal.daten("pumpgun")) == 850, "Munitionskiste: halber Waffenpreis plus Aufschlag")
+	for n in Arsenal.SONDER:
+		pruefe(Munitionskiste.preis_fuer(Arsenal.daten(n)) == Munitionskiste.SONDER_PREIS, "Munitionskiste füllt %s für %d" % [n, Munitionskiste.SONDER_PREIS])
 	pruefe(Konto.wert(&"koerper", false) == 10, "Treffer bringt 10")
 	pruefe(Konto.wert(&"kopf", true) == 100, "Kopfschuss-Kill bringt 100")
 	pruefe(Konto.wert(&"koerper", true) == 60, "Kill bringt 60")

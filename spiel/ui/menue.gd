@@ -245,7 +245,8 @@ func _startwaffe_zeigen() -> void:
 	startwahl.text = d.name
 	_waffen_text.text = tr("%s · %d Schuss") % [tr(d.beschreibung), d.magazin]
 	if Steuerung.frei:
-		_ausruestung_text.text = tr("Frei: ") + Ausruestung.zusammenfassung(Steuerung.ausruestung_von(Steuerung.startwaffe))
+		_ausruestung_text.text = tr("Frei: ") + Ausruestung.zusammenfassung(Steuerung.ausruestung_von(Steuerung.startwaffe)) \
+			+ tr(" · %d Punkte zum Start") % Konto.START_FREI
 	else:
 		_ausruestung_text.text = "Normal: nackte Waffe, Aufsätze und Resonanz gibt es im Bunker"
 
