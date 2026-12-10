@@ -5,6 +5,9 @@ extends Node3D
 
 const MUNITION_PREIS := 250
 
+## Eine Sicherung wurde aufgehoben (anzahl = so viele hat man jetzt); die Waffenkammer braucht BunkerPlan.SICHERUNGEN.
+signal sicherung_gefunden(anzahl: int)
+
 var bau: Bau
 var licht: Beleuchtung
 var konto := Konto.new()
@@ -23,6 +26,7 @@ var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
 
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
+var sicherungen := 0          ## aufgehobene Sicherungen (öffnen zusammen mit Punkten die Waffenkammer)
 
 var _boden_y := 0.0          ## Bodenhöhe des Raums, der gerade gebaut wird (obere Etage: BunkerPlan.ETAGE_HOEHE)
 var _navigation: NavigationRegion3D
@@ -34,7 +38,8 @@ var _hall: Array[Dictionary] = []          ## Geräusche der Umgebung: {zeit, kl
 var _zufall := RandomNumberGenerator.new()
 
 
-## Render-Ebene eines Bereichs: Ebenen 4 bis 9, die Werkstatt auf 11 (Ebene 10 gehört den Zombies), die obere Etage 12 bis 14.
+## Render-Ebene eines Bereichs: Ebenen 4 bis 9, die Werkstatt auf 11 (Ebene 10 gehört den Zombies), die obere Etage 12 bis 14,
+## die Bereiche der Erweiterung 15 bis 20 (damit sind alle 20 Ebenen belegt).
 static func ebene_von(bereich: int) -> int:
 	var bit := 3 + bereich
 	if bit >= 9:
@@ -60,6 +65,7 @@ func _ready() -> void:
 	var einrichtung := Einrichtung.new(self)
 	einrichtung.alles()
 	EinrichtungOben.new(self).alles()
+	Fluegel.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -178,6 +184,20 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.beton(Color(0.4, 0.41, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.13, 0.2, 0.17)), "hoehe": 1.5, "streifen": true}
 		"archiv", "gang_archiv", "gang_archiv_nord":
 			return {"wand": Stoffe.beton(Color(0.43, 0.41, 0.37), 0.9, 0.35), "sockel": Stoffe.farbe(Color(0.26, 0.19, 0.13)), "hoehe": 1.4, "streifen": false}
+		"krankenstation", "isolierstation", "gang_isolier":
+			return {"wand": Stoffe.beton(Color(0.56, 0.58, 0.56), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.62, 0.74, 0.7), 0.25), "hoehe": 2.0, "streifen": false}
+		"gang_kranken_lager", "gang_kranken_labor":
+			return {"wand": beton, "sockel": Stoffe.farbe(Color(0.18, 0.3, 0.27)), "hoehe": 1.4, "streifen": true}
+		"pumpwerk", "gang_pumpwerk_kantine", "gang_pumpwerk_generator":
+			return {"wand": Stoffe.beton(Color(0.33, 0.34, 0.33), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.12, 0.22, 0.26)), "hoehe": 1.8, "streifen": true}
+		"schlafsaal_west", "schlafsaal_ost", "flur_sued", "gang_unterkuenfte_west", "gang_unterkuenfte_ost":
+			return {"wand": Stoffe.beton(Color(0.46, 0.44, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.3, 0.28, 0.18)), "hoehe": 1.3, "streifen": true}
+		"funkzentrale", "gang_funk_bank", "gang_funk_leitstand":
+			return {"wand": Stoffe.beton(Color(0.4, 0.41, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.12, 0.17, 0.2)), "hoehe": 1.5, "streifen": true}
+		"lueftung", "gang_lueftung":
+			return {"wand": Stoffe.beton(Color(0.36, 0.36, 0.35), 0.9, 0.3), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
+		"waffenkammer", "gang_waffenkammer":
+			return {"wand": Stoffe.beton(Color(0.32, 0.32, 0.31), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.22, 0.24, 0.16)), "hoehe": 1.6, "streifen": true}
 	return {"wand": beton, "sockel": null, "hoehe": 0.0, "streifen": false}
 
 
@@ -192,7 +212,7 @@ func _raum(i: int) -> void:
 	var boden: Material
 	match raum.boden:
 		"fliesen":
-			var hell := {"kantine": Color(0.5, 0.52, 0.5), "leitstand": Color(0.3, 0.34, 0.32)}
+			var hell := {"kantine": Color(0.5, 0.52, 0.5), "leitstand": Color(0.3, 0.34, 0.32), "isolierstation": Color(0.56, 0.62, 0.6)}
 			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
 		"werk":
 			boden = Stoffe.nasser_boden(Color(0.36, 0.37, 0.36))
@@ -326,6 +346,9 @@ func _schotte() -> void:
 		s.bauen(lage, daten, konto, ebene_von(daten.von) | ebene_von(daten.nach))
 		s.geoeffnet.connect(_schott_offen)
 		schotte.append(s)
+		if daten.nach == BunkerPlan.WAFFENKAMMER:
+			s.kaufpunkt.pruefung = func(_sp: Spieler) -> String:
+				return "" if sicherungen >= BunkerPlan.SICHERUNGEN else "Sicherungen fehlen"
 
 
 func _schott_offen(s: Schott) -> void:
@@ -417,6 +440,97 @@ func foerderkorb_aufstellen(ort: Vector3) -> Foerderkorb:
 	return foerderkorb
 
 
+## Aufbauspritze aus der Krankenstation: einmal pro Partie mehr Leben (k = der Kaufpunkt, kreuz = sein Leuchtzeichen).
+func aufbauspritze(sp: Spieler, k: Kaufpunkt, leben: float, kreuz: StandardMaterial3D) -> void:
+	k.aktiv = false
+	sp.gesundheit.maximum += leben
+	sp.gesundheit.heilen(leben)
+	kreuz.emission_energy_multiplier = 0.2
+	Effekte.klang_bei(self, Klang.kaufen(), k.global_position, -4.0)
+
+
+## Prüfung für Munition, die in jede Waffe passt (Munitionskiste der Waffenkammer).
+static func munition_fehlt(sp: Spieler) -> String:
+	if sp == null or sp.waffe == null:
+		return "-"
+	return "Munition ist voll" if sp.waffe.munition_voll() else ""
+
+
+func munition_nachfuellen(sp: Spieler, k: Kaufpunkt) -> void:
+	sp.waffe.munition_auffuellen()
+	Effekte.klang_bei(self, Klang.kaufen(), k.global_position, -4.0)
+
+
+## Sicherung zum Aufheben (ort = wo sie liegt, auf einem Tisch oder im Kasten): leuchtet gelb, verschwindet beim Nehmen.
+func sicherung_auslegen(ort: Vector3, drehung: float) -> Kaufpunkt:
+	var teil := Node3D.new()
+	teil.position = ort
+	teil.rotation_degrees.y = drehung
+	add_child(teil)
+	var glut := Stoffe.leucht(Color(1.0, 0.72, 0.15), 2.5)
+	for stueck: Array in [[Vector3(0, 0.09, 0), Vector3(0.14, 0.18, 0.1), Stoffe.farbe(Color(0.12, 0.12, 0.12), 0.6)],
+			[Vector3(0, 0.09, 0), Vector3(0.15, 0.06, 0.11), glut], [Vector3(0, 0.2, 0), Vector3(0.05, 0.05, 0.05), Stoffe.metall(Color(0.7, 0.6, 0.3), 0.3, 1.0)],
+			[Vector3(0, -0.02, 0), Vector3(0.05, 0.05, 0.05), Stoffe.metall(Color(0.7, 0.6, 0.3), 0.3, 1.0)]]:
+		var netz := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = stueck[1]
+		box.material = stueck[2]
+		netz.mesh = box
+		netz.position = stueck[0]
+		netz.layers = bau.ebene
+		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		teil.add_child(netz)
+	var puls := teil.create_tween().set_loops()
+	puls.tween_property(glut, "emission_energy_multiplier", 0.6, 0.8)
+	puls.tween_property(glut, "emission_energy_multiplier", 2.5, 0.8)
+	var k := Kaufpunkt.new()
+	k.einrichten("Sicherung nehmen", 0, konto, 2.0)
+	k.position = ort + Vector3(0, 0.1, 0)
+	add_child(k)
+	k.benutzt.connect(func(_sp):
+		k.aktiv = false
+		puls.kill()
+		teil.queue_free()
+		sicherung_nehmen())
+	return k
+
+
+func sicherung_nehmen() -> void:
+	sicherungen += 1
+	Effekte.klang_bei(self, Klang.kaufen(), spieler.global_position if spieler else Vector3.ZERO, -4.0)
+	if hud:
+		hud.ansage(tr("Sicherung %d von %d") % [sicherungen, BunkerPlan.SICHERUNGEN] if sicherungen < BunkerPlan.SICHERUNGEN
+			else tr("Alle Sicherungen gefunden · Waffenkammer"))
+	sicherung_gefunden.emit(sicherungen)
+
+
+## Sicherungskasten neben dem Schott der Waffenkammer: je gefundener Sicherung leuchtet ein Platz grün.
+func sicherungskasten_aufhaengen(wand: Vector3, normale: Vector3) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(wand + b * Vector3(0, 1.5, 0.1), Vector3(1.0, 1.2, 0.2), Stoffe.metall(Color(0.3, 0.33, 0.31), 0.55, 0.6), false, dreh, false)
+	bau.block(wand + b * Vector3(0, 2.2, 0.06), Vector3(1.0, 0.12, 0.12), Stoffe.warnstreifen(), false, dreh, false)
+	var plaetze: Array[StandardMaterial3D] = []
+	for i in BunkerPlan.SICHERUNGEN:
+		var stoff := Stoffe.leucht(Color(1.0, 0.15, 0.05), 2.0)
+		plaetze.append(stoff)
+		bau.block(wand + b * Vector3(-0.3 + i * 0.3, 1.5, 0.21), Vector3(0.16, 0.3, 0.03), stoff, false, dreh, false)
+	sicherung_gefunden.connect(func(anzahl: int):
+		for i in plaetze.size():
+			if i < anzahl:
+				plaetze[i].albedo_color = Color(0.3, 1.0, 0.4)
+				plaetze[i].emission = Color(0.3, 1.0, 0.4))
+	var s := Label3D.new()
+	s.text = tr("SICHERUNGEN")
+	s.font_size = 64
+	s.pixel_size = 0.004
+	s.modulate = Color(0.95, 0.85, 0.3, 0.9)
+	s.position = wand + b * Vector3(0, 1.95, 0.22)
+	s.rotation.y = atan2(normale.x, normale.z)
+	s.layers = bau.ebene
+	add_child(s)
+
+
 ## Hebel im Generatorraum: schaltet den Strom ein (kostenlos, nur einmal).
 func stromhebel(k: Kaufpunkt) -> void:
 	k.einrichten("Strom einschalten", 0, konto, 2.4)
@@ -470,12 +584,20 @@ func navigation_backen() -> void:
 	netz.cell_size = 0.25
 	netz.cell_height = 0.25
 	netz.region_min_size = 4.0
-	NavigationServer3D.bake_from_source_geometry_data_async(netz, quelle, func():
-		_navigation.navigation_mesh = netz
-		_backt = false
-		if _nochmal_backen:
-			_nochmal_backen = false
-			navigation_backen())
+	# Das Backen läuft im Hintergrund und kann länger dauern als die Map lebt (Wechsel ins Menü): der Rückruf
+	# geht deshalb über eine statische Funktion und eine schwache Referenz statt über ein Lambda auf self.
+	NavigationServer3D.bake_from_source_geometry_data_async(netz, quelle, Bunker._gebacken.bind(weakref(self), netz))
+
+
+static func _gebacken(wer: WeakRef, netz: NavigationMesh) -> void:
+	var b := wer.get_ref() as Bunker
+	if b == null or not is_instance_valid(b):
+		return
+	b._navigation.navigation_mesh = netz
+	b._backt = false
+	if b._nochmal_backen:
+		b._nochmal_backen = false
+		b.navigation_backen()
 
 
 func navigation_bereit() -> bool:

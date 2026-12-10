@@ -14,6 +14,10 @@ var licht: Beleuchtung
 var _zufall := RandomNumberGenerator.new()
 var _rohr_stoff: Material
 var _stahl: Material
+## Raum, in dem gerade eingerichtet wird (_in), für Orte relativ zu seinen Wänden (_ort)
+var _raum: Dictionary
+var _r: Rect2
+var _y := 0.0
 
 
 func _init(b: Bunker) -> void:
@@ -57,6 +61,32 @@ func _s(v: Vector3) -> Vector3:
 
 func _bereich(b: int) -> void:
 	bau.ebene = Bunker.ebene_von(b)
+
+
+func _in(name: String) -> void:
+	_raum = BunkerPlan.raum(name)
+	_r = _raum.rechteck
+	_y = _raum.y
+
+
+## Ort im aktuellen Raum: x Meter von der Westwand, z Meter von der Nordwand, y über dem Boden.
+## Negative Werte zählen von der Ost- bzw. Südwand.
+func _ort(x: float, y: float, z: float) -> Vector3:
+	return Vector3(_r.position.x + x if x >= 0.0 else _r.end.x + x, _y + y, _r.position.y + z if z >= 0.0 else _r.end.y + z)
+
+
+# --- Gänge ---------------------------------------------------------------------------------------
+
+func _gang(name: String, laengs_z: bool) -> void:
+	_in(name)
+	var mitte := Vector3(_r.get_center().x, _y, _r.get_center().y)
+	licht.neonroehre(mitte + Vector3(0, 3.0, 0), not laengs_z, false, name == "gang_archiv")
+	if laengs_z:
+		_rohr(Vector3(_r.position.x + 0.4, _y + 2.9, _r.position.y), Vector3(_r.position.x + 0.4, _y + 2.9, _r.end.y), 0.1)
+		_kabelbahn(Vector3(_r.end.x - 0.35, _y + 3.2, _r.position.y), Vector3(_r.end.x - 0.35, _y + 3.2, _r.end.y))
+	else:
+		_rohr(Vector3(_r.position.x, _y + 2.9, _r.position.y + 0.4), Vector3(_r.end.x, _y + 2.9, _r.position.y + 0.4), 0.1)
+		_kabelbahn(Vector3(_r.position.x, _y + 3.2, _r.end.y - 0.35), Vector3(_r.end.x, _y + 3.2, _r.end.y - 0.35))
 
 
 # --- Schachthalle: x -7..7, z 0..12, Höhe 6, Förderschacht in der Mitte -------------------------
@@ -324,12 +354,11 @@ func _lager() -> void:
 		_gassenschild(name, sued, Vector3(0, 0, 1))
 		for seite in [-0.8, 0.8]:
 			_bodenlinie(Vector3(nord.x + seite, 0, nord.z - 0.4), Vector3(sued.x + seite, 0, sued.z + 0.4))
-	bau.modell(PROPS + "container_red.gltf", _s(Vector3(-32.3, 0, -2.6)), 90.0, 1.0)
+	bau.modell(PROPS + "container_red.gltf", _s(Vector3(-30.6, 0, -4.9)), 0.0, 1.0)   # Westwand bleibt frei für den Gang zur Krankenstation
 	bau.modell(PROPS + "container_green.gltf", _s(Vector3(-32.6, 0, 6.2)), 90.0, 1.0)
 	_palette(_s(Vector3(-16.2, 0, -4.4)), 70.0)
-	# Ladezone im Südosten: Rolltor, Gabelstapler mit Palette, markierte Fläche, Palettenstapel
-	_rolltor(_s(Vector3(-17.8, 0, 12)), Vector3(0, 0, -1))
-	_gabelstapler(_s(Vector3(-17.9, 0, 9.4)), 200.0)
+	# Ladezone im Südosten: Gabelstapler mit Palette, markierte Fläche, Palettenstapel; im Süden der Gang zu den Unterkünften
+	_gabelstapler(_s(Vector3(-15.9, 0, 6.6)), 270.0)
 	var zone_a := _s(Vector3(-21.6, 0, 7.4))
 	var zone_b := _s(Vector3(-15.6, 0, 11.6))
 	_bodenlinie(Vector3(zone_a.x, 0, zone_a.z), Vector3(zone_b.x, 0, zone_a.z))
@@ -356,9 +385,8 @@ func _lager() -> void:
 	licht.notlampe(_s(Vector3(-24.0, 3.0, 11.93)), Vector3(0, 0, -1))
 	licht.scheinwerfer(_s(Vector3(-15.6, 0, 1.2)), _s(Vector3(-24.0, 1.0, 4.0)), 7.0, false)
 	_rohr(_s(Vector3(-34, 5.5, -5.5)), _s(Vector3(-14, 5.5, -5.5)), 0.18)
-	# Wandwaffen: Pumpgun an der Südwand, Doppelflinte an der Ostwand neben dem Gang
+	# Wandwaffe: Pumpgun an der Südwand (die Doppelflinte hängt im Labor)
 	bunker.wandkauf("pumpgun", _s(Vector3(-25.0, 0, 12)), Vector3(0, 0, -1))
-	bunker.wandkauf("doppelflinte", _s(Vector3(-14, 0, 8.4)), Vector3(-1, 0, 0))
 	_rohr(_s(Vector3(-33.5, 5.4, -6)), _s(Vector3(-33.5, 5.4, 12)), 0.14)
 
 
@@ -399,12 +427,12 @@ func _labor() -> void:
 				continue
 			licht.neonroehre(_s(Vector3(x, 4.25, z)), false, x == -25.0 and z == -23.0, x == -19.5 and z == -28.5, true,
 				Color(0.82, 0.92, 1.0), 2.4, 10.5)
-	licht.notlampe(_s(Vector3(-33.93, 2.8, -24.0)), Vector3(1, 0, 0))
+	licht.notlampe(_s(Vector3(-33.93, 2.8, -25.6)), Vector3(1, 0, 0))
 	licht.notlampe(_s(Vector3(-16.07, 2.8, -19.0)), Vector3(-1, 0, 0), true)
 	licht.notlampe(_s(Vector3(-22.0, 2.8, -31.93)), Vector3(0, 0, 1))
 	_rohr(_s(Vector3(-34, 4.1, -31.6)), _s(Vector3(-16, 4.1, -31.6)), 0.1)
-	# Sturmgewehr an der Südwand neben dem Gang zum Lager
-	bunker.wandkauf("sturmgewehr", _s(Vector3(-19.5, 0, -14)), Vector3(0, 0, -1))
+	# Doppelflinte an der Südwand neben dem Gang zum Lager (das Sturmgewehr hängt jetzt in der Waffenkammer)
+	bunker.wandkauf("doppelflinte", _s(Vector3(-19.5, 0, -14)), Vector3(0, 0, -1))
 
 
 func _tank(fuss: Vector3, farbe: Color) -> void:
@@ -670,7 +698,7 @@ func _kantine() -> void:
 			licht.neonroehre(_s(Vector3(x, 3.75, z)), false, x < 20 and z == 3.0, x > 20 and z == -2.5, true, Beleuchtung.WEISS, 2.4, 10.5)
 	licht.neonroehre(_s(Vector3(24.0, 3.75, 0.5)), false, false, false, true, Beleuchtung.WEISS, 2.4, 10.5)
 	licht.neonroehre(_s(Vector3(24.0, 3.75, 6.5)), false, false, false, true, Beleuchtung.WEISS, 2.4, 10.5)
-	licht.notlampe(_s(Vector3(33.93, 2.6, -3.0)), Vector3(-1, 0, 0))
+	licht.notlampe(_s(Vector3(33.93, 2.6, -4.8)), Vector3(-1, 0, 0))
 	licht.notlampe(_s(Vector3(19.0, 2.6, 11.93)), Vector3(0, 0, -1), true)
 	licht.notlampe(_s(Vector3(20.0, 2.6, -5.93)), Vector3(0, 0, 1))
 	_rohr(_s(Vector3(14, 3.6, 11.55)), _s(Vector3(34, 3.6, 11.55)), 0.1)

@@ -94,8 +94,13 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   mit Herz, tickende Uhrringe; Stufe III mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
   eingesaugt, verkohlt, Nachbilder, Kristall zerspringt, Seele fliegt zum Spieler, Gold rieselt weg.
-- **Map** mit zehn Bereichen auf zwei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
+- **Map** mit sechzehn Bereichen auf zwei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
   dazu die Werkstatt als Seitenflügel nördlich der Schachthalle. Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
+- **Erweiterung fürs späte Spiel** (`maps/bunker/fluegel.gd`): Krankenstation mit Isolierstation (West, zwischen Lager und Labor), Pumpwerk
+  (Ost, zwischen Kantine und Generator), Unterkünfte (Süd, zwei Schlafsäle und ein langer Flur zwischen Lager und Kantine); oben Funkzentrale,
+  Lüftungszentrale und dahinter die Waffenkammer. Schotte werden nach außen teurer (750 bis 2500). In Unterkünften, Pumpwerk und Funkzentrale
+  liegt je eine Sicherung; erst mit allen drei lässt sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste für jede Waffe.
+  In der Krankenstation gibt es einmal die Aufbauspritze (+50 Leben, 2500)
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er mit E am
   Fahrpult kostenlos zwischen Schachthalle und Hängebank (`maps/bunker/foerderkorb.gd`). Zombies kommen immer auf der Etage des Spielers;
   wer auf der anderen zurückbleibt, wird nachgeholt. Im Run-Modus bleibt der Korb außer Betrieb
