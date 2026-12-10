@@ -65,6 +65,47 @@ static func fliesen(hell: Color, groesse := 0.5, nass := false) -> StandardMater
 		return m)
 
 
+## Dunkles Holz mit Maserung (Täfelung, Parkett, Möbel der Chefetage).
+static func holz(grund: Color, rauheit := 0.5, uv := 0.7) -> StandardMaterial3D:
+	return _hole("holz%s%s%s" % [grund, rauheit, uv], func():
+		var m := StandardMaterial3D.new()
+		var r := rauschen(0.012, 2, 77)
+		r.domain_warp_enabled = true
+		r.domain_warp_amplitude = 60.0
+		r.domain_warp_frequency = 0.01
+		m.albedo_texture = textur(r, verlauf([grund.darkened(0.35), grund, grund.darkened(0.2), grund.lightened(0.08), grund.darkened(0.3), grund,
+			grund.darkened(0.15)], [0.0, 0.18, 0.34, 0.5, 0.66, 0.82, 1.0]))
+		m.roughness = rauheit
+		m.metallic_specular = 0.45
+		_dreifach(m, uv)
+		m.uv1_scale = Vector3(uv * 0.25, uv, uv)   # Maserung in die Länge gezogen
+		return m)
+
+
+## Polierter Steinboden im Schachbrett (Empfangshalle, Bad). groesse = Kante eines Felds in Metern.
+static func schachbrett(hell: Color, dunkel: Color, groesse := 1.0) -> StandardMaterial3D:
+	return _hole("schach%s%s%s" % [hell, dunkel, groesse], func():
+		var n := 256
+		var bild := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		var adern := rauschen(0.02, 4, 91)
+		for y in n:
+			for x in n:
+				var feld := (int(x / 128) + int(y / 128)) % 2 == 0
+				var c: Color = hell if feld else dunkel
+				var a := absf(adern.get_noise_2d(x * (1.0 if feld else 2.0), y))
+				c = c.darkened(0.3) if feld and a < 0.035 else (c.lightened(0.25) if not feld and a < 0.03 else c)
+				if (x % 128) < 2 or (y % 128) < 2:
+					c = Color(0.2, 0.19, 0.17)
+				bild.set_pixel(x, y, c)
+		bild.generate_mipmaps()
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(bild)
+		m.roughness = 0.14
+		m.metallic_specular = 0.7
+		_dreifach(m, 1.0 / (groesse * 2.0))
+		return m)
+
+
 static func farbe(f: Color, rauheit := 0.75) -> StandardMaterial3D:
 	return _hole("farbe%s%s" % [f, rauheit], func():
 		var m := StandardMaterial3D.new()

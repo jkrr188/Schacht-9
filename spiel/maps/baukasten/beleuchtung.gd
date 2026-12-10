@@ -294,7 +294,8 @@ func _schatten(licht: Light3D, an: bool) -> void:
 		licht.shadow_normal_bias = 1.2
 
 
-## Nächste leuchtende Lampe am Stromnetz, waagrecht höchstens weite entfernt (für den Lampenschläger), sonst null.
+## Nächste leuchtende Lampe am Stromnetz auf derselben Etage, waagrecht höchstens weite entfernt (für den
+## Lampenschläger), sonst null.
 func lampe_bei(ort: Vector3, weite: float) -> Light3D:
 	var beste: Light3D = null
 	var naechst := weite
@@ -303,6 +304,8 @@ func lampe_bei(ort: Vector3, weite: float) -> Light3D:
 		if not is_instance_valid(l) or not l.visible or e.get("kaputt", false):
 			continue
 		var p := l.global_position
+		if absf(p.y - ort.y) > 11.0:
+			continue   # andere Etage
 		var d := Vector2(p.x - ort.x, p.z - ort.z).length()
 		if d < naechst:
 			naechst = d

@@ -100,13 +100,21 @@ func teste_grundriss() -> void:
 	var bereiche := {}
 	for r in raeume:
 		bereiche[r.bereich] = true
-	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 16, "sechzehn Bereiche (%d)" % bereiche.size())
-	# jede Render-Ebene gehört genau einem Bereich und keine der Zombies, Waffe oder Effekte
+	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 24, "vierundzwanzig Bereiche (%d)" % bereiche.size())
+	# jede Render-Ebene gehört genau einem Bereich und keine der Zombies, Waffe oder Effekte; nur die Chefetage teilt
+	# sich ihre Ebenen mit Bereichen ganz unten (eine ganze Etage dazwischen)
 	var ebenen := 0
 	for i in BunkerPlan.NAMEN.size():
 		var e := Bunker.ebene_von(i)
+		if BunkerPlan.TEILT.has(i):
+			var partner: int = BunkerPlan.TEILT[i]
+			pruefe(e == Bunker.ebene_von(partner) and BunkerPlan.etage_des_bereichs(i) == BunkerPlan.CHEFETAGE
+				and BunkerPlan.etage_des_bereichs(partner) == 0, "%s teilt die Ebene mit einem Bereich ganz unten" % BunkerPlan.NAMEN[i])
+			continue
 		pruefe(e & ebenen == 0 and e & Beleuchtung.ALLGEMEIN == 0, "eigene Render-Ebene für %s" % BunkerPlan.NAMEN[i])
 		ebenen |= e
+	pruefe(BunkerPlan.TEILT.values().size() == 8 and not BunkerPlan.TEILT.values().has(BunkerPlan.EINGANG)
+		and not BunkerPlan.TEILT.values().has(BunkerPlan.REAKTOR), "geteilte Ebenen: nicht Schachthalle (Schachtlicht) und Reaktor (hohe Lampen)")
 	# freie Plätze für Upgrade-Maschine und Werkbank liegen in der Werkstatt
 	for name in BunkerPlan.PLAETZE:
 		var platz: Dictionary = BunkerPlan.PLAETZE[name]
@@ -119,8 +127,9 @@ func teste_grundriss() -> void:
 				pruefe(a.intersection(b).get_area() < 0.01, "Räume überlappen nicht (%s, %s)" % [raeume[i].name, raeume[j].name])
 	# jeder Raum ist über Durchgänge von der Schachthalle aus erreichbar; zur Hängebank führt der Förderkorb
 	var oben := raeume.find(BunkerPlan.raum("haengebank"))
-	var erreicht := {0: true, oben: true}
-	var offen := [0, oben]
+	var chef := raeume.find(BunkerPlan.raum("empfang"))
+	var erreicht := {0: true, oben: true, chef: true}
+	var offen := [0, oben, chef]
 	while not offen.is_empty():
 		var i: int = offen.pop_back()
 		for seite in BunkerPlan.seiten(raeume[i].rechteck):
@@ -152,6 +161,16 @@ func teste_etagen() -> void:
 	pruefe(BunkerPlan.bereich_von(schacht + Vector3(2.5, 0.1, 0)) == BunkerPlan.EINGANG, "unten am Schacht: Schachthalle")
 	pruefe(BunkerPlan.bereich_von(schacht + Vector3(2.5, h + 0.1, 0)) == BunkerPlan.HAENGEBANK, "oben am Schacht: Hängebank")
 	pruefe(BunkerPlan.etage_von(1.7) == 0 and BunkerPlan.etage_von(h + 1.7) == 1, "Etage folgt der Höhe")
+	# Chefetage: dritte Etage, Empfangshalle um den Schacht
+	var empfang := BunkerPlan.raum("empfang")
+	pruefe(empfang.etage == BunkerPlan.CHEFETAGE and is_equal_approx(empfang.y, BunkerPlan.CHEF_Y), "Empfangshalle liegt auf der Chefetage")
+	pruefe(BunkerPlan.CHEF_Y > h + float(bank.hoehe) + 1.0, "Chefetage liegt über der Decke der Hängebank")
+	pruefe(BunkerPlan.bereich_von(schacht + Vector3(2.5, 2 * h + 0.1, 0)) == BunkerPlan.EMPFANG, "ganz oben am Schacht: Empfangshalle")
+	pruefe(BunkerPlan.etage_von(2 * h + 1.7) == 2 and BunkerPlan.etage_von(2 * h - 1.0) == 2 and BunkerPlan.etage_von(h + 6.0) == 1
+		and BunkerPlan.etage_von(40.0) == 2 and BunkerPlan.etage_von(-5.0) == 0, "drei Etagen nach der Höhe")
+	pruefe((empfang.bodenloch as Rect2).get_center().distance_to(Vector2(schacht.x, schacht.z)) < 0.01, "Loch der Empfangshalle sitzt über dem Schacht")
+	pruefe(BunkerPlan.raum("pokerraum").bereich == BunkerPlan.SALON and BunkerPlan.raum("gang_poker").bereich == BunkerPlan.SALON,
+		"Pokerraum gehört zum Salon (kein Schott, nur die Geheimtür)")
 	# Löcher für den Schacht liegen genau um die Schachtmitte, der Korb passt durch das Bodenloch
 	for loch: Rect2 in [halle.deckenloch, bank.bodenloch, bank.deckenloch]:
 		pruefe(loch.get_center().distance_to(Vector2(schacht.x, schacht.z)) < 0.01, "Loch sitzt über dem Schacht")
@@ -162,9 +181,10 @@ func teste_etagen() -> void:
 			for d in BunkerPlan.durchgaenge(i, seite):
 				pruefe(BunkerPlan.RAEUME[d.nachbar].etage == BunkerPlan.RAEUME[i].etage, "Durchgang bleibt auf der Etage")
 	for s in BunkerPlan.SCHOTTE:
-		if BunkerPlan.RAEUME.any(func(r: Dictionary) -> bool: return r.bereich == s.von and r.etage == 1):
+		var etage := BunkerPlan.etage_des_bereichs(s.von)
+		if etage > 0:
 			var lage := BunkerPlan.schott_lage(s.von, s.nach)
-			pruefe(not lage.is_empty() and is_equal_approx(lage.mitte.y, h), "Schott der oberen Etage steht oben")
+			pruefe(not lage.is_empty() and is_equal_approx(lage.mitte.y, etage * h), "Schott der oberen Etagen steht auf seiner Etage")
 	# Klang: der Raum am Ohr hängt von der Höhe ab
 	pruefe(Klangregie.raum_bei(BunkerPlan.RAEUME, schacht + Vector3(2.5, 1.6, 0)).name == "eingang", "Hall unten: Schachthalle")
 	pruefe(Klangregie.raum_bei(BunkerPlan.RAEUME, schacht + Vector3(2.5, h + 1.6, 0)).name == "haengebank", "Hall oben: Hängebank")
@@ -230,6 +250,7 @@ func teste_bunker() -> void:
 	await teste_rohrpost_und_anzug(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
+	await teste_chefetage(b)
 	await teste_fluegel(b)
 	await teste_tod(b)
 
@@ -365,15 +386,16 @@ func teste_fluegel(b: Bunker) -> void:
 	# Kisten in Kantine, Leitstand und Waffenkammer, keine vor einem Schott
 	var kisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Munitionskiste)
 	var kisten_orte := kisten.map(func(k): return BunkerPlan.bereich_von(k.global_position))
-	pruefe(kisten.size() == 3 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
-		and BunkerPlan.WAFFENKAMMER in kisten_orte, "Munitionskisten in Kantine, Leitstand und Waffenkammer (%s)" % [kisten_orte])
+	pruefe(kisten.size() == 5 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
+		and BunkerPlan.WAFFENKAMMER in kisten_orte and BunkerPlan.EMPFANG in kisten_orte and BunkerPlan.DIREKTION in kisten_orte,
+		"Munitionskisten in Kantine, Leitstand, Waffenkammer, Empfangshalle und Direktion (%s)" % [kisten_orte])
 	# Granatkisten: Handgranaten in Lager und Hängebank, Resonanzkerne an der Resonanzkammer und in der Waffenkammer
 	var granatkisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Granatkiste)
 	var hand_orte := granatkisten.filter(func(k): return k.art == "hand").map(func(k): return BunkerPlan.bereich_von(k.global_position))
 	var kern_orte := granatkisten.filter(func(k): return k.art == "kern").map(func(k): return BunkerPlan.bereich_von(k.global_position))
 	pruefe(BunkerPlan.LAGER in hand_orte and BunkerPlan.HAENGEBANK in hand_orte and hand_orte.size() == 2, "Handgranaten in Lager und Hängebank (%s)" % [hand_orte])
-	pruefe(BunkerPlan.WERKSTATT in kern_orte and BunkerPlan.WAFFENKAMMER in kern_orte and kern_orte.size() == 2,
-		"Resonanzkerne an der Resonanzkammer und in der Waffenkammer (%s)" % [kern_orte])
+	pruefe(BunkerPlan.WERKSTATT in kern_orte and BunkerPlan.WAFFENKAMMER in kern_orte and BunkerPlan.PRIVATLABOR in kern_orte and kern_orte.size() == 3,
+		"Resonanzkerne an der Resonanzkammer, in der Waffenkammer und im Privatlabor (%s)" % [kern_orte])
 	for k: Granatkiste in granatkisten:
 		if k.art == "hand":
 			sp.granaten.hand = 1
@@ -392,6 +414,8 @@ func teste_fluegel(b: Bunker) -> void:
 	for k in kisten:
 		var naechstes := INF
 		for s in b.schotte:
+			if BunkerPlan.etage_von(s.global_position.y + 1.0) != BunkerPlan.etage_von(k.global_position.y):
+				continue
 			naechstes = minf(naechstes, Vector2(s.global_position.x - k.global_position.x, s.global_position.z - k.global_position.z).length())
 		pruefe(naechstes > 3.0, "%s steht nicht vor einem Schott (%.1f m)" % [k.text, naechstes])
 	var orte := {}
@@ -518,6 +542,141 @@ func teste_foerderkorb(b: Bunker) -> void:
 	await warte(0.1)
 
 
+## Chefetage: Der Korb fährt erst mit dem Ausweis ganz nach oben (E hoch, F runter), oben gibt es die Geheimtür zum
+## Pokerraum mit dem Pot, die goldene Wespe und die Wächterdrohne aus dem Privatlabor.
+func teste_chefetage(b: Bunker) -> void:
+	var korb := b.foerderkorb
+	var sp := b.spieler
+	var h := BunkerPlan.ETAGE_HOEHE
+	var karte := b.get_world_3d().navigation_map
+	var kills_vorher: int = b.regie.statistik.kills
+	pruefe(not korb.ausweis and korb.hoechste() == 1, "ohne Ausweis fährt der Korb nur bis zur Hängebank")
+	pruefe(not korb.fahren(2) and not korb.rufe[2].aktiv, "Chefetage ist ohne Ausweis nicht anzufahren")
+	var ausweis: Kaufpunkt = null
+	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
+		if k.text == "Ausweis der Bunkerleitung nehmen":
+			ausweis = k
+	pruefe(ausweis != null and BunkerPlan.bereich_von(ausweis.global_position) == BunkerPlan.LEITSTAND, "der Ausweis liegt im Leitstand")
+	if ausweis == null:
+		return
+	pruefe(ausweis.benutzen(sp) and korb.ausweis and not ausweis.aktiv, "Ausweis genommen")
+	pruefe(korb.hoechste() == BunkerPlan.CHEFETAGE and korb.rufe[2].aktiv, "mit Ausweis ist die Chefetage ein Ziel")
+	# E fährt Etage für Etage nach oben, F eine Etage runter
+	sp.global_position = BunkerPlan.SCHACHT + Vector3(0, 0.1, 0)
+	sp.velocity = Vector3.ZERO
+	await warte(0.3)
+	Engine.time_scale = 4.0
+	pruefe(korb.fahrt.text == "Nach oben fahren" and korb.fahrt.benutzen(sp), "unten: E fährt nach oben")
+	pruefe(await warte_bis(func(): return korb.offen_bei(1), 30.0), "erster Halt: Hängebank")
+	pruefe(korb.fahrt.text == "Nach oben fahren  ·  F nach unten" and korb.fahrt.benutzen(sp), "Hängebank: E fährt weiter nach oben")
+	pruefe(await warte_bis(func(): return korb.offen_bei(2), 30.0), "zweiter Halt: Chefetage")
+	Engine.time_scale = 1.0
+	await warte(0.3)
+	pruefe(absf(sp.global_position.y - 2 * h) < 0.4 and korb.im_korb(sp.global_position), "Spieler ist bis ganz oben mitgefahren (y = %.2f)" % sp.global_position.y)
+	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.EMPFANG and b.offen.get(BunkerPlan.EMPFANG, false), "oben: Empfangshalle, gilt als geöffnet")
+	pruefe(korb.fahrt.text == "Nach unten fahren", "ganz oben fährt E nach unten")
+	for i in 20:
+		var e := b.regie.waehle_einstieg(sp.global_position, 0.0)
+		pruefe(e != null and e.bereich == BunkerPlan.EMPFANG, "Zombies kommen auf der Chefetage aus der Empfangshalle")
+	await warte_bis(func(): return not b._backt, 20.0)
+	await warte(0.3)
+	var halle := BunkerPlan.raum("empfang")
+	var mitte := Vector3((halle.rechteck as Rect2).get_center().x, 2 * h, (halle.rechteck as Rect2).get_center().y)
+	pruefe(_weg_erreicht(b, mitte, BunkerPlan.SCHACHT + Vector3(0, 2 * h, 0)), "Zombies finden oben in den offenen Korb")
+	for e in b.einstiege:
+		if BunkerPlan.etage_von(e.ausgang.y) == 2:
+			var nah := NavigationServer3D.map_get_closest_point(karte, e.ausgang)
+			pruefe(nah.distance_to(e.ausgang) < 0.8, "Einstieg der Chefetage liegt am Navigationsnetz (%s, %.2f m)" % [BunkerPlan.NAMEN[e.bereich], nah.distance_to(e.ausgang)])
+	# Schotte der Chefetage: vor und hinter jedem ist freier Boden
+	for s in b.schotte:
+		if BunkerPlan.etage_des_bereichs(s.von) != BunkerPlan.CHEFETAGE:
+			continue
+		for seite in [-1.0, 1.0]:
+			var ort: Vector3 = s.global_position + s.global_basis.z * seite * 1.6
+			var nah := NavigationServer3D.map_get_closest_point(karte, ort)
+			pruefe(Vector2(nah.x - ort.x, nah.z - ort.z).length() < 0.6 and absf(nah.y - ort.y) < 1.0, "am Schott %s → %s ist Platz (%.2f m)" % [
+				BunkerPlan.NAMEN[s.von], BunkerPlan.NAMEN[s.nach], Vector2(nah.x - ort.x, nah.z - ort.z).length()])
+	# Geheimtür: das Regal im Salon versperrt den Pokerraum, bis jemand am Leuchter zieht
+	pruefe(b.geheimtueren.size() == 1, "eine Geheimtür")
+	var tuer: Geheimtuer = b.geheimtueren[0]
+	var salon := BunkerPlan.raum("salon")
+	var poker := BunkerPlan.raum("pokerraum")
+	var im_salon := Vector3((salon.rechteck as Rect2).get_center().x, 2 * h, (salon.rechteck as Rect2).get_center().y + 4.0)
+	var im_poker := Vector3((poker.rechteck as Rect2).get_center().x + 3.0, 2 * h, (poker.rechteck as Rect2).get_center().y + 3.5)
+	pruefe(BunkerPlan.bereich_von(tuer.global_position) == BunkerPlan.SALON or BunkerPlan.bereich_von(tuer.global_position + tuer.global_basis.z) == BunkerPlan.SALON,
+		"die Geheimtür steht in der Wand des Salons")
+	pruefe(not _weg_erreicht(b, im_salon, im_poker), "zu: kein Weg in den Pokerraum")
+	var raum := b.get_world_3d().direct_space_state
+	var durch := PhysicsRayQueryParameters3D.create(tuer.global_position + tuer.global_basis.z * 2.0 + Vector3(0, 1.2, 0),
+		tuer.global_position - tuer.global_basis.z * 2.0 + Vector3(0, 1.2, 0), 1)
+	pruefe(not raum.intersect_ray(durch).is_empty(), "zu: das Regal ist fest")
+	pruefe(tuer.griff.hindernis(sp) == "" and tuer.griff.benutzen(sp) and tuer.offen and not tuer.griff.aktiv, "am Wandleuchter ziehen öffnet sie")
+	await warte(0.2)
+	pruefe(raum.intersect_ray(durch).is_empty(), "offen: man kann hindurch")
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, im_salon, im_poker), 30.0), "offen: der Weg in den Pokerraum ist frei")
+	var pot: Kaufpunkt = null
+	var dock: Kaufpunkt = null
+	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
+		if k.text == "Pot einstreichen":
+			pot = k
+		elif k.text == "Wächterdrohne W-9 starten":
+			dock = k
+	pruefe(pot != null and BunkerPlan.raum("pokerraum").rechteck.has_point(Vector2(pot.global_position.x, pot.global_position.z)), "der Pot liegt im Pokerraum")
+	if pot:
+		var vorher := b.konto.stand
+		pruefe(pot.benutzen(sp) and b.konto.stand == vorher + Chefetage.POT and not pot.aktiv and not pot.benutzen(sp), "Pot bringt einmal %d Punkte" % Chefetage.POT)
+	# Wespe: Sonderwaffe, schneller als jede andere, nicht in der Rohrpost
+	var wespe := Arsenal.daten("wespe")
+	var schnellste := 0.0
+	for id: String in Arsenal.ALLE:
+		schnellste = maxf(schnellste, Arsenal.daten(id).feuerrate)
+	pruefe(wespe.feuerrate >= schnellste * 1.5 and wespe.schaden < Arsenal.daten("maschinenpistole").schaden, "Wespe schießt viel schneller als alles andere, jeder Treffer ist kleiner")
+	pruefe("wespe" in Arsenal.SONDER and "wespe" not in Arsenal.ROHRPOST, "Wespe kommt nicht aus der Rohrpost")
+	var tafel := _wandkauf(b, "wespe")
+	pruefe(tafel != null and not tafel.find_children("*", "MeshInstance3D", true, false).filter(
+		func(m: MeshInstance3D) -> bool: return m.mesh is BoxMesh and (m.mesh as BoxMesh).material is StandardMaterial3D and ((m.mesh as BoxMesh).material as StandardMaterial3D).metallic > 0.8).is_empty(),
+		"an der Tafel hängt das goldene Modell")
+	# Wächterdrohne: kostet, folgt dem Spieler, sticht Zombies in Sicht
+	pruefe(dock != null and BunkerPlan.bereich_von(dock.global_position) == BunkerPlan.PRIVATLABOR and dock.kosten == Chefetage.DROHNE_PREIS, "Dock der Wächterdrohne steht im Privatlabor")
+	if dock:
+		b.konto.ausgeben(b.konto.stand)
+		pruefe(not dock.benutzen(sp) and b.drohne == null, "ohne Punkte keine Drohne")
+		b.konto.gutschrift(Chefetage.DROHNE_PREIS)
+		pruefe(dock.benutzen(sp) and b.drohne != null and not dock.aktiv, "Drohne gestartet")
+		var d := b.drohne
+		sp.global_position = mitte + Vector3(0, 0.1, 6.0)
+		sp.velocity = Vector3.ZERO
+		pruefe(await warte_bis(func(): return d.global_position.distance_to(sp.global_position) < 3.5, 4.0), "Drohne folgt dem Spieler (%.1f m)" % d.global_position.distance_to(sp.global_position))
+		b.regie.set_physics_process(false)
+		var z := Zombie.new().einrichten({"leben": 1000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+		b.add_child(z)
+		z.global_position = sp.global_position + Vector3(4.0, 0, 0)
+		z._aufgetaucht()
+		var leben := z.leben
+		pruefe(await warte_bis(func(): return d.treffer > 0, 4.0) and z.leben <= leben - Waechterdrohne.SCHADEN, "Drohne sticht den Zombie in Sicht (%.0f Schaden)" % (leben - z.leben))
+		pruefe(Waechterdrohne.schaden_fuer(10) > Waechterdrohne.schaden_fuer(1), "Drohne wird mit den Wellen stärker")
+		z.queue_free()
+		b.regie.set_physics_process(true)
+		d.queue_free()   # die übrigen Tests zählen ihre Kills selbst
+		b.drohne = null
+	# zurück nach unten: F fährt eine Etage runter
+	sp.global_position = BunkerPlan.SCHACHT + Vector3(0, 2 * h + 0.1, 0)
+	sp.velocity = Vector3.ZERO
+	await warte(0.3)
+	Engine.time_scale = 4.0
+	Input.action_press("korb_runter")
+	pruefe(await warte_bis(func(): return korb.zustand == Foerderkorb.Zustand.FAEHRT and korb.etage == 1, 2.0), "F im Korb: eine Etage runter")
+	Input.action_release("korb_runter")
+	pruefe(await warte_bis(func(): return korb.offen_bei(1), 30.0), "Korb hält an der Hängebank")
+	pruefe(korb.fahren(0) and await warte_bis(func(): return korb.offen_bei(0), 30.0), "und fährt bis ganz nach unten")
+	Engine.time_scale = 1.0
+	await warte(0.3)
+	sp.global_position = BunkerPlan.START
+	sp.velocity = Vector3.ZERO
+	await warte(0.1)
+	b.regie.statistik.kills = kills_vorher   # die Drohne hat mitgeschossen; die Statistik am Ende zählt nur den Kill aus teste_welle
+
+
 func teste_welle(b: Bunker) -> void:
 	var r := b.regie
 	var sp := b.spieler
@@ -603,7 +762,10 @@ func _wandkauf(b: Bunker, waffe: String) -> Wandkauf:
 
 
 func teste_wandkauf(b: Bunker) -> void:
-	pruefe(b.wandkaeufe.size() == Arsenal.ALLE.size() - 1, "jede Waffe außer der Dienstpistole hängt an einer Wand (%d)" % b.wandkaeufe.size())
+	pruefe(b.wandkaeufe.size() == Arsenal.ALLE.size(), "jede Waffe außer der Dienstpistole hängt an einer Wand, dazu die Wespe (%d)" % b.wandkaeufe.size())
+	var wespe := _wandkauf(b, "wespe")
+	pruefe(wespe != null and BunkerPlan.bereich_von(wespe.global_position) == BunkerPlan.DIREKTION and wespe.waffe.preis >= 4000,
+		"die goldene Wespe hängt in der Direktion und ist teuer")
 	var karte := b.get_world_3d().navigation_map
 	var im_eingang := 0
 	for w in b.wandkaeufe:
@@ -613,7 +775,7 @@ func teste_wandkauf(b: Bunker) -> void:
 			im_eingang += 1
 		# vor der Tafel ist freier Boden (nichts verstellt sie)
 		var vorn := w.global_position + w.global_basis.z * 1.0
-		vorn.y = 0.0
+		vorn.y = BunkerPlan.etage_von(w.global_position.y) * BunkerPlan.ETAGE_HOEHE
 		var nah := NavigationServer3D.map_get_closest_point(karte, vorn)
 		pruefe(Vector2(nah.x - vorn.x, nah.z - vorn.z).length() < 0.3, "vor %s ist Platz (%s → %s)" % [w.waffe.name, vorn, nah])
 		for andere in b.wandkaeufe:

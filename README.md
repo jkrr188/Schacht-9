@@ -100,16 +100,25 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   mit Herz, tickende Uhrringe; Stufe III mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
   eingesaugt, verkohlt, Nachbilder, Kristall zerspringt, Seele fliegt zum Spieler, Gold rieselt weg.
-- **Map** mit sechzehn Bereichen auf zwei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
+- **Map** mit vierundzwanzig Bereichen auf drei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
   dazu die Werkstatt als Seitenflügel nördlich der Schachthalle. Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
 - **Erweiterung fürs späte Spiel** (`maps/bunker/fluegel.gd`): Krankenstation mit Isolierstation (West, zwischen Lager und Labor), Pumpwerk
   (Ost, zwischen Kantine und Generator), Unterkünfte (Süd, zwei Schlafsäle und ein langer Flur zwischen Lager und Kantine); oben Funkzentrale,
   Lüftungszentrale und dahinter die Waffenkammer. Schotte werden nach außen teurer (750 bis 2500). In Unterkünften, Pumpwerk und Funkzentrale
   liegt je eine Sicherung; erst mit allen drei lässt sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste.
   In der Krankenstation gibt es einmal die Aufbauspritze (+50 Leben, 2500)
-- **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er mit E am
-  Fahrpult kostenlos zwischen Schachthalle und Hängebank (`maps/bunker/foerderkorb.gd`). Zombies kommen immer auf der Etage des Spielers;
-  wer auf der anderen zurückbleibt, wird nachgeholt. Im Run-Modus bleibt der Korb außer Betrieb
+- **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er
+  kostenlos: **E** am Fahrpult eine Etage hoch, **F** eine Etage runter (`maps/bunker/foerderkorb.gd`). Zur Chefetage fährt er erst mit
+  dem Ausweis der Bunkerleitung, der im Leitstand liegt. Zombies kommen immer auf der Etage des Spielers; wer auf einer anderen
+  zurückbleibt, wird nachgeholt. Im Run-Modus bleibt der Korb außer Betrieb
+- **Chefetage** („Ebene -1“, dritte Etage, `maps/bunker/chefetage.gd`): die Räume der Bunkerleitung, edel und verlassen. Empfangshalle
+  mit Marmor und Säulen, Konferenzsaal (die letzte Sitzung sitzt noch am Tisch), Salon mit Bar, Flügel und Billard, Bibliothek mit Kamin,
+  Speisesaal, Ahnengalerie, Direktion, Privatgemächer mit Bad und ganz hinten das Privatlabor. Schotte kosten 2500 bis 6000.
+  Im Salon ist ein Bücherregal eine Geheimtür (`maps/bunker/geheimtuer.gd`, am Wandleuchter ziehen): dahinter der Pokerraum, die Zigarre
+  qualmt noch, der Pot (2500 Punkte) liegt auf dem Tisch. In der Direktion hängt das Einzelstück **Wespe** (goldene MP, 24 Schuss je
+  Sekunde, 4500; gibt es nicht in der Rohrpost). Im Privatlabor startet man für 6000 die **Wächterdrohne W-9**
+  (`spieler/waechterdrohne.gd`): Sie folgt dem Spieler über der Schulter und sticht alle 1,15 s den nächsten Zombie in Sicht (13 m),
+  ihr Schaden wächst mit der Welle
 - **Schachthalle**: In der Mitte steckt ein Förderkorb im Schacht fest, oben im Schacht hängt ein Arbeitslicht (Lichtsäule im
   Nebel). Durch das Gitter des Korbs schießt man hindurch, hinein kommt man nicht; man umkreist ihn. Deckung: Betonleitwände,
   Kabeltrommel, Kisten und Spinde mit dunklen Ecken dahinter. Im Süden die fast dunkle Schleusenkammer vor dem verriegelten
@@ -226,7 +235,7 @@ Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` 
 `~/.cache/schacht-9/` und holt aus dem Vorlagenpaket nur die Linux-Vorlage (rund 75 MB statt 1,3 GB).
 
 Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
-R nachladen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
+R nachladen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · F im Förderkorb eine Etage runter · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
 F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild
 
 ## Entwickeln

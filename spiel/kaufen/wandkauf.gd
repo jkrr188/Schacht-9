@@ -89,10 +89,11 @@ func aufhaengen(boden: Vector3, normale: Vector3, ebene := 1, maske := 0xFFFFF) 
 		_kasten(Vector3(BREITE + 0.04, 0.025, 0.05), Vector3(0, y * HOEHE / 2.0, 0.005), kante, ebene)
 	for x in [-1.0, 1.0]:
 		_kasten(Vector3(0.025, HOEHE, 0.05), Vector3(x * BREITE / 2.0, 0, 0.005), kante, ebene)
-	if waffe.modell != "" and ResourceLoader.exists(waffe.modell):
-		var szene := load(waffe.modell) as PackedScene
-		var modell := szene.instantiate() as Node3D
-		var umriss := szene.instantiate() as Node3D
+	var eigen := Sondermodell.FARBEN.has(Arsenal.kennung(waffe))   # aus Kästen gebaut (Wespe), kein Modell aus einer Datei
+	if eigen or (waffe.modell != "" and ResourceLoader.exists(waffe.modell)):
+		var szene: PackedScene = null if eigen else load(waffe.modell) as PackedScene
+		var modell: Node3D = Waffe.modell_bauen(waffe) if eigen else szene.instantiate() as Node3D
+		var umriss: Node3D = Waffe.modell_bauen(waffe) if eigen else szene.instantiate() as Node3D
 		var box := Bau.umriss(modell)
 		var s := minf(waffe.skala * 1.7, minf(BREITE * 0.88 / maxf(box.size.x, 0.01), HOEHE * 0.72 / maxf(box.size.y, 0.01)))
 		var mitte := box.get_center() * s

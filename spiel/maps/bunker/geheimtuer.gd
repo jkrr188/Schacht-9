@@ -1,0 +1,114 @@
+class_name Geheimtuer
+extends Node3D
+## Versteckte Tür: ein Bücherregal, das genauso aussieht wie die Regale daneben und einen Durchgang verschließt.
+## Ein unscheinbarer Wandleuchter daneben ist der Griff (E): Das Regal versinkt im Boden und gibt den Raum dahinter
+## frei. Solange sie zu ist, zählt sie im Navigationsnetz als Wand (Bunker.geheimtueren).
+
+signal geoeffnet
+
+const DAUER := 2.2
+
+var offen := false
+var groesse := Vector3(3.5, 2.6, 0.5)   ## Breite, Höhe, Tiefe (lokal: x entlang der Wand, z in den Raum)
+var griff: Kaufpunkt
+var bunker: Bunker
+
+var _blatt: Node3D
+var _form: CollisionShape3D
+
+
+## mitte = Mitte des Durchgangs am Boden auf der Wandlinie, normale zeigt in den Raum mit dem Regal.
+## griff_seite: der Leuchter hängt links (-1) oder rechts (+1) neben dem Regal (vom Raum aus gesehen).
+func bauen(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: float, ebene: int, griff_seite := 1.0) -> void:
+	bunker = b
+	groesse = Vector3(breite, hoehe, 0.5)
+	position = mitte
+	rotation.y = atan2(normale.x, normale.z)
+	_blatt = Node3D.new()
+	add_child(_blatt)
+	regal(_blatt, breite, hoehe, ebene, 5)
+	var koerper := StaticBody3D.new()
+	koerper.collision_layer = 1
+	koerper.collision_mask = 0
+	_form = CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = groesse
+	_form.shape = box
+	_form.position = Vector3(0, hoehe / 2.0, 0)
+	koerper.add_child(_form)
+	add_child(koerper)
+	# Wandleuchter als Griff: Messingarm mit Kerzenbirne, glimmt ein wenig heller als die anderen
+	var x := griff_seite * (breite / 2.0 + 0.55)
+	var messing := Stoffe.metall(Color(0.72, 0.55, 0.22), 0.3, 1.0)
+	for teil: Array in [[Vector3(x, 1.75, 0.26), Vector3(0.12, 0.3, 0.06)], [Vector3(x, 1.72, 0.36), Vector3(0.04, 0.04, 0.2)],
+			[Vector3(x, 1.8, 0.46), Vector3(0.06, 0.16, 0.06)]]:
+		_teil(self, teil[0], teil[1], messing, ebene)
+	_teil(self, Vector3(x, 1.93, 0.46), Vector3(0.05, 0.1, 0.05), Stoffe.leucht(Color(1.0, 0.7, 0.35), 3.0), ebene)
+	griff = Kaufpunkt.new()
+	griff.einrichten("Am Wandleuchter ziehen", 0, null, 2.0)
+	griff.position = Vector3(x, 1.8, 0.5)
+	griff.benutzt.connect(_gezogen)
+	add_child(griff)
+
+
+func _gezogen(_sp: Spieler) -> void:
+	oeffnen()
+
+
+func oeffnen() -> void:
+	if offen:
+		return
+	offen = true
+	griff.aktiv = false
+	_form.set_deferred("disabled", true)
+	if is_inside_tree():
+		create_tween().tween_property(_blatt, "position:y", -(groesse.y + 0.1), DAUER).set_trans(Tween.TRANS_SINE)
+		Effekte.klang_bei(bunker, Klang.schott(), global_position + Vector3(0, 1.3, 0), -8.0, 0.7)
+		Tarnung.laerm(get_tree(), global_position, 12.0)
+	else:
+		_blatt.position.y = -(groesse.y + 0.1)
+	bunker.navigation_backen()
+	geoeffnet.emit()
+
+
+## Bücherregal aus Kästen: dunkles Holz, Böden und bunte Buchrücken (fest gewürfelt über saat). Steht mit dem Rücken
+## auf der Wandlinie (lokal z = 0), die Bücher zeigen nach +z.
+static func regal(eltern: Node3D, breite: float, hoehe: float, ebene: int, saat: int) -> void:
+	var holz := Stoffe.holz(Color(0.16, 0.085, 0.045))
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = saat
+	_teil(eltern, Vector3(0, hoehe / 2.0, 0.06), Vector3(breite, hoehe, 0.1), holz, ebene)
+	for x in [-breite / 2.0 + 0.04, breite / 2.0 - 0.04]:
+		_teil(eltern, Vector3(x, hoehe / 2.0, 0.2), Vector3(0.08, hoehe, 0.4), holz, ebene)
+	var boeden := int(hoehe / 0.5)
+	var farben := [Color(0.3, 0.07, 0.06), Color(0.08, 0.16, 0.12), Color(0.1, 0.11, 0.2), Color(0.33, 0.24, 0.1), Color(0.12, 0.1, 0.09),
+		Color(0.36, 0.3, 0.2)]
+	for i in boeden + 1:
+		var y := minf(i * 0.5 + 0.04, hoehe - 0.04)
+		_teil(eltern, Vector3(0, y, 0.2), Vector3(breite - 0.1, 0.05, 0.38), holz, ebene)
+		if i == boeden:
+			break
+		# Bücher in Blöcken gleicher Farbe (wenige Kästen statt einzelner Bände), dazwischen Lücken
+		var x := -breite / 2.0 + 0.12
+		while x < breite / 2.0 - 0.3:
+			var b := zufall.randf_range(0.25, 0.7)
+			b = minf(b, breite / 2.0 - 0.1 - x)
+			var h := zufall.randf_range(0.28, 0.4)
+			if zufall.randf() > 0.14 and y + 0.05 + h < hoehe:
+				_teil(eltern, Vector3(x + b / 2.0, y + 0.03 + h / 2.0, 0.2), Vector3(b, h, zufall.randf_range(0.22, 0.3)),
+					Stoffe.farbe(farben[zufall.randi() % farben.size()], 0.8), ebene, false)
+			x += b + (0.02 if zufall.randf() > 0.3 else 0.18)
+
+
+static func _teil(eltern: Node3D, ort: Vector3, masse: Vector3, stoff: Material, ebene: int, schatten := true) -> MeshInstance3D:
+	var netz := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = masse
+	box.material = stoff
+	netz.mesh = box
+	netz.position = ort
+	netz.layers = ebene
+	if not schatten:
+		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eltern.add_child(netz)
+	return netz

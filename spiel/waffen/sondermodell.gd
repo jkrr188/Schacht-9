@@ -1,7 +1,7 @@
 class_name Sondermodell
 extends RefCounted
-## Die drei Wunderwaffen aus Kästen und Rohren: schweres Bunkergerät mit Bolzen, Kühlrippen, Leitungen und einer
-## glimmenden Anzeige in der Kennfarbe (FARBEN).
+## Die Wunderwaffen aus Kästen und Rohren: schweres Bunkergerät mit Bolzen, Kühlrippen, Leitungen und einer
+## glimmenden Anzeige in der Kennfarbe (FARBEN). Dazu die „Wespe“, die vergoldete Maschinenpistole des Direktors.
 
 const DICHTE := 1.6   ## Kacheln je Einheit des Modells: Pixel so groß wie auf den anderen Waffen
 
@@ -9,10 +9,13 @@ const FARBEN := {
 	"zerleger": Color(0.18, 0.87, 0.78),
 	"nietkanone": Color(1.0, 0.56, 0.16),
 	"bohrkopf": Color(0.45, 0.68, 1.0),
+	"wespe": Color(1.0, 0.78, 0.3),
 }
 
 
 static func bauen(id: String) -> Node3D:
+	if id == "wespe":
+		return _wespe()
 	var modell := Node3D.new()
 	var farbe: Color = FARBEN[id]
 	# Bunker-Stil: brünierter Stahl, Gummigriff, Gehäuseplatten in gedämpfter Kennfarbe (Pixel-Kacheln wie Waffen und Hände)
@@ -58,6 +61,56 @@ static func bauen(id: String) -> Node3D:
 			modell.add_child(spitze)
 			spitze.position = Vector3(1.46, 0.17, 0)
 	return modell
+
+
+## Die Wespe: kurze Maschinenpistole, poliertes Gold mit schwarzen Wespenstreifen, gelochter Laufmantel,
+## langes Stangenmagazin, Drahtschulterstütze und ein Bernstein als Korn.
+static func _wespe() -> Node3D:
+	var modell := Node3D.new()
+	var gold := _glanz(Werkstoffe.stoff("stahl", Color(1.0, 0.74, 0.26), DICHTE * 1.4, 0.24, 0.85), 0.22)
+	var altgold := _glanz(Werkstoffe.stoff("platte", Color(0.72, 0.5, 0.16), DICHTE * 1.4, 0.38, 0.85), 0.14)
+	var schwarz := Werkstoffe.stoff("gummi", Color(0.05, 0.05, 0.055), DICHTE * 1.5)
+	var lack := Werkstoffe.stoff("stahl", Color(0.06, 0.06, 0.065), DICHTE * 1.4, 0.3, 0.6)
+	var stein := StandardMaterial3D.new()
+	stein.albedo_color = Color(1.0, 0.62, 0.1)
+	stein.emission_enabled = true
+	stein.emission = Color(1.0, 0.6, 0.1)
+	stein.emission_energy_multiplier = 1.4
+	_kasten(modell, Vector3(1.05, 0.3, 0.22), Vector3(0.2, 0.15, 0), gold)                 # Gehäuse
+	_kasten(modell, Vector3(1.0, 0.05, 0.14), Vector3(0.2, 0.32, 0), altgold)             # Schiene oben
+	for i in 4:   # Wespenstreifen quer über das Gehäuse
+		_kasten(modell, Vector3(0.09, 0.31, 0.232), Vector3(-0.16 + i * 0.2, 0.15, 0), lack)
+	_rohr(modell, Vector3(1.05, 0.17, 0), 0.085, 0.085, 0.72, altgold)                    # Laufmantel …
+	for i in 5:   # … mit Kühllöchern
+		for seite in [-1, 1]:
+			_kasten(modell, Vector3(0.06, 0.06, 0.02), Vector3(0.8 + i * 0.12, 0.17, 0.082 * seite), lack)
+		_kasten(modell, Vector3(0.06, 0.02, 0.06), Vector3(0.8 + i * 0.12, 0.255, 0), lack)
+	_rohr(modell, Vector3(1.45, 0.17, 0), 0.05, 0.05, 0.14, lack)                        # Mündung
+	_rohr(modell, Vector3(1.4, 0.17, 0), 0.1, 0.1, 0.05, gold)
+	_kasten(modell, Vector3(0.2, 0.5, 0.18), Vector3(-0.2, -0.2, 0), schwarz, 12)         # Griff
+	_kasten(modell, Vector3(0.22, 0.05, 0.2), Vector3(-0.25, -0.45, 0), gold, 12)
+	_kasten(modell, Vector3(0.34, 0.04, 0.05), Vector3(0.02, -0.12, 0), gold)             # Abzugsbügel
+	_kasten(modell, Vector3(0.04, 0.14, 0.05), Vector3(0.17, -0.06, 0), gold)
+	_kasten(modell, Vector3(0.15, 0.78, 0.13), Vector3(0.38, -0.36, 0), lack, -5)         # Stangenmagazin
+	_kasten(modell, Vector3(0.17, 0.06, 0.15), Vector3(0.41, -0.74, 0), gold, -5)
+	_kasten(modell, Vector3(0.2, 0.1, 0.17), Vector3(0.36, -0.03, 0), gold)               # Magazinschacht
+	for seite in [-1, 1]:   # Drahtschulterstütze
+		_kasten(modell, Vector3(0.62, 0.035, 0.035), Vector3(-0.62, 0.22, 0.085 * seite), gold)
+	_kasten(modell, Vector3(0.05, 0.36, 0.22), Vector3(-0.93, 0.12, 0), gold)
+	_kasten(modell, Vector3(0.06, 0.1, 0.06), Vector3(-0.2, 0.39, 0), altgold)            # Kimme
+	_kasten(modell, Vector3(0.05, 0.12, 0.05), Vector3(1.3, 0.3, 0), altgold)             # Korn mit Bernstein
+	_kasten(modell, Vector3(0.045, 0.045, 0.045), Vector3(1.3, 0.37, 0), stein)
+	_kasten(modell, Vector3(0.12, 0.07, 0.24), Vector3(0.5, 0.2, 0), stein)               # Stachel-Zeichen: Bernsteinband
+	return modell
+
+
+## Gold, das auch im Dunkeln als Gold zu lesen ist: eigene Kopie des Stoffs mit einem schwachen warmen Schimmer.
+static func _glanz(stoff: StandardMaterial3D, staerke: float) -> StandardMaterial3D:
+	var s := stoff.duplicate() as StandardMaterial3D
+	s.emission_enabled = true
+	s.emission = s.albedo_color
+	s.emission_energy_multiplier = staerke
+	return s
 
 
 static func bohrer(stoff: Material) -> Node3D:

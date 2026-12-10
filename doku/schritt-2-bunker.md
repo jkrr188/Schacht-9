@@ -1,6 +1,6 @@
 # Schacht 9 – Schritt 2: der Bunker
 
-Stand nach Schritt 2 des [Bauplans](https://claude.ai/artifact/3gmkCsayJ5vGaSXkmgLJeb): Bunker-Map mit zehn Bereichen auf zwei Etagen (seit Dezember 2026 mit Schachthalle, Werkstatt und der oberen Etage), Licht und
+Stand nach Schritt 2 des [Bauplans](https://claude.ai/artifact/3gmkCsayJ5vGaSXkmgLJeb): Bunker-Map mit vierundzwanzig Bereichen auf drei Etagen (seit Dezember 2026 mit Schachthalle, Werkstatt, der oberen Etage, den Flügeln und der Chefetage), Licht und
 Nebel, Zombies, Wellen, Punkte, Schotte und HUD. Diese Seite erklärt, wie die Teile zusammenhängen und wo man etwas ändert.
 
 ## Grundriss
@@ -27,6 +27,13 @@ Auf welcher Etage ein Ort liegt, entscheidet seine Höhe (`BunkerPlan.etage_von`
 die Klangregie und der Lichtblick beachten das. Der Schacht ist an jeder Haltestelle vergittert (Sperre nur für den Spieler); das
 Schachttor ist nur offen, wo der Korb steht, und nur dort lässt das Navigationsnetz Zombies in den Korb (`Foerderkorb.nav_quader`).
 Die Regie schickt Zombies nur aus Einstiegen der Etage, auf der der Spieler ist.
+
+**Chefetage:** Die dritte Etage (`BunkerPlan.CHEFETAGE`, Boden auf `CHEF_Y` = 24 m) hat acht eigene Bereiche (Empfangshalle bis
+Privatlabor, Räume mit `etage = 2`, `edel = true`). Weil alle 20 Render-Ebenen belegt sind, teilt sich jeder dieser Bereiche die Ebene
+mit einem Bereich weiter unten (`BunkerPlan.TEILT`, aufgelöst in `Bunker.ebene_von`): Zwischen den Etagen liegen Decken, das Licht
+kommt sich nicht in die Quere. Der `Lichtblick` ordnet Lampen geteilter Ebenen nach ihrer Höhe zu (`_bereich_der_lampe`).
+Der Förderkorb hält dreimal (E hoch, F runter); ganz nach oben fährt er nur mit dem Ausweis (`Foerderkorb.ausweis`, liegt im Leitstand,
+im freien Modus von Anfang an dabei). Die Geheimtür zum Pokerraum (`geheimtuer.gd`) zählt geschlossen als Wand im Navigationsnetz.
 
 **Erweiterung:** Sechs weitere Bereiche (Krankenstation, Unterkünfte, Pumpwerk, Funkzentrale, Lüftungszentrale, Waffenkammer) legen Ringe
 um die alten Räume. Ihre Räume tragen `linien = false`: ihre Wände zählen beim Strecken nicht als Wandlinien, damit sich keine Orte der
@@ -62,6 +69,8 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/baukasten/beleuchtung.gd` | Neonröhren, Hängelampen, Notlicht, Scheinwerfer, Rundumlicht; Stromnetz mit Einschalt-Folge und Flackern |
 | `maps/bunker/einrichtung.gd` | Möbel, Maschinen, Tanks, Reaktor, Schilder und Lampen je Bereich; Geräusche der Umgebung |
 | `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
+| `maps/bunker/chefetage.gd`, `geheimtuer.gd` | Chefetage: Empfang, Konferenz, Salon, Pokerraum (hinter der Geheimtür), Bibliothek, Speisesaal, Direktion, Gemächer, Bad, Privatlabor |
+| `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
 | `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze |
 | `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |
 | `maps/bunker/foerderkorb.gd` | Förderkorb: Schachtgerüst, Tore, fahrende Plattform, Kaufpunkte |
