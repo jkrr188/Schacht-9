@@ -8,7 +8,8 @@ extends SceneTree
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)
 ##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
-##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand)
+##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
+##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
@@ -60,9 +61,18 @@ func _init() -> void:
 			Steuerung.skilltree.splitter = 23
 			Steuerung.skilltree.stufen = {"ruhige_hand": 3, "schnellgriff": 2, "kopfgeld": 1, "kaltes_blut": 1, "zaeh": 3, "lebensfunke": 2,
 				"lange_beine": 1, "adrenalin": 1, "kernsinn": 2, "kernmagnet": 1}
+			if wahl.has("skillseite"):   # weiter hinten im Spiel: Grundschicht voll, ein paar Tiefen-Perks und Schalter
+				Steuerung.skilltree.splitter = 140
+				for id: String in Skilltree.knoten_auf_seite(0):
+					Steuerung.skilltree.stufen[id] = Skilltree.max_stufe(id)
+				for id in ["kopfjaeger", "letzte_kugel", "atempause", "notration", "splitterspur", "kernlese", "konfetti", "quietschen", "habenichts"]:
+					Steuerung.skilltree.stufen[id] = Skilltree.max_stufe(id)
+				Steuerung.skilltree.an = {"kopfjaeger": true, "atempause": true, "splitterspur": true, "konfetti": true, "habenichts": true}
 			var seite := Skillmenue.new()
 			seite.menue = szene
 			szene.add_child(seite)
+			if wahl.has("skillseite"):
+				seite.zeige_seite(int(wahl.skillseite))
 		if wahl.has("einstellungen"):
 			(szene as Hauptmenue).einstellungen_oeffnen()
 		if wahl.has("herausforderungen"):

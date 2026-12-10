@@ -5,7 +5,8 @@ extends Control
 ## füllt sich mit den Splittern, die im Zweig stecken. Rechts steht, was der gewählte Knoten jetzt und in der nächsten
 ## Stufe bringt. Klick (oder Enter) lernt die nächste Stufe für Kernsplitter (Steuerung.skilltree, wird gleich
 ## gespeichert). Gilt ab der nächsten Partie im Bunker. Esc oder „Zurück“ schließt die Seite.
-## Neue Knoten erscheinen von selbst (Skilltree.KNOTEN mit platz und symbol).
+## Neue Knoten erscheinen von selbst (Skilltree.KNOTEN mit platz und symbol). Oben wechseln Reiter zwischen den Seiten
+## (Skilltree.SEITEN); Schalter (Kuriositäten) lassen sich nach dem Lernen per Klick an- und ausschalten.
 
 const GRUND_SHADER := """
 shader_type canvas_item;
@@ -39,6 +40,8 @@ void fragment() {
 }
 """
 const KNOCHEN := Color(0.9, 0.86, 0.76)
+const HINWEIS_SCHALTER := "Gelernte Schalter schaltest du per Klick an und aus. Sie gelten ab der nächsten Partie; im freien Modus sind alle frei."
+const HINWEIS_TIEFE := "Perks der Tiefenschicht wirken nur ausgerüstet. Ab Rang „Schachtmeister“ bringt jeder Rang einen Platz mehr; umstecken kostet nichts."
 const GRUEN := Color(0.45, 1.0, 0.6)
 const GRAU := Color(0.7, 0.7, 0.74)
 
@@ -64,7 +67,8 @@ var _info_naechste: Label
 var _info_preis: Label
 var _info_grund: Label
 var _ziel: Label
-var _kerne := {}               ## Kernstück → Label in der Übersicht rechts unten
+var _kerne := {}               ## Kernstück der angezeigten Seite → Label in der Übersicht rechts unten
+var _kern_zeilen: Array[Label] = []
 var _zurueck: Button
 var _neu: Button
 var _neu_sicher_bis := 0
@@ -72,6 +76,11 @@ var _anzeige := 0.0            ## angezeigte Splitterzahl (zählt sichtbar herun
 var _zweig_x := {}             ## Zweig → Mitte der Spalte
 var _spalte_breite := 0.0
 var _flaeche := Rect2()
+var seite := 0                 ## angezeigte Seite (Skilltree.SEITEN)
+var reiter: Array[Button] = []
+var _kerne_kopf: Label
+var _schalter_hinweis: Label
+var _plaetze: Label            ## Tiefenschicht: belegte Ausrüst-Plätze
 
 
 func _ready() -> void:
@@ -118,11 +127,20 @@ func _ready() -> void:
 		k.farbe = Skilltree.ZWEIG_FARBEN[Skilltree.KNOTEN[id].zweig]
 		k.masstab = _masstab
 		k.pressed.connect(lernen.bind(id))
+		k.umlegen.connect(umlegen.bind(id))
 		k.mouse_entered.connect(k.grab_focus)
 		k.focus_entered.connect(_waehlen.bind(id))
 		add_child(k)
 		knoepfe[id] = k
 	_info_bauen()
+	for i in Skilltree.SEITEN.size():
+		var r := _knopf(String(Skilltree.SEITEN[i].name), 18, Vector2(190, 44))
+		r.toggle_mode = true
+		r.pressed.connect(zeige_seite.bind(i))
+		add_child(r)
+		reiter.append(r)
+	_plaetze = _text("", 17, Color(KNOCHEN, 0.8))
+	add_child(_plaetze)
 	_zurueck = _knopf("Zurück", 20, Vector2(150, 46))
 	_zurueck.pressed.connect(queue_free)
 	add_child(_zurueck)
@@ -134,8 +152,51 @@ func _ready() -> void:
 	_anordnen()
 	auffrischen()
 	var start := String(Steuerung.skilltree.naechstes_ziel().get("id", Skilltree.KNOTEN.keys()[0]))
-	_waehlen(start)
-	(knoepfe[start] as Control).grab_focus.call_deferred()
+	zeige_seite(Skilltree.seite_von(start), start)
+
+
+## Wechselt die angezeigte Seite; waehle = Knoten, der danach gewählt ist ("" = der erste der Seite).
+func zeige_seite(nummer: int, waehle := "") -> void:
+	seite = clampi(nummer, 0, Skilltree.SEITEN.size() - 1)
+	for i in reiter.size():
+		reiter[i].set_pressed_no_signal(i == seite)
+	for id: String in knoepfe:
+		(knoepfe[id] as Control).visible = Skilltree.seite_von(id) == seite
+	# Zeilen werden nur neu beschriftet, nie versteckt: versteckte Labels mit Umbruch blähen die Erklärung rechts auf
+	_kerne = {}
+	for zeile in _kern_zeilen:
+		zeile.text = ""
+	var i := 0
+	for zweig: String in seite_zweige():
+		var kern := _kern_von(zweig)
+		if kern != "" and i < _kern_zeilen.size():
+			_kern_zeilen[i].add_theme_color_override("font_color", Skilltree.ZWEIG_FARBEN[zweig])
+			_kerne[kern] = _kern_zeilen[i]
+			i += 1
+	if _kerne_kopf:
+		_kerne_kopf.text = "KERNSTÜCKE" if i > 0 else "SCHALTER"
+		_schalter_hinweis.text = HINWEIS_TIEFE if seite == 1 else (HINWEIS_SCHALTER if i == 0 else "")
+	_anordnen()
+	_anordnen.call_deferred()   # noch einmal, wenn die Zeilen rechts neu vermessen sind
+	if waehle == "" or Skilltree.seite_von(waehle) != seite:
+		var liste := Skilltree.knoten_auf_seite(seite)
+		waehle = liste[0] if not liste.is_empty() else ""
+	if waehle != "":
+		_waehlen(waehle)
+		(knoepfe[waehle] as Control).grab_focus.call_deferred()
+	auffrischen()
+
+
+func seite_zweige() -> Array:
+	return Skilltree.SEITEN[seite].zweige
+
+
+## Kernstück eines Zweigs auf der angezeigten Seite ("" = keins).
+func _kern_von(zweig: String) -> String:
+	for id: String in Skilltree.knoten_auf_seite(seite, zweig):
+		if Skilltree.KNOTEN[id].get("kern", false):
+			return id
+	return ""
 
 
 func _process(delta: float) -> void:
@@ -196,12 +257,15 @@ func _info_bauen() -> void:
 	var kopf := _text("KERNSTÜCKE", 14, Color(KNOCHEN, 0.5))
 	kopf.add_theme_font_override("font", _gesperrt(4, 0.3))
 	spalte.add_child(kopf)
-	for id: String in Skilltree.KNOTEN:
-		if Skilltree.KNOTEN[id].get("kern", false):
-			var l := _text("", 16, Skilltree.ZWEIG_FARBEN[Skilltree.KNOTEN[id].zweig])
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			spalte.add_child(l)
-			_kerne[id] = l
+	_kerne_kopf = kopf
+	for zweig: String in Skilltree.SEITEN[0].zweige:
+		var l := _text("", 16, Skilltree.ZWEIG_FARBEN[zweig])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		spalte.add_child(l)
+		_kern_zeilen.append(l)
+	_schalter_hinweis = _text("", 16, Color(KNOCHEN, 0.6))
+	_schalter_hinweis.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spalte.add_child(_schalter_hinweis)
 	spalte.add_child(_linie())
 	_ziel = _text("", 17, Color(KNOCHEN, 0.6))
 	spalte.add_child(_ziel)
@@ -225,16 +289,23 @@ func _anordnen() -> void:
 	_stand_klein.size = Vector2(400.0 * k, 0)
 	_stand_klein.position = Vector2(rechts - _stand_klein.size.x, 108.0 * k)
 	_info.position = Vector2(rechts - info_breite, _flaeche.position.y)
-	_info.size = Vector2(info_breite, _flaeche.size.y)
-	_info.custom_minimum_size = _info.size
-	_spalte_breite = _flaeche.size.x / Skilltree.ZWEIGE.size()
-	for i in Skilltree.ZWEIGE.size():
-		_zweig_x[Skilltree.ZWEIGE[i]] = _flaeche.position.x + _spalte_breite * (i + 0.5)
+	_info.custom_minimum_size = Vector2(info_breite, _flaeche.size.y)   # vom Maß, nicht von size: die kann noch aufgebläht sein
+	_info.size = _info.custom_minimum_size
+	var zweige := seite_zweige()
+	_spalte_breite = _flaeche.size.x / zweige.size()
+	_zweig_x = {}
+	for i in zweige.size():
+		_zweig_x[zweige[i]] = _flaeche.position.x + _spalte_breite * (i + 0.5)
+	for i in reiter.size():
+		reiter[i].position = Vector2(rand + (440.0 + 205.0 * i) * k, 40.0 * k)
+	_plaetze.position = Vector2(rand + (440.0 + 205.0 * reiter.size()) * k, 50.0 * k)
 	var oben := _flaeche.position.y + 156.0 * k
 	var kern_y := _flaeche.end.y - 88.0 * k
 	var schritt := (kern_y - oben) / 4.2
 	for id: String in knoepfe:
 		var kn: Skillknoten = knoepfe[id]
+		if not _zweig_x.has(Skilltree.KNOTEN[id].zweig) or Skilltree.seite_von(id) != seite:
+			continue
 		var platz: Vector2i = Skilltree.KNOTEN[id].get("platz", Vector2i.ZERO)
 		var mitte := Vector2(_zweig_x[Skilltree.KNOTEN[id].zweig] + platz.x * _spalte_breite * 0.29,
 			kern_y if kn.kern else oben + platz.y * schritt)
@@ -257,7 +328,7 @@ func _baum_zeichnen() -> void:
 	var k := _masstab
 	var baum := Steuerung.skilltree
 	var schrift := get_theme_default_font()
-	for zweig: String in Skilltree.ZWEIGE:
+	for zweig: String in seite_zweige():
 		var farbe: Color = Skilltree.ZWEIG_FARBEN[zweig]
 		var x: float = _zweig_x[zweig]
 		var spalte := Rect2(x - _spalte_breite * 0.5 + 10.0 * k, _flaeche.position.y, _spalte_breite - 20.0 * k, _flaeche.size.y)
@@ -277,7 +348,7 @@ func _baum_zeichnen() -> void:
 		_baum.draw_string(schrift, Vector2(spalte.position.x, y + 26.0 * k), tr(Skilltree.ZWEIG_UNTERTITEL[zweig]),
 			HORIZONTAL_ALIGNMENT_CENTER, spalte.size.x, int(15 * k), Color(KNOCHEN, 0.5))
 		var zeile := tr("%d Kernsplitter im Zweig") % baum.einsatz(zweig)
-		for id: String in Skilltree.knoten_im_zweig(zweig):
+		for id: String in Skilltree.knoten_auf_seite(seite, zweig):
 			var schwelle: int = Skilltree.KNOTEN[id].get("einsatz", 0)
 			if schwelle > 0 and baum.einsatz(zweig) < schwelle:
 				zeile = tr("%d / %d Kernsplitter bis zum Kernstück") % [baum.einsatz(zweig), schwelle]
@@ -286,7 +357,7 @@ func _baum_zeichnen() -> void:
 	# Leiterbahnen: vom Knoten nach unten, quer, dann senkrecht in den nächsten
 	for id: String in knoepfe:
 		var vorher: String = Skilltree.KNOTEN[id].get("braucht", "")
-		if vorher == "" or not knoepfe.has(vorher):
+		if vorher == "" or not knoepfe.has(vorher) or Skilltree.seite_von(id) != seite or Skilltree.seite_von(vorher) != seite:
 			continue
 		var farbe: Color = Skilltree.ZWEIG_FARBEN[Skilltree.KNOTEN[id].zweig]
 		var a := _mitte_von(vorher) + Vector2(0, (knoepfe[vorher] as Skillknoten).radius() + 40.0 * k)   # unter dem Namen
@@ -371,8 +442,15 @@ func auffrischen() -> void:
 			zustand = Skillknoten.Zustand.TEUER
 		var schwelle: int = Skilltree.KNOTEN[id].get("einsatz", 0)
 		var fortschritt := float(baum.einsatz(Skilltree.KNOTEN[id].zweig)) / schwelle if schwelle > 0 else 0.0
+		kn.schalter = Skilltree.ist_schalter(id) or Skilltree.ist_ausruestbar(id)
+		kn.aus = (baum.verfuegbar(id) and not baum.ist_an(id)) or (Skilltree.ist_ausruestbar(id) and n > 0 and not baum.ausgeruestet(id))
+		if baum.verfuegbar(id):   # freier Modus: Schalter ohne Lernen
+			zustand = Skillknoten.Zustand.VOLL
+			n = hoch
 		kn.zeigen(zustand, n, hoch, fortschritt)
 	_ziel.text = baum.ziel_text()
+	_plaetze.visible = seite == 1
+	_plaetze.text = tr("Ausgerüstet: %d / %d Plätze") % [baum.belegt(), baum.plaetze()]
 	for id: String in _kerne:
 		var k: Dictionary = Skilltree.KNOTEN[id]
 		var stand := tr("gelernt") if baum.stufe(id) > 0 else "%d / %d" % [mini(baum.einsatz(k.zweig), int(k.einsatz)), k.einsatz]
@@ -399,11 +477,25 @@ func _waehlen(id: String) -> void:
 	_info_name.text = k.name
 	_info_text.text = k.text
 	_info_jetzt.text = tr("Jetzt: %s") % tr(Skilltree.stufen_text(id, n)) if n > 0 else tr("Noch nicht gelernt")
+	if baum.verfuegbar(id):
+		_info_zweig.text = "%s  ·  %s" % [tr(Skilltree.ZWEIG_NAMEN[k.zweig]).to_upper(), tr("Schalter")]
+		_info_jetzt.text = tr(Skilltree.stufen_text(id, 1))
+		_info_naechste.text = "Eingeschaltet" if baum.ist_an(id) else "Ausgeschaltet"
+		_info_naechste.add_theme_color_override("font_color", GRUEN if baum.ist_an(id) else GRAU)
+		_info_preis.text = ""
+		_info_grund.text = "Klick oder Enter: ausschalten" if baum.ist_an(id) else "Klick oder Enter: einschalten"
+		_info_grund.add_theme_color_override("font_color", farbe.lerp(Color.WHITE, 0.4))
+		return
 	var grund := baum.hindernis(id)
+	if Skilltree.ist_ausruestbar(id) and n > 0:
+		_info_jetzt.text += "\n" + (tr("Ausgerüstet") if baum.ausgeruestet(id) else tr("Abgelegt: wirkt gerade nicht"))
 	if n >= hoch:
 		_info_naechste.text = "Voll ausgebaut"
 		_info_preis.text = ""
 		_info_grund.text = ""
+		if Skilltree.ist_ausruestbar(id):
+			_info_grund.text = _umlegen_text(id)
+			_info_grund.add_theme_color_override("font_color", farbe.lerp(Color.WHITE, 0.4))
 		return
 	_info_naechste.text = (tr("Stufe %d: %s") % [n + 1, tr(Skilltree.stufen_text(id, n + 1))]) if hoch > 1 else tr(Skilltree.stufen_text(id, 1))
 	_info_naechste.add_theme_color_override("font_color", farbe.lerp(Color.WHITE, 0.55))
@@ -425,8 +517,34 @@ func _waehlen(id: String) -> void:
 
 
 ## Lernt die nächste Stufe eines Knotens und speichert. Gibt false zurück, wenn es nicht geht.
+## Hinweis, wie man einen gelernten Perk der Tiefenschicht an- oder ablegt.
+func _umlegen_text(id: String) -> String:
+	var baum := Steuerung.skilltree
+	if baum.ausgeruestet(id):
+		return tr("Rechtsklick oder R: ablegen")
+	if baum.belegt() >= baum.plaetze():
+		return tr("Alle %d Plätze belegt: erst einen anderen Perk ablegen (Rechtsklick)") % baum.plaetze()
+	return tr("Rechtsklick oder R: ausrüsten")
+
+
+## Perk der Tiefenschicht an- oder ablegen (Rechtsklick, R; voll ausgebaut auch Klick). Speichert gleich.
+func umlegen(id: String) -> bool:
+	var ok := Steuerung.skilltree.ausruesten(id) == ""
+	if ok:
+		Steuerung._speichern()
+		if menue and menue._bestaetigen:
+			menue._bestaetigen.play()
+	auffrischen()
+	_waehlen(id)
+	return ok
+
+
+## Gelernte Schalter schaltet ein Klick an oder aus; voll ausgebaute Perks der Tiefenschicht legt er an oder ab.
 func lernen(id: String) -> bool:
-	var ok := Steuerung.skilltree.lernen(id)
+	var baum := Steuerung.skilltree
+	if Skilltree.ist_ausruestbar(id) and baum.stufe(id) >= Skilltree.max_stufe(id):
+		return umlegen(id)
+	var ok := baum.umschalten(id) if baum.verfuegbar(id) else baum.lernen(id)
 	if ok:
 		Steuerung._speichern()
 		(knoepfe[id] as Skillknoten).feiern()
@@ -450,6 +568,10 @@ func _zuruecksetzen() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and Skilltree.ist_ausruestbar(gewaehlt):
+		get_viewport().set_input_as_handled()
+		umlegen(gewaehlt)
+		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		queue_free()

@@ -137,6 +137,92 @@ static func zeichnen(ci: CanvasItem, name: String, m: Vector2, r: float, f: Colo
 				var richtung := Vector2.from_angle(TAU * i / 8.0 + PI / 8.0)
 				var lang := 1.0 if i % 2 == 0 else 0.78
 				ci.draw_line(m + richtung * r * 0.62, m + richtung * r * lang, f, b, true)
+		"stern":
+			var zacken := PackedVector2Array()
+			for i in 10:
+				zacken.append(Vector2.from_angle(TAU * i / 10.0 - PI * 0.5) * (0.95 if i % 2 == 0 else 0.42))
+			var stern := _drehen(zacken, m, r, 0.0)
+			ci.draw_colored_polygon(stern, Color(f, 0.3))
+			_umriss(ci, stern, f, b)
+		"salve":
+			for i in 3:
+				var y := -0.55 + i * 0.55
+				ci.draw_line(_p(m, r, Vector2(-0.9, y)), _p(m, r, Vector2(0.45, y)), Color(f, 0.5 + 0.25 * i), b * 0.7, true)
+				ci.draw_colored_polygon(_drehen(PackedVector2Array([Vector2(0.45, y - 0.16), Vector2(0.92, y), Vector2(0.45, y + 0.16)]), m, r, 0.0), f)
+		"lunge":
+			for seite in [-1.0, 1.0]:
+				var fluegel := PackedVector2Array([Vector2(0.12 * seite, -0.45), Vector2(0.6 * seite, -0.3), Vector2(0.8 * seite, 0.35),
+					Vector2(0.55 * seite, 0.85), Vector2(0.15 * seite, 0.6)])
+				_umriss(ci, _drehen(fluegel, m, r, 0.0), f, b)
+			ci.draw_line(_p(m, r, Vector2(0, -0.95)), _p(m, r, Vector2(0, -0.3)), f, b, true)
+		"spritze":
+			var koerper := PackedVector2Array([Vector2(-0.2, -0.55), Vector2(0.2, -0.55), Vector2(0.2, 0.45), Vector2(-0.2, 0.45)])
+			_umriss(ci, _drehen(koerper, m, r, 0.6), f, b)
+			ci.draw_line(_p(m, r, Vector2(0, 0.45), 0.6), _p(m, r, Vector2(0, 0.95), 0.6), f, b * 0.7, true)
+			ci.draw_line(_p(m, r, Vector2(0, -0.55), 0.6), _p(m, r, Vector2(0, -0.85), 0.6), f, b, true)
+			ci.draw_line(_p(m, r, Vector2(-0.3, -0.85), 0.6), _p(m, r, Vector2(0.3, -0.85), 0.6), f, b, true)
+			ci.draw_colored_polygon(_drehen(PackedVector2Array([Vector2(-0.2, 0.0), Vector2(0.2, 0.0), Vector2(0.2, 0.45), Vector2(-0.2, 0.45)]), m, r, 0.6), Color(f, 0.5))
+		"granate":
+			ci.draw_arc(m + Vector2(0, r * 0.2), r * 0.62, 0, TAU, 32, f, b, true)
+			ci.draw_rect(Rect2(_p(m, r, Vector2(-0.22, -0.68)), Vector2(r * 0.44, r * 0.28)), f)
+			ci.draw_arc(_p(m, r, Vector2(0.38, -0.62)), r * 0.2, 0, TAU, 16, f, b * 0.7, true)
+			ci.draw_line(_p(m, r, Vector2(-0.4, 0.2)), _p(m, r, Vector2(0.4, 0.2)), Color(f, 0.5), b * 0.6, true)
+		"faust":
+			_umriss(ci, _drehen(PackedVector2Array([Vector2(-0.6, -0.4), Vector2(0.55, -0.4), Vector2(0.7, 0.1), Vector2(0.5, 0.55),
+				Vector2(-0.4, 0.55), Vector2(-0.65, 0.15)]), m, r, 0.0), f, b)
+			for i in 3:
+				var x := -0.25 + i * 0.3
+				ci.draw_line(_p(m, r, Vector2(x, -0.4)), _p(m, r, Vector2(x, -0.05)), f, b * 0.7, true)
+			ci.draw_line(_p(m, r, Vector2(-0.3, 0.55)), _p(m, r, Vector2(-0.3, 0.95)), f, b, true)
+			ci.draw_line(_p(m, r, Vector2(0.35, 0.55)), _p(m, r, Vector2(0.35, 0.95)), f, b, true)
+		"sturm":
+			for i in 3:
+				ci.draw_arc(m, r * (0.3 + i * 0.28), i * 1.3, i * 1.3 + PI * 1.3, 24, Color(f, 1.0 - i * 0.2), b, true)
+			for i in 4:
+				ci.draw_circle(m + Vector2.from_angle(TAU * i / 4.0 + 0.4) * r * 0.95, b * 1.2, f)
+		"konfetti":
+			var stuecke := [[Vector2(-0.6, -0.5), 0.4], [Vector2(0.4, -0.65), -0.5], [Vector2(0.65, 0.2), 0.9], [Vector2(-0.2, 0.1), -0.2],
+				[Vector2(-0.6, 0.6), 1.2], [Vector2(0.2, 0.7), 0.1]]
+			for s: Array in stuecke:
+				var mitte: Vector2 = s[0]
+				var dreh: float = s[1]
+				ci.draw_colored_polygon(_drehen(PackedVector2Array([Vector2(-0.16, -0.07), Vector2(0.16, -0.07), Vector2(0.16, 0.07),
+					Vector2(-0.16, 0.07)]), _p(m, r, mitte), r, dreh), f)
+		"ente":
+			ci.draw_arc(_p(m, r, Vector2(0.1, 0.3)), r * 0.55, 0, TAU, 32, f, b, true)
+			ci.draw_arc(_p(m, r, Vector2(-0.25, -0.4)), r * 0.32, 0, TAU, 24, f, b, true)
+			ci.draw_colored_polygon(_drehen(PackedVector2Array([Vector2(-0.55, -0.45), Vector2(-0.95, -0.35), Vector2(-0.55, -0.28)]), m, r, 0.0), f)
+			ci.draw_circle(_p(m, r, Vector2(-0.3, -0.48)), b * 0.8, f)
+		"megafon":
+			_umriss(ci, _drehen(PackedVector2Array([Vector2(-0.7, -0.2), Vector2(0.4, -0.7), Vector2(0.4, 0.7), Vector2(-0.7, 0.2)]), m, r, 0.0), f, b)
+			ci.draw_line(_p(m, r, Vector2(-0.5, 0.2)), _p(m, r, Vector2(-0.45, 0.7)), f, b, true)
+			for i in 2:
+				ci.draw_arc(_p(m, r, Vector2(0.45, 0.0)), r * (0.3 + i * 0.25), -0.7, 0.7, 12, Color(f, 0.8 - i * 0.3), b * 0.7, true)
+		"mond":
+			var sichel := PackedVector2Array()
+			for i in 21:
+				sichel.append(Vector2.from_angle(PI * 0.35 + PI * 1.3 * i / 20.0) * 0.85)
+			for i in 21:
+				sichel.append(Vector2(0.3, 0) + Vector2.from_angle(PI * 1.65 - PI * 1.3 * i / 20.0) * 0.62)
+			var p := _drehen(sichel, m, r, 0.0)
+			ci.draw_colored_polygon(p, Color(f, 0.3))
+			_umriss(ci, p, f, b)
+		"leer":
+			ci.draw_arc(m, r * 0.8, 0, TAU, 32, f, b, true)
+			ci.draw_line(_p(m, r, Vector2(-0.55, 0.55)), _p(m, r, Vector2(0.55, -0.55)), f, b, true)
+		"glas":
+			var kelch := PackedVector2Array([Vector2(-0.5, -0.85), Vector2(0.5, -0.85), Vector2(0.3, 0.1), Vector2(-0.3, 0.1)])
+			_umriss(ci, _drehen(kelch, m, r, 0.0), f, b)
+			ci.draw_line(_p(m, r, Vector2(0, 0.1)), _p(m, r, Vector2(0, 0.75)), f, b, true)
+			ci.draw_line(_p(m, r, Vector2(-0.35, 0.8)), _p(m, r, Vector2(0.35, 0.8)), f, b, true)
+			ci.draw_polyline(_drehen(PackedVector2Array([Vector2(0.1, -0.85), Vector2(-0.05, -0.5), Vector2(0.12, -0.3)]), m, r, 0.0), f, b * 0.7, true)
+		"tropfen":
+			var tropfen := PackedVector2Array([Vector2(0, -0.95)])
+			for i in 17:
+				tropfen.append(Vector2(0, 0.25) + Vector2.from_angle(-PI * 0.15 + PI * 1.3 * i / 16.0) * 0.6)
+			var t := _drehen(tropfen, m, r, 0.0)
+			ci.draw_colored_polygon(t, Color(f, 0.35))
+			_umriss(ci, t, f, b)
 		_:
 			ci.draw_circle(m, r * 0.3, f)
 

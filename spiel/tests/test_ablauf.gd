@@ -227,6 +227,7 @@ func teste_bunker() -> void:
 	await teste_verstecken(b)
 	teste_skilltree_im_bunker(b)
 	await teste_talente(b)
+	await teste_tiefenschicht(b)
 	await teste_rohrpost_und_anzug(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
@@ -1302,6 +1303,113 @@ func teste_talente(b: Bunker) -> void:
 	t.funde = 0
 	r.statistik = statistik_vorher
 	sp.gesundheit.wert = sp.gesundheit.maximum
+	sp.global_position = zurueck
+	sp.reset_physics_interpolation()
+	await process_frame
+	r.set_physics_process(true)
+
+
+## Tiefenschicht und Kuriositäten im Bunker: ausgerüstete Perks und eingeschaltete Spielereien wirken während der Partie.
+func teste_tiefenschicht(b: Bunker) -> void:
+	var sp := b.spieler
+	var r := b.regie
+	var t := b.talente
+	if t == null:
+		return
+	r.set_physics_process(false)
+	for k: Zombie in r.lebend.duplicate():
+		k.zurueckziehen()
+	await process_frame
+	var baum := Steuerung.skilltree
+	var splitter_vorher := baum.splitter
+	var statistik_vorher := r.statistik.duplicate()
+	var zurueck := sp.global_position
+	sp.global_position = BunkerPlan.strecken(Vector3(4.5, 0.05, 11.0))
+	sp.reset_physics_interpolation()
+	baum.stufen = {}
+	baum.an = {}
+	for id in ["kopfjaeger", "letzte_kugel", "patronengurt", "zielmarke", "atempause", "notration", "gegenwehr", "kernlese"]:
+		baum.stufen[id] = Skilltree.max_stufe(id)
+		baum.an[id] = true
+	for id in ["konfetti", "quietschen", "ansager"]:
+		baum.stufen[id] = 1
+		baum.an[id] = true
+	t.einrichten(b)
+	t.gefecht_bis = -1.0   # Letztes Gefecht aus teste_talente ist vorbei
+	t.fieber_bis = -1.0
+	pruefe(t.spielereien != null and t.spielereien.an("konfetti") and not t.spielereien.an("mond"), "Spielereien laufen mit den Schaltern")
+	var normal := Wellen.leben(maxi(r.welle, 1), r.stufe)
+	var waffe := sp.waffe
+	var faktor := sp.kopfschuss_faktor
+	# Kopfschuss-Kill mit der letzten Patrone: Letzte Kugel und Kopfjäger
+	waffe.magazin.inhalt = 0
+	var stand := b.konto.stand
+	var z := _talent_zombie(b, Vector3(4.5, 0.05, 8.0), normal)
+	z.treffer(normal * 3.0, &"kopf", z.global_position, Vector3.FORWARD)
+	pruefe(b.konto.stand >= stand + Konto.KILL_KOPF + 150, "Letzte Kugel: +150 Punkte (%d)" % (b.konto.stand - stand))
+	pruefe(is_equal_approx(sp.kopfschuss_faktor, faktor + 0.12), "Kopfjäger: Serie macht Kopfschüsse stärker (%.2f)" % sp.kopfschuss_faktor)
+	z = _talent_zombie(b, Vector3(4.5, 0.05, 8.0), normal)
+	z.treffer(normal * 3.0, &"koerper", z.global_position, Vector3.FORWARD)
+	pruefe(is_equal_approx(sp.kopfschuss_faktor, faktor), "Kopfjäger: ein Körper-Kill bricht die Serie")
+	# Patronengurt und Kernlese zählen Kills
+	waffe.magazin.inhalt = waffe.magazin.groesse
+	var reserve := waffe.magazin.reserve
+	sp.granaten.hand = 0
+	t._gurt = Talente.GURT_JEDER[1] - 1
+	t._lese = Talente.LESE_JEDER[1] - 1
+	z = _talent_zombie(b, Vector3(4.5, 0.05, 8.0), normal)
+	z.treffer(normal * 3.0, &"koerper", z.global_position, Vector3.FORWARD)
+	pruefe(waffe.magazin.reserve == reserve + waffe.magazin.groesse, "Patronengurt: ein Magazin mehr in der Reserve")
+	pruefe(sp.granaten.hand == 1, "Kernlese: eine Handgranate aus Kills")
+	# Zielmarke: markierter Zombie bringt beim Kopfschuss Punkte und einen Kernsplitter
+	z = _talent_zombie(b, Vector3(4.5, 0.05, 8.0), normal)
+	t._marke_vergeben = false
+	t._marke_setzen()
+	pruefe(t.marke == z and z.find_child("Zielmarke", false, false) != null, "Zielmarke sitzt über einem Zombie")
+	stand = b.konto.stand
+	var splitter := baum.splitter
+	z.treffer(normal * 3.0, &"kopf", z.global_position, Vector3.FORWARD)
+	pruefe(b.konto.stand >= stand + 500 and baum.splitter == splitter + 1 and t.marke == null, "Zielmarke: +500 Punkte und ein Kernsplitter")
+	# Notration und Gegenwehr beim Treffer, Atempause am Wellenende
+	var nah := _talent_zombie(b, Vector3(4.5, 0.05, 10.0), 100000.0)
+	t._notration_frei = true
+	sp.gesundheit.wert = sp.gesundheit.maximum * 0.3
+	sp.schaden_nehmen(sp.gesundheit.maximum * 0.1, nah.global_position)
+	pruefe(is_equal_approx(sp.gesundheit.wert, sp.gesundheit.maximum * 0.2 + 80.0) or sp.gesundheit.wert == sp.gesundheit.maximum,
+		"Notration: unter einem Viertel spritzt der Anzug 80 Leben nach (%.1f)" % sp.gesundheit.wert)
+	pruefe(nah.leben < 100000.0, "Gegenwehr: der Angreifer bekommt einen Schlag zurück")
+	sp.gesundheit.wert = 10.0
+	t._welle_endet(1)
+	pruefe(is_equal_approx(sp.gesundheit.wert, sp.gesundheit.maximum), "Atempause: volles Leben am Wellenende")
+	# Blutpreis: nichts aus dem Skilltree heilt mehr
+	baum.stufen["blutpreis"] = 1
+	baum.an["blutpreis"] = true
+	t.einrichten(b)
+	sp.gesundheit.wert = 10.0
+	t._welle_endet(2)
+	pruefe(is_equal_approx(sp.gesundheit.wert, 10.0), "Blutpreis: keine Heilung am Wellenende")
+	# Startwerte: Glaskanone, Habenichts, Sprengmeister
+	var maximum := sp.gesundheit.maximum
+	var konto := b.konto.stand
+	t.w = {"glaskanone": 1, "habenichts": 1, "granaten_start": 2}
+	sp.granaten.hand = Granaten.HAND_START
+	t._start_werte()
+	pruefe(is_equal_approx(sp.gesundheit.maximum, roundf(maximum * 0.5)) and is_equal_approx(sp.schaden_faktor, Talente.GLASKANONE_SCHADEN),
+		"Glaskanone: halbes Leben, mehr Schaden")
+	pruefe(b.konto.stand == 0 and sp.granaten.hand == Granaten.HAND_START + 2, "Habenichts und Sprengmeister wirken zum Start")
+	# aufräumen
+	nah.zurueckziehen()
+	sp.gesundheit.maximum = maximum
+	sp.gesundheit.wert = maximum
+	sp.schaden_faktor = 1.0
+	b.konto.stand = konto
+	baum.stufen = {}
+	baum.an = {}
+	baum.splitter = splitter_vorher
+	t.einrichten(b)
+	t.funde = 0
+	t.marke = null
+	r.statistik = statistik_vorher
 	sp.global_position = zurueck
 	sp.reset_physics_interpolation()
 	await process_frame

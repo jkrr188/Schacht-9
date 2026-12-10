@@ -77,6 +77,13 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   während der Partie wirkt (Kopfgeld, Kaltes Blut, Jagdfieber, Lebensfunke, Adrenalin, Dickes Fell, Kernmagnet mit
   Kernsplittern zum Einsammeln, Bunkerzins, Funkenschlag, Zeitsplitter, Kernstücke) läuft in `skilltree/talente.gd` über
   `Regie.kill`. Neue Knoten sind eine Zeile in `skilltree/skilltree.gd`.
+  Drei Seiten (Reiter oben, `Skilltree.SEITEN`): **Grundschicht** (die 21 Knoten oben), **Tiefenschicht** (je Zweig
+  sechs Perks hinter dem Kernstück plus ein zweites Kernstück bei 900 Splittern: Kopfsalve, Letztes Gefecht, Splittersturm)
+  und **Kuriositäten** (Schalter: Unfug wie Konfetti, Quietschköpfe, Ansager, Mondschwerkraft, Zeitlupen-Finale in
+  `skilltree/spielereien.gd`; Wagnis wie Glaskanone oder Blutpreis, schwerer und dafür mehr Kernsplitter). Perks der
+  Tiefenschicht wirken nur ausgerüstet: 3 Plätze, ab Rang „Schachtmeister“ einer mehr je Rang (höchstens 9 von 18),
+  Umstecken per Rechtsklick oder R kostet nichts. Im freien Modus sind alle Schalter frei. Alles zusammen kostet rund
+  4.200 Kernsplitter (16 Ränge).
 - **Werkbank** in der Werkstatt: An einer Lochwand hängen in zwei Reihen 18 Aufsätze für sechs Plätze (Optik: Rotpunkt-,
   Holovisier, Zielfernrohr für Gewehr und Revolver · Lauf: Schalldämpfer, langer, kurzer, Präzisions- und schwerer Lauf ·
   Unterlauf: Griff, Laser mit sichtbarem Strahl · Magazin: groß, Trommel, Schnellwechsel, Gurt · Schaft: Klapp- und
