@@ -449,18 +449,6 @@ func aufbauspritze(sp: Spieler, k: Kaufpunkt, leben: float, kreuz: StandardMater
 	Effekte.klang_bei(self, Klang.kaufen(), k.global_position, -4.0)
 
 
-## Prüfung für Munition, die in jede Waffe passt (Munitionskiste der Waffenkammer).
-static func munition_fehlt(sp: Spieler) -> String:
-	if sp == null or sp.waffe == null:
-		return "-"
-	return "Munition ist voll" if sp.waffe.munition_voll() else ""
-
-
-func munition_nachfuellen(sp: Spieler, k: Kaufpunkt) -> void:
-	sp.waffe.munition_auffuellen()
-	Effekte.klang_bei(self, Klang.kaufen(), k.global_position, -4.0)
-
-
 ## Sicherung zum Aufheben (ort = wo sie liegt, auf einem Tisch oder im Kasten): leuchtet gelb, verschwindet beim Nehmen.
 func sicherung_auslegen(ort: Vector3, drehung: float) -> Kaufpunkt:
 	var teil := Node3D.new()
@@ -633,6 +621,8 @@ func _skilltree_anwenden() -> void:
 	spieler.kopfschuss_faktor = 1.0 + float(w.get("kopfschuss", 0.0))
 	spieler.sprint_faktor = 1.0 + float(w.get("sprint", 0.0))
 	spieler.anzug.plaetze = Anzug.PLAETZE + int(w.get("anzug_plaetze", 0))
+	if Steuerung.frei and Steuerung.modus != Steuerung.RUN:
+		konto.stand = Konto.startpunkte(true)
 	konto.stand += int(w.get("startpunkte", 0))
 	rohrpost.sonder_chance = Rohrpost.SONDER_CHANCE * (1.0 + float(w.get("glueck", 0.0)))
 

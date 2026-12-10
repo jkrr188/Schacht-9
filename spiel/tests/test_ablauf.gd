@@ -190,6 +190,7 @@ func teste_kaufpunkt() -> void:
 
 func teste_bunker() -> void:
 	Steuerung.startwaffe = Arsenal.START   # nicht speichern: die Wahl im Menü bleibt
+	Steuerung.frei = false                 # normaler Modus: 500 Startpunkte, nackte Waffe (_alle stellt es zurück)
 	change_scene_to_file("res://maps/bunker/bunker.tscn")
 	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
 	var b := current_scene as Bunker
@@ -356,7 +357,19 @@ func teste_fluegel(b: Bunker) -> void:
 		match k.text:
 			"Sicherung nehmen": sicherungen.append(k)
 			"Aufbauspritze (+50 Leben)": spritze = k
-			"Munitionskiste": kiste = k
+			"Munitionskiste":
+				if BunkerPlan.bereich_von(k.global_position) == BunkerPlan.WAFFENKAMMER:
+					kiste = k
+	# Kisten in Kantine, Leitstand und Waffenkammer, keine vor einem Schott
+	var kisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Munitionskiste)
+	var kisten_orte := kisten.map(func(k): return BunkerPlan.bereich_von(k.global_position))
+	pruefe(kisten.size() == 3 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
+		and BunkerPlan.WAFFENKAMMER in kisten_orte, "Munitionskisten in Kantine, Leitstand und Waffenkammer (%s)" % [kisten_orte])
+	for k in kisten:
+		var naechstes := INF
+		for s in b.schotte:
+			naechstes = minf(naechstes, Vector2(s.global_position.x - k.global_position.x, s.global_position.z - k.global_position.z).length())
+		pruefe(naechstes > 3.0, "Munitionskiste steht nicht vor einem Schott (%.1f m)" % naechstes)
 	var orte := {}
 	for k in sicherungen:
 		orte[BunkerPlan.bereich_von(k.global_position)] = true
@@ -380,7 +393,8 @@ func teste_fluegel(b: Bunker) -> void:
 		pruefe(kiste.hindernis(sp) == "Munition ist voll", "volle Waffe: Kiste bietet nichts an")
 		sp.waffe.magazin.reserve = 0
 		stand = b.konto.stand
-		pruefe(kiste.benutzen(sp) and b.konto.stand == stand - Fluegel.KISTE_PREIS, "Munitionskiste kostet %d" % Fluegel.KISTE_PREIS)
+		var preis := Munitionskiste.preis_fuer(sp.waffe.daten)
+		pruefe(kiste.benutzen(sp) and b.konto.stand == stand - preis, "Munitionskiste kostet %d" % preis)
 		pruefe(sp.waffe.munition_voll(), "Waffe ist danach voll")
 	# Aufbauspritze: einmal mehr Leben
 	pruefe(spritze != null and BunkerPlan.bereich_von(spritze.global_position) == BunkerPlan.KRANKENSTATION, "Aufbauspritze in der Krankenstation")
@@ -1274,6 +1288,13 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	var rohr := b.rohrpost
 	var station := rohr.stationen[rohr.aktiv]
 	pruefe(rohr.stationen.size() >= 3, "Rohrpost hat mehrere Stationen")
+	# vor jeder Station ist Boden frei: nichts verstellt sie
+	for s in rohr.stationen:
+		var vorn := s.global_position + s.global_basis.z * 1.3
+		vorn.y -= 1.18
+		var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, vorn)
+		var weg := Vector2(nah.x - vorn.x, nah.z - vorn.z).length()
+		pruefe(weg < 0.35, "vor der Rohrpost in %s ist Platz (%.2f m)" % [BunkerPlan.NAMEN[s.bereich], weg])
 	pruefe(station.aktiv and not rohr.stationen[1].aktiv, "eine einzige Station ist aktiv")
 	pruefe(BunkerPlan.bereich_von(station.global_position) == station.bereich, "Startstation liegt in der Schachthalle")
 	for i in 12:

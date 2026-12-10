@@ -116,8 +116,8 @@ func _leitstand() -> void:
 	bau.block(_ort(glas_x, 3.1, t / 2.0), Vector3(0.12, 0.1, t - 2.4), _stahl, false)
 	bau.modell(STATION + "computer-system.glb", _ort(-2.0, 0, 0.6), 0.0, 1.8)
 	bau.modell(STATION + "computer-system.glb", _ort(-4.0, 0, 0.6), 0.0, 1.8)
-	_tisch(_ort(-3.4, 0, 4.4), 90.0, [STATION + "computer-screen.glb", STATION + "computer.glb"])
-	bau.modell(STATION + "chair-cushion.glb", _ort(-4.6, 0, 4.6), 90.0, 1.7, false)
+	_tisch(_ort(-3.4, 0, 8.4), 90.0, [STATION + "computer-screen.glb", STATION + "computer.glb"])   # vor der Rohrpost bleibt Platz
+	bau.modell(STATION + "chair-cushion.glb", _ort(-4.6, 0, 8.6), 90.0, 1.7, false)
 	_schild("→ FUNKZENTRALE", _ort(-0.03, 3.9, 13.3), Vector3(-1, 0, 0), 0.005)
 	_schild("FUNK", _ort(glas_x + 0.08, 2.6, 3.2), Vector3(1, 0, 0), 0.006, Color(0.8, 0.88, 0.85, 0.7))
 	# Pfeiler, Aktenschränke und Deckung im Westteil
@@ -127,6 +127,7 @@ func _leitstand() -> void:
 	for sz in [3.0, 3.75, 4.5]:
 		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, sz), 90.0, 1.9)
 	bau.modell(PROPS + "couch.gltf", _ort(12.0, 0, -1.0), 180.0, 1.3)
+	_munitionskiste(_ort(20.0, 0, -0.001), Vector3(0, 0, -1))   # Munition für alle Waffen auch oben
 	_brett(_ort(15.5, 1.7, -0.001), Vector3(0, 0, -1))
 	bau.modell(STATION + "chair.glb", _ort(13.0, 0, 11.6), 200.0, 1.7, false)
 	bau.modell(PROPS + "blood_3.gltf", _ort(18.6, 0, 11.0), 40.0, 1.0, false)
