@@ -1,7 +1,7 @@
 class_name Klang
 extends RefCounted
-## Klänge: Waffe und Treffer werden prozedural als AudioStreamWAV erzeugt, Zombie-Stimmen und Fernes aus dem
-## Sprachsynthesizer (Stimme, Atmo) sind gebacken (klang/gebacken/), Schritte je Boden baut Boden,
+## Klänge: Kleines (Klicks, Treffer) wird prozedural als AudioStreamWAV erzeugt; Schüsse (Schussklang), Zombie-Stimmen
+## und Fernes (Stimme, Atmo) sind gebacken (klang/gebacken/), Schritte je Boden baut Boden,
 ## Geräusche der Umgebung kommen aus den Kenney-Paketen in assets/klang/ (CC0). Hall je Raum und die
 ## Atmo im Bunker steuert die Klangregie. Ergebnisse werden zwischengespeichert, jeder Klang wird nur einmal
 ## berechnet bzw. geladen.
@@ -14,25 +14,22 @@ const FERN := 16.0
 ## Höchstens so viele Leerlauf-Rufe in STIMMEN_FENSTER Sekunden (ferne zählen strenger), sonst wird es ein Chor.
 const STIMMEN_HOECHSTENS := 3
 const STIMMEN_FENSTER := 2.0
-## Schussklänge je Waffenart: Druck (Hz), Abklingen von Knall und Körper, Länge des Ausklangs (s), Körper, Lautstärke, Saat.
-const SCHUSS := {
-	"pistole": {"druck": 90.0, "knall": 55.0, "koerper": 14.0, "dauer": 0.9, "tief": 3.0, "laut": 0.75, "saat": 9},
-	"revolver": {"druck": 62.0, "knall": 38.0, "koerper": 9.0, "dauer": 1.3, "tief": 4.2, "laut": 0.85, "saat": 21},
-	"schrot": {"druck": 48.0, "knall": 26.0, "koerper": 7.0, "dauer": 1.4, "tief": 5.5, "laut": 0.9, "saat": 33},
-	"mp": {"druck": 120.0, "knall": 75.0, "koerper": 22.0, "dauer": 0.5, "tief": 2.4, "laut": 0.62, "saat": 44},
-	"gedaempft": {"druck": 150.0, "knall": 140.0, "koerper": 45.0, "dauer": 0.3, "tief": 1.4, "laut": 0.38, "saat": 71},
-	"resonanz": {"druck": 55.0, "knall": 30.0, "koerper": 6.0, "dauer": 1.5, "tief": 5.0, "laut": 0.85, "saat": 99},
-	"gewehr": {"druck": 75.0, "knall": 48.0, "koerper": 16.0, "dauer": 0.75, "tief": 3.4, "laut": 0.72, "saat": 57},
-	"wachpistole": {"druck": 78, "knall": 47, "koerper": 12, "dauer": 0.98, "tief": 3.3, "laut": 0.76, "saat": 84},
-	"schnellfeuerpistole": {"druck": 139, "knall": 91, "koerper": 27, "dauer": 0.42, "tief": 2.1, "laut": 0.64, "saat": 15},
-	"doppelflinte": {"druck": 43, "knall": 31, "koerper": 6.5, "dauer": 1.52, "tief": 5.6, "laut": 0.88, "saat": 46},
-	"zerleger": {"druck": 96, "knall": 51, "koerper": 13, "dauer": 0.83, "tief": 3.8, "laut": 0.74, "saat": 58},
-	"nietkanone": {"druck": 173, "knall": 83, "koerper": 19, "dauer": 0.52, "tief": 2.7, "laut": 0.74, "saat": 96},
-	"bohrkopf": {"druck": 38, "knall": 33, "koerper": 8, "dauer": 1.21, "tief": 5.2, "laut": 0.82, "saat": 80},
-}
+## Schussklänge je Waffenart (Werte der Schichten in Schussklang.ARTEN, gebacken in klang/gebacken/).
+const SCHUSS := Schussklang.ARTEN
+## Bus der Schüsse: eigener Hall (kräftiger als bei „Raum“) und ein Begrenzer, damit Dauerfeuer nicht übersteuert.
+const BUS_SCHUSS := &"Schuss"
+## Bus für alles hinter einer Wand: dumpf und leiser, läuft danach in den Hall von „Raum“.
+const BUS_DUMPF := &"Dumpf"
+const DUMPF_HZ := 650.0
+const DUMPF_DB := -5.0
+
+## Hall der Schüsse ohne Klangregie (Grube, Schießstand).
+const SCHUSS_GRUNDHALL := {"room_size": 0.7, "damping": 0.4, "wet": 0.3, "dry": 1.0, "spread": 0.9, "hipass": 0.18,
+	"predelay_msec": 35.0, "predelay_feedback": 0.15}
 
 static var _cache := {}
 static var _rufe: Array[float] = []   ## Zeitpunkte der letzten Leerlauf-Rufe (s)
+static var _schuesse := {}            ## Schussklänge (AudioStream → true), damit ihre Spieler auf den Bus „Schuss“ kommen
 
 
 ## Erzeugt alle Klänge vorab, damit der erste Schuss nicht ruckelt.
@@ -47,6 +44,63 @@ static func vorbereiten() -> void:
 			datei_unter(Stimme.pfad(art, v))
 	for art in Atmo.ARTEN:
 		atmo(art)
+	schuss_bus()
+	schuss_hall_setzen(SCHUSS_GRUNDHALL)
+	# Wer einen Schussklang spielt (Waffe), kommt auf den Bus „Schuss“ – ohne dass die Waffe davon wissen muss.
+	var baum := Engine.get_main_loop() as SceneTree
+	if baum and not baum.node_added.is_connected(_knoten_neu):
+		baum.node_added.connect(_knoten_neu)
+
+
+static func _knoten_neu(knoten: Node) -> void:
+	var spieler := knoten as AudioStreamPlayer
+	if spieler and spieler.stream and _schuesse.has(spieler.stream) and spieler.bus == &"Master":
+		spieler.bus = schuss_bus()
+
+
+## Bus „Schuss“ (legt ihn beim ersten Mal an): Hall wie der Raum, nur kräftiger, dahinter ein Begrenzer.
+static func schuss_bus() -> StringName:
+	if AudioServer.get_bus_index(BUS_SCHUSS) < 0:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, BUS_SCHUSS)
+		AudioServer.set_bus_send(i, &"Master")
+		AudioServer.add_bus_effect(i, AudioEffectReverb.new())
+		var grenze := AudioEffectHardLimiter.new()
+		grenze.ceiling_db = -0.5
+		AudioServer.add_bus_effect(i, grenze)
+		schuss_hall_setzen(SCHUSS_GRUNDHALL)
+	return BUS_SCHUSS
+
+
+## Der Hall auf dem Bus „Schuss“ (null, solange es ihn nicht gibt).
+static func schuss_effekt() -> AudioEffectReverb:
+	var i := AudioServer.get_bus_index(BUS_SCHUSS)
+	if i < 0 or AudioServer.get_bus_effect_count(i) == 0:
+		return null
+	return AudioServer.get_bus_effect(i, 0) as AudioEffectReverb
+
+
+static func schuss_hall_setzen(werte: Dictionary) -> void:
+	var hall := schuss_effekt()
+	if hall:
+		for wert in werte:
+			hall.set(wert, werte[wert])
+
+
+## Bus „Dumpf“ (legt ihn beim ersten Mal an): Tiefpass für Geräusche hinter Wänden, geht weiter in „Raum“.
+static func dumpf_bus() -> StringName:
+	if AudioServer.get_bus_index(BUS_DUMPF) < 0:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, BUS_DUMPF)
+		AudioServer.set_bus_send(i, &"Raum" if AudioServer.get_bus_index(&"Raum") >= 0 else &"Master")
+		AudioServer.set_bus_volume_db(i, DUMPF_DB)
+		var tief := AudioEffectLowPassFilter.new()
+		tief.cutoff_hz = DUMPF_HZ
+		tief.resonance = 0.5
+		AudioServer.add_bus_effect(i, tief)
+	return BUS_DUMPF
 
 
 ## Bus „Raum“ mit Hall für alle Geräusche in einer Map (Schritte der Zombies, Schotte, Tropfen …). Legt ihn einmal
@@ -67,6 +121,8 @@ static func raum_hall() -> void:
 	hall.hipass = 0.1
 	hall.predelay_msec = 30.0
 	hall.predelay_feedback = 0.12
+	schuss_bus()
+	schuss_hall_setzen(SCHUSS_GRUNDHALL)
 
 
 ## Der Hall auf dem Bus „Raum“ (null, solange es ihn nicht gibt).
@@ -86,12 +142,24 @@ static func hoerer() -> Vector3:
 	return kamera.global_position
 
 
-static func schuss(art := "pistole") -> AudioStreamWAV:
-	var werte: Dictionary = SCHUSS.get(art, SCHUSS["pistole"])
-	if art == "resonanz":
-		# Stufe 3 der Resonanzkammer: Knall mit singendem Nachhall darüber
-		return _hole(&"schuss_resonanz", func(): return _mischen(_schuss(werte), _gleiten(1.2, 1400.0, 300.0, 0.35)))
-	return _hole(StringName("schuss_" + art), func(): return _schuss(werte))
+## Schussklang einer Waffenart: die gebackenen Varianten, bei jedem Schuss eine andere (Schussklang).
+## Fehlt eine gebackene Datei, wird der Schuss hier gerechnet.
+static func schuss(art := "pistole") -> AudioStream:
+	if not SCHUSS.has(art):
+		art = "pistole"
+	var schluessel := StringName("schuss_" + art)
+	if not _cache.has(schluessel):
+		var wahl := AudioStreamRandomizer.new()
+		wahl.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+		for v in Schussklang.VARIANTEN:
+			var strom := datei_unter(Schussklang.pfad(art, v))
+			if strom:
+				wahl.add_stream(-1, strom)
+		if wahl.streams_count == 0:
+			wahl.add_stream(-1, Schussklang.rechnen(art, 0))
+		_cache[schluessel] = wahl
+		_schuesse[wahl] = true
+	return _cache[schluessel]
 
 
 ## Klänge der Resonanzen: sog, blitz, echo, splitter, seele, zeit, implosion und schuss_<art> (Schicht über dem Schuss).
@@ -349,42 +417,6 @@ static func _zu_wav(proben: PackedFloat32Array) -> AudioStreamWAV:
 	wav.stereo = false
 	wav.data = daten
 	return wav
-
-
-## Schuss: scharfer Knall (Rauschen), tiefer Druck (Sinus) und Hall-Ausklang. Die Werte je Waffenart stehen in SCHUSS.
-static func _schuss(w: Dictionary) -> AudioStreamWAV:
-	var z := RandomNumberGenerator.new()
-	z.seed = int(w.saat)
-	var dauer: float = w.dauer
-	var n := int(RATE * dauer)
-	var p := PackedFloat32Array()
-	p.resize(n)
-	var tief := 0.0
-	var hall := 0.0
-	var knall_ab: float = w.knall
-	var koerper_ab: float = w.koerper
-	var druck_hz: float = w.druck
-	var tief_stark: float = w.tief
-	var laut: float = w.laut
-	var ausklang_ab := 4.0 / dauer
-	# Kurzer mechanischer Anschlag hinter dem Knall, zeitlich an die Klangfamilie gekoppelt.
-	var anschlag_start := 3.8 / druck_hz
-	for i in n:
-		var t := float(i) / RATE
-		var r := z.randf_range(-1.0, 1.0)
-		var knall := r * exp(-t * knall_ab)
-		tief += (r - tief) * 0.08  # Tiefpass für den Körper
-		var koerper := tief * tief_stark * exp(-t * koerper_ab)
-		var druck := sin(TAU * (druck_hz - druck_hz * 0.55 * t) * t) * exp(-t * 18.0) * 0.9
-		hall += (r - hall) * 0.03
-		var ausklang := hall * 1.6 * exp(-t * ausklang_ab) * smoothstep(0.0, 0.03, t)
-		var anschlag := 0.0
-		var alter := t - anschlag_start
-		if alter >= 0.0 and alter < 0.06:
-			var metall := sin(TAU * druck_hz * 17.0 * alter)
-			anschlag = (0.32 * metall + 0.23 * r) * exp(-alter * 125.0) * smoothstep(0.0, 0.001, alter)
-		p[i] = (knall * 0.9 + koerper + druck + ausklang + anschlag) * laut
-	return _zu_wav(_weich(p))
 
 
 ## Zwei Klänge nacheinander (mit Pause in Sekunden) zu einem zusammengesetzt.

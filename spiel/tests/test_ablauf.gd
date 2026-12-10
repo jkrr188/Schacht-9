@@ -216,6 +216,7 @@ func teste_klangregie(b: Bunker) -> void:
 	for i in 8:
 		regie._fernes_geraeusch()
 	pruefe(Klang.schritt() != null, "Schritt im Bunker")
+	await teste_schuss_und_waende(b, regie)
 
 
 func _weg_erreicht(b: Bunker, von: Vector3, nach: Vector3) -> bool:
@@ -1935,3 +1936,44 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 func nahe_genug(a: float, b: float, text: String) -> void:
 	pruefe(absf(a - b) < 0.01, "%s (ist %s, erwartet %s)" % [text, a, b])
 
+
+## Schüsse hallen im Raum (Bus „Schuss“), Klänge hinter einer Wand laufen dumpf (Bus „Dumpf“).
+func teste_schuss_und_waende(b: Bunker, regie: Klangregie) -> void:
+	var sp := b.spieler
+	pruefe(sp.waffe._audio.bus == Klang.BUS_SCHUSS, "Waffe schießt über den Bus „Schuss“")
+	pruefe(await warte_bis(func(): return absf(Klang.schuss_effekt().room_size - float(regie.ziel_schuss.room_size)) < 0.05, 3.0), "Hall der Schüsse folgt dem Raum")
+	var ohr := Klang.hoerer()
+	var vorn := -sp.kamera.global_transform.basis.z
+	vorn.y = 0.0
+	vorn = vorn.normalized()
+	var frei := AudioStreamPlayer3D.new()
+	frei.bus = &"Raum"
+	b.add_child(frei)
+	frei.global_position = ohr + vorn * 2.0
+	var fremd := AudioStreamPlayer3D.new()   # anderer Bus: bleibt unberührt
+	b.add_child(fremd)
+	fremd.global_position = ohr + vorn * 3.5
+	var hinten := AudioStreamPlayer3D.new()
+	hinten.bus = &"Raum"
+	b.add_child(hinten)
+	hinten.global_position = ohr + vorn * 3.5
+	var wand := b.bau.kollision(Transform3D(Basis.IDENTITY, ohr + vorn * 2.8), Vector3(0.5, 3.0, 0.5))
+	await physics_frame
+	await physics_frame
+	await warte(0.3)
+	pruefe(frei.bus == &"Raum", "freie Sicht: Klang bleibt klar")
+	pruefe(hinten.bus == Klang.BUS_DUMPF, "hinter der Wand: Klang wird dumpf")
+	pruefe(fremd.bus == &"Master", "Klänge auf anderen Bussen bleiben, wie sie sind")
+	pruefe(Klangregie.verdeckt(b.get_world_3d().direct_space_state, ohr, hinten.global_position), "Strahl trifft die Wand")
+	wand.queue_free()
+	b.bau.hindernisse.pop_back()
+	await physics_frame
+	await physics_frame
+	await warte(0.3)
+	pruefe(hinten.bus == &"Raum", "Wand weg: wieder klar")
+	for k in [frei, fremd, hinten]:
+		k.queue_free()
+	await process_frame
+	regie._waende_pruefen()
+	regie._waende_pruefen()
+	pruefe(regie._quellen.all(func(q): return is_instance_valid(q)), "freigegebene Klänge fliegen aus der Liste")

@@ -3,9 +3,15 @@ extends Node
 ## Klang einer Map aus Räumen (Bunker): Der Hall des Busses „Raum“ folgt dem Raum, in dem der Spieler steht
 ## (enge Gänge flattern kurz, die Reaktorhalle hallt lange nach), die Schritte bekommen den Boden des Raums,
 ## und rund um den Spieler ächzt, klopft und rumpelt der Bunker aus der Ferne. Dazu der Grundton der Lüftung.
-## Kostet kaum etwas: ein Raumwechsel wird viermal pro Sekunde geprüft, Fernes kommt alle paar Sekunden.
+## Schüsse hallen über den Bus „Schuss“ im selben Raum, nur kräftiger. Was hinter einer Wand klingt (Zombies,
+## Schritte, Einschläge), wird dumpf: ein Strahl vom Ohr zur Quelle entscheidet, ob sie über „Raum“ oder „Dumpf“ läuft.
+## Kostet kaum etwas: ein Raumwechsel wird viermal pro Sekunde geprüft, Fernes kommt alle paar Sekunden, die
+## Strahlen laufen zehnmal pro Sekunde und nur für Quellen in Hörweite.
 
 const TAKT := 0.25            ## so oft wird geschaut, in welchem Raum der Spieler ist (s)
+const WAND_TAKT := 0.1        ## so oft wird geprüft, was hinter einer Wand klingt (s)
+const WAND_EBENE := 1         ## Kollisionsebene von Wänden, Schotten und festen Dingen
+const WAND_HOECHSTENS := 40   ## so viele Strahlen je Prüfung, der Rest kommt beim nächsten Mal dran
 const ABSTAND := Vector2(4.0, 9.0)  ## Pause zwischen zwei fernen Geräuschen (s)
 ## Geräusche aus der Ferne: Klang, Lautstärke (dB), Abstand zum Spieler (m), Gewicht.
 const FERNES := [
@@ -20,7 +26,11 @@ const FERNES := [
 var raeume: Array = []        ## [{rechteck: Rect2, hoehe, boden, gang}] wie BunkerPlan.RAEUME
 var raum: Dictionary = {}     ## Raum, in dem der Spieler gerade steht
 var ziel_hall: Dictionary = {}
+var ziel_schuss: Dictionary = {}   ## Hall der Schüsse im Raum
 var _takt := 0.0
+var _wand_takt := 0.0
+var _quellen: Array[AudioStreamPlayer3D] = []   ## alle 3D-Klänge der Map (Stimmen, Schritte, Effekte)
+var _reihe := 0
 var _fernes := 3.0
 var _grundton: AudioStreamPlayer
 var _zufall := RandomNumberGenerator.new()
@@ -34,6 +44,10 @@ func _init(liste: Array = []) -> void:
 func _ready() -> void:
 	_zufall.randomize()
 	Klang.raum_hall()
+	Klang.dumpf_bus()
+	for k in get_parent().find_children("*", "AudioStreamPlayer3D", true, false):
+		_quellen.append(k as AudioStreamPlayer3D)
+	get_tree().node_added.connect(_knoten_neu)
 	_grundton = AudioStreamPlayer.new()
 	var strom := Klang.atmo("grundton")
 	if strom:
@@ -54,6 +68,10 @@ func _process(delta: float) -> void:
 		_raum_pruefen()
 	if not ziel_hall.is_empty():
 		_hall_angleichen(1.0 - exp(-3.0 * delta))
+	_wand_takt -= delta
+	if _wand_takt <= 0.0:
+		_wand_takt = WAND_TAKT
+		_waende_pruefen()
 	_fernes -= delta
 	if _fernes <= 0.0:
 		_fernes = _zufall.randf_range(ABSTAND.x, ABSTAND.y)
@@ -69,6 +87,7 @@ func _raum_pruefen() -> void:
 		return
 	raum = neu
 	ziel_hall = hall_fuer(raum)
+	ziel_schuss = schuss_hall_fuer(raum)
 	Boden.im_raum = Boden.aus_plan(raum.get("boden", "nass"))
 
 
@@ -97,15 +116,71 @@ static func hall_fuer(r: Dictionary) -> Dictionary:
 	}
 
 
+## Hall der Schüsse im Raum: derselbe Raum, aber ein Schuss regt ihn viel stärker an als ein Schritt. In großen
+## Hallen rollt der Knall lange aus, im Gang schlägt er kurz und hart zurück.
+static func schuss_hall_fuer(r: Dictionary) -> Dictionary:
+	var hall := hall_fuer(r)
+	var gang: bool = r.get("gang", false)
+	hall["room_size"] = minf(float(hall.room_size) + 0.08, 0.97)
+	hall["wet"] = 0.34 if gang else 0.24 + 0.3 * float(hall.room_size)
+	hall["damping"] = float(hall.damping) * 0.8
+	return hall
+
+
 func _hall_angleichen(k: float) -> void:
-	var hall := Klang.raum_effekt()
+	_angleichen(Klang.raum_effekt(), ziel_hall, k)
+	_angleichen(Klang.schuss_effekt(), ziel_schuss, k)
+
+
+func _angleichen(hall: AudioEffectReverb, ziel: Dictionary, k: float) -> void:
 	if hall == null:
 		return
-	for wert in ziel_hall:
+	for wert in ziel:
 		var ist: float = hall.get(wert)
-		var soll: float = ziel_hall[wert]
+		var soll: float = ziel[wert]
 		if absf(ist - soll) > 0.001:
 			hall.set(wert, lerpf(ist, soll, k))
+
+
+func _knoten_neu(knoten: Node) -> void:
+	if knoten is AudioStreamPlayer3D and get_parent().is_ancestor_of(knoten):
+		_quellen.append(knoten as AudioStreamPlayer3D)
+
+
+## Steht zwischen Ohr und Quelle etwas Festes? Dann läuft die Quelle über den Bus „Dumpf“, sonst über „Raum“.
+## Angefasst wird nur, was auf einem der beiden Busse liegt und in Hörweite ist.
+func _waende_pruefen() -> void:
+	var ohr := Klang.hoerer()
+	if ohr == Vector3.INF or _quellen.is_empty():
+		return
+	var raum_physik := (get_parent() as Node3D).get_world_3d().direct_space_state
+	var strahlen := 0
+	var n := _quellen.size()
+	var i := 0
+	while i < n and strahlen < WAND_HOECHSTENS:
+		i += 1
+		_reihe = (_reihe + 1) % _quellen.size()
+		var q := _quellen[_reihe]
+		if not is_instance_valid(q):
+			_quellen.remove_at(_reihe)
+			if _quellen.is_empty():
+				return
+			continue
+		if not q.is_inside_tree() or (q.bus != &"Raum" and q.bus != Klang.BUS_DUMPF):
+			continue
+		var ort := q.global_position
+		if q.max_distance > 0.0 and ort.distance_squared_to(ohr) > q.max_distance * q.max_distance:
+			continue
+		strahlen += 1
+		q.bus = Klang.BUS_DUMPF if verdeckt(raum_physik, ohr, ort) else &"Raum"
+
+
+## Liegt zwischen zwei Orten eine Wand (Kollisionsebene der Map)?
+static func verdeckt(physik: PhysicsDirectSpaceState3D, von: Vector3, nach: Vector3) -> bool:
+	if physik == null or von.distance_squared_to(nach) < 0.01:
+		return false
+	var frage := PhysicsRayQueryParameters3D.create(von, nach, WAND_EBENE)
+	return not physik.intersect_ray(frage).is_empty()
 
 
 func _fernes_geraeusch() -> void:
