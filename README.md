@@ -235,7 +235,7 @@ spiel/
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
 ├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
-├── klang/                Klänge (prozedural, gebackene Zombie-Stimmen in klang/gebacken/, Hall je Raum, Atmo)
+├── klang/                Klänge (prozedural, gebackene Schüsse und Zombie-Stimmen in klang/gebacken/, Hall je Raum, Atmo)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props
 └── tests/                test_logik.gd, test_ablauf.gd (Partie im Bunker, Hauptmenü, Zombie-Grube), foto.gd (Bildschirmfotos), masse.gd
 ```
@@ -262,7 +262,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
 | Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |
 | Menüs, Anzeigen | `ui/` |
-| Klänge | `klang/`: kurze in `Klang` (prozedural), teure Synthese (Stimmen, Atmo) backen mit `klang/backen.gd`, Schritte je Boden in `klang/boden.gd`, Hall und Atmo einer Map über `Klangregie` |
+| Klänge | `klang/`: kurze in `Klang` (prozedural), teure Synthese (Schüsse in `klang/schussklang.gd`, Stimmen, Atmo) backen mit `klang/backen.gd`, Schritte je Boden in `klang/boden.gd`, Hall und Atmo einer Map über `Klangregie` |
 | Geräusche, auf die Zombies hören (Schalldämpfer, Fallen, Köder) | `Tarnung.laerm(...)` aufrufen; Hörweiten als Konstanten in `tarnung/tarnung.gd` |
 
 Nach dem Umzug in diese Ordner (Dezember 2026) kennt ein alter Godot-Zwischenspeicher noch die alten Pfade. Einmal

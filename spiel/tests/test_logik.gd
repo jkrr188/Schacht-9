@@ -799,15 +799,12 @@ func teste_trefferpause() -> void:
 
 func teste_szene_klang(_p: WaffenDaten) -> void:
 	var s := Klang.schuss()
-	pruefe(s is AudioStreamWAV and s.data.size() > 1000 and s.mix_rate == 44100, "Schussklang wird erzeugt")
+	pruefe(s is AudioStreamRandomizer and (s as AudioStreamRandomizer).streams_count == Schussklang.VARIANTEN, "Schussklang: gebackene Varianten")
 	pruefe(Klang.schuss() == s and Klang.schuss("pistole") == s, "Klang wird zwischengespeichert")
 	var arten := {}
 	for art in Klang.SCHUSS:
-		var k := Klang.schuss(art)
-		pruefe(k.data.size() > 1000, "Schussklang %s hat Daten" % art)
-		arten[k.get_instance_id()] = true
+		arten[Klang.schuss(art).get_instance_id()] = true
 	pruefe(arten.size() == Klang.SCHUSS.size(), "jede Waffenart klingt anders")
-	pruefe(Klang.schuss("schrot").data.size() > Klang.schuss("mp").data.size(), "Schrot hallt länger als die MP")
 	for k in [Klang.klick(), Klang.treffer(), Klang.kopfschuss(), Klang.kill(), Klang.magazin_raus(), Klang.magazin_rein(), Klang.schlitten(),
 			Klang.einschlag(), Klang.pumpe(), Klang.patrone()]:
 		pruefe(k.data.size() > 100, "Klang hat Daten")
@@ -1376,6 +1373,57 @@ func teste_runkarten() -> void:
 			if k.art == "resonanz":
 				pruefe(k.wert[0] == "zeitriss" and k.wert[1] == 2, "Resonanz: dieselbe eine Stufe höher")
 	pruefe(Runkarten.ziehen(z, {}, kraefte, 3).size() <= 3, "ohne Waffe geht es auch")
+
+
+## Schussklang aus Schichten: gebacken, wuchtig (Tiefe und Dichte), jede Art mit eigenem Charakter, eigener Bus mit Hall.
+func teste_szene_schussklang(_p: WaffenDaten) -> void:
+	var dichte := {}
+	var tief := {}
+	for art in Schussklang.ARTEN:
+		for v in Schussklang.VARIANTEN:
+			pruefe(Klang.datei_unter(Schussklang.pfad(art, v)) != null, "gebackener Schuss %s_%d liegt bereit" % [art, v])
+		var w := Schussklang.rechnen(art, 0)
+		var werte: Dictionary = Schussklang.ARTEN[art]
+		pruefe(w.mix_rate == Schussklang.RATE and absf(w.data.size() / 2.0 / Schussklang.RATE - float(werte.dauer)) < 0.01, "Schuss %s hat seine Länge" % art)
+		var spitze := 0.0
+		for i in w.data.size() / 2:
+			spitze = maxf(spitze, absf(w.data.decode_s16(i * 2) / 32767.0))
+		pruefe(absf(spitze - float(werte.laut)) < 0.02, "Schuss %s ist ausgesteuert (Spitze %.2f)" % [art, spitze])
+		pruefe(absf(w.data.decode_s16(w.data.size() - 2)) < 200, "Schuss %s endet ohne Knacks" % art)
+		dichte[art] = Schussklang.dichte(w)
+		tief[art] = Schussklang.anteil_tief(w)
+	pruefe(Schussklang.rechnen("mp", 1).data == Schussklang.rechnen("mp", 1).data, "Backen der Schüsse ist wiederholbar")
+	pruefe(Schussklang.rechnen("mp", 0).data != Schussklang.rechnen("mp", 1).data, "Varianten eines Schusses klingen verschieden")
+	pruefe(Schussklang.rechnen("schrot", 0).data.size() > Schussklang.rechnen("mp", 0).data.size(), "Schrot hallt länger als die MP")
+	pruefe(dichte["schrot"] > dichte["pistole"] and dichte["pistole"] > dichte["gedaempft"] * 1.8, "Wucht: Schrot vor Pistole vor Schalldämpfer (%s)" % [dichte])
+	pruefe(dichte["revolver"] > dichte["mp"] and dichte["doppelflinte"] > dichte["schnellfeuerpistole"], "schwere Waffen schlagen härter")
+	pruefe(tief["schrot"] > 0.12 and tief["bohrkopf"] > tief["mp"] and tief["gedaempft"] < tief["pistole"], "tiefer Druck je Waffe (%s)" % [tief])
+	# eigener Bus: Hall und Begrenzer; wer einen Schussklang spielt, landet dort
+	var bus := Klang.schuss_bus()
+	var nr := AudioServer.get_bus_index(bus)
+	pruefe(nr >= 0 and Klang.schuss_effekt() != null and AudioServer.get_bus_effect(nr, 1) is AudioEffectHardLimiter, "Bus „Schuss“ mit Hall und Begrenzer")
+	Klang.schuss_effekt().wet = 0.9
+	Klang.vorbereiten()
+	nahe(Klang.schuss_effekt().wet, Klang.SCHUSS_GRUNDHALL.wet, "neue Map: Schüsse bekommen wieder den Grundhall")
+	var laut := AudioStreamPlayer.new()
+	laut.stream = Klang.schuss("revolver")
+	var leise := AudioStreamPlayer.new()
+	leise.stream = Klang.klick()
+	root.add_child(laut)
+	root.add_child(leise)
+	pruefe(laut.bus == Klang.BUS_SCHUSS and leise.bus == &"Master", "Schüsse laufen über den Bus „Schuss“, Klicks nicht")
+	laut.free()
+	leise.free()
+	var gang: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "gang_lager")[0]
+	var reaktor: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "reaktor")[0]
+	var s_reaktor := Klangregie.schuss_hall_fuer(reaktor)
+	pruefe(s_reaktor.wet > Klangregie.hall_fuer(reaktor).wet and s_reaktor.room_size > Klangregie.schuss_hall_fuer(gang).room_size, "Schüsse regen den Raum stärker an, die Halle am meisten")
+	# hinter Wänden dumpf
+	Klang.raum_hall()
+	var dumpf := AudioServer.get_bus_index(Klang.dumpf_bus())
+	pruefe(dumpf >= 0 and AudioServer.get_bus_effect(dumpf, 0) is AudioEffectLowPassFilter and AudioServer.get_bus_send(dumpf) == &"Raum", "Bus „Dumpf“: Tiefpass, weiter in den Raumhall")
+
+
 
 
 ## Zerlegen der Blockmänner: Gliederketten, lose Kästen, abgetrennte Glieder, Obergrenzen für Brocken und Blutflecken.

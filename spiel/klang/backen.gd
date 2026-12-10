@@ -1,5 +1,5 @@
 extends SceneTree
-## Backt Zombie-Stimmen (Stimme) und Geräusche der Ferne (Atmo) als WAV nach klang/gebacken/.
+## Backt Zombie-Stimmen (Stimme), Geräusche der Ferne (Atmo) und Schüsse (Schussklang) als WAV nach klang/gebacken/.
 ##   godot --headless --path spiel --script res://klang/backen.gd
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
@@ -15,5 +15,11 @@ func _init() -> void:
 	for art in Atmo.ARTEN:
 		for v in (1 if art == "grundton" else Atmo.VARIANTEN):
 			Atmo.rechnen(art, v).save_to_wav(ProjectSettings.globalize_path(Atmo.pfad(art, v)))
+	for art in Schussklang.ARTEN:
+		for v in Schussklang.VARIANTEN:
+			var wav := Schussklang.rechnen(art, v)
+			wav.save_to_wav(ProjectSettings.globalize_path(Schussklang.pfad(art, v)))
+			print("schuss_%s_%d: %.2f s, Anteil unter 160 Hz %.2f, Dichte %.2f" % [art, v, wav.data.size() / 2.0 / Schussklang.RATE,
+				Schussklang.anteil_tief(wav), Schussklang.dichte(wav)])
 	print("fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 	quit()
