@@ -31,6 +31,7 @@ func _alle() -> void:
 	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
+	teste_sprache()
 	teste_ausruestung()
 	teste_fortschritt_und_sonderwaffen()
 	teste_spezialgegner()
@@ -484,6 +485,42 @@ func teste_wellen(p: WaffenDaten) -> void:
 	pruefe(Wellen.tempo(Wellen.Gang.SCHLURFEN, 0.0) > 0.5, "Schlurfer bewegen sich")
 	pruefe(Wellen.abstand(1) > Wellen.abstand(8) and Wellen.abstand(40) >= 0.5, "Zombies rücken mit den Wellen dichter nach")
 	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.LEICHT) < Wellen.max_gleichzeitig(Wellen.Stufe.SCHWER), "Schwer: mehr gleichzeitig")
+
+
+## Englisch: Platzhalter passen zu den deutschen Texten, umschalten wirkt, Deutsch ist Standard und kommt zurück.
+func teste_sprache() -> void:
+	var platzhalter := RegEx.create_from_string("%[-+0-9.]*[sdf%]")
+	for deutsch: String in Englisch.TEXTE:
+		var englisch: String = Englisch.TEXTE[deutsch]
+		var a := platzhalter.search_all(deutsch).map(func(m: RegExMatch): return m.get_string())
+		var b := platzhalter.search_all(englisch).map(func(m: RegExMatch): return m.get_string())
+		pruefe(a == b and englisch != "", "Platzhalter gleich: „%s“ → „%s“" % [deutsch, englisch])
+	var vorher := Sprache.aktuell
+	pruefe(String(ProjectSettings.get_setting("internationalization/locale/fallback")) == "de", "ohne Eintrag bleibt es deutsch (Rückfallsprache de)")
+	Sprache.setze("de")
+	pruefe(Sprache.t("Welle %d") == "Welle %d" and Sprache.t("Dienstpistole") == "Dienstpistole", "Deutsch zeigt die Texte, wie sie im Code stehen")
+	Sprache.setze("en")
+	pruefe(TranslationServer.get_locale() == "en" and Sprache.englisch(), "Englisch eingestellt")
+	pruefe(Sprache.t("Welle %d") % 3 == "Wave 3" and Sprache.t("Dienstpistole") == "Service Pistol", "Englisch übersetzt Vorlagen und Namen")
+	pruefe(Resonanz.waffen_name("Sturmgewehr", "singularitaet", 2) == "Assault Rifle · Singularity II", "aufgeladene Waffe auf Englisch")
+	var pumpe: WaffenDaten = load("res://waffen/daten/pumpgun.tres")
+	pruefe(Aufsaetze.passt("zielfernrohr", pumpe) == "Only for Revolver and Assault Rifle", "Grund auf Englisch (%s)" % Aufsaetze.passt("zielfernrohr", pumpe))
+	pruefe(Herausforderungen.zeile("erste_schicht") == "Challenge completed: First Shift (+3 core shards)", "Herausforderung auf Englisch")
+	var baum := Skilltree.new()
+	pruefe(baum.hindernis("abpraller").begins_with("Erst ") and baum.hindernis_text("abpraller").begins_with("Requires "),
+		"Hindernis bleibt für die Logik deutsch, die Anzeige ist englisch (%s)" % baum.hindernis_text("abpraller"))
+	Sprache.setze("xx")
+	pruefe(Sprache.aktuell == Sprache.STANDARD, "unbekannte Sprache fällt auf Deutsch zurück")
+	# Speichern und Laden über die Einstellungen
+	var cfg := ConfigFile.new()
+	Sprache.setze("en")
+	Einstellungen.speichern(cfg)
+	Sprache.setze("de")
+	Einstellungen.laden(cfg)
+	pruefe(Sprache.aktuell == "en" and String(cfg.get_value(Einstellungen.ABSCHNITT, "sprache", "")) == "en", "Sprache wird gespeichert und geladen")
+	Einstellungen.laden(ConfigFile.new())
+	pruefe(Sprache.aktuell == "de", "ohne gespeicherte Wahl: Deutsch")
+	Sprache.setze(vorher)
 
 
 func teste_konto() -> void:

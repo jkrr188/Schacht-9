@@ -82,7 +82,7 @@ func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene :
 		var ort := Vector3((-SPALTE if i < 3 else SPALTE), REIHEN[i % 3], 0.0)
 		_vitrine(id, ort, rahmen)
 		var daten: Array = Anzug.MODULE[id]
-		_schilder[id] = _schrift("%s\n%s" % [daten[0], str(daten[1]) if konto else "frei"],
+		_schilder[id] = _schrift("%s\n%s" % [tr(daten[0]), str(daten[1]) if konto else tr("frei")],
 			ort + Vector3(0, -VITRINE.y / 2.0 - 0.07, VITRINE.z + 0.07), 40, 0.0009, Color(0.9, 0.88, 0.8, 0.95))
 		var k := Modulkauf.new().fuer_modul(id, konto, self)
 		k.position = ort + Vector3(0, 0, VITRINE.z)
@@ -153,7 +153,7 @@ func anzeigen() -> void:
 		if _schilder.has(id):
 			var daten: Array = Anzug.MODULE[id]
 			var s: Label3D = _schilder[id]
-			s.text = "%s\n%s" % [daten[0], "eingebaut" if an else (str(daten[1]) if _mit_preis() else "frei")]
+			s.text = "%s\n%s" % [tr(daten[0]), tr("eingebaut") if an else (str(daten[1]) if _mit_preis() else tr("frei"))]
 	var belegt := _anzug.belegt.size() if _anzug else 0
 	var plaetze := _anzug.plaetze if _anzug else Anzug.PLAETZE
 	for i in _band.size():

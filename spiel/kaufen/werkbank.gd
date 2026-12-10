@@ -59,7 +59,7 @@ func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene :
 			m.scale = Vector3.ONE * g
 			m.position = haken - Vector3(0, box.get_center().y, 0) * g
 			add_child(m)
-			_schrift("%s\n%s" % [Aufsaetze.name_von(id), str(Aufsaetze.preis_von(id)) if konto else "frei"],
+			_schrift("%s\n%s" % [Aufsaetze.name_von(id), str(Aufsaetze.preis_von(id)) if konto else tr("frei")],
 				Vector3(x, hoehe - 0.2, 0.095), 0.0008, Color(0.12, 0.1, 0.08, 0.95), ebene)
 			var k := Aufsatzkauf.new().fuer_aufsatz(id, konto)
 			k.position = haken

@@ -43,7 +43,7 @@ const ROT := Color(1.0, 0.12, 0.08)
 
 
 static func name_von(id: String) -> String:
-	return ALLE[id].name if ALLE.has(id) else id
+	return Sprache.t(ALLE[id].name) if ALLE.has(id) else id
 
 
 static func platz_von(id: String) -> String:
@@ -57,18 +57,18 @@ static func preis_von(id: String) -> int:
 ## Passt der Aufsatz an diese Waffe? Grund als Text ("" = passt). Was wohin passt, steht in Halterungen.WAFFEN.
 static func passt(id: String, d: WaffenDaten) -> String:
 	if d == null or not ALLE.has(id):
-		return "Keine Waffe"
+		return Sprache.t("Keine Waffe")
 	var kennung := Arsenal.kennung(d)
 	if kennung in Arsenal.SONDER:
-		return "Eigenes Rohrpost-System"
+		return Sprache.t("Eigenes Rohrpost-System")
 	if Halterungen.passt_an(kennung, id):
 		return ""
 	var namen: Array[String] = []
 	for k in Halterungen.waffen_fuer(id):
-		namen.append(Arsenal.daten(k).name)
+		namen.append(Sprache.t(Arsenal.daten(k).name))
 	if namen.size() <= 2 and not namen.is_empty():
-		return "Nur für " + " und ".join(namen)
-	return "Passt nicht an %s" % d.name
+		return Sprache.t("Nur für %s") % Sprache.t(" und ").join(namen)
+	return Sprache.t("Passt nicht an %s") % Sprache.t(d.name)
 
 
 ## Setzt einen Aufsatz in seinen Platz; ein Aufsatz, der dort schon saß, fliegt raus.

@@ -1,7 +1,7 @@
 class_name Einstellungen
 extends RefCounted
 ## Werte aus dem Einstellungsmenü, die nicht schon in Steuerung stehen: Sichtfeld, Lautstärke je Bus, Vollbild,
-## VSync und Bildratengrenze. Gespeichert im Abschnitt [einstellungen] von user://einstellungen.cfg (über
+## VSync, Bildratengrenze und Sprache (die steht in sprache/sprache.gd). Gespeichert im Abschnitt [einstellungen] von user://einstellungen.cfg (über
 ## Steuerung._speichern, zusammen mit Maus, Grafikstufe und Ausrüstung). Die Oberfläche dazu: ui/einstellungsmenue.gd.
 
 const ABSCHNITT := "einstellungen"
@@ -115,6 +115,7 @@ static func laden(cfg: ConfigFile) -> void:
 	vsync = bool(cfg.get_value(ABSCHNITT, "vsync", false))
 	var grenze := int(cfg.get_value(ABSCHNITT, "bildrate", 0))
 	bildrate = grenze if grenze in GRENZEN else 0
+	Sprache.setze(str(cfg.get_value(ABSCHNITT, "sprache", Sprache.STANDARD)))
 
 
 static func speichern(cfg: ConfigFile) -> void:
@@ -123,6 +124,7 @@ static func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT, "vollbild", vollbild)
 	cfg.set_value(ABSCHNITT, "vsync", vsync)
 	cfg.set_value(ABSCHNITT, "bildrate", bildrate)
+	cfg.set_value(ABSCHNITT, "sprache", Sprache.aktuell)
 
 
 ## Stand merken und wiederherstellen (Tests sollen Jonis Einstellungen nicht verändern).

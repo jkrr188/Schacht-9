@@ -254,7 +254,7 @@ func _uebernehmen(speichern := true) -> void:
 		name_label.add_theme_color_override("font_color",
 			Hauptmenue.KNOCHEN if id != "" else Color(1, 1, 1, 0.22 if moeglich.is_empty() else 0.4))
 		kachel.tooltip_text = str(Aufsaetze.ALLE[id].info) if id != "" else ("Keine Halterung an dieser Waffe" if moeglich.is_empty()
-			else "%d Aufsätze passen" % moeglich.size())
+			else tr("%d Aufsätze passen") % moeglich.size())
 	for b in optionen:
 		b.set_pressed_no_signal(b.get_meta("id") == Ausruestung.am_platz(eintrag.aufsaetze, aktiver_platz))
 	var art: String = eintrag.resonanz
@@ -264,7 +264,7 @@ func _uebernehmen(speichern := true) -> void:
 	resonanz_knopf.add_theme_color_override("font_focus_color", farbe if art != "" else Hauptmenue.KNOCHEN)
 	resonanz_knopf.add_theme_color_override("font_hover_color", farbe if art != "" else Hauptmenue.KNOCHEN)
 	_resonanz_info.text = str(Resonanz.ARTEN[art].info) if art != "" else "Magie aus der Resonanzkammer: stärker plus Spezialeffekt"
-	resonanz_knopf.tooltip_text = _resonanz_info.text
+	resonanz_knopf.tooltip_text = tr(_resonanz_info.text)
 	_resonanz_info.add_theme_color_override("font_color", Color(farbe, 0.85) if art != "" else Color(1, 1, 1, 0.35))
 	for i in stufen.size():
 		stufen[i].disabled = art == ""
@@ -281,8 +281,8 @@ func _optionen_zeigen() -> void:
 	optionen.clear()
 	var d := vorschau.daten if vorschau else Arsenal.daten(kennung)
 	var moeglich := Ausruestung.auswahl(aktiver_platz, d) if aktiver_platz != "" else ([] as Array[String])
-	var anzahl := "1 Aufsatz passt" if moeglich.size() == 1 else "%d Aufsätze passen" % moeglich.size()
-	_optionen_titel.text = "%s · %s an %s" % [Aufsaetze.PLATZ_NAMEN.get(aktiver_platz, ""), anzahl, d.name] \
+	var anzahl := tr("1 Aufsatz passt") if moeglich.size() == 1 else tr("%d Aufsätze passen") % moeglich.size()
+	_optionen_titel.text = tr("%s · %s an %s") % [tr(Aufsaetze.PLATZ_NAMEN.get(aktiver_platz, "")), anzahl, tr(d.name)] \
 		if not moeglich.is_empty() else ""
 	if moeglich.is_empty():
 		return
@@ -317,7 +317,7 @@ func _werte_zeigen(probe := "", probe_platz := "") -> void:
 		var besser := (unterschied > 0.0) == bool(zeile[3])
 		unterschied_label.text = ("+" if unterschied > 0.0 else "−") + _zahl(absf(unterschied), stellen)
 		unterschied_label.add_theme_color_override("font_color", GRUEN if besser else ROT)
-	_schrot_hinweis.text = "Schaden pro Schrotkugel, %d Kugeln pro Schuss" % w.schrot if w.schrot > 1 else ""
+	_schrot_hinweis.text = tr("Schaden pro Schrotkugel, %d Kugeln pro Schuss") % w.schrot if w.schrot > 1 else ""
 
 
 static func _zahl(wert: float, stellen: int) -> String:
@@ -757,7 +757,7 @@ class Marken extends Control:
 			if belegt:
 				draw_circle(p, 5.5 if aktiv else 4.5, farbe)
 			draw_arc(p, 9.0 if aktiv else 7.0, 0.0, TAU, 24, farbe, 2.0, true)
-			var text := str(Aufsaetze.PLATZ_NAMEN[platz])
+			var text := tr(Aufsaetze.PLATZ_NAMEN[platz])
 			var ort := p + Vector2(14, 5)
 			draw_string_outline(schrift, ort, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.8))
 			draw_string(schrift, ort, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, farbe)
