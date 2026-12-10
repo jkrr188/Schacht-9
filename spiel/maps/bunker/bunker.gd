@@ -409,11 +409,11 @@ func foerderkorb_aufstellen(ort: Vector3) -> Foerderkorb:
 	foerderkorb.instandgesetzt.connect(func():
 		offen[BunkerPlan.HAENGEBANK] = true
 		if hud:
-			hud.ansage("Förderkorb in Betrieb")
+			hud.ansage(tr("Förderkorb in Betrieb"))
 		navigation_backen())
 	foerderkorb.angekommen.connect(func(etage: int):
 		if hud:
-			hud.ansage("Ebene -2 · Hängebank" if etage == 1 else "Ebene -3 · Schachthalle"))
+			hud.ansage(tr("Ebene -2 · Hängebank") if etage == 1 else tr("Ebene -3 · Schachthalle")))
 	return foerderkorb
 
 
