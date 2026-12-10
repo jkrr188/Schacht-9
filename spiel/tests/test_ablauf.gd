@@ -45,6 +45,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_zerlegen_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_resonanzen_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_zielwahl_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_menue()
@@ -803,6 +805,7 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 	for art: String in Resonanz.ARTEN:
 		w.resonanz_setzen(art, 3)
 		var z := _sucher(b, sp, sp.global_position + Vector3(2.5, 0, 2.5))
+		z.leben = 1.0e7   # Kristalle, Soglöcher und Seelenlichter der vorigen Resonanzen töten ihn nicht vorzeitig
 		liegen.append(z)
 		z.set_physics_process(false)
 		await process_frame
@@ -819,6 +822,7 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 			pruefe(z._figur.koerper.material_override != null, "%s: der Körper verwandelt sich" % art)
 	await warte(2.2)
 	pruefe(Resonanztod.laufende() == 0, "alle Resonanz-Tode sind nach zwei Sekunden vorbei")
+	_resonanzen_abraeumen()
 	for z in liegen:
 		if is_instance_valid(z):
 			z.queue_free()
@@ -2388,6 +2392,137 @@ func teste_zerlegen_im_testraum() -> void:
 
 
 ## Koop-Vorbereitung: Zombies wählen ihr Ziel unter mehreren Spielern. Allein bleibt alles beim Alten.
+## Spielwirkung der Resonanzen (magie/): Sog und Kollaps, Lähmung, springendes Echo, Kristallkette, Seelenlichter,
+## Zeitschuld. Zombies laufen hier nicht selbst (_spezial), damit nur die Resonanz sie bewegt.
+func teste_resonanzen_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	var lila := Resonanz.farbe_von("singularitaet")
+	# 1) Singularität: zieht zusammen, hinter der Wand nicht; Kollaps schadet und schleudert weg
+	var links := _spezial(raum, sp, "", Vector3(-3.5, 0.05, -2.5))
+	var rechts := _spezial(raum, sp, "", Vector3(3.0, 0.05, -1.5))
+	var hinten := _spezial(raum, sp, "", Vector3(0, 0.05, 2.5))   # hinter der Wand (z = 0)
+	for z in [links, rechts, hinten]:
+		z.leben = 1.0e6
+	var w := Resonanz.singularitaet(3)
+	w.stufe = 3
+	var loch := Wirkung.singularitaet(raum, Vector3(0, 0.7, -2.0), w, 40.0, lila)
+	await warte(1.2)
+	var mitte := Vector2(0, -2.0)
+	pruefe(Vector2(links.global_position.x, links.global_position.z).distance_to(mitte) < 1.3
+		and Vector2(rechts.global_position.x, rechts.global_position.z).distance_to(mitte) < 1.3,
+		"Singularität zieht die Zombies zusammen (%.1f / %.1f m)" % [Vector2(links.global_position.x, links.global_position.z).distance_to(mitte),
+		Vector2(rechts.global_position.x, rechts.global_position.z).distance_to(mitte)])
+	pruefe(links._festgenietet > 0.0 and loch.gefangen.size() == 2, "Gefangene im Loch laufen und schlagen nicht")
+	nahe_genug(hinten.global_position.z, 2.5, "hinter der Wand zieht das Loch nicht")
+	pruefe(links.leben < 1.0e6, "der Kern zerreibt")
+	var vorher := links.leben
+	await warte(float(w.dauer))
+	pruefe(not is_instance_valid(loch) or loch.is_queued_for_deletion(), "das Loch fällt am Ende in sich zusammen")
+	pruefe(vorher - links.leben >= 40.0 * float(w.kollaps) * 0.6, "der Kollaps schadet (%.0f)" % (vorher - links.leben))
+	pruefe(links._stoss.length() > 1.0 and hinten._stoss.length() < 0.1, "die Druckwelle schleudert die Gefangenen weg")
+	for z in [links, rechts, hinten]:
+		z.queue_free()
+	# Hunger: ein Kill im Kern verlängert das Loch
+	var futter := _spezial(raum, sp, "", Vector3(0, 0.05, -4.0))
+	futter.leben = 1.0
+	loch = Wirkung.singularitaet(raum, Vector3(0, 0.7, -4.0), w, 40.0, lila)
+	await warte(0.5)
+	pruefe(loch.kills == 1 and loch.rest > float(w.dauer) - 0.5, "ein Kill im Loch verlängert es")
+	loch.queue_free()
+	if is_instance_valid(futter):
+		futter.queue_free()
+	# 2) Überspannung: der Bogen lähmt
+	var quelle := _spezial(raum, sp, "", Vector3(-2, 0.05, -3))
+	var nachbar := _spezial(raum, sp, "", Vector3(-0.5, 0.05, -3.5))
+	for z in [quelle, nachbar]:
+		z.leben = 1.0e6
+	var u := Resonanz.ueberspannung(2)
+	u.stufe = 2
+	Wirkung.ueberspannung(raum, quelle, u, 40.0, Resonanz.farbe_von("ueberspannung"))
+	pruefe(quelle._festgenietet > 0.0 and nachbar._festgenietet > 0.0 and nachbar.leben < 1.0e6, "Überspannung: der Bogen trifft und lähmt")
+	# 3) Echo: ist das Ziel tot, springt der Geisterschuss zum Nächsten
+	if sp.waffe == null:
+		sp.arsenal.geben(Arsenal.daten("dienstpistole"), false)
+		await warte_bis(func(): return sp.waffe != null, 2.0)
+	var w_sp := sp.waffe
+	pruefe(w_sp != null, "Spieler hat eine Waffe")
+	if w_sp:
+		w_sp.resonanz_setzen("echo", 1)
+		var opfer := _spezial(raum, sp, "", Vector3(-1.5, 0.05, -5.5))
+		var leben_vorher := nachbar.leben + quelle.leben
+		opfer.leben = 1.0
+		var punkt := opfer.global_position + Vector3(0, 1, 0)
+		var tot := opfer.treffer(10.0, &"koerper", punkt, Vector3.FORWARD)
+		Wirkung.ausloesen(w_sp, opfer, 50.0, &"koerper", punkt, Vector3.FORWARD, tot)
+		await warte(Resonanz.echo(1).verzug + 0.2)
+		pruefe(nachbar.leben + quelle.leben < leben_vorher, "Echo springt vom Toten zum nächsten Zombie")
+		w_sp.resonanz_setzen("", 0)
+	for z in [quelle, nachbar]:
+		z.queue_free()
+	# 4) Kristallsaat: bremst, ein Kill sprengt den Kristall sofort, Splitter säen weiter
+	Wirkung.immer = true
+	var k := Resonanz.kristallsaat(3)
+	k.stufe = 3
+	var wirt := _spezial(raum, sp, "", Vector3(2, 0.05, -3))
+	var nebenan := _spezial(raum, sp, "", Vector3(3, 0.05, -3.5))
+	nebenan.leben = 1.0e6
+	pruefe(Wirkung.kristall(raum, wirt, wirt.global_position + Vector3(0, 1.2, 0), k, 40.0, Resonanz.farbe_von("kristallsaat")),
+		"Kristall gesät")
+	pruefe(not Wirkung.kristall(raum, wirt, wirt.global_position + Vector3(0, 1.0, 0), k, 40.0, Color.GREEN), "ein Kristall je Zombie")
+	nahe_genug(float(wirt.get_meta(Wirkung.ZEITLUPE_META, 1.0)), float(k.bremse), "der Kristall bremst den Träger")
+	wirt.treffer(1.0e4, &"koerper", wirt.global_position + Vector3(0, 1, 0), Vector3.FORWARD)
+	await process_frame
+	await process_frame
+	pruefe(nebenan.leben < 1.0e6, "Kill sprengt den Kristall sofort, die Splitter treffen")
+	pruefe(nebenan.has_meta(Wirkung.KRISTALL_META), "Splitter säen einen neuen Kristall")
+	Wirkung.immer = false
+	await warte(float(k.zeit) + 0.3)
+	pruefe(not nebenan.has_meta(Wirkung.KRISTALL_META) and not nebenan.has_meta(Wirkung.ZEITLUPE_META), "nach dem Platzen wieder frei und schnell")
+	nebenan.queue_free()
+	# 5) Seelenfaden: Kills rufen Seelenlichter, die sich auf nahe Zombies stürzen
+	var s := Resonanz.seelenfaden(2)
+	s.stufe = 2
+	for i in 4:
+		Seelenlicht.rufen(raum, sp.global_position + Vector3(0, 1, -3), sp, s, 40.0, Resonanz.farbe_von("seelenfaden"))
+	await process_frame
+	pruefe(Seelenlicht.von(sp).size() == int(s.lichter), "höchstens %d Seelenlichter" % int(s.lichter))
+	var naher := _spezial(raum, sp, "", sp.global_position + Vector3(2.5, 0, -1))
+	naher.leben = 1.0e6
+	await warte(0.8)
+	pruefe(naher.leben < 1.0e6 and Seelenlicht.von(sp).size() < int(s.lichter), "ein Seelenlicht stürzt sich auf den nahen Zombie")
+	naher.queue_free()
+	_resonanzen_abraeumen()
+	# 6) Zeitriss: Schaden in der Blase kommt als Zeitschuld noch einmal
+	var zr := Resonanz.zeitriss(3)
+	zr.stufe = 3
+	zr.dauer = 0.8
+	var schuldner := _spezial(raum, sp, "", Vector3(-3, 0.05, -5))
+	schuldner.leben = 1000.0
+	var feld := Wirkung.zeitriss(raum, schuldner.global_position, zr, Resonanz.farbe_von("zeitriss"))
+	await warte(0.3)
+	schuldner.treffer(100.0, &"koerper", schuldner.global_position + Vector3(0, 1, 0), Vector3.FORWARD)
+	nahe_genug(feld.offen(schuldner), 100.0, "die Blase merkt sich den Schaden")
+	await warte(0.8)
+	nahe_genug(schuldner.leben, 900.0 - 100.0 * float(zr.schuld), "beim Platzen wird die Zeitschuld ausgezahlt")
+	schuldner.queue_free()
+
+
+func _resonanzen_abraeumen() -> void:
+	for n in get_nodes_in_group(Wirkung.GRUPPE_DAUER):
+		n.queue_free()
+
+
 func teste_zielwahl_im_testraum() -> void:
 	if current_scene:
 		current_scene.queue_free()

@@ -31,6 +31,7 @@ func _alle() -> void:
 	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
+	teste_resonanz_wirkungen()
 	teste_sprache()
 	teste_ausruestung()
 	teste_fortschritt_und_sonderwaffen()
@@ -396,7 +397,7 @@ func teste_resonanz() -> void:
 	Resonanz.verstaerken(w3, "echo", 3)
 	pruefe(w3.schaden > w.schaden and w3.klang == "resonanz" and Klang.SCHUSS.has("resonanz"), "Stufe 3: stärker und eigener Schussklang")
 	for stufe in [1, 2, 3]:
-		pruefe(float(Resonanz.singularitaet(stufe).chance) > 0.0 and float(Resonanz.zeitriss(stufe).faktor) < 1.0, "Werte für Stufe %d" % stufe)
+		pruefe(int(Resonanz.singularitaet(stufe).ladung) > 1 and float(Resonanz.zeitriss(stufe).faktor) < 1.0, "Werte für Stufe %d" % stufe)
 	pruefe(float(Resonanz.echo(3).anteil) > float(Resonanz.echo(1).anteil) and float(Resonanz.seelenfaden(3).heilung) > float(Resonanz.seelenfaden(1).heilung),
 		"höhere Stufen wirken stärker")
 	var l := Resonanz.aufladen(0, 1)
@@ -423,6 +424,37 @@ func teste_resonanz() -> void:
 	pruefe(is_equal_approx(g.wert, 70.0), "Seelenfaden heilt sofort")
 	g.heilen(500.0)
 	pruefe(g.wert == Gesundheit.MAX, "nicht über das Maximum")
+
+
+## Spielwirkung der Resonanzen (magie/resonanz.gd): Ladung, Werte je Stufe.
+func teste_resonanz_wirkungen() -> void:
+	var r := [0, false]
+	var schuesse := 0
+	while not r[1] and schuesse < 50:
+		r = Resonanz.laden(r[0], 6)
+		schuesse += 1
+	pruefe(schuesse == 6 and r[0] == 0, "Ladung: jeder 6. Treffer löst aus, danach beginnt sie neu")
+	for stufe in [1, 2]:
+		var a := Resonanz.singularitaet(stufe)
+		var b := Resonanz.singularitaet(stufe + 1)
+		pruefe(int(b.ladung) <= int(a.ladung) and float(b.sog) > float(a.sog) and float(b.kollaps) > float(a.kollaps)
+			and float(b.radius) > float(a.radius), "Singularität %d → %d: öfter, stärkerer Sog und Kollaps" % [stufe, stufe + 1])
+		pruefe(float(Resonanz.ueberspannung(stufe + 1).laehmung) > float(Resonanz.ueberspannung(stufe).laehmung),
+			"Überspannung %d → %d: längere Lähmung" % [stufe, stufe + 1])
+		pruefe(float(Resonanz.kristallsaat(stufe + 1).bremse) < float(Resonanz.kristallsaat(stufe).bremse)
+			and float(Resonanz.kristallsaat(stufe + 1).saat) > float(Resonanz.kristallsaat(stufe).saat),
+			"Kristallsaat %d → %d: bremst mehr, sät öfter weiter" % [stufe, stufe + 1])
+		pruefe(int(Resonanz.seelenfaden(stufe + 1).lichter) > int(Resonanz.seelenfaden(stufe).lichter),
+			"Seelenfaden %d → %d: mehr Seelenlichter" % [stufe, stufe + 1])
+		pruefe(float(Resonanz.zeitriss(stufe + 1).schuld) > float(Resonanz.zeitriss(stufe).schuld)
+			and int(Resonanz.zeitriss(stufe + 1).ladung) < int(Resonanz.zeitriss(stufe).ladung), "Zeitriss %d → %d: mehr Zeitschuld, öfter" % [stufe, stufe + 1])
+	pruefe(float(Resonanz.kristallsaat(1).saat) == 0.0, "Kristallsaat I sät nicht weiter")
+	pruefe(float(Resonanz.echo(3).nachhall) > 0.0 and float(Resonanz.echo(1).nachhall) == 0.0 and float(Resonanz.echo(1).sprung) > 0.0,
+		"Echo springt immer weiter, hallt erst auf Stufe III nach")
+	for stufe in [1, 2, 3]:
+		var s := Resonanz.singularitaet(stufe)
+		pruefe(float(s.dauer) > 1.0 and float(s.kollaps_radius) <= float(s.radius) and float(Resonanz.ueberspannung(stufe).kurzschluss) > 0.0,
+			"Werte der Wirkungen für Stufe %d stimmen" % stufe)
 
 
 func teste_spezialgegner() -> void:

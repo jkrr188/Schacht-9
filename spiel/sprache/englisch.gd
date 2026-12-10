@@ -354,17 +354,17 @@ const TEXTE := {
 
 	# --- Resonanzen --------------------------------------------------------------------------------
 	"Singularität": "Singularity",
-	"reißt schwarze Löcher auf, die Zombies ansaugen": "tears open black holes that pull zombies in",
+	"reißt Löcher auf, die Zombies einsaugen, festhalten und zerquetschen": "tears open holes that suck zombies in, hold them and crush them",
 	"Überspannung": "Overvoltage",
-	"lädt Zombies auf, bis ein Energiebogen überspringt": "charges zombies until an energy arc jumps over",
+	"lädt Zombies auf, Bögen lähmen, Tote entladen sich": "charges zombies, arcs stun, the dead discharge",
 	"Echo": "Echo",
-	"jeder Treffer kommt als Geisterschuss zurück": "every hit returns as a ghost shot",
+	"jeder Treffer hallt als Geisterschuss nach und springt weiter": "every hit echoes as a ghost shot that jumps on",
 	"Kristallsaat": "Crystal Seed",
-	"Kristalle wachsen aus der Wunde und platzen": "crystals grow from the wound and burst",
+	"Kristalle bremsen, platzen und säen sich weiter": "crystals slow, burst and spread to others",
 	"Seelenfaden": "Soul Thread",
-	"Kills ziehen Lebenskraft zu dir zurück": "kills draw life force back to you",
+	"Kills heilen und rufen Seelenlichter, die dich schützen": "kills heal and summon soul lights that guard you",
 	"Zeitriss": "Time Rift",
-	"eine Blase, in der Zombies in Zeitlupe laufen": "a bubble in which zombies move in slow motion",
+	"Zeitlupen-Blase, Schaden darin schlägt beim Platzen nochmal zu": "slow-motion bubble, damage inside strikes again when it bursts",
 
 	# --- Gegner ------------------------------------------------------------------------------------
 	"Lampenschläger": "Lamp Smasher",
