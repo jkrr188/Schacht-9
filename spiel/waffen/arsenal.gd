@@ -12,7 +12,9 @@ const ORDNER := "res://waffen/daten/"
 ## Alle Waffen in der Reihenfolge fürs Menü: erst Pistolen, dann Schrot, dann Dauerfeuer.
 const ALLE := ["dienstpistole", "wachpistole", "schnellfeuerpistole", "revolver", "pumpgun", "doppelflinte",
 	"maschinenpistole", "sturmgewehr"]
-const SONDER := ["zerleger", "nietkanone", "bohrkopf"]
+const SONDER := ["zerleger", "nietkanone", "bohrkopf", "wespe"]
+## Sonderwaffen, die die Rohrpost liefert (die goldene Wespe hängt nur in der Direktion an der Wand)
+const ROHRPOST := ["zerleger", "nietkanone", "bohrkopf"]
 const START := "dienstpistole"
 
 var waffen: Array[Waffe] = []

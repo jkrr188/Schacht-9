@@ -29,15 +29,33 @@ extends RefCounted
 ## Oben kommen dazu: [Funkzentrale] östlich (von Hängebank und Leitstand), [Lüftungszentrale] nördlich des Leitstands
 ## und dahinter die [Waffenkammer], die erst mit drei Sicherungen aus den Flügeln aufgeht (Bunker.sicherungen).
 ##
-## Räume der oberen Etage haben etage = 1; ihr Boden liegt auf y = ETAGE_HOEHE (Feld y). Was auf welcher Etage
-## liegt, entscheidet die Höhe eines Orts (etage_von).
+## Chefetage („Ebene -1“, noch eine ETAGE_HOEHE höher, nur mit dem Ausweis der Bunkerleitung): die Räume der Leitung,
+## edel und anders geschnitten. Der Korb kommt im Norden der Empfangshalle an, alles Weitere liegt südlich davon:
+##
+##   [Konferenzsaal] ─ Schott ─ [  Empfangs-  ] ─ Schott ─ [Salon] ─ Geheimtür ─ [Pokerraum]
+##        |                     [   halle     ]               |
+##      Schott                  [  (Korb im   ]             Schott
+##        |                     [   Norden)   ]               |
+##   [Bibliothek] ─── Schott ── [             ] ── Schott ─ [Speisesaal]
+##        |                       Ahnengalerie                 |
+##      Schott ─────────────── [ Direktion ] ── Schott ─ [Privatgemächer] ─ [Bad]
+##                              [Privatlabor]
+##
+## Räume der oberen Etagen haben etage = 1 bzw. 2; ihr Boden liegt auf y = etage · ETAGE_HOEHE (Feld y). Was auf
+## welcher Etage liegt, entscheidet die Höhe eines Orts (etage_von). Die Bereiche der Chefetage teilen sich ihre
+## Render-Ebene mit einem Bereich ganz unten (TEILT): Dazwischen liegt eine ganze Etage, kein Licht reicht so weit.
 
 enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV,
-	KRANKENSTATION, UNTERKUENFTE, PUMPWERK, FUNK, LUEFTUNG, WAFFENKAMMER }
+	KRANKENSTATION, UNTERKUENFTE, PUMPWERK, FUNK, LUEFTUNG, WAFFENKAMMER,
+	EMPFANG, KONFERENZ, SALON, BIBLIOTHEK, SPEISESAAL, DIREKTION, GEMAECHER, PRIVATLABOR }
 
 const NAMEN := ["Schachthalle", "Lager", "Kantine und Quartiere", "Labor", "Generatorraum", "Reaktorhalle", "Werkstatt",
 	"Hängebank", "Leitstand", "Archiv", "Krankenstation", "Unterkünfte", "Pumpwerk", "Funkzentrale", "Lüftungszentrale",
-	"Waffenkammer"]
+	"Waffenkammer", "Empfangshalle", "Konferenzsaal", "Salon", "Bibliothek", "Speisesaal", "Direktion", "Privatgemächer",
+	"Privatlabor"]
+## Bereiche der Chefetage und der Bereich der unteren Etage, mit dem sie die Render-Ebene teilen (alle 20 sind vergeben).
+const TEILT := {EMPFANG: PUMPWERK, KONFERENZ: LAGER, SALON: KANTINE, BIBLIOTHEK: LABOR, SPEISESAAL: GENERATOR,
+	DIREKTION: KRANKENSTATION, GEMAECHER: UNTERKUENFTE, PRIVATLABOR: WERKSTATT}
 const WAND := 0.4
 ## Der Grundriss ist in einem Raster entworfen (RAEUME_ROH usw.) und wird für das Spiel um SKALA gestreckt:
 ## Räume, Gänge und Abstände wachsen, Möbel, Türen und Höhen bleiben gleich groß. Alles, was im Rohmaß nah an
@@ -51,10 +69,15 @@ const START_ROH := Vector3(0, 0.05, 11.0)
 ## Mitte des Förderschachts in der Schachthalle (Korb unten, Schacht durch die Decke nach oben)
 const SCHACHT_ROH := Vector3(0, 0, 6.0)
 const SCHACHT_GROESSE := 3.5
-## Boden der oberen Etage über dem der unteren. Der Förderkorb fährt im Schacht dazwischen.
+## Boden einer Etage über dem der Etage darunter. Der Förderkorb fährt im Schacht dazwischen.
 const ETAGE_HOEHE := 12.0
+## Etagen: 0 = unten (Ebene -3), 1 = obere Etage (Ebene -2), 2 = Chefetage (Ebene -1)
+const ETAGEN := 3
+const CHEFETAGE := 2
 ## Loch im Boden der Hängebank: knapp so groß wie der Korb, damit man ohne Spalt aussteigt
 const BODENLOCH_GROESSE := 3.1
+## Boden der Chefetage
+const CHEF_Y := 2 * ETAGE_HOEHE
 
 ## Freie Plätze für das, was in späteren Schritten dazukommt: ort auf dem Boden, blick zeigt zum Spieler hin.
 ## Die Werkstatt hält sie frei (Sockel mit Anschlüssen bzw. Lochwand), dort wird das Gerät aufgestellt.
@@ -65,7 +88,8 @@ const PLAETZE_ROH := {
 
 ## rechteck = (x, z, Breite, Tiefe). Gänge haben gang = true (keine Eckverlängerung der Wände).
 ## deckenloch: Mitte (x, z) eines quadratischen Lochs der Größe SCHACHT_GROESSE (wird nicht gestreckt).
-## bodenloch: dasselbe im Boden (Größe BODENLOCH_GROESSE). etage = 1: Raum der oberen Etage.
+## bodenloch: dasselbe im Boden (Größe BODENLOCH_GROESSE). etage = 1: Raum der oberen Etage, 2: Chefetage.
+## edel: Raum der Chefetage (Holzbalken statt Stahlträgern). boden: nass, werk, fliesen, marmor, parkett, teppich, labor.
 const RAEUME_ROH := [
 	{"name": "eingang", "bereich": EINGANG, "rechteck": Rect2(-7, 0, 14, 12), "hoehe": 6.5, "boden": "nass",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
@@ -113,6 +137,31 @@ const RAEUME_ROH := [
 	{"name": "lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-24, -32, 20, 14), "hoehe": 8.0, "boden": "werk", "linien": false},
 	{"name": "gang_waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(-4, -27, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
 	{"name": "waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(0, -32, 12, 12), "hoehe": 4.4, "boden": "werk", "linien": false},
+	# Chefetage: Empfangshalle um den Schacht, Flügel nach Westen und Osten, Direktion und Privates im Süden
+	{"name": "empfang", "bereich": EMPFANG, "etage": 2, "rechteck": Rect2(-7, 1, 14, 20), "hoehe": 7.0, "boden": "marmor", "edel": true, "linien": false,
+		"bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
+	{"name": "gang_konferenz", "bereich": KONFERENZ, "etage": 2, "rechteck": Rect2(-11, 9, 4, 3), "hoehe": 3.4, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "konferenz", "bereich": KONFERENZ, "etage": 2, "rechteck": Rect2(-27, 2, 16, 13), "hoehe": 5.0, "boden": "parkett", "edel": true, "linien": false},
+	{"name": "gang_salon", "bereich": SALON, "etage": 2, "rechteck": Rect2(7, 9, 4, 3), "hoehe": 3.4, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "salon", "bereich": SALON, "etage": 2, "rechteck": Rect2(11, 2, 16, 13), "hoehe": 5.0, "boden": "parkett", "edel": true, "linien": false},
+	{"name": "gang_poker", "bereich": SALON, "etage": 2, "rechteck": Rect2(27, 7, 2, 2.5), "hoehe": 2.6, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "pokerraum", "bereich": SALON, "etage": 2, "rechteck": Rect2(29, 4, 9, 9), "hoehe": 3.6, "boden": "teppich", "edel": true, "linien": false},
+	{"name": "gang_bibliothek", "bereich": BIBLIOTHEK, "etage": 2, "rechteck": Rect2(-11, 17.5, 4, 3), "hoehe": 3.4, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "bibliothek", "bereich": BIBLIOTHEK, "etage": 2, "rechteck": Rect2(-27, 17, 16, 14), "hoehe": 6.0, "boden": "parkett", "edel": true, "linien": false},
+	{"name": "gang_west", "bereich": BIBLIOTHEK, "etage": 2, "rechteck": Rect2(-21, 15, 3, 2), "hoehe": 3.4, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "gang_speisesaal", "bereich": SPEISESAAL, "etage": 2, "rechteck": Rect2(7, 17.5, 4, 3), "hoehe": 3.4, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "speisesaal", "bereich": SPEISESAAL, "etage": 2, "rechteck": Rect2(11, 17, 16, 14), "hoehe": 5.5, "boden": "parkett", "edel": true, "linien": false},
+	{"name": "gang_ost", "bereich": SPEISESAAL, "etage": 2, "rechteck": Rect2(18, 15, 3, 2), "hoehe": 3.4, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "galerie", "bereich": DIREKTION, "etage": 2, "rechteck": Rect2(-2.5, 21, 5, 6), "hoehe": 4.5, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "direktion", "bereich": DIREKTION, "etage": 2, "rechteck": Rect2(-9, 27, 18, 13), "hoehe": 6.0, "boden": "parkett", "edel": true, "linien": false},
+	{"name": "gang_bib_direktion", "bereich": DIREKTION, "etage": 2, "rechteck": Rect2(-11, 28, 2, 2.5), "hoehe": 3.2, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "gang_gemaecher", "bereich": GEMAECHER, "etage": 2, "rechteck": Rect2(9, 34, 3, 3), "hoehe": 3.2, "boden": "teppich", "gang": true, "edel": true, "linien": false},
+	{"name": "gemaecher", "bereich": GEMAECHER, "etage": 2, "rechteck": Rect2(12, 33, 14, 11), "hoehe": 4.5, "boden": "teppich", "edel": true, "linien": false},
+	{"name": "gang_dienst", "bereich": GEMAECHER, "etage": 2, "rechteck": Rect2(21, 31, 3, 2), "hoehe": 3.2, "boden": "parkett", "gang": true, "edel": true, "linien": false},
+	{"name": "gang_bad", "bereich": GEMAECHER, "etage": 2, "rechteck": Rect2(26, 37, 2, 2.5), "hoehe": 3.0, "boden": "marmor", "gang": true, "edel": true, "linien": false},
+	{"name": "bad", "bereich": GEMAECHER, "etage": 2, "rechteck": Rect2(28, 35, 7, 7), "hoehe": 3.8, "boden": "marmor", "edel": true, "linien": false},
+	{"name": "gang_privatlabor", "bereich": PRIVATLABOR, "etage": 2, "rechteck": Rect2(-1.5, 40, 3, 2), "hoehe": 3.2, "boden": "labor", "gang": true, "edel": true, "linien": false},
+	{"name": "privatlabor", "bereich": PRIVATLABOR, "etage": 2, "rechteck": Rect2(-8, 42, 16, 11), "hoehe": 5.0, "boden": "labor", "edel": true, "linien": false},
 ]
 
 ## Preise steigen nach außen: der erste Ring um die Schachthalle ist billig, die Flügel und die obere Etage kosten
@@ -138,6 +187,18 @@ const SCHOTTE := [
 	{"von": LEITSTAND, "nach": FUNK, "kosten": 2250},
 	{"von": LEITSTAND, "nach": LUEFTUNG, "kosten": 2500},
 	{"von": LUEFTUNG, "nach": WAFFENKAMMER, "kosten": 5000},
+	# Chefetage: teuer, das Privatlabor hinter der Direktion am teuersten
+	{"von": EMPFANG, "nach": KONFERENZ, "kosten": 2500},
+	{"von": EMPFANG, "nach": SALON, "kosten": 2500},
+	{"von": EMPFANG, "nach": BIBLIOTHEK, "kosten": 3000},
+	{"von": EMPFANG, "nach": SPEISESAAL, "kosten": 3000},
+	{"von": KONFERENZ, "nach": BIBLIOTHEK, "kosten": 3000},
+	{"von": SALON, "nach": SPEISESAAL, "kosten": 3000},
+	{"von": EMPFANG, "nach": DIREKTION, "kosten": 5000},
+	{"von": BIBLIOTHEK, "nach": DIREKTION, "kosten": 4000},
+	{"von": DIREKTION, "nach": GEMAECHER, "kosten": 3500},
+	{"von": SPEISESAAL, "nach": GEMAECHER, "kosten": 3500},
+	{"von": DIREKTION, "nach": PRIVATLABOR, "kosten": 6000},
 ]
 
 ## Sicherungen, die in Unterkünften, Pumpwerk und Funkzentrale liegen; ohne alle drei bleibt die Waffenkammer zu.
@@ -209,6 +270,24 @@ const EINSTIEGE_ROH := [
 	{"bereich": LUEFTUNG, "art": "gitter", "ort": Vector3(-7, ETAGE_HOEHE, -21)},
 	{"bereich": WAFFENKAMMER, "art": "schacht", "ort": Vector3(12, ETAGE_HOEHE, -26), "blick": Vector3(-1, 0, 0)},
 	{"bereich": WAFFENKAMMER, "art": "rohr", "ort": Vector3(8, ETAGE_HOEHE, -32), "blick": Vector3(0, 0, 1)},
+	# Chefetage (y = 2 · ETAGE_HOEHE)
+	{"bereich": EMPFANG, "art": "schacht", "ort": Vector3(-7, CHEF_Y, 3), "blick": Vector3(1, 0, 0)},
+	{"bereich": EMPFANG, "art": "rohr", "ort": Vector3(5, CHEF_Y, 21), "blick": Vector3(0, 0, -1)},
+	{"bereich": EMPFANG, "art": "gitter", "ort": Vector3(4.6, CHEF_Y, 14.5)},
+	{"bereich": KONFERENZ, "art": "schacht", "ort": Vector3(-27, CHEF_Y, 8.5), "blick": Vector3(1, 0, 0)},
+	{"bereich": KONFERENZ, "art": "rohr", "ort": Vector3(-14, CHEF_Y, 2), "blick": Vector3(0, 0, 1)},
+	{"bereich": SALON, "art": "schacht", "ort": Vector3(20, CHEF_Y, 2), "blick": Vector3(0, 0, 1)},
+	{"bereich": SALON, "art": "rohr", "ort": Vector3(24.5, CHEF_Y, 15), "blick": Vector3(0, 0, -1)},
+	{"bereich": BIBLIOTHEK, "art": "schacht", "ort": Vector3(-27, CHEF_Y, 24), "blick": Vector3(1, 0, 0)},
+	{"bereich": BIBLIOTHEK, "art": "rohr", "ort": Vector3(-14, CHEF_Y, 31), "blick": Vector3(0, 0, -1)},
+	{"bereich": SPEISESAAL, "art": "schacht", "ort": Vector3(27, CHEF_Y, 24), "blick": Vector3(-1, 0, 0)},
+	{"bereich": SPEISESAAL, "art": "rohr", "ort": Vector3(13.5, CHEF_Y, 17), "blick": Vector3(0, 0, 1)},
+	{"bereich": DIREKTION, "art": "schacht", "ort": Vector3(9, CHEF_Y, 29.5), "blick": Vector3(-1, 0, 0)},
+	{"bereich": DIREKTION, "art": "gitter", "ort": Vector3(-6.5, CHEF_Y, 37.5)},
+	{"bereich": GEMAECHER, "art": "schacht", "ort": Vector3(17, CHEF_Y, 44), "blick": Vector3(0, 0, -1)},
+	{"bereich": GEMAECHER, "art": "rohr", "ort": Vector3(26, CHEF_Y, 42), "blick": Vector3(-1, 0, 0)},
+	{"bereich": PRIVATLABOR, "art": "schacht", "ort": Vector3(-8, CHEF_Y, 47), "blick": Vector3(1, 0, 0)},
+	{"bereich": PRIVATLABOR, "art": "rohr", "ort": Vector3(8, CHEF_Y, 51), "blick": Vector3(-1, 0, 0)},
 ]
 
 
@@ -221,14 +300,22 @@ static var PLAETZE: Dictionary = _plaetze()
 
 ## Punkt aus dem Rohmaß in Spielkoordinaten: x und z wachsen um SKALA, y bleibt. Liegt eine Koordinate nah an einer
 ## Wandlinie, behält sie ihren Abstand zu dieser Wand (Lampen, Schilder, Tafeln bleiben an der Wand).
-## etage: an den Wänden welcher Etage sich der Ort ausrichtet (0 = unten, 1 = oben).
+## etage: an den Wänden welcher Etage sich der Ort ausrichtet (0 = unten, 1 = oben; die Chefetage streckt nur).
 static func strecken(v: Vector3, etage := 0) -> Vector3:
 	return Vector3(_strecke(v.x, true, etage), v.y, _strecke(v.z, false, etage))
 
 
-## Etage zu einer Höhe: 1 ab knapp unter dem Boden der oberen Etage (auch im Schacht dicht darunter), sonst 0.
+## Etage zu einer Höhe: Eine Etage beginnt knapp unter ihrem Boden (auch im Schacht dicht darunter).
 static func etage_von(y: float) -> int:
-	return 1 if y > ETAGE_HOEHE - 2.0 else 0
+	return clampi(int(floor((y + 2.0) / ETAGE_HOEHE)), 0, ETAGEN - 1)
+
+
+## Etage, auf der ein Bereich liegt (nach seinem ersten Raum).
+static func etage_des_bereichs(bereich: int) -> int:
+	for raum in RAEUME_ROH:
+		if raum.bereich == bereich:
+			return int(raum.get("etage", 0))
+	return 0
 
 
 static func _strecke(c: float, ist_x: bool, etage := 0) -> float:

@@ -141,27 +141,27 @@ func _eingang() -> void:
 	_schleuse()
 
 
-## Schacht über der Halle: Betonwände zwischen den Etagen und über der Hängebank bis 20 m, Führungsschienen,
-## Querstreben an den Wänden (die Mitte bleibt für den Korb frei) und oben das Arbeitslicht. Auf Höhe der
-## Hängebank stehen statt Beton die Gitter der oberen Haltestelle (Foerderkorb).
+## Schacht über der Halle: Betonwände zwischen den Etagen bis unter die Chefetage, Führungsschienen, Querstreben an
+## den Wänden (die Mitte bleibt für den Korb frei) und das Arbeitslicht. Auf Höhe der Hängebank und der Empfangshalle
+## stehen statt Beton die Gitter der Haltestellen (Foerderkorb).
 func _schacht_oben(mitte: Vector3) -> void:
 	var s := BunkerPlan.SCHACHT_GROESSE / 2.0
-	var oben := 20.0
+	var oben := BunkerPlan.CHEF_Y + float(BunkerPlan.raum("empfang").hoehe)   # der Schacht endet unter der Decke der Empfangshalle
 	var wand := Stoffe.beton(Color(0.27, 0.27, 0.26), 0.9, 0.3)
 	var decke_oben: float = BunkerPlan.ETAGE_HOEHE + float(BunkerPlan.raum("haengebank").hoehe)
-	for stueck in [[6.0, BunkerPlan.ETAGE_HOEHE - 0.5], [decke_oben, oben]]:
+	for stueck in [[6.0, BunkerPlan.ETAGE_HOEHE - 0.5], [decke_oben, BunkerPlan.CHEF_Y - 0.5]]:
 		var unten: float = stueck[0]
 		var hoehe: float = stueck[1] - unten
 		for seite in [-1.0, 1.0]:
 			bau.block(mitte + Vector3(0, unten + hoehe / 2.0, seite * (s + 0.2)), Vector3(2 * s + 0.8, hoehe, 0.4), wand, false)
 			bau.block(mitte + Vector3(seite * (s + 0.2), unten + hoehe / 2.0, 0), Vector3(0.4, hoehe, 2 * s), wand, false)
-	bau.block(mitte + Vector3(0, oben + 0.25, 0), Vector3(2 * s + 0.8, 0.5, 2 * s + 0.8), wand, false)
 	for x in [-1.0, 1.0]:
 		bau.block(mitte + Vector3(x * (s - 0.07), oben / 2.0, 0), Vector3(0.1, oben, 0.22), _stahl, false)
-	for y in [8.5, 10.5, 17.6, 19.0]:
+	for y in [8.5, 10.5, 17.6, 19.0, 21.5]:
 		bau.block(mitte + Vector3(0, y, -(s - 0.07)), Vector3(2 * s, 0.18, 0.14), _stahl, false)
 		bau.block(mitte + Vector3(0, y + 0.5, s - 0.07), Vector3(2 * s, 0.18, 0.14), _stahl, false)
-	licht.schachtlicht(mitte + Vector3(0, oben - 1.2, 0), 18.0, 11.0)
+	# Arbeitslicht an der Nordwand des Schachts (der Korb fährt daran vorbei), strahlt nach unten in die Halle
+	licht.schachtlicht(mitte + Vector3(0, 18.8, -(s - 0.15)), 18.0, 11.0)
 
 
 ## Schleusenkammer: Sackgasse vor dem verriegelten Außentor, fast dunkel. Wer sich hier versteckt, hat nur einen Ausweg.

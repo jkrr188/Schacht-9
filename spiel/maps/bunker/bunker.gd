@@ -26,6 +26,8 @@ var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
 
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
+var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
+var drohne: Waechterdrohne    ## Prototyp aus dem Privatlabor, begleitet den Spieler (spieler/waechterdrohne.gd)
 var sicherungen := 0          ## aufgehobene Sicherungen (öffnen zusammen mit Punkten die Waffenkammer)
 
 var _boden_y := 0.0          ## Bodenhöhe des Raums, der gerade gebaut wird (obere Etage: BunkerPlan.ETAGE_HOEHE)
@@ -40,7 +42,9 @@ var _zufall := RandomNumberGenerator.new()
 
 ## Render-Ebene eines Bereichs: Ebenen 4 bis 9, die Werkstatt auf 11 (Ebene 10 gehört den Zombies), die obere Etage 12 bis 14,
 ## die Bereiche der Erweiterung 15 bis 20 (damit sind alle 20 Ebenen belegt).
+## Die Bereiche der Chefetage teilen sich die Ebene eines Bereichs der unteren Etage (BunkerPlan.TEILT).
 static func ebene_von(bereich: int) -> int:
+	bereich = BunkerPlan.TEILT.get(bereich, bereich)
 	var bit := 3 + bereich
 	if bit >= 9:
 		bit += 1
@@ -66,6 +70,7 @@ func _ready() -> void:
 	einrichtung.alles()
 	EinrichtungOben.new(self).alles()
 	Fluegel.new(self).alles()
+	Chefetage.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -199,6 +204,24 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.beton(Color(0.36, 0.36, 0.35), 0.9, 0.3), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
 		"waffenkammer", "gang_waffenkammer":
 			return {"wand": Stoffe.beton(Color(0.32, 0.32, 0.31), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.22, 0.24, 0.16)), "hoehe": 1.6, "streifen": true}
+		"empfang":
+			return {"wand": Stoffe.beton(Color(0.5, 0.46, 0.38), 0.6, 0.3), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.7, "streifen": true}
+		"konferenz", "gang_konferenz":
+			return {"wand": Stoffe.farbe(Color(0.1, 0.18, 0.14), 0.9), "sockel": Stoffe.holz(Color(0.22, 0.12, 0.06)), "hoehe": 1.5, "streifen": true}
+		"salon", "gang_salon", "pokerraum", "gang_poker":
+			return {"wand": Stoffe.farbe(Color(0.26, 0.07, 0.07), 0.9), "sockel": Stoffe.holz(Color(0.17, 0.09, 0.05)), "hoehe": 1.5, "streifen": true}
+		"bibliothek", "gang_bibliothek", "gang_west":
+			return {"wand": Stoffe.holz(Color(0.24, 0.14, 0.08)), "sockel": Stoffe.holz(Color(0.15, 0.08, 0.045)), "hoehe": 1.2, "streifen": false}
+		"speisesaal", "gang_speisesaal", "gang_ost":
+			return {"wand": Stoffe.farbe(Color(0.09, 0.12, 0.22), 0.9), "sockel": Stoffe.holz(Color(0.22, 0.12, 0.06)), "hoehe": 1.5, "streifen": true}
+		"direktion", "galerie", "gang_bib_direktion":
+			return {"wand": Stoffe.holz(Color(0.2, 0.11, 0.06)), "sockel": Stoffe.holz(Color(0.12, 0.065, 0.04)), "hoehe": 2.0, "streifen": true}
+		"gemaecher", "gang_gemaecher", "gang_dienst":
+			return {"wand": Stoffe.farbe(Color(0.2, 0.1, 0.17), 0.9), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.4, "streifen": true}
+		"bad", "gang_bad":
+			return {"wand": Stoffe.beton(Color(0.5, 0.5, 0.48), 0.5, 0.3), "sockel": Stoffe.fliesen(Color(0.8, 0.8, 0.76), 0.3), "hoehe": 2.4, "streifen": false}
+		"privatlabor", "gang_privatlabor":
+			return {"wand": Stoffe.metall(Color(0.2, 0.22, 0.24), 0.4, 0.7), "sockel": Stoffe.farbe(Color(0.05, 0.06, 0.07), 0.5), "hoehe": 1.0, "streifen": false}
 	return {"wand": beton, "sockel": null, "hoehe": 0.0, "streifen": false}
 
 
@@ -217,6 +240,15 @@ func _raum(i: int) -> void:
 			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
 		"werk":
 			boden = Stoffe.nasser_boden(Color(0.36, 0.37, 0.36))
+		"marmor":
+			boden = Stoffe.schachbrett(Color(0.74, 0.72, 0.66), Color(0.07, 0.07, 0.08), 1.0)
+		"parkett":
+			boden = Stoffe.holz(Color(0.3, 0.18, 0.1), 0.35, 1.2)
+		"teppich":
+			var ton := {"gemaecher": Color(0.2, 0.06, 0.1), "pokerraum": Color(0.05, 0.16, 0.1), "gang_poker": Color(0.05, 0.16, 0.1)}
+			boden = Stoffe.farbe(ton.get(raum.name, Color(0.3, 0.05, 0.06)), 1.0)
+		"labor":
+			boden = Stoffe.fliesen(Color(0.1, 0.12, 0.14), 0.6, true)
 		_:
 			boden = Stoffe.nasser_boden()
 	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
@@ -229,7 +261,7 @@ func _raum(i: int) -> void:
 	for seite in BunkerPlan.seiten(r):
 		_wand(i, seite, stil)
 	if not raum.get("gang", false):
-		_traeger(r, h, raum.get("deckenloch", Rect2()))
+		_traeger(r, h, raum.get("deckenloch", Rect2()), raum.get("edel", false))
 		var sonde := ReflectionProbe.new()
 		sonde.size = Vector3(r.size.x, h, r.size.y)
 		sonde.position = mitte + Vector3(0, h / 2.0, 0)
@@ -243,8 +275,9 @@ func _raum(i: int) -> void:
 
 ## Stahlträger unter der Decke quer über die kürzere Seite, etwa alle 5 m, dazu Eckpfeiler. Gliedert große
 ## Räume und wirft im Licht der Lampen Schatten. Über einem Deckenloch bleibt die Stelle frei.
-func _traeger(r: Rect2, h: float, loch: Rect2) -> void:
-	var stahl := Stoffe.metall(Color(0.22, 0.23, 0.23), 0.55, 0.8)
+## edel (Chefetage): dunkle Holzbalken und getäfelte Eckpfeiler statt Stahl und Beton.
+func _traeger(r: Rect2, h: float, loch: Rect2, edel := false) -> void:
+	var stahl: Material = Stoffe.holz(Color(0.13, 0.07, 0.04)) if edel else Stoffe.metall(Color(0.22, 0.23, 0.23), 0.55, 0.8)
 	var quer_x := r.size.x <= r.size.y   # Träger laufen entlang x und folgen einander in z
 	var laenge := r.size.y if quer_x else r.size.x
 	var anzahl := maxi(int(round(laenge / 5.0)) - 1, 1)
@@ -259,7 +292,7 @@ func _traeger(r: Rect2, h: float, loch: Rect2) -> void:
 		bau.block(ort + Vector3(0, -0.2, 0), Vector3(groesse.x + 0.0, 0.04, groesse.z + 0.0) * (Vector3(1, 1, 1.6) if quer_x else Vector3(1.6, 1, 1)), stahl, false, 0.0, false)
 	for x in [r.position.x + 0.25, r.end.x - 0.25]:
 		for z in [r.position.y + 0.25, r.end.y - 0.25]:
-			bau.block(Vector3(x, _boden_y + h / 2.0, z), Vector3(0.5, h, 0.5), Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4))
+			bau.block(Vector3(x, _boden_y + h / 2.0, z), Vector3(0.5, h, 0.5), stahl if edel else Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4))
 
 
 ## Decke über dem Rechteck r, mit Loch (z. B. für den Förderschacht der Schachthalle).
@@ -436,8 +469,14 @@ func foerderkorb_aufstellen(ort: Vector3) -> Foerderkorb:
 			hud.ansage(tr("Förderkorb in Betrieb"))
 		navigation_backen())
 	foerderkorb.angekommen.connect(func(etage: int):
+		if etage == BunkerPlan.CHEFETAGE and not offen.get(BunkerPlan.EMPFANG, false):
+			offen[BunkerPlan.EMPFANG] = true
 		if hud:
-			hud.ansage(tr("Ebene -2 · Hängebank") if etage == 1 else tr("Ebene -3 · Schachthalle")))
+			hud.ansage(tr(["Ebene -3 · Schachthalle", "Ebene -2 · Hängebank", "Ebene -1 · Bunkerleitung"][etage])))
+	foerderkorb.ausweis_genommen.connect(func():
+		Effekte.klang_bei(self, Klang.kaufen(), spieler.global_position if spieler else Vector3.ZERO, -4.0)
+		if hud:
+			hud.ansage(tr("Ausweis der Bunkerleitung · Förderkorb fährt zur Ebene -1")))
 	return foerderkorb
 
 
@@ -482,6 +521,67 @@ func sicherung_auslegen(ort: Vector3, drehung: float) -> Kaufpunkt:
 		teil.queue_free()
 		sicherung_nehmen())
 	return k
+
+
+## Ausweis der Bunkerleitung zum Aufheben (liegt im Leitstand): Mit ihm fährt der Förderkorb bis zur Chefetage.
+func ausweis_auslegen(ort: Vector3, drehung: float) -> Kaufpunkt:
+	var teil := Node3D.new()
+	teil.position = ort
+	teil.rotation_degrees.y = drehung
+	add_child(teil)
+	var glut := Stoffe.leucht(Color(1.0, 0.8, 0.3), 2.2)
+	for stueck: Array in [[Vector3(0, 0.008, 0), Vector3(0.2, 0.012, 0.13), Stoffe.farbe(Color(0.08, 0.08, 0.09), 0.4)],
+			[Vector3(0, 0.016, 0), Vector3(0.18, 0.006, 0.03), glut], [Vector3(-0.055, 0.016, 0.035), Vector3(0.05, 0.006, 0.04), Stoffe.metall(Color(0.8, 0.65, 0.3), 0.3, 1.0)]]:
+		var netz := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = stueck[1]
+		box.material = stueck[2]
+		netz.mesh = box
+		netz.position = stueck[0]
+		netz.layers = bau.ebene
+		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		teil.add_child(netz)
+	var puls := teil.create_tween().set_loops()
+	puls.tween_property(glut, "emission_energy_multiplier", 0.5, 0.9)
+	puls.tween_property(glut, "emission_energy_multiplier", 2.2, 0.9)
+	var k := Kaufpunkt.new()
+	k.einrichten("Ausweis der Bunkerleitung nehmen", 0, konto, 2.0)
+	k.position = ort + Vector3(0, 0.1, 0)
+	add_child(k)
+	k.benutzt.connect(func(_sp):
+		k.aktiv = false
+		puls.kill()
+		teil.queue_free()
+		if foerderkorb:
+			foerderkorb.ausweis_nehmen())
+	if foerderkorb and foerderkorb.ausweis:   # Freier Modus: man hat ihn schon
+		k.aktiv = false
+		puls.kill()
+		teil.queue_free()
+	return k
+
+
+## Der Pot auf dem Pokertisch im versteckten Raum: einmal Punkte für den, der ihn findet (k = der Kaufpunkt).
+func pot_einstreichen(_sp: Spieler, k: Kaufpunkt, punkte: int) -> void:
+	k.aktiv = false
+	konto.gutschrift(punkte)
+	Effekte.klang_bei(self, Klang.kaufen(), k.global_position, -4.0)
+	if hud:
+		hud.ansage(tr("Pot eingestrichen · +%d Punkte") % punkte, Color(1.0, 0.85, 0.4))
+
+
+## Wächterdrohne aus dem Privatlabor starten (k = Kaufpunkt am Dock, dock = das Ausstellungsstück, das verschwindet).
+func drohne_starten(sp: Spieler, k: Kaufpunkt, dock: Node3D) -> void:
+	k.aktiv = false
+	drohne = Waechterdrohne.new()
+	add_child(drohne)
+	drohne.starten(sp, dock.global_position if is_instance_valid(dock) else sp.global_position + Vector3(0, 2, 0))
+	drohne.welle = regie.welle if regie else 1
+	if is_instance_valid(dock):
+		dock.queue_free()
+	Effekte.klang_bei(self, Klang.strom(), k.global_position, -6.0)
+	if hud:
+		hud.ansage(tr("Wächterdrohne W-9 folgt dir"), Waechterdrohne.FARBE)
 
 
 func sicherung_nehmen() -> void:
@@ -564,6 +664,9 @@ func navigation_backen() -> void:
 	if foerderkorb:
 		for h in foerderkorb.nav_quader():
 			quelle.add_faces(Bau.quader_flaechen(h.groesse), h.xform)
+	for t in geheimtueren:
+		if is_instance_valid(t) and not t.offen:
+			quelle.add_faces(Bau.quader_flaechen(t.groesse), t.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, t.groesse.y / 2.0, 0)))
 	var netz := NavigationMesh.new()
 	# Werte als Vielfache der Zellgröße, sonst rundet Godot sie mit Warnung
 	netz.agent_radius = 0.5
@@ -645,6 +748,8 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 func _granaten_nachschub(welle: int) -> void:
 	if welle > 1 and is_instance_valid(spieler) and not spieler.tot:
 		spieler.granaten.nachschub()
+	if is_instance_valid(drohne):
+		drohne.welle = welle
 
 
 func _spieler_gestorben() -> void:

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WaffenDaten" format=3]
+
+[ext_resource type="Script" path="res://waffen/waffen_daten.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Wespe"
+beschreibung = "Vergoldetes Einzelstück des Direktors: schießt rasend schnell, jeder Stich ist klein"
+art = "sonder"
+schaden = 21.0
+kopf_faktor = 1.8
+feuerrate = 24.0
+magazin = 60
+reserve = 360
+nachladezeit = 1.7
+reichweite_voll = 14.0
+reichweite_null = 38.0
+min_faktor = 0.5
+streuung_huefte = 2.6
+streuung_visier = 0.7
+rueckstoss_hoch = 0.42
+rueckstoss_seite = 0.5
+preis = 4500
+klang = "mp"
+skala = 0.2
+halten = Vector3(0.02, -0.05, -0.02)
+visier_abstand = 0.07

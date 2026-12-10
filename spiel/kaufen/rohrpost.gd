@@ -41,7 +41,7 @@ func aufstellen(b: Bunker) -> void:
 
 
 static func ziehen(chance: float, index: int, schwelle := SONDER_CHANCE) -> String:
-	var pool := Arsenal.SONDER if chance < schwelle else Arsenal.ALLE
+	var pool := Arsenal.ROHRPOST if chance < schwelle else Arsenal.ALLE
 	return pool[posmod(index, pool.size())]
 
 

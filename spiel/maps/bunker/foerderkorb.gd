@@ -1,8 +1,11 @@
 class_name Foerderkorb
 extends Node3D
-## Förderkorb im Schacht der Schachthalle: fährt zwischen der unteren Etage und der Hängebank (BunkerPlan.ETAGE_HOEHE
-## höher). Am Anfang steht er verriegelt unten. Wer ihn instand setzt (viele Punkte, braucht Strom), öffnet damit die
-## obere Etage; danach fährt er kostenlos (E am Fahrpult im Korb, Ruftaster an beiden Haltestellen).
+## Förderkorb im Schacht der Schachthalle: fährt zwischen der unteren Etage, der Hängebank und der Empfangshalle der
+## Chefetage (je BunkerPlan.ETAGE_HOEHE höher). Am Anfang steht er verriegelt unten. Wer ihn instand setzt (viele
+## Punkte, braucht Strom), öffnet damit die obere Etage; danach fährt er kostenlos: E am Fahrpult im Korb fährt eine
+## Etage hoch, F eine Etage runter, dazu Ruftaster an jeder Haltestelle. Zur Chefetage fährt er erst mit dem Ausweis
+## der Bunkerleitung (ausweis, liegt im Leitstand; im Freien Modus hat man ihn schon) – bis dahin wechselt E wie
+## früher zwischen den beiden unteren Haltestellen.
 ##
 ## Aufbau: Fest im Schacht stehen je Etage vier Eckpfosten, Gitter auf West-, Ost- und Nordseite und ein Schachttor
 ## im Süden. Das Tor ist nur offen, solange der Korb an dieser Haltestelle steht – niemand fällt in den Schacht oder
@@ -13,6 +16,7 @@ extends Node3D
 signal instandgesetzt
 signal abgefahren(nach: int)
 signal angekommen(etage: int)
+signal ausweis_genommen
 
 enum Zustand { GESPERRT, STEHT, FAEHRT }
 
@@ -25,6 +29,7 @@ const TOR_DAUER := 0.7
 var bunker: Bunker
 var zustand := Zustand.GESPERRT
 var etage := 0                ## Haltestelle, an der der Korb steht oder zu der er fährt
+var ausweis := false          ## Ausweis der Bunkerleitung: schaltet die Chefetage frei
 var kabine: Node3D            ## alles Sichtbare des Korbs; fährt mit
 var kauf: Kaufpunkt           ## Instandsetzung am Tor unten
 var fahrt: Kaufpunkt          ## Fahrpult im Korb
@@ -48,9 +53,12 @@ func bauen(b: Bunker, ort: Vector3) -> void:
 	position = ort
 	var unten := Bunker.ebene_von(BunkerPlan.EINGANG)
 	var oben := Bunker.ebene_von(BunkerPlan.HAENGEBANK)
-	_ebenen = unten | oben
+	var chef := Bunker.ebene_von(BunkerPlan.EMPFANG)
+	_ebenen = unten | oben | chef
+	ausweis = Steuerung.frei and Steuerung.modus != Steuerung.RUN
 	_haltestelle(0, unten, float(BunkerPlan.raum("eingang").hoehe))
 	_haltestelle(1, oben, float(BunkerPlan.raum("haengebank").hoehe))
+	_haltestelle(2, chef, float(BunkerPlan.raum("empfang").hoehe))
 	_kabine_bauen()
 	_kaufpunkte()
 	_tore_stellen(false)
@@ -75,11 +83,11 @@ func im_korb(ort: Vector3) -> bool:
 ## Steht er oben, schließt seine Plattform das Loch im Boden der Hängebank.
 func nav_quader() -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
-	for e in 2:
+	for e in BunkerPlan.ETAGEN:
 		var fuss := global_position + Vector3(0, halt_y(e), 0)
 		if not offen_bei(e):
 			liste.append({"xform": Transform3D(Basis.IDENTITY, fuss + Vector3(0, 1.7, 0)), "groesse": Vector3(2 * HALB + 0.2, 3.4, 2 * HALB + 0.2)})
-		elif e == 1:
+		elif e >= 1:
 			liste.append({"xform": Transform3D(Basis.IDENTITY, fuss + Vector3(0, -0.15, 0)),
 				"groesse": Vector3(BunkerPlan.BODENLOCH_GROESSE, 0.3, BunkerPlan.BODENLOCH_GROESSE)})
 	return liste
@@ -101,13 +109,31 @@ func instandsetzen() -> void:
 	instandgesetzt.emit()
 
 
-## Schickt den Korb zur anderen bzw. zur genannten Haltestelle. Gibt false zurück, wenn er gerade nicht fahren kann.
+## Höchste Haltestelle, die der Korb anfährt: die Chefetage nur mit dem Ausweis der Bunkerleitung.
+func hoechste() -> int:
+	return BunkerPlan.CHEFETAGE if ausweis else 1
+
+
+## Wohin E am Fahrpult fährt: eine Etage hoch, von der höchsten Haltestelle eine runter.
+func ziel_hoch() -> int:
+	return etage + 1 if etage < hoechste() else etage - 1
+
+
+## Ausweis der Bunkerleitung eingesteckt: Der Korb fährt ab jetzt bis zur Chefetage.
+func ausweis_nehmen() -> void:
+	ausweis = true
+	_kaufpunkte_stellen()
+	ausweis_genommen.emit()
+
+
+## Schickt den Korb los: ohne Ziel eine Etage hoch (bzw. von ganz oben eine runter), sonst zur genannten Haltestelle.
+## Gibt false zurück, wenn er gerade nicht fahren kann.
 func fahren(ziel := -1) -> bool:
 	if zustand != Zustand.STEHT:
 		return false
 	if ziel < 0:
-		ziel = 1 - etage
-	if ziel == etage:
+		ziel = ziel_hoch()
+	if ziel == etage or ziel < 0 or ziel > hoechste():
 		return false
 	etage = ziel
 	zustand = Zustand.FAEHRT
@@ -122,6 +148,15 @@ func fahren(ziel := -1) -> bool:
 	bunker.navigation_backen()
 	abgefahren.emit(etage)
 	return true
+
+
+## F im Korb: eine Etage runter.
+func _process(_delta: float) -> void:
+	if zustand != Zustand.STEHT or etage == 0 or not Input.is_action_just_pressed("korb_runter"):
+		return
+	var sp := bunker.spieler
+	if sp and is_instance_valid(sp) and not sp.tot and im_korb(sp.global_position):
+		fahren(etage - 1)
 
 
 func _physics_process(delta: float) -> void:
@@ -190,9 +225,14 @@ func _tore_stellen(bewegt: bool) -> void:
 
 func _kaufpunkte_stellen() -> void:
 	fahrt.aktiv = zustand == Zustand.STEHT
-	fahrt.text = "Nach unten fahren" if etage == 1 else "Nach oben fahren"
+	if etage == 0:
+		fahrt.text = "Nach oben fahren"
+	elif etage >= hoechste():
+		fahrt.text = "Nach unten fahren"
+	else:
+		fahrt.text = "Nach oben fahren  ·  F nach unten"
 	for e in rufe.size():
-		rufe[e].aktiv = zustand == Zustand.STEHT and etage != e
+		rufe[e].aktiv = zustand == Zustand.STEHT and etage != e and e <= hoechste()
 
 
 func _kaufpunkte() -> void:
@@ -212,7 +252,7 @@ func _kaufpunkte() -> void:
 		return "" if im_korb(sp.global_position) else "Erst einsteigen"
 	fahrt.benutzt.connect(func(_sp: Spieler): fahren())
 	kabine.add_child(fahrt)
-	for e in 2:
+	for e in BunkerPlan.ETAGEN:
 		var ruf := Kaufpunkt.new()
 		ruf.einrichten("Förderkorb rufen", 0, bunker.konto, 2.2)
 		ruf.position = Vector3(HALB + 0.32, halt_y(e) + 1.3, HALB + 0.12)

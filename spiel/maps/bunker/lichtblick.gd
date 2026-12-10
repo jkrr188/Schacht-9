@@ -34,9 +34,14 @@ func einrichten(bunker: Node3D, spieler: Node3D) -> void:
 		bunker.add_child(h)
 		halter[b] = h
 		_zuletzt[b] = -INF
+	# Render-Ebene → Bereich. Die Chefetage teilt sich Ebenen mit der unteren Etage (BunkerPlan.TEILT): Dort
+	# steht statt des Bereichs eine Liste [Bereich je Etage], die Höhe der Lampe entscheidet.
 	var ebenen := {}
 	for b in BunkerPlan.NAMEN.size():
-		ebenen[Bunker.ebene_von(b)] = b
+		var e := Bunker.ebene_von(b)
+		if not ebenen.has(e):
+			ebenen[e] = {}
+		ebenen[e][BunkerPlan.etage_des_bereichs(b)] = b
 	for kind in kinder:
 		var bereich := _bereich_von(kind, ebenen)
 		if bereich >= 0:
@@ -69,18 +74,29 @@ func alle_an(sekunden := 1.5, bilder := 30) -> void:
 ## Bereich einer Lampe (oder eines Knotens, an dem nur Lampen hängen, z. B. Rundumleuchte), sonst -1.
 static func _bereich_von(knoten: Node, ebenen: Dictionary) -> int:
 	if knoten is Light3D:
-		return int(ebenen.get((knoten as Light3D).light_cull_mask & ~ALLGEMEIN, -1))
+		return _bereich_der_lampe(knoten as Light3D, ebenen)
 	if knoten.get_class() != "Node3D" or knoten.get_child_count() == 0:
 		return -1
 	var bereich := -1
 	for kind in knoten.get_children():
 		if not (kind is Light3D):
 			return -1
-		var b := int(ebenen.get((kind as Light3D).light_cull_mask & ~ALLGEMEIN, -1))
+		var b := _bereich_der_lampe(kind as Light3D, ebenen)
 		if b < 0 or (bereich >= 0 and b != bereich):
 			return -1
 		bereich = b
 	return bereich
+
+
+## Bereich zu Render-Ebene und Höhe einer Lampe: Teilen sich zwei Bereiche die Ebene, liegt einer ganz unten und
+## einer auf der Chefetage.
+static func _bereich_der_lampe(l: Light3D, ebenen: Dictionary) -> int:
+	var je_etage: Dictionary = ebenen.get(l.light_cull_mask & ~ALLGEMEIN, {})
+	if je_etage.is_empty():
+		return -1
+	if je_etage.size() == 1:
+		return int(je_etage.values()[0])
+	return int(je_etage.get(BunkerPlan.etage_von(l.global_position.y), -1))
 
 
 ## Läuft gerade eine Zeit, in der alle Lampen an bleiben?
