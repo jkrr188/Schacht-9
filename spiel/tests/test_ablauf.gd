@@ -1808,6 +1808,21 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	while ed.kennung != "pumpgun":
 		ed.waffe_waehlen(1)
 	ed.alles_abnehmen()
+	# Tarnung im Editor: im freien Modus alles wählbar, die Vorschau trägt sie sofort; im normalen Modus gesperrt
+	var lack_vorher := Steuerung.herausforderungen.lackierung
+	pruefe(ed.tarnungen.size() == Herausforderungen.LACKIERUNGEN.size(), "Editor zeigt alle Tarnungen")
+	pruefe(ed.tarnung_setzen("glut") and Steuerung.herausforderungen.lackierung == "glut" and (ed.tarnungen.glut as Button).button_pressed
+		and ed._tarn_text.text == "Glutriss · Realismus · gewählt", "Editor: Tarnung gewählt (%s)" % ed._tarn_text.text)
+	var lack_stoff := (ed.vorschau.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+	pruefe(lack_stoff != null and lack_stoff.detail_albedo == Tarnmuster.textur("glut"), "Editor: Vorschau trägt die Tarnung")
+	Steuerung.frei = false
+	var erledigt_vorher := Steuerung.herausforderungen.erledigt.duplicate()
+	Steuerung.herausforderungen.erledigt = []
+	pruefe(not ed.tarnung_setzen("schaedel") and Steuerung.herausforderungen.lackierung == "glut"
+		and ed._tarn_text.text.contains("gesperrt"), "Editor: gesperrte Tarnung bleibt gesperrt (%s)" % ed._tarn_text.text)
+	Steuerung.herausforderungen.erledigt = erledigt_vorher
+	Steuerung.frei = true
+	ed.tarnung_setzen(lack_vorher)
 	pruefe(ed.waffen_knoepfe.pumpgun.button_pressed and not ed.waffen_knoepfe.revolver.button_pressed, "Editor: Liste zeigt die gewählte Waffe")
 	pruefe(ed._namen.schaft.text == "leer" and not ed.reihen.schaft.disabled, "Editor: leerer Platz heißt „leer“")
 	# Kompatibilität: an der Pumpgun kein Griff und kein Dämpfer, an der Doppelflinte keine Optik
@@ -2051,7 +2066,7 @@ func teste_herausforderungen() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	var splitter := Steuerung.skilltree.splitter
 	var zeilen := Steuerung.partie_melden({"welle": 5, "kills": 20, "kopfschuesse": 4, "punkte": 2000, "zeit": 200.0})
-	pruefe("Neuer Bestwert: Welle 5" in zeilen and "Herausforderung geschafft: Erste Schicht (+3 Kernsplitter)" in zeilen,
+	pruefe("Neuer Bestwert: Welle 5" in zeilen and "Herausforderung geschafft: Erste Schicht (+3 Kernsplitter, Lackierung Kohlefaser)" in zeilen,
 		"Ende der Partie meldet Bestwert und Herausforderung (%s)" % [zeilen])
 	pruefe(Steuerung.skilltree.splitter == splitter + 3, "Herausforderung zahlt Kernsplitter aus")
 	# Endbild im Bunker zeigt die Zeilen

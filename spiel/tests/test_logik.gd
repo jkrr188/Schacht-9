@@ -537,7 +537,7 @@ func teste_sprache() -> void:
 	pruefe(Resonanz.waffen_name("Sturmgewehr", "singularitaet", 2) == "Assault Rifle · Singularity II", "aufgeladene Waffe auf Englisch")
 	var pumpe: WaffenDaten = load("res://waffen/daten/pumpgun.tres")
 	pruefe(Aufsaetze.passt("zielfernrohr", pumpe) == "Only for Revolver and Assault Rifle", "Grund auf Englisch (%s)" % Aufsaetze.passt("zielfernrohr", pumpe))
-	pruefe(Herausforderungen.zeile("erste_schicht") == "Challenge completed: First Shift (+3 core shards)", "Herausforderung auf Englisch")
+	pruefe(Herausforderungen.zeile("erste_schicht") == "Challenge completed: First Shift (+3 core shards, Finish Carbon Fiber)", "Herausforderung auf Englisch")
 	var baum := Skilltree.new()
 	pruefe(baum.hindernis("abpraller").begins_with("Erst ") and baum.hindernis_text("abpraller").begins_with("Requires "),
 		"Hindernis bleibt für die Logik deutsch, die Anzeige ist englisch (%s)" % baum.hindernis_text("abpraller"))
@@ -1323,7 +1323,7 @@ func teste_herausforderungen() -> void:
 	pruefe(h.abholen(baum).is_empty() and baum.splitter == 12, "jede Belohnung gibt es nur einmal")
 	pruefe(h.lackierung_frei("knochen") and h.setze_lackierung("knochen") and h.lackierung_farbe() == Herausforderungen.LACKIERUNGEN.knochen.farbe,
 		"Belohnung: Lackierung ist frei und wählbar")
-	pruefe(Herausforderungen.zeile("praezision") == "Herausforderung geschafft: Präzisionsarbeit (+5 Kernsplitter, Lackierung Knochenweiß)", "Zeile fürs Endbild")
+	pruefe(Herausforderungen.zeile("praezision") == "Herausforderung geschafft: Präzisionsarbeit (+5 Kernsplitter, Lackierung Beinhaus)", "Zeile fürs Endbild")
 	nahe(h.anteil("nachtschicht"), 0.6, "Fortschritt zur nächsten Herausforderung")
 	pruefe(h.stand_text("nachtschicht") == "6 / 10" and h.stand_text("erste_schicht") == "5 / 5", "Stand als Text")
 	# schlechtere Partie: Bestwerte bleiben, Summen wachsen
@@ -1626,22 +1626,38 @@ func teste_waffenoptik() -> void:
 		pruefe(stoff != null and stoff.normal_enabled and stoff.normal_texture != null, "%s: Relief aus gebackener Normal-Map" % kennung)
 		pruefe(stoff != null and stoff.albedo_texture != null and stoff.albedo_texture.resource_path.ends_with("_pixel.png")
 			and stoff.detail_enabled and stoff.detail_mask != null, "%s: Pixel-Atlas mit Lackmaske" % kennung)
+		pruefe(b.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] != null and stoff.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2
+			and stoff.uv2_scale.x == Tarnmuster.KACHELN, "%s: Tarnung kachelt über die zweite UV-Ebene" % kennung)
 		var zweites := Waffe.modell_bauen(d)
 		pruefe(zweites.find_children("*", "MeshInstance3D", true, false)[0].mesh == b, "%s: Netz wird geteilt" % kennung)
 		zweites.free()
 		roh.free()
 		fein.free()
-	# Lackierungen: einfarbig bleibt einfarbig (bis aufs Rauschen), Tarnmuster haben mehrere Farbfelder, alles dunkler als das Farbfeld
-	var werk := Waffenoptik.lack_bild(Herausforderungen.WERK)
-	var tarn := Waffenoptik.lack_bild("splitter")
-	var farben_werk := {}
-	var farben_tarn := {}
-	for y in range(0, Waffenoptik.LACK_PIXEL, 4):
-		for x in range(0, Waffenoptik.LACK_PIXEL, 4):
-			farben_werk[snappedf(werk.get_pixel(x, y).get_luminance(), 0.05)] = true
-			farben_tarn[snappedf(tarn.get_pixel(x, y).get_luminance(), 0.05)] = true
-	pruefe(farben_werk.size() <= 2 and farben_tarn.size() >= 3, "Tarnmuster hat Flecken, Werklack nicht (%d / %d)" % [farben_werk.size(), farben_tarn.size()])
+	# Tarnungen: jede hat ein gebackenes, kachelbares Bild; einfarbige bleiben einfarbig, Muster haben viele Töne
+	var toene := {}
+	for id: String in Herausforderungen.LACKIERUNGEN:
+		var e: Dictionary = Herausforderungen.LACKIERUNGEN[id]
+		var bild := Tarnmuster.bild(id)
+		var stufen := {}
+		for y in range(0, Tarnmuster.PIXEL, 4):
+			for x in range(0, Tarnmuster.PIXEL, 4):
+				stufen[snappedf(bild.get_pixel(x, y).get_luminance(), 0.05)] = true
+		toene[id] = stufen.size()
+		pruefe(bild.get_width() == Tarnmuster.PIXEL and bild.get_height() == Tarnmuster.PIXEL, "Tarnung %s: Bild in voller Größe" % id)
+		pruefe(ResourceLoader.exists(Tarnmuster.ORDNER + id + ".png"), "Tarnung %s ist gebacken" % id)
+		pruefe((stufen.size() <= 2) == (not e.has("art")), "Tarnung %s: Muster nur mit „art“ (%d Töne)" % [id, stufen.size()])
+		pruefe(not e.has("art") or e.get("stil", "") in ["real", "pixel"], "Tarnung %s hat einen Stil" % id)
+	var gebacken := (load(Tarnmuster.ORDNER + "glut.png") as Texture2D).get_image()
+	gebacken.convert(Image.FORMAT_RGB8)
+	pruefe(gebacken.get_pixel(40, 90).is_equal_approx(Tarnmuster.bild("glut").get_pixel(40, 90)), "gebackenes Bild ist auf dem Stand des Codes")
+	var werk := Tarnmuster.bild(Herausforderungen.WERK)
 	pruefe(werk.get_pixel(5, 5).get_luminance() < Herausforderungen.LACKIERUNGEN.werk.farbe.get_luminance(), "Lack ist dunkler als sein Farbfeld")
+	var stile := {"real": 0, "pixel": 0}
+	for id: String in Herausforderungen.LACKIERUNGEN:
+		var stil := str(Herausforderungen.LACKIERUNGEN[id].get("stil", ""))
+		if stil != "":
+			stile[stil] += 1
+	pruefe(stile.real >= 5 and stile.pixel >= 5, "Tarnungen in beiden Stilen (%s)" % [stile])
 	# Werkstoffe für Hände, Wunderwaffen und Aufsätze: nahtlose Kacheln, je Art und Farbe ein geteilter Stoff
 	for art: String in Werkstoffe.ARTEN:
 		var k := Werkstoffe.kachel_bild(art)
