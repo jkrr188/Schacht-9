@@ -48,6 +48,7 @@ var schritt_phase := 0.0
 var anzug := Anzug.new()
 var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
+var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
 var gesundheit := Gesundheit.new()
 var granaten := Granaten.new()   ## Handgranaten (G) und Resonanzkerne (Q) am Gürtel

@@ -5,6 +5,9 @@ extends Node
 ## Knoten an (Bunker._ready) und ruft einrichten() auf; Talente hört dann auf die Kills der Regie (Regie.kill), die
 ## Wellen und die Treffer am Spieler. Was nur einmal zum Start gilt (Leben, Nachladen …), setzt Bunker._skilltree_anwenden.
 ## Schaden der Talente richtet sich nach dem Leben eines normalen Zombies dieser Welle, damit Bosse nicht umfallen.
+## Dazu die Tiefenschicht (Kopfjäger, Patronengurt, Letzte Kugel, Zielmarke, Kopfsalve, Atempause, Notration, Gegenwehr,
+## Letztes Gefecht, Splitterspur, Kernlese, Splittersturm …) und Startwerte, die der Bunker nicht kennt (Glaskanone,
+## Habenichts, Sprengmeister). Die Kuriositäten zum Spaß laufen in einem eigenen Knoten (skilltree/spielereien.gd).
 
 const ABPRALLER_META := &"abpraller_tiefe"   ## am Zombie: der wievielte Sprung eines Abprallers ihn trifft
 const ABPRALLER_SPRUENGE := 4
@@ -25,6 +28,18 @@ const ADRENALIN_WEITE := 2.6
 const ADRENALIN_DAUER := 3.0
 const ZINS_DECKEL := 250                     ## höchstens so viele Punkte Zinsen je Stufe Bunkerzins
 const MAGNET_NORMALE := 30                   ## Kernmagnet Stufe 2: jeder so-vielte normale Zombie lässt einen Splitter fallen
+const SERIE_MAX := 5                         ## Kopfjäger: so viele Kopfschuss-Kills in Folge zählen höchstens
+const GURT_JEDER := [25, 15]                 ## Patronengurt je Stufe: jeder so-vielte Kill legt ein Magazin in die Reserve
+const LESE_JEDER := [40, 25]                 ## Kernlese je Stufe: jeder so-vielte Kill bringt eine Handgranate
+const KUGEL_PUNKTE := 50                     ## Letzte Kugel: Punkte je Stufe
+const MARKE_PUNKTE := 250                    ## Zielmarke: Punkte je Stufe
+const NOTRATION_GRENZE := 0.25
+const GEGENWEHR_WEITE := 3.2
+const GEFECHT_DAUER := 6.0                   ## Letztes Gefecht
+const STURM_CHANCE := 0.15                   ## Splittersturm: so oft lässt ein Opfer des Kernbruchs einen Splitter fallen
+const SPLITTERSPUR_PUNKTE := 100
+const SPLITTERSPUR_HEILEN := 10.0
+const GLASKANONE_SCHADEN := 1.25
 
 const FARBE_SCHUETZE := Color(1.0, 0.56, 0.2)
 const FARBE_LEBEN := Color(0.3, 0.95, 0.62)
@@ -46,6 +61,16 @@ var _adrenalin_faktor := 1.0
 var _serie: Array[float] = []
 var _normale := 0
 var _spruenge: Array[Dictionary] = []        ## wartende Abpraller {zeit, von, tiefe, quelle}
+var gefecht_bis := -1.0                      ## Letztes Gefecht läuft bis dahin
+var marke: Zombie                            ## Zielmarke: der markierte Zombie dieser Welle
+var _marke_vergeben := false
+var _marke_suche := 0.0
+var _kopfserie := 0
+var _serien_bonus := 0.0                     ## Kopfjäger: so viel steckt gerade zusätzlich im Kopfschuss-Faktor
+var _gurt := 0
+var _lese := 0
+var _notration_frei := true
+var spielereien: Spielereien
 var _schleier: ColorRect
 var _schleier_stoff: ShaderMaterial
 
@@ -71,6 +96,11 @@ func einrichten(b: Bunker) -> void:
 		b.regie.welle_beginnt.connect(_welle_beginnt)
 		b.regie.welle_endet.connect(_welle_endet)
 		spieler.verletzt.connect(_verletzt)
+		_start_werte()
+	if spielereien == null:
+		spielereien = Spielereien.new()
+		add_child(spielereien)
+	spielereien.einrichten(b, w)
 	if _schleier == null:
 		var ebene := CanvasLayer.new()
 		ebene.layer = 4
@@ -85,6 +115,20 @@ func einrichten(b: Bunker) -> void:
 		_schleier.material = _schleier_stoff
 		_schleier.visible = false
 		ebene.add_child(_schleier)
+
+
+## Was nur einmal zum Start gilt und der Bunker (Bunker._skilltree_anwenden) nicht selbst setzt.
+func _start_werte() -> void:
+	if stufe("glaskanone") > 0.0:
+		spieler.schaden_faktor *= GLASKANONE_SCHADEN
+		spieler.gesundheit.maximum = roundf(spieler.gesundheit.maximum * 0.5)
+		spieler.gesundheit.wert = spieler.gesundheit.maximum
+	if stufe("habenichts") > 0.0:
+		bunker.konto.stand = 0
+	var mehr := int(stufe("granaten_start"))
+	if mehr > 0 and spieler.granaten:
+		spieler.granaten.hand = mini(spieler.granaten.hand + mehr, Granaten.HAND_MAX)
+		spieler.granaten.geaendert.emit()
 
 
 func stufe(schluessel: String) -> float:
@@ -103,6 +147,16 @@ func herz_bereit() -> bool:
 	return stufe("zweites_herz") > 0.0 and uhr() >= herz_ab
 
 
+func im_gefecht() -> bool:
+	return uhr() < gefecht_bis
+
+
+## Heilung aus dem Skilltree (nicht mit Blutpreis).
+func _heilen(menge: float) -> void:
+	if stufe("blutpreis") <= 0.0:
+		spieler.gesundheit.heilen(menge)
+
+
 func _physics_process(_delta: float) -> void:
 	if bunker == null or not is_instance_valid(spieler):
 		return
@@ -114,6 +168,11 @@ func _physics_process(_delta: float) -> void:
 		_adrenalin_faktor = 1.0
 	while not _spruenge.is_empty() and float(_spruenge[0].zeit) <= jetzt:
 		_abprallen(_spruenge.pop_front())
+	if stufe("zielmarke") > 0.0 and not _marke_vergeben and bunker.regie.laeuft:
+		_marke_suche -= get_physics_process_delta_time()
+		if _marke_suche <= 0.0:
+			_marke_suche = 1.0
+			_marke_setzen()
 	if _schleier and _schleier.visible and fiebert():
 		_schleier_stoff.set_shader_parameter("staerke", 0.32 + 0.1 * sin(jetzt * 9.0))
 
@@ -127,31 +186,97 @@ func _kill(z: Zombie, zone: StringName) -> void:
 	var kopf := zone == &"kopf"
 	var ort := z.global_position
 	var tiefe := int(z.get_meta(ABPRALLER_META, 0))
+	var waffe := spieler.waffe
+	if stufe("letzte_kugel") > 0.0 and waffe and waffe.magazin and waffe.magazin.inhalt == 0 and tiefe == 0:
+		bunker.konto.gutschrift(KUGEL_PUNKTE * int(stufe("letzte_kugel")))
+		Steuerung.melden("Letzte Kugel")
+	if stufe("kopfserie") > 0.0 and tiefe == 0:
+		_kopfserie = mini(_kopfserie + 1, SERIE_MAX) if kopf else 0
+		_serien_bonus_setzen()
+	if z == marke:
+		marke = null
+		if kopf:
+			bunker.konto.gutschrift(MARKE_PUNKTE * int(stufe("zielmarke")))
+			Steuerung.melden("Zielmarke getroffen")
+			if stufe("zielmarke") >= 2.0:
+				einsammeln(1)
 	if kopf:
 		if stufe("kopfgeld") > 0.0:
 			bunker.konto.gutschrift(int(stufe("kopfgeld")))
 		if stufe("nachschub") > 0.0:
 			_nachschub(int(stufe("nachschub")))
 		if stufe("zeitsplitter") > 0.0 and _glueck(stufe("zeitsplitter")):
-			var feld := Resonanz.zeitriss(1)
+			var feld := Resonanz.zeitriss(1 + mini(int(stufe("zeitdehnung")), 2))
 			Wirkung.zeitriss(bunker, ort + Vector3(0, 1.0, 0), feld, Resonanz.farbe_von("zeitriss"))
-		if stufe("abpraller") > 0.0 and tiefe < ABPRALLER_SPRUENGE:
+		if stufe("abpraller") > 0.0 and tiefe < sprung_grenze():
 			_spruenge.append({"zeit": uhr() + ABPRALLER_TAKT, "von": _kopf_von(z), "tiefe": tiefe + 1, "quelle": z.get_instance_id()})
+			if stufe("kopfsalve") > 0.0 and fiebert():
+				_spruenge.append({"zeit": uhr() + ABPRALLER_TAKT * 2.0, "von": _kopf_von(z), "tiefe": tiefe + 1, "quelle": z.get_instance_id()})
 	if stufe("lebensfunke") > 0.0:
-		spieler.gesundheit.heilen(stufe("lebensfunke"))
+		_heilen(stufe("lebensfunke"))
 	if stufe("jagdfieber") > 0.0:
 		_serie_zaehlen()
 	_magnet(z)
+	_gurt_und_lese()
 	if stufe("funkenschlag") > 0.0:
 		funken_ladung += 1
-		if funken_ladung >= FUNKEN_JEDER:
+		if funken_ladung >= funken_jeder():
 			funken_ladung = 0
 			funkenschlag(ort + Vector3(0, 1.1, 0), 1 + int(stufe("funkenschlag")))
 	if stufe("kernbruch") > 0.0:
 		kern_ladung += 1
-		if kern_ladung >= KERNBRUCH_KILLS:
+		if kern_ladung >= kernbruch_kills():
 			kern_ladung = 0
 			kernbruch()
+
+
+func sprung_grenze() -> int:
+	return ABPRALLER_SPRUENGE + int(stufe("querschlaeger"))
+
+
+func funken_jeder() -> int:
+	return FUNKEN_JEDER - int(stufe("funkenflug"))
+
+
+func kernbruch_kills() -> int:
+	return KERNBRUCH_KILLS - int(stufe("kernresonanz"))
+
+
+func fieber_kills() -> int:
+	return FIEBER_KILLS - int(stufe("fieberwahn"))
+
+
+func herz_pause() -> float:
+	return HERZ_PAUSE - stufe("zweiter_atem")
+
+
+## Kopfjäger: der Bonus der laufenden Serie steckt im Kopfschuss-Faktor (zusätzlich, damit andere Boni bleiben).
+func _serien_bonus_setzen() -> void:
+	var neu := _kopfserie * stufe("kopfserie")
+	spieler.kopfschuss_faktor += neu - _serien_bonus
+	_serien_bonus = neu
+
+
+## Patronengurt und Kernlese zählen Kills.
+func _gurt_und_lese() -> void:
+	var gurt := int(stufe("patronengurt"))
+	if gurt > 0:
+		_gurt += 1
+		var waffe := spieler.waffe
+		if _gurt >= int(GURT_JEDER[mini(gurt, GURT_JEDER.size()) - 1]) and waffe and waffe.magazin:
+			_gurt = 0
+			waffe.magazin.reserve += waffe.magazin.groesse
+			waffe.munition_geaendert.emit(waffe.magazin.inhalt, waffe.magazin.reserve)
+			Steuerung.melden("Patronengurt: ein Magazin mehr")
+	var lese := int(stufe("kernlese"))
+	if lese > 0 and spieler.granaten:
+		_lese += 1
+		if _lese >= int(LESE_JEDER[mini(lese, LESE_JEDER.size()) - 1]):
+			_lese = 0
+			if spieler.granaten.hand < Granaten.HAND_MAX:
+				spieler.granaten.hand += 1
+				spieler.granaten.geaendert.emit()
+				Steuerung.melden("Kernlese: +1 Handgranate")
 
 
 func _glueck(chance: float) -> bool:
@@ -203,7 +328,7 @@ func _serie_zaehlen() -> void:
 	_serie.append(jetzt)
 	while not _serie.is_empty() and jetzt - _serie[0] > FIEBER_FENSTER:
 		_serie.pop_front()
-	if _serie.size() >= FIEBER_KILLS and not fiebert():
+	if _serie.size() >= fieber_kills() and not fiebert():
 		_serie.clear()
 		fieber_bis = jetzt + 3.0 + stufe("jagdfieber")
 		Steuerung.melden("Jagdfieber")
@@ -252,10 +377,14 @@ func _magnet(z: Zombie) -> void:
 		if _normale % MAGNET_NORMALE == 0:
 			menge = 1
 	for i in menge:
-		var fund := Splitterfund.new()
-		fund.talente = self
-		bunker.add_child(fund)
-		fund.global_position = z.global_position + Vector3(randf_range(-0.4, 0.4), 0.9, randf_range(-0.4, 0.4))
+		_fund_bei(z.global_position)
+
+
+func _fund_bei(ort: Vector3) -> void:
+	var fund := Splitterfund.new()
+	fund.talente = self
+	bunker.add_child(fund)
+	fund.global_position = ort + Vector3(randf_range(-0.4, 0.4), 0.9, randf_range(-0.4, 0.4))
 
 
 ## Ein Splitterfund wurde eingesammelt: gleich gutschreiben und speichern, damit er auch nach F3 bleibt.
@@ -265,6 +394,40 @@ func einsammeln(wert: int) -> void:
 	Steuerung._speichern()
 	Steuerung.melden("+%d Kernsplitter" % wert)
 	_schleier_blitz(FARBE_ARKAN, 0.35)
+	var spur := int(stufe("splitterspur"))
+	if spur > 0 and bunker:
+		bunker.konto.gutschrift(SPLITTERSPUR_PUNKTE * spur)
+		_heilen(SPLITTERSPUR_HEILEN * spur)
+
+
+# --- Zielmarke ------------------------------------------------------------------------------------------
+
+## Einen zufälligen Zombie der Welle markieren: goldener Stern über dem Kopf (ohne Licht, nur leuchtender Stoff).
+func _marke_setzen() -> void:
+	var kandidaten: Array = []
+	for z in Wirkung.ziele(get_tree()):
+		if z is Zombie and not z.harmlos and not (z as Zombie).ist_tot():
+			kandidaten.append(z)
+	if kandidaten.is_empty():
+		return
+	marke = kandidaten[randi() % kandidaten.size()]
+	_marke_vergeben = true
+	var stern := MeshInstance3D.new()
+	stern.name = "Zielmarke"
+	var form := PrismMesh.new()
+	form.size = Vector3(0.28, 0.32, 0.08)
+	var stoff := StandardMaterial3D.new()
+	stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stoff.albedo_color = Color(1.0, 0.8, 0.2)
+	form.material = stoff
+	stern.mesh = form
+	stern.rotation_degrees = Vector3(180, 0, 0)
+	stern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stern.position = Vector3(0, 1.62 * marke.groesse + 0.55, 0)
+	marke.add_child(stern)
+	var dreh := stern.create_tween().set_loops()
+	dreh.tween_property(stern, "rotation_degrees:y", 360.0, 1.6).from(0.0)
+	Steuerung.melden("Zielmarke: ein Zombie trägt Gold")
 
 
 # --- Entladungen --------------------------------------------------------------------------------------------
@@ -292,14 +455,19 @@ func funkenschlag(von: Vector3, ziele: int) -> void:
 ## Der Kern bricht auf: Blitze vom Spieler zu jedem Zombie in Reichweite mit freier Sicht.
 func kernbruch() -> void:
 	var brust := spieler.global_position + Vector3(0, 1.2, 0)
+	var sturm := stufe("splittersturm") > 0.0
 	for z: Zombie in _lebende(spieler.global_position, KERNBRUCH_WEITE):
 		var nach := z.global_position + Vector3(0, 1.1 * z.groesse, 0)
 		if not _frei(brust, nach):
 			continue
 		Wirkung.blitz(bunker, brust, nach, FARBE_ARKAN.lightened(0.3), 0.32)
 		var menge := _normal_leben() * KERNBRUCH_SCHADEN
-		z.treffer(menge, &"koerper", nach, (nach - brust).normalized())
+		var ort := z.global_position
+		if z.treffer(menge, &"koerper", nach, (nach - brust).normalized()) and sturm and _glueck(STURM_CHANCE):
+			_fund_bei(ort)
 		Effekte.schadenszahl(bunker, nach, menge, false)
+	if sturm:
+		Wirkung.zeitriss(bunker, brust, Resonanz.zeitriss(2), Resonanz.farbe_von("zeitriss"))
 	Wirkung._funken(bunker, brust, FARBE_ARKAN, 24)
 	Effekte.klang_bei(bunker, Klang.resonanz_klang("implosion"), brust, 0.0)
 	Steuerung.melden("Kernbruch")
@@ -308,17 +476,43 @@ func kernbruch() -> void:
 
 # --- Treffer am Spieler -----------------------------------------------------------------------------------
 
+## Gegenwehr: der nächste Zombie am Ort des Schlags bekommt einen Stromschlag zurück.
+func _gegenwehr(von: Vector3) -> void:
+	var naechste := _lebende(von, GEGENWEHR_WEITE)
+	if naechste.is_empty():
+		naechste = _lebende(spieler.global_position, GEGENWEHR_WEITE)
+	if naechste.is_empty():
+		return
+	var z: Zombie = naechste[0]
+	var brust := spieler.global_position + Vector3(0, 1.1, 0)
+	var nach := z.global_position + Vector3(0, 1.1 * z.groesse, 0)
+	Wirkung.blitz(bunker, brust, nach, FARBE_LEBEN, 0.2)
+	var menge := _normal_leben() * stufe("gegenwehr")
+	z.treffer(menge, &"koerper", nach, (nach - brust).normalized())
+	Effekte.schadenszahl(bunker, nach, menge, false)
+
+
 func _verletzt(menge: float, _von: Vector3) -> void:
 	var g := spieler.gesundheit
 	if g.tot:
 		# Zweites Herz: der Notfallinjektor des Spielers fängt den Schlag ab, als wäre einer eingebaut
 		if herz_bereit() and not spieler.anzug.injektor_bereit:
 			spieler.anzug.injektor_bereit = true
-			herz_ab = uhr() + HERZ_PAUSE
+			herz_ab = uhr() + herz_pause()
 			_herz_schlaegt.call_deferred()
+		return
+	if im_gefecht():
+		g.heilen(menge)   # Letztes Gefecht: jeder Schlag heilt sofort wieder
 		return
 	if stufe("dickes_fell") > 0.0:
 		g.heilen(menge * stufe("dickes_fell"))
+	if stufe("notration") > 0.0 and _notration_frei and g.wert < g.maximum * NOTRATION_GRENZE:
+		_notration_frei = false
+		g.heilen(stufe("notration"))
+		Steuerung.melden("Notration")
+		_schleier_blitz(FARBE_LEBEN, 0.5)
+	if stufe("gegenwehr") > 0.0:
+		_gegenwehr(_von)
 	var st := int(stufe("adrenalin"))
 	if st > 0:
 		for z: Zombie in _lebende(spieler.global_position, ADRENALIN_WEITE):
@@ -343,15 +537,28 @@ func _herz_schlaegt() -> void:
 	Effekte.klang_bei(bunker, Klang.resonanz_klang("seele"), brust, 0.0, 0.7)
 	Steuerung.melden("Zweites Herz: du stehst wieder")
 	_schleier_blitz(FARBE_LEBEN, 0.8)
+	if stufe("letztes_gefecht") > 0.0:
+		gefecht_bis = uhr() + GEFECHT_DAUER
+		fieber_bis = maxf(fieber_bis, gefecht_bis)   # Magazin bleibt voll
+		Steuerung.melden("Letztes Gefecht")
+		_schleier_zeigen(FARBE_LEBEN, 0.45, GEFECHT_DAUER)
 
 
 # --- Wellen --------------------------------------------------------------------------------------------------
 
 func _welle_beginnt(_n: int) -> void:
 	herz_ab = 0.0
+	_notration_frei = true
+	_marke_vergeben = false
+	_marke_suche = 4.0   # erst ein paar Zombies auftauchen lassen
+	marke = null
 
 
 func _welle_endet(_n: int) -> void:
+	var atem := stufe("atempause")
+	if atem > 0.0 and not spieler.tot:
+		var g := spieler.gesundheit
+		_heilen((g.maximum - g.wert) * minf(atem, 1.0))
 	var satz := stufe("bunkerzins")
 	if satz <= 0.0 or spieler.tot:
 		return

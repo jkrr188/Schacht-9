@@ -383,6 +383,8 @@ func _schuss_strahlen() -> void:
 			var e: Dictionary = getroffene[kennung]
 			if zone == &"kopf" and spieler:
 				menge *= spieler.kopfschuss_faktor   # Skilltree: Ruhige Hand
+			if spieler:
+				menge *= spieler.schaden_faktor   # Skilltree: Glaskanone
 			e.menge += menge
 			if zone == &"kopf":
 				e.zone = zone

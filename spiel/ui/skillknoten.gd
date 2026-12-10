@@ -7,12 +7,16 @@ extends Button
 
 enum Zustand { GESPERRT, TEUER, LERNBAR, GELERNT, VOLL }
 
+signal umlegen   ## Rechtsklick: Perk der Tiefenschicht an- oder ablegen
+
 var id := ""
 var farbe := Color.WHITE
 var zustand := Zustand.GESPERRT
 var stufe := 0
 var stufen := 1
 var kern := false
+var schalter := false           ## Kuriosität: zeigt AN/AUS statt Stufen-Punkten
+var aus := false                ## Schalter ist verfügbar, aber ausgeschaltet
 var fortschritt := 0.0          ## Kernstück: Anteil der nötigen Splitter im Zweig (0 … 1)
 var masstab := 1.0              ## Bildschirmhöhe / 1080
 var _zeit := randf() * 10.0
@@ -28,6 +32,13 @@ func _init() -> void:
 	var leer := StyleBoxEmpty.new()
 	for art in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		add_theme_stylebox_override(art, leer)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		accept_event()
+		grab_focus()
+		umlegen.emit()
 
 
 func radius() -> float:
@@ -69,7 +80,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var m := mitte()
 	var r := radius() * (1.0 + 0.07 * _hover)
-	var hell := stufe > 0
+	var hell := stufe > 0 and not aus
 	var puls := 0.5 + 0.5 * sin(_zeit * (2.2 if kern else 3.2))
 	var kante := farbe
 	var deckung := 1.0
@@ -127,8 +138,14 @@ func _draw() -> void:
 	Skillbilder.zeichnen(self, String(Skilltree.KNOTEN[id].get("symbol", "")), m, r * 0.5, bild_farbe, 2.6 * masstab)
 	if zustand == Zustand.GESPERRT:
 		_schloss(m + Vector2(r * 0.62, r * 0.55), r * 0.2, Color(0.8, 0.8, 0.85, 0.75))
+	# Schalter: AN / AUS statt Stufen-Punkten
+	if schalter and stufe > 0:
+		var schrift_klein := get_theme_default_font()
+		var wort := tr("AUS") if aus else tr("AN")
+		draw_string(schrift_klein, Vector2(0, m.y + r * 0.8), wort, HORIZONTAL_ALIGNMENT_CENTER, size.x,
+			int(13 * masstab), Color(0.7, 0.7, 0.74, 0.8) if aus else farbe.lightened(0.3))
 	# Stufen-Punkte
-	if stufen > 1 or not kern:
+	elif stufen > 1 or not kern:
 		var abstand := 13.0 * masstab
 		var start := m + Vector2(-abstand * (stufen - 1) * 0.5, r + 11.0 * masstab)
 		for i in stufen:

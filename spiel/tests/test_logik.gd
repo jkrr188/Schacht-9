@@ -271,15 +271,19 @@ func teste_ausruestung() -> void:
 ## Kernstücke, Rang und das nächste Ziel (die Karotte am Ende jeder Partie).
 func teste_skilltree_ziele() -> void:
 	var baum := Skilltree.new()
-	for zweig: String in Skilltree.ZWEIGE:
-		var kerne := Skilltree.knoten_im_zweig(zweig).filter(func(id): return Skilltree.KNOTEN[id].get("kern", false))
-		pruefe(kerne.size() == 1, "%s hat genau ein Kernstück" % zweig)
-		var summe := 0
-		for id: String in Skilltree.knoten_im_zweig(zweig):
-			if not Skilltree.KNOTEN[id].get("kern", false):
-				for s in Skilltree.max_stufe(id):
-					summe += Skilltree.kosten(id, s)
-		pruefe(summe >= int(Skilltree.KNOTEN[kerne[0]].einsatz), "%s: der Zweig reicht für das Kernstück (%d)" % [zweig, summe])
+	for seite in 2:
+		for zweig: String in Skilltree.SEITEN[seite].zweige:
+			var kerne := Skilltree.knoten_auf_seite(seite, zweig).filter(func(id): return Skilltree.KNOTEN[id].get("kern", false))
+			pruefe(kerne.size() == 1, "%s hat auf Seite %d genau ein Kernstück" % [zweig, seite])
+			var summe := 0
+			for id: String in Skilltree.knoten_im_zweig(zweig):
+				if not Skilltree.KNOTEN[id].get("kern", false) and Skilltree.seite_von(id) <= seite:
+					for s in Skilltree.max_stufe(id):
+						summe += Skilltree.kosten(id, s)
+			for id: String in Skilltree.knoten_im_zweig(zweig):   # Kernstücke früherer Seiten zählen mit
+				if Skilltree.KNOTEN[id].get("kern", false) and Skilltree.seite_von(id) < seite:
+					summe += Skilltree.kosten(id, 0)
+			pruefe(summe >= int(Skilltree.KNOTEN[kerne[0]].einsatz), "%s: der Zweig reicht für das Kernstück (%d)" % [zweig, summe])
 	baum.splitter = 1000
 	for id in ["ruhige_hand", "schnellgriff", "schnellgriff", "kaltes_blut", "jagdfieber"]:
 		baum.lernen(id)
@@ -301,8 +305,8 @@ func teste_skilltree_ziele() -> void:
 	neu.fund_gutschreiben(2)
 	pruefe(neu.splitter == 5, "gefundene Kernsplitter werden gutgeschrieben")
 	var voll := Skilltree.new()
-	voll.splitter = 10000
-	for runde in 6:
+	voll.splitter = 100000
+	for runde in 16:
 		for id: String in Skilltree.KNOTEN:
 			voll.lernen(id)
 	pruefe(voll.naechstes_ziel().is_empty() and voll.ziel_text().begins_with("Skilltree komplett"), "alles gelernt: kein Ziel mehr")
@@ -312,6 +316,86 @@ func teste_skilltree_ziele() -> void:
 		for s in Skilltree.max_stufe(id):
 			gesamt += Skilltree.kosten(id, s)
 	pruefe(voll.eingesetzt() == gesamt and gesamt >= 450, "der ganze Baum ist ein langes Ziel (%d Kernsplitter)" % gesamt)
+
+
+## Kuriositäten: Schalter lernen, an- und ausschalten, im freien Modus ohne Lernen; Wagnis bringt mehr Kernsplitter.
+func teste_skilltree_schalter() -> void:
+	var frei_vorher := Steuerung.frei
+	Steuerung.frei = false
+	var baum := Skilltree.new()
+	baum.splitter = 1000
+	pruefe(not baum.verfuegbar("konfetti") and not baum.umschalten("konfetti"), "ungelernter Schalter ist im normalen Modus nicht verfügbar")
+	pruefe(baum.lernen("konfetti") and baum.ist_an("konfetti") and baum.wirkung().has("konfetti"), "gelernter Schalter ist gleich an")
+	pruefe(baum.umschalten("konfetti") and not baum.ist_an("konfetti") and not baum.wirkung().has("konfetti"), "Schalter lässt sich ausschalten")
+	pruefe(baum.hindernis("konfetti") == "Ausgereizt", "Schalter lernt man nur einmal")
+	pruefe(baum.hindernis("glaskanone").begins_with("Erst Dickhäuter"), "Wagnis-Schalter bauen aufeinander auf")
+	for id in ["habenichts", "sprinter", "dickhaeuter", "glaskanone", "blutpreis"]:
+		baum.lernen(id)
+	var w := baum.wirkung()
+	pruefe(is_equal_approx(float(w.splitter), 0.45) and is_equal_approx(float(w.sprint), 0.05) and is_equal_approx(float(w.leben), 50.0),
+		"Wagnis: Abwägungen und mehr Kernsplitter summieren sich (%s)" % w)
+	pruefe(baum.partie_abrechnen(11, 0) == 44, "Wagnis-Bonus kommt bei den Kernsplittern an")
+	var cfg := ConfigFile.new()
+	baum.speichern(cfg)
+	var geladen := Skilltree.new()
+	geladen.laden(cfg)
+	pruefe(geladen.an == baum.an and not geladen.ist_an("konfetti") and geladen.ist_an("blutpreis"), "Schalter werden gespeichert")
+	Steuerung.frei = true
+	var frei := Skilltree.new()
+	pruefe(frei.verfuegbar("finale") and frei.umschalten("finale") and frei.wirkung().has("finale") and frei.stufe("finale") == 0,
+		"freier Modus: jeder Schalter ohne Lernen")
+	pruefe(not frei.verfuegbar("kopfjaeger") and not frei.verfuegbar("ruhige_hand"), "freier Modus schenkt nur Schalter, keine Perks")
+	Steuerung.frei = false
+	pruefe(not frei.wirkung().has("finale"), "zurück im normalen Modus wirkt der ungelernte Schalter nicht mehr")
+	baum.zuruecksetzen()
+	pruefe(baum.an.is_empty() and baum.stufen.is_empty(), "Zurücksetzen räumt auch die Schalter ab")
+	Steuerung.frei = frei_vorher
+	# Ansager und Zeitlupe
+	var spass := Spielereien.new()
+	pruefe(spass.ansagen() == "" and spass.ansagen() == "Doppel!" and spass.ansagen() == "Dreifach!", "Ansager zählt schnelle Kills")
+	for i in 5:
+		spass.ansagen()
+	pruefe(spass.ansagen() == "Massaker!", "lange Serie: Massaker")
+	spass.free()
+	var tempo := Engine.time_scale
+	pruefe(Spielereien.zeitlupe(self) and Engine.time_scale < tempo, "Zeitlupen-Finale bremst die Zeit")
+	pruefe(not Spielereien.zeitlupe(self), "keine zweite Zeitlupe obendrauf")
+	Spielereien.zeitlupe_ende()
+	pruefe(is_equal_approx(Engine.time_scale, tempo), "danach läuft die Zeit wie vorher")
+
+
+## Tiefenschicht: Perks bleiben gelernt, wirken aber nur auf begrenzten Ausrüst-Plätzen, die mit dem Rang mehr werden.
+func teste_skilltree_ausruesten() -> void:
+	var baum := Skilltree.new()
+	pruefe(baum.hindernis("kopfjaeger").begins_with("Erst Abpraller"), "Tiefenschicht öffnet sich hinter dem Kernstück")
+	baum.stufen["abpraller"] = 1
+	baum.splitter = 1000
+	pruefe(baum.lernen("kopfjaeger") and baum.ausgeruestet("kopfjaeger"), "erster gelernter Tiefen-Perk ist gleich ausgerüstet")
+	pruefe(not Skilltree.ist_ausruestbar("kopfsalve") and not Skilltree.ist_ausruestbar("ruhige_hand") and Skilltree.ist_ausruestbar("notration"),
+		"nur Perks der Tiefenschicht brauchen Plätze, Kernstücke wirken immer")
+	for id in ["atempause", "splitterspur", "patronengurt"]:
+		baum.stufen[id] = 1
+	pruefe(baum.plaetze() == Skilltree.PLAETZE_START, "zu Beginn %d Plätze (%d)" % [Skilltree.PLAETZE_START, baum.plaetze()])
+	pruefe(baum.ausruesten("atempause") == "" and baum.ausruesten("splitterspur") == "", "Perks ausrüsten")
+	pruefe(baum.ausruesten("patronengurt") == "Alle Plätze belegt" and not baum.wirkung().has("patronengurt"), "mehr als die Plätze geht nicht")
+	pruefe(baum.ausruesten("kopfjaeger") == "" and baum.ausruesten("patronengurt") == "", "umstecken kostet nichts")
+	var w := baum.wirkung()
+	pruefe(w.has("patronengurt") and w.has("atempause") and not w.has("kopfserie"), "nur ausgerüstete Perks wirken (%s)" % w)
+	pruefe(baum.ausruesten("zielmarke") == "Noch nicht gelernt", "ungelernte Perks lassen sich nicht ausrüsten")
+	var cfg := ConfigFile.new()
+	baum.speichern(cfg)
+	var geladen := Skilltree.new()
+	geladen.laden(cfg)
+	pruefe(geladen.ausgeruestet("patronengurt") and not geladen.ausgeruestet("kopfjaeger"), "Ausrüstung wird gespeichert")
+	var voll := Skilltree.new()
+	for id: String in Skilltree.KNOTEN:
+		voll.stufen[id] = Skilltree.max_stufe(id)
+	var tief := Skilltree.knoten_auf_seite(1).filter(func(id): return Skilltree.ist_ausruestbar(id))
+	pruefe(voll.plaetze() > Skilltree.PLAETZE_START and voll.plaetze() < tief.size(),
+		"mit höchstem Rang mehr Plätze, aber nie alle Perks auf einmal (%d von %d)" % [voll.plaetze(), tief.size()])
+	var gesamt := voll.eingesetzt()
+	pruefe(gesamt >= 4000, "der ganze Skilltree trägt viele Stunden (%d Kernsplitter)" % gesamt)
+	pruefe(Skilltree.rang(gesamt).bis == -1, "alles gelernt: höchster Rang")
 
 
 func teste_fortschritt_und_sonderwaffen() -> void:
@@ -341,10 +425,13 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 		for schluessel: String in k.wirkung:
 			pruefe(Skilltree.WIRKUNGEN.has(schluessel), "Wirkung %s ist bekannt" % schluessel)
 		pruefe((k.stufen_text as Array).size() == int(k.stufen) and String(k.symbol) != "", "Knoten %s hat Text je Stufe und ein Bild" % id)
+		pruefe(k.zweig in Skilltree.SEITEN[Skilltree.seite_von(id)].zweige, "Knoten %s steht auf einer Seite mit seinem Zweig" % id)
 		for anderer: String in Skilltree.KNOTEN:
-			if anderer != id and Skilltree.KNOTEN[anderer].zweig == k.zweig:
+			if anderer != id and Skilltree.KNOTEN[anderer].zweig == k.zweig and Skilltree.seite_von(anderer) == Skilltree.seite_von(id):
 				pruefe(Skilltree.KNOTEN[anderer].platz != k.platz, "%s und %s liegen nicht übereinander" % [id, anderer])
 	teste_skilltree_ziele()
+	teste_skilltree_schalter()
+	teste_skilltree_ausruesten()
 	var cfg := ConfigFile.new()
 	baum.speichern(cfg)
 	var geladen := Skilltree.new()
