@@ -38,6 +38,10 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_rudel_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_zerlegen_im_testraum()
+	Engine.time_scale = 1.0
+	await teste_zielwahl_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_menue()
 	Engine.time_scale = 1.0
 	Steuerung.ausruestung = ausruestung_vorher
@@ -1978,3 +1982,189 @@ func teste_schuss_und_waende(b: Bunker, regie: Klangregie) -> void:
 	regie._waende_pruefen()
 	regie._waende_pruefen()
 	pruefe(regie._quellen.all(func(q): return is_instance_valid(q)), "freigegebene Klänge fliegen aus der Liste")
+
+
+func _glied_zone(z: Zombie, art: String, seite: String) -> Area3D:
+	for f in z._zonen:
+		if f.get_meta("teil") == art and f.get_meta("seite") == seite:
+			return f
+	return null
+
+
+func _glied_ort(z: Zombie, art: String, seite: String) -> Vector3:
+	return (_glied_zone(z, art, seite).get_child(0) as Node3D).global_position
+
+
+## Zerlegen: Arm ab (schwächer), Bein ab (kriecht), Tod (fällt in Kästen), Schrot aus der Nähe (zerreißt sofort).
+func teste_zerlegen_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	# 1) Arm: hält GLIED_LEBEN aus, dann ist er ab und der Zombie schlägt schwächer
+	var z := _spezial(raum, sp, "", Vector3(0, 0.05, -2))
+	z.schaden = 40.0
+	z.entdecken(false)
+	await physics_frame
+	await physics_frame
+	pruefe(not z.schrot_nah(), "ohne Schrotflinte in der Hand wird nichts zerrissen")
+	var arm := _glied_ort(z, "arm_u", "L")
+	z.treffer(z.max_leben * Zombie.GLIED_LEBEN * 0.6, &"glied", arm, Vector3.FORWARD)
+	pruefe(z.glieder_ab.is_empty(), "ein leichter Treffer trennt den Arm nicht ab")
+	z.treffer(z.max_leben * Zombie.GLIED_LEBEN * 0.6, &"glied", arm, Vector3.FORWARD)
+	pruefe(z.glieder_ab == ["arm_L"] and not z.kriecht and not z.ist_tot(), "genug Treffer: der Arm ist ab, er lebt und läuft weiter")
+	nahe_genug(z.schaden, 40.0 * Zombie.ARM_SCHADEN, "ohne Arm schlägt er schwächer")
+	pruefe(_glied_zone(z, "arm_o", "L").get_meta("nummer") not in z._figur.ab, "der Oberarm ist noch dran")
+	# Körpertreffer zählen nicht aufs Glied
+	z.treffer(10.0, &"koerper", _glied_ort(z, "bein_u", "R"), Vector3.FORWARD)
+	pruefe(z.glieder_ab.size() == 1, "Körpertreffer trennen nichts ab")
+	# 2) Bein: er fällt hin und kriecht langsamer weiter, niedrig am Boden
+	z.gang = Wellen.Gang.RENNEN
+	z.tempo = 4.0
+	var hoehe := (z._form.shape as CapsuleShape3D).height
+	z.treffer(z.max_leben * Zombie.GLIED_LEBEN, &"glied", _glied_ort(z, "bein_u", "R"), Vector3.FORWARD)
+	pruefe(z.kriecht and "bein_R" in z.glieder_ab and not z.ist_tot(), "Bein ab: er kriecht weiter")
+	pruefe(z.tempo <= Zombie.KRIECH_GRENZEN.y and z.tempo >= Zombie.KRIECH_GRENZEN.x and not z._schnell(), "Kriecher sind langsam und springen nicht (%.2f)" % z.tempo)
+	pruefe((z._form.shape as CapsuleShape3D).height < hoehe * 0.6, "Kriecher sind niedrig")
+	pruefe(z._anim.current_animation == "Crawl", "er spielt die Kriech-Bewegung")
+	z._spiele("Punch")
+	pruefe(z._anim.current_animation == "Crawl", "auch beim Zuschlagen bleibt er am Boden")
+	pruefe(_jagt(z), "er jagt weiter")
+	z.set_physics_process(true)
+	var start := z.global_position
+	await warte(1.0)
+	pruefe(z.global_position.distance_to(start) > 0.2, "er kommt kriechend voran (%.2f m)" % z.global_position.distance_to(start))
+	# 3) Tod eines Kriechers: fällt sofort in Kästen auseinander
+	var vorher := Blockfigur.brocken()
+	z.treffer(1000.0, &"koerper", z.global_position, Vector3.FORWARD)
+	await process_frame
+	await process_frame
+	pruefe(z.ist_tot() and not z._figur.visible and Blockfigur.brocken() > vorher + 5, "toter Kriecher zerfällt in Kästen (%d)" % (Blockfigur.brocken() - vorher))
+	# 4) normaler Tod: kippt erst, fällt dann auseinander; Blutfleck am Boden
+	var n := _spezial(raum, sp, "", Vector3(3, 0.05, -2))
+	await physics_frame
+	var flecken := Effekte.lachen()
+	vorher = Blockfigur.brocken()
+	n.treffer(1000.0, &"kopf", n.global_position + Vector3(0, 1.6, 0), Vector3.FORWARD)
+	await process_frame
+	pruefe(n._figur.visible and not n._figur.hat_kopf(), "Kopfschuss: der Kopf fliegt, der Körper kippt erst")
+	pruefe(await warte_bis(func(): return not n._figur.visible, 2.0), "danach fällt er in Kästen auseinander")
+	pruefe(Blockfigur.brocken() > vorher + 8 and Effekte.lachen() > flecken, "Kästen und Blutfleck liegen da")
+	var liegt: Node3D = Blockfigur._brocken[-1]
+	await warte(1.5)
+	pruefe(is_instance_valid(liegt) and liegt.global_position.y > -0.2 and liegt.global_position.y < 1.0, "die Kästen bleiben auf dem Boden liegen (%.2f)" % liegt.global_position.y)
+	# 5) Resonanz-Tode gehen vor: dann zerfällt er nicht in Kästen
+	var r := _spezial(raum, sp, "", Vector3(-3, 0.05, -2))
+	await physics_frame
+	vorher = Blockfigur.brocken()
+	r.treffer(1000.0, &"koerper", r.global_position, Vector3.FORWARD)
+	r.set_meta(Resonanztod.TOD_META, true)
+	await warte(Zombie.ZERFALL_NACH + 0.3)
+	pruefe(r._figur.visible and Blockfigur.brocken() <= vorher, "bei einem Resonanz-Tod bleibt die Figur ganz")
+	r.zurueckziehen()
+	# 6) Schrot aus der Nähe: Glieder halten weniger aus, der Tote wird sofort zerrissen
+	var waffe_vorher := sp.waffe
+	var flinte := Waffe.new()
+	flinte.werte = Arsenal.daten("pumpgun")
+	sp.waffe = flinte
+	var s := _spezial(raum, sp, "", Vector3(0, 0.05, 8.0 - Zombie.SCHROT_NAH + 1.0))
+	var fern := _spezial(raum, sp, "", Vector3(0, 0.05, 8.0 - Zombie.SCHROT_NAH - 2.0))
+	await physics_frame
+	await physics_frame
+	pruefe(s.schrot_nah() and not fern.schrot_nah(), "Schrot zerlegt nur aus der Nähe")
+	s.treffer(s.max_leben * Zombie.GLIED_LEBEN * 0.6, &"glied", _glied_ort(s, "arm_o", "R"), Vector3.FORWARD)
+	pruefe(s.glieder_ab == ["arm_R"], "Schrot aus der Nähe reißt den Arm sofort ab")
+	pruefe(_glied_zone(s, "arm_u", "R").get_meta("nummer") in s._figur.ab, "mit dem Oberarm geht der Unterarm")
+	fern.treffer(fern.max_leben * Zombie.GLIED_LEBEN * 0.6, &"glied", _glied_ort(fern, "arm_o", "R"), Vector3.FORWARD)
+	pruefe(fern.glieder_ab.is_empty(), "aus der Ferne nicht")
+	s.treffer(1000.0, &"koerper", s.global_position, Vector3.FORWARD)
+	await process_frame
+	await process_frame
+	pruefe(not s._figur.visible and s._zerrissen, "tödliche Schrotladung zerreißt ihn sofort")
+	pruefe(Blockfigur.brocken() <= Blockfigur.MAX_BROCKEN, "Obergrenze der Brocken hält (%d)" % Blockfigur.brocken())
+	sp.waffe = waffe_vorher
+	flinte.free()
+	fern.zurueckziehen()
+	# 7) das Reaktorwesen bleibt ganz
+	var boss := _spezial(raum, sp, "", Vector3(6, 0.05, 0))
+	boss.spezial = Reaktorwesen.SORTE
+	await physics_frame
+	boss.treffer(boss.max_leben * 0.9, &"glied", _glied_ort(boss, "bein_u", "L"), Vector3.FORWARD)
+	pruefe(boss.glieder_ab.is_empty() and not boss.kriecht, "dem Reaktorwesen schießt man nichts ab")
+	boss.zurueckziehen()
+	await warte(0.3)
+
+
+## Koop-Vorbereitung: Zombies wählen ihr Ziel unter mehreren Spielern. Allein bleibt alles beim Alten.
+func teste_zielwahl_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(-8, 0.05, 8), 1.0, false)
+	# allein: die Zielwahl ändert nichts
+	var z := _spezial(raum, sp, "", Vector3(6, 0.05, 6))
+	z.ziel_waehlen()
+	pruefe(z.ziel == sp and z.ziele.is_empty(), "ein Spieler: das Ziel bleibt")
+	# zweiter Spieler steht näher: über die Gruppe gefunden
+	var zweiter := Spieler.new()
+	zweiter.name = "Spieler2"
+	zweiter.position = Vector3(8, 0.05, 8)
+	raum.add_child(zweiter)
+	zweiter.set_process(false)
+	for i in 3:
+		await physics_frame
+	zweiter.kamera.current = false
+	sp.add_to_group(Zielwahl.GRUPPE)
+	zweiter.add_to_group(Zielwahl.GRUPPE)
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter, "zwei Spieler: er nimmt den näheren")
+	pruefe(not _jagt(z) and z.aufmerksamkeit == 0.0, "beim Suchen muss er das neue Ziel erst selbst bemerken")
+	# auf der Jagd bleibt er dran, solange der andere nicht deutlich näher ist
+	z.entdecken(false)
+	_spieler_hin(sp, Vector3(1.0, 0.05, 6), 1.0, false)   # 5 m, das Ziel steht in 2,8 m
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter and _jagt(z), "auf der Jagd bleibt er an seinem Ziel")
+	_spieler_hin(sp, Vector3(5.2, 0.05, 6), 1.0, false)
+	z.ziel_waehlen()
+	pruefe(z.ziel == sp and _jagt(z) and z.spur.distance_to(sp.global_position) < 0.1, "läuft ihm einer vor die Füße, jagt er den")
+	# stirbt das Ziel, nimmt er den anderen; sind alle tot, bleibt er beim Toten
+	sp.tot = true
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter, "das Ziel ist tot: er jagt den anderen")
+	zweiter.tot = true
+	z.ziel_waehlen()
+	pruefe(z.ziel == zweiter, "alle tot: er bleibt bei seinem Ziel")
+	sp.tot = false
+	zweiter.tot = false
+	# feste Liste aus einrichten geht vor der Gruppe
+	var fest := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "ziel": sp, "ziele": [sp], "schaden": 0.0})
+	raum.add_child(fest)
+	fest.global_position = Vector3(8, 0.05, 6)
+	fest._aufgetaucht()
+	fest.set_physics_process(false)
+	fest.ziel_waehlen()
+	pruefe(fest.ziel == sp and fest.ziele.size() == 1, "mit eigener Liste zählt nur die Liste")
+	# im Lauf: der Takt wählt von selbst
+	_spieler_hin(sp, Vector3(-8, 0.05, 8), 1.0, false)   # sein Ziel steht weit weg, der zweite Spieler nah
+	var lauf := _spezial(raum, sp, "", Vector3(7, 0.05, 5))
+	lauf.set_physics_process(true)
+	pruefe(await warte_bis(func(): return lauf.ziel == zweiter, 3.0), "im Spiel wählt er sein Ziel von selbst")
+	for k in [z, fest, lauf]:
+		k.zurueckziehen()
+	await warte(0.2)
