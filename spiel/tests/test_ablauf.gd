@@ -246,6 +246,7 @@ func teste_bunker() -> void:
 	await teste_resonanz_aussehen(b)
 	await teste_strom(b)
 	await teste_lichtblick(b)
+	await teste_raumschlaf(b)
 	await teste_lampenschlaeger(b)
 	await teste_verstecken(b)
 	teste_skilltree_im_bunker(b)
@@ -865,7 +866,9 @@ func teste_leben(b: Bunker) -> void:
 	# Gasflasche: geht hoch und trifft den Zombie daneben
 	var gas: Schiessding = nach_art.call("gas", BunkerPlan.PUMPWERK)[0]
 	pruefe(gas.collision_layer & 1 == 1, "Gasflaschen stehen im Weg")
-	sp.global_position = BunkerPlan.START
+	var kantine: Rect2 = BunkerPlan.raum("kantine").rechteck
+	sp.global_position = Vector3(kantine.get_center().x, 0.05, kantine.get_center().y)   # Nachbar des Pumpwerks: wach, weit genug weg
+	await warte(0.1)
 	var opfer := _sucher(b, sp, gas.global_position + Vector3(-2.2, 0.05, 0.0))
 	opfer.set_physics_process(false)
 	var leben := opfer.leben
@@ -1579,9 +1582,113 @@ func teste_lichtblick(b: Bunker) -> void:
 		"an der Tür zum Lager reichen dessen Lampen herein")
 	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.LAGER), 1.0), "Bereich in Lampenreichweite ist an")
 	lb.alle_an()
-	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.REAKTOR), 0.5) and lb.erzwungen(), "alle_an schaltet für die Spiegelungssonden alles ein")
+	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.KANTINE), 0.5) and lb.erzwungen(), "alle_an schaltet für die Spiegelungssonden alle wachen Bereiche ein")
+	pruefe(not b.raumschlaf.ist_wach(BunkerPlan.REAKTOR) and not lb.an(BunkerPlan.REAKTOR), "schlafende Bereiche (Raumschlaf) bleiben auch dann dunkel")
 	sp.global_position = vorher
 	sp.reset_physics_interpolation()
+
+
+## Raumschlaf (maps/bunker/raumschlaf.gd): Bereiche, die mehr als einen Schritt vom Spieler weg sind, schlafen. Ihre
+## Einrichtung ist unsichtbar und angehalten, ihre Lampen bleiben aus, die Raumhülle steht. Zombies dort laufen weiter.
+## Headless meldet kein Raum-Melder „zu sehen“, also zählt nur der Abstand.
+func teste_raumschlaf(b: Bunker) -> void:
+	var rs := b.raumschlaf
+	var sp := b.spieler
+	var lb := b.lichtblick
+	var vorher := sp.global_position
+	pruefe(rs != null and rs.halter.size() == BunkerPlan.NAMEN.size(), "Raumschlaf hat einen Halter je Bereich")
+	if rs == null:
+		return
+	var im_halter := 0
+	var fremd := 0
+	for bereich: int in rs.halter:
+		for v in (rs.halter[bereich] as Node).find_children("*", "GeometryInstance3D", true, false):
+			im_halter += 1
+			var e := Bunker.bereich_der_ebene((v as VisualInstance3D).layers, (v as Node3D).global_position.y)
+			if e >= 0 and e != bereich:
+				fremd += 1
+	var alle := b.find_children("*", "GeometryInstance3D", true, false).size()
+	pruefe(im_halter > alle * 0.6, "der Großteil der Modelle schläft mit seinem Bereich (%d von %d)" % [im_halter, alle])
+	pruefe(fremd <= im_halter / 100, "Modelle hängen im Halter ihres eigenen Bereichs (%d fremd)" % fremd)
+	var sonden := 0
+	for h: Node in rs.halter.values():
+		sonden += h.find_children("*", "ReflectionProbe", false, false).size()
+	pruefe(sonden == b._sonden.size(), "Spiegelungssonden schlafen mit ihrem Bereich (%d)" % sonden)
+	# Schachthalle: sie und ihre Nachbarn (auch die Hängebank über dem Schacht) sind wach, alles andere schläft
+	var halle := BunkerPlan.strecken(Vector3(0, 0.05, 9.0))
+	_spieler_hin(sp, halle, 1.0, false)
+	await warte(Raumschlaf.EINSCHLAFEN_NACH + 0.5)
+	var soll := [BunkerPlan.EINGANG, BunkerPlan.LAGER, BunkerPlan.KANTINE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK]
+	var anders: Array[String] = []
+	for bereich in BunkerPlan.NAMEN.size():
+		if rs.ist_wach(bereich) != (bereich in soll):
+			anders.append(BunkerPlan.NAMEN[bereich])
+	pruefe(anders.is_empty(), "in der Schachthalle sind nur sie und ihre Nachbarn wach (falsch: %s)" % [anders])
+	var reaktor: Node3D = rs.halter[BunkerPlan.REAKTOR]
+	pruefe(not reaktor.visible and not reaktor.can_process(), "die Reaktorhalle schläft: unsichtbar und angehalten")
+	pruefe(not lb.an(BunkerPlan.REAKTOR) and not lb.an(BunkerPlan.LEITSTAND), "Lampen schlafender Bereiche sind aus")
+	pruefe((rs.halter[BunkerPlan.LAGER] as Node3D).is_visible_in_tree() and (rs.halter[BunkerPlan.LAGER] as Node).can_process(), "das Lager nebenan ist wach")
+	# feste Körper schlafender Einrichtung bleiben in der Physik (Zombies laufen dort weiter)
+	var koerper: StaticBody3D = null
+	for k in reaktor.find_children("*", "StaticBody3D", true, false):
+		koerper = k
+		break
+	if koerper:
+		var form := koerper.find_children("*", "CollisionShape3D", false, false)
+		var mitte := (form[0] as Node3D).global_position if not form.is_empty() else koerper.global_position
+		var strahl := PhysicsRayQueryParameters3D.create(mitte + Vector3(0, 3.0, 0), mitte, koerper.collision_layer)
+		var t := b.get_world_3d().direct_space_state.intersect_ray(strahl)
+		pruefe(not t.is_empty() and koerper.disable_mode == CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE, "fester Körper im schlafenden Bereich bleibt fest")
+	# Zombie im schlafenden Bereich: unsichtbar, ohne Animation, läuft aber weiter
+	var kantine: Rect2 = BunkerPlan.raum("kantine").rechteck
+	var labor: Rect2 = BunkerPlan.raum("labor").rechteck
+	_spieler_hin(sp, Vector3(labor.get_center().x, 0.05, labor.get_center().y), 1.0, false)
+	await warte(0.1)
+	pruefe(rs.ist_wach(BunkerPlan.LABOR) and rs.ist_wach(BunkerPlan.REAKTOR) and rs.ist_wach(BunkerPlan.KRANKENSTATION),
+		"im Labor wachen Labor und Nachbarn sofort auf")
+	pruefe(rs.ist_wach(BunkerPlan.EINGANG), "die Schachthalle schläft nicht sofort ein (kein Hin und Her an der Tür)")
+	pruefe(await warte_bis(func(): return not rs.ist_wach(BunkerPlan.EINGANG) and not rs.ist_wach(BunkerPlan.KANTINE), Raumschlaf.EINSCHLAFEN_NACH + 1.0),
+		"… nach einer Weile schläft sie ein")
+	var z := _sucher(b, sp, Vector3(kantine.get_center().x - 3.0, 0.05, kantine.get_center().y))
+	z.suchen_bei(Vector3(kantine.get_center().x + 4.0, 0.0, kantine.get_center().y + 2.0), 0, true)
+	await warte(Raumschlaf.ZOMBIE_TAKT * 2.0 + 0.1)
+	var start := z.global_position
+	pruefe(z.schlaeft and not z._figur.visible and not z._anim.active, "Zombie im schlafenden Bereich ist unsichtbar und ohne Animation")
+	await warte(1.2)
+	pruefe(z.global_position.distance_to(start) > 0.4, "… läuft aber weiter (%.2f m)" % z.global_position.distance_to(start))
+	_spieler_hin(sp, Vector3(kantine.get_center().x, 0.05, kantine.get_center().y - 5.0), 1.0, false)
+	pruefe(await warte_bis(func(): return not z.schlaeft, 1.0) and z._figur.visible and z._anim.active, "kommt man näher, ist er wieder ganz da")
+	z.queue_free()
+	# Etagen: In der Hängebank wachen Schachthalle und Empfangshalle über den Schacht, auf der Chefetage schläft die
+	# ganze untere Etage
+	var bank: Rect2 = BunkerPlan.raum("haengebank").rechteck
+	_spieler_hin(sp, Vector3(bank.get_center().x + 3.0, BunkerPlan.ETAGE_HOEHE + 0.05, bank.end.y - 1.5), 1.0, false)
+	await warte(0.1)
+	pruefe(rs.ist_wach(BunkerPlan.EINGANG) and rs.ist_wach(BunkerPlan.EMPFANG) and rs.ist_wach(BunkerPlan.LEITSTAND), "in der Hängebank: Schacht nach unten und oben ist wach")
+	var empfang: Rect2 = BunkerPlan.raum("empfang").rechteck
+	_spieler_hin(sp, Vector3(empfang.get_center().x, BunkerPlan.CHEF_Y + 0.05, empfang.end.y - 2.0), 1.0, false)
+	var unten_schlaeft := func() -> bool:
+		for bereich in BunkerPlan.NAMEN.size():
+			if BunkerPlan.etage_des_bereichs(bereich) == 0 and rs.ist_wach(bereich):
+				return false
+		return true
+	pruefe(await warte_bis(unten_schlaeft, Raumschlaf.EINSCHLAFEN_NACH + 2.0), "auf der Chefetage schläft die ganze untere Etage")
+	# Die Melder in den Öffnungen sieht nur die Kamera (nicht die Spiegelungssonden, sonst weckt jede Aufnahme mehr)
+	var melder := rs.find_children("*", "VisibleOnScreenNotifier3D", false, false)
+	pruefe(melder.size() == BunkerPlan.durchblicke().size(), "ein Melder je Öffnung (%d)" % melder.size())
+	pruefe(melder.all(func(m): return m.layers == Raumschlaf.EBENE_MELDER) and b._sonden.all(func(s): return s.cull_mask & Raumschlaf.EBENE_MELDER == 0),
+		"Spiegelungssonden sehen die Melder nicht")
+	rs.abschalten(true)
+	await process_frame
+	var alle_wach := true
+	for bereich in BunkerPlan.NAMEN.size():
+		alle_wach = alle_wach and rs.ist_wach(bereich) and (rs.halter[bereich] as Node3D).visible
+	pruefe(alle_wach, "abgeschaltet ist alles wach")
+	rs.abschalten(false)
+	sp.global_position = vorher
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte(0.1)
 
 
 ## Zombie für die Tarnung: ohne Schaden, schon aus dem Einstieg heraus. Er sucht nach der Witterung.
@@ -2179,6 +2286,9 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	pruefe((BunkerPlan.raum("anzugraum").rechteck as Rect2).has_point(Vector2(vorn.x, vorn.z)), "Anzugstation steht im Anzugraum")
 	var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, vorn)
 	pruefe(Vector2(nah.x - vorn.x, nah.z - vorn.z).length() < 0.3, "vor der Anzugstation ist Platz")
+	sp.global_position = vorn + Vector3(0, 0.05, 0)   # wer kauft, steht davor (sonst schläft der Anzugraum)
+	sp.reset_physics_interpolation()
+	await warte(0.1)
 	var modul: Modulkauf
 	for k in st.kaeufe:
 		if k.modul == "rueckenhalfter":

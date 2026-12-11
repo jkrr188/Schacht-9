@@ -47,6 +47,13 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   als direkte Kinder der Map: Der `Lichtblick` hängt sie unter einen Halter je Bereich und schaltet sie aus, solange man den
   Bereich nicht sieht. Kurzlebige Effekte (Partikel, Zahlen) ohne Schatten, sonst zeichnet jede Schattenlampe neu.
   Leistung messen: `python3 messen.py` (Joni, echte Grafikkarte), F4 im Spiel.
+- Raumschlaf (`maps/bunker/raumschlaf.gd`): Nur der Bereich des Spielers und seine Nachbarn (`BunkerPlan.abstand` ≤ 1, Graph
+  aus Durchgängen und Förderkorb-Halten) sind wach; die Einrichtung aller anderen hängt unter `Bereich_<Name>` und ist
+  unsichtbar und angehalten (`process_mode` DISABLED: auch Tweens, Timer, Klänge). Alles, was `Bunker._ready` nach der
+  Raumhülle als Kind der Map baut, kommt dorthin (Zuordnung über Render-Ebene, sonst Ort); Logik über mehrere Bereiche
+  (Förderkorb, Rohrpost, Schotte, Sammlung) bleibt draußen. Was man durch eine Öffnung sieht (`BunkerPlan.durchblicke`,
+  Melder auf Render-Ebene 21 = `Raumschlaf.EBENE_MELDER`, die nur die Kamera sieht, keine Spiegelungssonde), wacht auf.
+  Tests, die in einem fernen Bereich etwas tun, stellen den Spieler vorher dorthin. Texturen der `Stoffe` sind geteilt: nie eine davon für ein einzelnes Material verändern.
 - Tarnung (`doku/tarnung.md`): Zombies jagen nur, wen sie sehen (Licht am Spieler aus dem `Lichtmesser`, Ducken, Tempo) oder hören.
   Neue laute Dinge rufen `Tarnung.laerm(baum, ort, weite)` auf; Zeitpunkte der Tarnung laufen über `spieler.tarnung.uhr` (Spielzeit).
 - Klang: Zombie-Stimmen und Atmo sind gebacken (`klang/gebacken/*.wav`). Schüsse ebenso (`schussklang.gd`: Schichten je Waffenart,
