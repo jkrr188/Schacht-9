@@ -163,22 +163,11 @@ func _flutlicht(ort: Vector3, ziel: Vector3, schatten: bool) -> void:
 	kopf.position = ort
 	bau.wurzel.add_child(kopf)
 	kopf.look_at(ziel, Vector3.UP)
-	var gehaeuse := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.7, 0.5, 0.4)
-	box.material = Stoffe.metall(Color(0.2, 0.2, 0.2), 0.5)
-	gehaeuse.mesh = box
-	gehaeuse.layers = bau.ebene
-	kopf.add_child(gehaeuse)
 	var stoff := Stoffe.leucht(Beleuchtung.WEISS, 8.0)
-	var scheibe := MeshInstance3D.new()
-	var flaeche := BoxMesh.new()
-	flaeche.size = Vector3(0.62, 0.42, 0.02)
-	flaeche.material = stoff
-	scheibe.mesh = flaeche
-	scheibe.position.z = -0.21
-	scheibe.layers = bau.ebene
-	kopf.add_child(scheibe)
+	var gehaeuse := _req("flutlicht", ort, 0.0, {"leucht-flut": stoff}, false)
+	if gehaeuse:
+		gehaeuse.reparent(kopf, false)
+		gehaeuse.transform = Transform3D.IDENTITY
 	var l := SpotLight3D.new()
 	l.position.z = -0.25
 	l.light_color = Color(0.9, 0.95, 1.0)
@@ -332,16 +321,7 @@ func _werkzeugtafel(ort: Vector3, normale: Vector3) -> void:
 func _abzug(wand: Vector3, normale: Vector3) -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
-	var weiss := Stoffe.farbe(Color(0.62, 0.65, 0.64), 0.6)
-	bau.block(wand + b * Vector3(0, 0.45, 0.4), Vector3(1.6, 0.9, 0.8), weiss, false, dreh)
-	bau.block(wand + b * Vector3(0, 2.25, 0.4), Vector3(1.6, 0.5, 0.8), weiss, false, dreh)
-	for s in [-0.77, 0.77]:
-		bau.block(wand + b * Vector3(s, 1.45, 0.4), Vector3(0.06, 1.1, 0.8), weiss, false, dreh)
-	bau.block(wand + b * Vector3(0, 1.45, 0.06), Vector3(1.5, 1.1, 0.04), Stoffe.dunkel(), false, dreh, false)
-	bau.block(wand + b * Vector3(0, 1.6, 0.78), Vector3(1.48, 0.8, 0.02), Stoffe.glas(), false, dreh, false)
-	bau.block(wand + b * Vector3(0, 0.93, 0.42), Vector3(1.5, 0.04, 0.76), Stoffe.metall(Color(0.2, 0.2, 0.2), 0.4, 0.6), false, dreh, false)
-	for i in 3:
-		bau.zylinder(wand + b * Vector3(-0.4 + i * 0.35, 1.08, 0.4), 0.05, 0.24, Stoffe.glas(Color(0.5, 0.8, 0.6, 0.4)), Vector3.UP, false, 8)
+	_req("abzug", wand, dreh, {}, false)
 	_rohr(wand + b * Vector3(0, 2.5, 0.4), wand + b * Vector3(0, 3.9, 0.4), 0.14, _blech)
 	bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.25, 0.4)), Vector3(1.6, 2.5, 0.8))
 
@@ -350,20 +330,7 @@ func _abzug(wand: Vector3, normale: Vector3) -> void:
 func _probenregal(wand: Vector3, normale: Vector3) -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
-	for s in [-0.85, 0.85]:
-		bau.block(wand + b * Vector3(s, 1.1, 0.25), Vector3(0.05, 2.2, 0.45), _blech, false, dreh)
-	for i in 4:
-		var y := 0.25 + i * 0.6
-		bau.block(wand + b * Vector3(0, y, 0.25), Vector3(1.7, 0.04, 0.45), _blech, false, dreh, false)
-		for k in 5:
-			if _zufall.randf() < 0.25:
-				continue
-			var x := -0.68 + k * 0.34 + _zufall.randf_range(-0.04, 0.04)
-			if _zufall.randf() < 0.6:
-				var farbe: Color = [Color(0.5, 0.8, 0.6, 0.45), Color(0.8, 0.7, 0.3, 0.45), Color(0.6, 0.7, 0.85, 0.4)][_zufall.randi() % 3]
-				bau.zylinder(wand + b * Vector3(x, y + 0.16, 0.25), 0.07, 0.28, Stoffe.glas(farbe), Vector3.UP, false, 8)
-			else:
-				bau.block(wand + b * Vector3(x, y + 0.15, 0.25), Vector3(0.2, 0.26, 0.26), Stoffe.farbe(Color(0.75, 0.75, 0.7), 0.7), false, dreh, false)
+	_req("probenregal", wand, dreh, {}, false)
 	bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.1, 0.25)), Vector3(1.75, 2.2, 0.5))
 
 
@@ -384,17 +351,13 @@ func _lore(ort: Vector3) -> void:
 
 func _tank(fuss: Vector3, farbe: Color) -> void:
 	var r := 0.7
-	bau.zylinder(fuss + Vector3(0, 0.2, 0), r + 0.15, 0.4, _stahl, Vector3.UP, true)
-	bau.zylinder(fuss + Vector3(0, 3.05, 0), r + 0.15, 0.3, _stahl)
+	_req("tankrahmen", fuss, 0.0, {}, false)
 	var fluessig := Stoffe.fluessigkeit(farbe, 1.8)
-	var inhalt := bau.zylinder(fuss + Vector3(0, 1.55, 0), r - 0.06, 2.3, fluessig)
+	var inhalt := bau.zylinder(fuss + Vector3(0, 1.65, 0), r - 0.06, 2.3, fluessig)
 	inhalt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var huelle := bau.zylinder(fuss + Vector3(0, 1.8, 0), r, 2.8, Stoffe.glas(Color(0.7, 0.85, 0.85, 0.12)), Vector3.UP, true)
+	var huelle := bau.zylinder(fuss + Vector3(0, 1.66, 0), r, 2.5, Stoffe.glas(Color(0.7, 0.85, 0.85, 0.12)), Vector3.UP, true)
 	huelle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for w in [0.0, 120.0, 240.0]:
-		var o := Basis(Vector3.UP, deg_to_rad(w)) * Vector3(r + 0.02, 0, 0)
-		bau.block(fuss + o + Vector3(0, 1.8, 0), Vector3(0.06, 2.8, 0.06), _stahl, false, w)
-	_rohr(fuss + Vector3(0, 3.2, 0), fuss + Vector3(0, 4.5, 0), 0.12)
+	_rohr(fuss + Vector3(0, 3.42, 0), fuss + Vector3(0, 4.5, 0), 0.12)
 	var l := OmniLight3D.new()
 	l.position = fuss + Vector3(0, 1.6, 0) + Vector3(1.0, 0, 0).rotated(Vector3.UP, 0.0)
 	l.light_color = farbe
@@ -409,8 +372,7 @@ func _tank(fuss: Vector3, farbe: Color) -> void:
 
 func _labortisch(ort: Vector3, drehung: float) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(drehung))
-	bau.block(ort + b * Vector3(0, 0.88, 0), Vector3(3.2, 0.06, 1.0), Stoffe.metall(Color(0.6, 0.62, 0.62), 0.3, 0.7), false, drehung)
-	bau.block(ort + b * Vector3(0, 0.45, 0), Vector3(3.0, 0.85, 0.9), Stoffe.farbe(Color(0.75, 0.77, 0.76), 0.6), false, drehung)
+	_req("labortisch", ort, drehung, {}, false)
 	bau.kollision(Transform3D(b, ort + Vector3(0, 0.46, 0)), Vector3(3.2, 0.92, 1.0))
 	_req("monitor", ort + b * Vector3(-0.8, 0.91, 0.1), drehung, {}, false)
 	_req("tastatur", ort + b * Vector3(-0.8, 0.91, 0.38), drehung, {}, false)

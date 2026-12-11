@@ -100,19 +100,9 @@ func _krankenstation() -> void:
 ## Krankenbett: Bettgestell mit Matratze, Kopfteil zur Wand, daneben ein Infusionsständer. drehung: 90 = Kopf im Westen.
 func _krankenbett(ort: Vector3, drehung: float) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(drehung))
-	var gestell := Stoffe.metall(Color(0.55, 0.57, 0.56), 0.45, 0.85)
-	bau.block(ort + b * Vector3(0, 0.42, 0.15), Vector3(0.95, 0.12, 2.0), gestell, false, drehung)
-	bau.block(ort + b * Vector3(0, 0.55, 0.15), Vector3(0.88, 0.16, 1.92), _bett_stoff, false, drehung, false)
-	bau.block(ort + b * Vector3(0, 0.66, -0.6), Vector3(0.6, 0.08, 0.35), Stoffe.farbe(Color(0.75, 0.76, 0.72), 0.9), false, drehung, false)
-	bau.block(ort + b * Vector3(0, 0.7, -0.87), Vector3(0.95, 0.9, 0.05), gestell, false, drehung)
-	for x in [-0.42, 0.42]:
-		for z in [-0.8, 1.1]:
-			bau.block(ort + b * Vector3(x, 0.2, z), Vector3(0.05, 0.4, 0.05), gestell, false, drehung, false)
+	_req("krankenbett", ort, drehung, {}, false)
 	if _zufall.randf() < 0.5:
-		bau.block(ort + b * Vector3(0.1, 0.66, 0.5), Vector3(0.7, 0.06, 0.9), Stoffe.farbe(Color(0.3, 0.06, 0.05), 0.9), false, drehung + 8.0, false)
-	var staender := ort + b * Vector3(0.7, 0, -0.6)
-	bau.zylinder(staender + Vector3(0, 0.9, 0), 0.02, 1.8, gestell)
-	bau.block(staender + Vector3(0, 1.62, 0), Vector3(0.14, 0.22, 0.05), Stoffe.glas(Color(0.85, 0.95, 0.9, 0.5)), false, 0.0, false)
+		bau.block(ort + b * Vector3(0.1, 0.645, 0.5), Vector3(0.7, 0.04, 0.9), Stoffe.farbe(Color(0.3, 0.06, 0.05), 0.9), false, drehung + 8.0, false)
 	bau.kollision(Transform3D(b, ort + b * Vector3(0, 0.45, 0.1)), Vector3(1.0, 0.9, 2.05))
 
 
@@ -127,13 +117,11 @@ func _vorhang_bei(ort: Vector3, laengs_x: bool) -> void:
 
 ## Stationstresen: U-förmige Theke mit Rechner, Ablage und Akten.
 func _tresen(ort: Vector3) -> void:
-	var holz := Stoffe.farbe(Color(0.34, 0.3, 0.24), 0.7)
-	var platte := Stoffe.farbe(Color(0.62, 0.64, 0.6), 0.5)
+	_req("tresen", ort, 0.0, {}, false)
 	for teil: Array in [[Vector3(0, 0, -1.2), Vector3(3.4, 1.05, 0.5)], [Vector3(0, 0, 1.2), Vector3(3.4, 1.05, 0.5)], [Vector3(1.45, 0, 0), Vector3(0.5, 1.05, 1.9)]]:
 		var lokal: Vector3 = teil[0]
 		var g: Vector3 = teil[1]
-		bau.block(ort + lokal + Vector3(0, g.y / 2.0, 0), g, holz)
-		bau.block(ort + lokal + Vector3(0, g.y + 0.02, 0), Vector3(g.x + 0.1, 0.04, g.z + 0.1), platte, false, 0.0, false)
+		bau.kollision(Transform3D(Basis.IDENTITY, ort + lokal + Vector3(0, g.y / 2.0, 0)), g)
 	_req("monitor", ort + Vector3(-0.6, 1.09, -1.2), 90.0, {}, false)
 	_req("rechner", ort + Vector3(0.8, 1.09, 1.2), 90.0, {}, false)
 	_req("stuhl", ort + Vector3(0.2, 0, 0), -90.0, {}, false)
@@ -143,11 +131,7 @@ func _tresen(ort: Vector3) -> void:
 
 ## Operationstisch mit Leuchtschirm darüber (die Lampe selbst hängt am Netz).
 func _optisch(ort: Vector3) -> void:
-	var stahl := Stoffe.metall(Color(0.62, 0.64, 0.64), 0.35, 0.85)
-	bau.zylinder(ort + Vector3(0, 0.45, 0), 0.16, 0.9, stahl, Vector3.UP, false, 12)
-	bau.block(ort + Vector3(0, 0.95, 0), Vector3(0.75, 0.1, 2.1), stahl, false)
-	bau.block(ort + Vector3(0, 1.02, 0), Vector3(0.7, 0.05, 2.0), Stoffe.farbe(Color(0.22, 0.3, 0.3), 0.6), false, 0.0, false)
-	bau.block(ort + Vector3(0, 0.03, 0), Vector3(0.9, 0.06, 0.9), stahl, false, 0.0, false)
+	_req("optisch", ort, 0.0, {}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.5, 0)), Vector3(0.8, 1.0, 2.1))
 
 
@@ -155,15 +139,13 @@ func _optisch(ort: Vector3) -> void:
 func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
-	bau.block(wand + b * Vector3(0, 1.4, 0.2), Vector3(1.4, 1.6, 0.4), Stoffe.metall(Color(0.82, 0.84, 0.82), 0.4, 0.4), true, dreh)
-	bau.block(wand + b * Vector3(0, 1.4, 0.41), Vector3(1.24, 1.44, 0.02), Stoffe.glas(Color(0.7, 0.9, 0.85, 0.3)), false, dreh, false)
+	_req("sanitaetsschrank", wand, dreh, {}, false)
+	bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.4, 0.2)), Vector3(1.4, 1.6, 0.4))
 	var kreuz := Stoffe.leucht(Color(0.2, 1.0, 0.45), 2.2)
 	bau.block(wand + b * Vector3(0, 2.45, 0.05), Vector3(0.5, 0.14, 0.06), kreuz, false, dreh, false)
 	bau.block(wand + b * Vector3(0, 2.45, 0.05), Vector3(0.14, 0.5, 0.06), kreuz, false, dreh, false)
 	for i in 4:
-		bau.zylinder(wand + b * Vector3(-0.45 + i * 0.3, 1.0, 0.22), 0.05, 0.22, Stoffe.fluessigkeit(Color(0.25, 0.95, 0.5), 1.2), Vector3.UP, false, 8)
-	for y in [0.95, 1.55]:
-		bau.block(wand + b * Vector3(0, y - 0.13, 0.22), Vector3(1.3, 0.03, 0.36), _blech, false, dreh, false)
+		bau.zylinder(wand + b * Vector3(-0.45 + i * 0.3, 0.96, 0.22), 0.05, 0.22, Stoffe.fluessigkeit(Color(0.25, 0.95, 0.5), 1.2), Vector3.UP, false, 8)
 	_schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.7, 1.0, 0.8, 0.9))
 	var l := OmniLight3D.new()
 	l.position = wand + b * Vector3(0, 2.0, 0.8)
@@ -327,20 +309,12 @@ func _pumpwerk() -> void:
 
 ## Pumpe: Betonsockel, stehender Kessel, liegender Motor und ein dickes Rohr hoch zur Hauptleitung.
 func _pumpe(ort: Vector3, h: float) -> void:
-	var gruen := Stoffe.metall(Color(0.26, 0.38, 0.3), 0.6, 0.3)
-	var dunkel := Stoffe.metall(Color(0.16, 0.16, 0.16), 0.6, 0.5)
-	bau.block(ort + Vector3(0, 0.25, 0), Vector3(3.6, 0.5, 3.6), Stoffe.beton(Color(0.32, 0.32, 0.31), 0.9, 0.4))
-	bau.zylinder(ort + Vector3(0, 1.9, 0), 1.15, 2.8, gruen, Vector3.UP, true, 20)
-	for y in [0.9, 1.9, 2.9]:
-		bau.zylinder(ort + Vector3(0, y, 0), 1.2, 0.1, dunkel, Vector3.UP, false, 20)
-	bau.zylinder(ort + Vector3(0, 3.45, 0), 0.7, 0.3, dunkel, Vector3.UP, false, 16)
-	bau.zylinder(ort + Vector3(0, 1.1, 1.55), 0.45, 1.0, dunkel, Vector3.BACK, false, 14)
-	bau.block(ort + Vector3(0, 0.75, 1.55), Vector3(0.9, 0.5, 1.0), gruen, false)
-	_rohr(ort + Vector3(0, 3.5, 0), ort + Vector3(0, h - 1.2, 0), 0.4)
-	bau.zylinder(ort + Vector3(0, h - 1.9, 0), 0.5, 0.12, dunkel)
-	# Handrad an der Seite und eine Druckanzeige, die schwach leuchtet
-	bau.zylinder(ort + Vector3(-1.3, 1.6, 0), 0.32, 0.05, Stoffe.metall(Color(0.55, 0.1, 0.06), 0.5, 0.6), Vector3.RIGHT, false, 14)
-	bau.block(ort + Vector3(1.2, 2.2, 0), Vector3(0.06, 0.32, 0.32), Stoffe.leucht(Color(0.9, 0.75, 0.4), 0.8), false, 0.0, false)
+	# Kreiselpumpe auf Sockel (Blender): Spiralgehäuse, Druckstutzen, Laterne, Motor, Handrad, leuchtendes Manometer
+	_req("pumpe", ort, 0.0, {}, false)
+	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.25, 0)), Vector3(3.6, 0.5, 3.6))
+	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 1.9, 0)), Vector3(2.3, 2.8, 2.3))
+	_rohr(ort + Vector3(0, 4.0, 0), ort + Vector3(0, h - 1.2, 0), 0.4)
+	bau.zylinder(ort + Vector3(0, h - 1.9, 0), 0.5, 0.12, Stoffe.metall(Color(0.16, 0.16, 0.16), 0.6, 0.5))
 
 
 func _schaltwarte() -> void:
@@ -362,10 +336,7 @@ func _schaltwarte() -> void:
 	bau.block(_ort(w / 2.0, 3.0, t / 2.0), Vector3(w + 0.2, 0.1, t + 0.2), _blech, false)
 	# Pult mit Anzeigen an der Nordwand, Schaltschränke an der Westwand
 	var pult := _ort(2.6, 0, 0.7)
-	bau.block(pult + Vector3(0, 0.5, 0), Vector3(2.4, 1.0, 0.8), Stoffe.metall(Color(0.22, 0.26, 0.24), 0.5, 0.6))
-	for i in 5:
-		bau.block(pult + Vector3(-0.9 + i * 0.45, 1.03, 0.1), Vector3(0.3, 0.03, 0.2), Stoffe.leucht([Color(0.3, 1.0, 0.4), Color(1.0, 0.7, 0.15), Color(1.0, 0.2, 0.1)][i % 3], 1.2), false, 0.0, false)
-	bau.modell(FABRIK + "screen-small.glb", pult + Vector3(0.6, 1.0, -0.2), 0.0, 1.0, false)
+	_req("wartenpult", pult, 0.0, {}, true, Vector3.ONE, AABB(Vector3(-1.2, 0, -0.4), Vector3(2.4, 1.0, 0.8)))
 	_schaltschrank(_ort(0.001, 0, 2.4), Vector3(1, 0, 0), 1)
 	_schaltschrank(_ort(0.001, 0, 3.4), Vector3(1, 0, 0), 2)
 	bunker.sicherung_auslegen(pult + Vector3(-0.7, 1.05, 0.15), 10.0)
@@ -481,23 +452,13 @@ func _funkzentrale() -> void:
 ## Pult der Funkzentrale (ohne Leitstand-Datei): Tisch mit Funkgerät und Kopfhörern, drehung 0 = Blick nach Norden.
 func _pultreihe(ort: Vector3, drehung: float) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(drehung))
-	var blech := Stoffe.metall(Color(0.3, 0.36, 0.34), 0.6, 0.3)
-	bau.block(ort + Vector3(0, 0.42, 0), Vector3(4.2, 0.84, 0.75), blech, false, drehung)
-	bau.block(ort + b * Vector3(0, 0.88, 0), Vector3(4.3, 0.05, 0.85), Stoffe.metall(Color(0.12, 0.13, 0.13), 0.5, 0.6), false, drehung, false)
-	for x in [-1.4, 0.0, 1.4]:
-		bau.block(ort + b * Vector3(x, 1.1, -0.15), Vector3(0.9, 0.4, 0.35), Stoffe.metall(Color(0.14, 0.15, 0.14), 0.5, 0.7), false, drehung, false)
-		bau.block(ort + b * Vector3(x, 1.12, 0.03), Vector3(0.5, 0.14, 0.02), Stoffe.leucht(Color(0.9, 0.55, 0.15), 1.0), false, drehung, false)
+	_req("funkpult", ort, drehung, {}, false)
 	bau.kollision(Transform3D(b, ort + Vector3(0, 0.6, 0)), Vector3(4.2, 1.2, 0.8))
 
 
 ## Regal mit Akkublöcken (Notstrom des Funks): schmal, längs x.
 func _akkuregal(ort: Vector3) -> void:
-	var rahmen := Stoffe.metall(Color(0.2, 0.22, 0.22), 0.55, 0.7)
-	for y in [0.1, 0.8, 1.5]:
-		bau.block(ort + Vector3(0, y, 0), Vector3(3.0, 0.05, 0.7), rahmen, false, 0.0, false)
-		for i in 5:
-			bau.block(ort + Vector3(-1.2 + i * 0.6, y + 0.25, 0), Vector3(0.45, 0.42, 0.55), Stoffe.metall(Color(0.26, 0.3, 0.34), 0.6, 0.25), false, 0.0, false)
-			bau.block(ort + Vector3(-1.2 + i * 0.6, y + 0.36, 0.28), Vector3(0.06, 0.04, 0.01), Stoffe.leucht(Color(0.3, 1.0, 0.4) if (i + int(y * 10)) % 3 else Color(1.0, 0.2, 0.1), 1.2), false, 0.0, false)
+	_req("akkuregal", ort, 0.0, {}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.9, 0)), Vector3(3.0, 1.8, 0.7))
 
 
@@ -542,52 +503,23 @@ func _lueftung() -> void:
 ## Riesenlüfter in der Nordwand: Ring, Gitter, Nabe und vier Flügel, die sich drehen (ohne Schatten).
 func _luefter(mitte: Vector3) -> void:
 	var r := 2.2
-	var ring := Stoffe.metall(Color(0.24, 0.25, 0.25), 0.5, 0.8)
-	bau.block(mitte + Vector3(0, 0, 0.15), Vector3(2 * r + 0.8, 2 * r + 0.8, 0.3), Stoffe.metall(Color(0.2, 0.21, 0.21), 0.55, 0.7), true)
-	bau.zylinder(mitte + Vector3(0, 0, 0.33), r + 0.1, 0.06, ring, Vector3.BACK, false, 24)
-	# Warnlicht hinter dem Rotor: die Flügel stehen als Schatten davor (leuchtet selbst, keine Lampe)
-	bau.zylinder(mitte + Vector3(0, 0, 0.38), r - 0.1, 0.02, Stoffe.leucht(Color(0.9, 0.38, 0.12), 0.6), Vector3.BACK, false, 24)
+	# Rahmen mit Düsenring, Warnlicht und Schutzgitter, davor der Rotor (beides Blender); der Rotor dreht sich
+	_req("luefter_rahmen", mitte, 0.0, {}, false)
 	var rotor := Node3D.new()
 	rotor.position = mitte + Vector3(0, 0, 0.5)
 	bau.wurzel.add_child(rotor)
-	var fluegel_stoff := Stoffe.metall(Color(0.22, 0.23, 0.22), 0.5, 0.5)
-	for i in 4:
-		var f := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.55, r - 0.3, 0.05)
-		box.material = fluegel_stoff
-		f.mesh = box
-		f.position = Vector3(0, (r - 0.3) / 2.0 + 0.2, 0).rotated(Vector3.BACK, i * PI / 2.0)
-		f.rotation = Vector3(0, 0.35, i * PI / 2.0)
-		f.layers = bau.ebene
-		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rotor.add_child(f)
-	var nabe := MeshInstance3D.new()
-	var zyl := CylinderMesh.new()
-	zyl.top_radius = 0.35
-	zyl.bottom_radius = 0.35
-	zyl.height = 0.3
-	zyl.material = ring
-	nabe.mesh = zyl
-	nabe.rotation.x = PI / 2.0
-	nabe.layers = bau.ebene
-	rotor.add_child(nabe)
+	var fluegel := _req("luefter_rotor", rotor.position, 0.0, {}, false)
+	if fluegel:
+		fluegel.reparent(rotor, false)
+		fluegel.transform = Transform3D.IDENTITY
+		fluegel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dreh := rotor.create_tween().set_loops()
 	dreh.tween_property(rotor, "rotation:z", TAU, 1.6).as_relative()
-	# Schutzgitter davor: waagrechte Stäbe
-	for k in 9:
-		var y := -r + 0.25 + k * (2.0 * r - 0.5) / 8.0
-		bau.block(mitte + Vector3(0, y, 0.75), Vector3(2.0 * sqrt(maxf(r * r - y * y, 0.1)), 0.04, 0.04), _dunkel, false, 0.0, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, mitte + Vector3(0, 0, 0.45)), Vector3(2 * r + 0.8, 2 * r + 0.8, 0.7))
 
 
 func _filterbank(ort: Vector3) -> void:
-	bau.block(ort + Vector3(0, 1.4, 0), Vector3(4.2, 2.8, 1.2), Stoffe.metall(Color(0.42, 0.44, 0.42), 0.6, 0.3))
-	for x in [-1.4, 0.0, 1.4]:
-		for s in [-1.0, 1.0]:
-			bau.block(ort + Vector3(x, 1.4, s * 0.61), Vector3(1.1, 2.2, 0.02), Stoffe.gitter(), false, 0.0, false)
-	bau.block(ort + Vector3(0, 2.86, 0), Vector3(4.3, 0.12, 1.3), _dunkel, false)
-	bau.block(ort + Vector3(-1.9, 2.4, 0.62), Vector3(0.18, 0.1, 0.02), Stoffe.leucht(Color(1.0, 0.7, 0.15), 1.4), false, 0.0, false)
+	_req("filterbank", ort, 0.0, {}, true, Vector3.ONE, AABB(Vector3(-2.15, 0, -0.65), Vector3(4.3, 2.92, 1.3)))
 
 
 # --- Waffenkammer (oben): 16,8 m im Quadrat. Waffengestelle, Munitionskiste, das Sturmgewehr ------------
@@ -630,10 +562,7 @@ func _waffenkammer() -> void:
 
 ## Waffengestell im Gitterkäfig: Rahmen mit Halterungen, auf einigen Plätzen liegt eine Waffe (nur Deko).
 func _gestell(ort: Vector3) -> void:
-	var rahmen := Stoffe.metall(Color(0.2, 0.22, 0.2), 0.55, 0.7)
-	bau.block(ort + Vector3(0, 1.2, 0), Vector3(2.8, 2.4, 0.3), rahmen)
-	for y in [0.9, 1.6]:
-		bau.block(ort + Vector3(0, y, 0.2), Vector3(2.7, 0.06, 0.12), _dunkel, false, 0.0, false)
+	_req("gestell", ort, 0.0, {}, true, Vector3.ONE, AABB(Vector3(-1.4, 0, -0.15), Vector3(2.8, 2.4, 0.3)))
 	var waffen := ["res://assets/waffen/sturmgewehr.glb", "res://assets/waffen/pumpgun.glb", "res://assets/waffen/maschinenpistole.glb"]
 	for i in 3:
 		if _zufall.randf() < 0.45:

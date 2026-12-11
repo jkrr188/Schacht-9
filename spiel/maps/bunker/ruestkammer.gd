@@ -93,10 +93,10 @@ func _werkbank() -> void:
 	licht.haengelampe(wand + Vector3(1.3, 3.9, 0), false, false, 5.0, 46.0)
 	_werkzeugtafel(wand + Vector3(0.02, 1.9, -2.6), blick)
 	# Drehbank und Teileregale im Nordwesten (die Ecke am Lüftungsschacht bleibt frei)
-	bau.modell(FABRIK + "machine-bed.glb", _ort(5.2, 0, 4.6), 90.0, 1.6, true, 0.55)
+	_req("drehbank", _ort(5.2, 0, 4.6), 90.0)
 	_regal(_ort(7.0, 0, 1.45))
 	_regal(_ort(11.4, 0, 1.45))
-	bau.modell(PROPS + "wheels_stack.gltf", _ort(1.0, 0, 5.2), 0.0, 1.3)
+	_req("werkzeugschrank", _ort(0.3, 0, 5.4), 90.0)
 	_schild("AUFSATZ MONTIERT? ZWEIMAL PRÜFEN.", _wand("w", 5.8, 3.0) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.86, 0.7, 0.75))
 
 

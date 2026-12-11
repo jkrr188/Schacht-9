@@ -234,7 +234,9 @@ def aggregat():
     dunkel = Stoff("stahl-aggregat", (0.14, 0.14, 0.15), 0.6, 0.6)
     m.kasten((3.2, 8.2, 0.4), (0, 0, 0.0), BETON, fase=0.03, boden=True)
     m.kasten((3.24, 8.24, 0.02), (0, 0, 0.4), WARN, fase=0.0, boden=True)
-    m.kasten((2.4, 7.4, 0.2), (0, 0, 0.42), STAHL_DUNKEL, fase=0.02, boden=True)
+    for y in (-2.05, 2.05):   # Rahmen mit Grube fürs Schwungrad
+        m.kasten((2.4, 3.3, 0.2), (0, y, 0.42), STAHL_DUNKEL, fase=0.02, boden=True)
+    m.zylinder(0.1, 1.4, (0, 0.5, 1.75), STAHL, 16, dreh=(90, 0, 0))
     # Motorblock (Godot −z = Blender +y)
     m.kasten((1.7, 3.3, 1.5), (0, 2.1, 0.62), gruen, fase=0.05, boden=True, segmente=3)
     m.kasten((1.9, 3.4, 0.25), (0, 2.1, 0.62), gruen, fase=0.04, boden=True)
