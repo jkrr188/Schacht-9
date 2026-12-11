@@ -85,6 +85,16 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   nach F2), Zombies über `Regie.zombie_werte`, Schreckmomente über `Spuk.pausen`, Musik über `grusel`/`ausfall` der Regie.
   Die Kopflampe hängt am Spieler (nicht an der Map) und meldet ihr Licht über `Spieler.eigenlicht` an die Tarnung.
   Zahlen und Logik ohne Szene in `geisterschicht.gd`. Sichtkontrolle: `foto.gd geister=1 strom=1 ausfall=1 schemen=1 lampe=0`.
+- Gegner je Etage: Belegschaft in `ZombieKoerper.ETAGEN`, eigene Spezialgegner mit „etage“ in `Spezialgegner.ARTEN` (die Regie
+  wählt nach der Etage des Einstiegs). Ausrüstung (Helme, Werkzeug, Schild, Tornister) baut `blender/gegner.py` →
+  `assets/gegner/ausruestung/*.glb`, angebaut von `Montur` (`gegner/montur.gd`, Plätze kopf/ruecken/brust/hand_r/hand_l, ein
+  zusammengelegtes Netz je Stück); Einträge mit „ziel“ sind `Schwachstelle`n (Area3D auf Ebene 4 ohne „zone“: Waffen melden sie
+  über `Schiessding.melden`, das Schild hält). Licht am Gegner nur über `Gegnerlicht` (Bereichsebene, aus im Raumschlaf).
+  Etagen-Bosse: Zahlen in `Bosse` (`gegner/boss/bosse.gd`), Verhalten erbt `Bossverhalten` (Helfer, Schwachstellen, Lichter);
+  Bosswellen ab `Wellen.BOSS_AB` jede `BOSS_ALLE`-te Welle in `Regie.boss_rufen` (`bosswellen_an`, im Run aus). `Zombie.boss`:
+  keine Glieder ab, die Regie zieht ihn nie zurück, sondern setzt ihn näher. Behaviors hängen vor `add_child` am Zombie:
+  Aufbau mit `call_deferred`, weil `Zombie._ready` erst danach läuft. Sichtkontrolle: `foto.gd gegner=grubenvogt,wuehler
+  gegnerraum=kantine strom=1` (gegnerdreh=180 von hinten, gegnerzug=1 mit Angriffen).
 - Anzug (`spieler/anzug.gd`, Station `kaufen/anzugstation.gd`, Modelle `blender/bunker/anzug.py`): Das Modul „kopflampe“ setzt die
   `Kopflampe` der Geisterschicht ohne Akku und stärker an den Helm (`Spieler.kopflampe`, die linke Hand greift über `Anzug.helmgriff`
   an den Kopf). Der Prallschild ist kein Modul, sondern Ladungen (`Anzug.schild`, an der Station gekauft): `Spieler.schaden_nehmen`

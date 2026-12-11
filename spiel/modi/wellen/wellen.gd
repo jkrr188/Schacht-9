@@ -17,6 +17,11 @@ const PAUSE_ERSTE := 6.0
 const PAUSE := 10.0
 ## Bandbreite der Geschwindigkeit je Gangart in m/s (Spieler: gehen 4,5, sprinten 7)
 const TEMPO := [Vector2(1.0, 1.45), Vector2(2.3, 2.8), Vector2(3.9, 4.5)]
+## Bosswellen (gegner/boss/bosse.gd): ab BOSS_AB jede BOSS_ALLE-te Welle kommt der Boss der Etage, dazu nur dieser
+## Anteil der üblichen Zombies.
+const BOSS_AB := 5
+const BOSS_ALLE := 5
+const BOSS_ANTEIL := 0.5
 
 
 static func anzahl(welle: int) -> int:
@@ -25,6 +30,23 @@ static func anzahl(welle: int) -> int:
 	if welle <= ANZAHL.size():
 		return ANZAHL[welle - 1]
 	return ANZAHL[-1] + 3 * (welle - ANZAHL.size())
+
+
+static func ist_bosswelle(welle: int) -> bool:
+	return welle >= BOSS_AB and (welle - BOSS_AB) % BOSS_ALLE == 0
+
+
+## Die wievielte Bosswelle das ist (1, 2, …); 0 vor der ersten.
+static func bossnummer(welle: int) -> int:
+	if welle < BOSS_AB:
+		return 0
+	return floori(float(welle - BOSS_AB) / BOSS_ALLE) + 1
+
+
+## Zombies einer Welle ohne den Boss: in Bosswellen weniger, damit der Boss Platz hat.
+static func anzahl_mit_boss(welle: int) -> int:
+	var n := anzahl(welle)
+	return ceili(n * BOSS_ANTEIL) if ist_bosswelle(welle) else n
 
 
 ## Leben eines normalen Zombies. Welle 1 und 2 fallen auf Normal mit einem Kopfschuss der Dienstpistole (85).

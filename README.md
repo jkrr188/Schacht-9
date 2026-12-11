@@ -229,6 +229,19 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Lampenschläger macht Lampen kaputt, solange er einen nicht jagt; Horcher ist blind und hört 2,4-mal so weit; die
   Nachtwache leuchtet mit einer Taschenlampe, deren Licht einen sichtbar macht; der Schreier alarmiert alles im Umkreis
   von 35 m; der Zerfaller zerfällt beim Tod in drei kleine, schnelle Zombies.
+- **Gegner je Etage**: Jede Etage hat ihre eigene Belegschaft (`ZombieKoerper.ETAGEN`) und zwei eigene Spezialgegner.
+  Unten Kumpel mit Grubenhelm, der **Wühler** (gräbt sich ein und bricht hinter einem heraus) und der **Glüher**
+  (strahlt, platzt beim Tod; ein Schuss auf den Kühltank erledigt ihn). In der Mitte Soldaten und Pfleger, der
+  **Schildträger** (Schottschild hält Kugeln, rammt) und der **Peiler** (funkt den Standort an alle Zombies der Etage;
+  das Funkgerät lässt sich abschießen). Oben Kellner, Gäste, Köche und Türsteher, der **Porzellangast** (bewegt sich
+  nur, wenn man nicht hinsieht) und der **Sommelier** (wirft Flaschen). Helme, Masken, Werkzeug und Tornister kommen
+  aus Blender (`blender/gegner.py`), hängen an den Knochen (`gegner/montur.gd`) und fallen beim Zerlegen ab.
+- **Bosswellen**: Ab Welle 5 jede fünfte Welle bricht der Boss der Etage herein, auf der man steht – mit Namen und
+  Balken oben, Helfern bei zwei Dritteln und einem Drittel, 500 Punkten und fünf Kernsplittern. **Grubenvogt** (unten):
+  Helm mit Scheinwerfer, Steinwurf und Bodenriss; den Scheinwerfer abschießen blendet ihn. **Schaltwärter** (Mitte):
+  Trafo mit zwei knisternden Spulen, Lichtbogen mit Leitstrahl (ausweichen oder hinter eine Wand) und Entladung; ohne
+  Spulen bricht er zusammen. **Gastgeber** (Chefetage): Porzellanmaske und Zylinder, taucht im Kreis um einen auf,
+  zusammen mit zwei Trugbildern – nur der echte trägt das rote Licht; Stockstoß aus kurzer Entfernung.
 - **Blockmänner**: Die Zombies sind kantige Figuren aus Kästen mit Pixeltexturen und glühenden Augen, in fünf Sorten aus
   dem Bunker: Laborant (Kittel, Brille), Arbeiter (Overall, Helm), Wachmann (Weste, Mütze), Techniker und der seltene,
   breite Koloss. Trefferzonen sind genau die Kästen; ein tödlicher Kopfschuss lässt den Kopf als Klotz davonfliegen.
@@ -392,9 +405,12 @@ spiel/
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
 ├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle aus Blender mit Pixel-Stoffen in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
-├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
+├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd),
+│                         Ausrüstung aus Blender an den Knochen (montur.gd), Schwachstellen (schwachstelle.gd), Licht am Gegner (gegnerlicht.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
-│   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer)
+│   │                     und die der Etagen (wuehler.gd, glueher.gd, schildtraeger.gd, peiler.gd, porzellangast.gd, sommelier.gd, wurfflasche.gd)
+│   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer); Etagen-Bosse: Tabelle (bosse.gd), Gemeinsames (bossverhalten.gd),
+│                         grubenvogt.gd, schaltwaerter.gd, gastgeber.gd (Trugbilder: trugbild.gd)
 ├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd)
 ├── modi/
 │   ├── wellen/           Wellen-Modus: Regie (regie.gd) und Zahlen je Welle und Schwierigkeit (wellen.gd)
@@ -433,7 +449,8 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Funktion in `blender/nahkampf.py` (glb nach `assets/nahkampf/`, Stoffnamen wie in `Nahkampfmodell._stoffe`), neue Bewegung in `Schwung.ARTEN` |
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
-| Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` |
+| Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`, „etage“ für nur eine Etage), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` oder einer eigenen Klasse dort; Etagen-Bosse in `Bosse.ARTEN` mit Klasse in `gegner/boss/` (erbt `Bossverhalten`) |
+| Ausrüstung der Gegner (Helme, Werkzeug, Schilde) | Modell als `@modell`-Funktion in `blender/gegner.py` (`python3.13 blender/gegner.py <name>`, glb nach `assets/gegner/ausruestung/`), Platz am Körper in `Montur.SORTEN`; „ziel“ macht daraus eine `Schwachstelle` |
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |

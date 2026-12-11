@@ -1,0 +1,212 @@
+class_name Montur
+extends RefCounted
+## Montur (Ausrüstung) der Blockmänner aus Blender (blender/gegner.py → assets/gegner/ausruestung/*.glb): Helme, Werkzeug, Schild,
+## Tornister und die Teile der Bosse. Jedes Stück hängt an einem Knochen und läuft mit der Animation mit.
+## Plätze (anker): kopf (Mitte des Kopfkastens), ruecken (Mitte der Rückseite der Brust), brust (Mitte der Vorderseite),
+## hand_r / hand_l (Faust, +Y zeigt am Unterarm entlang zu den Fingern, +Z nach vorn). Versatz in Modellmetern im Raum
+## des Platzes, Drehung in Grad. Ein Stück mit „ziel“ ist eine Schwachstelle: Schüsse darauf treffen das Stück
+## (Schwachstelle, gegner/schwachstelle.gd), nicht den Zombie dahinter; „haelt“ nimmt dabei keinen Schaden (Schild).
+## Die Netze werden einmal geladen und geteilt: Alles Matte wird zu einem Netz mit einem Material zusammengelegt (die
+## Farbe steht in den Eckfarben), Leuchtendes und Glas bleiben eigene Flächen – so kostet ein Stück ein bis zwei Draw Calls.
+
+const ORDNER := "res://assets/gegner/ausruestung/"
+const MASS := 1.0 / 1.5         ## Modelle sind in Metern für einen Blockmann mit Skala 1,5 gebaut
+const KOPF_BEZUG := 0.3         ## Kopfgröße (Skelettmaß), für die die Kopfteile gebaut sind
+const LIEGT := 6.0              ## so lange liegt ein abgeworfenes Stück, dann schrumpft es weg
+
+## Je Sorte die Stücke. modell · anker · versatz (Modellmeter) · dreh (Grad) · groesse (Faktor) · ziel (Name der
+## Schwachstelle) · haelt (Schwachstelle ohne Schaden) · leben (so viel Schaden hält die Schwachstelle aus)
+const SORTEN := {
+	"kumpel": [{"modell": "grubenhelm", "anker": "kopf"}],
+	"koch": [{"modell": "kochmuetze", "anker": "kopf"}],
+	"wuehler": [{"modell": "grubenhelm", "anker": "kopf"},
+		{"modell": "spitzhacke", "anker": "hand_r", "dreh": Vector3(90, 0, 0), "versatz": Vector3(0, 0, -0.02)}],
+	"glueher": [{"modell": "kuehltank", "anker": "ruecken", "ziel": "tank", "leben": 40.0}],
+	"schildtraeger": [{"modell": "schottschild", "anker": "brust", "versatz": Vector3(0, -0.12, 0.2), "dreh": Vector3(-8, 0, 0),
+		"ziel": "schild", "haelt": true}],
+	"peiler": [{"modell": "funkgeraet", "anker": "ruecken", "ziel": "funk", "leben": 60.0}],
+	"porzellangast": [{"modell": "porzellanmaske", "anker": "kopf"}],
+	"sommelier": [{"modell": "weinflasche", "anker": "hand_r", "dreh": Vector3(90, 0, 0), "versatz": Vector3(0, 0.02, 0)}],
+	"grubenvogt": [{"modell": "vogthelm", "anker": "kopf", "ziel": "scheinwerfer", "leben": 260.0},
+		{"modell": "presslufthammer", "anker": "hand_r", "dreh": Vector3(180, 0, 0), "versatz": Vector3(0, 0.05, 0)}],
+	"schaltwaerter": [{"modell": "trafo", "anker": "ruecken"},
+		{"modell": "spule", "anker": "ruecken", "versatz": Vector3(-0.17, 0.36, -0.15), "groesse": 1.6, "ziel": "spule_r", "leben": 220.0},
+		{"modell": "spule", "anker": "ruecken", "versatz": Vector3(0.17, 0.36, -0.15), "groesse": 1.6, "ziel": "spule_l", "leben": 220.0}],
+	"gastgeber": [{"modell": "porzellanmaske", "anker": "kopf"}, {"modell": "zylinder", "anker": "kopf"},
+		{"modell": "gehstock", "anker": "hand_r", "dreh": Vector3(180, 0, 0)}],
+}
+
+static var _netze := {}         ## Modell → Mesh (zusammengelegt, Materialien gesetzt)
+static var _matt: StandardMaterial3D
+static var _leucht := {}        ## Farbe/Energie → Material
+
+
+## Hängt die Stücke der Sorte an die Figur (aus ZombieKoerper.laden). besitzer: der Zombie (für Schwachstellen).
+static func anbauen(figur: Blockfigur, bau: Dictionary) -> void:
+	var liste: Array = SORTEN.get(figur.sorte, [])
+	if liste.is_empty():
+		return
+	var halter := {}
+	for eintrag: Dictionary in liste:
+		var netz := netz_von(eintrag.modell)
+		if netz == null:
+			continue
+		var anker: Dictionary = anker_lage(figur.skelett, bau, eintrag.anker)
+		if anker.is_empty():
+			continue
+		var knochen: String = anker.knochen
+		if not halter.has(knochen):
+			var h := BoneAttachment3D.new()
+			h.name = "Ausruestung_" + knochen
+			h.bone_name = knochen
+			figur.skelett.add_child(h)
+			halter[knochen] = h
+		var skala: float = MASS * float(eintrag.get("groesse", 1.0)) * float(anker.skala)
+		var dreh: Vector3 = eintrag.get("dreh", Vector3.ZERO)
+		var basis := Basis.from_euler(Vector3(deg_to_rad(dreh.x), deg_to_rad(dreh.y), deg_to_rad(dreh.z)))
+		var versatz: Vector3 = eintrag.get("versatz", Vector3.ZERO)
+		var lage: Transform3D = (anker.lage as Transform3D) * Transform3D(basis.scaled(Vector3.ONE * skala), versatz * MASS)
+		var mi := MeshInstance3D.new()
+		mi.name = String(eintrag.modell)
+		mi.mesh = netz
+		mi.transform = lage
+		mi.set_meta("anker", eintrag.anker)
+		(halter[knochen] as Node).add_child(mi)
+		figur.ausruestung.append(mi)
+		if eintrag.has("ziel"):
+			var stelle := Schwachstelle.neu(mi, String(eintrag.ziel), float(eintrag.get("leben", 0.0)), eintrag.get("haelt", false))
+			figur.schwachstellen[String(eintrag.ziel)] = stelle
+
+
+## Lage eines Platzes im Raum seines Knochens: {knochen, lage, skala}. Leer, wenn der Platz fehlt.
+static func anker_lage(skelett: Skeleton3D, bau: Dictionary, anker: String) -> Dictionary:
+	var teile: Array[Dictionary] = bau.teile
+	match anker:
+		"kopf":
+			for t in teile:
+				if t.art == "kopf":
+					return {"knochen": t.knochen, "lage": t.lage, "skala": (t.groesse as Vector3).x / KOPF_BEZUG}
+		"ruecken", "brust":
+			for t in teile:
+				if t.art == "brust":
+					var tiefe: float = (t.groesse as Vector3).z
+					var vorn := 1.0 if anker == "brust" else -1.0
+					return {"knochen": t.knochen, "skala": 1.0,
+						"lage": (t.lage as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, vorn * tiefe * 0.5))}
+		"hand_r", "hand_l":
+			var s := "R" if anker == "hand_r" else "L"
+			var unten := skelett.find_bone("LowerArm." + s)
+			var hand := skelett.find_bone("Middle1." + s)
+			if unten < 0 or hand < 0:
+				return {}
+			var ruhe_unten := skelett.get_bone_global_rest(unten)
+			var ort := skelett.get_bone_global_rest(hand).origin
+			var y := (ort - ruhe_unten.origin).normalized()
+			var z := (Vector3.BACK - y * Vector3.BACK.dot(y)).normalized()
+			var x := y.cross(z)
+			return {"knochen": "LowerArm." + s, "skala": 1.0,
+				"lage": ruhe_unten.affine_inverse() * Transform3D(Basis(x, y, z), ort)}
+	return {}
+
+
+## Netz eines Modells (einmal geladen, dann geteilt). null, wenn es fehlt.
+static func netz_von(name: String) -> Mesh:
+	if _netze.has(name):
+		return _netze[name]
+	var pfad := ORDNER + name + ".glb"
+	if not ResourceLoader.exists(pfad):
+		push_warning("Ausrüstung fehlt: " + pfad)
+		_netze[name] = null
+		return null
+	var szene: Node = (load(pfad) as PackedScene).instantiate()
+	var quelle: MeshInstance3D = szene if szene is MeshInstance3D else szene.find_children("*", "MeshInstance3D", true, false)[0]
+	var alt: Mesh = quelle.mesh
+	var matt := SurfaceTool.new()
+	var hat_matt := false
+	var eigene: Array[Dictionary] = []
+	for i in alt.get_surface_count():
+		var stoff := alt.surface_get_material(i) as BaseMaterial3D
+		var name_stoff := stoff.resource_name if stoff else ""
+		if name_stoff.begins_with("leucht") or name_stoff.begins_with("glas"):
+			eigene.append({"nummer": i, "stoff": _eigener_stoff(name_stoff, stoff)})
+		else:
+			matt.append_from(alt, i, Transform3D.IDENTITY)
+			hat_matt = true
+	var netz := ArrayMesh.new()
+	if hat_matt:
+		netz = matt.commit()
+		netz.surface_set_material(0, matt_stoff())
+	for e: Dictionary in eigene:
+		var flaeche := SurfaceTool.new()
+		flaeche.append_from(alt, e.nummer, Transform3D.IDENTITY)
+		flaeche.commit(netz)
+		netz.surface_set_material(netz.get_surface_count() - 1, e.stoff)
+	szene.free()
+	_netze[name] = netz
+	return netz
+
+
+## Gemeinsames Material aller matten Teile: weiß, Farbe und Verdeckung aus den Eckfarben, leicht metallisch.
+static func matt_stoff() -> StandardMaterial3D:
+	if _matt == null:
+		_matt = StandardMaterial3D.new()
+		_matt.vertex_color_use_as_albedo = true
+		_matt.roughness = 0.62
+		_matt.metallic = 0.3
+		_matt.metallic_specular = 0.45
+	return _matt
+
+
+static func _eigener_stoff(name_stoff: String, alt: BaseMaterial3D) -> Material:
+	var farbe := alt.albedo_color if alt else Color.WHITE
+	if name_stoff.begins_with("glas"):
+		return Stoffe.glas(Color(farbe.r, farbe.g, farbe.b, minf(farbe.a, 0.8)))
+	var energie := maxf(alt.emission_energy_multiplier, 0.5) if alt and alt.emission_enabled else 2.0
+	var schluessel := "%s|%.2f" % [farbe, energie]
+	if not _leucht.has(schluessel):
+		_leucht[schluessel] = Stoffe.leucht(Color(farbe.r, farbe.g, farbe.b), energie)
+	return _leucht[schluessel]
+
+
+## Wirft ein Stück ab (Glied ab, Tod, zerbrochene Schwachstelle): Es fällt als loser Klotz mit Physik in „welt“,
+## bleibt kurz liegen und schrumpft weg. Gibt den Klotz zurück (null, wenn das Stück schon weg war).
+static func abwerfen(stueck: MeshInstance3D, welt: Node, tempo := Vector3.ZERO) -> RigidBody3D:
+	if not is_instance_valid(stueck) or not stueck.visible or welt == null or not stueck.is_inside_tree():
+		return null
+	var lage := stueck.global_transform
+	stueck.visible = false
+	stueck.set_meta("abgeworfen", true)
+	for k in stueck.get_children():
+		if k is Area3D:
+			(k as Area3D).set_deferred("monitorable", false)
+			(k as Area3D).set_deferred("collision_layer", 0)
+	var klotz := RigidBody3D.new()
+	klotz.name = "Montur"
+	klotz.collision_layer = 0
+	klotz.collision_mask = 1
+	klotz.continuous_cd = true
+	var kiste := stueck.mesh.get_aabb()
+	var skala := lage.basis.get_scale()
+	var form := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = (kiste.size * skala).max(Vector3.ONE * 0.05)
+	form.shape = box
+	form.position = kiste.get_center() * skala
+	klotz.add_child(form)
+	klotz.mass = clampf(box.size.x * box.size.y * box.size.z * 300.0, 0.3, 8.0)
+	var bild := MeshInstance3D.new()
+	bild.mesh = stueck.mesh
+	bild.scale = skala
+	bild.layers = stueck.layers
+	bild.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	klotz.add_child(bild)
+	welt.add_child(klotz)
+	klotz.global_transform = Transform3D(lage.basis.orthonormalized(), lage.origin)
+	klotz.reset_physics_interpolation()
+	klotz.linear_velocity = tempo + Vector3(randf_range(-0.6, 0.6), randf_range(0.6, 1.6), randf_range(-0.6, 0.6))
+	klotz.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))
+	var t := klotz.create_tween()
+	t.tween_interval(LIEGT + randf_range(0.0, 1.0))
+	t.tween_property(bild, "scale", skala * 0.05, 0.5)
+	t.tween_callback(klotz.queue_free)
+	return klotz

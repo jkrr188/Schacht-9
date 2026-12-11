@@ -29,6 +29,11 @@ extends SceneTree
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
 ##            in Zeitlupe bis zum Anteil, mit Treffer)
+##            gegner=kumpel,wuehler,grubenvogt (Sorten, Spezialgegner und Bosse in einer Reihe vor dem Spieler, stehend;
+##            gegnerweite=6 Abstand, gegnerzeit=1.5 Sekunden Bewegung vor dem Foto, gegnerpose=Idle Animation,
+##            gegnerraum=kantine (vorher in diesen Raum aus BunkerPlan.RAEUME_ROH, Blick nach Norden),
+##            gegnerdreh=135 (Grad, um die sie sich vom Spieler weg drehen),
+##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still))
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -208,6 +213,8 @@ func _init() -> void:
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
 	if szene is Bunker and (szene as Bunker).regie is Geisterregie:
 		await _geister_zeigen(szene as Bunker, wahl)
+	if wahl.has("gegner"):
+		await _gegner_zeigen(szene, spieler, String(wahl.gegner).split(","), wahl)
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:
 		var t := ansicht.split(":")
@@ -316,6 +323,57 @@ func _hieb_zeigen(welt: Node3D, sp: Spieler, art: String, anteil: float, mit_zie
 			nk._weg = 1.0
 			await process_frame
 	nk._zeigen(1.0)
+
+
+## Gegner fürs Foto: die genannten Sorten, Spezialgegner und Bosse in einer Reihe vor dem Spieler, zu ihm gedreht.
+## Sie bekommen ihr Verhalten (Lampen, Spulen …), bewegen sich aber nicht vom Fleck.
+func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dictionary) -> void:
+	if welt is Bunker:
+		(welt as Bunker).regie.set_physics_process(false)   # keine Welle dazwischen
+		var raum := BunkerPlan.raum(String(w.get("gegnerraum", "")))
+		if not raum.is_empty():
+			var r: Rect2 = raum.rechteck
+			sp.global_position = Vector3(r.get_center().x, float(raum.y) + 0.05, r.get_center().y + r.size.y * 0.3)
+			sp.velocity = Vector3.ZERO
+			sp.reset_physics_interpolation()
+			sp._blick = Vector2.ZERO
+			for i in 12:
+				await process_frame
+	var vorne := -sp.kamera.global_basis.z
+	vorne.y = 0.0
+	vorne = vorne.normalized()
+	var seite := vorne.cross(Vector3.UP)
+	var weite := float(w.get("gegnerweite", "6"))
+	var abstand := 1.5 if liste.size() > 4 else 2.0
+	for i in liste.size():
+		var art := liste[i]
+		var werte := {"sorte": art, "leben": 1.0e6, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp}
+		if Bosse.ARTEN.has(art):
+			werte = Bosse.werte(art, Wellen.Stufe.NORMAL, 5, sp)
+			werte.leben = 1.0e6
+			werte.schaden = 0.0
+		elif Spezialgegner.ARTEN.has(art):
+			werte = Spezialgegner.werte(art, werte)
+		var z := Zombie.new().einrichten(werte)
+		if Bosse.ARTEN.has(art):
+			Bosse.ausstatten(z, art, Wellen.Stufe.NORMAL)
+		else:
+			Spezialgegner.ausstatten(z)
+		welt.add_child(z)
+		if not w.has("gegnerzug"):
+			for b in z.get_children():
+				if b is Bossverhalten or String(b.name) == "Spezial":
+					b.set_physics_process(false)
+		var ort := sp.global_position + vorne * (weite + (1.5 if Bosse.ARTEN.has(art) else 0.0)) + seite * (i - (liste.size() - 1) * 0.5) * abstand
+		z.global_position = ort
+		z.rotation.y = atan2(-vorne.x, -vorne.z) + deg_to_rad(float(w.get("gegnerdreh", "0")))
+		z.reset_physics_interpolation()
+		z._aufgetaucht()
+		z.festnieten(1.0e6)
+		z._spiele(String(w.get("gegnerpose", "Idle")), 1.0)
+	var ende := Time.get_ticks_msec() + int(float(w.get("gegnerzeit", "1.5")) * 1000.0)
+	while Time.get_ticks_msec() < ende:
+		await process_frame
 
 
 ## Resonanz-Wirkung fürs Foto: fünf stehende Zombies im Bogen vor dem Spieler, an der mittleren wird ausgelöst.

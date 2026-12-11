@@ -1,19 +1,26 @@
 class_name Regie
 extends Node
 ## Führt Regie im Wellen-Modus: zählt Wellen hoch, schickt Zombies aus den Einstiegen der offenen
-## Bereiche, verbucht Punkte und meldet das Ende der Partie.
+## Bereiche, verbucht Punkte und meldet das Ende der Partie. Welche Zombies kommen, hängt von der Etage des Einstiegs
+## ab (ZombieKoerper.ETAGEN, Spezialgegner mit „etage“); in Bosswellen (Wellen.ist_bosswelle) bricht der Boss der
+## Etage herein, auf der der Spieler gerade steht (gegner/boss/bosse.gd), und ruft unterwegs Helfer.
 
 signal welle_beginnt(nummer: int)
 signal welle_endet(nummer: int)
 signal partie_vorbei(statistik: Dictionary)
 signal spezial_erscheint(art: String)   ## eine Art Spezialgegner taucht zum ersten Mal in der Partie auf
 signal kill(zombie: Zombie, zone: StringName)   ## ein Zombie der Partie ist gestorben (Skilltree: Talente)
+signal boss_erscheint(boss: Zombie)     ## ein Boss betritt die Partie (Bosswelle; im Run das Reaktorwesen)
+signal boss_besiegt(boss: Zombie)
 
 const MIN_ABSTAND := 6.0       ## so nah taucht kein Zombie neben dem Spieler auf
 const ZU_WEIT := 42.0          ## wer so weit weg ist, wird näher neu eingesetzt
 const ZU_WEIT_DAUER := 6.0
 const FEST_DAUER := 9.0        ## so lange ohne Vorankommen = festgesteckt
 const EINSTIEG_PAUSE := 2.2
+const BOSS_NACH := 3.5         ## so lange nach dem Beginn einer Bosswelle bricht der Boss herein
+const BOSS_ABSTAND := 18.0     ## am liebsten so weit vom Spieler (aus einem Einstieg seiner Etage)
+const HELFER_PAUSE := 0.6
 
 var bunker: Bunker
 var welle := 0
@@ -22,7 +29,9 @@ var laeuft := false
 var vorbei := false
 var zu_spawnen := 0
 var lebend: Array[Zombie] = []
-var statistik := {"welle": 0, "kills": 0, "kopfschuesse": 0, "punkte": 0, "zeit": 0.0}
+var statistik := {"welle": 0, "kills": 0, "kopfschuesse": 0, "punkte": 0, "zeit": 0.0, "bosse": 0}
+var boss: Zombie               ## der Boss der laufenden (oder letzten) Bosswelle
+var bosswellen_an := true      ## der Run hat seine eigenen Bosse (RunRegie)
 
 var _pause := Wellen.PAUSE_ERSTE
 var _bis_naechster := 0.0
@@ -30,6 +39,9 @@ var _weit_weg := {}            ## Zombie -> Sekunden zu weit weg
 var _pruef_zeit := 1.0
 var _zufall := RandomNumberGenerator.new()
 var _gesehen := {}             ## Arten von Spezialgegnern, die schon angekündigt wurden
+var _boss_in := -1.0           ## Sekunden, bis der Boss der laufenden Welle kommt; < 0: kommt keiner (mehr)
+var _helferliste: Array[String] = []   ## Helfer, die der Boss gerufen hat und die noch kommen (Art der Spezialgegner)
+var _bis_helfer := 0.0
 
 
 func _init(b: Bunker) -> void:
@@ -51,6 +63,11 @@ func _physics_process(delta: float) -> void:
 			_naechste_welle()
 		return
 	_bis_naechster -= delta
+	if _boss_in >= 0.0:
+		_boss_in -= delta
+		if _boss_in < 0.0 and not boss_rufen():
+			_boss_in = 0.5   # gerade kein Einstieg frei: gleich noch mal
+	_helfer_schicken(delta)
 	if zu_spawnen > 0 and _bis_naechster <= 0.0 and lebend.size() < Wellen.max_gleichzeitig(stufe):
 		if _spawne():
 			zu_spawnen -= 1
@@ -61,7 +78,7 @@ func _physics_process(delta: float) -> void:
 	if _pruef_zeit <= 0.0:
 		_pruef_zeit = 1.0
 		_nachzuegler_pruefen()
-	if zu_spawnen == 0 and lebend.is_empty():
+	if zu_spawnen == 0 and lebend.is_empty() and _boss_in < 0.0 and _helferliste.is_empty():
 		laeuft = false
 		_pause = Wellen.PAUSE
 		welle_endet.emit(welle)
@@ -72,6 +89,10 @@ func _naechste_welle() -> void:
 	welle += 1
 	statistik.welle = welle
 	zu_spawnen = Wellen.anzahl(welle)
+	_boss_in = -1.0
+	if bosswellen_an and Wellen.ist_bosswelle(welle):
+		zu_spawnen = Wellen.anzahl_mit_boss(welle)
+		_boss_in = BOSS_NACH
 	_bis_naechster = 1.5
 	bunker.spieler.tarnung.neu_wittern()   # neue Zombies streifen erst wieder weit herum
 	laeuft = true
@@ -113,9 +134,10 @@ func _spawne(art := "") -> bool:
 	if e == null:
 		return false
 	e.frei_ab = jetzt + EINSTIEG_PAUSE
+	var etage := BunkerPlan.etage_von(e.ausgang.y)
 	var gangart := Wellen.gang(welle, stufe, _zufall.randf())
 	var werte := {
-		"sorte": ZombieKoerper.zufall(_zufall),
+		"sorte": ZombieKoerper.zufall_etage(_zufall, etage),
 		"leben": Wellen.leben(welle, stufe),
 		"tempo": Wellen.tempo(gangart, _zufall.randf()),
 		"gang": gangart,
@@ -123,7 +145,7 @@ func _spawne(art := "") -> bool:
 		"ziel": bunker.spieler,
 	}
 	if art == "":
-		art = Spezialgegner.waehlen(welle, _zufall, Wellen.LEBEN_FAKTOR[stufe])
+		art = Spezialgegner.waehlen(welle, _zufall, Wellen.LEBEN_FAKTOR[stufe], etage)
 	if art != "":
 		werte = Spezialgegner.werte(art, werte)
 	var z := Zombie.new().einrichten(zombie_werte(werte))
@@ -183,7 +205,111 @@ func _nachzuegler_pruefen() -> void:
 		_weit_weg[z] = (_weit_weg.get(z, 0.0) + 1.0) if weit else 0.0
 		var fest := z.steckt() > FEST_DAUER and z.global_position.distance_to(ort) > 4.0
 		if _weit_weg[z] >= ZU_WEIT_DAUER or fest:
-			z.zurueckziehen()
+			if z.boss:
+				_boss_umsetzen(z)   # ein Boss verschwindet nicht einfach, er kommt näher
+			else:
+				z.zurueckziehen()
+
+
+# --- Bosswellen ------------------------------------------------------------------------------------
+
+## Der Boss der Etage, auf der der Spieler steht, bricht aus einem Einstieg herein (eher weit weg) und ist sofort auf
+## der Jagd. Gibt false zurück, wenn gerade kein Einstieg passt.
+func boss_rufen() -> bool:
+	var sp := bunker.spieler
+	var e := _boss_einstieg(sp.global_position, BOSS_ABSTAND)
+	if e == null:
+		return false
+	var art := Bosse.fuer_etage(BunkerPlan.etage_von(sp.global_position.y))
+	var z := Zombie.new().einrichten(zombie_werte(Bosse.werte(art, stufe, welle, sp)))
+	var verhalten := Bosse.ausstatten(z, art, stufe)
+	bunker.add_child(z)
+	z.sofort_da(e.ausgang)
+	e.frei_ab = Time.get_ticks_msec() / 1000.0 + EINSTIEG_PAUSE
+	anmelden(z)
+	z.gestorben.connect(_boss_tot)
+	verhalten.helfer_rufen.connect(_helfer_rufen)
+	boss = z
+	_auftritt(z, true)
+	boss_erscheint.emit(z)
+	return true
+
+
+## Einstieg auf der Etage des Spielers in einem offenen Bereich, möglichst nah an weite Metern entfernt.
+func _boss_einstieg(ort: Vector3, weite: float) -> Einstieg:
+	var bester: Einstieg = null
+	var abweichung := INF
+	for e in bunker.einstiege:
+		if not bunker.offen.get(e.bereich, false):
+			continue
+		if BunkerPlan.etage_von(e.ausgang.y) != BunkerPlan.etage_von(ort.y):
+			continue
+		var d := e.ausgang.distance_to(ort)
+		if d < MIN_ABSTAND + 2.0:
+			continue
+		if absf(d - weite) < abweichung:
+			abweichung = absf(d - weite)
+			bester = e
+	return bester
+
+
+## Krachend herein: Licht in seiner Farbe, Staub, Ring am Boden, Gebrüll, der Boden bebt.
+func _auftritt(z: Zombie, laut: bool) -> void:
+	var ort := z.global_position
+	var farbe := Bosse.farbe_von(z.spezial)
+	Effekte.lichtblitz(bunker, ort + Vector3(0, 1.5, 0), farbe, 6.0, 10.0, 0.8)
+	Effekte._partikel(bunker, ort, Vector3.UP, Effekte._staub(), 24, 3.0, 1.4, Vector3(0.18, 0.18, 0.18))
+	Bossverhalten.ring(bunker, ort, farbe, 4.0, 0.5)
+	if not laut:
+		return
+	Effekte.klang_bei(bunker, Klang.schott_ende(), ort + Vector3(0, 1.0, 0), 6.0, 0.55)
+	Effekte.klang_bei(bunker, Klang.zombie_angriff(), ort + Vector3(0, 2.5, 0), 6.0, 0.5)
+	Tarnung.laerm(get_tree(), ort, 30.0)
+	if is_instance_valid(bunker.spieler):
+		bunker.spieler.erschuettern(0.35)
+
+
+## Ein Boss, der weit weg herumirrt oder festhängt (oder auf der anderen Etage ist), kommt aus einem Einstieg näher
+## beim Spieler wieder heraus.
+func _boss_umsetzen(z: Zombie) -> void:
+	var e := _boss_einstieg(bunker.spieler.global_position, 12.0)
+	if e == null:
+		return
+	_weit_weg[z] = 0.0
+	z.sofort_da(e.ausgang)
+	z.steckt_seit = z._jetzt()
+	_auftritt(z, false)
+
+
+func _helfer_rufen(anzahl: int, art: String) -> void:
+	for i in anzahl:
+		_helferliste.append(art)
+	_bis_helfer = 0.3
+
+
+## Die gerufenen Helfer kommen schnell nacheinander, auch wenn die Welle schon voll ist.
+func _helfer_schicken(delta: float) -> void:
+	if _helferliste.is_empty():
+		return
+	_bis_helfer -= delta
+	if _bis_helfer > 0.0:
+		return
+	if _spawne(_helferliste[0]):
+		_helferliste.pop_front()
+		_bis_helfer = HELFER_PAUSE
+	else:
+		_bis_helfer = 0.5
+
+
+## Der Boss ist besiegt: Punkte, Kernsplitter zum Einsammeln, Statistik.
+func _boss_tot(z: Zombie, _zone: StringName) -> void:
+	statistik["bosse"] = int(statistik.get("bosse", 0)) + 1
+	bunker.konto.gutschrift(Bosse.PUNKTE)
+	if bunker.talente:
+		for i in Bosse.SPLITTER:
+			bunker.talente._fund_bei(z.global_position)
+	Effekte.lichtblitz(bunker, z.global_position + Vector3(0, 1.5, 0), Bosse.farbe_von(z.spezial), 5.0, 9.0, 1.2)
+	boss_besiegt.emit(z)
 
 
 func spieler_gestorben() -> void:

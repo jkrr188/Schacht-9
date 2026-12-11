@@ -36,6 +36,7 @@ func _alle() -> void:
 	teste_ausruestung()
 	teste_fortschritt_und_sonderwaffen()
 	teste_spezialgegner()
+	teste_etagen_gegner()
 	teste_run()
 	teste_runkarten()
 	teste_wellen(pistole)
@@ -63,6 +64,13 @@ func _alle() -> void:
 	await teste_schuss_im_testraum()
 	await teste_zerlegen()
 	teste_zielwahl()
+	# Musik vor dem Beenden anhalten: sonst hält der Audiothread manchmal noch ein Stück fest („resources still in use“)
+	var tonspur := root.get_node_or_null("Tonspur")
+	if tonspur:
+		for spieler in tonspur.find_children("*", "AudioStreamPlayer", false, false):
+			(spieler as AudioStreamPlayer).stop()
+	for i in 4:
+		await process_frame
 	if fehler == 0:
 		print("Alle Tests bestanden (%d Prüfungen)" % anzahl)
 	else:
@@ -593,7 +601,7 @@ func teste_spezialgegner() -> void:
 	var erwartet := 4000.0 * Spezialgegner.anteil(10)
 	var spezial := 4000 - int(zaehler.get("", 0))
 	pruefe(absf(spezial - erwartet) < erwartet * 0.25, "Welle 10: etwa %.0f Spezialgegner (%d)" % [erwartet, spezial])
-	pruefe(zaehler.size() == Spezialgegner.ARTEN.size() + 1, "alle Arten kommen in Welle 10 vor")
+	pruefe(zaehler.size() == Spezialgegner.verfuegbar(10).size() + 1, "alle Arten (ohne die der Etagen) kommen in Welle 10 vor")
 	var frueh := 0
 	for i in 2000:
 		var art := Spezialgegner.waehlen(4, z)
@@ -606,6 +614,72 @@ func teste_spezialgegner() -> void:
 	nahe(h.leben, 200.0 * float(Spezialgegner.ARTEN.horcher.leben), "Horcher hat mehr Leben")
 	pruefe(basis.sorte == "laborant", "die Grundwerte bleiben unverändert")
 	pruefe(Spezialgegner.werte("", basis) == basis, "ohne Art bleibt alles gleich")
+
+
+## Gegner der Etagen: Belegschaft je Etage (ZombieKoerper.ETAGEN), eigene Spezialgegner (Spezialgegner „etage“), Ausrüstung
+## aus Blender (Montur) und die Bosse mit ihren Bosswellen (gegner/boss/bosse.gd, Wellen.ist_bosswelle).
+func teste_etagen_gegner() -> void:
+	pruefe(ZombieKoerper.ETAGEN.size() == BunkerPlan.ETAGEN and Bosse.ETAGEN.size() == BunkerPlan.ETAGEN, "Belegschaft und Boss für jede Etage")
+	var z := RandomNumberGenerator.new()
+	z.seed = 7
+	for etage in ZombieKoerper.ETAGEN.size():
+		var belegschaft: Dictionary = ZombieKoerper.ETAGEN[etage]
+		var gesehen := {}
+		for i in 600:
+			gesehen[ZombieKoerper.zufall_etage(z, etage)] = true
+		pruefe(gesehen.size() == belegschaft.size() and gesehen.keys().all(func(s: String): return belegschaft.has(s) and ZombieKoerper.SORTEN.has(s)),
+			"Etage %d: genau ihre Belegschaft kommt vor (%s)" % [etage, gesehen.keys()])
+	pruefe(ZombieKoerper.ETAGEN[0].has("kumpel") and ZombieKoerper.ETAGEN[1].has("soldat") and ZombieKoerper.ETAGEN[2].has("kellner"),
+		"unten Kumpel, in der Mitte Soldaten, oben Kellner")
+	var ueberall := Spezialgegner.verfuegbar(20)
+	for art: String in Spezialgegner.ARTEN:
+		var eigene := int(Spezialgegner.ARTEN[art].get("etage", -1))
+		pruefe((eigene < 0) == (art in ueberall), "%s: überall nur ohne eigene Etage" % art)
+		for etage in BunkerPlan.ETAGEN:
+			if eigene >= 0:
+				pruefe((art in Spezialgegner.verfuegbar(20, etage)) == (etage == eigene), "%s nur auf Etage %d" % [art, eigene])
+	for etage in BunkerPlan.ETAGEN:
+		var eigene := Spezialgegner.verfuegbar(20, etage).filter(func(a: String): return Spezialgegner.ARTEN[a].has("etage"))
+		pruefe(eigene.size() == 2 and Spezialgegner.verfuegbar(20, etage).size() == ueberall.size() + 2,
+			"Etage %d: zwei eigene Spezialgegner zu den übrigen (%s)" % [etage, eigene])
+	var nur_unten := 0
+	for i in 3000:
+		var art := Spezialgegner.waehlen(12, z, 1.0, 2)
+		if art == "wuehler" or art == "schildtraeger":
+			nur_unten += 1
+	pruefe(nur_unten == 0, "auf der Chefetage kommen weder Wühler noch Schildträger")
+	# Ausrüstung: jedes Modell ist gebaut, kostet wenig Draw Calls und hängt an einem Platz, den es gibt
+	for sorte: String in Montur.SORTEN:
+		pruefe(ZombieKoerper.SORTEN.has(sorte), "Ausrüstung für %s: die Sorte gibt es" % sorte)
+		for e: Dictionary in Montur.SORTEN[sorte]:
+			var netz := Montur.netz_von(String(e.modell))
+			pruefe(netz != null and netz.get_surface_count() <= 3, "%s: Modell %s gebaut, höchstens drei Flächen" % [sorte, e.modell])
+			pruefe(String(e.anker) in ["kopf", "ruecken", "brust", "hand_r", "hand_l"], "%s: Platz %s gibt es" % [sorte, e.anker])
+	# Bosse
+	for etage in BunkerPlan.ETAGEN:
+		var art := Bosse.fuer_etage(etage)
+		var d: Dictionary = Bosse.ARTEN[art]
+		pruefe(ZombieKoerper.SORTEN.has(art) and Montur.SORTEN.has(art), "Boss der Etage %d (%s) hat Aussehen und Ausrüstung" % [etage, art])
+		pruefe(Spezialgegner.ARTEN.has(d.helfer_art) and int(Spezialgegner.ARTEN[d.helfer_art].etage) == etage,
+			"%s ruft Helfer seiner Etage (%s)" % [art, d.helfer_art])
+		pruefe(float(d.groesse) >= 1.4 and float(d.groesse) * Zombie.AUGEN < 3.0, "%s ist groß, passt aber durch die Türen" % art)
+		pruefe(Englisch.TEXTE.has(String(d.name)) and Englisch.TEXTE.has(String(d.titel)) and Englisch.TEXTE.has(String(d.text)),
+			"%s: Name, Titel und Hinweis auch auf Englisch" % art)
+	pruefe(Bosse.fuer_etage(7) == Bosse.ETAGEN[-1] and Bosse.fuer_etage(-1) == Bosse.ETAGEN[0], "Etage außerhalb: nächster Boss")
+	var w := Bosse.werte("grubenvogt", Wellen.Stufe.NORMAL, Wellen.BOSS_AB, null)
+	pruefe(w.boss == true and w.spezial == "grubenvogt" and w.sorte == "grubenvogt", "Werte des Bosses: Sorte, Art, Boss")
+	nahe(w.leben, float(Bosse.ARTEN.grubenvogt.leben), "erste Bosswelle auf Normal: Grundleben")
+	pruefe(Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 2) > Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 1)
+		and Bosse.leben("gastgeber", Wellen.Stufe.LEICHT, 1) < Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 1),
+		"Bossleben: mehr mit jeder Bosswelle, weniger auf Leicht")
+	pruefe(not Wellen.ist_bosswelle(4) and Wellen.ist_bosswelle(5) and not Wellen.ist_bosswelle(6) and Wellen.ist_bosswelle(10)
+		and Wellen.ist_bosswelle(15), "Bosswellen: 5, 10, 15 …")
+	pruefe(Wellen.bossnummer(4) == 0 and Wellen.bossnummer(5) == 1 and Wellen.bossnummer(9) == 1 and Wellen.bossnummer(10) == 2,
+		"Nummer der Bosswelle")
+	pruefe(Wellen.anzahl_mit_boss(5) < Wellen.anzahl(5) and Wellen.anzahl_mit_boss(6) == Wellen.anzahl(6), "in Bosswellen kommen weniger Zombies")
+	var h := Herausforderungen.new()
+	h.partie_melden({"welle": 5, "kills": 30, "kopfschuesse": 3, "punkte": 900, "bosse": 1}, Wellen.Stufe.NORMAL)
+	pruefe(h.erreicht("vorgesetzte") and not h.erreicht("betriebsrat"), "Herausforderung: einen Etagen-Boss besiegt")
 
 
 func teste_wellen(p: WaffenDaten) -> void:

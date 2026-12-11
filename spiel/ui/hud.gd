@@ -141,6 +141,21 @@ func verbinden_partie(b: Bunker) -> void:
 	move_child(module, 1)
 	if b.regie is RunRegie:
 		_run_verbinden(b.regie as RunRegie)
+	else:
+		_boss_verbinden(b.regie)
+
+
+## Bosswellen: Ansage beim Auftritt und beim Sieg, oben der Bossbalken (ui/bossbalken.gd).
+func _boss_verbinden(r: Regie) -> void:
+	r.boss_erscheint.connect(func(z: Zombie):
+		if Bosse.ist_boss(z.spezial):
+			ansage(tr("Bosswelle: %s") % tr(Bosse.name_von(z.spezial)), Bosse.farbe_von(z.spezial)))
+	r.boss_besiegt.connect(func(z: Zombie):
+		ansage(tr("%s ist besiegt") % tr(Bosse.name_von(z.spezial)), Color(0.5, 1.0, 0.55)))
+	var balken := Bossbalken.new()
+	balken.verbinden(r)
+	add_child(balken)
+	move_child(balken, 0)
 
 
 ## Run: statt der Wellenzahl oben die Abschnitte, das Ziel und der Balken des Reaktorwesens (RunAnzeige).

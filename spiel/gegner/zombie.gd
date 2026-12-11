@@ -84,6 +84,8 @@ var hoer_faktor := 1.0             ## Lärm wird so viel weiter gehört
 var alarm_umkreis := Tarnung.ALARM_UMKREIS   ## wer im Umkreis das Knurren beim Entdecken hört (Schreier: viel weiter)
 var stimme := 1.0                  ## Leerlaufrufe: kleiner = seltener und leiser (Geisterschicht)
 var groesse := 1.0
+## Boss einer Etage (gegner/boss/bosse.gd): verliert keine Glieder, springt nicht, die Regie zieht ihn nie zurück
+var boss := false
 var ziel: Spieler
 ## Koop-Vorbereitung: alle Spieler, unter denen er sein Ziel wählt (Zielwahl). Leer: die Gruppe Zielwahl.GRUPPE.
 var ziele: Array[Spieler] = []
@@ -165,6 +167,7 @@ func einrichten(werte: Dictionary) -> Zombie:
 	alarm_umkreis = werte.get("alarm", alarm_umkreis)
 	stimme = werte.get("stimme", stimme)
 	groesse = werte.get("groesse", groesse)
+	boss = werte.get("boss", boss)
 	ziel = werte.get("ziel")
 	ziele.assign(werte.get("ziele", []))
 	return self
@@ -901,7 +904,7 @@ func schrot_nah() -> bool:
 
 ## Treffer auf Arm oder Bein: Das getroffene Glied sammelt Schaden und fliegt ab, wenn es genug ist.
 func _glied_treffer(menge: float, punkt: Vector3, richtung: Vector3, schrot: bool) -> void:
-	if spezial == Reaktorwesen.SORTE or not is_instance_valid(_figur):
+	if spezial == Reaktorwesen.SORTE or boss or not is_instance_valid(_figur):
 		return
 	var flaeche := _figur.glied_bei(punkt)
 	if flaeche == null:
@@ -976,7 +979,7 @@ func _sterben(zone: StringName, richtung: Vector3) -> void:
 	_form.set_deferred("disabled", true)
 	agent.avoidance_enabled = false
 	ZombieKoerper.zonen_schalten(_zonen, false)
-	if zone == &"kopf":
+	if zone == &"kopf" and _figur.visible:   # verborgen: Trugbild, das zu Rauch zerfällt
 		_figur.kopf_ab(get_parent(), richtung)
 	_spiele("Death", 1.0)
 	var weg := Vector3(richtung.x, 0, richtung.z).normalized() * 0.35
