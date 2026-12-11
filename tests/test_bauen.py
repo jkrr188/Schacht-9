@@ -105,5 +105,20 @@ class BauenTest(unittest.TestCase):
         self.assertFalse(bauen._passt(str(Path(self.tmp.name) / "gibts-nicht")))
 
 
+
+class ExportFilter(unittest.TestCase):
+    """Was der Export weglässt, darf kein Modell oder keine Szene brauchen (sonst fehlen Waffen in der App)."""
+
+    def test_ausgelassenes_braucht_niemand(self):
+        spiel = Path(__file__).resolve().parent.parent / "spiel"
+        zeile = next(z for z in (spiel / "export_presets.cfg").read_text().splitlines() if z.startswith("exclude_filter="))
+        muster = [m.strip() for m in zeile.split("=", 1)[1].strip('"').split(",") if m.strip()]
+        dateien = [p for m in muster if m != "tests/*" for p in spiel.glob(m)]
+        quellen = [p for p in spiel.rglob("*") if p.suffix in (".glb", ".gltf", ".tscn", ".tres") and ".godot" not in p.parts]
+        for datei in dateien:
+            for quelle in quellen:
+                self.assertNotIn(datei.name.encode(), quelle.read_bytes(), f"{quelle.name} braucht {datei.name}, der Export lässt es aber weg")
+
+
 if __name__ == "__main__":
     unittest.main()
