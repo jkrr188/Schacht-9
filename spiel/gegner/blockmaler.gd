@@ -15,7 +15,9 @@ const OBERTEILE := {
 	"uniform": Color(0.13, 0.16, 0.26),
 	"hemd": Color(0.33, 0.35, 0.24),
 	"unterhemd": Color(0.64, 0.61, 0.52),
+	"sakko": Color(0.1, 0.1, 0.12),
 }
+## Oberteile mit Ärmeln aus dem Stoff des Oberteils; „stoff“ in der Sorte färbt jedes Oberteil um.
 const T_SHIRT := Color(0.4, 0.4, 0.42)
 
 
@@ -198,13 +200,29 @@ static func _gesicht(l: Leinwand, s: Dictionary, z: RandomNumberGenerator) -> vo
 	# Bluterguss auf einer Wange
 	var bx := 1 if z.randf() < 0.5 else l.w - 3
 	l.rechteck(bx, ay + 3, 2, 2, haut * Color(0.8, 0.66, 0.86))
+	var extras: Array = s.get("extras", [])
+	if "mundschutz" in extras:
+		# OP-Maske über Nase und Mund, mit Falten und Blutfleck
+		var maske := Color(0.62, 0.76, 0.74)
+		var oben_m := ay + 3
+		for y in range(oben_m, l.h - 1):
+			for x in range(1, l.w - 1):
+				l.setze(x, y, _rauschen(maske * (0.82 if (y - oben_m) % 3 == 2 else 1.0), z, 0.04))
+		l.rechteck(0, oben_m + 1, 1, 1, Color(0.85, 0.85, 0.82))
+		l.rechteck(l.w - 1, oben_m + 1, 1, 1, Color(0.85, 0.85, 0.82))
+		l.rechteck(mx + 1, my, 2, 2, BLUT)
+	if "sonnenbrille" in extras:
+		var glas := Color(0.03, 0.03, 0.035)
+		l.rechteck(links_x - 1, ay - 1, rechts_x + bw - links_x + 2, 3, glas)
+		l.setze(links_x, ay - 1, Color(0.4, 0.42, 0.45))   # Glanz
+		l.setze(rechts_x, ay - 1, Color(0.4, 0.42, 0.45))
 
 
 static func _kappe(l: Leinwand, s: Dictionary, art: String, seite: String, z: RandomNumberGenerator) -> void:
 	var extras: Array = s.get("extras", [])
 	var helm := "helm" in extras
-	var farbe := Color(0.86, 0.64, 0.09) if helm else Color(0.1, 0.12, 0.2)
-	if art == "schirm" and not helm:
+	var farbe: Color = s.get("kappe", Color(0.86, 0.64, 0.09) if helm else Color(0.1, 0.12, 0.2))
+	if art == "schirm" and not helm and not s.has("kappe"):
 		farbe = Color(0.04, 0.04, 0.05)
 	_grund(l, farbe, z, 0.07)
 	for i in 4:   # Kratzer
@@ -288,6 +306,35 @@ static func _brust(l: Leinwand, s: Dictionary, seite: String, z: RandomNumberGen
 					l.rechteck(x0, int(l.h * 0.25) + 1, 1, 3, stoff * 0.82)
 					l.rechteck(x0 + tw - 1, int(l.h * 0.25) + 1, 1, 3, stoff * 0.82)
 				l.rechteck(int(l.w * 0.15), int(l.h * 0.25) - 2, 3, 1, Color(0.78, 0.77, 0.7))   # Namensschild
+		"sakko":
+			if seite == "vorne":
+				# Hemd im V-Ausschnitt, Revers, Fliege oder Krawatte, Knöpfe
+				var hemd := Color(0.78, 0.77, 0.72)
+				var v_tief := maxi(2, int(l.h * 0.55))
+				for y in v_tief:
+					var halb := int((1.0 - float(y) / v_tief) * l.w * 0.24) + 1
+					for x in l.w:
+						var d := absi(x - cx)
+						if d <= halb:
+							l.setze(x, y, _rauschen(hemd, z, 0.04))
+						elif d <= halb + 2:
+							l.setze(x, y, stoff * 0.62)                                   # Revers
+				var extras: Array = s.get("extras", [])
+				if "fliege" in extras:
+					l.rechteck(cx - 2, 0, 5, 2, Color(0.04, 0.04, 0.05))
+					l.setze(cx, 0, Color(0.12, 0.12, 0.13))
+				elif "krawatte" in extras:
+					l.rechteck(cx - 1, 0, 2, 2, Color(0.3, 0.05, 0.06))
+					l.rechteck(cx, 2, 1, v_tief - 2, Color(0.36, 0.06, 0.07))
+				for y in range(v_tief + 1, l.h - 1, 3):
+					l.setze(cx, y, Color(0.6, 0.55, 0.4))                                  # Knöpfe
+				l.rechteck(int(l.w * 0.1), int(l.h * 0.7), maxi(3, int(l.w * 0.24)), 1, stoff * 0.7)   # Taschen
+				l.rechteck(l.w - int(l.w * 0.1) - maxi(3, int(l.w * 0.24)), int(l.h * 0.7), maxi(3, int(l.w * 0.24)), 1, stoff * 0.7)
+				l.rechteck(int(l.w * 0.66), int(l.h * 0.36), 2, 1, Color(0.8, 0.78, 0.7))   # Einstecktuch
+			elif seite == "hinten":
+				l.rechteck(cx, l.h / 2, 1, l.h - l.h / 2, stoff * 0.7)
+			elif seite == "oben":
+				l.rechteck(cx - 2, l.h / 2 - 1, 4, 2, Color(0.78, 0.77, 0.72))
 		"unterhemd":
 			for y in l.h:
 				for x in l.w:
@@ -371,6 +418,9 @@ static func _becken(l: Leinwand, s: Dictionary, seite: String, z: RandomNumberGe
 		if seite == "links" or seite == "rechts":
 			l.rechteck(1, 2, 3, 3, Color(0.22, 0.14, 0.07))                    # Tasche
 			l.rechteck(2, 1, 1, 2, Color(0.82, 0.66, 0.1) if seite == "links" else Color(0.5, 0.52, 0.55))
+	elif oben == "sakko":
+		l.rechteck(0, 0, l.w, 3, _rauschen(_oberteil(s), z, 0.05))
+		l.rechteck(0, 3, l.w, 1, _oberteil(s) * 0.6)
 	elif oben != "overall":
 		l.rechteck(0, 0, l.w, 1, hose * 0.55)
 	if seite == "vorne" and oben != "overall":
@@ -456,6 +506,8 @@ static func _schuh(l: Leinwand, s: Dictionary, seite: String, z: RandomNumberGen
 # --- Allgemeines ---------------------------------------------------------------------------------
 
 static func _oberteil(s: Dictionary) -> Color:
+	if s.has("stoff"):
+		return s.stoff
 	if s.oben == "overall":
 		return s.hose
 	return OBERTEILE.get(s.oben, Color(0.4, 0.4, 0.4))

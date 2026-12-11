@@ -19,6 +19,8 @@ var anim: AnimationPlayer
 var koerper: MeshInstance3D
 var kopf: MeshInstance3D
 var ab := {}                    ## Nummern der abgetrennten Kästen (Index in den Teilen des Baus)
+var ausruestung: Array[MeshInstance3D] = []   ## Stücke aus Blender an den Knochen (Montur), Meta „anker“
+var schwachstellen := {}        ## Name → Schwachstelle (Ausrüstung, die selbst getroffen werden kann)
 var _bau: Dictionary
 var _zonen: Array[Area3D] = []
 
@@ -89,6 +91,18 @@ func kopf_ab(welt: Node, richtung: Vector3, wucht := 1.0) -> RigidBody3D:
 	var klotz := _klotz(welt, _bau.kopf_frei, _bau.kopf_groesse, Vector3.ONE, lage, tempo, true)
 	klotz.name = "Kopf"
 	klotz.mass = 4.0
+	for stueck in stuecke_an("kopf"):
+		# Helm, Maske und Hut fliegen mit dem Kopf davon (als Abbild; das Stück selbst bleibt verborgen am Knochen)
+		var bild := MeshInstance3D.new()
+		bild.mesh = stueck.mesh
+		bild.layers = stueck.layers
+		bild.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		klotz.add_child(bild)
+		bild.global_transform = stueck.global_transform
+		stueck.visible = false
+		for k in stueck.get_children():
+			if k is Schwachstelle:
+				(k as Schwachstelle).abschalten()
 	return klotz
 
 
@@ -139,6 +153,9 @@ func glied_ab(welt: Node, nummer: int, richtung: Vector3, wucht := 1.0) -> Array
 		if ab.has(z.get_meta("nummer")):
 			z.set_deferred("monitorable", false)
 			z.set_deferred("collision_layer", 0)
+	if "arm_u" in entfernt:
+		for stueck in stuecke_an("hand_" + String(teil.seite_lr).to_lower()):
+			Montur.abwerfen(stueck, welt, flach * 1.5)
 	if gelenk != "" and visible and is_inside_tree():
 		var halter := BoneAttachment3D.new()
 		halter.name = "Stumpf_" + gelenk
@@ -163,6 +180,7 @@ func zerlegen(welt: Node, richtung: Vector3, wucht := 1.0) -> int:
 	var menge := 0
 	if kopf.visible and kopf_ab(welt, richtung, clampf(wucht, 0.3, 1.0)) != null:
 		menge += 1
+	alles_abwerfen(welt, flach * 2.0 * wucht)
 	for i in teile.size():
 		var t: Dictionary = teile[i]
 		if t.zone == &"" or t.art in ZombieKoerper.KOPF_TEILE or ab.has(i):
@@ -178,6 +196,23 @@ func zerlegen(welt: Node, richtung: Vector3, wucht := 1.0) -> int:
 	return menge
 
 
+## Stücke der Ausrüstung an einem Platz (Montur: kopf, ruecken, brust, hand_r, hand_l), die noch dran sind.
+func stuecke_an(anker: String) -> Array[MeshInstance3D]:
+	var liste: Array[MeshInstance3D] = []
+	for stueck in ausruestung:
+		if is_instance_valid(stueck) and stueck.visible and stueck.get_meta("anker", "") == anker \
+				and stueck.get_parent() is BoneAttachment3D:
+			liste.append(stueck)
+	return liste
+
+
+## Alles, was noch an der Figur hängt, fällt herunter (Tod, Zerlegen).
+func alles_abwerfen(welt: Node, tempo := Vector3.ZERO) -> void:
+	for stueck in ausruestung:
+		if is_instance_valid(stueck) and stueck.get_parent() is BoneAttachment3D:
+			Montur.abwerfen(stueck, welt, tempo)
+
+
 static func brocken() -> int:
 	_brocken = Effekte.lebende(_brocken)
 	return _brocken.size()
@@ -185,6 +220,9 @@ static func brocken() -> int:
 
 func kopf_wieder() -> void:
 	kopf.visible = true
+	for stueck in ausruestung:
+		if is_instance_valid(stueck) and stueck.get_meta("anker", "") == "kopf" and not stueck.has_meta("abgeworfen"):
+			stueck.visible = true
 
 
 func _gehaeutet(netz: ArrayMesh, name_netz: String) -> MeshInstance3D:

@@ -43,6 +43,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_spezialgegner_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_etagen_gegner_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_rudel_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_zerlegen_im_testraum()
@@ -245,6 +247,7 @@ func teste_bunker() -> void:
 	await teste_schott(b)
 	await teste_schachthalle(b)
 	await teste_welle(b)
+	await teste_bosswelle(b)
 	await teste_munition(b)
 	await teste_wandkauf(b)
 	await teste_werkbank(b)
@@ -1276,6 +1279,66 @@ func teste_welle(b: Bunker) -> void:
 		await process_frame
 		var raus := r.lebend.all(func(k: Zombie): return k.get_instance_id() != kennung)
 		pruefe(raus and r.zu_spawnen + r.lebend.size() == summe, "zurückgezogener Zombie kommt später wieder")
+	Engine.time_scale = 1.0
+
+
+## Bosswelle (Wellen.ist_bosswelle): Der Boss der Etage des Spielers bricht herein, die Musik spielt die Boss-Schicht,
+## bei zwei Dritteln kommen seine Helfer, sein Sieg bringt Punkte, Kernsplitter und zählt in der Statistik.
+func teste_bosswelle(b: Bunker) -> void:
+	var r := b.regie
+	var sp := b.spieler
+	Engine.time_scale = 4.0
+	# Stand der laufenden Welle 1 merken: die übrigen Tests und die Statistik am Ende (teste_tod) rechnen damit
+	var vorher := {"welle": r.welle, "kills": r.statistik.kills, "kopf": r.statistik.kopfschuesse, "offen": r.zu_spawnen + r.lebend.size()}
+	for z in r.lebend.duplicate():
+		z.zurueckziehen()
+	await process_frame
+	r.zu_spawnen = 0
+	r.laeuft = false
+	r.welle = Wellen.BOSS_AB - 1
+	r._pause = 0.0
+	pruefe(await warte_bis(func(): return r.welle == Wellen.BOSS_AB, 3.0), "Welle %d beginnt" % Wellen.BOSS_AB)
+	pruefe(r.zu_spawnen + r.lebend.size() <= Wellen.anzahl_mit_boss(Wellen.BOSS_AB) and Wellen.anzahl_mit_boss(Wellen.BOSS_AB) < Wellen.anzahl(Wellen.BOSS_AB),
+		"in der Bosswelle kommen weniger Zombies")
+	var art := Bosse.fuer_etage(BunkerPlan.etage_von(sp.global_position.y))
+	pruefe(await warte_bis(func(): return is_instance_valid(r.boss) and r.boss.spezial == art, 6.0), "der %s bricht herein" % art)
+	var boss := r.boss
+	if not is_instance_valid(boss):
+		Engine.time_scale = 1.0
+		return
+	boss.schaden = 0.0   # der Spieler soll die übrigen Tests überleben
+	pruefe(boss.boss and r.lebend.has(boss) and Bosse.verhalten(boss) != null, "der Boss zählt zur Welle und hat sein Verhalten")
+	pruefe(BunkerPlan.etage_von(boss.global_position.y) == BunkerPlan.etage_von(sp.global_position.y), "er kommt auf der Etage des Spielers")
+	pruefe(Musik.lage_von(b).get("boss", false), "die Musik spielt die Boss-Schicht")
+	var balken := b.hud.find_children("*", "Bossbalken", false, false)
+	pruefe(balken.size() == 1 and (balken[0] as Bossbalken).visible and (balken[0] as Bossbalken).boss == boss,
+		"oben steht der Bossbalken mit seinem Namen")
+	boss.treffer(boss.max_leben * 0.4, &"koerper", boss.global_position, Vector3.FORWARD)
+	var helfer_art := String(Bosse.ARTEN[art].helfer_art)
+	pruefe(await warte_bis(func(): return r.lebend.any(func(z: Zombie): return is_instance_valid(z) and z.spezial == helfer_art), 6.0),
+		"bei zwei Dritteln kommen seine Helfer (%s)" % helfer_art)
+	var stand := b.konto.stand
+	var funde := b.find_children("*", "Splitterfund", false, false).size()
+	boss.treffer(boss.leben + 1.0, &"koerper", boss.global_position, Vector3.FORWARD)
+	pruefe(int(r.statistik.bosse) == 1, "die Statistik zählt den Boss")
+	pruefe(b.konto.stand >= stand + Bosse.PUNKTE, "der Sieg bringt %d Punkte" % Bosse.PUNKTE)
+	pruefe(b.find_children("*", "Splitterfund", false, false).size() >= funde + Bosse.SPLITTER, "er lässt %d Kernsplitter fallen" % Bosse.SPLITTER)
+	# aufräumen: Kernsplitter (teste_talente zählt sie), übrige Zombies weg, Welle 1 läuft weiter wie vorher
+	for f in b.find_children("*", "Splitterfund", false, false):
+		f.queue_free()
+	r._helferliste.clear()
+	r._boss_in = -1.0
+	for z in r.lebend.duplicate():
+		z.zurueckziehen()
+	await process_frame
+	r.welle = vorher.welle
+	r.statistik.welle = vorher.welle
+	r.statistik.kills = vorher.kills
+	r.statistik.kopfschuesse = vorher.kopf
+	r.statistik.bosse = 0
+	r.zu_spawnen = vorher.offen
+	r.laeuft = true
+	sp.gesundheit.heilen(1000.0)
 	Engine.time_scale = 1.0
 
 
@@ -2537,6 +2600,211 @@ func teste_spezialgegner_im_testraum() -> void:
 	for i in 6:
 		await physics_frame
 
+
+
+## Gegner der Etagen im Testraum (gegner/spezial/, gegner/boss/): Ausrüstung sitzt, Schwachstellen und Schild fangen
+## Schüsse ab, Wühler, Glüher, Peiler, Porzellangast und Sommelier tun, was sie sollen, und die drei Bosse auch.
+func teste_etagen_gegner_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)   # Blick und Sichtbarkeit setzt der Test selbst
+	sp.tarnung.sichtbarkeit = 1.0
+	var physik := raum.get_world_3d().direct_space_state
+	# 1) Schildträger: das Schild fängt die Kugel ab, der Zombie dahinter bleibt heil; über das Schild hinweg trifft man den Kopf
+	var schild := _spezial(raum, sp, "schildtraeger", Vector3(0, 0.05, 3.5))
+	for i in 3:
+		await physics_frame
+	var st: Schildtraeger = schild.get_node("Spezial")
+	var platte := st.schild()
+	pruefe(platte != null and platte.haelt and schild._figur.ausruestung.size() == Montur.SORTEN.schildtraeger.size(),
+		"der Schildträger trägt ein Schild, das Kugeln hält")
+	var auge := sp.global_position + Vector3(0, 1.6, 0)
+	var abfrage := PhysicsRayQueryParameters3D.create(auge, schild.global_position + Vector3(0, 1.0, 0), Waffe.MASKE_SCHUSS, [sp.get_rid()])
+	abfrage.collide_with_areas = true
+	var treffer := physik.intersect_ray(abfrage)
+	pruefe(treffer.get("collider") == platte, "auf die Brust gezielt trifft die Kugel das Schild (%s)" % [treffer.get("collider")])
+	var leben_schild := schild.leben
+	if platte:
+		Schiessding.melden(platte, platte.global_position, Vector3.FORWARD, 80.0)
+	pruefe(schild.leben == leben_schild and st.abgewehrt == 1, "das Schild hält, der Schildträger bleibt heil")
+	var kopf_zone: Area3D = null
+	for zone in schild._zonen:
+		if zone.get_meta("teil") == "kopf":
+			kopf_zone = zone
+	if kopf_zone:
+		abfrage.to = (kopf_zone.get_child(0) as Node3D).global_position
+		treffer = physik.intersect_ray(abfrage)
+		pruefe(treffer.get("collider") == kopf_zone, "über das Schild hinweg trifft man den Kopf (%s)" % [treffer.get("collider")])
+	schild.zurueckziehen()
+	# 2) Glüher: ein Schuss auf den Tank, er platzt und trifft Zombies in der Nähe
+	var glueher := _spezial(raum, sp, "glueher", Vector3(7, 0.05, -2))
+	var nachbar := _spezial(raum, sp, "", Vector3(8.5, 0.05, -2))
+	await physics_frame
+	var g: Glueher = glueher.get_node("Spezial")
+	var tank := g.tank_stelle()
+	pruefe(tank != null and not tank.haelt, "der Glüher trägt einen Tank als Schwachstelle")
+	var leben_nachbar := nachbar.leben
+	if tank:
+		Schiessding.melden(tank, tank.global_position, Vector3.FORWARD, 100.0)
+	pruefe(glueher.ist_tot(), "ein Schuss auf den Tank tötet den Glüher")
+	pruefe(await warte_bis(func(): return g.geplatzt, 2.0), "… und er platzt")
+	pruefe(nachbar.leben < leben_nachbar, "die Druckwelle trifft Zombies in der Nähe (%.0f → %.0f)" % [leben_nachbar, nachbar.leben])
+	nachbar.zurueckziehen()
+	# 3) Peiler: ruft Zombies im Umkreis zum Spieler; ohne Funkgerät ist Schluss damit
+	sp.tarnung.sichtbarkeit = 0.0
+	var peiler := _spezial(raum, sp, "peiler", Vector3(-7, 0.05, -2))
+	var fern := _spezial(raum, sp, "", Vector3(-12, 0.05, -12))
+	await physics_frame
+	var p: Peiler = peiler.get_node("Spezial")
+	p.peilen()
+	pruefe(fern.alarmiert and p.gepeilt == 1, "der Peiler ruft Zombies aus 10 m zum Spieler")
+	if p.funk():
+		Schiessding.melden(p.funk(), p.funk().global_position, Vector3.FORWARD, 100.0)
+	pruefe(not p.funkt, "Funkgerät zerschossen: er funkt nicht mehr")
+	for z in [peiler, fern]:
+		z.zurueckziehen()
+	sp.tarnung.sichtbarkeit = 1.0
+	# 4) Porzellangast: steht still, solange man hinsieht, und rennt, wenn man wegschaut
+	var gast := _spezial(raum, sp, "porzellangast", Vector3(6, 0.05, 3))
+	var pg: Porzellangast = gast.get_node("Spezial")
+	var zu_ihm := gast.global_position - sp.global_position
+	sp.kopf.rotation_degrees = Vector3(0, rad_to_deg(atan2(-zu_ihm.x, -zu_ihm.z)), 0)
+	pruefe(await warte_bis(func(): return pg.gesehen, 1.0) and gast._anim.speed_scale == 0.0, "der Porzellangast erstarrt, wenn man ihn ansieht")
+	var langsam := gast.tempo
+	sp.kopf.rotation_degrees = Vector3(0, rad_to_deg(atan2(zu_ihm.x, zu_ihm.z)), 0)
+	pruefe(await warte_bis(func(): return not pg.gesehen, 1.0) and gast.tempo > langsam * 2.0, "schaut man weg, rennt er (%.1f → %.1f)" % [langsam, gast.tempo])
+	gast.zurueckziehen()
+	sp.kopf.rotation_degrees = Vector3.ZERO
+	# 5) Sommelier: die Flasche fliegt im Bogen und trifft
+	var sommelier := _spezial(raum, sp, "sommelier", Vector3(-6, 0.05, 2))
+	sommelier.schaden = 40.0
+	await physics_frame
+	var so: Sommelier = sommelier.get_node("Spezial")
+	pruefe(so.flasche() != null, "der Sommelier hat eine Flasche in der Hand")
+	var gesund := sp.gesundheit.wert
+	so.werfen()
+	pruefe(await warte_bis(func(): return sp.gesundheit.wert < gesund, 2.5), "die Flasche trifft den Spieler (%.0f → %.0f)" % [gesund, sp.gesundheit.wert])
+	sommelier.zurueckziehen()
+	sp.gesundheit.heilen(1000.0)
+	# 6) Wühler: gräbt sich ein, ist unten nicht zu treffen und bricht nah beim Spieler wieder heraus
+	var wuehler := _spezial(raum, sp, "wuehler", Vector3(10, 0.05, -10))
+	await physics_frame
+	var w: Wuehler = wuehler.get_node("Spezial")
+	w.eingraben()
+	pruefe(await warte_bis(func(): return w.phase == Wuehler.Phase.UNTEN, 2.0) and wuehler.collision_layer == 0,
+		"der Wühler gräbt sich ein und ist unten nicht zu treffen")
+	pruefe(await warte_bis(func(): return w.phase == Wuehler.Phase.OBEN, 7.0), "… und kommt wieder heraus")
+	var neben := wuehler.global_position - sp.global_position
+	pruefe(Vector2(neben.x, neben.z).length() < Wuehler.ABSTAND.y + 1.0, "… nah beim Spieler (%.1f m)" % Vector2(neben.x, neben.z).length())
+	wuehler.zurueckziehen()
+	await teste_bosse_im_testraum(raum, sp)
+	raum.queue_free()
+	current_scene = null
+	for i in 6:
+		await physics_frame
+
+
+## Die drei Bosse der Etagen (gegner/boss/): eigene Angriffe, Schwachstellen, Helfer, keine Glieder ab, Trugbilder.
+func teste_bosse_im_testraum(raum: Node3D, sp: Spieler) -> void:
+	sp.gesundheit.heilen(1000.0)
+	# Grubenvogt: Bodenriss, Steinwurf, Scheinwerfer als Schwachstelle
+	var vogt := _boss(raum, sp, "grubenvogt", Vector3(-8, 0.05, -8))
+	for i in 3:
+		await physics_frame
+	var gv := Bosse.verhalten(vogt) as Grubenvogt
+	pruefe(gv != null and gv.scheinwerfer != null and vogt._figur.ausruestung.size() == Montur.SORTEN.grubenvogt.size(),
+		"der Grubenvogt trägt Helm mit Scheinwerfer und Presslufthammer")
+	var gesund := sp.gesundheit.wert
+	var weg := sp.global_position - vogt.global_position
+	weg.y = 0.0
+	gv.bodenriss(weg)
+	pruefe(await warte_bis(func(): return sp.gesundheit.wert < gesund, 3.0), "der Bodenriss läuft zum Spieler und trifft")
+	sp.gesundheit.heilen(1000.0)
+	gesund = sp.gesundheit.wert
+	gv.steinwurf(sp)
+	pruefe(await warte_bis(func(): return sp.gesundheit.wert < gesund, 3.0), "der Brocken trifft den Spieler")
+	sp.gesundheit.heilen(1000.0)
+	vogt.treffer(vogt.max_leben * 0.2, &"glied", vogt.global_position + Vector3(0.6, 1.5, 0), Vector3.FORWARD)
+	pruefe(vogt.glieder_ab.is_empty(), "Bosse verlieren keine Glieder")
+	var rufe := []
+	gv.helfer_rufen.connect(func(n: int, art: String): rufe.append([n, art]))
+	vogt.treffer(vogt.max_leben * 0.2, &"koerper", vogt.global_position, Vector3.FORWARD)
+	await physics_frame
+	await physics_frame
+	pruefe(rufe.size() == 1 and rufe[0][1] == Bosse.ARTEN.grubenvogt.helfer_art, "bei zwei Dritteln ruft er Helfer (%s)" % [rufe])
+	var leben := vogt.leben
+	var helm := gv.stelle("scheinwerfer")
+	if helm:
+		Schiessding.melden(helm, helm.global_position, Vector3.FORWARD, 300.0)
+	pruefe(gv.geblendet and not gv.spuert and gv.ist_betaeubt() and vogt.sicht_faktor < 1.0,
+		"Scheinwerfer zerschossen: geblendet, betäubt, sieht schlechter")
+	pruefe(vogt.leben < leben - 300.0, "ein Treffer auf die Schwachstelle trifft ihn stärker (%.0f)" % (leben - vogt.leben))
+	vogt.treffer(vogt.leben + 1.0, &"koerper", vogt.global_position, Vector3.FORWARD)
+	pruefe(vogt.ist_tot(), "der Grubenvogt fällt")
+	# Schaltwärter: Lichtbogen trifft im Freien, nicht hinter der Wand; zwei Spulen zerschossen: er bricht zusammen
+	var sw := _boss(raum, sp, "schaltwaerter", Vector3(8, 0.05, -6))
+	for i in 3:
+		await physics_frame
+	var s := Bosse.verhalten(sw) as Schaltwaerter
+	pruefe(s != null and s.lichter.size() == 2, "der Schaltwärter hat zwei leuchtende Spulen")
+	gesund = sp.gesundheit.wert
+	s._ziel_punkt = sp.global_position + Vector3(0, 1.0, 0)
+	s.lichtbogen(sp)
+	pruefe(sp.gesundheit.wert < gesund, "der Lichtbogen trifft, wer stehen bleibt")
+	sp.gesundheit.heilen(1000.0)
+	sw.global_position = Vector3(0, 0.05, -6)   # hinter der Wand
+	gesund = sp.gesundheit.wert
+	s._ziel_punkt = sp.global_position + Vector3(0, 1.0, 0)
+	s.lichtbogen(sp)
+	pruefe(sp.gesundheit.wert == gesund, "hinter der Wand ist man vor dem Blitz sicher")
+	for name_stelle: String in Schaltwaerter.SPULEN:
+		var spule := s.stelle(name_stelle)
+		if spule:
+			Schiessding.melden(spule, spule.global_position, Vector3.FORWARD, 300.0)
+	pruefe(s.spulen_heil == 0 and s.ist_betaeubt() and s.lichter.is_empty(), "beide Spulen zerschossen: er bricht zusammen")
+	sw.zurueckziehen()
+	# Gastgeber: Maskenball mit zwei Trugbildern, die zu Rauch zerfallen; stirbt er, vergehen sie
+	var gg := _boss(raum, sp, "gastgeber", Vector3(-6, 0.05, -10))
+	for i in 3:
+		await physics_frame
+	var gast := Bosse.verhalten(gg) as Gastgeber
+	pruefe(gast != null and (gast.lichter[0] as OmniLight3D).light_color == Gastgeber.ROT, "der echte Gastgeber trägt ein rotes Licht")
+	gast.maskenball(sp)
+	pruefe(gast.trugbilder.size() == Gastgeber.TRUGBILDER, "Maskenball: %d Trugbilder (%d)" % [Gastgeber.TRUGBILDER, gast.trugbilder.size()])
+	var abstand := Vector2(gg.global_position.x - sp.global_position.x, gg.global_position.z - sp.global_position.z).length()
+	pruefe(abstand > Gastgeber.KREIS.x - 1.6 and abstand < Gastgeber.KREIS.y + 1.6, "er taucht im Kreis um den Spieler auf (%.1f m)" % abstand)
+	pruefe(gast.trugbilder.all(func(t: Zombie): return t.spezial == Trugbild.SORTE and t.max_leben < gg.max_leben * 0.1 and t.sorte == gg.sorte),
+		"die Trugbilder sehen aus wie er, halten aber wenig aus")
+	if gast.trugbilder.size() == Gastgeber.TRUGBILDER:
+		var eins := gast.trugbilder[0]
+		var eins_id := eins.get_instance_id()   # nur die Kennung: der Zombie selbst wird frei gegeben
+		var zwei_id := gast.trugbilder[1].get_instance_id()
+		var koepfe := raum.find_children("Kopf*", "RigidBody3D", false, false).size()
+		eins.treffer(eins.leben + 1.0, &"kopf", eins.global_position + Vector3(0, 2, 0), Vector3.FORWARD)
+		pruefe(await warte_bis(func(): return not is_instance_id_valid(eins_id), 1.0), "ein Trugbild zerfällt zu Rauch")
+		pruefe(raum.find_children("Kopf*", "RigidBody3D", false, false).size() == koepfe, "… ohne Kopf und Leiche")
+		gg.treffer(gg.leben + 1.0, &"koerper", gg.global_position, Vector3.FORWARD)
+		pruefe(await warte_bis(func(): return not is_instance_id_valid(zwei_id), 1.0), "stirbt der Gastgeber, vergehen seine Trugbilder")
+	await warte(0.3)
+
+
+func _boss(welt: Node3D, sp: Spieler, art: String, ort: Vector3) -> Zombie:
+	var z := Zombie.new().einrichten(Bosse.werte(art, Wellen.Stufe.NORMAL, Wellen.BOSS_AB, sp))
+	Bosse.ausstatten(z, art, Wellen.Stufe.NORMAL)
+	welt.add_child(z)
+	z.global_position = ort
+	z.reset_physics_interpolation()
+	z._aufgetaucht()
+	z.set_physics_process(false)
+	return z
 
 
 ## Verhalten im Kampf (gegner/zombie.gd): Umzingeln im Rudel, Anspringen, Haken schlagen, Taumeln mit Wucht,

@@ -27,6 +27,7 @@ const WERTE := {
 	"gesamt_kills": {"name": "Kills", "gruppe": "gesamt", "summe": true},
 	"gesamt_kopf": {"name": "Kopfschüsse", "gruppe": "gesamt", "summe": true},
 	"gesamt_partien": {"name": "Partien und Runs", "gruppe": "gesamt", "summe": true},
+	"gesamt_bosse": {"name": "Etagen-Bosse besiegt", "gruppe": "gesamt", "summe": true},
 }
 const GRUPPEN := {"wellen": "Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
 ## Tarnungen der Waffen. „farbe“ ist die Kennfarbe (Felder in den Menüs), „art“ das Muster aus waffen/tarnmuster.gd
@@ -70,6 +71,8 @@ const LISTE := {
 	"altgedient": {"titel": "Altgedient", "text": "Insgesamt 2000 Kills im Bunker", "wert": "gesamt_kills", "ziel": 2000, "splitter": 12, "lackierung": "altgold"},
 	"grossverdiener": {"titel": "Großverdiener", "text": "20000 Punkte in einer Partie", "wert": "wellen_punkte", "ziel": 20000, "splitter": 6, "lackierung": "platine"},
 	"scharfrichter": {"titel": "Scharfrichter", "text": "Insgesamt 300 Kopfschüsse", "wert": "gesamt_kopf", "ziel": 300, "splitter": 6, "lackierung": "stoersignal"},
+	"vorgesetzte": {"titel": "Vorgesetzte", "text": "Einen Etagen-Boss besiegen", "wert": "gesamt_bosse", "ziel": 1, "splitter": 5},
+	"betriebsrat": {"titel": "Betriebsrat", "text": "Insgesamt 10 Etagen-Bosse besiegen", "wert": "gesamt_bosse", "ziel": 10, "splitter": 12},
 }
 
 var werte := {}                 ## Schlüssel aus WERTE → Zahl (fehlt = noch nichts)
@@ -128,6 +131,7 @@ func partie_melden(statistik: Dictionary, schwierigkeit: int) -> PackedStringArr
 	eintragen("gesamt_kills", kills)
 	eintragen("gesamt_kopf", kopf)
 	eintragen("gesamt_partien", 1)
+	eintragen("gesamt_bosse", int(statistik.get("bosse", 0)))
 	if statistik.get("run", false):
 		var abschnitte := int(statistik.get("abschnitte", 0))
 		eintragen("run_abschnitte", abschnitte)

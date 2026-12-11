@@ -44,6 +44,36 @@ const SORTEN := {
 		"haut": Color(0.5, 0.56, 0.46), "glatze": true, "augen": Color(1.0, 0.35, 0.08),
 		"oben": "unterhemd", "aermel": "keine", "hose": Color(0.27, 0.27, 0.26), "schuhe": Color(0.12, 0.1, 0.08),
 		"extras": ["bauch", "naht"]},
+	# Belegschaft der Etagen (ETAGEN): unten Kumpel aus dem Schacht, in der Mitte Bunkertruppe und Pfleger der
+	# Isolierstation, oben Kellner, Köche, Gäste und Türsteher der Leitung. Ausrüstung aus Blender: Montur.SORTEN
+	"kumpel": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.13, "bein": 0.165, "tiefe": 0.25,
+		"haut": Color(0.46, 0.5, 0.42), "haare": Color(0.12, 0.1, 0.08), "augen": Color(1.0, 0.8, 0.3),
+		"oben": "overall", "aermel": "lang", "hose": Color(0.15, 0.17, 0.22), "schuhe": Color(0.05, 0.05, 0.05),
+		"extras": ["werkzeuggurt"]},
+	"soldat": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.13, "bein": 0.165, "tiefe": 0.26,
+		"haut": Color(0.52, 0.53, 0.47), "haare": Color(0.1, 0.09, 0.07), "augen": Color(1.0, 0.45, 0.15),
+		"oben": "hemd", "stoff": Color(0.25, 0.28, 0.18), "aermel": "lang", "hose": Color(0.2, 0.22, 0.15),
+		"schuhe": Color(0.04, 0.04, 0.04), "kappe": Color(0.22, 0.25, 0.16), "extras": ["muetze", "guertel"]},
+	"pfleger": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.12, "bein": 0.16, "tiefe": 0.24,
+		"haut": Color(0.62, 0.6, 0.56), "haare": Color(0.3, 0.22, 0.14), "augen": Color(0.9, 0.95, 0.4),
+		"oben": "kittel", "stoff": Color(0.36, 0.52, 0.5), "aermel": "kurz", "hose": Color(0.3, 0.44, 0.42),
+		"schuhe": Color(0.7, 0.7, 0.68), "extras": ["mundschutz"]},
+	"kellner": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.12, "bein": 0.16, "tiefe": 0.23,
+		"haut": Color(0.6, 0.56, 0.56), "haare": Color(0.06, 0.05, 0.05), "augen": Color(1.0, 0.3, 0.2),
+		"oben": "sakko", "stoff": Color(0.8, 0.78, 0.72), "aermel": "lang", "hose": Color(0.04, 0.04, 0.05),
+		"schuhe": Color(0.02, 0.02, 0.02), "extras": ["fliege"]},
+	"gast": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.125, "bein": 0.165, "tiefe": 0.25,
+		"haut": Color(0.58, 0.55, 0.5), "haare": Color(0.32, 0.3, 0.28), "augen": Color(1.0, 0.65, 0.2),
+		"oben": "sakko", "stoff": Color(0.13, 0.13, 0.16), "aermel": "lang", "hose": Color(0.1, 0.1, 0.12),
+		"schuhe": Color(0.12, 0.06, 0.03), "extras": ["krawatte", "brille"]},
+	"koch": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.13, "bein": 0.165, "tiefe": 0.27,
+		"haut": Color(0.6, 0.55, 0.48), "glatze": true, "augen": Color(1.0, 0.75, 0.3),
+		"oben": "kittel", "stoff": Color(0.78, 0.77, 0.72), "aermel": "lang", "hose": Color(0.22, 0.22, 0.24),
+		"schuhe": Color(0.08, 0.08, 0.08), "extras": ["bauch"]},
+	"tuersteher": {"skelett": "schwer", "skala": 1.2, "kopf": 0.36, "arm": 0.18, "bein": 0.21, "tiefe": 0.36,
+		"haut": Color(0.5, 0.48, 0.46), "glatze": true, "augen": Color(1.0, 0.2, 0.1),
+		"oben": "sakko", "stoff": Color(0.05, 0.05, 0.06), "aermel": "lang", "hose": Color(0.05, 0.05, 0.06),
+		"schuhe": Color(0.02, 0.02, 0.02), "extras": ["krawatte", "sonnenbrille", "bauch"]},
 	# Spezialgegner (gegner/spezial/): kommen nicht über den Zufall, sondern nur über Spezialgegner.waehlen
 	"lampenschlaeger": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.135, "bein": 0.165, "tiefe": 0.26,
 		"haut": Color(0.47, 0.5, 0.44), "haare": Color(0.1, 0.08, 0.06), "augen": Color(1.0, 0.9, 0.55),
@@ -68,6 +98,44 @@ const SORTEN := {
 		"haut": Color(0.42, 0.55, 0.3), "glatze": true, "augen": Color(0.6, 1.0, 0.2),
 		"oben": "unterhemd", "aermel": "keine", "hose": Color(0.22, 0.26, 0.18), "schuhe": Color(0.12, 0.1, 0.08),
 		"extras": ["naht"]},
+	# Spezialgegner der Etagen (Spezialgegner.ARTEN mit „etage“)
+	"wuehler": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.14, "bein": 0.165, "tiefe": 0.26,
+		"haut": Color(0.42, 0.4, 0.36), "haare": Color(0.08, 0.07, 0.06), "augen": Color(1.0, 0.85, 0.35),
+		"oben": "unterhemd", "aermel": "keine", "hose": Color(0.28, 0.2, 0.13), "schuhe": Color(0.1, 0.08, 0.06),
+		"extras": ["naht", "werkzeuggurt"]},
+	"glueher": {"skelett": "schlank", "skala": 1.5, "kopf": 0.31, "arm": 0.13, "bein": 0.165, "tiefe": 0.26,
+		"haut": Color(0.42, 0.6, 0.34), "glatze": true, "augen": Color(0.55, 1.0, 0.3), "kern": Color(0.5, 1.0, 0.3),
+		"oben": "overall", "aermel": "lang", "hose": Color(0.6, 0.5, 0.12), "schuhe": Color(0.15, 0.13, 0.08),
+		"extras": ["kern", "naht"]},
+	"schildtraeger": {"skelett": "schwer", "skala": 1.2, "kopf": 0.34, "arm": 0.17, "bein": 0.21, "tiefe": 0.36,
+		"haut": Color(0.5, 0.52, 0.5), "haare": Color(0.06, 0.06, 0.06), "augen": Color(1.0, 0.35, 0.1),
+		"oben": "uniform", "aermel": "lang", "hose": Color(0.12, 0.13, 0.15), "schuhe": Color(0.03, 0.03, 0.03),
+		"kappe": Color(0.2, 0.22, 0.2), "extras": ["helm", "guertel"]},
+	"peiler": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.125, "bein": 0.16, "tiefe": 0.24,
+		"haut": Color(0.55, 0.55, 0.5), "haare": Color(0.2, 0.15, 0.1), "augen": Color(1.0, 0.2, 0.15),
+		"oben": "hemd", "stoff": Color(0.26, 0.3, 0.2), "aermel": "kurz", "hose": Color(0.2, 0.22, 0.15),
+		"schuhe": Color(0.04, 0.04, 0.04), "kappe": Color(0.22, 0.25, 0.16), "extras": ["muetze", "guertel"]},
+	"porzellangast": {"skelett": "schlank", "skala": 1.55, "kopf": 0.3, "arm": 0.11, "bein": 0.15, "tiefe": 0.22,
+		"haut": Color(0.7, 0.68, 0.66), "haare": Color(0.04, 0.03, 0.03), "augen": Color(1.0, 0.1, 0.08),
+		"oben": "sakko", "stoff": Color(0.24, 0.05, 0.06), "aermel": "lang", "hose": Color(0.05, 0.04, 0.04),
+		"schuhe": Color(0.02, 0.02, 0.02), "extras": ["fliege"]},
+	"sommelier": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.12, "bein": 0.16, "tiefe": 0.23,
+		"haut": Color(0.6, 0.55, 0.55), "haare": Color(0.3, 0.3, 0.3), "augen": Color(1.0, 0.55, 0.85),
+		"oben": "sakko", "stoff": Color(0.07, 0.07, 0.08), "aermel": "lang", "hose": Color(0.06, 0.06, 0.07),
+		"schuhe": Color(0.03, 0.03, 0.03), "extras": ["fliege", "guertel"]},
+	# Bosse der Etagen (gegner/boss/bosse.gd): werden über „groesse“ zu Riesen
+	"grubenvogt": {"skelett": "schwer", "skala": 1.2, "kopf": 0.38, "arm": 0.2, "bein": 0.23, "tiefe": 0.42,
+		"haut": Color(0.4, 0.42, 0.37), "glatze": true, "augen": Color(1.0, 0.7, 0.2),
+		"oben": "overall", "aermel": "kurz", "hose": Color(0.2, 0.2, 0.23), "schuhe": Color(0.08, 0.07, 0.06),
+		"extras": ["bauch", "naht", "werkzeuggurt"]},
+	"schaltwaerter": {"skelett": "schlank", "skala": 1.5, "kopf": 0.31, "arm": 0.14, "bein": 0.17, "tiefe": 0.27,
+		"haut": Color(0.4, 0.46, 0.55), "glatze": true, "augen": Color(0.5, 0.85, 1.0), "kern": Color(0.5, 0.85, 1.0),
+		"oben": "uniform", "aermel": "lang", "hose": Color(0.08, 0.1, 0.14), "schuhe": Color(0.03, 0.03, 0.04),
+		"extras": ["guertel", "naht", "kern"]},
+	"gastgeber": {"skelett": "schlank", "skala": 1.55, "kopf": 0.3, "arm": 0.12, "bein": 0.155, "tiefe": 0.22,
+		"haut": Color(0.66, 0.64, 0.64), "haare": Color(0.03, 0.03, 0.03), "augen": Color(1.0, 0.15, 0.1),
+		"oben": "sakko", "stoff": Color(0.2, 0.03, 0.045), "aermel": "lang", "hose": Color(0.03, 0.03, 0.035),
+		"schuhe": Color(0.02, 0.02, 0.02), "extras": ["fliege"]},
 	# Endboss des Run-Modus (gegner/boss/reaktorwesen.gd): ein Koloss mit glühendem Kern in der Brust
 	"reaktorwesen": {"skelett": "schwer", "skala": 1.2, "kopf": 0.36, "arm": 0.19, "bein": 0.22, "tiefe": 0.4,
 		"haut": Color(0.38, 0.5, 0.53), "glatze": true, "augen": Color(0.35, 0.95, 1.0), "kern": Color(0.35, 0.95, 1.0),
@@ -77,6 +145,13 @@ const SORTEN := {
 ## Reihenfolge für Zufallswahl und Schießstand; der Koloss kommt seltener.
 const VARIANTEN := ["laborant", "arbeiter", "wachmann", "techniker", "koloss"]
 const GEWICHTE := [3.0, 3.0, 3.0, 3.0, 1.2]
+## Belegschaft je Etage (BunkerPlan.etage_von): Sorte → Gewicht. Unten wie bisher plus Kumpel, in der Mitte Bunkertruppe
+## und Pfleger, auf der Chefetage das Personal und die Gäste der Leitung.
+const ETAGEN := [
+	{"laborant": 3.0, "arbeiter": 3.0, "wachmann": 2.5, "techniker": 3.0, "kumpel": 3.0, "koloss": 1.2},
+	{"soldat": 3.0, "wachmann": 2.5, "techniker": 2.5, "pfleger": 2.5, "laborant": 1.5, "koloss": 1.0},
+	{"kellner": 3.0, "gast": 3.0, "koch": 2.0, "laborant": 1.0, "tuersteher": 1.2},
+]
 
 ## Seiten eines Kastens: Normale, u-Achse (Bild nach rechts) und v-Achse (Bild nach unten), jeweils im Kasten-Raum.
 ## Im Kasten-Raum zeigt +Z nach vorn, +Y nach oben (bei Gliedern: zur Wurzel hin) und +X zur linken Körperseite.
@@ -117,6 +192,7 @@ static func laden(eltern: Node3D, sorte: String) -> Blockfigur:
 	figur.name = "Blockmann"
 	figur.add_child(modell)
 	figur.einrichten(sorte, bau, skelett, anim)
+	Montur.anbauen(figur, bau)
 	eltern.add_child(figur)
 	return figur
 
@@ -132,6 +208,20 @@ static func zufall(z: RandomNumberGenerator) -> String:
 		if wurf <= 0.0:
 			return VARIANTEN[i]
 	return VARIANTEN[-1]
+
+
+## Zufällige Sorte der Belegschaft einer Etage (ETAGEN).
+static func zufall_etage(z: RandomNumberGenerator, etage: int) -> String:
+	var tabelle: Dictionary = ETAGEN[clampi(etage, 0, ETAGEN.size() - 1)]
+	var summe := 0.0
+	for g: float in tabelle.values():
+		summe += g
+	var wurf := z.randf() * summe
+	for sorte: String in tabelle:
+		wurf -= float(tabelle[sorte])
+		if wurf <= 0.0:
+			return sorte
+	return tabelle.keys()[-1]
 
 
 static func zonen_schalten(liste: Array[Area3D], an: bool) -> void:

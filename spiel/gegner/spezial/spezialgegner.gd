@@ -6,7 +6,10 @@ extends RefCounted
 ## ZombieKoerper.SORTEN und, wenn er etwas Eigenes tut, einen Zweig im Verhalten.
 ##
 ## Felder: name · ab (erste Welle) · gewicht (wie oft im Vergleich) · leben, tempo (Faktoren) ·
-## sicht, hoeren (Faktoren der Sinne, Zombie.sicht_faktor/hoer_faktor) · alarm (Umkreis beim Entdecken) · groesse
+## sicht, hoeren (Faktoren der Sinne, Zombie.sicht_faktor/hoer_faktor) · alarm (Umkreis beim Entdecken) · groesse ·
+## stimme (Leerlaufrufe) · etage (nur auf dieser Etage, BunkerPlan.etage_von; ohne: überall)
+## Die Arten der Etagen haben je ein eigenes Verhalten in gegner/spezial/ (Wuehler, Glueher, Schildtraeger, Peiler,
+## Porzellangast, Sommelier) und Ausrüstung aus Blender (Montur.SORTEN).
 
 const ARTEN := {
 	"lampenschlaeger": {"name": "Lampenschläger", "ab": 3, "gewicht": 1.0, "leben": 1.3, "tempo": 1.0,
@@ -19,6 +22,21 @@ const ARTEN := {
 		"text": "schreit, wenn er dich sieht"},
 	"zerfaller": {"name": "Zerfaller", "ab": 8, "gewicht": 0.6, "leben": 2.4, "tempo": 0.85, "groesse": 1.25,
 		"text": "zerfällt in drei kleine"},
+	# untere Etage: Schacht und Reaktor
+	"wuehler": {"name": "Wühler", "ab": 3, "gewicht": 1.1, "leben": 1.3, "tempo": 1.0, "etage": 0,
+		"text": "gräbt sich durch den Boden zu dir"},
+	"glueher": {"name": "Glüher", "ab": 5, "gewicht": 0.9, "leben": 1.2, "tempo": 0.9, "etage": 0,
+		"text": "strahlt und platzt – schieß auf den Tank"},
+	# mittlere Etage: Leitstand, Funk, Waffenkammer
+	"schildtraeger": {"name": "Schildträger", "ab": 3, "gewicht": 1.1, "leben": 1.6, "tempo": 0.85, "etage": 1,
+		"text": "Schild hält Kugeln – ziel auf Kopf und Beine"},
+	"peiler": {"name": "Peiler", "ab": 4, "gewicht": 1.0, "leben": 1.1, "tempo": 1.0, "etage": 1,
+		"text": "funkt deinen Standort – schieß auf das Funkgerät"},
+	# Chefetage: Personal und Gäste der Leitung
+	"porzellangast": {"name": "Porzellangast", "ab": 3, "gewicht": 1.0, "leben": 1.8, "tempo": 1.0, "etage": 2, "stimme": 0.15,
+		"text": "bewegt sich nur, wenn du nicht hinsiehst"},
+	"sommelier": {"name": "Sommelier", "ab": 4, "gewicht": 1.0, "leben": 1.0, "tempo": 1.05, "etage": 2,
+		"text": "wirft Flaschen aus der Ferne"},
 }
 const ANTEIL_START := 0.08     ## Anteil der Spezialgegner in der ersten Welle, in der es sie gibt …
 const ANTEIL_PRO_WELLE := 0.012
@@ -38,20 +56,21 @@ static func anteil(welle: int) -> float:
 	return minf(ANTEIL_START + ANTEIL_PRO_WELLE * (welle - erste), ANTEIL_MAX)
 
 
-## Welche Arten es in dieser Welle schon gibt.
-static func verfuegbar(welle: int) -> Array[String]:
+## Welche Arten es in dieser Welle schon gibt. etage: dazu die Arten dieser Etage (-1: nur die überall).
+static func verfuegbar(welle: int, etage := -1) -> Array[String]:
 	var liste: Array[String] = []
 	for art: String in ARTEN:
-		if welle >= int(ARTEN[art].ab):
+		if welle >= int(ARTEN[art].ab) and int(ARTEN[art].get("etage", etage)) == etage:
 			liste.append(art)
 	return liste
 
 
 ## Würfelt für einen neuen Zombie: "" = normaler Zombie, sonst die Art. faktor > 1 macht sie häufiger (Schwierigkeit).
-static func waehlen(welle: int, zufall: RandomNumberGenerator, faktor := 1.0) -> String:
+## etage: Etage des Einstiegs (BunkerPlan.etage_von), -1 = ohne die Arten der Etagen.
+static func waehlen(welle: int, zufall: RandomNumberGenerator, faktor := 1.0, etage := -1) -> String:
 	if zufall.randf() >= anteil(welle) * faktor:
 		return ""
-	var liste := verfuegbar(welle)
+	var liste := verfuegbar(welle, etage)
 	var summe := 0.0
 	for art in liste:
 		summe += float(ARTEN[art].gewicht)
@@ -80,7 +99,7 @@ static func werte(art: String, basis: Dictionary) -> Dictionary:
 	var tempo: float = basis.get("tempo", 1.2)
 	w.leben = leben * float(a.get("leben", 1.0))
 	w.tempo = tempo * float(a.get("tempo", 1.0))
-	for feld in ["sicht", "hoeren", "alarm", "groesse"]:
+	for feld in ["sicht", "hoeren", "alarm", "groesse", "stimme"]:
 		if a.has(feld):
 			w[feld] = a[feld]
 	return w
@@ -90,7 +109,22 @@ static func werte(art: String, basis: Dictionary) -> Dictionary:
 static func ausstatten(z: Zombie) -> void:
 	if z.spezial == "" or not ARTEN.has(z.spezial):
 		return
-	var v := Spezialverhalten.new()
+	var v: Node
+	match z.spezial:
+		"wuehler":
+			v = Wuehler.new()
+		"glueher":
+			v = Glueher.new()
+		"schildtraeger":
+			v = Schildtraeger.new()
+		"peiler":
+			v = Peiler.new()
+		"porzellangast":
+			v = Porzellangast.new()
+		"sommelier":
+			v = Sommelier.new()
+		_:
+			v = Spezialverhalten.new()
 	v.name = "Spezial"
 	z.add_child(v)
 

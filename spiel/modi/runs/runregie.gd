@@ -19,7 +19,6 @@ signal abschnitt_beginnt(nummer: int)      ## 0 = Lager, 1 = Labor, 2 = Reaktorh
 signal ziel_geaendert(text: String)
 signal ansage(text: String, farbe: Color)
 signal karten_gezogen(karten: Array)
-signal boss_erscheint(boss: Zombie)
 
 enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, SENDEN, SIEGEL, GESCHAFFT }
 
@@ -45,7 +44,6 @@ var abschnitte_geschafft := 0
 var stand := 0                     ## geschaffte Wellen bzw. geborgene Proben im aktuellen Abschnitt
 var proben := 0
 var schraenke: Array[Probenschrank] = []
-var boss: Zombie
 var reaktorwesen: Reaktorwesen
 var kraefte := {}                  ## genommene Kräfte (Runkarten) → true
 var genommen: Array[String] = []
@@ -69,6 +67,7 @@ var _melden_in := 0.0
 
 func _ready() -> void:
 	super._ready()
+	bosswellen_an = false   # der Run hat das Reaktorwesen und eigene Bosswellen
 	statistik.merge({"run": true, "abschnitt": 0, "abschnitte": 0, "proben": 0, "geschafft": false})
 	welle_beginnt.connect(_welle_beginnt)
 	welle_endet.connect(_welle_geschafft)
