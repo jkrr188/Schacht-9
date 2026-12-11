@@ -42,6 +42,7 @@ var _backt := false
 var _nochmal_backen := false
 var _sonden: Array[ReflectionProbe] = []
 var lichtblick: Lichtblick   ## schaltet Lampen hinter Wänden ab (spart Grafikleistung)
+var raumschlaf: Raumschlaf   ## legt Bereiche schlafen, die mehr als einen Schritt vom Spieler weg sind
 var _hall: Array[Dictionary] = []          ## Geräusche der Umgebung: {zeit, klang, orte}
 var _zufall := RandomNumberGenerator.new()
 
@@ -55,6 +56,22 @@ static func ebene_von(bereich: int) -> int:
 	if bit >= 9:
 		bit += 1
 	return 1 << bit
+
+
+## Bereich zu einer Render-Ebene (Maske eines Modells oder einer Lampe, ohne die allgemeinen Ebenen) in der Höhe y:
+## Teilen sich zwei Bereiche die Ebene (BunkerPlan.TEILT), entscheidet die Etage. -1, wenn die Maske keinen Bereich nennt.
+static func bereich_der_ebene(maske: int, y: float) -> int:
+	maske &= ~Beleuchtung.ALLGEMEIN
+	if maske == 0 or (maske & (maske - 1)) != 0:
+		return -1
+	var etage := BunkerPlan.etage_von(y)
+	var treffer := -1
+	for b in BunkerPlan.NAMEN.size():
+		if ebene_von(b) == maske:
+			if BunkerPlan.etage_des_bereichs(b) == etage:
+				return b
+			treffer = b if treffer < 0 else treffer
+	return treffer
 
 
 ## Render-Ebene am Ort (0 außerhalb aller Räume). Für den Lichtmesser: Lampen leuchten nur in ihrem Bereich.
@@ -72,6 +89,7 @@ func _ready() -> void:
 	_umgebung()
 	for i in BunkerPlan.RAEUME.size():
 		_raum(i)
+	var huelle := get_child_count()   # bis hier Raumhülle, danach Einrichtung (schläft mit ihrem Bereich, Raumschlaf)
 	Leben.sammlung_anlegen(self)
 	EinrichtungUnten.new(self).alles()
 	Ruestkammer.new(self).alles()
@@ -86,8 +104,10 @@ func _ready() -> void:
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
 	Dichte.new(self).alles()   # als Letztes: weicht allem aus, was schon steht
+	var einrichtung: Array[Node] = get_children().slice(huelle)
 	_schotte()
 	_einstiege()
+	einrichtung.append_array(einstiege)
 	_navigation_anlegen()
 	Grafik.anwenden(get_tree(), Steuerung.grafik_stufe)
 	Klang.vorbereiten()
@@ -103,6 +123,10 @@ func _ready() -> void:
 	lichtblick = Lichtblick.new()
 	add_child(lichtblick)
 	lichtblick.einrichten(self, spieler)
+	raumschlaf = Raumschlaf.new()
+	add_child(raumschlaf)
+	raumschlaf.einrichten(self, spieler, einrichtung, _sonden, schotte)
+	lichtblick.schlaf = raumschlaf
 	add_child(Klangregie.new(BunkerPlan.RAEUME))   # Hall je Raum, Boden für Schritte, Geräusche der Ferne
 	regie = RunRegie.new(self) if Steuerung.modus == Steuerung.RUN else Regie.new(self)
 	add_child(regie)

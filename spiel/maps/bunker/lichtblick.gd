@@ -8,7 +8,8 @@ extends Node
 ## in dessen Lampenreichweite der Spieler steht (Waffe und Zombies nehmen Licht aller Bereiche an). Ein Bereich
 ## bleibt nach dem letzten Blick noch NACHLAUF Sekunden an (kein Flackern an Türkanten).
 ## Die Lampen hängen dazu unter einem Halter je Bereich; ihr eigenes visible (Strom, Flackern, Lampenschläger)
-## bleibt unberührt.
+## bleibt unberührt. Schläft ein Bereich (Raumschlaf: mehr als einen Schritt weg und nicht zu sehen), bleiben seine
+## Lampen in jedem Fall aus, auch bei alle_an.
 
 const NACHLAUF := 0.6
 ## Ebenen, die eine Lampe neben ihrem Bereich beleuchten darf (siehe Beleuchtung.ALLGEMEIN)
@@ -18,6 +19,7 @@ var halter := {}             ## Bereich -> Node3D, unter dem die Lampen des Bere
 var _melder: Array[Dictionary] = []     ## {melder: VisibleOnScreenNotifier3D, bereich}
 var _reichweiten := {}       ## Bereich -> Array[Vector4] (Ort der Lampe, Reichweite)
 var _zuletzt := {}           ## Bereich -> Zeitpunkt, an dem er zuletzt zu sehen war
+var schlaf: Raumschlaf       ## schlafende Bereiche bleiben dunkel (optional)
 var _spieler: Node3D
 var _zeit := 0.0
 var _alle_bis := 0.0         ## bis dahin bleiben alle Bereiche an (Spiegelungen werden aufgenommen)
@@ -122,7 +124,7 @@ func _process(delta: float) -> void:
 		# außerhalb aller Räume (z. B. beim Springen über eine Kante) bleibt alles an
 		if alle or hier < 0 or b == hier or _in_reichweite(b, ort):
 			_zuletzt[b] = _zeit
-		var sichtbar: bool = _zeit - float(_zuletzt[b]) <= NACHLAUF
+		var sichtbar: bool = _zeit - float(_zuletzt[b]) <= NACHLAUF and (schlaf == null or schlaf.ist_wach(b))
 		var h: Node3D = halter[b]
 		if h.visible != sichtbar:
 			h.visible = sichtbar

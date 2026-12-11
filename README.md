@@ -278,7 +278,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   kaum sieht (`kern/grafik.gd`). Vergleich mit dem Stand davor: `python3 messen.py stufen=0 alt=1`.
   F4 zeigt darunter, wie lange ein Bild auf Grafikkarte und Prozessor braucht (dazu Draw Calls). Lampen von Bereichen,
   die man gerade nicht sehen kann, sind aus (`maps/bunker/lichtblick.gd`): Hinter Wänden tragen sie nichts zum Bild bei,
-  kosten aber Grafikleistung. Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln).
+  kosten aber Grafikleistung. Räume, die mehr als einen Raum vom Spieler entfernt sind (zu Fuß oder eine Fahrt mit dem
+  Förderkorb), und die anderen Etagen ruhen (`maps/bunker/raumschlaf.gd`): Ihre Einrichtung wird nicht gezeichnet und steht
+  still, Zombies laufen dort unsichtbar weiter; was man durch offene Schotte oder den Schacht sieht, wacht auf. Die Wände
+  bleiben immer stehen. Den Raumgraphen dafür liefert `BunkerPlan.abstand`. Die Werkstoffe (`Stoffe`) rechnen jede
+  Rauschtextur und jedes Paneelmuster nur einmal und die Rauschbilder parallel, so lädt der Bunker in wenigen Sekunden.
+  Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln), zum Vergleich `raumschlaf=aus`.
 
 ## Spielen
 
@@ -347,7 +352,7 @@ spiel/
 │   └── schiessbude/      Spaß-Modus der Zombie-Grube: Nachschub (schiessbude.gd) und Punkte mit Kopfschuss-Serie (wertung.gd)
 ├── maps/
 │   ├── baukasten/        für jede Map: Bau (Blöcke, Modelle, Kollision, Navigation), Stoffe, Beleuchtung, Einstiege, Shader abgenutzt
-│   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte, Lampen nur bei Sicht (lichtblick.gd)
+│   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte, Lampen nur bei Sicht (lichtblick.gd), ferne Räume ruhen (raumschlaf.gd)
 │   ├── grube/            grube.tscn und grube.gd: Zombie-Grube (Galerie, Steg, Kanzel, Geländer mit Sperre)
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil und Glut an der Waffe (resonanzoptik.gd, resonanzglut.gdshader), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
