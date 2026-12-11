@@ -17,6 +17,7 @@ var _rand: MarginContainer
 var _schleier: ColorRect
 var _spalte: VBoxContainer
 var _lage: Label
+var _fuss: Label                    ## Tastenhinweis unten (Tastatur oder Gamepad)
 var _tick: AudioStreamPlayer
 var _sicher := {}                   ## Knopf → bis wann der nächste Klick gilt (ms)
 var _texte := {}                    ## Knopf → Beschriftung in Ruhe
@@ -71,7 +72,8 @@ func _ready() -> void:
 	hauptmenue = _knopf("Hauptmenü")
 	hauptmenue.pressed.connect(_nachfragen.bind(hauptmenue, zum_menue))
 	_spalte.add_child(UiStil.abstand(14 * _k))
-	_spalte.add_child(UiStil.text("Esc weiter · F3 Hauptmenü · F11 Vollbild", int(16 * _k), Color(1, 1, 1, 0.35)))
+	_fuss = UiStil.text("Esc weiter · F3 Hauptmenü · F11 Vollbild", int(16 * _k), Color(1, 1, 1, 0.35))
+	_spalte.add_child(_fuss)
 	_tick = AudioStreamPlayer.new()
 	_tick.stream = Klang.klick()
 	_tick.volume_db = -20.0
@@ -100,7 +102,7 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not _offen or seite != null:
 		return
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		weiterspielen()
 
@@ -110,6 +112,10 @@ func _oeffnen() -> void:
 	visible = true
 	_lage.text = str(lage_von.call()) if lage_von.is_valid() else ""
 	_lage.visible = _lage.text != ""
+	_fuss.text = "Esc weiter · F3 Hauptmenü · F11 Vollbild"
+	if Steuerung.pad_aktiv:
+		_fuss.text = tr("%s oder %s weiter · %s wählen") % [Belegung.knopf(JOY_BUTTON_START), Belegung.knopf(JOY_BUTTON_B),
+			Belegung.knopf(JOY_BUTTON_A)]
 	for b: Button in _texte:
 		_beruhigen(b)
 	if _blende:

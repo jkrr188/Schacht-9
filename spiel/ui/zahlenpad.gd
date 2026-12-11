@@ -1,8 +1,9 @@
 class_name Zahlenpad
 extends CanvasLayer
 ## Eingabe für ein Zahlenschloss (maps/bunker/zahlenschloss.gd): oben die Stellen, darunter die Tasten wie am
-## Nummernblock. Bedienung mit der Maus oder den Zifferntasten; ← löscht, Esc oder E schließt. Das Spiel läuft
-## dabei weiter: Wer tippt, kann sich nicht wehren.
+## Nummernblock. Bedienung mit der Maus oder den Zifferntasten; ← löscht, Esc oder E schließt. Am Gamepad wandert der
+## Fokus über die Tasten (A tippt, Y löscht, B oder X schließt). Das Spiel läuft dabei weiter: Wer tippt, kann sich
+## nicht wehren.
 
 const TASTEN := ["7", "8", "9", "4", "5", "6", "1", "2", "3", "←", "0", "✕"]
 const BERNSTEIN := Color(1.0, 0.72, 0.28)
@@ -65,13 +66,21 @@ func oeffnen(s: Zahlenschloss) -> void:
 	raster.add_theme_constant_override("v_separation", int(10 * m))
 	raster.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	spalte.add_child(raster)
+	var mitte_taste: Button
 	for t: String in TASTEN:
 		var k := UiStil.knopf(t, int(34 * m), Vector2(92, 72) * m)
 		k.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		k.focus_mode = Control.FOCUS_NONE
+		k.focus_mode = Control.FOCUS_ALL   # Gamepad und Pfeiltasten wandern über die Tasten
 		k.pressed.connect(taste.bind(t))
 		raster.add_child(k)
+		if t == "5":
+			mitte_taste = k
 	var hinweis := UiStil.text("Ziffern tippen oder klicken · ← löscht · Esc schließt", int(15 * m), Color(1, 1, 1, 0.5))
+	if Steuerung.pad_aktiv:
+		hinweis.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		hinweis.text = tr("%s tippt · %s löscht · %s schließt") % [Belegung.knopf(JOY_BUTTON_A), Belegung.knopf(JOY_BUTTON_Y),
+			Belegung.knopf(JOY_BUTTON_B)]
+		mitte_taste.grab_focus.call_deferred()
 	hinweis.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	spalte.add_child(hinweis)
 	schloss.geaendert.connect(_zeigen)
@@ -124,7 +133,18 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _zu or not (event is InputEventKey) or not event.pressed or event.echo:
+	if _zu or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventJoypadButton:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("benutzen"):
+			schliessen()
+		elif (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
+			taste("←")
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey):
 		return
 	var k := event as InputEventKey
 	var code := k.keycode

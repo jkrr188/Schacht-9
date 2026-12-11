@@ -51,6 +51,18 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner, Waffen, Musik),
   Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
+- **Tastenbelegung und Gamepad**: In den Einstellungen öffnet „Tastenbelegung“ (`ui/tastenmenue.gd`) jede Aktion mit zwei
+  Plätzen für Tastatur und Maus und einem fürs Gamepad: Platz wählen, Taste drücken; Entf, Rechtsklick oder Y leert ihn,
+  doppelt Belegtes leuchtet rot und steht unten in der Liste, „Standardbelegung“ setzt alles zurück. Pause (Esc, Start),
+  F2, F3, F4, F11 und +/− sind fest. Die Logik steht in `kern/belegung.gd` (gespeichert wird nur, was vom Standard
+  abweicht, Abschnitt `[tasten]`). Gamepad ab Werk: linker Stick läuft, rechter sieht sich um, LT zielt, RT schießt,
+  A springt, B duckt (im Sprint rutschen), X lädt nach oder benutzt (hat man etwas im Blick, benutzt X), Y wechselt
+  die Waffe, LB Handgranate, RB Resonanzkern, L3 rastet den Sprint ein, R3 Nahkampf, Steuerkreuz ↓ fährt den
+  Förderkorb runter, ← nimmt die vorige Waffe, Start hält an. Umsehen mit Kurve, Wende am Anschlag und einer
+  abschaltbaren Zielhilfe (Blick über Gegnern ruhiger, zieht nie von selbst; `kern/gamepad.gd`); Tempo und „Blick
+  umkehren“ in den Einstellungen. Alle Menüs gehen mit Steuerkreuz, A und B (Skilltree: Y legt an, LB/RB blättern;
+  Waffeneditor: rechter Stick dreht, LT/RT zoomen; Zahlenpad: Y löscht). HUD, Kaufhinweise und Pausenmenü nennen die
+  Tasten des Geräts, mit dem zuletzt gespielt wurde, an Sony-Pads mit deren Namen (Kreuz, L2 …).
 - **Soundtrack**, selbst komponiert und gebacken (`klang/musikstueck.gd`, Instrumente in `klang/instrumente.gd`), d-Moll mit
   einem Leitmotiv: Im Hauptmenü ein ruhiges Thema (E-Piano, Flächen, Glocke). In jeder Map laufen sechs Schichten im Takt
   als Schleifen mit, die sich nach der Spannung ablösen statt sich nur zu stapeln (`klang/spannung.gd`): **Ruhe** ohne Takt
@@ -325,7 +337,8 @@ Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` 
 
 Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
 R nachladen · V Nahkampf · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · F im Förderkorb eine Etage runter · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
-F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild
+F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild. Alles außer Esc und den F-Tasten lässt sich in den Einstellungen
+neu belegen; mit dem Gamepad geht es ab Werk wie oben unter „Tastenbelegung und Gamepad“.
 
 ## Entwickeln
 
@@ -354,7 +367,7 @@ mit Lizenz (Modelle, Texturen, Klänge) bleiben gesammelt in `assets/`.
 ```
 spiel/
 ├── project.godot · icon.svg · CREDITS.md · export_presets.cfg
-├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
+├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Tastenbelegung (belegung.gd), Umsehen mit dem Gamepad (gamepad.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
 ├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle aus Blender mit Pixel-Stoffen in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
@@ -375,7 +388,7 @@ spiel/
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil und Glut an der Waffe (resonanzoptik.gd, resonanzglut.gdshader), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
-├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
+├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Tastenbelegung tastenmenue.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
 ├── klang/                Klänge (prozedural, gebackene Schüsse, Zombie-Stimmen und Klänge der Resonanzkammer (kammerklang.gd) in klang/gebacken/, Hall je Raum, Atmo), Soundtrack (musikstueck.gd, instrumente.gd, Spannung und Autoload Tonspur in musik.gd)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props

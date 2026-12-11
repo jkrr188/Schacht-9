@@ -59,6 +59,8 @@ var startwahl: Button             ## zeigt die Startwaffe; Klick nimmt die näch
 var _waffen_text: Label
 var nahkampfwahl: Button          ## zeigt die Nahkampfwaffe (V); Klick nimmt die nächste
 var _nahkampf_text: Label
+var _hieb_titel: Label             ## „Nahkampf (V)“ mit der Taste der Belegung
+var _tasten_stand := -1
 var _ausruestung_text: Label
 var anpassen: Button               ## öffnet den Waffeneditor
 var editor: Waffeneditor
@@ -207,10 +209,12 @@ func _spalte() -> void:
 	var hieb_reihe := HBoxContainer.new()
 	hieb_reihe.add_theme_constant_override("separation", 10)
 	spalte.add_child(hieb_reihe)
-	var hieb_titel := _text("Nahkampf (V)", 18, Color(KNOCHEN, 0.55))
-	hieb_titel.custom_minimum_size.x = 150
-	hieb_titel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hieb_reihe.add_child(hieb_titel)
+	_hieb_titel = _text("", 18, Color(KNOCHEN, 0.55))
+	_hieb_titel.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # übersetzt _tasten_zeigen
+	_hieb_titel.custom_minimum_size.x = 150
+	_hieb_titel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hieb_reihe.add_child(_hieb_titel)
+	_tasten_zeigen()
 	var hieb_zurueck := _knopf("<", 22, Vector2(48, 40))
 	hieb_zurueck.pressed.connect(nahkampf_waehlen.bind(-1))
 	hieb_reihe.add_child(hieb_zurueck)
@@ -243,7 +247,8 @@ func _spalte() -> void:
 		var fenster := Skillmenue.new()
 		fenster.name = "Skillmenue"
 		fenster.menue = self
-		add_child(fenster))
+		add_child(fenster)
+		fenster.tree_exited.connect(_fokus_zurueck.bind(skills)))
 	bestwerte = _knopf("Herausforderungen", 20, Vector2(230, 46))
 	aktionen.add_child(bestwerte)
 	bestwerte.pressed.connect(bestwerte_oeffnen)
@@ -251,7 +256,7 @@ func _spalte() -> void:
 	aktionen.add_child(einstellungen)
 	einstellungen.pressed.connect(einstellungen_oeffnen)
 	spalte.add_child(_abstand(8))
-	spalte.add_child(_text("Pfeiltasten und Enter oder Maus · F2 Grafikstufe · F11 Vollbild · im Spiel: Esc Pause, F3 zurück hierher, Mausrad Waffe wechseln", 16, Color(1, 1, 1, 0.35)))
+	spalte.add_child(_text("Pfeiltasten und Enter, Gamepad oder Maus · F2 Grafikstufe · F11 Vollbild · im Spiel: Esc Pause, F3 zurück hierher, Mausrad Waffe wechseln", 16, Color(1, 1, 1, 0.35)))
 	# leiser Klick bei jedem Knopf der Spalte (Editor und Skilltree bleiben wie sie sind)
 	for b: Button in spalte.find_children("*", "Button", true, false):
 		b.focus_entered.connect(_klick)
@@ -407,6 +412,20 @@ func sprache_setzen(code: String) -> void:
 		(sprach_knoepfe[c] as Button).set_pressed_no_signal(c == Sprache.aktuell)
 	_startwaffe_zeigen()
 	_etikett_zeigen()
+	_tasten_zeigen()
+
+
+## Nach einer Seite steht der Fokus wieder auf ihrem Knopf (das Gamepad braucht einen Fokus); nicht, wenn das Menü geht.
+func _fokus_zurueck(knopf: Control) -> void:
+	if is_instance_valid(knopf) and knopf.is_inside_tree() and not startet:
+		knopf.grab_focus()
+
+
+## Taste der Nahkampfwaffe neben ihrem Titel (folgt Belegung, Gerät und Sprache).
+func _tasten_zeigen() -> void:
+	_tasten_stand = Steuerung.tasten_stand
+	if _hieb_titel:
+		_hieb_titel.text = tr("Nahkampf (%s)") % Steuerung.taste("nahkampf")
 
 
 ## Ein Map-Eintrag: Nummer, großer Name, darunter eine Zeile, worum es geht. Mit Fokus wird ein roter Verlauf
@@ -656,6 +675,8 @@ func _klick() -> void:
 ## ab und zu tropft es irgendwo. Läuft nur, solange das Menü offen ist.
 func _process(delta: float) -> void:
 	_zeit += delta
+	if _tasten_stand != Steuerung.tasten_stand:
+		_tasten_zeigen()
 	var fenster := get_viewport_rect().size
 	if fenster.x > 0.0 and fenster.y > 0.0:
 		var maus := get_viewport().get_mouse_position() / fenster * 2.0 - Vector2.ONE

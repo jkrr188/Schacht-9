@@ -230,7 +230,7 @@ func _kaufpunkte_stellen() -> void:
 	elif etage >= hoechste():
 		fahrt.text = "Nach unten fahren"
 	else:
-		fahrt.text = "Nach oben fahren  ·  F nach unten"
+		fahrt.text = "Nach oben fahren  ·  {korb_runter} nach unten"   # Taste setzt das HUD ein (Steuerung.tasten_einsetzen)
 	for e in rufe.size():
 		rufe[e].aktiv = zustand == Zustand.STEHT and etage != e and e <= hoechste()
 
