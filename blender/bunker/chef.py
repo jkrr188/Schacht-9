@@ -512,3 +512,272 @@ def globus():
         m.kugel(0.018, (sz * 0.44 * math.sin(a), 0, hoehe + sz * 0.44 * math.cos(a)), MESSING, 8)
     _globuskugel(m, (0, 0, hoehe), 0.42, 23)
     m.fertig(verdeckung=0.5, boden=True)
+
+
+# --- Salon, Pokerraum, Direktion, Gemächer, Bad --------------------------------------------------------------------------
+
+FILZ = Stoff("farbe-filz", (0.05, 0.25, 0.12), 0.95)
+LAKEN = Stoff("farbe-laken", (0.74, 0.71, 0.64), 0.9)
+SAMT = Stoff("samt", (0.34, 0.06, 0.08), 0.95, eigen=True)
+DECKE_ROT = Stoff("farbe-decke-rot", (0.3, 0.05, 0.07), 0.9)
+EMAILLE = Stoff("lack-emaille", (0.78, 0.76, 0.7), 0.25, 0.1)
+LACK_WANNE = Stoff("lack-wanne", (0.12, 0.03, 0.035), 0.35, 0.3)
+FLUESSIG = Stoff("farbe-fluessig", (0.35, 0.02, 0.02), 0.25, eigen=True)
+BARLICHT = Stoff("leucht-bar", (1.0, 0.55, 0.18), 0.3, 0.0, 0.55)
+FLASCHEN = [Stoff("glas-braun", (0.5, 0.25, 0.06), 0.05, 0.0, 0.0, 0.6), Stoff("glas-gruen", (0.1, 0.3, 0.12), 0.05, 0.0, 0.0, 0.6),
+            Stoff("glas-klar", (0.6, 0.55, 0.4), 0.05, 0.0, 0.0, 0.5), Stoff("glas-rot", (0.3, 0.05, 0.05), 0.05, 0.0, 0.0, 0.6)]
+KUGELN = [Stoff("farbe-kugel-weiss", (0.9, 0.86, 0.75), 0.2), Stoff("farbe-kugel-rot", (0.7, 0.08, 0.06), 0.2),
+          Stoff("farbe-kugel-gelb", (0.85, 0.65, 0.08), 0.2), Stoff("farbe-kugel-blau", (0.08, 0.12, 0.5), 0.2),
+          Stoff("farbe-kugel-schwarz", (0.03, 0.03, 0.03), 0.2), Stoff("farbe-kugel-gruen", (0.05, 0.35, 0.15), 0.2)]
+
+
+def _flasche(m: Modell, ort, art: int, s: Stoff) -> None:
+    """Flasche auf ort (Boden): 0 Weinflasche, 1 bauchige Karaffe, 2 eckiger Whisky, 3 schlanker Likör."""
+    x, y, z = ort
+    if art == 0:
+        m.drehteil([(0.0, 0.0), (0.038, 0.0), (0.04, 0.02), (0.04, 0.2), (0.03, 0.245), (0.013, 0.27), (0.013, 0.33),
+                    (0.016, 0.335), (0.0, 0.34)], ort, s, 10)
+    elif art == 1:
+        m.drehteil([(0.0, 0.0), (0.05, 0.0), (0.07, 0.06), (0.068, 0.12), (0.03, 0.18), (0.018, 0.24), (0.03, 0.26),
+                    (0.0, 0.29)], ort, s, 12)
+    elif art == 2:
+        m.kasten((0.09, 0.06, 0.2), (x, y, z), s, fase=0.008, boden=True)
+        m.zylinder(0.016, 0.06, (x, y, z + 0.2), s, 8)
+        m.zylinder(0.02, 0.025, (x, y, z + 0.26), SCHWARZ, 8)
+    else:
+        m.drehteil([(0.0, 0.0), (0.03, 0.0), (0.032, 0.25), (0.012, 0.3), (0.012, 0.38), (0.0, 0.39)], ort, s, 10)
+
+
+@modell
+def bar_tresen():
+    """Bartresen 6,6 m: Füllungsfront aus Holz mit Pilastern, dunkle Platte mit Lederwulst, Messing-Fußstange auf
+    Haltern. Gäste stehen vorn (−y)."""
+    m = Modell("bar_tresen")
+    m.kasten((6.4, 0.72, 0.1), (0, 0, 0), HOLZ_DUNKEL, fase=0.01, boden=True)
+    m.kasten((6.3, 0.66, 1.0), (0, 0.0, 0.1), HOLZ, fase=0.01, boden=True)
+    for i in range(6):
+        x = -2.62 + i * 1.048
+        m.kasten((0.88, 0.03, 0.7), (x, -0.34, 0.22), HOLZ_DUNKEL, fase=0.015, boden=True)
+        m.kasten((0.74, 0.02, 0.56), (x, -0.36, 0.29), HOLZ, fase=0.02, boden=True)
+    for i in range(7):
+        m.kasten((0.09, 0.06, 1.0), (-3.14 + i * 1.048, -0.34, 0.1), HOLZ_DUNKEL, fase=0.01, boden=True)
+    m.kasten((6.6, 0.86, 0.06), (0, -0.04, 1.1), HOLZ_DUNKEL, fase=0.02, boden=True)
+    m.zylinder(0.045, 6.5, (-3.25, -0.43, 1.13), LEDER, 12, dreh=(0, 90, 0))
+    m.rohr([(-3.15, -0.58, 0.24), (3.15, -0.58, 0.24)], 0.024, MESSING, 12)
+    for i in range(6):
+        x = -3.0 + i * 1.2
+        m.rohr([(x, -0.34, 0.3), (x, -0.5, 0.29), (x, -0.58, 0.24)], 0.013, MESSING, 8, glatt=2)
+    m.fertig(verdeckung=0.6, boden=True)
+
+
+@modell
+def flaschenwand():
+    """Rückbuffet der Bar 6,4 m: Unterschrank mit Türen und Platte, darüber eine bernsteinfarben leuchtende Rückwand
+    („leucht-bar“), zwei Messingborde voller Flaschen, Pilaster und Gesims bis 3 m. Ursprung an der Wand."""
+    m = Modell("flaschenwand")
+    m.kasten((6.4, 0.55, 0.92), (0, -0.275, 0), HOLZ_DUNKEL, fase=0.012, boden=True)
+    for i in range(8):
+        m.kasten((0.72, 0.02, 0.7), (-2.8 + i * 0.8, -0.56, 0.1), HOLZ, fase=0.015, boden=True)
+        m.kugel(0.02, (-2.8 + i * 0.8 + (0.28 if i % 2 else -0.28), -0.58, 0.62), MESSING, 8)
+    m.kasten((6.5, 0.6, 0.05), (0, -0.3, 0.92), HOLZ, fase=0.012, boden=True)
+    m.kasten((6.4, 0.2, 1.9), (0, -0.1, 0.97), HOLZ_DUNKEL, fase=0.01, boden=True)
+    m.kasten((5.9, 0.02, 1.55), (0, -0.205, 1.08), BARLICHT, fase=0.0, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.22, 0.5, 1.95), (sx * 3.09, -0.25, 0.97), HOLZ_DUNKEL, fase=0.015, boden=True)
+        m.kasten((0.12, 0.03, 1.6), (sx * 3.09, -0.51, 1.1), HOLZ, fase=0.01, boden=True)
+    for z in (1.2, 1.92):
+        m.kasten((5.96, 0.34, 0.025), (0, -0.36, z), MESSING, fase=0.004, boden=True)
+        for x in (-2.4, -0.8, 0.8, 2.4):
+            m.kasten((0.03, 0.3, 0.06), (x, -0.36, z - 0.06), MESSING, fase=0.004, boden=True)
+    m.kasten((6.8, 0.66, 0.1), (0, -0.33, 2.87), HOLZ, fase=0.02, boden=True)
+    m.kasten((6.6, 0.6, 0.06), (0, -0.3, 2.81), HOLZ_DUNKEL, fase=0.012, boden=True)
+    # Flaschen: auf der Platte und den Borden, Lücken dazwischen
+    k = 0
+    for z, von, bis, schritt in ((0.97, -2.9, 2.9, 0.42), (1.225, -2.85, 2.85, 0.3), (1.945, -2.85, 2.85, 0.33)):
+        x = von
+        while x <= bis:
+            if (k * 7) % 11 not in (3, 8):
+                _flasche(m, (x, -0.38 if z > 1.0 else -0.42, z), (k * 5 + 1) % 4, FLASCHEN[(k * 3) % 4])
+            x += schritt
+            k += 1
+    m.fertig(verdeckung=0.5, boden=True, wand=0.0)
+
+
+@modell
+def barhocker():
+    """Barhocker: Messingsäule auf Fußteller, Fußring an drei Streben, rundes Lederpolster auf 0,84 m."""
+    m = Modell("barhocker")
+    m.drehteil([(0.0, 0.0), (0.2, 0.0), (0.21, 0.012), (0.14, 0.03), (0.05, 0.05), (0.0, 0.05)], (0, 0, 0), MESSING, 24)
+    m.zylinder(0.032, 0.74, (0, 0, 0.04), MESSING, 12)
+    m.ring(0.17, 0.012, (0, 0, 0.32), MESSING, 28, 6)
+    for k in range(3):
+        w = 2 * math.pi * k / 3
+        m.rohr([(0, 0, 0.36), (0.17 * math.cos(w), 0.17 * math.sin(w), 0.32)], 0.01, MESSING, 6)
+    m.drehteil([(0.0, 0.76), (0.09, 0.76), (0.15, 0.78), (0.0, 0.78)], (0, 0, 0), MESSING, 20)
+    m.drehteil([(0.0, 0.77), (0.19, 0.775), (0.21, 0.8), (0.205, 0.83), (0.17, 0.85), (0.0, 0.855)], (0, 0, 0), LEDER, 24)
+    m.fertig(verdeckung=0.5, boden=True)
+
+
+@modell
+def billardtisch():
+    """Billardtisch 2,9 × 1,6 m: sechs gedrechselte Beine, Zarge, Banden mit Filzkissen, sechs Taschen mit Messingkappen,
+    Kugeln in einer angefangenen Partie und ein Queue auf dem Tuch. Filz auf 0,89 m."""
+    m = Modell("billardtisch")
+    for x in (-1.25, 0.0, 1.25):
+        for y in (-0.62, 0.62):
+            m.drehteil([(0.0, 0.0), (0.07, 0.0), (0.085, 0.05), (0.06, 0.1), (0.055, 0.2), (0.09, 0.32), (0.1, 0.4),
+                        (0.075, 0.5), (0.06, 0.56), (0.09, 0.6), (0.0, 0.62)], (x, y, 0), HOLZ_DUNKEL, 16)
+    m.kasten((2.75, 1.45, 0.22), (0, 0, 0.6), HOLZ_DUNKEL, fase=0.02, boden=True)
+    m.kasten((2.6, 1.3, 0.06), (0, 0, 0.83), FILZ, fase=0.005, boden=True)
+    for sy in (-1, 1):
+        m.kasten((2.9, 0.15, 0.1), (0, sy * 0.725, 0.8), HOLZ, fase=0.02, boden=True)
+        m.kasten((2.5, 0.05, 0.05), (0, sy * 0.63, 0.88), FILZ, fase=0.01, boden=True)
+        for k in range(6):
+            m.kugel(0.008, (-1.08 + k * 0.432, sy * 0.73, 0.9), PAPIER, 6)
+    for sx in (-1, 1):
+        m.kasten((0.15, 1.6, 0.1), (sx * 1.375, 0, 0.8), HOLZ, fase=0.02, boden=True)
+        m.kasten((0.05, 1.2, 0.05), (sx * 1.28, 0, 0.88), FILZ, fase=0.01, boden=True)
+    for x, y in ((-1.33, -0.68), (-1.33, 0.68), (1.33, -0.68), (1.33, 0.68), (0.0, -0.7), (0.0, 0.7)):
+        m.kasten((0.2, 0.2, 0.02), (x, y, 0.9), MESSING, fase=0.006, boden=True)
+        m.zylinder(0.055, 0.014, (x * 0.985, y * 0.95, 0.912), SCHWARZ, 14)
+    r = 0.028
+    for (x, y), s in (((-0.6, -0.1), KUGELN[1]), ((0.2, 0.3), KUGELN[0]), ((0.9, -0.35), KUGELN[4]), ((-0.1, -0.4), KUGELN[2]),
+                      ((0.72, 0.05), KUGELN[3]), ((0.77, -0.08), KUGELN[5]), ((0.82, 0.12), KUGELN[1]), ((1.1, 0.4), KUGELN[2])):
+        m.kugel(r, (x, y, 0.89 + r), s, 12)
+    m.rohr([(-0.35, 0.42, 0.935), (0.12, 0.33, 0.925)], 0.007, HOLZ, 8)
+    m.rohr([(0.12, 0.33, 0.925), (0.95, 0.17, 0.915)], 0.011, HOLZ, 8)
+    m.rohr([(0.95, 0.17, 0.915), (1.12, 0.14, 0.912)], 0.013, SCHWARZ, 8)
+    m.fertig(verdeckung=0.6, boden=True)
+
+
+@modell
+def pokertisch():
+    """Runder Pokertisch Ø 3,5 m: Säulenfuß mit Messingring, Holzzarge, gepolsterte Lederwulst als Armlehne, grüner Filz
+    auf 0,845 m (die Chips liegen darauf), Messingringe für Gläser."""
+    m = Modell("pokertisch")
+    m.drehteil([(0.0, 0.0), (0.62, 0.0), (0.64, 0.03), (0.5, 0.08), (0.32, 0.14), (0.28, 0.3), (0.3, 0.55), (0.42, 0.66),
+                (0.6, 0.72), (0.0, 0.73)], (0, 0, 0), HOLZ_DUNKEL, 40)
+    m.ring(0.6, 0.02, (0, 0, 0.04), MESSING, 48, 6)
+    m.drehteil([(1.4, 0.73), (1.74, 0.73), (1.76, 0.76), (1.76, 0.82), (1.55, 0.83), (1.55, 0.845), (0.0, 0.845)], (0, 0, 0), HOLZ, 64)
+    m.drehteil([(0.0, 0.825), (1.553, 0.825), (1.553, 0.846), (0.0, 0.846)], (0, 0, 0), FILZ, 64)
+    m.ring(1.665, 0.06, (0, 0, 0.865), LEDER, 72, 10)
+    for k in range(6):
+        w = 2 * math.pi * (k + 0.5) / 6
+        m.ring(0.045, 0.006, (1.48 * math.cos(w), 1.48 * math.sin(w), 0.848), MESSING, 16, 5)
+    m.fertig(verdeckung=0.6, boden=True)
+
+
+@modell
+def schreibtisch_chef():
+    """Schreibtisch des Direktors 4,9 × 1,7 m: zwei Schubladenblöcke mit Messinggriffen (Seite des Direktors, −y),
+    Mittelteil, Füllungsfront mit Goldleisten und Wappen für die Besucher (+y), schwarze Marmorplatte auf 0,865 m."""
+    m = Modell("schreibtisch_chef")
+    m.kasten((4.6, 1.5, 0.08), (0, 0, 0), HOLZ_DUNKEL, fase=0.012, boden=True)
+    for sx in (-1, 1):
+        x = sx * 1.7
+        m.kasten((1.2, 1.46, 0.72), (x, 0, 0.08), HOLZ_DUNKEL, fase=0.012, boden=True)
+        for k in range(3):
+            z = 0.14 + k * 0.215
+            m.kasten((1.06, 0.03, 0.19), (x, -0.74, z), HOLZ, fase=0.012, boden=True)
+            m.rohr([(x - 0.12, -0.77, z + 0.1), (x - 0.12, -0.8, z + 0.1), (x + 0.12, -0.8, z + 0.1), (x + 0.12, -0.77, z + 0.1)],
+                   0.008, MESSING, 6)
+    m.kasten((2.2, 1.4, 0.16), (0, 0, 0.62), HOLZ_DUNKEL, fase=0.012, boden=True)
+    m.kasten((2.1, 0.03, 0.12), (0, -0.71, 0.64), HOLZ, fase=0.01, boden=True)
+    m.kasten((2.2, 0.05, 0.56), (0, 0.7, 0.08), HOLZ_DUNKEL, fase=0.01, boden=True)
+    for i in range(4):
+        x = -1.725 + i * 1.15
+        m.kasten((0.98, 0.03, 0.46), (x, 0.755, 0.2), HOLZ, fase=0.02, boden=True)
+        m.kasten((0.8, 0.02, 0.32), (x, 0.775, 0.27), HOLZ_DUNKEL, fase=0.015, boden=True)
+    for z in (0.1, 0.72):
+        m.kasten((4.62, 0.025, 0.035), (0, 0.765, z), GOLD, fase=0.006, boden=True)
+    m.drehteil([(0.0, 0.0), (0.12, 0.0), (0.1, 0.02), (0.0, 0.03)], (0, 0.79, 0.58), GOLD, 20, dreh=(-90, 0, 0))
+    m.kasten((4.9, 1.7, 0.07), (0, 0, 0.795), MARMOR_DUNKEL, fase=0.015, boden=True)
+    m.fertig(verdeckung=0.6, boden=True)
+
+
+@modell
+def himmelbett():
+    """Himmelbett 2,4 × 3 m: gedrechselte Pfosten bis 2,75 m, Kopfteil mit Samtpolster (−y, „samt“), Fußteil, Matratze,
+    zwei Kissen, zerwühlte rote Decke, Baldachin mit Volant und gerafften Vorhängen an den Pfosten."""
+    m = Modell("himmelbett")
+    m.kasten((2.3, 2.9, 0.3), (0, 0, 0.18), HOLZ_DUNKEL, fase=0.02, boden=True)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 1.15, sy * 1.45
+            m.drehteil([(0.0, 0.0), (0.07, 0.0), (0.07, 0.5), (0.055, 0.55), (0.045, 0.8), (0.06, 1.0), (0.04, 1.2),
+                        (0.035, 2.3), (0.05, 2.4), (0.035, 2.5), (0.04, 2.62), (0.0, 2.62)], (x, y, 0), HOLZ_DUNKEL, 12)
+            m.kasten((0.13, 0.13, 0.5), (x, y, 0.0), HOLZ_DUNKEL, fase=0.012, boden=True)
+            m.drehteil([(0.0, 2.7), (0.04, 2.72), (0.03, 2.78), (0.0, 2.84)], (x, y, 0), GOLD, 10)
+            m.polster((0.22, 0.16, 2.0), (x - sx * 0.06, y - sy * 0.07, 0.55), SAMT, rund=2.6, teilung=8, bauch=0.0)
+    m.polster((2.2, 2.75, 0.22), (0, 0.06, 0.46), LAKEN, rund=5, teilung=8)
+    for x, dreh in ((-0.55, 6), (0.52, -4)):
+        m.polster((0.72, 0.42, 0.16), (x, -1.12, 0.66), LAKEN, rund=3, teilung=7, dreh=(14, 0, dreh))
+    m.polster((1.6, 1.7, 0.07), (0.25, 0.45, 0.66), DECKE_ROT, rund=4, teilung=8, bauch=0.03, dreh=(0, 0, 8))
+    m.rohr([(-0.3, -0.15, 0.73), (0.2, -0.3, 0.75), (0.7, -0.2, 0.74), (1.05, -0.35, 0.72)], 0.05, DECKE_ROT, 8, glatt=3)
+    m.rohr([(1.05, 0.9, 0.55), (1.13, 1.1, 0.35), (1.12, 1.25, 0.2)], 0.06, DECKE_ROT, 8, glatt=2)
+    m.kasten((2.3, 0.1, 1.35), (0, -1.46, 0.45), HOLZ_DUNKEL, fase=0.02, boden=True)
+    m.polster((1.9, 0.08, 0.9), (0, -1.4, 0.72), SAMT, rund=3.5, teilung=8)
+    for k in range(5):
+        m.kugel(0.018, (-0.76 + k * 0.38, -1.36, 1.17), GOLD, 8)
+    m.platte([(1.15 * math.cos(math.pi * k / 16), 0.25 * math.sin(math.pi * k / 16)) for k in range(17)], 0.1,
+             (0, -1.41, 1.8), HOLZ_DUNKEL, dreh=(90, 0, 0), fase=0.01)
+    m.kasten((2.3, 0.08, 0.5), (0, 1.46, 0.3), HOLZ_DUNKEL, fase=0.02, boden=True)
+    for sy in (-1, 1):
+        m.kasten((2.4, 0.08, 0.1), (0, sy * 1.45, 2.58), HOLZ_DUNKEL, fase=0.012, boden=True)
+        m.kasten((2.5, 0.03, 0.32), (0, sy * 1.53, 2.38), SAMT, fase=0.006, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.08, 3.0, 0.1), (sx * 1.15, 0, 2.58), HOLZ_DUNKEL, fase=0.012, boden=True)
+        m.kasten((0.03, 3.1, 0.32), (sx * 1.23, 0, 2.38), SAMT, fase=0.006, boden=True)
+    m.kasten((2.46, 3.06, 0.04), (0, 0, 2.68), SAMT, fase=0.01, boden=True)
+    m.fertig(verdeckung=0.6, boden=True)
+
+
+@modell
+def nachttisch():
+    """Nachttisch 0,6 × 0,5 m: Schublade mit Messingknopf, offenes Fach, geschweifte Beine, Platte auf 0,6 m."""
+    m = Modell("nachttisch")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.drehteil([(0.0, 0.0), (0.018, 0.0), (0.026, 0.06), (0.022, 0.16), (0.0, 0.16)], (sx * 0.25, sy * 0.2, 0), HOLZ_DUNKEL, 10)
+    m.kasten((0.58, 0.48, 0.42), (0, 0, 0.14), HOLZ, fase=0.012, boden=True)
+    m.kasten((0.5, 0.02, 0.14), (0, -0.245, 0.4), HOLZ_DUNKEL, fase=0.01, boden=True)
+    m.kugel(0.018, (0, -0.265, 0.47), MESSING, 8)
+    m.kasten((0.5, 0.02, 0.2), (0, -0.236, 0.17), SCHWARZ, fase=0.0, boden=True)
+    m.kasten((0.62, 0.52, 0.04), (0, 0, 0.56), HOLZ_DUNKEL, fase=0.012, boden=True)
+    m.fertig(verdeckung=0.6, boden=True)
+
+
+def _wannenumriss(a: float, b: float, n: int = 40, p: float = 4.0) -> list[tuple[float, float]]:
+    """Superellipse mit halben Achsen a (x) und b (y), gegen den Uhrzeigersinn."""
+    punkte = []
+    for k in range(n):
+        w = 2 * math.pi * k / n
+        c, s = math.cos(w), math.sin(w)
+        punkte.append((a * math.copysign(abs(c) ** (2 / p), c), b * math.copysign(abs(s) ** (2 / p), s)))
+    return punkte
+
+
+@modell
+def badewanne():
+    """Freistehende Wanne auf vier goldenen Löwenfüßen, außen dunkelrot lackiert, gerollter Emaillerand, bis zum Rand
+    voll („farbe-fluessig“, in Godot das Flüssigkeitsmaterial). Freistehende Armatur aus Gold am Fußende (+y)."""
+    m = Modell("badewanne")
+    m.polster((1.3, 2.4, 0.52), (0, 0, 0.13), LACK_WANNE, rund=5, teilung=10)
+    m.platte(_wannenumriss(0.57, 1.12), 0.008, (0, 0, 0.652), FLUESSIG, fase=0.0)
+    rand = _wannenumriss(0.62, 1.17, 48)
+    m.rohr([(x, y, 0.675) for x, y in rand + rand[:1]], 0.035, EMAILLE, 8, deckel=False)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 0.5, sy * 0.92
+            m.drehteil([(0.0, 0.0), (0.05, 0.0), (0.06, 0.03), (0.04, 0.07), (0.034, 0.12), (0.05, 0.17), (0.075, 0.21),
+                        (0.0, 0.22)], (x, y, 0), GOLD, 12)
+            for k in range(3):
+                w = math.atan2(sy, sx) + (k - 1) * 0.5
+                m.kugel(0.022, (x + 0.05 * math.cos(w), y + 0.05 * math.sin(w), 0.02), GOLD, 8)
+    m.zylinder(0.022, 1.0, (0.75, 1.0, 0.0), GOLD, 12)
+    m.drehteil([(0.0, 0.0), (0.07, 0.0), (0.05, 0.03), (0.0, 0.04)], (0.75, 1.0, 0), GOLD, 16)
+    m.rohr([(0.75, 1.0, 0.98), (0.75, 1.0, 1.1), (0.66, 1.0, 1.16), (0.52, 1.0, 1.1), (0.48, 1.0, 0.98)], 0.018, GOLD, 10, glatt=3)
+    for sx in (-1, 1):
+        m.rohr([(0.75, 1.0, 0.86), (0.75 + sx * 0.08, 1.0, 0.9)], 0.01, GOLD, 6)
+        m.kugel(0.025, (0.75 + sx * 0.09, 1.0, 0.9), PAPIER, 8)
+    m.fertig(verdeckung=0.6, boden=True)
