@@ -14,6 +14,7 @@ extends RefCounted
 ##   spezial  Spezialgegner am Leben                               leben      Gesundheit des Spielers 0 … 1
 ##   boss     Reaktorwesen oder Bosswelle                          tot        Spieler ist tot
 ##   harmlos  Zombies können nichts tun (Zombie-Grube): höchstens Kampf, keine Hetze
+##   grusel   Gruselmodus (Geisterschicht): immer ein Lauern, Hetze nur beim Boss   ausfall   der Strom ist weg
 
 const STEIGEN := 0.9      ## Zeitkonstante beim Anstieg (s)
 const FALLEN := 5.0       ## beim Abklingen (s)
@@ -34,6 +35,11 @@ const AUS := {"ruhe": Vector2(0.18, 0.45), "lauern": Vector2(0.42, 0.6)}
 const REST := {"lauern": 0.25}
 ## Leben, ab dem es knapp wird (Herz setzt ein) und ab dem das Herz voll rast.
 const KNAPP := Vector2(0.45, 0.15)
+## Gruselmodus: so viel Spannung liegt immer an (das Lauern ist halb da), ein Stromausfall legt etwas drauf, mehr als
+## GRUSEL_DECKEL gibt es nur beim Boss (also kein Hetzen, die Musik bleibt unheimlich statt laut).
+const GRUSEL_GRUND := 0.16
+const GRUSEL_AUSFALL := 0.14
+const GRUSEL_DECKEL := 0.64
 ## Grundpegel je Schicht (dB), damit das Gemisch stimmt.
 const PEGEL := {"ruhe": 0.0, "lauern": -1.0, "kampf": 0.0, "hetze": -1.0, "boss": 0.0, "herz": 1.0}
 const STILL := -80.0
@@ -66,6 +72,8 @@ static func ziel(lage: Dictionary) -> float:
 	s += minf(float(lage.get("kills_neu", 0)) * 0.07, 0.3)
 	s += minf(float(lage.get("spezial", 0)) * 0.1, 0.2)
 	s += knapp_von(lage) * 0.3
+	if lage.get("grusel", false):
+		s = minf(maxf(s, GRUSEL_GRUND) + (GRUSEL_AUSFALL if lage.get("ausfall", false) else 0.0), GRUSEL_DECKEL)
 	if lage.get("boss", false):
 		s = maxf(s, 0.85)
 	s = clampf(s, 0.0, 1.0)

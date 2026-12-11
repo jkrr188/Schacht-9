@@ -43,7 +43,7 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 		u.ssao_enabled = stufe <= MITTEL
 		u.volumetric_fog_enabled = true
 		# ohne globale Beleuchtung etwas mehr Grundlicht, damit es nicht absäuft
-		u.ambient_light_energy = 0.25 if stufe <= HOCH else 0.45
+		u.ambient_light_energy = (0.25 if stufe <= HOCH else 0.45) * float(u.get_meta("grundlicht", 1.0))   # Geisterschicht: dunkler
 	# Die globale Beleuchtung rechnet auf jeder Stufe in halber Auflösung: Sie ist weich und wird kantenbewusst
 	# hochgerechnet, kaum sichtbar. In QHD auf einer RTX 4060 kostete sie voll 1,3 ms statt 0,3 ms je Bild (messen.py).
 	RenderingServer.gi_set_use_half_resolution(true)

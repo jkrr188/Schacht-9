@@ -1132,6 +1132,17 @@ const TEXTE := {
 	"Dreifach!": "Triple!",
 	"Vierfach!": "Quadruple!",
 	"Massaker!": "Massacre!",
+	# --- Geisterschicht (Gruselmodus) ---------------------------------------------------------------
+	"Geisterschicht": "Ghost Shift",
+	"Gruselmodus: kein Licht, nur deine Kopflampe – und die sehen sie auch": "Horror mode: no light, only your headlamp – and they can see it too",
+	"Schacht 9 · Geisterschicht": "Schacht 9 · Ghost Shift",
+	"{lampe}: Kopflampe · {lampe} halten: kurbeln": "{lampe}: headlamp · hold {lampe}: crank the dynamo",
+	"Akku leer · {lampe} halten: kurbeln": "Battery empty · hold {lampe}: crank the dynamo",
+	"Kopflampe": "Headlamp",
+	"kurbeln": "cranking",
+	"leer · {lampe} halten": "empty · hold {lampe}",
+	"Kopflampe (Geisterschicht)": "Headlamp (Ghost Shift)",
+	"Ersatzakku · Kopflampe %d %%": "Spare battery · headlamp %d %%",
 	# --- Tastenbelegung und Gamepad (kern/belegung.gd, ui/tastenmenue.gd, HUD-Hilfe) ---------------------------
 	"TASTENBELEGUNG": "KEY BINDINGS",
 	"Tastenbelegung": "Key Bindings",

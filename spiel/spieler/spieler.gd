@@ -60,6 +60,7 @@ var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)
 var rutschen := Rutschen.new()
 var tarnung := Tarnung.new()
 var lichtmesser: Lichtmesser
+var eigenlicht := 0.0             ## Licht, das der Spieler selbst trägt und das Zombies sehen (Kopflampe der Geisterschicht)
 var tot := false
 ## Kaufpunkt, auf den der Spieler gerade schaut und der nah genug ist (oder null)
 var kaufpunkt: Kaufpunkt
@@ -309,7 +310,7 @@ var _todes_neigung := 0.0
 func tarnung_messen() -> void:
 	var huefte := global_position + Vector3(0, 0.5, 0)
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
-	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]), _duckt and not rutschen.aktiv, horizontal_tempo())
+	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]) + eigenlicht, _duckt and not rutschen.aktiv, horizontal_tempo())
 
 
 ## Wirft eine Handgranate ("hand") oder einen Resonanzkern ("kern"); null, wenn keine da ist oder gerade geworfen wurde.

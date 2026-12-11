@@ -34,6 +34,7 @@ const OFFEN_HZ := 20000.0
 const GRUSEL_DB := -13.0
 const GRUSEL_RUHE := 0.2      ## Gruselmomente nur, solange die Spannung darunter liegt
 const GRUSEL_ABSTAND := Vector2(22.0, 50.0)   ## s zwischen zwei Gruselmomenten
+const GRUSEL_MODUS := Vector2(1.8, 0.6)       ## Geisterschicht: Schwelle der Spannung mal x, Abstand mal y
 
 var spannung := Spannung.new()
 var lage := {}
@@ -178,14 +179,16 @@ func _daempfen() -> void:
 
 
 ## In der Ruhe streut die Musik ab und zu einen Gruselmoment ein (nie zwei kurz hintereinander).
+## Im Gruselmodus (Geisterschicht) öfter und auch noch, wenn schon etwas lauert.
 func _grusel(d: float) -> void:
-	if spannung.wert > GRUSEL_RUHE or lage.get("tot", false):
+	var grusel: bool = lage.get("grusel", false)
+	if spannung.wert > GRUSEL_RUHE * (GRUSEL_MODUS.x if grusel else 1.0) or lage.get("tot", false):
 		_grusel_in = maxf(_grusel_in, GRUSEL_ABSTAND.x * 0.5)
 		return
 	_grusel_in -= d
 	if _grusel_in > 0.0:
 		return
-	_grusel_in = _zufall.randf_range(GRUSEL_ABSTAND.x, GRUSEL_ABSTAND.y)
+	_grusel_in = _zufall.randf_range(GRUSEL_ABSTAND.x, GRUSEL_ABSTAND.y) * (GRUSEL_MODUS.y if grusel else 1.0)
 	var name: String = Musikstueck.GRUSEL[_zufall.randi() % Musikstueck.GRUSEL.size()]
 	var strom: AudioStream = _einwuerfe.get(name)
 	letzter_grusel = name
@@ -291,6 +294,9 @@ static func lage_von(szene: Node) -> Dictionary:
 		var boss: Variant = regie.get("boss")
 		if is_instance_valid(boss) and boss is Zombie and not (boss as Zombie).ist_tot():
 			l.boss = true
+		if regie.get("grusel") == true:   # Geisterschicht: bleibt in Ruhe und Lauern, Stromausfälle spannen an
+			l.grusel = true
+			l.ausfall = regie.get("ausfall") == true
 	elif bude is Node and is_instance_valid(bude):
 		zombies = bude.get("lebend")
 		l.kampf = not zombies.is_empty()

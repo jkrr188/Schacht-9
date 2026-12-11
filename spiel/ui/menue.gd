@@ -14,6 +14,8 @@ const EINTRAEGE := [
 	{"titel": "Bunker", "text": "Wellen überleben, Schotte kaufen, den Strom einschalten", "pfad": Steuerung.BUNKER, "animation": "Walk"},
 	{"titel": "Run", "text": "Vom Lager bis zur Chefetage: Proben bergen, Reaktorwesen besiegen, Schacht 9 versiegeln", "pfad": Steuerung.BUNKER,
 		"modus": Steuerung.RUN, "animation": "Run"},
+	{"titel": "Geisterschicht", "text": "Gruselmodus: kein Licht, nur deine Kopflampe – und die sehen sie auch", "pfad": Steuerung.BUNKER,
+		"modus": Steuerung.GEISTER, "animation": "Idle_Attack"},
 	{"titel": "Zombie-Grube", "text": "Nur zum Spaß: von oben in die Grube schießen, kein Körperkontakt", "pfad": Steuerung.GRUBE, "animation": "Idle_Attack"},
 	{"titel": "Schießstand", "text": "Waffen testen: Ziele, Entfernungen, Schaden je Sekunde", "pfad": Steuerung.SCHIESSSTAND, "animation": "Idle"},
 ]
@@ -431,7 +433,7 @@ func _tasten_zeigen() -> void:
 ## Ein Map-Eintrag: Nummer, großer Name, darunter eine Zeile, worum es geht. Mit Fokus wird ein roter Verlauf
 ## hell, der Balken links breiter und der Text gleitet ein Stück nach rechts.
 func _eintrag(titel: String, text: String, nummer: int) -> Button:
-	var knopf := _knopf("", 30, Vector2(620, 80))
+	var knopf := _knopf("", 30, Vector2(620, 68))   # fünf Einträge passen in 1080 Zeilen
 	var leer := _kasten(Color(0.03, 0.035, 0.04, 0.35), Color(0, 0, 0, 0))
 	leer.border_width_left = 0
 	for art in ["normal", "hover", "focus", "pressed", "hover_pressed"]:

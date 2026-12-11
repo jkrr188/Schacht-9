@@ -58,7 +58,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   abweicht, Abschnitt `[tasten]`). Gamepad ab Werk: linker Stick läuft, rechter sieht sich um, LT zielt, RT schießt,
   A springt, B duckt (im Sprint rutschen), X lädt nach oder benutzt (hat man etwas im Blick, benutzt X), Y wechselt
   die Waffe, LB Handgranate, RB Resonanzkern, L3 rastet den Sprint ein, R3 Nahkampf, Steuerkreuz ↓ fährt den
-  Förderkorb runter, ← nimmt die vorige Waffe, Start hält an. Umsehen mit Kurve, Wende am Anschlag und einer
+  Förderkorb runter, ← nimmt die vorige Waffe, ↑ schaltet die Kopflampe (Geisterschicht), Start hält an. Umsehen mit Kurve, Wende am Anschlag und einer
   abschaltbaren Zielhilfe (Blick über Gegnern ruhiger, zieht nie von selbst; `kern/gamepad.gd`); Tempo und „Blick
   umkehren“ in den Einstellungen. Alle Menüs gehen mit Steuerkreuz, A und B (Skilltree: Y legt an, LB/RB blättern;
   Waffeneditor: rechter Stick dreht, LT/RT zoomen; Zahlenpad: Y löscht). HUD, Kaufhinweise und Pausenmenü nennen die
@@ -271,7 +271,17 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   wählt man eine von drei Karten (Kräfte wie Kopfjäger, Blutdurst oder Kettenreaktion, dazu Aufsatz, Anzugmodul,
   Resonanz oder Punkte), danach sind alle Waffen voll. Die Schotte auf dem Weg öffnet nur der Run. Kernsplitter gibt
   es je geschafftem Abschnitt, ein ganzer Run bringt deutlich mehr als der Wellen-Modus.
-- **Hauptmenü** beim Start: Bunker, Run, Zombie-Grube oder Schießstand wählen, dazu die Schwierigkeit der Wellen. Rechts steht
+- **Geisterschicht** (im Hauptmenü): Gruselmodus mit Wellen im Bunker, aber das Licht ist tot. Grundlicht und Notlicht
+  sind heruntergedreht, die Scheinwerfer leer; man hat nur eine **Kopflampe** (T bzw. Steuerkreuz ↑ schaltet, halten kurbelt am Dynamo,
+  das hören Zombies). Ihr Akku hält gut zwei Minuten, wird zum Ende trüb und flackert, und sie zuckt, wenn ein Zombie
+  nah ist; tote Zombies lassen manchmal einen Ersatzakku fallen. Das Licht der Lampe sehen die Zombies (Tarnung).
+  Der Generator gibt nur schwache Spannung, und der Strom fällt immer wieder aus: Die Lampen gehen von den fernsten her
+  aus, mittendrin zuckt das Netz einmal auf, dann kommt das Licht vom Generator zurück. Dazu Spuk (Schritte hinter
+  einem, Klopfen, Flüstern, Heulen, ein Radio springt an, die Lampe setzt aus), Schreckmomente der Map öfter und
+  manchmal weit vorn im Dunkeln der **Schemen**, der verschwindet, sobald man ihn anleuchtet. Zombies rufen kaum,
+  schlagen härter und sind etwas schneller; die Musik bleibt unheimlich (Ruhe und Lauern, Hetze nur beim Boss).
+  Kernsplitter gibt es 50 % mehr. Code in `modi/geisterschicht/`.
+- **Hauptmenü** beim Start: Bunker, Run, Geisterschicht, Zombie-Grube oder Schießstand wählen, dazu die Schwierigkeit der Wellen. Rechts steht
   ein Blockmann und zeigt, was einen erwartet. F3 führt aus jeder Map zurück ins Menü.
 - **Zombie-Grube** zum Spaß, ohne Körperkontakt: Man steht auf einer Galerie und einem Steg mit Kanzel über einer vier Meter
   tiefen Grube. Unten kommen ohne Ende harmlose Zombies aus Rohren und Gittern, bleiben ein paar Meter vor einem stehen
@@ -379,6 +389,7 @@ spiel/
 ├── modi/
 │   ├── wellen/           Wellen-Modus: Regie (regie.gd) und Zahlen je Welle und Schwierigkeit (wellen.gd)
 │   ├── runs/             Run-Modus: Abschnitte und Splitter (run.gd), Regie (runregie.gd), Karten (karten.gd), Kühlschrank mit Probe
+│   ├── geisterschicht/   Gruselmodus: Zahlen (geisterschicht.gd), Regie (geisterregie.gd), Kopflampe, Akkuanzeige, Ersatzakku, Schemen
 │   └── schiessbude/      Spaß-Modus der Zombie-Grube: Nachschub (schiessbude.gd) und Punkte mit Kopfschuss-Serie (wertung.gd)
 ├── maps/
 │   ├── baukasten/        für jede Map: Bau (Blöcke, Modelle, Kollision, Navigation), Stoffe, Beleuchtung, Einstiege, Shader abgenutzt
@@ -415,6 +426,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` |
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
+| Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
 | Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
 | Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |

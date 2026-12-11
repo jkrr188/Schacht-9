@@ -126,7 +126,7 @@ func _spawne(art := "") -> bool:
 		art = Spezialgegner.waehlen(welle, _zufall, Wellen.LEBEN_FAKTOR[stufe])
 	if art != "":
 		werte = Spezialgegner.werte(art, werte)
-	var z := Zombie.new().einrichten(werte)
+	var z := Zombie.new().einrichten(zombie_werte(werte))
 	Spezialgegner.ausstatten(z)
 	bunker.add_child(z)
 	z.auftauchen(e)
@@ -135,6 +135,11 @@ func _spawne(art := "") -> bool:
 		_gesehen[art] = true
 		spezial_erscheint.emit(art)
 	return true
+
+
+## Werte eines neuen Zombies, bevor er entsteht: Andere Modi passen sie hier an (Geisterregie: leiser, gefährlicher).
+func zombie_werte(werte: Dictionary) -> Dictionary:
+	return werte
 
 
 ## Zählt einen Zombie zur Welle (Punkte, Kills, Ende der Welle), auch die Splitter eines Zerfallers.

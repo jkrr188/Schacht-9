@@ -18,7 +18,7 @@ const GRUPPEN := [
 	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken"]],
 	["Kampf", ["schiessen", "zielen", "nachladen", "nahkampf", "granate", "kern"]],
 	["Waffen", ["waffe_weiter", "waffe_zurueck", "waffe_1", "waffe_2", "waffe_3"]],
-	["Bunker", ["benutzen", "korb_runter"]],
+	["Bunker", ["benutzen", "korb_runter", "lampe"]],
 	["Umsehen", ["blick_hoch", "blick_runter", "blick_links", "blick_rechts"]],
 ]
 const NAMEN := {
@@ -27,6 +27,7 @@ const NAMEN := {
 	"nachladen": "Nachladen", "nahkampf": "Nahkampf", "granate": "Handgranate", "kern": "Resonanzkern",
 	"waffe_weiter": "Nächste Waffe", "waffe_zurueck": "Vorige Waffe", "waffe_1": "Waffe 1", "waffe_2": "Waffe 2",
 	"waffe_3": "Waffe 3", "benutzen": "Benutzen · Korb hoch", "korb_runter": "Förderkorb runter",
+	"lampe": "Kopflampe (Geisterschicht)",
 	"blick_hoch": "Blick hoch", "blick_runter": "Blick runter", "blick_links": "Blick links", "blick_rechts": "Blick rechts",
 }
 ## Gamepad ab Werk: Knöpfe als JOY_BUTTON_*, Achsen als [Achse, Richtung]. Linker Stick läuft, rechter sieht sich um,
@@ -39,7 +40,7 @@ const PAD_STANDARD := {
 	"springen": JOY_BUTTON_A, "ducken": JOY_BUTTON_B, "nachladen": JOY_BUTTON_X, "benutzen": JOY_BUTTON_X,
 	"waffe_weiter": JOY_BUTTON_Y, "sprinten": JOY_BUTTON_LEFT_STICK, "nahkampf": JOY_BUTTON_RIGHT_STICK,
 	"granate": JOY_BUTTON_LEFT_SHOULDER, "kern": JOY_BUTTON_RIGHT_SHOULDER,
-	"korb_runter": JOY_BUTTON_DPAD_DOWN, "waffe_zurueck": JOY_BUTTON_DPAD_LEFT,
+	"korb_runter": JOY_BUTTON_DPAD_DOWN, "waffe_zurueck": JOY_BUTTON_DPAD_LEFT, "lampe": JOY_BUTTON_DPAD_UP,
 }
 ## Totzone der Aktionen; Bewegen und Umsehen rechnen mit der kleinen, damit der Stick fein bleibt.
 const TOTZONE := 0.3
