@@ -13,6 +13,7 @@ extends SceneTree
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
+##            tasten=1 (mit einstellungen=1: Seite Tastenbelegung) · gamepad=1 (Hinweise mit den Knöpfen des Gamepads)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            siegel=1 (Run: Akt 2, Versiegelung im Privatlabor läuft; Ansicht mit 6. Wert 24)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
@@ -45,6 +46,8 @@ func _init() -> void:
 	if wahl.has("sprache"):
 		var sprache: String = wahl.sprache
 		(func(): Sprache.setze(sprache)).call_deferred()
+	if wahl.has("gamepad"):
+		(func(): Steuerung.pad_aktiv = true; Steuerung.tasten_stand += 1).call_deferred()
 	if wahl.has("lack"):
 		# Lackierung der Waffen (frei geschaltet nur fürs Foto, nicht gespeichert)
 		var lack: String = wahl.lack
@@ -82,7 +85,9 @@ func _init() -> void:
 			if wahl.has("skillseite"):
 				seite.zeige_seite(int(wahl.skillseite))
 		if wahl.has("einstellungen"):
-			(szene as Hauptmenue).einstellungen_oeffnen()
+			var seite := (szene as Hauptmenue).einstellungen_oeffnen()
+			if wahl.has("tasten"):
+				seite.tasten_oeffnen()
 		if wahl.has("herausforderungen"):
 			# Seite mit Beispielstand (nur für das Foto, nicht gespeichert)
 			var h := Herausforderungen.new()
@@ -180,7 +185,10 @@ func _init() -> void:
 		for i in 3:
 			await process_frame
 		if wahl.has("einstellungen"):
-			(szene.find_children("*", "Pausenmenue", true, false)[0] as Pausenmenue).einstellungen_oeffnen()
+			var p := szene.find_children("*", "Pausenmenue", true, false)[0] as Pausenmenue
+			p.einstellungen_oeffnen()
+			if wahl.has("tasten"):
+				p.seite.tasten_oeffnen()
 		for i in 40:
 			await process_frame
 	if wahl.has("stimmwerk") and szene is Bunker:

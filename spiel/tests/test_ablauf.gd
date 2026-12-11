@@ -58,6 +58,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_pause_und_einstellungen()
 	Engine.time_scale = 1.0
+	await teste_tastenbelegung_und_gamepad()
+	Engine.time_scale = 1.0
 	await teste_herausforderungen()
 	Engine.time_scale = 1.0
 	await teste_englisch()
@@ -587,7 +589,7 @@ func teste_chefetage(b: Bunker) -> void:
 	Engine.time_scale = 4.0
 	pruefe(korb.fahrt.text == "Nach oben fahren" and korb.fahrt.benutzen(sp), "unten: E fährt nach oben")
 	pruefe(await warte_bis(func(): return korb.offen_bei(1), 30.0), "erster Halt: Hängebank")
-	pruefe(korb.fahrt.text == "Nach oben fahren  ·  F nach unten" and korb.fahrt.benutzen(sp), "Hängebank: E fährt weiter nach oben")
+	pruefe(Steuerung.tasten_einsetzen(korb.fahrt.text) == "Nach oben fahren  ·  F nach unten" and korb.fahrt.benutzen(sp), "Hängebank: E fährt weiter nach oben")
 	pruefe(await warte_bis(func(): return korb.offen_bei(2), 30.0), "zweiter Halt: Chefetage")
 	Engine.time_scale = 1.0
 	await warte(0.3)
@@ -3131,6 +3133,156 @@ func teste_pause_und_einstellungen() -> void:
 	Steuerung.grafik_stufe = grafik
 
 
+# --- Tastenbelegung und Gamepad (kern/belegung.gd, ui/tastenmenue.gd) ----------------------------------
+
+func _taste(code: Key) -> void:
+	for gedrueckt in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.pressed = gedrueckt
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
+
+func _knopf(nr: JoyButton) -> void:
+	for gedrueckt in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = nr
+		e.pressed = gedrueckt
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
+
+func _achse(achse: JoyAxis, wert: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = achse
+	e.axis_value = wert
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func teste_tastenbelegung_und_gamepad() -> void:
+	# nichts davon darf in Jonis Einstellungen bleiben
+	var belegung := Belegung.stand()
+	var stand := Einstellungen.stand()
+	var vorher := [Steuerung.pad_stufe, Steuerung.blick_umkehren, Steuerung.zielhilfe]
+	Steuerung.zum_menue()
+	await warte_bis(func(): return current_scene is Hauptmenue and current_scene.is_node_ready(), 10.0)
+	var m := current_scene as Hauptmenue
+	if m == null:
+		pruefe(false, "Hauptmenü für die Tastenbelegung")
+		return
+	pruefe(m._hieb_titel.text == "Nahkampf (V)", "Hauptmenü nennt die Taste der Nahkampfwaffe (%s)" % m._hieb_titel.text)
+	var seite := m.einstellungen_oeffnen()
+	await process_frame
+	pruefe(seite.regler.has("pad") and seite.schalter.has("umkehren") and seite.schalter.has("zielhilfe"), "Einstellungen: Gamepad-Blick, Umkehren, Zielhilfe")
+	(seite.regler.pad as HSlider).value = 2.0
+	(seite.schalter.umkehren as Button).button_pressed = true
+	(seite.schalter.zielhilfe as Button).button_pressed = false
+	pruefe(is_equal_approx(Steuerung.pad_stufe, 2.0) and Steuerung.blick_umkehren and not Steuerung.zielhilfe, "Regler und Schalter stellen das Gamepad ein")
+	var cfg := ConfigFile.new()
+	Steuerung._eintragen(cfg)
+	pruefe(is_equal_approx(float(cfg.get_value("pad", "stufe", 0.0)), 2.0) and cfg.get_value("maus", "umkehren", false) == true
+		and cfg.get_value("pad", "zielhilfe", true) == false, "Gamepad-Werte werden gespeichert")
+	seite.zuruecksetzen()
+	pruefe(is_equal_approx(Steuerung.pad_stufe, 1.0) and not Steuerung.blick_umkehren and Steuerung.zielhilfe, "Standardwerte gelten auch fürs Gamepad")
+	var t := seite.tasten_oeffnen()
+	await process_frame
+	pruefe(t != null and seite.tasten_oeffnen() == t and not seite._fenster.visible, "Tastenbelegung geht über den Einstellungen auf (nur einmal)")
+	pruefe(t.knoepfe.size() == Belegung.aktionen().size() and (t.knoepfe.granate as Array).size() == Belegung.PLAETZE, "jede Aktion hat eine Zeile mit drei Plätzen")
+	pruefe((t.knoepfe.granate[0] as Button).text == "G" and (t.knoepfe.granate[2] as Button).text == "LB"
+		and (t.knoepfe.blick_links[0] as Button).text == "–", "Plätze zeigen G, LB und leer")
+	pruefe(t.meldung.text == "", "ab Werk keine doppelte Belegung")
+	# neu belegen mit der Tastatur
+	(t.knoepfe.granate[0] as Button).pressed.emit()
+	pruefe(t.wartet == "granate" and (t.knoepfe.granate[0] as Button).text == "…", "Klick auf einen Platz wartet auf die Taste")
+	_knopf(JOY_BUTTON_A)
+	pruefe(t.wartet == "granate", "ein Gamepad-Knopf belegt keinen Tastenplatz")
+	_taste(KEY_R)
+	await process_frame
+	pruefe(t.wartet == "" and Belegung.code_bei("granate", 0) == "k%d" % KEY_R and (t.knoepfe.granate[0] as Button).text == "R", "R belegt die Handgranate")
+	pruefe(Input.is_action_pressed("granate") == false and InputMap.action_get_events("granate").any(func(e: InputEvent): return e is InputEventKey and e.physical_keycode == KEY_R),
+		"die neue Taste wirkt sofort")
+	pruefe(t.meldung.text.contains("R (") and t.meldung.text.contains("Nachladen") and t.meldung.text.contains("Handgranate"),
+		"doppelte Belegung wird genannt (%s)" % t.meldung.text)
+	pruefe((t.knoepfe.nachladen[0] as Button).get_theme_color("font_color") == Tastenmenue.ROT, "doppelter Platz leuchtet rot")
+	(t.knoepfe.granate[0] as Button).pressed.emit()
+	_taste(KEY_F3)
+	pruefe(t.wartet == "granate" and t.meldung.text.contains("fest"), "F3 ist fest belegt (%s)" % t.meldung.text)
+	_taste(KEY_ESCAPE)
+	pruefe(t.wartet == "" and Belegung.code_bei("granate", 0) == "k%d" % KEY_R and seite.tasten == t, "Esc bricht nur das Warten ab")
+	# Gamepad-Platz: Knopf und Stick
+	(t.knoepfe.nahkampf[2] as Button).pressed.emit()
+	_taste(KEY_N)
+	pruefe(t.wartet == "nahkampf", "eine Taste belegt keinen Gamepad-Platz")
+	_knopf(JOY_BUTTON_DPAD_UP)
+	pruefe(Belegung.code_bei("nahkampf", Belegung.PAD) == "j%d" % JOY_BUTTON_DPAD_UP and (t.knoepfe.nahkampf[2] as Button).text == "Steuerkreuz ↑",
+		"Steuerkreuz ↑ belegt den Nahkampf")
+	(t.knoepfe.blick_links[2] as Button).pressed.emit()
+	_achse(JOY_AXIS_LEFT_X, 0.3)
+	pruefe(t.wartet == "blick_links", "kleine Stickbewegung belegt nichts")
+	_achse(JOY_AXIS_LEFT_X, -0.9)
+	_achse(JOY_AXIS_LEFT_X, 0.0)
+	pruefe(Belegung.code_bei("blick_links", Belegung.PAD) == "a%d-" % JOY_AXIS_LEFT_X, "Stick nach links belegt den Platz")
+	# leeren mit Entf, dann alles zurück
+	(t.knoepfe.waffe_1[0] as Button).grab_focus()
+	await process_frame
+	_taste(KEY_DELETE)
+	pruefe(Belegung.code_bei("waffe_1", 0) == "", "Entf leert den Platz mit Fokus")
+	t.zuruecksetzen()
+	pruefe(Belegung.konflikte().is_empty() and Belegung.code_bei("granate", 0) == "k%d" % KEY_G and t.meldung.text == ""
+		and Belegung.code_bei("waffe_1", 0) == "k%d" % KEY_1, "Standardbelegung stellt alles zurück")
+	_taste(KEY_ESCAPE)
+	await process_frame
+	await process_frame
+	pruefe(seite.tasten == null and seite._fenster.visible and is_instance_valid(seite), "Esc schließt die Tastenbelegung, die Einstellungen bleiben")
+	seite.schliessen()
+	await process_frame
+	# Gamepad im Spiel: Gerät erkennen, Namen im HUD, Stick und Abzug, Pause mit Start
+	Steuerung.wechseln(Steuerung.SCHIESSSTAND)
+	await warte_bis(func(): return current_scene != null and not (current_scene is Hauptmenue) and current_scene.is_node_ready(), 10.0)
+	var huds := current_scene.find_children("*", "Hud", false, false) if current_scene else []
+	if huds.size() != 1:
+		pruefe(false, "Schießstand mit HUD für den Gamepad-Test")
+	else:
+		var hud := huds[0] as Hud
+		_taste(KEY_W)
+		await process_frame
+		await warte(0.15)
+		pruefe(not Steuerung.pad_aktiv and hud._hilfe.text.begins_with("WASD laufen") and hud._granate.text.begins_with("G "),
+			"Tastatur: Hilfe und Gürtel mit Tasten (%s)" % hud._hilfe.text.get_slice("\n", 0))
+		_knopf(JOY_BUTTON_LEFT_SHOULDER)
+		await process_frame
+		await warte(0.15)
+		pruefe(Steuerung.pad_aktiv and hud._hilfe.text.begins_with("LS laufen · RS umsehen") and hud._granate.text.begins_with("LB ")
+			and hud._hieb.text.begins_with("R3 ·"), "Gamepad: Hilfe und Gürtel mit Knöpfen (%s)" % hud._hilfe.text.get_slice("\n", 0))
+		_achse(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+		pruefe(Input.is_action_pressed("schiessen"), "RT schießt")
+		_achse(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+		pruefe(not Input.is_action_pressed("schiessen"), "RT losgelassen")
+		_achse(JOY_AXIS_RIGHT_X, 1.0)
+		pruefe(Input.get_vector("blick_links", "blick_rechts", "blick_hoch", "blick_runter").x > 0.9, "rechter Stick sieht sich um")
+		_achse(JOY_AXIS_RIGHT_X, 0.0)
+		_knopf(JOY_BUTTON_START)
+		await process_frame
+		await process_frame
+		pruefe(paused and hud.pause.visible and hud.pause._fuss.text.begins_with("Start oder B weiter"), "Start hält an, das Pausenmenü nennt die Knöpfe (%s)" % hud.pause._fuss.text)
+		_knopf(JOY_BUTTON_B)
+		await process_frame
+		await process_frame
+		pruefe(not paused and not hud.pause.visible, "B spielt weiter")
+		_taste(KEY_W)
+		await process_frame
+		pruefe(not Steuerung.pad_aktiv and hud._hilfe.text.begins_with("WASD"), "zurück zur Tastatur")
+	paused = false
+	Belegung.zurueck(belegung)
+	Einstellungen.zurueck(stand)
+	Steuerung.setze_pad_stufe(vorher[0])
+	Steuerung.blick_umkehren = vorher[1]
+	Steuerung.zielhilfe = vorher[2]
+
+
 # --- Bestwerte und Herausforderungen ---------------------------------------------------------------
 
 func teste_herausforderungen() -> void:
@@ -4226,6 +4378,14 @@ func teste_englisch() -> void:
 		s.queue_free()
 		await process_frame
 	m.editor = null
+	var einst := m.einstellungen_oeffnen()
+	await process_frame
+	var tasten := einst.tasten_oeffnen()
+	await process_frame
+	reste = _reste(tasten)
+	pruefe(reste.is_empty() and (tasten.knoepfe.springen[0] as Button).text == "Space", "Tastenbelegung auf Englisch (%s)" % [reste])
+	einst.schliessen()
+	await process_frame
 	var skills := Skillmenue.new()
 	skills.menue = m
 	m.add_child(skills)
