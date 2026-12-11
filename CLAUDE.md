@@ -46,6 +46,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   noch der gemeinsame Baukasten aller Einrichtungs-Klassen (`_in`, `_ort`, `_wand`, Leuchtkästen, Strahler, Schauwaffen, Bausteine
   fürs Leben wie `_ding`, `_spind`, `_notiz`). Möbel nie auf Leitlinien, Kaufplätze (`BunkerPlan.PLAETZE`) oder die festen
   Spielerorte in `test_ablauf.gd` stellen. `BunkerPlan.strecken` rastet nur an Wänden von Räumen mit `linien = true` ein.
+- Tastenbelegung: Eine neue Aktion bekommt ihre Taste in `Steuerung.BELEGUNG` (bzw. `MAUS`), ihren Gamepad-Knopf in
+  `Belegung.PAD_STANDARD` und eine Zeile in `Belegung.GRUPPEN`/`NAMEN` (`kern/belegung.gd`), dann ist sie frei belegbar.
+  Sichtbare Hinweise nennen Tasten nie fest: `Steuerung.taste("benutzen")` bzw. `{aktion}` im Text eines Kaufpunkts
+  (`Steuerung.tasten_einsetzen`). Menüs brauchen einen Fokus (Gamepad: Steuerkreuz, A, B = `ui_cancel`).
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

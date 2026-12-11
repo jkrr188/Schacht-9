@@ -1,7 +1,7 @@
 class_name Kopflampe
 extends Node3D
 ## Kopflampe der Geisterschicht: sitzt am Helm knapp über den Augen und folgt dem Blick mit etwas Nachlauf, ihr Kegel
-## steht im Staub der Luft. T schaltet sie ein und aus, T halten dreht den Dynamo: Das lädt den Akku, surrt aber, und
+## steht im Staub der Luft. Aktion „lampe“ (ab Werk T, am Gamepad Steuerkreuz ↑) schaltet sie, halten dreht den Dynamo: Das lädt den Akku, surrt aber, und
 ## das hören Zombies. Der Akku hält gut zwei Minuten; unter gut einem Fünftel wird das Licht trüb und zuckt.
 ## Zombies sehen das Licht: Mit brennender Lampe ist man auch im Dunkeln weithin zu sehen (Spieler.eigenlicht).
 ## Kommt ein Zombie nah, zuckt die Lampe – eine Warnung, wenn man ihn nicht sieht (Geisterschicht.flacker_rate).
@@ -111,7 +111,7 @@ func tick(delta: float, taste: bool) -> void:
 	if an and akku <= 0.0 and vorher > 0.0:
 		an = false
 		_klick.play()
-		Steuerung.melden(tr("Akku leer · T halten: kurbeln"))
+		Steuerung.melden(Steuerung.tasten_einsetzen(tr("Akku leer · {lampe} halten: kurbeln")))
 		geschaltet.emit(false)
 	if kurbelt:
 		_laerm -= delta
@@ -150,7 +150,7 @@ func helligkeit() -> float:
 func schalten() -> void:
 	if not an and akku <= 0.0:
 		_klick.play()
-		Steuerung.melden(tr("Akku leer · T halten: kurbeln"))
+		Steuerung.melden(Steuerung.tasten_einsetzen(tr("Akku leer · {lampe} halten: kurbeln")))
 		return
 	an = not an
 	_klick.play()

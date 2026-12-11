@@ -88,6 +88,8 @@ var _schritte: AudioStreamPlayer
 var _messen := 0.0
 var _kauf_suche := 0.0
 var _wurf_pause := 0.0
+var _pad_voll := 0.0              ## so lange liegt der rechte Stick schon waagerecht am Anschlag (Gamepad.blick)
+var _sprint_fest := false         ## Gamepad: L3 rastet den Sprint ein, bis man langsamer wird oder sich duckt
 
 
 func _ready() -> void:
@@ -144,12 +146,33 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Steuerung.ist_gefangen() and not tot:
-		var zielt := waffe.zielen if waffe else 0.0
-		var e := lerpf(Steuerung.empfindlichkeit, Steuerung.empfindlichkeit_visier, zielt)
-		if waffe and waffe.werte.fov_visier < Waffe.FOV_VISIER:
-			# Optik mit Vergrößerung: Maus im selben Verhältnis langsamer wie das Bild größer
-			e *= lerpf(1.0, tan(deg_to_rad(waffe.werte.fov_visier) / 2.0) / tan(deg_to_rad(Waffe.FOV_VISIER) / 2.0), zielt)
-		blick_drehen(Vector2(event.relative.x, -event.relative.y) * e * 57.2958)
+		var e := Steuerung.empfindlichkeit * zielruhe()
+		var hoch: float = event.relative.y if Steuerung.blick_umkehren else -event.relative.y
+		blick_drehen(Vector2(event.relative.x, hoch) * e * 57.2958)
+
+
+## So viel ruhiger läuft der Blick gerade (Maus und Gamepad): beim Zielen um den Faktor aus den Einstellungen, mit einer
+## vergrößernden Optik im selben Verhältnis langsamer, wie das Bild größer wird.
+func zielruhe() -> float:
+	var zielt := waffe.zielen if waffe else 0.0
+	var f := lerpf(1.0, Steuerung.visier_faktor, zielt)
+	if waffe and waffe.werte.fov_visier < Waffe.FOV_VISIER:
+		f *= lerpf(1.0, tan(deg_to_rad(waffe.werte.fov_visier) / 2.0) / tan(deg_to_rad(Waffe.FOV_VISIER) / 2.0), zielt)
+	return f
+
+
+## Umsehen mit dem rechten Stick (kern/gamepad.gd): Tempo aus den Einstellungen, beim Zielen ruhiger wie die Maus,
+## über einem Gegner etwas langsamer (Zielhilfe, abschaltbar).
+func _pad_blick(delta: float) -> void:
+	var stick := Input.get_vector("blick_links", "blick_rechts", "blick_hoch", "blick_runter") if Steuerung.ist_gefangen() and not tot else Vector2.ZERO
+	if stick == Vector2.ZERO:
+		_pad_voll = 0.0
+		return
+	_pad_voll = _pad_voll + delta if absf(stick.x) > 0.95 else 0.0
+	var faktor := Steuerung.pad_stufe * zielruhe()
+	if Steuerung.zielhilfe and Steuerung.pad_aktiv:
+		faktor *= Gamepad.zielhilfe(kamera.global_position, -kamera.global_basis.z, get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE))
+	blick_drehen(Gamepad.blick(stick, _pad_voll, Steuerung.blick_umkehren) * faktor * delta)
 
 
 ## Blick um dreh Grad drehen (x = nach rechts, y = nach oben).
@@ -167,11 +190,17 @@ func _physics_process(delta: float) -> void:
 	tarnung.uhr += delta
 	var steuert := Steuerung.ist_gefangen() and not tot
 	var eingabe := Input.get_vector("links", "rechts", "vor", "zurueck") if steuert else Vector2.ZERO
+	# Gamepad: Sprint einrasten (Stick gedrückt halten und zugleich laufen ist unbequem); löst sich, wenn man langsamer wird
+	if steuert and Steuerung.pad_aktiv and Input.is_action_just_pressed("sprinten"):
+		_sprint_fest = true
+	elif eingabe.y > -0.5 or not steuert:
+		_sprint_fest = false
 	# aus dem Sprint ducken startet das Rutschen; Loslassen beendet es (man steht wieder auf)
 	var lief := sprintet_mit(eingabe)
 	var ducken := Input.is_action_pressed("ducken") and steuert
 	if lief and steuert and Input.is_action_just_pressed("ducken"):
 		rutschen_starten()
+		_sprint_fest = false
 	if rutschen.aktiv and ((steuert and not ducken) or _boden_zeit > 0.15 or tot):
 		rutschen.beenden()
 	_duckt = ducken or rutschen.aktiv
@@ -231,6 +260,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_pad_blick(delta)
 	if not tot:
 		gesundheit.tick(delta)
 		var benutzen := Input.is_action_just_pressed("benutzen") and Steuerung.ist_gefangen()
@@ -506,7 +536,12 @@ func sprintet() -> bool:
 
 
 func sprintet_mit(eingabe: Vector2) -> bool:
-	return Input.is_action_pressed("sprinten") and eingabe.y < -0.5 and not _duckt and is_on_floor()
+	return (Input.is_action_pressed("sprinten") or _sprint_fest) and eingabe.y < -0.5 and not _duckt and is_on_floor()
+
+
+## Steht etwas zum Benutzen in Reichweite und wurde gerade gedrückt? Dann lädt derselbe Knopf nicht nach (Gamepad: X).
+func benutzt_gerade() -> bool:
+	return kaufpunkt != null and Input.is_action_just_pressed("benutzen")
 
 
 func horizontal_tempo() -> float:

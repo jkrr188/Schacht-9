@@ -51,6 +51,8 @@ func _alle() -> void:
 	await teste_stoffe()
 	teste_spielgefuehl()
 	teste_einstellungen()
+	teste_belegung()
+	teste_gamepad()
 	teste_herausforderungen()
 	await teste_trefferpause()
 	await teste_blockmaenner()
@@ -906,7 +908,7 @@ func teste_geisterschicht() -> void:
 		if BunkerPlan.etage_des_bereichs(n) == BunkerPlan.etage_des_bereichs(BunkerPlan.LAGER):
 			pruefe(maske & Bunker.ebene_von(n) != 0, "… und den Nachbarn %d" % n)
 	pruefe(Geisterschicht.SPUK_ARTEN.size() >= 6 and Geisterschicht.SPUK_PAUSEN < 1.0, "Spuk: mehrere Arten, Schreckmomente öfter")
-	for text in ["Geisterschicht", "T: Kopflampe · T halten: kurbeln", "Akku leer · T halten: kurbeln", "Kopflampe",
+	for text in ["Geisterschicht", "{lampe}: Kopflampe · {lampe} halten: kurbeln", "Akku leer · {lampe} halten: kurbeln", "Kopflampe",
 			"Ersatzakku · Kopflampe %d %%", "Schacht 9 · Geisterschicht"]:
 		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)
 
@@ -1706,6 +1708,116 @@ func teste_blockmaenner() -> void:
 		pruefe(f.hat_kopf(), "%s: Kopf wieder dran" % sorte)
 	welt.queue_free()
 	await process_frame
+
+
+# --- Tastenbelegung (kern/belegung.gd) -------------------------------------------------------------
+
+func teste_belegung() -> void:
+	var stand := Belegung.stand()
+	Belegung.zuruecksetzen()
+	var ab_werk := Belegung.standard()
+	pruefe(Belegung.aktionen().size() == ab_werk.size() and Belegung.aktionen().size() >= 20, "jede belegbare Aktion hat ihren Standard")
+	for a in Belegung.aktionen():
+		pruefe(Belegung.NAMEN.has(a) and Englisch.TEXTE.has(Belegung.NAMEN[a]), "%s hat einen Namen, auch auf Englisch" % a)
+		pruefe(InputMap.has_action(a), "%s steht in der InputMap" % a)
+	for a: String in Steuerung.BELEGUNG:
+		pruefe(a in Steuerung.FEST or a in ab_werk, "Taste %s ist fest oder belegbar" % a)
+	pruefe(Belegung.konflikte().is_empty(), "ab Werk ist nichts doppelt belegt (%s)" % [Belegung.konflikte()])
+	pruefe(Belegung.code_bei("schiessen", 0) == "m%d" % MOUSE_BUTTON_LEFT and Belegung.code_bei("schiessen", Belegung.PAD) == "a%d+" % JOY_AXIS_TRIGGER_RIGHT,
+		"Schießen: Linksklick und RT")
+	pruefe(Belegung.code_bei("ducken", 0) == "k%d" % KEY_CTRL and Belegung.code_bei("ducken", 1) == "k%d" % KEY_C, "Ducken auf Strg und C")
+	pruefe(Belegung.code_bei("benutzen", Belegung.PAD) == Belegung.code_bei("nachladen", Belegung.PAD), "X lädt nach oder benutzt (ohne Konflikt)")
+	pruefe(Belegung.laufen_text(false) == "WASD" and Belegung.laufen_text(true) == "LS"
+		and Belegung.richtungen_text(Belegung.BLICK, true) == "RS", "Laufen heißt WASD bzw. LS, Umsehen RS")
+	# Texte und Ereignisse hin und zurück
+	for code: String in ["k87", "m1", "m5", "j0", "j11", "a5+", "a1-"]:
+		var e := Belegung.ereignis(code)
+		if not (e is InputEventJoypadMotion):
+			e.set("pressed", true)
+		pruefe(Belegung.code_von(e) == code, "%s wird ein Ereignis und zurück" % code)
+		pruefe(Belegung.text(code) != "", "%s hat einen Namen (%s)" % [code, Belegung.text(code)])
+	for kaputt: String in ["", "x1", "k", "kabc", "a9+", "a2", "j99", "m0", "k-3"]:
+		pruefe(Belegung.ereignis(kaputt) == null, "„%s“ ist keine Eingabe" % kaputt)
+	var schwach := InputEventJoypadMotion.new()
+	schwach.axis = JOY_AXIS_RIGHT_X
+	schwach.axis_value = 0.3
+	pruefe(Belegung.code_von(schwach) == "", "kleine Stickbewegung belegt nichts")
+	pruefe(Belegung.text("a5+") == "RT" and Belegung.text("j9") == "LB" and Belegung.text("m1") == "Linksklick", "Namen der Eingaben")
+	Belegung.sony = true
+	pruefe(Belegung.text("j0") == "Kreuz" and Belegung.text("a4+") == "L2", "Sony-Pads heißen Kreuz, L2 …")
+	Belegung.sony = false
+	# Belegen, Konflikte, feste Tasten, falsche Plätze
+	pruefe(not Belegung.setze("granate", 0, "j3") and not Belegung.setze("granate", Belegung.PAD, "k82"), "Gamepad nur auf den Gamepad-Platz, Tasten nicht dorthin")
+	pruefe(not Belegung.setze("granate", 0, "k%d" % KEY_ESCAPE) and not Belegung.setze("granate", 0, "k%d" % KEY_F3)
+		and not Belegung.setze("granate", Belegung.PAD, "j%d" % JOY_BUTTON_START), "Esc, F3 und Start sind fest")
+	pruefe(Belegung.setze("granate", 0, "k%d" % KEY_R), "Handgranate auf R")
+	var k := Belegung.konflikte()
+	pruefe(k.get("granate", []) == ["nachladen"] and k.get("nachladen", []) == ["granate"], "R ist jetzt doppelt (%s)" % [k])
+	pruefe(Belegung.doppelt("granate", 0) == ["nachladen"] and Belegung.doppelt("granate", Belegung.PAD).is_empty(), "nur der Tastenplatz ist doppelt")
+	Belegung.anwenden()
+	var r := InputEventKey.new()
+	r.physical_keycode = KEY_R
+	r.pressed = true
+	pruefe(r.is_action("granate") and r.is_action("nachladen"), "R löst jetzt beide aus")
+	var g := InputEventKey.new()
+	g.physical_keycode = KEY_G
+	g.pressed = true
+	pruefe(not g.is_action("granate"), "G wirft keine Granate mehr")
+	var rt := InputEventJoypadMotion.new()
+	rt.device = 1
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 0.8
+	pruefe(rt.is_action_pressed("schiessen"), "RT schießt (auch am zweiten Gamepad)")
+	pruefe(Belegung.setze("granate", 1, "") and Belegung.setze("granate", Belegung.PAD, ""), "Plätze lassen sich leeren")
+	# Speichern: nur Abweichungen, fremde Abschnitte bleiben, kaputte Werte fliegen raus
+	var cfg := ConfigFile.new()
+	cfg.set_value("fremd", "wert", 7)
+	Belegung.speichern(cfg)
+	pruefe(cfg.has_section(Belegung.ABSCHNITT) and cfg.get_section_keys(Belegung.ABSCHNITT) == PackedStringArray(["granate"]), "nur die geänderte Aktion wird gespeichert")
+	Belegung.zuruecksetzen()
+	Belegung.laden(cfg)
+	pruefe(Belegung.code_bei("granate", 0) == "k%d" % KEY_R and Belegung.code_bei("granate", Belegung.PAD) == "", "Belegung übersteht Speichern und Laden")
+	Belegung.zuruecksetzen()
+	Belegung.speichern(cfg)
+	pruefe(not cfg.has_section(Belegung.ABSCHNITT) and int(cfg.get_value("fremd", "wert", 0)) == 7, "ab Werk kein Abschnitt [tasten], Fremdes bleibt")
+	var kaputt := ConfigFile.new()
+	kaputt.set_value(Belegung.ABSCHNITT, "granate", ["k%d" % KEY_ESCAPE, "j2", "zz"])
+	kaputt.set_value(Belegung.ABSCHNITT, "gibtsnicht", ["k82", "", ""])
+	kaputt.set_value(Belegung.ABSCHNITT, "nahkampf", "k82")
+	Belegung.laden(kaputt)
+	pruefe(Belegung.code_bei("granate", 0) == "" and Belegung.code_bei("granate", 1) == "" and Belegung.code_bei("granate", Belegung.PAD) == ""
+		and not Belegung.plaetze.has("gibtsnicht") and Belegung.code_bei("nahkampf", 0) == "k%d" % KEY_V, "kaputte Belegung wird beim Laden bereinigt")
+	# Steuerung schreibt die Belegung mit
+	Belegung.setze("kern", 1, "k%d" % KEY_T)
+	var alles := ConfigFile.new()
+	Steuerung._eintragen(alles)
+	pruefe(alles.get_value(Belegung.ABSCHNITT, "kern", []) == ["k%d" % KEY_Q, "k%d" % KEY_T, "j%d" % JOY_BUTTON_RIGHT_SHOULDER], "Steuerung speichert die Belegung mit")
+	pruefe(Steuerung.tasten_einsetzen("{korb_runter} nach unten") == "F nach unten" and Steuerung.tasten_einsetzen("ohne") == "ohne", "Hinweise bekommen die Taste eingesetzt")
+	Belegung.zurueck(stand)
+
+
+## Umsehen mit dem Stick: Kurve, Wende am Anschlag, Umkehren und Zielhilfe über Gegnern.
+func teste_gamepad() -> void:
+	pruefe(Gamepad.blick(Vector2.ZERO) == Vector2.ZERO, "Stick in Ruhe dreht nicht")
+	var voll := Gamepad.blick(Vector2(1, 0))
+	nahe(voll.x, Gamepad.DREH, "voller Ausschlag dreht mit DREH Grad je Sekunde")
+	pruefe(Gamepad.blick(Vector2(0.5, 0)).x < voll.x * 0.3, "halber Ausschlag dreht viel feiner (Kurve)")
+	pruefe(Gamepad.blick(Vector2(0, -1)).y > 0.0 and Gamepad.blick(Vector2(0, -1), 0.0, true).y < 0.0, "Stick hoch sieht hoch, umgekehrt runter")
+	pruefe(absf(Gamepad.blick(Vector2(0, -1)).y) < voll.x, "hoch und runter langsamer als seitwärts")
+	nahe(Gamepad.blick(Vector2(1, 0), 2.0).x, Gamepad.DREH * Gamepad.WENDE, "am Anschlag dreht man nach kurzer Zeit schneller")
+	nahe(Gamepad.blick(Vector2(1, 0), 0.1).x, Gamepad.DREH, "… aber nicht sofort")
+	var welt := Node3D.new()
+	root.add_child(welt)
+	var ziel := Node3D.new()
+	welt.add_child(ziel)
+	ziel.global_position = Vector3(0, 0, -10)
+	var auge := Vector3(0, 1.6, 0)
+	pruefe(Gamepad.zielhilfe(auge, Vector3(0, 0, -1), [ziel]) < 0.7, "Fadenkreuz auf dem Gegner: Blick ruhiger")
+	pruefe(Gamepad.zielhilfe(auge, Vector3(1, 0, -1).normalized(), [ziel]) == 1.0, "daneben dreht der Blick wie immer")
+	pruefe(Gamepad.zielhilfe(auge, Vector3(0, 0, 1), [ziel]) == 1.0, "hinter einem zählt er nicht")
+	ziel.global_position = Vector3(0, 0, -80)
+	pruefe(Gamepad.zielhilfe(auge, Vector3(0, 0, -1), [ziel]) == 1.0, "zu weit weg hilft nichts")
+	welt.free()
 
 
 # --- Einstellungen (ui/einstellungen.gd) -----------------------------------------------------------

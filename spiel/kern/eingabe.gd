@@ -1,6 +1,9 @@
 class_name Steuerung
 extends Node
 ## Autoload „Eingabe“: Tastenbelegung, Mausfang, Pause, Vollbild, Mausempfindlichkeit, Grafikstufe, Schwierigkeit und Startwaffe.
+## Die belegbaren Aktionen (frei belegbar für Tastatur, Maus und Gamepad) verwaltet kern/belegung.gd; hier stehen ihre
+## Tasten ab Werk (BELEGUNG, MAUS) und die festen (FEST). Gamepad: Start hält an, A/B bestätigen und schließen in
+## Menüs; welches Gerät zuletzt gespielt hat (pad_aktiv), bestimmt die Tastennamen im HUD (taste).
 ## Esc hält das Spiel an; das Pausenmenü dazu (Weiter, Einstellungen, Hauptmenü) hängt am HUD (ui/pausenmenue.gd).
 ## Im Hauptmenü (Gruppe „menue“) bleibt die Maus frei und es gibt keine Pause; F3 führt aus jeder Map dorthin zurück.
 ## Einstellungen werden in user://einstellungen.cfg gespeichert (~/.local/share/schacht-9/).
@@ -16,6 +19,10 @@ const BELEGUNG := {
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}
 const MAUS := {"schiessen": MOUSE_BUTTON_LEFT, "zielen": MOUSE_BUTTON_RIGHT,
 	"waffe_weiter": MOUSE_BUTTON_WHEEL_DOWN, "waffe_zurueck": MOUSE_BUTTON_WHEEL_UP}
+## Nicht belegbar: Diese Tasten (und Start am Gamepad) gelten immer.
+const FEST := ["vollbild", "pause", "grafik", "szene", "messwerte"]
+const PAD_STUFE_MIN := 0.3
+const PAD_STUFE_MAX := 3.0
 const DATEI := "user://einstellungen.cfg"
 const MENUE := "res://ui/menue.tscn"
 const GRUPPE_MENUE := &"menue"
@@ -45,12 +52,17 @@ static var messwerte := false                     ## F4: Messwerte (Grafikkarte,
 static var meldung := ""
 static var meldung_bis := 0
 static var _gefangen_seit := 0
+static var pad_aktiv := false                     ## zuletzt mit dem Gamepad gespielt (sonst Tastatur und Maus)
+static var tasten_stand := 0                      ## zählt hoch, wenn Gerät oder Belegung wechseln (HUD schreibt dann neu)
+static var pad_stufe := 1.0                       ## Tempo des Umsehens mit dem rechten Stick
+static var blick_umkehren := false                ## hoch und runter vertauscht (Maus und Gamepad)
+static var zielhilfe := true                      ## Gamepad: Blick über Gegnern etwas langsamer (kern/gamepad.gd)
 static var _bestwerte_offen := false              ## Bestwerte der Grube sind noch nicht gespeichert
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for aktion in BELEGUNG:
+	for aktion: String in FEST:
 		_aktion(aktion)
 		for taste in BELEGUNG[aktion]:
 			var e := InputEventKey.new()
@@ -62,11 +74,14 @@ func _ready() -> void:
 			var e := InputEventKey.new()
 			e.keycode = taste
 			InputMap.action_add_event(aktion, e)
-	for aktion in MAUS:
-		_aktion(aktion)
-		var m := InputEventMouseButton.new()
-		m.button_index = MAUS[aktion]
-		InputMap.action_add_event(aktion, m)
+	# Gamepad: Start hält an, in Menüs bestätigt A und B geht zurück (das Steuerkreuz und der linke Stick wandern schon)
+	for paar: Array in [["pause", JOY_BUTTON_START], ["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var knopf := InputEventJoypadButton.new()
+		knopf.device = -1
+		knopf.button_index = paar[1]
+		InputMap.action_add_event(paar[0], knopf)
+	Belegung.zuruecksetzen()
+	Belegung.anwenden()
 	# neue Busse („Raum“ entsteht erst in einer Map) bekommen ihre Lautstärke aus den Einstellungen
 	AudioServer.bus_layout_changed.connect(_busse_neu, CONNECT_DEFERRED)
 	AudioServer.bus_renamed.connect(_bus_umbenannt, CONNECT_DEFERRED)
@@ -85,6 +100,51 @@ func _bus_umbenannt(_nummer: int, _alt: StringName, _neu: StringName) -> void:
 func _aktion(name: String) -> void:
 	if not InputMap.has_action(name):
 		InputMap.add_action(name)
+
+
+## Merkt sich, ob zuletzt Gamepad oder Tastatur/Maus gespielt hat (für die Tastennamen), und gibt einem Menü, das
+## gerade keinen Fokus hat, einen, sobald das Gamepad drückt.
+func _input(event: InputEvent) -> void:
+	var vom_pad := event is InputEventJoypadButton or (event is InputEventJoypadMotion
+		and absf((event as InputEventJoypadMotion).axis_value) >= Belegung.ACHSE_SCHWELLE)
+	var von_tasten := event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion
+		and (event as InputEventMouseMotion).relative.length() > 6.0)
+	if vom_pad:
+		var sony := _sony(event.device)
+		if not pad_aktiv or sony != Belegung.sony:
+			pad_aktiv = true
+			Belegung.sony = sony
+			tasten_stand += 1
+		if not ist_gefangen() and _fokus_sichern():
+			get_viewport().set_input_as_handled()   # der erste Druck weckt das Menü nur, er wählt noch nichts
+	elif von_tasten and pad_aktiv:
+		pad_aktiv = false
+		tasten_stand += 1
+
+
+## Pads von Sony heißen „PS4 Controller“, „DualSense Wireless Controller“ …
+static func _sony(geraet: int) -> bool:
+	var name := Input.get_joy_name(geraet).to_lower()
+	for wort: String in ["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense", "sony"]:
+		if name.contains(wort):
+			return true
+	return false
+
+
+## Ohne Fokus kann das Gamepad in einem Menü nichts wählen: das oberste sichtbare Bedienelement bekommt ihn.
+## Gibt true zurück, wenn es dafür einen Fokus setzen musste.
+func _fokus_sichern() -> bool:
+	var ansicht := get_viewport()
+	if ansicht.gui_get_focus_owner() != null:
+		return false
+	var oben: Control = null
+	for n in get_tree().root.find_children("*", "Control", true, false):
+		var c := n as Control
+		if c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and not (c is BaseButton and (c as BaseButton).disabled):
+			oben = c   # was später im Baum steht, liegt obenauf
+	if oben:
+		oben.grab_focus()
+	return oben != null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,6 +226,32 @@ static func setze_visier_faktor(wert: float) -> void:
 
 
 ## Grafikstufe wählen (F2 oder Einstellungsmenü), sofort anwenden und speichern.
+## Tempo des Umsehens mit dem rechten Stick (Gamepad).
+static func setze_pad_stufe(wert: float) -> void:
+	pad_stufe = clampf(wert, PAD_STUFE_MIN, PAD_STUFE_MAX)
+
+
+## Name der Taste (oder des Gamepad-Knopfs, wenn zuletzt das Gamepad gespielt hat), die eine Aktion auslöst: „E“, „X“, „–“.
+static func taste(aktion: String) -> String:
+	return Belegung.text_von(aktion, pad_aktiv)
+
+
+## Setzt die Tasten der Belegung in einen Text ein: „{korb_runter} nach unten“ wird „F nach unten“ (am Gamepad
+## „Steuerkreuz ↓ nach unten“). So schreiben Maps Hinweise, ohne eine Taste fest zu nennen.
+static func tasten_einsetzen(text: String) -> String:
+	if not text.contains("{"):
+		return text
+	for aktion in Belegung.aktionen():
+		text = text.replace("{%s}" % aktion, taste(aktion))
+	return text
+
+
+## Belegung geändert (Seite Tastenbelegung): in die InputMap und das HUD schreibt seine Hinweise neu.
+static func belegung_anwenden() -> void:
+	Belegung.anwenden()
+	tasten_stand += 1
+
+
 static func setze_grafik(stufe: int) -> void:
 	grafik_stufe = clampi(stufe, 0, Grafik.NAMEN.size() - 1)
 	Grafik.anwenden(Engine.get_main_loop() as SceneTree, grafik_stufe)
@@ -272,6 +358,11 @@ func _laden() -> void:
 	if cfg.load(DATEI) != OK:
 		Einstellungen.anwenden()
 		return
+	Belegung.laden(cfg)
+	Belegung.anwenden()
+	setze_pad_stufe(float(cfg.get_value("pad", "stufe", 1.0)))
+	zielhilfe = bool(cfg.get_value("pad", "zielhilfe", true))
+	blick_umkehren = bool(cfg.get_value("maus", "umkehren", false))
 	skilltree.laden(cfg)
 	herausforderungen.laden(cfg)
 	herausforderungen.eintragen("wellen_welle", skilltree.beste_welle)   # Bestwert aus der Zeit vor den Herausforderungen
@@ -306,6 +397,10 @@ static func _speichern() -> void:
 static func _eintragen(cfg: ConfigFile) -> void:
 	cfg.set_value("maus", "stufe", maus_stufe)
 	cfg.set_value("maus", "visier", visier_faktor)
+	cfg.set_value("maus", "umkehren", blick_umkehren)
+	cfg.set_value("pad", "stufe", pad_stufe)
+	cfg.set_value("pad", "zielhilfe", zielhilfe)
+	Belegung.speichern(cfg)
 	cfg.set_value("grafik", "stufe", grafik_stufe)
 	cfg.set_value("partie", "schwierigkeit", schwierigkeit)
 	cfg.set_value("partie", "startwaffe", startwaffe)

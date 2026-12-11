@@ -484,6 +484,8 @@ func _waehlen(id: String) -> void:
 		_info_naechste.add_theme_color_override("font_color", GRUEN if baum.ist_an(id) else GRAU)
 		_info_preis.text = ""
 		_info_grund.text = "Klick oder Enter: ausschalten" if baum.ist_an(id) else "Klick oder Enter: einschalten"
+		if Steuerung.pad_aktiv:
+			_info_grund.text = tr("%s: ausschalten" if baum.ist_an(id) else "%s: einschalten") % Belegung.knopf(JOY_BUTTON_A)
 		_info_grund.add_theme_color_override("font_color", farbe.lerp(Color.WHITE, 0.4))
 		return
 	var grund := baum.hindernis(id)
@@ -502,7 +504,7 @@ func _waehlen(id: String) -> void:
 	var preis := Skilltree.kosten(id, n)
 	_info_preis.text = tr("%d Kernsplitter") % preis
 	if grund == "":
-		_info_grund.text = "Klick oder Enter: lernen"
+		_info_grund.text = tr("%s: lernen") % Belegung.knopf(JOY_BUTTON_A) if Steuerung.pad_aktiv else "Klick oder Enter: lernen"
 		_info_grund.add_theme_color_override("font_color", GRUEN)
 	elif grund == "Zu wenig Kernsplitter":
 		_info_grund.text = tr("Es fehlen noch %d Kernsplitter. Jede Welle bringt drei.") % (preis - baum.splitter)
@@ -520,11 +522,12 @@ func _waehlen(id: String) -> void:
 ## Hinweis, wie man einen gelernten Perk der Tiefenschicht an- oder ablegt.
 func _umlegen_text(id: String) -> String:
 	var baum := Steuerung.skilltree
+	var y := Belegung.knopf(JOY_BUTTON_Y)
 	if baum.ausgeruestet(id):
-		return tr("Rechtsklick oder R: ablegen")
+		return tr("%s: ablegen") % y if Steuerung.pad_aktiv else tr("Rechtsklick oder R: ablegen")
 	if baum.belegt() >= baum.plaetze():
 		return tr("Alle %d Plätze belegt: erst einen anderen Perk ablegen (Rechtsklick)") % baum.plaetze()
-	return tr("Rechtsklick oder R: ausrüsten")
+	return tr("%s: ausrüsten") % y if Steuerung.pad_aktiv else tr("Rechtsklick oder R: ausrüsten")
 
 
 ## Perk der Tiefenschicht an- oder ablegen (Rechtsklick, R; voll ausgebaut auch Klick). Speichert gleich.
@@ -568,11 +571,17 @@ func _zuruecksetzen() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and Skilltree.ist_ausruestbar(gewaehlt):
+	var r: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R
+	var knopf := (event as InputEventJoypadButton).button_index if event is InputEventJoypadButton and event.pressed else -1
+	if (r or knopf == JOY_BUTTON_Y) and Skilltree.ist_ausruestbar(gewaehlt):
 		get_viewport().set_input_as_handled()
 		umlegen(gewaehlt)
 		return
-	if event.is_action_pressed("pause"):
+	if knopf in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:   # Gamepad: LB/RB blättern die Seiten
+		get_viewport().set_input_as_handled()
+		zeige_seite(posmod(seite + (1 if knopf == JOY_BUTTON_RIGHT_SHOULDER else -1), Skilltree.SEITEN.size()))
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		queue_free()
 

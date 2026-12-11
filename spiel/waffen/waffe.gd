@@ -251,7 +251,7 @@ func _process(delta: float) -> void:
 		var drueckt := Input.is_action_just_pressed("schiessen") if werte.halbautomatisch else Input.is_action_pressed("schiessen")
 		if drueckt:
 			schiessen()
-		if Input.is_action_just_pressed("nachladen") and nahkampf_weg() <= 0.0:
+		if Input.is_action_just_pressed("nachladen") and nahkampf_weg() <= 0.0 and not spieler.benutzt_gerade():
 			nachladen()
 	_bewegung(delta)
 	_haende_bewegen(delta)

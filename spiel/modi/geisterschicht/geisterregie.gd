@@ -74,7 +74,7 @@ func _hud_verbinden() -> void:
 	anzeige.verbinden(lampe)
 	hud.add_child(anzeige)
 	hud.ansage(tr("Schacht 9 · Geisterschicht"), Color(0.72, 0.84, 1.0))
-	Steuerung.melden(tr("T: Kopflampe · T halten: kurbeln"))
+	Steuerung.melden(Steuerung.tasten_einsetzen(tr("{lampe}: Kopflampe · {lampe} halten: kurbeln")))
 
 
 func zombie_werte(werte: Dictionary) -> Dictionary:

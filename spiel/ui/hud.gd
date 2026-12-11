@@ -76,6 +76,8 @@ var _ende: Control
 var _ende_titel: Label
 var _ende_text: Label
 var _ende_erfolge: Label
+var _ende_statistik := {}         ## fürs Neuschreiben, wenn Gerät oder Belegung wechseln
+var _tasten_stand := -1           ## Steuerung.tasten_stand, mit dem die Tastenhinweise geschrieben sind
 var _ansage_tween: Tween
 var _plus_tween: Tween
 var _bude: Schiessbude
@@ -245,7 +247,8 @@ func _ready() -> void:
 	_hilfe.offset_right = 900
 	_hilfe.offset_bottom = -36
 	_hilfe.modulate = Color(1, 1, 1, 0.5)
-	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen · V Nahkampf\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen"
+	_hilfe.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # schon übersetzt (hilfe_text)
+	_hilfe.text = hilfe_text()
 	_meldung = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_meldung.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_meldung.offset_left = -400
@@ -366,6 +369,8 @@ func _process(delta: float) -> void:
 		_fps.text = tr("%d fps · Grafik %s (F2)") % [Engine.get_frames_per_second(), tr(Grafik.NAMEN[Steuerung.grafik_stufe])]
 		if Steuerung.messwerte:
 			_fps.text += "\n" + Grafik.messwerte(get_viewport())
+	if _tasten_stand != Steuerung.tasten_stand:
+		_tasten_neu()
 	_meldung.text = tr(Steuerung.meldung)
 	_meldung.visible = Time.get_ticks_msec() < Steuerung.meldung_bis
 	_blitz = maxf(_blitz - delta * 2.5, 0.0)
@@ -388,18 +393,65 @@ func _process(delta: float) -> void:
 		_richtung.queue_redraw()
 
 
+## Tastenhilfe unten links mit der aktuellen Belegung: Tastatur und Maus oder (wenn zuletzt damit gespielt) Gamepad.
+func hilfe_text() -> String:
+	var pad := Steuerung.pad_aktiv
+	var oben := [[Belegung.laufen_text(pad), "laufen"]]
+	if pad:
+		oben.append([Belegung.richtungen_text(Belegung.BLICK, true), "umsehen"])
+	for paar: Array in [["sprinten", "sprinten"], ["ducken", "ducken (im Sprint rutschen)"], ["springen", "springen"],
+			["schiessen", "schießen"], ["zielen", "zielen"], ["nachladen", "nachladen"], ["nahkampf", "Nahkampf"]]:
+		oben.append([Steuerung.taste(paar[0]), paar[1]])
+	var unten := []
+	for paar: Array in [["benutzen", "benutzen"], ["granate", "Handgranate"], ["kern", "Resonanzkern"]]:
+		unten.append([Steuerung.taste(paar[0]), paar[1]])
+	var wechseln := Steuerung.taste("waffe_weiter")
+	if not pad:
+		if Belegung.code_bei("waffe_weiter", 0) == "m%d" % MOUSE_BUTTON_WHEEL_DOWN and Belegung.code_bei("waffe_zurueck", 0) == "m%d" % MOUSE_BUTTON_WHEEL_UP:
+			wechseln = tr("Mausrad")
+		if [Steuerung.taste("waffe_1"), Steuerung.taste("waffe_2"), Steuerung.taste("waffe_3")] == ["1", "2", "3"]:
+			wechseln = tr("%s oder 1–3") % wechseln
+	unten.append([wechseln, "Waffe wechseln"])
+	if pad:
+		unten.append([Belegung.knopf(JOY_BUTTON_START), "Pause und Einstellungen"])
+	else:
+		unten.append_array([["+/−", "Mausempfindlichkeit"], ["F2", "Grafikstufe"], ["F3", "Hauptmenü"], ["F11", "Vollbild"],
+			["Esc", "Pause und Einstellungen"]])
+	return "%s\n%s" % [_hilfe_zeile(oben), _hilfe_zeile(unten)]
+
+
+func _hilfe_zeile(paare: Array) -> String:
+	var teile := PackedStringArray()
+	for paar: Array in paare:
+		if paar[0] != "–":
+			teile.append("%s %s" % [paar[0], tr(paar[1])])
+	return " · ".join(teile)
+
+
+## Gerät oder Belegung gewechselt: Hilfe, Gürtel, Kaufhinweis und Endbild mit den neuen Tastennamen.
+func _tasten_neu() -> void:
+	_tasten_stand = Steuerung.tasten_stand
+	_hilfe.text = hilfe_text()
+	if _spieler:
+		_granaten_zeigen()
+		_kauf_hinweis()
+	if _ende.visible:
+		_ende_aktualisieren(_ende_statistik)
+
+
 ## Gürtel: „G ×2   Q ×1“, darüber die Nahkampfwaffe („V · Machete“); der Kern leuchtet in der Farbe der Resonanz, die er zünden würde.
+## Die Buchstaben sind die Tasten der aktuellen Belegung (am Gamepad dessen Knöpfe).
 func _granaten_zeigen() -> void:
 	var g := _spieler.granaten
 	_granate.visible = not _spieler.tot
 	_kern.visible = not _spieler.tot
-	_granate.text = "G ×%d" % g.hand
+	_granate.text = "%s ×%d" % [Steuerung.taste("granate"), g.hand]
 	var nk := _spieler.nahkampf
 	_hieb.visible = not _spieler.tot and nk != null and nk.daten != null
 	if _hieb.visible:
-		_hieb.text = tr("V · %s") % tr(nk.daten.name)
+		_hieb.text = "%s · %s" % [Steuerung.taste("nahkampf"), tr(nk.daten.name)]
 	_granate.modulate = Color(1, 1, 1, 0.85 if g.hand > 0 else 0.3)
-	_kern.text = "Q ×%d" % g.kerne
+	_kern.text = "%s ×%d" % [Steuerung.taste("kern"), g.kerne]
 	var art := waffe.resonanz if waffe and is_instance_valid(waffe) and waffe.resonanz_stufe > 0 else ""
 	var farbe := Resonanz.farbe_von(art) if art != "" else Granate.SCHOCK_FARBE
 	_kern.modulate = Color(farbe, 0.9 if g.kerne > 0 else 0.3)
@@ -413,10 +465,10 @@ func _kauf_hinweis() -> void:
 	var grund := k.hindernis(_spieler)
 	var preis := "" if k.kosten <= 0 else tr(" · %d Punkte") % k.kosten
 	if grund == "":
-		_kauf.text = "E  %s%s" % [tr(k.text), preis]
+		_kauf.text = "%s  %s%s" % [Steuerung.taste("benutzen"), Steuerung.tasten_einsetzen(tr(k.text)), preis]
 		_kauf.modulate = Color(1, 1, 1, 0.95)
 	else:
-		_kauf.text = "%s%s  –  %s" % [tr(k.text), preis, tr(grund)]
+		_kauf.text = "%s%s  –  %s" % [Steuerung.tasten_einsetzen(tr(k.text)), preis, tr(grund)]
 		_kauf.modulate = Color(1.0, 0.55, 0.45, 0.9)
 
 
@@ -540,6 +592,7 @@ func _partie_vorbei(statistik: Dictionary) -> void:
 
 
 func _ende_aktualisieren(statistik: Dictionary) -> void:
+	_ende_statistik = statistik
 	var zeit := int(statistik.get("zeit", 0.0))
 	var stufen := []
 	for i in Wellen.STUFEN_NAMEN.size():
@@ -554,24 +607,39 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		var geschafft: bool = statistik.get("geschafft", false)
 		_ende_titel.text = "Run geschafft" if geschafft else "Du bist gefallen"
 		_ende_titel.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35) if geschafft else Color(0.85, 0.12, 0.08))
-		_ende_text.text = tr("%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neuer Run · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s") % [
+		_ende_text.text = tr("%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\n%s") % [
 			Run.ende_zeile(statistik), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
-			splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), " · ".join(stufen)]
+			splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), _ende_tasten(true, " · ".join(stufen))]
 		return
-	_ende_text.text = tr("Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\nEnter: neue Partie · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s") % [
+	_ende_text.text = tr("Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\n%s") % [
 		statistik.get("welle", 0), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
-		zeit / 60, zeit % 60, splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), " · ".join(stufen)]
+		zeit / 60, zeit % 60, splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), _ende_tasten(false, " · ".join(stufen))]
 
 
+## Letzte Zeilen des Endbilds: womit es weitergeht (Tastatur oder Gamepad).
+func _ende_tasten(run: bool, stufen: String) -> String:
+	if Steuerung.pad_aktiv:
+		var vorlage := "%s: neuer Run · %s: Pause und Hauptmenü\n← / →: Schwierigkeit  %s" if run else "%s: neue Partie · %s: Pause und Hauptmenü\n← / →: Schwierigkeit  %s"
+		return tr(vorlage) % [Belegung.knopf(JOY_BUTTON_A), Belegung.knopf(JOY_BUTTON_START), stufen]
+	var text := "Enter: neuer Run · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s" if run else "Enter: neue Partie · F3: Hauptmenü\n1 / 2 / 3: Schwierigkeit  %s"
+	return tr(text) % stufen
+
+
+## Endbild: 1/2/3 (oder ←/→, Steuerkreuz) wählt die Schwierigkeit, Enter, Leertaste oder A startet neu.
 func _unhandled_input(event: InputEvent) -> void:
-	if not _ende.visible or not (event is InputEventKey and event.pressed and not event.echo):
+	if not _ende.visible or not event.is_pressed() or event.is_echo() or event is InputEventJoypadMotion:
 		return
-	var taste: Key = (event as InputEventKey).physical_keycode
+	var stufe := -1
+	var taste: Key = (event as InputEventKey).physical_keycode if event is InputEventKey else KEY_NONE
 	if taste in [KEY_1, KEY_2, KEY_3]:
-		Steuerung.setze_schwierigkeit(taste - KEY_1)
-		_ende_aktualisieren(_bunker.regie.statistik if _bunker else {})
+		stufe = taste - KEY_1
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		stufe = clampi(Steuerung.schwierigkeit + (1 if event.is_action_pressed("ui_right") else -1), 0, Wellen.STUFEN_NAMEN.size() - 1)
+	if stufe >= 0:
+		Steuerung.setze_schwierigkeit(stufe)
+		_ende_aktualisieren(_bunker.regie.statistik if _bunker else _ende_statistik)
 		get_viewport().set_input_as_handled()
-	elif taste in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+	elif event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		get_tree().paused = false
 		get_tree().reload_current_scene()

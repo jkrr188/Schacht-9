@@ -1,22 +1,25 @@
 class_name Einstellungsmenue
 extends Control
 ## Einstellungen, aus dem Hauptmenü und aus dem Pausenmenü erreichbar: Maus (Empfindlichkeit, beim Zielen),
-## Sichtfeld, Lautstärke je Bus, Grafikstufe (die vorhandenen aus kern/grafik.gd), Vollbild, VSync, Bildratengrenze
-## und Messwerte. Alles wirkt sofort; gespeichert wird beim Schließen (Steuerung._speichern, Abschnitte maus, grafik
-## und einstellungen – Ausrüstung und Skilltree bleiben dabei, wie sie sind). Esc oder „Zurück“ schließt die Seite.
+## Gamepad (Tempo des Umsehens, Zielhilfe), Blick umkehren, Sichtfeld, Lautstärke je Bus, Grafikstufe (die vorhandenen
+## aus kern/grafik.gd), Vollbild, VSync, Bildratengrenze und Messwerte. „Tastenbelegung“ öffnet die Seite zum Neubelegen
+## (ui/tastenmenue.gd). Alles wirkt sofort; gespeichert wird beim Schließen (Steuerung._speichern, Abschnitte maus, pad,
+## grafik und einstellungen – Ausrüstung und Skilltree bleiben dabei, wie sie sind). Esc oder „Zurück“ schließt die Seite.
 
 signal geschlossen
 
 const KNOCHEN := UiStil.KNOCHEN
 
-var regler := {}                 ## Name → HSlider (maus, visier, sichtfeld, ton_<Bus>)
+var regler := {}                 ## Name → HSlider (maus, visier, pad, sichtfeld, ton_<Bus>)
 var werte := {}                  ## Name → Label rechts neben dem Regler
 var stufen: Array[Button] = []   ## Grafikstufen
 var grenzen: Array[Button] = []  ## Bildratengrenze
-var schalter := {}               ## Name → Button (vollbild, vsync, messwerte)
+var schalter := {}               ## Name → Button (umkehren, zielhilfe, vollbild, vsync, messwerte)
 var sprachen: Array[Button] = [] ## Deutsch / English (Sprache.SPRACHEN)
 var zurueck: Button
 var standard: Button
+var tasten_knopf: Button         ## öffnet die Tastenbelegung
+var tasten: Tastenmenue          ## offene Seite Tastenbelegung (sonst null)
 var _k := 1.0
 var _geaendert := false
 var _tick: AudioStreamPlayer
@@ -51,8 +54,11 @@ func _ready() -> void:
 	_abschnitt(links, "Steuerung")
 	_regler(links, "maus", "Mausempfindlichkeit", 0.2, 5.0, 0.05, Steuerung.maus_stufe, _maus)
 	_regler(links, "visier", "Maus beim Zielen", 0.3, 1.5, 0.05, Steuerung.visier_faktor, _visier)
+	_regler(links, "pad", "Gamepad-Blick", Steuerung.PAD_STUFE_MIN, Steuerung.PAD_STUFE_MAX, 0.05, Steuerung.pad_stufe, _pad)
 	_regler(links, "sichtfeld", "Sichtfeld", Einstellungen.SICHTFELD_MIN, Einstellungen.SICHTFELD_MAX, 1.0,
 		roundf(Einstellungen.sichtfeld), _sichtfeld)
+	_schalter(links, "umkehren", "Blick umkehren (hoch und runter)", Steuerung.blick_umkehren, _umkehren)
+	_schalter(links, "zielhilfe", "Zielhilfe am Gamepad (Blick über Gegnern ruhiger)", Steuerung.zielhilfe, _zielhilfe)
 	links.add_child(UiStil.abstand(14 * _k))
 	_abschnitt(links, "Ton")
 	for bus: String in Einstellungen.BUSSE:
@@ -86,6 +92,9 @@ func _ready() -> void:
 	standard = _knopf("Standardwerte", 20, Vector2(210, 50))
 	standard.pressed.connect(zuruecksetzen)
 	unten.add_child(standard)
+	tasten_knopf = _knopf("Tastenbelegung", 20, Vector2(220, 50))
+	tasten_knopf.pressed.connect(tasten_oeffnen)
+	unten.add_child(tasten_knopf)
 	var hinweis := _text("wirkt sofort · Esc schließt und speichert", 16, Color(1, 1, 1, 0.35))
 	hinweis.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	unten.add_child(UiStil.abstand(0))
@@ -105,6 +114,8 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if tasten:
+		return   # die Tastenbelegung hat Esc für sich
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		schliessen()
@@ -121,10 +132,31 @@ func schliessen() -> void:
 	queue_free()
 
 
-## Alles auf die Werte, mit denen das Spiel ausgeliefert wird (Grafikstufe „Hoch“).
+## Seite Tastenbelegung über den Einstellungen; danach steht man wieder auf ihrem Knopf.
+func tasten_oeffnen() -> Tastenmenue:
+	if tasten:
+		return tasten
+	tasten = Tastenmenue.new()
+	add_child(tasten)
+	_fenster.visible = false
+	tasten.geschlossen.connect(_tasten_zu)
+	return tasten
+
+
+func _tasten_zu() -> void:
+	tasten = null
+	_fenster.visible = true
+	tasten_knopf.grab_focus()
+
+
+## Alles auf die Werte, mit denen das Spiel ausgeliefert wird (Grafikstufe „Hoch“). Die Tastenbelegung hat ihren
+## eigenen Knopf dafür.
 func zuruecksetzen() -> void:
 	Steuerung.setze_maus_stufe(1.0)
 	Steuerung.setze_visier_faktor(0.7)
+	Steuerung.setze_pad_stufe(1.0)
+	Steuerung.blick_umkehren = false
+	Steuerung.zielhilfe = true
 	Einstellungen.setze_sichtfeld(Einstellungen.waagerecht(Waffe.FOV_HUEFTE))
 	for bus: String in Einstellungen.BUSSE:
 		Einstellungen.setze_lautstaerke(bus, 1.0)
@@ -147,6 +179,22 @@ func _visier(wert: float) -> void:
 	Steuerung.setze_visier_faktor(wert)
 	_geaendert = true
 	_zeigen()
+
+
+func _pad(wert: float) -> void:
+	Steuerung.setze_pad_stufe(wert)
+	_geaendert = true
+	_zeigen()
+
+
+func _umkehren(an: bool) -> void:
+	Steuerung.blick_umkehren = an
+	_geaendert = true
+
+
+func _zielhilfe(an: bool) -> void:
+	Steuerung.zielhilfe = an
+	_geaendert = true
 
 
 func _sichtfeld(wert: float) -> void:
@@ -202,13 +250,15 @@ func _sprache(i: int) -> void:
 
 ## Regler, Knöpfe und Zahlen auf den Stand der Einstellungen bringen (ohne dass sie dabei selbst etwas auslösen).
 func _zeigen() -> void:
-	var soll := {"maus": Steuerung.maus_stufe, "visier": Steuerung.visier_faktor, "sichtfeld": roundf(Einstellungen.sichtfeld)}
+	var soll := {"maus": Steuerung.maus_stufe, "visier": Steuerung.visier_faktor, "pad": Steuerung.pad_stufe,
+		"sichtfeld": roundf(Einstellungen.sichtfeld)}
 	for bus: String in Einstellungen.BUSSE:
 		soll["ton_" + bus] = roundf(Einstellungen.lautstaerke_von(bus) * 100.0)
 	for name: String in soll:
 		(regler[name] as HSlider).set_value_no_signal(float(soll[name]))
 	(werte.maus as Label).text = "%.2f" % Steuerung.maus_stufe
 	(werte.visier as Label).text = "%d %%" % roundi(Steuerung.visier_faktor * 100.0)
+	(werte.pad as Label).text = "%.2f" % Steuerung.pad_stufe
 	(werte.sichtfeld as Label).text = "%d°" % roundi(Einstellungen.sichtfeld)
 	for bus: String in Einstellungen.BUSSE:
 		var laut := roundi(Einstellungen.lautstaerke_von(bus) * 100.0)
@@ -217,6 +267,8 @@ func _zeigen() -> void:
 		stufen[i].set_pressed_no_signal(i == Steuerung.grafik_stufe)
 	for i in grenzen.size():
 		grenzen[i].set_pressed_no_signal(Einstellungen.GRENZEN[i] == Einstellungen.bildrate)
+	(schalter.umkehren as Button).set_pressed_no_signal(Steuerung.blick_umkehren)
+	(schalter.zielhilfe as Button).set_pressed_no_signal(Steuerung.zielhilfe)
 	(schalter.vollbild as Button).set_pressed_no_signal(Einstellungen.vollbild)
 	(schalter.vsync as Button).set_pressed_no_signal(Einstellungen.vsync)
 	(schalter.messwerte as Button).set_pressed_no_signal(Steuerung.messwerte)

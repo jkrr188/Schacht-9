@@ -1,10 +1,11 @@
 class_name Waffeneditor
 extends Control
 ## Waffeneditor im Hauptmenü: Startwaffe wählen, Aufsätze an die sechs Plätze setzen und eine Resonanz mit Stufe wählen.
-## Die Waffe steht groß in der Mitte über die ganze Fläche (mit der Maus drehen, Mausrad zoomt); Marken an der Waffe
-## zeigen die Plätze und lassen sich anklicken. Links die Waffen nach Art, rechts die Plätze als Kacheln: ein Klick
-## öffnet darunter die Aufsätze, die an diese Waffe passen (Halterungen.WAFFEN), mit ihrer Wirkung. Unten die Werte als
-## Balken im Vergleich zur nackten Waffe; zeigt man auf einen Aufsatz, sieht man vorab, was er ändert.
+## Die Waffe steht groß in der Mitte über die ganze Fläche (mit der Maus oder dem rechten Stick drehen, Mausrad oder
+## LT/RT zoomen); Marken an der Waffe zeigen die Plätze und lassen sich anklicken. Links die Waffen nach Art, rechts
+## die Plätze als Kacheln: ein Klick öffnet darunter die Aufsätze, die an diese Waffe passen (Halterungen.WAFFEN), mit
+## ihrer Wirkung. Unten die Werte als Balken im Vergleich zur nackten Waffe; zeigt man auf einen Aufsatz, sieht man
+## vorab, was er ändert.
 ## Gespeichert wird bei jeder Änderung (Steuerung.setze_ausruestung); im freien Modus spawnt man so in jeder Map.
 
 signal geschlossen
@@ -118,6 +119,13 @@ func _process(delta: float) -> void:
 		_pendel += delta * 0.45
 	if _dreher == null:
 		return
+	# Gamepad: rechter Stick dreht die Waffe, RT holt sie näher, LT schiebt sie weg
+	var stick := Input.get_vector("blick_links", "blick_rechts", "blick_hoch", "blick_runter")
+	_blick.x += stick.x * delta * 2.4
+	_blick.y = clampf(_blick.y + stick.y * delta * 2.4, -1.2, 1.2)
+	var abzug := Gamepad.achse(JOY_AXIS_TRIGGER_RIGHT) - Gamepad.achse(JOY_AXIS_TRIGGER_LEFT)
+	if absf(abzug) > 0.1:
+		_zoom = clampf(_zoom * exp(abzug * delta * 1.4), 0.6, 2.4)
 	_dreher.rotation = Vector3(_blick.y, _blick.x + sin(_pendel) * PENDEL, 0.0)
 	# Waffe in die freie Mitte zwischen den Spalten rücken und so groß wie möglich zeigen
 	var flaeche := _rahmen.size

@@ -47,9 +47,9 @@ func _process(delta: float) -> void:
 	if lampe.kurbelt:
 		teile.append(tr("kurbeln"))
 	elif lampe.akku <= 0.0:
-		teile.append(tr("leer · T halten"))
+		teile.append(Steuerung.tasten_einsetzen(tr("leer · {lampe} halten")))
 	else:
-		teile.append("T")
+		teile.append(Steuerung.taste("lampe"))
 	teile.append("%d %%" % roundi(lampe.akku))
 	_text.text = "  ·  ".join(teile)
 	_text.modulate = _farbe()
