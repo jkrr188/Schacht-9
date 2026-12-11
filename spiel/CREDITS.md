@@ -18,7 +18,7 @@ Selbst gemacht (keine fremden Quellen): Spielcode, Materialien und Shader, die R
 Pixeltexturen entstehen in `gegner/` aus Code, nach keinem Vorbild aus einem anderen Spiel), der Bunker (Wände, Böden, Schotte, Tanks,
 Reaktor, Regale, Lampen – alles aus Code gebaut), Schießstand, Wandkauf-Tafeln, Symbol sowie die Klänge aller Waffen (Schuss je Waffenart, Pumpe, Patrone),
 Trefferanzeige (werden beim Start prozedural erzeugt, `klang/klang.gd`), die Bodenschichten der Schritte (`klang/boden.gd`)
-die Pixel-Atlanten, Lackmasken und Normal-Maps der Waffen (`assets/waffen/werkstoff/*_pixel.png`, `*_pixel_orm.png`, `*_lack.png`, `*_normal.png`, aus den Farbatlanten der Modelle gebacken mit `waffen/optik_backen.gd`), die Pixel-Kacheln für Hände, Wunderwaffen und Aufsätze (`waffen/werkstoffe.gd`, aus Code), die Tarnungen der Waffen (`waffen/tarnungen/*.png`, eigene Entwürfe aus Code in `waffen/tarnmuster.gd`)
+die Pixel-Atlanten, Lackmasken und Normal-Maps der Waffen (`assets/waffen/werkstoff/*_pixel.png`, `*_pixel_orm.png`, `*_lack.png`, `*_normal.png`, aus den Farbatlanten der Modelle gebacken mit `waffen/optik_backen.gd`), die Pixel-Kacheln für Hände, Wunderwaffen und Aufsätze (`waffen/werkstoffe.gd`, aus Code), die Tarnungen der Waffen (`waffen/tarnungen/*.png`, eigene Entwürfe aus Code in `waffen/tarnmuster.gd`), die Nahkampfwaffen (`assets/nahkampf/*.glb`, eigene Modelle, in Blender aus dem Skript `blender/nahkampf.py` gebaut)
 sowie Zombie-Stimmen, Geräusche der Ferne und der Soundtrack in `klang/gebacken/` (eigener Sprachsynthesizer `klang/stimme.gd`,
 `klang/atmo.gd`, Musik eigens komponiert in `klang/musikstueck.gd` mit eigenen Instrumenten in `klang/instrumente.gd`,
 gebacken mit `klang/backen.gd`).

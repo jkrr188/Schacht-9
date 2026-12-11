@@ -52,12 +52,15 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
 - **Soundtrack**, selbst komponiert und gebacken (`klang/musikstueck.gd`, Instrumente in `klang/instrumente.gd`), d-Moll mit
-  einem Leitmotiv: Im Hauptmenü ein ruhiges Thema (E-Piano, Flächen, Glocke). In jeder Map spielt die Musik in fünf
-  Schichten, die im Takt als Schleifen mitlaufen und nach der Spannung ein- und ausblenden (`klang/spannung.gd`): Grund
-  (immer), Puls mit Herzschlag (Welle läuft), Trommeln (Zombies jagen einen), Tremolo-Streicher (viele Zombies, wenig
-  Leben) und Blech mit Chor (Reaktorwesen, Bosswelle). Die Spannung steigt schnell, hält kurz und klingt langsam ab. Dazu
-  Einwürfe bei Wellenbeginn und Boss, Tod und geschafftem Run. Der Autoload „Tonspur“ (`klang/musik.gd`) liest dafür nur
-  die Lage aus der Map; eigener Bus „Musik“ mit Regler, in der Pause klingt die Musik gedämpft. Neu backen:
+  einem Leitmotiv: Im Hauptmenü ein ruhiges Thema (E-Piano, Flächen, Glocke). In jeder Map laufen sechs Schichten im Takt
+  als Schleifen mit, die sich nach der Spannung ablösen statt sich nur zu stapeln (`klang/spannung.gd`): **Ruhe** ohne Takt
+  (Dröhnen, Glastöne, gestrichenes Blech; ab und zu ein Gruselmoment), **Lauern** mit Herzschlag, Ticken und Streichern am
+  Steg (Zombies suchen in der Nähe), **Kampf** mit Trommeln, galoppierendem Bass und Staccato-Streichern (ein Zombie jagt
+  einen, es wird geschossen), **Hetze** mit dem Leitmotiv im Blech (Horde, Zombies ganz nah), **Boss** mit Blech, Taiko
+  und Chor (Reaktorwesen, Bosswelle) und **Herz** (wenig Leben: rasender Herzschlag, Pfeifen im Ohr, die Musik wird
+  dumpf). Die Spannung steigt schnell, hält kurz und klingt langsam ab. Dazu Einwürfe bei Wellenbeginn und Boss, Tod und
+  geschafftem Run. Der Autoload „Tonspur“ (`klang/musik.gd`) liest dafür nur die Lage aus der Map; eigener Bus „Musik“
+  mit Regler, in der Pause klingt die Musik gedämpft. Neu backen:
   `godot --headless --path spiel --script res://klang/backen.gd -- musik`.
 - **Sprache**: Deutsch (Standard) oder Englisch, umschaltbar oben rechts im Hauptmenü und in den Einstellungen,
   gespeichert in `user://einstellungen.cfg`. Der deutsche Text im Code ist der Schlüssel, die englischen Texte stehen in
@@ -216,7 +219,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   der Waffe in der Hand im Großen (Loch, Kettenblitz, Nachhall, Kristalle, Seelenlichter, Zeitblase); ohne Resonanz ist es ein Schockkern,
   der lähmt. Kerne (2500, höchstens 2) gibt es neben der Resonanzkammer und in der Waffenkammer. Im freien Modus ist der Gürtel voll.
 - **Nahkampf** (`waffen/nahkampf.gd`): **V** zieht die Nahkampfwaffe, die Schusswaffe geht kurz aus dem Bild. Weitere V setzen die
-  Schlagfolge fort (Vorhand, Rückhand, Stich bzw. Spaltschlag). Sechs Waffen aus Kästen (`Nahkampfmodell`, Werte in
+  Schlagfolge fort (Vorhand, Rückhand, Stich bzw. Spaltschlag). Sechs Waffen, in Blender gebaut (`blender/nahkampf.py`, Werte in
   `waffen/daten/nahkampf/*.tres`): Grubenmesser (schnell, leise), Machete (trennt Glieder ab), Feueraxt (köpft), Keilhaue (hält fest),
   Vorschlaghammer (fegt bis zu vier weg und zerlegt sie) und die Stimmgabel (Schallwelle, nur frei oder selten aus der Rohrpost).
   Die Bewegungen sind Schlüsselposen in `waffen/schwung.gd`, der Treffer ein Strahlenfächer über den Bogen des Schlags. Ein
@@ -320,6 +323,15 @@ python3 messen.py                                                  # Leistung im
 python3 bauen.py                                                   # App exportieren → build/schacht-9.zip
 ```
 
+Eigene Modelle entstehen in Blender aus Python-Skripten unter `blender/` (Ausgabe als glb nach `spiel/assets/…`). Blender muss
+nicht installiert sein, es läuft auch als Python-Modul:
+
+```bash
+python3 -m venv ~/.cache/schacht-9/bpy-venv && ~/.cache/schacht-9/bpy-venv/bin/pip install bpy==5.3.1   # einmal (Python 3.13)
+~/.cache/schacht-9/bpy-venv/bin/python blender/nahkampf.py        # oder: blender -b -P blender/nahkampf.py
+$GODOT --headless --path spiel --import                            # danach neu importieren
+```
+
 ### Aufbau von `spiel/`
 
 Ein Ordner pro Bereich des Spiels. Was zu einer Sache gehört (Skript, Szene, Werte, Shader), liegt zusammen; nur fremde Dateien
@@ -331,7 +343,7 @@ spiel/
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle aus Blender mit Pixel-Stoffen in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
@@ -370,7 +382,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Neu | Ordner |
 |---|---|
 | Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell nach `assets/waffen/` (Quelle in `CREDITS.md`), im Bunker eine Tafel in `einrichtung_unten.gd` bzw. `ruestkammer.gd` |
-| Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Kästen in `Nahkampfmodell.TEILE`, neue Bewegung in `Schwung.ARTEN` |
+| Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Funktion in `blender/nahkampf.py` (glb nach `assets/nahkampf/`, Stoffnamen wie in `Nahkampfmodell._stoffe`), neue Bewegung in `Schwung.ARTEN` |
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` |
@@ -382,7 +394,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Menüs, Anzeigen | `ui/` |
 | Sichtbarer Text (Menü, HUD, Schild, Kaufhinweis, Name) | im Code deutsch lassen, die englische Fassung als Zeile in `Englisch.TEXTE` (`sprache/englisch.gd`); zusammengesetzte Texte mit `tr("Welle %d") % n` (statisch: `Sprache.t`) |
 | Klänge | `klang/`: kurze in `Klang` (prozedural), teure Synthese (Schüsse in `klang/schussklang.gd`, Stimmen, Atmo) backen mit `klang/backen.gd`, Schritte je Boden in `klang/boden.gd`, Hall und Atmo einer Map über `Klangregie` |
-| Musik | `klang/musikstueck.gd` (Partitur, neue Schicht in `SCHICHTEN` + Schwelle in `Spannung.SCHWELLEN`), Instrumente in `klang/instrumente.gd`, was die Spannung treibt in `Musik.lage_von` und `Spannung.ziel` |
+| Musik | `klang/musikstueck.gd` (Partitur, neue Schicht in `SCHICHTEN` + Schwellen in `Spannung.EIN`/`AUS`, Gruselmomente in `GRUSEL`), Instrumente in `klang/instrumente.gd`, was die Spannung treibt in `Musik.lage_von` und `Spannung.ziel` |
 | Geräusche, auf die Zombies hören (Schalldämpfer, Fallen, Köder) | `Tarnung.laerm(...)` aufrufen; Hörweiten als Konstanten in `tarnung/tarnung.gd` |
 
 Nach dem Umzug in diese Ordner (Dezember 2026) kennt ein alter Godot-Zwischenspeicher noch die alten Pfade. Einmal
