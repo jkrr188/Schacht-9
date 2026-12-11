@@ -3,6 +3,8 @@ extends Node
 ## Lampen des Bunkers. Neonröhren und Hängelampen hängen am Stromnetz und bleiben dunkel, bis im
 ## Generatorraum der Strom eingeschaltet wird. Rotes Notlicht und Akku-Scheinwerfer brennen immer.
 ## Hier laufen auch das Flackern, die Rundumleuchten und die Einschalt-Folge.
+## Die Spannung im Netz (netz_faktor) lässt sich dimmen und abschalten, Lampe für Lampe vom Ort weg oder auf ihn zu
+## (spannung, für die Stromausfälle der Geisterschicht); Notlicht und Akku-Lampen lassen sich herunterregeln.
 
 signal strom_ist_an
 
@@ -15,11 +17,13 @@ const ALLGEMEIN := 1 | 2 | 512
 var bau: Bau
 var strom := false
 var generator := Vector3.ZERO   ## von hier breitet sich der Strom beim Einschalten aus
+var netz_faktor := 1.0          ## Spannung im Netz: 1 = voll, 0 = Ausfall (Geisterschicht)
 
 var _netz: Array[Dictionary] = []        ## {licht, stoff, energie, stoff_energie, ort}
 var _notlicht: Array[Dictionary] = []    ## {licht, stoff, energie}
 var _flackern: Array[Dictionary] = []    ## {licht, stoff, energie, stoff_energie, zeit}
 var _drehen: Array[Node3D] = []
+var _akku: Array[Dictionary] = []        ## Akku-Lampen: {licht, energie, art} (art: scheinwerfer, schacht)
 var _zufall := RandomNumberGenerator.new()
 
 
@@ -130,6 +134,7 @@ func scheinwerfer(fuss: Vector3, ziel: Vector3, energie := 9.0, schatten := true
 	licht.light_cull_mask = bau.ebene | ALLGEMEIN
 	kopf.add_child(licht)
 	bau.kollision(Transform3D(Basis.IDENTITY, fuss + Vector3(0, 0.9, 0)), Vector3(0.5, 1.8, 0.5))
+	_akku.append({"licht": licht, "energie": energie, "art": "scheinwerfer"})
 	return licht
 
 
@@ -175,6 +180,7 @@ func schachtlicht(ort: Vector3, energie := 16.0, winkel := 17.0, reichweite := 2
 	Bau.ausblenden(licht, 44.0)
 	licht.light_cull_mask = bau.ebene | ALLGEMEIN
 	bau.wurzel.add_child(licht)
+	_akku.append({"licht": licht, "energie": energie, "art": "schacht", "stoff": (scheibe.mesh as BoxMesh).material})
 	return licht
 
 
@@ -293,13 +299,85 @@ func _leuchte(name: String, ort: Vector3, drehung: float, farben: Dictionary) ->
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Anteil 0 = aus, 1 = volle Helligkeit. Unsichtbare Lichter kosten nichts.
+## Anteil 0 = aus, 1 = volle Helligkeit (mal der Spannung im Netz). Unsichtbare Lichter kosten nichts.
 func _setze(e: Dictionary, anteil: float) -> void:
+	_setze_roh(e, anteil * netz_faktor)
+
+
+func _setze_roh(e: Dictionary, anteil: float) -> void:
 	var l: Light3D = e.licht
+	if not is_instance_valid(l):
+		return
 	l.light_energy = e.energie * anteil
 	l.visible = anteil > 0.01
 	if e.stoff:
 		(e.stoff as StandardMaterial3D).emission_energy_multiplier = maxf(e.stoff_energie * anteil, 0.05)
+
+
+## Spannung im ganzen Netz ändern: faktor 0 = Ausfall, 1 = voll (auch darüber: kurzes Aufblitzen). Ohne ort sofort;
+## mit ort schaltet eine Lampe nach der anderen um, mit kurzem Zucken, nach Abstand zum Ort: vom Ort weg, oder mit
+## nach_innen von den fernsten her, sodass die Dunkelheit auf den Ort zukommt. Am Lichtschalter ausgeschaltete und
+## kaputte Lampen bleiben dunkel. Gibt zurück, nach wie vielen Sekunden die letzte Lampe umschaltet.
+func spannung(faktor: float, ort := Vector3.INF, nach_innen := false) -> float:
+	var alt := netz_faktor
+	netz_faktor = maxf(faktor, 0.0)
+	var weiteste := 0.0
+	if ort != Vector3.INF:
+		for e in _netz:
+			weiteste = maxf(weiteste, ort.distance_to(e.ort))
+	var dauer := 0.0
+	for e in _netz:
+		if e.get("kaputt", false) or e.get("aus", false):
+			continue
+		var ziel: float = 1.0 if strom else float(e.get("rest", 0.0))
+		if ort == Vector3.INF:
+			_setze(e, ziel)
+			continue
+		var d: float = ort.distance_to(e.ort)
+		var verzug := (weiteste - d if nach_innen else d) * 0.035 + _zufall.randf_range(0.0, 0.25)
+		dauer = maxf(dauer, verzug)
+		var t := create_tween()
+		t.tween_interval(verzug)
+		for schritt in [alt * 0.3, alt, alt * 0.1, netz_faktor * 0.6, alt * 0.2]:
+			t.tween_callback(_setze_roh.bind(e, ziel * schritt))
+			t.tween_interval(_zufall.randf_range(0.03, 0.09))
+		t.tween_callback(_setze.bind(e, ziel))
+	return dauer + 0.5
+
+
+## Akku-Lampen (Scheinwerfer auf Stativ, Arbeitslicht im Schacht; art leer = alle) auf einen Anteil ihrer Helligkeit
+## setzen; flackernd: ab jetzt mit Aussetzern.
+func akku_setzen(anteil: float, art := "", flackernd := false) -> int:
+	var menge := 0
+	for a in _akku:
+		var l: Light3D = a.licht
+		if not is_instance_valid(l) or (art != "" and a.art != art):
+			continue
+		menge += 1
+		a.energie = float(a.energie) * anteil
+		l.light_energy = a.energie
+		l.visible = a.energie > 0.01
+		if a.get("stoff") is StandardMaterial3D:
+			(a.stoff as StandardMaterial3D).emission_energy_multiplier *= maxf(anteil, 0.05)
+		if flackernd and l.visible:
+			_flackern.append({"licht": l, "stoff": a.get("stoff"), "energie": a.energie,
+				"stoff_energie": (a.stoff as StandardMaterial3D).emission_energy_multiplier if a.get("stoff") is StandardMaterial3D else 0.0,
+				"zeit": 0.5, "immer": true})
+	return menge
+
+
+## Notlicht herunterregeln (anteil der Helligkeit); jede jede-te Lampe flackert danach (0: keine).
+func notlicht_setzen(anteil: float, jede := 0) -> void:
+	for i in _notlicht.size():
+		var n: Dictionary = _notlicht[i]
+		var l: Light3D = n.licht
+		n.energie = float(n.energie) * anteil
+		l.light_energy = n.energie * (0.35 if strom else 1.0)
+		for f in _flackern:
+			if f.licht == l:
+				f.energie = n.energie
+		if jede > 0 and i % jede == 0 and not _flackern.any(func(f: Dictionary) -> bool: return f.licht == l):
+			_flackern.append({"licht": l, "stoff": n.stoff, "energie": n.energie, "stoff_energie": 4.0 * anteil, "zeit": 0.5, "immer": true})
 
 
 ## Strom an: Die Lampen springen nacheinander an, vom Generator aus nach außen, mit kurzem Flackern.
@@ -343,7 +421,7 @@ func _process(delta: float) -> void:
 		if not l.visible:
 			continue   # am Lichtschalter aus
 		var anteil := 1.0 if an else 0.06
-		l.light_energy = f.energie * anteil * (1.0 if f.get("immer", false) or strom else 0.0)
+		l.light_energy = f.energie * anteil * (1.0 if f.get("immer", false) else (netz_faktor if strom else 0.0))
 		if f.stoff:
 			(f.stoff as StandardMaterial3D).emission_energy_multiplier = f.stoff_energie * anteil
 	for d in _drehen:

@@ -128,7 +128,13 @@ func _ready() -> void:
 	raumschlaf.einrichten(self, spieler, einrichtung, _sonden, schotte)
 	lichtblick.schlaf = raumschlaf
 	add_child(Klangregie.new(BunkerPlan.RAEUME))   # Hall je Raum, Boden für Schritte, Geräusche der Ferne
-	regie = RunRegie.new(self) if Steuerung.modus == Steuerung.RUN else Regie.new(self)
+	match Steuerung.modus:
+		Steuerung.RUN:
+			regie = RunRegie.new(self)
+		Steuerung.GEISTER:
+			regie = Geisterregie.new(self)   # Gruselmodus: dunkel, Kopflampe, Stromausfälle (modi/geisterschicht/)
+		_:
+			regie = Regie.new(self)
 	add_child(regie)
 	regie.partie_vorbei.connect(_splitter_abrechnen)   # vor dem HUD, damit das Endbild die Splitter kennt
 	regie.welle_beginnt.connect(_granaten_nachschub)
@@ -900,6 +906,10 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 			bool(statistik.get("geschafft", false)), int(statistik.get("kills", 0))))
 	else:
 		statistik["splitter"] = Steuerung.skilltree.partie_abrechnen(int(statistik.get("welle", 0)), int(statistik.get("kills", 0)))
+		if statistik.get("geister", false):   # Geisterschicht: Zuschlag für die Nacht
+			var zuschlag := Geisterschicht.splitter_bonus(int(statistik.splitter))
+			Steuerung.skilltree.splitter += zuschlag
+			statistik["splitter"] += zuschlag
 	statistik["funde"] = talente.funde   # schon beim Einsammeln gutgeschrieben (Kernmagnet)
 	statistik["splitter"] += talente.funde
 	statistik["erfolge"] = Steuerung.partie_melden(statistik)   # Bestwerte und Herausforderungen (fürs Endbild)

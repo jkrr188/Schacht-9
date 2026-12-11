@@ -74,6 +74,12 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   und liest die Lage nur aus `regie`/`bude`/`spieler` der Map – Maps nicht umbauen, neue Auslöser in `Musik.lage_von` und
   `Spannung.ziel`. Schleifenlängen müssen ganze Takte sein und in die Ruhe-Schicht (16 Takte) passen. Lautheit je Stück in
   `Musikstueck.ZIEL_RMS` (gemessen ohne Tiefbass), Mischung in `Spannung.PEGEL`.
+- Gruselmodus „Geisterschicht“ (`modi/geisterschicht/`, `Steuerung.GEISTER`): `Geisterregie` erbt von `Regie` und dreht nur
+  Stellschrauben, die Map bleibt gleich: Licht über `Beleuchtung.spannung` (Netz gedrosselt, Ausfall als Kaskade nach Abstand),
+  `akku_setzen` (Scheinwerfer, Schachtlicht) und `notlicht_setzen`, Grundlicht über das Meta `grundlicht` der Umgebung (bleibt
+  nach F2), Zombies über `Regie.zombie_werte`, Schreckmomente über `Spuk.pausen`, Musik über `grusel`/`ausfall` der Regie.
+  Die Kopflampe hängt am Spieler (nicht an der Map) und meldet ihr Licht über `Spieler.eigenlicht` an die Tarnung.
+  Zahlen und Logik ohne Szene in `geisterschicht.gd`. Sichtkontrolle: `foto.gd geister=1 strom=1 ausfall=1 schemen=1 lampe=0`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.

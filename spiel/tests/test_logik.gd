@@ -45,6 +45,7 @@ func _alle() -> void:
 	teste_wertung()
 	teste_gesundheit()
 	teste_tarnung()
+	teste_geisterschicht()
 	teste_atlas()
 	teste_raumgraph()
 	await teste_stoffe()
@@ -873,6 +874,43 @@ func teste_wertung() -> void:
 	pruefe(summe[0] == vorher, "Signal meldet Stand und Änderung")
 
 
+## Geisterschicht (Gruselmodus): Akku und Kurbel der Kopflampe, Flackern, Licht für die Zombies, Zombiewerte, Zuschlag.
+func teste_geisterschicht() -> void:
+	nahe(Geisterschicht.akku_nach(100.0, 10.0, true, false), 100.0 - Geisterschicht.VERBRAUCH * 10.0, "brennende Lampe zehrt am Akku")
+	nahe(Geisterschicht.akku_nach(50.0, 10.0, false, false), 50.0, "ausgeschaltet hält der Akku")
+	nahe(Geisterschicht.akku_nach(10.0, 2.0, false, true), 10.0 + Geisterschicht.KURBELN * 2.0, "Kurbel lädt")
+	pruefe(Geisterschicht.akku_nach(10.0, 2.0, true, true) > 10.0, "Kurbeln lädt schneller, als die Lampe verbraucht")
+	nahe(Geisterschicht.akku_nach(1.0, 5.0, true, false), 0.0, "Akku wird nicht negativ")
+	nahe(Geisterschicht.akku_nach(95.0, 5.0, false, true), Geisterschicht.AKKU_VOLL, "Akku läuft nicht über")
+	pruefe(Geisterschicht.AKKU_VOLL / Geisterschicht.VERBRAUCH > 120.0, "voller Akku hält über zwei Minuten (%.0f s)" % (Geisterschicht.AKKU_VOLL / Geisterschicht.VERBRAUCH))
+	nahe(Geisterschicht.helligkeit(80.0), 1.0, "voller Akku: volles Licht")
+	nahe(Geisterschicht.helligkeit(0.0), 0.0, "leerer Akku: kein Licht")
+	pruefe(Geisterschicht.helligkeit(5.0) < Geisterschicht.helligkeit(15.0) and Geisterschicht.helligkeit(15.0) < 1.0 and Geisterschicht.helligkeit(0.5) >= Geisterschicht.TRUEB,
+		"schwacher Akku: Licht wird trüb, aber nicht schlagartig dunkel")
+	nahe(Geisterschicht.flacker_rate(80.0, INF), 0.0, "volle Lampe, niemand nah: kein Flackern")
+	pruefe(Geisterschicht.flacker_rate(5.0, INF) > Geisterschicht.flacker_rate(15.0, INF) and Geisterschicht.flacker_rate(15.0, INF) > 0.0, "schwacher Akku flackert, je leerer desto öfter")
+	pruefe(Geisterschicht.flacker_rate(80.0, 2.0) > Geisterschicht.flacker_rate(80.0, 6.0) and Geisterschicht.flacker_rate(80.0, 6.0) > 0.0, "naher Zombie lässt die Lampe zucken")
+	nahe(Geisterschicht.eigenlicht(false, 100.0), 0.0, "aus: die Zombies sehen kein Lampenlicht")
+	nahe(Geisterschicht.eigenlicht(true, 100.0), Geisterschicht.EIGENLICHT, "an: das Licht verrät einen")
+	pruefe(Tarnung.berechne(Geisterschicht.EIGENLICHT, false, 0.0) > Tarnung.berechne(0.0, false, 0.0) + 0.3, "mit Lampe ist man deutlich besser zu sehen")
+	var w := Geisterschicht.zombie_werte({"leben": 150.0, "tempo": 1.5, "schaden": 40.0})
+	pruefe(float(w.schaden) > 40.0 and float(w.tempo) > 1.5 and float(w.leben) == 150.0, "Zombies: härter und schneller, Leben gleich")
+	pruefe(float(w.stimme) < 0.5, "Zombies: leiser")
+	var ohne := Geisterschicht.zombie_werte({})
+	pruefe(float(ohne.schaden) > Wellen.SCHADEN_GRUND and ohne.has("tempo"), "Zombiewerte auch ohne Vorgaben")
+	pruefe(Geisterschicht.splitter_bonus(10) == 5 and Geisterschicht.splitter_bonus(0) == 0 and Geisterschicht.splitter_bonus(-3) == 0, "Zuschlag an Kernsplittern")
+	pruefe(Geisterschicht.lampen_ebenen(-1) == 0, "außerhalb des Bunkers leuchtet die Lampe nichts aus")
+	var maske := Geisterschicht.lampen_ebenen(BunkerPlan.LAGER)
+	pruefe(maske & Bunker.ebene_von(BunkerPlan.LAGER) != 0, "Lampe leuchtet den eigenen Bereich aus")
+	for n: int in BunkerPlan.NACHBARN.get(BunkerPlan.LAGER, []):
+		if BunkerPlan.etage_des_bereichs(n) == BunkerPlan.etage_des_bereichs(BunkerPlan.LAGER):
+			pruefe(maske & Bunker.ebene_von(n) != 0, "… und den Nachbarn %d" % n)
+	pruefe(Geisterschicht.SPUK_ARTEN.size() >= 6 and Geisterschicht.SPUK_PAUSEN < 1.0, "Spuk: mehrere Arten, Schreckmomente öfter")
+	for text in ["Geisterschicht", "T: Kopflampe · T halten: kurbeln", "Akku leer · T halten: kurbeln", "Kopflampe",
+			"Ersatzakku · Kopflampe %d %%", "Schacht 9 · Geisterschicht"]:
+		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)
+
+
 func teste_tarnung() -> void:
 	# Sichtbarkeit aus Licht, Haltung und Bewegung
 	var dunkel_geduckt := Tarnung.berechne(0.0, true, 0.0)
@@ -1186,6 +1224,14 @@ func teste_szene_musik(_p: WaffenDaten) -> void:
 	pruefe(Spannung.ziel({"boss": true}) >= 0.85, "Boss: hohe Spannung")
 	pruefe(Spannung.ziel({"kampf": true, "jagen": 20, "nah": 10, "harmlos": true}) < Spannung.EIN.hetze.x, "harmlose Zombies (Grube): höchstens Kampf")
 	pruefe(Spannung.ziel({"kampf": true, "jagen": 8, "boss": true, "tot": true}) == 0.0, "tot: Ruhe")
+	# Geisterschicht: immer ein Lauern, Stromausfall spannt an, Hetze nur beim Boss
+	var grusel := Spannung.ziel({"grusel": true})
+	pruefe(grusel >= Spannung.EIN.lauern.x and grusel < Spannung.AUS.ruhe.x, "Geisterschicht: Ruhe mit Lauern (%.2f)" % grusel)
+	pruefe(Spannung.ziel({"grusel": true, "ausfall": true}) > grusel, "Stromausfall legt Spannung drauf")
+	pruefe(Spannung.ziel({"grusel": true, "kampf": true, "welle": 9, "jagen": 8, "nah": 3, "kills_neu": 4}) < Spannung.EIN.hetze.x,
+		"Geisterschicht: auch bei vielen Zombies kein Hetzen")
+	pruefe(Spannung.ziel({"grusel": true, "boss": true}) >= 0.85, "Boss bleibt laut, auch im Gruselmodus")
+	pruefe(Spannung.ziel({"grusel": true, "tot": true}) == 0.0, "tot: Ruhe, auch im Gruselmodus")
 	var sp := Spannung.new()
 	var lage := {"kampf": true, "welle": 5, "jagen": 8, "nah": 3, "leben": 0.1}
 	for i in 30:

@@ -16,6 +16,7 @@ var weite := 6.0            ## ab diesem Abstand geht es los
 var nah := 0.0              ## näher als das bleibt es still (tuer)
 var ebene := 1
 var hoehe := 3.0            ## fall: Fallhöhe; lichtaus: Raumhöhe
+var pausen := 1.0           ## Pausen bis zum nächsten Mal (Geisterschicht: kürzer, es spukt öfter)
 
 var _seit := 0.0
 var _zeit := 0.0
@@ -144,7 +145,7 @@ func ausloesen() -> void:
 	var t := create_tween()
 	match art:
 		"schatten":
-			_naechstes = _zeit + _zufall.randf_range(150.0, 300.0)
+			_naechstes = _zeit + _zufall.randf_range(150.0, 300.0) * pausen
 			var b := hoehe / 2.0 - 0.3
 			_teil.position.x = -b
 			_teil.visible = true
@@ -160,7 +161,7 @@ func ausloesen() -> void:
 			for w in [0.5, -0.36, 0.22, -0.12, 0.05, 0.0]:
 				t.tween_property(_teil, "rotation:z", w, 0.42).set_trans(Tween.TRANS_SINE)
 		"lichtaus":
-			_naechstes = _zeit + _zufall.randf_range(200.0, 400.0)
+			_naechstes = _zeit + _zufall.randf_range(200.0, 400.0) * pausen
 			var licht: Beleuchtung = bunker.get("licht")
 			if licht == null or not licht.strom:
 				return
@@ -176,7 +177,7 @@ func ausloesen() -> void:
 				t.tween_interval(_zufall.randf_range(0.08, 0.3))
 			t.tween_callback(_licht.bind(true))
 		"blick":
-			_naechstes = _zeit + _zufall.randf_range(90.0, 180.0)
+			_naechstes = _zeit + _zufall.randf_range(90.0, 180.0) * pausen
 			_klang(Kleinklang.schlag(), 0.0, 0.7)
 			t.tween_property(_teil, "position:z", 0.55, 0.06)
 			t.parallel().tween_property(_teil, "rotation:x", 0.2, 0.06)
@@ -184,19 +185,19 @@ func ausloesen() -> void:
 			t.tween_property(_teil, "position:z", 0.0, 1.4).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(_teil, "rotation:x", 0.0, 1.4)
 		"sack":
-			_naechstes = _zeit + _zufall.randf_range(40.0, 90.0)
+			_naechstes = _zeit + _zufall.randf_range(40.0, 90.0) * pausen
 			for w in [0.1, -0.08, 0.05, 0.0]:
 				t.tween_property(_teil, "rotation:z", w, 0.09)
 			_klang(Kleinklang.schlag(), -9.0, 1.5)
 		"tuer":
-			_naechstes = _zeit + _zufall.randf_range(9.0, 22.0)
+			_naechstes = _zeit + _zufall.randf_range(9.0, 22.0) * pausen
 			for i in 3:
 				t.tween_callback(_klang.bind(Kleinklang.schlag(), -1.0, _zufall.randf_range(0.8, 0.95)))
 				t.tween_property(_teil, "position:z", 0.035, 0.04)
 				t.tween_property(_teil, "position:z", 0.0, 0.1)
 				t.tween_interval(_zufall.randf_range(0.25, 0.5))
 		"kiste":
-			_naechstes = _zeit + _zufall.randf_range(30.0, 70.0)
+			_naechstes = _zeit + _zufall.randf_range(30.0, 70.0) * pausen
 			for w in [0.06, -0.06, 0.04, -0.03, 0.0]:
 				t.tween_property(_teil, "rotation:y", w, 0.06)
 			_klang(Kleinklang.schlag(), -6.0, 1.9)

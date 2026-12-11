@@ -335,3 +335,75 @@ static func hupe() -> AudioStreamWAV:
 				s += fposmod(t * f, 1.0) * 2.0 - 1.0
 			p[i] = s * 0.16 * smoothstep(0.0, 0.01, t) * smoothstep(dauer, dauer - 0.04, t)
 		return Klang._zu_wav(Klang._weich(p)))
+
+
+## Dynamo der Kopflampe (Geisterschicht): surrendes Zahnrad mit Ratschen, Schleife von einer halben Sekunde.
+static func kurbel() -> AudioStreamWAV:
+	return _hole(&"kurbel", func():
+		var n := int(RATE * 0.5)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 31
+		var weich := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			# Grundton mit Obertönen (ganze Perioden in 0,5 s, damit die Schleife nicht knackt), dazu 24 Zähne je Sekunde
+			var surren := sin(TAU * 140.0 * t) * 0.5 + signf(sin(TAU * 280.0 * t)) * 0.12 + sin(TAU * 420.0 * t) * 0.1
+			var zahn := fposmod(t * 24.0, 1.0)
+			var ratsche := z.randf_range(-1.0, 1.0) * exp(-zahn * 40.0) * 0.6
+			weich = lerpf(weich, ratsche, 0.35)
+			p[i] = (surren * (0.75 + 0.25 * sin(TAU * 2.0 * t)) * 0.16 + weich * 0.3)
+		var w := Klang._zu_wav(p)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n
+		return w)
+
+
+## Flüstern aus dem Nichts (Geisterschicht): gehauchte Silben aus gefiltertem Rauschen, die kommen und gehen.
+static func fluestern() -> AudioStreamWAV:
+	return _hole(&"fluestern", func():
+		var dauer := 1.6
+		var rate := RATE / 2
+		var n := int(rate * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 47
+		var a := 0.0
+		var b := 0.0
+		# Silben: Beginn, Länge, „Vokal“ (Mittenfrequenz der Färbung)
+		var silben := [[0.05, 0.22, 0.32], [0.3, 0.16, 0.18], [0.5, 0.3, 0.26], [0.92, 0.2, 0.14], [1.16, 0.34, 0.3]]
+		for i in n:
+			var t := float(i) / rate
+			var huelle := 0.0
+			var farbe := 0.2
+			for s: Array in silben:
+				var x: float = (t - float(s[0])) / float(s[1])
+				if x > 0.0 and x < 1.0:
+					huelle = maxf(huelle, sin(PI * x) * (0.6 + 0.4 * sin(PI * x * 3.0)))
+					farbe = s[2]
+			var r := z.randf_range(-1.0, 1.0)
+			a = lerpf(a, r, farbe)          # zwei Tiefpässe: dazwischen bleibt ein gehauchtes Band
+			b = lerpf(b, a, farbe * 0.5)
+			p[i] = (a - b) * huelle * 0.55
+		return _halb(p))
+
+
+## Das Netz bricht zusammen (Geisterschicht): ein Brummen, das absackt, und ein dumpfer Schlag im Gemäuer.
+static func abschalten() -> AudioStreamWAV:
+	return _hole(&"abschalten", func():
+		var dauer := 2.2
+		var rate := RATE / 2
+		var n := int(rate * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var phase := 0.0
+		for i in n:
+			var t := float(i) / rate
+			var f := lerpf(100.0, 24.0, pow(minf(t / 1.6, 1.0), 0.6))
+			phase += TAU * f / rate
+			var brumm := (sin(phase) * 0.6 + sin(phase * 2.0) * 0.25 + signf(sin(phase * 3.0)) * 0.05) * exp(-t * 1.1)
+			var schlag := sin(TAU * 46.0 * t) * exp(-maxf(t - 0.05, 0.0) * 7.0) * smoothstep(0.0, 0.01, t)
+			p[i] = (brumm * 0.32 + schlag * 0.4) * smoothstep(dauer, dauer - 0.3, t)
+		return _halb(p))

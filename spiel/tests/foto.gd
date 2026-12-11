@@ -13,6 +13,7 @@ extends SceneTree
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
+##            geister=1 (Bunker als Geisterschicht; lampe=0 Kopflampe aus, ausfall=1 Stromausfall, schemen=1 Erscheinung vor dem Spieler)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            siegel=1 (Run: Akt 2, Versiegelung im Privatlabor läuft; Ansicht mit 6. Wert 24)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
@@ -42,6 +43,8 @@ func _init() -> void:
 		(func(): Steuerung.startwaffe = waffe).call_deferred()
 	if wahl.has("run"):
 		Steuerung.modus = Steuerung.RUN
+	if wahl.has("geister"):
+		Steuerung.modus = Steuerung.GEISTER
 	if wahl.has("sprache"):
 		var sprache: String = wahl.sprache
 		(func(): Sprache.setze(sprache)).call_deferred()
@@ -188,6 +191,8 @@ func _init() -> void:
 	if wahl.has("wirkung"):
 		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
+	if szene is Bunker and (szene as Bunker).regie is Geisterregie:
+		await _geister_zeigen(szene as Bunker, wahl)
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:
 		var t := ansicht.split(":")
@@ -197,6 +202,17 @@ func _init() -> void:
 			spieler.velocity = Vector3.ZERO
 			spieler.reset_physics_interpolation()
 			spieler._blick = Vector2(float(t[3]), float(t[4]) if t.size() > 4 else 0.0)
+		if geister_schemen and szene is Bunker:
+			for alt in szene.find_children("*", "Schemen", true, false):
+				alt.queue_free()
+			for i in 2:
+				await process_frame
+			var g := (szene as Bunker).regie as Geisterregie
+			var zufall := RandomNumberGenerator.new()
+			zufall.seed = 5
+			var s := Schemen.erscheinen(szene, spieler, g.lampe, zufall)
+			if s:
+				s.set_process(false)   # steht still, auch im Lampenkegel
 		for i in 4:
 			await process_frame
 		var ziel := "%s/%s.png" % [ordner, t[0]]
@@ -352,4 +368,24 @@ func _stimmwerk_zeigen(b: Bunker, sp: Spieler, wert: String, zeit: float, wahl: 
 		await process_frame
 	Engine.time_scale = 0.0001
 	b.hud._ansage.visible = false   # „Der Strom ist an“ verdeckt sonst das Schild
+
+
+## Geisterschicht fürs Foto: Lampe aus (lampe=0), Stromausfall bis zur Dunkelheit (ausfall=1), Schemen vor dem
+## Spieler (schemen=1; erst nach den Ansichten-Koordinaten, daher hier nur vorgemerkt).
+func _geister_zeigen(b: Bunker, wahl: Dictionary) -> void:
+	var g := b.regie as Geisterregie
+	g.set_physics_process(wahl.has("welle"))
+	if wahl.get("lampe", "1") == "0":
+		g.lampe.an = false
+	if wahl.has("ausfall") and b.licht.strom:
+		var warten := g.bunker.licht.spannung(0.0, b.spieler.global_position, true)
+		g.ausfall = true
+		var ende := Time.get_ticks_msec() + int((warten + 0.5) * 1000.0)
+		while Time.get_ticks_msec() < ende:
+			await process_frame
+	if wahl.has("schemen"):
+		geister_schemen = true
+
+
+var geister_schemen := false   ## schemen=1: vor jedem Foto steht der Schemen vor dem Spieler
 

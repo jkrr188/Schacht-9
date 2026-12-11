@@ -82,6 +82,7 @@ var spezial := ""
 var sicht_faktor := 1.0            ## 0 = blind (Horcher), über 1 sieht weiter (Nachtwache mit Lampe)
 var hoer_faktor := 1.0             ## Lärm wird so viel weiter gehört
 var alarm_umkreis := Tarnung.ALARM_UMKREIS   ## wer im Umkreis das Knurren beim Entdecken hört (Schreier: viel weiter)
+var stimme := 1.0                  ## Leerlaufrufe: kleiner = seltener und leiser (Geisterschicht)
 var groesse := 1.0
 var ziel: Spieler
 ## Koop-Vorbereitung: alle Spieler, unter denen er sein Ziel wählt (Zielwahl). Leer: die Gruppe Zielwahl.GRUPPE.
@@ -162,6 +163,7 @@ func einrichten(werte: Dictionary) -> Zombie:
 	sicht_faktor = werte.get("sicht", sicht_faktor)
 	hoer_faktor = werte.get("hoeren", hoer_faktor)
 	alarm_umkreis = werte.get("alarm", alarm_umkreis)
+	stimme = werte.get("stimme", stimme)
 	groesse = werte.get("groesse", groesse)
 	ziel = werte.get("ziel")
 	ziele.assign(werte.get("ziele", []))
@@ -287,8 +289,8 @@ func _physics_process(delta: float) -> void:
 			_wahrnehmung(WAHRNEHMEN_TAKT)
 	_naechste_stimme -= delta
 	if _naechste_stimme <= 0.0:
-		_naechste_stimme = randf_range(2.5, 6.5)
-		_rufen(Klang.zombie_stimme(global_position), randf_range(-6.0, -1.0))
+		_naechste_stimme = randf_range(2.5, 6.5) / maxf(stimme, 0.05)
+		_rufen(Klang.zombie_stimme(global_position), randf_range(-6.0, -1.0) + linear_to_db(clampf(stimme, 0.05, 1.0)))
 
 
 func _jagen(delta: float) -> void:

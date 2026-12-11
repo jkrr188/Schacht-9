@@ -1131,4 +1131,14 @@ const TEXTE := {
 	"Dreifach!": "Triple!",
 	"Vierfach!": "Quadruple!",
 	"Massaker!": "Massacre!",
+	# --- Geisterschicht (Gruselmodus) ---------------------------------------------------------------
+	"Geisterschicht": "Ghost Shift",
+	"Gruselmodus: kein Licht, nur deine Kopflampe – und die sehen sie auch": "Horror mode: no light, only your headlamp – and they can see it too",
+	"Schacht 9 · Geisterschicht": "Schacht 9 · Ghost Shift",
+	"T: Kopflampe · T halten: kurbeln": "T: headlamp · hold T: crank the dynamo",
+	"Akku leer · T halten: kurbeln": "Battery empty · hold T: crank the dynamo",
+	"Kopflampe": "Headlamp",
+	"kurbeln": "cranking",
+	"leer · T halten": "empty · hold T",
+	"Ersatzakku · Kopflampe %d %%": "Spare battery · headlamp %d %%",
 }

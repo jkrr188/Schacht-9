@@ -10,7 +10,7 @@ const BELEGUNG := {
 	"springen": [KEY_SPACE], "sprinten": [KEY_SHIFT], "ducken": [KEY_CTRL, KEY_C],
 	"nachladen": [KEY_R], "benutzen": [KEY_E], "vollbild": [KEY_F11], "pause": [KEY_ESCAPE], "grafik": [KEY_F2],
 	"szene": [KEY_F3], "messwerte": [KEY_F4], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
-	"granate": [KEY_G], "kern": [KEY_Q], "korb_runter": [KEY_F], "nahkampf": [KEY_V],
+	"granate": [KEY_G], "kern": [KEY_Q], "korb_runter": [KEY_F], "nahkampf": [KEY_V], "lampe": [KEY_T],
 }
 ## Diese Tasten zählen nach dem aufgedruckten Zeichen (deutsches Layout: + neben Ü, - neben .)
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}
@@ -22,8 +22,9 @@ const GRUPPE_MENUE := &"menue"
 const BUNKER := "res://maps/bunker/bunker.tscn"
 const GRUBE := "res://maps/grube/grube.tscn"
 const SCHIESSSTAND := "res://maps/schiessstand/schiessstand.tscn"
-const WELLEN := "wellen"                ## Modi im Bunker: Wellen (modi/wellen/) oder Run (modi/runs/)
+const WELLEN := "wellen"                ## Modi im Bunker: Wellen (modi/wellen/), Run (modi/runs/) oder Geisterschicht
 const RUN := "run"
+const GEISTER := "geister"              ## Gruselmodus: Wellen im dunklen Bunker mit Kopflampe (modi/geisterschicht/)
 const GRUND_EMPFINDLICHKEIT := 0.0012   ## Bogenmaß pro Mauspunkt bei Stufe 1.0
 const SPERRE_NACH_FANG_MS := 200        ## so lange zählt ein Klick nach dem Zurückholen nicht als Schuss
 

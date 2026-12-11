@@ -37,6 +37,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_run()
 	Engine.time_scale = 1.0
+	await teste_geisterschicht()
+	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_spezialgegner_im_testraum()
@@ -1246,7 +1248,8 @@ func teste_welle(b: Bunker) -> void:
 	sp.verletzt.connect(func(_m, _v): verletzt[0] += 1)
 	z.global_position = sp.global_position + Vector3(0, 0, -1.1)
 	z.reset_physics_interpolation()
-	pruefe(await warte_bis(func(): return sp.gesundheit.wert < vorher, 4.0), "Zombie schlägt zu (%.0f → %.0f)" % [vorher, sp.gesundheit.wert])
+	pruefe(await warte_bis(func(): return sp.gesundheit.wert < vorher, 4.0), "Zombie schlägt zu (%.0f → %.0f, Zustand %s, %.1f m, %s)"
+		% [vorher, sp.gesundheit.wert, Zombie.Zustand.keys()[z.zustand], z.global_position.distance_to(sp.global_position), z.spezial])
 	pruefe(verletzt[0] >= 1, "Spieler meldet den Schlag")
 	pruefe(not sp.tot, "ein Schlag tötet nicht")
 	teste_musik_im_bunker(b)
@@ -2766,7 +2769,7 @@ func teste_menue() -> void:
 		return
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
-	pruefe(m.eintraege.size() == 4, "Bunker, Run, Grube und Schießstand zur Wahl")
+	pruefe(m.eintraege.size() == 5, "Bunker, Run, Geisterschicht, Grube und Schießstand zur Wahl")
 	var tonspur := root.get_node_or_null("Tonspur") as Musik
 	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
 		"im Hauptmenü läuft das Thema")
@@ -2821,7 +2824,7 @@ func teste_menue() -> void:
 	while Steuerung.startwaffe != "pumpgun":
 		m.waffe_waehlen(1)
 	Steuerung.modus = Steuerung.RUN
-	m.eintraege[2].pressed.emit()
+	m.eintraege[3].pressed.emit()
 	pruefe(Steuerung.modus == Steuerung.WELLEN, "Maps außer dem Run setzen den Modus zurück")
 	pruefe(m.startet and current_scene == m, "Map-Wahl blendet erst ab, dann wechselt die Map")
 	await warte_bis(func(): return current_scene is Grube and current_scene.is_node_ready(), 20.0)
@@ -3262,6 +3265,149 @@ func teste_run() -> void:
 	sp.waffe.magazin.reserve = 0
 	pruefe(not r.munitionskiste.benutzen(sp) and r.munitionskiste.hindernis(sp).contains("bereit"), "Munitionskiste braucht eine Pause")
 	await teste_reaktorwesen(b, r)
+	Engine.time_scale = 1.0
+
+
+## Netzlampen, die gerade leuchten (nah: nur im Umkreis um den Spieler).
+func _netz_an(b: Bunker, nah := INF) -> int:
+	var n := 0
+	for e: Dictionary in b.licht._netz:
+		var l: Light3D = e.licht
+		if is_instance_valid(l) and l.visible and l.light_energy > 0.05 and b.spieler.global_position.distance_to(e.ort) < nah:
+			n += 1
+	return n
+
+
+## Geisterschicht (Gruselmodus): dunkler Bunker, Kopflampe mit Akku und Kurbel, Ersatzakkus, Stromausfälle mit
+## Kaskade, Spuk, der Schemen, leisere und härtere Zombies, Musik bleibt unheimlich.
+func teste_geisterschicht() -> void:
+	Steuerung.modus = Steuerung.GEISTER
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	Steuerung.modus = Steuerung.WELLEN
+	var b := current_scene as Bunker
+	pruefe(b != null and b.regie is Geisterregie, "Geisterschicht startet den Bunker mit der Geisterregie")
+	if b == null or not b.regie is Geisterregie:
+		return
+	var g := b.regie as Geisterregie
+	var sp := b.spieler
+	sp.gesundheit.maximum = 1.0e9
+	sp.gesundheit.wert = 1.0e9
+	pruefe(g.statistik.get("geister", false), "Partie zählt als Geisterschicht (Zuschlag an Kernsplittern)")
+	pruefe(await warte_bis(func(): return g.anzeige != null and g.anzeige.is_inside_tree(), 3.0), "Akkuanzeige im HUD")
+	# Dunkel: wenig Grundlicht, Scheinwerfer leer, Notlicht gedämpft
+	pruefe(b.umgebung.ambient_light_energy < 0.1 and b.umgebung.get_meta("grundlicht", 1.0) == Geisterschicht.GRUNDLICHT,
+		"kaum Grundlicht (%.3f)" % b.umgebung.ambient_light_energy)
+	var scheinwerfer := b.licht._akku.filter(func(a: Dictionary) -> bool: return a.art == "scheinwerfer")
+	pruefe(not scheinwerfer.is_empty() and scheinwerfer.all(func(a: Dictionary) -> bool: return not (a.licht as Light3D).visible),
+		"Scheinwerfer auf Stativ sind leer (%d)" % scheinwerfer.size())
+	pruefe(b.licht._akku.any(func(a: Dictionary) -> bool: return a.art == "schacht"), "im Schacht glimmt ein Arbeitslicht")
+	pruefe(get_nodes_in_group(Spuk.GRUPPE).all(func(s: Spuk) -> bool: return s.pausen == Geisterschicht.SPUK_PAUSEN),
+		"Schreckmomente der Map kommen öfter")
+	# Kopflampe: brennt, verrät einen, folgt dem Bereich
+	var l := g.lampe
+	pruefe(l != null and l.get_parent() == sp and l.an, "Kopflampe brennt am Spieler")
+	if l == null:
+		return
+	await warte(0.4)
+	pruefe(l.licht.visible and l.licht.light_energy > 1.0, "Lampe leuchtet (%.1f)" % l.licht.light_energy)
+	pruefe(sp.eigenlicht > 0.5, "Zombies sehen das Licht der Lampe")
+	var bereich := BunkerPlan.bereich_von(sp.global_position)
+	pruefe(l.bereich == bereich and l.licht.light_cull_mask & Bunker.ebene_von(bereich) != 0, "Lampe leuchtet den Bereich des Spielers aus")
+	pruefe(l.licht.global_position.distance_to(sp.kamera.global_position) < 0.4, "Lampe sitzt am Kopf")
+	var sicht_an := sp.tarnung.sichtbarkeit
+	l.tick(0.05, true)
+	l.tick(0.05, false)
+	pruefe(not l.an and l.helligkeit() == 0.0 and sp.eigenlicht == 0.0, "kurz T: Lampe aus, sie verrät einen nicht mehr")
+	pruefe(await warte_bis(func(): return sp.tarnung.sichtbarkeit < sicht_an - 0.1, 2.0),
+		"im Dunkeln ohne Lampe schlechter zu sehen (%.2f → %.2f)" % [sicht_an, sp.tarnung.sichtbarkeit])
+	l.tick(0.05, true)
+	l.tick(0.05, false)
+	pruefe(l.an, "noch einmal T: Lampe an")
+	# Akku: leer geht sie aus, Kurbeln lädt (laut), Ersatzakku lädt
+	l.akku = 0.2
+	l.tick(1.0, false)
+	pruefe(not l.an and l.akku == 0.0 and l.helligkeit() == 0.0, "leerer Akku: Lampe geht aus")
+	l.schalten()
+	pruefe(not l.an, "ohne Akku lässt sie sich nicht einschalten")
+	l.tick(Kopflampe.HALTEN + 0.05, true)
+	pruefe(l.kurbelt, "T halten: kurbeln")
+	l.tick(2.0, true)
+	l.tick(0.01, false)
+	pruefe(not l.kurbelt and not l.an and l.akku > 15.0, "Kurbel lädt, Loslassen schaltet nicht (%.0f %%)" % l.akku)
+	var akku_vorher := l.akku
+	var ersatz: WeakRef = weakref(Ersatzakku.fallen_lassen(b, sp.global_position + Vector3(0.6, 0, 0), l))
+	pruefe(await warte_bis(func(): return ersatz.get_ref() == null, 2.0), "Ersatzakku wird aufgesammelt")
+	pruefe(absf(l.akku - minf(akku_vorher + Geisterschicht.AKKU_FUND, Geisterschicht.AKKU_VOLL)) < 1.0, "Ersatzakku lädt die Lampe (%.0f %%)" % l.akku)
+	l.akku = Geisterschicht.AKKU_VOLL
+	l.schalten()
+	pruefe(l.an, "geladen geht sie wieder an")
+	# Strom: schwaches Netz, dann Ausfall von außen nach innen und Rückkehr
+	g.set_physics_process(false)
+	b.licht.strom_an()
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return _netz_an(b) > 100, 8.0), "Strom an: das Netz springt an")
+	pruefe(b.licht.netz_faktor == Geisterschicht.SPANNUNG, "nur schwache Spannung im Netz")
+	var lampe_netz: Dictionary = b.licht._netz.filter(func(e: Dictionary) -> bool: return (e.licht as Light3D).visible)[0]
+	pruefe((lampe_netz.licht as Light3D).light_energy < float(lampe_netz.energie) * 0.7, "Netzlampen brennen gedämpft")
+	pruefe(await warte_bis(func(): return g._ausfall_in < INF, 8.0), "nach dem Einschalten droht der erste Stromausfall")
+	var lage := Musik.lage_von(b)
+	pruefe(lage.get("grusel", false) and not lage.get("ausfall", true), "Tonspur weiß: Gruselmodus")
+	g.set_physics_process(true)
+	g.stromausfall()
+	pruefe(g.ausfall and g.ausfaelle == 1 and b.licht.netz_faktor == 0.0, "Stromausfall")
+	pruefe(Musik.lage_von(b).get("ausfall", false), "Tonspur weiß vom Ausfall")
+	pruefe(_netz_an(b) > 0, "Lampen gehen nicht alle auf einmal aus")
+	pruefe(await warte_bis(func(): return _netz_an(b) == 0, 8.0), "dann ist es überall dunkel (%d an)" % _netz_an(b))
+	pruefe(l.an and l.licht.visible, "die Kopflampe bleibt")
+	Engine.time_scale = 1.0   # der Blitz dauert nur einen Wimpernschlag
+	g._ausfall_rest = g._blitz_bei + 0.01
+	pruefe(await warte_bis(func(): return _netz_an(b) > 100, 1.0), "mitten im Ausfall zuckt das Netz auf")
+	pruefe(await warte_bis(func(): return _netz_an(b) == 0, 1.0), "… und ist gleich wieder dunkel")
+	g._ausfall_rest = 0.0
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return not g.ausfall, 1.0), "der Strom kommt zurück")
+	pruefe(await warte_bis(func(): return _netz_an(b) > 100, 8.0), "das Licht kommt vom Generator aus zurück")
+	pruefe(b.licht.netz_faktor == Geisterschicht.SPANNUNG and g._ausfall_in >= Geisterschicht.AUSFALL_ABSTAND.x - 1.0, "danach wieder schwach, bis zum nächsten Ausfall")
+	Engine.time_scale = 1.0
+	# Spuk um den Spieler
+	g.set_physics_process(false)
+	for art: String in Geisterschicht.SPUK_ARTEN:
+		g.spuken(art)
+		pruefe(g.spuk_zuletzt == art or (art == "radio" and g.spuk_zuletzt == "fluestern"), "Spuk: %s" % art)
+		await warte(0.2)
+	pruefe(l.stoerung > 0.0 and l.helligkeit() == 0.0, "Spuk: die Lampe setzt aus")
+	pruefe(await warte_bis(func(): return l.helligkeit() > 0.0, 2.5), "… und kommt wieder")
+	pruefe(g.ruhig(), "niemand jagt: ruhig genug zum Spuken")
+	# Der Schemen: steht weit vorn im Dunkeln, ist weg, wenn man ihm zu nahe kommt
+	sp.global_position = Vector3(-13, 0.05, 7)
+	sp._blick = Vector2(90.0, 0.0)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 5
+	var schemen := Schemen.erscheinen(b, sp, l, zufall)
+	pruefe(schemen != null, "der Schemen erscheint im Gang")
+	if schemen:
+		var d := Vector2(schemen.global_position.x - sp.global_position.x, schemen.global_position.z - sp.global_position.z).length()
+		pruefe(d >= Schemen.NAH and d <= Schemen.WEITE.y + 0.5 and absf(schemen.global_position.y - sp.global_position.y) < 0.5,
+			"weit vorn, auf dem Boden (%.1f m)" % d)
+		sp.global_position = schemen.global_position.lerp(sp.global_position, 0.3)
+		sp.reset_physics_interpolation()
+		var fort: WeakRef = weakref(schemen)
+		pruefe(await warte_bis(func(): return fort.get_ref() == null or (fort.get_ref() as Schemen).weg, 1.0), "kommt man ihr nah, ist sie weg")
+		pruefe(await warte_bis(func(): return fort.get_ref() == null, 1.0), "und verschwindet ganz")
+	# Zombies: härter, schneller, leiser
+	g.set_physics_process(true)
+	Engine.time_scale = 4.0
+	g._pause = 0.0
+	pruefe(await warte_bis(func(): return not g.lebend.is_empty(), 12.0), "Zombies kommen auch in der Geisterschicht")
+	if not g.lebend.is_empty():
+		var z: Zombie = g.lebend[0]
+		pruefe(z.stimme == Geisterschicht.STIMME and z.schaden > Wellen.schaden(Steuerung.schwierigkeit), "Zombie ist leiser und schlägt härter (%.0f)" % z.schaden)
+	g.set_physics_process(false)
+	for z: Zombie in g.lebend.duplicate():
+		z.zurueckziehen()
 	Engine.time_scale = 1.0
 
 
