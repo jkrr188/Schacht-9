@@ -13,11 +13,11 @@ extends SceneTree
 ## Blickpunkte im Rohmaß des Grundrisses (x, z, Blickrichtung: 0 = Norden, 90 = Westen, -90 = Osten, 180 = Süden)
 const ANSICHTEN := {
 	"halle": [0.0, 9.0, 0.0],
-	"lager": [-17.0, 3.0, 90.0],
-	"kantine": [17.0, 3.0, -90.0],
-	"labor": [-25.0, -16.0, 180.0],
-	"generator": [24.0, -15.0, 180.0],
-	"reaktor": [0.0, -20.0, 0.0],
+	"lager": [-16.0, 5.0, 90.0],
+	"kantine": [16.0, 5.0, -90.0],
+	"labor": [-24.5, -14.0, 180.0],
+	"generator": [24.5, -13.5, 180.0],
+	"reaktor": [0.0, -31.0, 0.0],
 }
 
 

@@ -73,33 +73,6 @@ func alles() -> void:
 
 # --- Bausteine ---------------------------------------------------------------------------------------
 
-## Mehrere Kästen um einen Ort, gemeinsam gedreht. teile: [Versatz, Größe, Stoff, fest (optional)].
-func _teile(ort: Vector3, drehung: float, teile: Array) -> void:
-	var b := Basis(Vector3.UP, deg_to_rad(drehung))
-	for t: Array in teile:
-		var fest: bool = t.size() > 3 and t[3]
-		bau.block(ort + b * (t[0] as Vector3), t[1], t[2], fest, drehung, (t[1] as Vector3).length() > 0.6)
-
-
-## Punkt auf einer Wand des aktuellen Raums: seite n/s/w/o, t Meter entlang (ab West bzw. Nord), y über dem Boden.
-func _wand(seite: String, t: float, y := 0.0) -> Vector3:
-	match seite:
-		"n":
-			return _ort(t, y, 0.001)
-		"s":
-			return _ort(t, y, -0.001)
-		"w":
-			return _ort(0.001, y, t)
-	return _ort(-0.001, y, t)
-
-
-func _normale(seite: String) -> Vector3:
-	return {"n": Vector3(0, 0, 1), "s": Vector3(0, 0, -1), "w": Vector3(1, 0, 0), "o": Vector3(-1, 0, 0)}[seite]
-
-
-static func _dreh(normale: Vector3) -> float:
-	return rad_to_deg(atan2(normale.x, normale.z))
-
 
 ## Flur zwischen zwei Räumen: Läufer und ein schwaches Wandlicht.
 func _flur(name: String) -> void:
@@ -107,25 +80,6 @@ func _flur(name: String) -> void:
 	var mitte := Vector3(_r.get_center().x, _y, _r.get_center().y)
 	_lampe(mitte + Vector3(0, float(_raum.hoehe) - 0.25, 0), 0.9, 6.0, name in ["gang_west", "gang_dienst"])
 	bau.block(mitte + Vector3(0, float(_raum.hoehe) - 0.1, 0), Vector3(0.3, 0.12, 0.3), _messing, false, 0.0, false)
-
-
-## Lichtquelle am Netz mit warmem Schein (Kronleuchter, Wandleuchten). stoff = was mitleuchtet.
-func _lampe(ort: Vector3, energie: float, weite: float, flackert := false, schatten := false, farbe := Beleuchtung.WARM,
-		stoff: StandardMaterial3D = null) -> OmniLight3D:
-	var l := OmniLight3D.new()
-	l.position = ort
-	l.light_color = farbe
-	l.light_energy = energie
-	l.omni_range = weite
-	l.omni_attenuation = 1.3
-	l.light_size = 0.2
-	l.light_volumetric_fog_energy = 1.4
-	licht._schatten(l, schatten)
-	Bau.ausblenden(l)
-	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
-	bau.wurzel.add_child(l)
-	licht._anmelden(l, stoff, true, flackert)
-	return l
 
 
 ## Kronleuchter: Messingreif an einer Kette mit Kerzenbirnen. ort = Mitte des Reifs.

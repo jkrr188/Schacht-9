@@ -1,5 +1,5 @@
 class_name Dichte
-extends Ausbau
+extends Einrichtung
 ## Dichte der unteren zwei Etagen: füllt die großen Räume mit Gruppen aus Regalgassen, Kistenstapeln, Maschinen,
 ## Schaltschränken, Rohrbündeln, Trennwänden und mehr, passend zum Bereich (THEMEN). So entstehen enge Zonen mit
 ## kurzen Sichtlinien neben offenen Flächen. Läuft als Letztes: Alles, was schon steht, bleibt, wo es ist.
@@ -53,13 +53,13 @@ const THEMEN := {
 }
 
 ## Räume, die bleiben, wie sie sind: von Hand gebaut, zu klein oder (Schachthalle) Startplatz mit Korb und allen Leitlinien
-const OHNE := ["eingang", "schleuse", "geheimkammer", "anzugkammer"]
+const OHNE := ["eingang", "schleuse", "geheimkammer", "ruestkammer", "anzugraum", "kueche"]
 
 var gruppen := 0            ## so viele Gruppen stehen (für den Test)
 var _wuerfel := RandomNumberGenerator.new()
 var _o := Vector3.ZERO      ## Mitte der Gruppe am Boden
 var _b := Basis.IDENTITY
-var _dreh := 0.0
+var _winkel := 0.0
 var _h := 4.0               ## Höhe des Raums
 var _farbe := Color(0.3, 0.3, 0.3)
 var _lampen: Array[Vector3] = []
@@ -132,8 +132,8 @@ func _fuellen(index: int, raum: Dictionary) -> void:
 			if not _passt(feld, r, voll, frei, kreise):
 				continue
 			_o = Vector3(mitte.x, y, mitte.y)
-			_dreh = seite * 90.0
-			_b = Basis(Vector3.UP, deg_to_rad(_dreh))
+			_winkel = seite * 90.0
+			_b = Basis(Vector3.UP, deg_to_rad(_winkel))
 			_bauen(name)
 			var marke := Node3D.new()
 			marke.position = _o
@@ -240,7 +240,7 @@ func _passt(feld: Rect2, r: Rect2, voll: Array[Rect2], frei: Array[Rect2], kreis
 # --- Bausteine -----------------------------------------------------------------------------------
 
 func _q(p: Vector3, g: Vector3, stoff: Material, schatten := false, dreh := 0.0) -> MeshInstance3D:
-	return bau.block(_o + _b * p, g, stoff, false, _dreh + dreh, schatten)
+	return bau.block(_o + _b * p, g, stoff, false, _winkel + dreh, schatten)
 
 
 func _fest(p: Vector3, g: Vector3) -> void:
@@ -256,7 +256,7 @@ func _zyl(p: Vector3, radius: float, laenge: float, stoff: Material, liegend := 
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _lampe(farbe: Color, energie := 2.0) -> Material:
+func _leuchtstoff(farbe: Color, energie := 2.0) -> Material:
 	return Stoffe.leucht(farbe, energie)
 
 
@@ -412,7 +412,7 @@ func _maschine() -> void:
 	_q(Vector3(0.7, 1.25, 0.7), Vector3(0.6, 0.8, 0.12), _dunkel)
 	var farben := [Color(0.3, 1.0, 0.4), Color(1.0, 0.7, 0.15), Color(1.0, 0.2, 0.1)]
 	for i in 3:
-		_q(Vector3(0.52 + i * 0.18, 1.5, 0.765), Vector3(0.08, 0.08, 0.01), _lampe(farben[(i + _wuerfel.randi() % 3) % 3], 1.8))
+		_q(Vector3(0.52 + i * 0.18, 1.5, 0.765), Vector3(0.08, 0.08, 0.01), _leuchtstoff(farben[(i + _wuerfel.randi() % 3) % 3], 1.8))
 	_q(Vector3(0.7, 1.1, 0.765), Vector3(0.4, 0.22, 0.01), Stoffe.farbe(Color(0.78, 0.76, 0.68), 0.7))
 	_fest(Vector3(0, 0.95, 0), Vector3(2.9, 1.9, 1.9))
 	_fest(Vector3(-0.5, 2.15, -0.1), Vector3(1.2, 0.5, 1.0))
@@ -428,7 +428,7 @@ func _schaltschraenke() -> void:
 		_q(Vector3(x, 1.05, 0.352), Vector3(0.02, 2.0, 0.01), _dunkel)
 		_q(Vector3(x + 0.3, 1.1, 0.36), Vector3(0.04, 0.2, 0.03), _blech)
 		for j in 2:
-			_q(Vector3(x - 0.24 + j * 0.14, 1.78, 0.354), Vector3(0.07, 0.07, 0.01), _lampe(farben[_wuerfel.randi() % farben.size()], 1.6))
+			_q(Vector3(x - 0.24 + j * 0.14, 1.78, 0.354), Vector3(0.07, 0.07, 0.01), _leuchtstoff(farben[_wuerfel.randi() % farben.size()], 1.6))
 		_q(Vector3(x - 0.15, 1.5, 0.354), Vector3(0.36, 0.12, 0.01), Stoffe.farbe(Color(0.78, 0.76, 0.68), 0.7))
 	_q(Vector3(0, 2.3, -0.05), Vector3(3.7, 0.07, 0.4), _dunkel)
 	_q(Vector3(-1.6, (2.3 + _h) / 2.0, -0.05), Vector3(0.12, _h - 2.3, 0.3), _dunkel)
@@ -471,7 +471,7 @@ func _trennwand() -> void:
 	_q(Vector3(-1.0, 0.74, -0.88), Vector3(1.7, 0.05, 0.75), Stoffe.holz(Color(0.36, 0.27, 0.18)), true)
 	_q(Vector3(-1.0, 0.36, -0.88), Vector3(1.6, 0.72, 0.68), rahmen)
 	_q(Vector3(-1.2, 1.0, -1.05), Vector3(0.5, 0.36, 0.06), _dunkel)
-	_q(Vector3(-1.2, 1.0, -1.018), Vector3(0.44, 0.3, 0.01), _lampe(Color(0.3, 0.8, 0.5), 0.7))
+	_q(Vector3(-1.2, 1.0, -1.018), Vector3(0.44, 0.3, 0.01), _leuchtstoff(Color(0.3, 0.8, 0.5), 0.7))
 	_q(Vector3(-0.55, 0.8, -0.8), Vector3(0.3, 0.04, 0.22), Stoffe.farbe(Color(0.85, 0.83, 0.75), 0.8), false, 14.0)
 	_q(Vector3(0.2, 0.65, -0.95), Vector3(0.55, 1.3, 0.6), Stoffe.metall(Color(0.3, 0.32, 0.3), 0.6, 0.5), true)
 	for y in [0.35, 0.75, 1.1]:
@@ -538,7 +538,7 @@ func _server() -> void:
 		for s in [-1.0, 1.0]:
 			for reihe in 4:
 				if _wuerfel.randf() < 0.85:
-					_q(Vector3(x, 0.5 + reihe * 0.4, s * 0.622), Vector3(0.56, 0.035, 0.01), _lampe(farben[_wuerfel.randi() % farben.size()], 1.3))
+					_q(Vector3(x, 0.5 + reihe * 0.4, s * 0.622), Vector3(0.56, 0.035, 0.01), _leuchtstoff(farben[_wuerfel.randi() % farben.size()], 1.3))
 			_q(Vector3(x, 1.05, s * 0.624), Vector3(0.66, 1.9, 0.004), Stoffe.gitter())
 	_q(Vector3(0, 2.25, 0), Vector3(2.6, 0.07, 0.4), _dunkel)
 	_q(Vector3(1.1, (2.25 + _h) / 2.0, 0), Vector3(0.12, _h - 2.25, 0.3), _dunkel)
@@ -568,9 +568,9 @@ func _pult() -> void:
 	_q(Vector3(0, 1.15, -0.4), Vector3(2.6, 0.66, 0.3), lack, true)
 	var bild := [Color(0.25, 0.9, 0.5), Color(0.3, 0.6, 1.0), Color(1.0, 0.6, 0.15)]
 	for i in 3:
-		_q(Vector3(-0.85 + i * 0.85, 1.18, -0.246), Vector3(0.66, 0.42, 0.01), _lampe(bild[_wuerfel.randi() % bild.size()], 0.8) if _wuerfel.randf() < 0.75 else Stoffe.dunkel())
+		_q(Vector3(-0.85 + i * 0.85, 1.18, -0.246), Vector3(0.66, 0.42, 0.01), _leuchtstoff(bild[_wuerfel.randi() % bild.size()], 0.8) if _wuerfel.randf() < 0.75 else Stoffe.dunkel())
 	for i in 9:
-		_q(Vector3(-1.0 + i * 0.25, 0.862, 0.3), Vector3(0.1, 0.02, 0.1), _lampe(Color(1.0, 0.25, 0.1) if i % 4 == 0 else Color(0.9, 0.8, 0.4), 0.9))
+		_q(Vector3(-1.0 + i * 0.25, 0.862, 0.3), Vector3(0.1, 0.02, 0.1), _leuchtstoff(Color(1.0, 0.25, 0.1) if i % 4 == 0 else Color(0.9, 0.8, 0.4), 0.9))
 	_fest(Vector3(0, 0.74, -0.08), Vector3(2.6, 1.48, 1.26))
 
 

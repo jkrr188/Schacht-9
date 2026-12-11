@@ -21,16 +21,16 @@ enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, GESCHAFFT }
 const FARBE := Color(1.0, 0.82, 0.35)
 ## Kühlschränke im Labor (Rohmaß, Ort an der Wand, blick in den Raum); zufällig Run.ABSCHNITTE[1].menge davon mit Probe.
 const SCHRAENKE_ROH := [
-	{"ort": Vector3(-33.6, 0, -23.2), "blick": Vector3(1, 0, 0)},
-	{"ort": Vector3(-33.6, 0, -18.4), "blick": Vector3(1, 0, 0)},
-	{"ort": Vector3(-26.8, 0, -31.6), "blick": Vector3(0, 0, 1)},
-	{"ort": Vector3(-16.4, 0, -20.0), "blick": Vector3(-1, 0, 0)},
-	{"ort": Vector3(-16.4, 0, -30.9), "blick": Vector3(-1, 0, 0)},
-	{"ort": Vector3(-21.2, 0, -14.4), "blick": Vector3(0, 0, -1)},
-	{"ort": Vector3(-32.0, 0, -14.4), "blick": Vector3(0, 0, -1)},
+	{"ort": Vector3(-33.64, 0, -19.57), "blick": Vector3(1, 0, 0)},
+	{"ort": Vector3(-27.0, 0, -29.64), "blick": Vector3(0, 0, 1)},
+	{"ort": Vector3(-22.29, 0, -29.64), "blick": Vector3(0, 0, 1)},
+	{"ort": Vector3(-16.36, 0, -21.0), "blick": Vector3(-1, 0, 0)},
+	{"ort": Vector3(-16.36, 0, -17.43), "blick": Vector3(-1, 0, 0)},
+	{"ort": Vector3(-32.29, 0, -12.36), "blick": Vector3(0, 0, -1)},
+	{"ort": Vector3(-18.29, 0, -12.36), "blick": Vector3(0, 0, -1)},
 ]
-const BOSS_ROH := Vector3(0, 0.05, -42.5)                                         ## hinter dem Reaktorkern
-const MUNITION_ROH := {"ort": Vector3(-11.6, 0, -28.5), "blick": Vector3(1, 0, 0)}   ## Munitionskiste neben dem Eingang
+const BOSS_ROH := Vector3(0, 0.05, -44.5)                                         ## hinter dem Reaktorkern
+const MUNITION_ROH := {"ort": Vector3(-11.6, 0, -32.0), "blick": Vector3(1, 0, 0)}   ## Munitionskiste neben dem Eingang
 const MUNITION_PAUSE := 30.0
 
 var phase := Phase.START

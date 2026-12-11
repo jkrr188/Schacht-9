@@ -110,7 +110,7 @@ static func hall_fuer(r: Dictionary) -> Dictionary:
 	var hoehe: float = r.get("hoehe", 4.0)
 	var gang: bool = r.get("gang", false)
 	var raumgroesse := clampf(0.3 + (groesse - 5.0) / 45.0 + (hoehe - 3.6) / 25.0, 0.25, 0.95)
-	var daempfung: float = {"fliesen": 0.15, "nass": 0.3}.get(r.get("boden", ""), 0.5)
+	var daempfung: float = {"fliesen": 0.15, "kachel": 0.15, "stahl": 0.2, "nass": 0.3}.get(r.get("boden", ""), 0.5)
 	return {
 		"room_size": raumgroesse,
 		"damping": daempfung,

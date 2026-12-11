@@ -3,21 +3,20 @@ extends RefCounted
 ## Grundriss des Forschungsbunkers: zehn Bereiche aus Räumen und Gängen auf zwei Etagen, Schotte zwischen den
 ## Bereichen und die Einstiege, aus denen Zombies kriechen. Meter, Boden der unteren Etage auf y = 0, Norden ist -z.
 ##
-##                 [Reaktorhalle]
-##                 /            \
-##   [Labor] ── Schott      Schott ── [Generatorraum]
-##      |         [Werkstatt]            |
-##    Schott          |                Schott
-##      |           Schott               |
-##   [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine]
-##                          [Schleuse]
+##        [Labor] ─ Schott ─ [ Reaktorhalle ] ─ Schott ─ [Generatorraum]
+##           |                 [Anzugraum]                    |
+##         Schott              [Rüstkammer]                 Schott
+##           |                   Schott                       |
+##        [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine + Küche]
+##                              [Schleuse]
 ##
-## Wer alle Schotte öffnet, kann einmal im Kreis laufen. Die Erweiterung legt weitere Ringe darum:
+## Wer alle Schotte öffnet, läuft einmal im Kreis um den Schacht. Im Herzen des Rings liegt nördlich der Schachthalle die
+## Rüstkammer (Resonanzkammer, Werkbank, Waffenausgabe, Schießbahn) und dahinter als Sackgasse der Anzugraum mit der
+## Anzugstation. Weitere Ringe liegen außen herum:
 ##   Westflügel  [Krankenstation]/[Isolierstation] zwischen Lager und Labor,
 ##   Ostflügel   [Pumpwerk] zwischen Kantine und Generatorraum,
-##   Südflügel   [Unterkünfte]: ein Schlafsaal als Sackgasse südlich des Lagers (der frühere zweite Saal und der lange
-##               Flur zur Kantine sind gestrichen, die Etage war zu weitläufig). Die Werkstatt ist ein Seitenflügel nördlich der
-## Schachthalle mit Platz für Upgrade-Maschine, Werkbank und Wandwaffen.
+##   Südflügel   [Unterkünfte]: ein Schlafsaal als Sackgasse südlich des Lagers.
+## Hinter dem Labor liegt die Kammer K (Geheimtür mit Zahlencode) mit Ausguck in die Reaktorhalle.
 ##
 ## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
 ##
@@ -50,7 +49,7 @@ enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT, HAENGEBANK
 	KRANKENSTATION, UNTERKUENFTE, PUMPWERK, FUNK, LUEFTUNG, WAFFENKAMMER,
 	EMPFANG, KONFERENZ, SALON, BIBLIOTHEK, SPEISESAAL, DIREKTION, GEMAECHER, PRIVATLABOR }
 
-const NAMEN := ["Schachthalle", "Lager", "Kantine und Quartiere", "Labor", "Generatorraum", "Reaktorhalle", "Werkstatt",
+const NAMEN := ["Schachthalle", "Lager", "Kantine", "Labor", "Generatorraum", "Reaktorhalle", "Rüstkammer",
 	"Hängebank", "Leitstand", "Archiv", "Krankenstation", "Unterkünfte", "Pumpwerk", "Funkzentrale", "Lüftungszentrale",
 	"Waffenkammer", "Empfangshalle", "Konferenzsaal", "Salon", "Bibliothek", "Speisesaal", "Direktion", "Privatgemächer",
 	"Privatlabor"]
@@ -83,8 +82,8 @@ const CHEF_Y := 2 * ETAGE_HOEHE
 ## Freie Plätze für das, was in späteren Schritten dazukommt: ort auf dem Boden, blick zeigt zum Spieler hin.
 ## Die Werkstatt hält sie frei (Sockel mit Anschlüssen bzw. Lochwand), dort wird das Gerät aufgestellt.
 const PLAETZE_ROH := {
-	"upgrade_maschine": {"ort": Vector3(0, 0, -12.6), "blick": Vector3(0, 0, 1)},
-	"werkbank": {"ort": Vector3(-9.9, 0, -9.0), "blick": Vector3(1, 0, 0)},
+	"upgrade_maschine": {"ort": Vector3(0, 0, -9.5), "blick": Vector3(0, 0, 1)},
+	"werkbank": {"ort": Vector3(-10.3, 0, -9.0), "blick": Vector3(1, 0, 0)},
 }
 
 ## rechteck = (x, z, Breite, Tiefe). Gänge haben gang = true (keine Eckverlängerung der Wände).
@@ -92,22 +91,26 @@ const PLAETZE_ROH := {
 ## bodenloch: dasselbe im Boden (Größe BODENLOCH_GROESSE). etage = 1: Raum der oberen Etage, 2: Chefetage.
 ## edel: Raum der Chefetage (Holzbalken statt Stahlträgern). boden: nass, werk, fliesen, marmor, parkett, teppich, labor.
 const RAEUME_ROH := [
-	{"name": "eingang", "bereich": EINGANG, "rechteck": Rect2(-7, 0, 14, 12), "hoehe": 6.5, "boden": "nass",
+	{"name": "eingang", "bereich": EINGANG, "rechteck": Rect2(-8, 0, 16, 12), "hoehe": 8.0, "boden": "nass",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
 	{"name": "schleuse", "bereich": EINGANG, "rechteck": Rect2(-3, 12, 6, 4.5), "hoehe": 3.6, "boden": "nass"},
-	{"name": "gang_werkstatt", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -3, 3, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "werkstatt", "bereich": WERKSTATT, "rechteck": Rect2(-11, -15, 22, 12), "hoehe": 5.5, "boden": "werk"},
-	{"name": "gang_lager", "bereich": LAGER, "rechteck": Rect2(-14, 3.5, 7, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "lager", "bereich": LAGER, "rechteck": Rect2(-34, -6, 20, 18), "hoehe": 6.0, "boden": "nass"},
-	{"name": "gang_labor", "bereich": LABOR, "rechteck": Rect2(-26, -14, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "labor", "bereich": LABOR, "rechteck": Rect2(-34, -32, 18, 18), "hoehe": 4.5, "boden": "fliesen"},
-	{"name": "gang_reaktor_west", "bereich": REAKTOR, "rechteck": Rect2(-16, -26, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "reaktor", "bereich": REAKTOR, "rechteck": Rect2(-12, -46, 24, 30), "hoehe": 10.0, "boden": "nass"},
-	{"name": "gang_reaktor_ost", "bereich": REAKTOR, "rechteck": Rect2(12, -26, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "generator", "bereich": GENERATOR, "rechteck": Rect2(16, -32, 16, 18), "hoehe": 6.0, "boden": "nass"},
-	{"name": "gang_generator", "bereich": GENERATOR, "rechteck": Rect2(23, -14, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "kantine", "bereich": KANTINE, "rechteck": Rect2(14, -6, 20, 18), "hoehe": 4.0, "boden": "fliesen"},
-	{"name": "gang_kantine", "bereich": KANTINE, "rechteck": Rect2(7, 3.5, 7, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
+	# Rüstkammer nördlich der Schachthalle, dahinter (durch die Dekon-Schleuse) der Anzugraum
+	{"name": "gang_ruestkammer", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -3, 3, 3), "hoehe": 3.6, "boden": "stahl", "gang": true, "linien": false},
+	{"name": "ruestkammer", "bereich": WERKSTATT, "rechteck": Rect2(-11, -15, 22, 12), "hoehe": 6.0, "boden": "stahl", "linien": false},
+	{"name": "gang_anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -17, 3, 2), "hoehe": 3.2, "boden": "labor", "gang": true, "linien": false},
+	{"name": "anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-6, -25, 12, 8), "hoehe": 6.5, "boden": "labor", "linien": false},
+	{"name": "gang_lager", "bereich": LAGER, "rechteck": Rect2(-14, 3.5, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
+	{"name": "lager", "bereich": LAGER, "rechteck": Rect2(-32, -4, 18, 16), "hoehe": 7.0, "boden": "nass", "linien": false},
+	{"name": "gang_labor", "bereich": LABOR, "rechteck": Rect2(-26, -12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "labor", "bereich": LABOR, "rechteck": Rect2(-34, -30, 18, 18), "hoehe": 4.8, "boden": "fliesen", "linien": false},
+	{"name": "gang_reaktor_west", "bereich": REAKTOR, "rechteck": Rect2(-16, -30, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "reaktor", "bereich": REAKTOR, "rechteck": Rect2(-12, -48, 24, 21), "hoehe": 11.0, "boden": "nass", "linien": false},
+	{"name": "gang_reaktor_ost", "bereich": REAKTOR, "rechteck": Rect2(12, -30, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "generator", "bereich": GENERATOR, "rechteck": Rect2(16, -30, 16, 18), "hoehe": 7.0, "boden": "nass", "linien": false},
+	{"name": "gang_generator", "bereich": GENERATOR, "rechteck": Rect2(23, -12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "kantine", "bereich": KANTINE, "rechteck": Rect2(14, -4, 18, 16), "hoehe": 4.2, "boden": "kachel", "linien": false},
+	{"name": "kueche", "bereich": KANTINE, "rechteck": Rect2(19, 12, 10, 5), "hoehe": 3.4, "boden": "fliesen", "linien": false},
+	{"name": "gang_kantine", "bereich": KANTINE, "rechteck": Rect2(8, 3.5, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
 	# obere Etage
 	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6, 1, 12, 11), "hoehe": 5.0, "boden": "werk",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z), "bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
@@ -116,24 +119,21 @@ const RAEUME_ROH := [
 	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
 	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
 	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	# Erweiterung unten: Westflügel (Krankenstation), Ostflügel (Pumpwerk), Schlafsaal im Südwesten (Unterkünfte)
-	{"name": "gang_kranken_lager", "bereich": KRANKENSTATION, "rechteck": Rect2(-38, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "krankenstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-50, -16, 12, 18), "hoehe": 4.2, "boden": "fliesen", "linien": false},
-	{"name": "gang_isolier", "bereich": KRANKENSTATION, "rechteck": Rect2(-46, -18, 3, 2), "hoehe": 3.6, "boden": "fliesen", "gang": true, "linien": false},
-	{"name": "isolierstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-50, -32, 12, 14), "hoehe": 4.0, "boden": "fliesen", "linien": false},
-	{"name": "gang_kranken_labor", "bereich": KRANKENSTATION, "rechteck": Rect2(-38, -23.5, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "gang_pumpwerk_kantine", "bereich": PUMPWERK, "rechteck": Rect2(34, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "pumpwerk", "bereich": PUMPWERK, "rechteck": Rect2(38, -30, 14, 32), "hoehe": 8.0, "boden": "nass", "linien": false},
-	{"name": "gang_pumpwerk_generator", "bereich": PUMPWERK, "rechteck": Rect2(32, -23, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	# Flügel unten: Krankenstation im Westen, Pumpwerk im Osten, der Schlafsaal im Südwesten
+	{"name": "gang_kranken_lager", "bereich": KRANKENSTATION, "rechteck": Rect2(-36, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "krankenstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-48, -16, 12, 18), "hoehe": 4.2, "boden": "fliesen", "linien": false},
+	{"name": "gang_isolier", "bereich": KRANKENSTATION, "rechteck": Rect2(-44, -18, 3, 2), "hoehe": 3.6, "boden": "fliesen", "gang": true, "linien": false},
+	{"name": "isolierstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-48, -32, 12, 14), "hoehe": 4.0, "boden": "fliesen", "linien": false},
+	{"name": "gang_kranken_labor", "bereich": KRANKENSTATION, "rechteck": Rect2(-36, -23.5, 2, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "gang_pumpwerk_kantine", "bereich": PUMPWERK, "rechteck": Rect2(32, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
+	{"name": "pumpwerk", "bereich": PUMPWERK, "rechteck": Rect2(36, -30, 14, 32), "hoehe": 8.0, "boden": "nass", "linien": false},
+	{"name": "gang_pumpwerk_generator", "bereich": PUMPWERK, "rechteck": Rect2(32, -23, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
 	{"name": "gang_unterkuenfte_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-19, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
 	{"name": "schlafsaal_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-32, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
 	# Geheimkammer hinter der Nordwand des Labors (Code am Zahlenpad): Der Stichgang gehört noch zum Labor, die Kammer
 	# liegt offen an der Westwand der Reaktorhalle (Ausguck) und zählt zu deren Bereich. Kein Schott, die Tür ist die Wand.
-	{"name": "gang_geheim", "bereich": LABOR, "rechteck": Rect2(-19.5, -36, 3, 4), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
-	{"name": "geheimkammer", "bereich": REAKTOR, "rechteck": Rect2(-20, -44, 8, 8), "hoehe": 6.0, "boden": "werk", "linien": false},
-	# Anzugkammer östlich der Werkstatt (zwischen Generatorraum und Kantine), ein kurzer Durchbruch in der Ostwand
-	{"name": "gang_anzugkammer", "bereich": WERKSTATT, "rechteck": Rect2(11, -8.8, 1, 2), "hoehe": 3.0, "boden": "werk", "gang": true, "linien": false},
-	{"name": "anzugkammer", "bereich": WERKSTATT, "rechteck": Rect2(12, -13, 7, 6.2), "hoehe": 4.6, "boden": "labor", "linien": false},
+	{"name": "gang_geheim", "bereich": LABOR, "rechteck": Rect2(-20, -34, 3, 4), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
+	{"name": "geheimkammer", "bereich": REAKTOR, "rechteck": Rect2(-20, -42, 8, 8), "hoehe": 6.0, "boden": "werk", "linien": false},
 	# Erweiterung oben: Funkzentrale im Osten, Lüftungszentrale im Norden, dahinter die Waffenkammer
 	{"name": "gang_funk_bank", "bereich": FUNK, "etage": 1, "rechteck": Rect2(6, 6, 6, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
 	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, -14, 14, 24), "hoehe": 4.6, "boden": "werk", "linien": false},
@@ -214,32 +214,32 @@ const FOERDERKORB_KOSTEN := 3000
 ## art: schacht = Lüftungsschacht unten in der Wand, rohr = großes Rohr, gitter = Bodengitter.
 ## ort liegt auf der Wandlinie (bzw. im Boden), blick zeigt in den Raum.
 const EINSTIEGE_ROH := [
-	{"bereich": EINGANG, "art": "schacht", "ort": Vector3(-3.3, 0, 0), "blick": Vector3(0, 0, 1)},
-	{"bereich": EINGANG, "art": "rohr", "ort": Vector3(7, 0, 1.6), "blick": Vector3(-1, 0, 0)},
-	{"bereich": EINGANG, "art": "gitter", "ort": Vector3(-4.2, 0, 9.4)},
-	{"bereich": WERKSTATT, "art": "schacht", "ort": Vector3(-11, 0, -13.2), "blick": Vector3(1, 0, 0)},
-	{"bereich": WERKSTATT, "art": "rohr", "ort": Vector3(7.5, 0, -15), "blick": Vector3(0, 0, 1)},
-	{"bereich": WERKSTATT, "art": "gitter", "ort": Vector3(6.5, 0, -6.0)},
-	{"bereich": LAGER, "art": "schacht", "ort": Vector3(-34, 0, 2), "blick": Vector3(1, 0, 0)},
-	{"bereich": LAGER, "art": "schacht", "ort": Vector3(-30, 0, 12), "blick": Vector3(0, 0, -1)},
-	{"bereich": LAGER, "art": "rohr", "ort": Vector3(-18, 0, -6), "blick": Vector3(0, 0, 1)},
-	{"bereich": LAGER, "art": "gitter", "ort": Vector3(-20, 0, 8)},
-	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(34, 0, 2), "blick": Vector3(-1, 0, 0)},
-	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(30, 0, 12), "blick": Vector3(0, 0, -1)},
-	{"bereich": KANTINE, "art": "rohr", "ort": Vector3(17, 0, -6), "blick": Vector3(0, 0, 1)},
-	{"bereich": KANTINE, "art": "gitter", "ort": Vector3(21, 0, -1)},
-	{"bereich": LABOR, "art": "schacht", "ort": Vector3(-34, 0, -18.5), "blick": Vector3(1, 0, 0)},
-	{"bereich": LABOR, "art": "rohr", "ort": Vector3(-22, 0, -32), "blick": Vector3(0, 0, 1)},
-	{"bereich": LABOR, "art": "gitter", "ort": Vector3(-19, 0, -22)},
-	{"bereich": GENERATOR, "art": "schacht", "ort": Vector3(32, 0, -30.5), "blick": Vector3(-1, 0, 0)},
-	{"bereich": GENERATOR, "art": "rohr", "ort": Vector3(29, 0, -32), "blick": Vector3(0, 0, 1)},
-	{"bereich": GENERATOR, "art": "gitter", "ort": Vector3(19, 0, -18)},
-	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(-12, 0, -38), "blick": Vector3(1, 0, 0)},
+	{"bereich": EINGANG, "art": "schacht", "ort": Vector3(-5.2, 0, 0), "blick": Vector3(0, 0, 1)},
+	{"bereich": EINGANG, "art": "rohr", "ort": Vector3(8, 0, 1.6), "blick": Vector3(-1, 0, 0)},
+	{"bereich": EINGANG, "art": "gitter", "ort": Vector3(-5.6, 0, 9.6)},
+	{"bereich": WERKSTATT, "art": "schacht", "ort": Vector3(-11, 0, -13.6), "blick": Vector3(1, 0, 0)},
+	{"bereich": WERKSTATT, "art": "rohr", "ort": Vector3(8.6, 0, -15), "blick": Vector3(0, 0, 1)},
+	{"bereich": WERKSTATT, "art": "gitter", "ort": Vector3(7.4, 0, -4.6)},
+	{"bereich": LAGER, "art": "schacht", "ort": Vector3(-32, 0, 6.5), "blick": Vector3(1, 0, 0)},
+	{"bereich": LAGER, "art": "schacht", "ort": Vector3(-29.5, 0, 12), "blick": Vector3(0, 0, -1)},
+	{"bereich": LAGER, "art": "rohr", "ort": Vector3(-17.5, 0, -4), "blick": Vector3(0, 0, 1)},
+	{"bereich": LAGER, "art": "gitter", "ort": Vector3(-18.5, 0, 9.5)},
+	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(32, 0, 7), "blick": Vector3(-1, 0, 0)},
+	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(16, 0, 12), "blick": Vector3(0, 0, -1)},
+	{"bereich": KANTINE, "art": "rohr", "ort": Vector3(17, 0, -4), "blick": Vector3(0, 0, 1)},
+	{"bereich": KANTINE, "art": "gitter", "ort": Vector3(27.6, 0, 15.2)},
+	{"bereich": LABOR, "art": "schacht", "ort": Vector3(-34, 0, -15.5), "blick": Vector3(1, 0, 0)},
+	{"bereich": LABOR, "art": "rohr", "ort": Vector3(-29, 0, -30), "blick": Vector3(0, 0, 1)},
+	{"bereich": LABOR, "art": "gitter", "ort": Vector3(-18.5, 0, -19.5)},
+	{"bereich": GENERATOR, "art": "schacht", "ort": Vector3(32, 0, -28), "blick": Vector3(-1, 0, 0)},
+	{"bereich": GENERATOR, "art": "rohr", "ort": Vector3(29, 0, -30), "blick": Vector3(0, 0, 1)},
+	{"bereich": GENERATOR, "art": "gitter", "ort": Vector3(18.5, 0, -15.5)},
+	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(-12, 0, -45.5), "blick": Vector3(1, 0, 0)},
 	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(12, 0, -38), "blick": Vector3(-1, 0, 0)},
-	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(-6, 0, -46), "blick": Vector3(0, 0, 1)},
-	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(6, 0, -46), "blick": Vector3(0, 0, 1)},
-	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(-7, 0, -20)},
-	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(7, 0, -20)},
+	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(-6, 0, -48), "blick": Vector3(0, 0, 1)},
+	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(6, 0, -48), "blick": Vector3(0, 0, 1)},
+	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(-8, 0, -29.5)},
+	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(8, 0, -29.5)},
 	# obere Etage (y = ETAGE_HOEHE)
 	{"bereich": HAENGEBANK, "art": "schacht", "ort": Vector3(6, ETAGE_HOEHE, 3.0), "blick": Vector3(-1, 0, 0)},
 	{"bereich": HAENGEBANK, "art": "rohr", "ort": Vector3(2.2, ETAGE_HOEHE, 12), "blick": Vector3(0, 0, -1)},
@@ -251,15 +251,15 @@ const EINSTIEGE_ROH := [
 	{"bereich": ARCHIV, "art": "schacht", "ort": Vector3(-26, ETAGE_HOEHE, 7), "blick": Vector3(1, 0, 0)},
 	{"bereich": ARCHIV, "art": "rohr", "ort": Vector3(-20, ETAGE_HOEHE, 13), "blick": Vector3(0, 0, -1)},
 	{"bereich": ARCHIV, "art": "gitter", "ort": Vector3(-18, ETAGE_HOEHE, 7)},
-	# Erweiterung unten
-	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-50, 0, -8), "blick": Vector3(1, 0, 0)},
-	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-42, 0, 2), "blick": Vector3(0, 0, -1)},
-	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-50, 0, -25), "blick": Vector3(1, 0, 0)},
-	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-44, 0, -32), "blick": Vector3(0, 0, 1)},
-	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(52, 0, -6), "blick": Vector3(-1, 0, 0)},
-	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(52, 0, -22), "blick": Vector3(-1, 0, 0)},
-	{"bereich": PUMPWERK, "art": "rohr", "ort": Vector3(45, 0, -30), "blick": Vector3(0, 0, 1)},
-	{"bereich": PUMPWERK, "art": "gitter", "ort": Vector3(42, 0, -12)},
+	# Flügel unten
+	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-48, 0, -8), "blick": Vector3(1, 0, 0)},
+	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-40, 0, 2), "blick": Vector3(0, 0, -1)},
+	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-48, 0, -25), "blick": Vector3(1, 0, 0)},
+	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-42, 0, -32), "blick": Vector3(0, 0, 1)},
+	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(50, 0, -6), "blick": Vector3(-1, 0, 0)},
+	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(50, 0, -22), "blick": Vector3(-1, 0, 0)},
+	{"bereich": PUMPWERK, "art": "rohr", "ort": Vector3(43, 0, -30), "blick": Vector3(0, 0, 1)},
+	{"bereich": PUMPWERK, "art": "gitter", "ort": Vector3(40, 0, -12)},
 	{"bereich": UNTERKUENFTE, "art": "schacht", "ort": Vector3(-32, 0, 26), "blick": Vector3(1, 0, 0)},
 	{"bereich": UNTERKUENFTE, "art": "rohr", "ort": Vector3(-21, 0, 32), "blick": Vector3(0, 0, -1)},
 	# Erweiterung oben

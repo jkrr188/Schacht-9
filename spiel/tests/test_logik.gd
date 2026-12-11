@@ -1051,13 +1051,13 @@ func teste_boden_und_hall() -> void:
 	var gang: Dictionary = raeume.filter(func(r): return r.name == "gang_lager")[0]
 	var reaktor: Dictionary = raeume.filter(func(r): return r.name == "reaktor")[0]
 	var labor: Dictionary = raeume.filter(func(r): return r.name == "labor")[0]
-	var werkstatt: Dictionary = raeume.filter(func(r): return r.name == "werkstatt")[0]
+	var werkstatt: Dictionary = raeume.filter(func(r): return r.name == "lager")[0]
 	var h_gang := Klangregie.hall_fuer(gang)
 	var h_reaktor := Klangregie.hall_fuer(reaktor)
 	pruefe(h_reaktor.room_size > h_gang.room_size + 0.3, "Reaktorhalle hallt viel weiter als ein Gang")
 	pruefe(h_reaktor.predelay_msec > h_gang.predelay_msec, "große Halle: späteres erstes Echo")
 	pruefe(h_gang.predelay_feedback > h_reaktor.predelay_feedback, "Gang flattert")
-	pruefe(Klangregie.hall_fuer(labor).damping < Klangregie.hall_fuer(werkstatt).damping, "Fliesen werfen mehr zurück als Werkstattbeton")
+	pruefe(Klangregie.hall_fuer(labor).damping < Klangregie.hall_fuer(werkstatt).damping, "Fliesen werfen mehr zurück als der Beton im Lager")
 	var mitte: Vector2 = (reaktor.rechteck as Rect2).get_center()
 	pruefe(Klangregie.raum_bei(raeume, Vector3(mitte.x, 1.0, mitte.y)).name == "reaktor", "Raum am Ort")
 	pruefe(Klangregie.raum_bei(raeume, Vector3(999, 0, 999)).is_empty(), "außerhalb: kein Raum")

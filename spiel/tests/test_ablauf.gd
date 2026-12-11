@@ -348,7 +348,7 @@ func teste_schachthalle(b: Bunker) -> void:
 		laenge += weg[i].distance_to(weg[i - 1])
 	pruefe(laenge > 7.0, "Zombies laufen um den Korb herum statt hindurch (%.1f m)" % laenge)
 	# Werkstatt: zu, bis das Schott gekauft ist; dann erreichbar, die freien Plätze stehen nicht zu
-	var werkstatt := BunkerPlan.strecken(Vector3(0, 0, -9))
+	var werkstatt := BunkerPlan.strecken(Vector3(-4, 0, -9))
 	pruefe(not _weg_erreicht(b, BunkerPlan.START, werkstatt), "Werkstatt ist am Anfang zu")
 	var schott: Schott = null
 	for s in b.schotte:
@@ -391,13 +391,13 @@ func teste_fluegel(b: Bunker) -> void:
 			"Munitionskiste":
 				if BunkerPlan.bereich_von(k.global_position) == BunkerPlan.WAFFENKAMMER:
 					kiste = k
-	# Kisten in Kantine, Leitstand und Waffenkammer, keine vor einem Schott
+	# Kisten in Rüstkammer, Leitstand und Waffenkammer, keine vor einem Schott
 	var kisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Munitionskiste)
 	var kisten_orte := kisten.map(func(k): return BunkerPlan.bereich_von(k.global_position))
-	pruefe(kisten.size() == 6 and BunkerPlan.KANTINE in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
+	pruefe(kisten.size() == 6 and BunkerPlan.WERKSTATT in kisten_orte and BunkerPlan.LEITSTAND in kisten_orte
 		and BunkerPlan.WAFFENKAMMER in kisten_orte and BunkerPlan.EMPFANG in kisten_orte and BunkerPlan.DIREKTION in kisten_orte
 		and BunkerPlan.REAKTOR in kisten_orte,
-		"Munitionskisten in Kantine, Leitstand, Waffenkammer, Empfangshalle, Direktion und Kammer K (%s)" % [kisten_orte])
+		"Munitionskisten in Rüstkammer, Leitstand, Waffenkammer, Empfangshalle, Direktion und Kammer K (%s)" % [kisten_orte])
 	# Granatkisten: Handgranaten in Lager und Hängebank, Resonanzkerne an der Resonanzkammer und in der Waffenkammer
 	var granatkisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Granatkiste)
 	var hand_orte := granatkisten.filter(func(k): return k.art == "hand").map(func(k): return BunkerPlan.bereich_von(k.global_position))
@@ -720,7 +720,7 @@ func teste_geheimkammer(b: Bunker) -> void:
 	pruefe(BunkerPlan.bereich_von(vor) == BunkerPlan.LABOR and BunkerPlan.bereich_von(schloss.global_position + schloss.global_basis.z * 0.5) == BunkerPlan.LABOR,
 		"Tür und Zahlenpad sitzen in der Nordwand des Labors")
 	var schott := BunkerPlan.schott_lage(BunkerPlan.LABOR, BunkerPlan.REAKTOR)
-	pruefe(not schott.is_empty() and absf((schott.mitte as Vector3).z - tuer.global_position.z) > 6.0, "das Schott Labor → Reaktor sitzt weiter an seinem Platz")
+	pruefe(not schott.is_empty() and absf((schott.mitte as Vector3).x - (BunkerPlan.raum("labor").rechteck as Rect2).end.x) < 3.0, "das Schott Labor → Reaktor sitzt weiter an seinem Platz (Ostwand)")
 	pruefe(not _weg_erreicht(b, vor, drin), "zu: kein Weg in die Kammer")
 	var raum := b.get_world_3d().direct_space_state
 	var durch := PhysicsRayQueryParameters3D.create(vor + Vector3(0, 1.2, 0), vor + Vector3(0, 1.2, -5.0), 1)
@@ -1078,11 +1078,11 @@ func teste_leitsystem(b: Bunker) -> void:
 
 
 ## Fundstücke: liegen erreichbar in den Räumen, kosten nichts, geben Aufsatz, Modul oder Kern genau einmal.
-## Dichte Einrichtung der unteren Etagen und die Anzugkammer: viel steht im Raum, aber um jede Gruppe kommt man herum.
+## Dichte Einrichtung der unteren Etagen und der Anzugraum: viel steht im Raum, aber um jede Gruppe kommt man herum.
 func teste_dichte(b: Bunker) -> void:
 	var karte := b.get_world_3d().navigation_map
 	var marken := b.get_tree().get_nodes_in_group(Dichte.GRUPPE)
-	pruefe(marken.size() >= 150, "die unteren Etagen sind dicht eingerichtet (%d Gruppen)" % marken.size())
+	pruefe(marken.size() >= 120, "die unteren Etagen sind dicht eingerichtet (%d Gruppen)" % marken.size())
 	var eng := 0
 	var verstellt := ""
 	for m: Node3D in marken:
@@ -1109,17 +1109,18 @@ func teste_dichte(b: Bunker) -> void:
 		for m: Node3D in marken:
 			if absf(m.position.y - ort.y) < 4.0 and (m.get_meta("feld") as Rect2).grow(1.0).has_point(Vector2(ort.x, ort.z)):
 				pruefe(false, "Kaufpunkt „%s“ bleibt frei (verstellt von %s)" % [k.text, m.get_meta("art")])
-	# Anzugkammer: eigener Raum an der Werkstatt, durch den Durchbruch erreichbar
-	var kammer: Rect2 = BunkerPlan.raum("anzugkammer").rechteck
-	var gang: Rect2 = BunkerPlan.raum("gang_anzugkammer").rechteck
-	pruefe(BunkerPlan.bereich_von(Vector3(kammer.get_center().x, 0.5, kammer.get_center().y)) == BunkerPlan.WERKSTATT, "die Anzugkammer gehört zur Werkstatt")
-	for p: Vector2 in [gang.get_center(), kammer.get_center() + Vector2(0, 1.5), Vector2(kammer.end.x - 1.5, kammer.get_center().y)]:
+	# Anzugraum: eigener Raum hinter der Rüstkammer, durch die Dekon-Schleuse erreichbar
+	var kammer: Rect2 = BunkerPlan.raum("anzugraum").rechteck
+	var gang: Rect2 = BunkerPlan.raum("gang_anzugraum").rechteck
+	pruefe(BunkerPlan.bereich_von(Vector3(kammer.get_center().x, 0.5, kammer.get_center().y)) == BunkerPlan.WERKSTATT, "der Anzugraum gehört zur Rüstkammer")
+	var vor_station := Vector2(kammer.get_center().x, kammer.position.y + 2.0)
+	for p: Vector2 in [gang.get_center(), kammer.get_center() + Vector2(0, 1.5), vor_station]:
 		var nah := NavigationServer3D.map_get_closest_point(karte, Vector3(p.x, 0, p.y))
-		pruefe(Vector2(nah.x - p.x, nah.z - p.y).length() < 0.6 and absf(nah.y) < 1.0, "in der Anzugkammer kann man laufen (%s)" % p)
-	var start := NavigationServer3D.map_get_closest_point(karte, Vector3(0, 0, -12))
-	var ziel := NavigationServer3D.map_get_closest_point(karte, Vector3(kammer.end.x - 1.5, 0, kammer.get_center().y))
+		pruefe(Vector2(nah.x - p.x, nah.z - p.y).length() < 0.6 and absf(nah.y) < 1.0, "im Anzugraum kann man laufen (%s)" % p)
+	var start := NavigationServer3D.map_get_closest_point(karte, BunkerPlan.strecken(Vector3(-4, 0, -9)))
+	var ziel := NavigationServer3D.map_get_closest_point(karte, Vector3(vor_station.x, 0, vor_station.y))
 	var weg := NavigationServer3D.map_get_path(karte, start, ziel, true)
-	pruefe(weg.size() >= 2 and weg[weg.size() - 1].distance_to(ziel) < 0.6, "von der Werkstatt führt ein Weg vor die Anzugstation")
+	pruefe(weg.size() >= 2 and weg[weg.size() - 1].distance_to(ziel) < 0.6, "von der Rüstkammer führt ein Weg vor die Anzugstation")
 	await warte(0.05)
 
 
@@ -1511,8 +1512,9 @@ func teste_lichtblick(b: Bunker) -> void:
 	var punkte: Array[Vector3] = [BunkerPlan.strecken(Vector3(0, 1.0, 6.0)), BunkerPlan.strecken(Vector3(0, 1.6, 6.0))]
 	sp.global_position = BunkerPlan.strecken(Vector3(0, 0.05, 6.0))   # Mitte der Schachthalle
 	lb.alle_an(0.0, 0)
+	await warte(0.1)   # der Lichtblick braucht ein Bild, um den neuen Standort zu sehen
 	pruefe(await warte_bis(func(): return not lb.an(BunkerPlan.REAKTOR), 2.0), "Reaktorhalle hinter Wänden: Lampen aus")
-	pruefe(lb.an(BunkerPlan.EINGANG), "eigener Bereich bleibt an")
+	pruefe(lb.an(BunkerPlan.EINGANG), "eigener Bereich bleibt an (%s, Bereich %d)" % [sp.global_position, BunkerPlan.bereich_von(sp.global_position)])
 	# im selben Bild messen, damit flackernde Lampen nicht dazwischenfunken
 	var hell := sp.lichtmesser.messen(punkte)
 	var aus: Array[Node3D] = []
@@ -1629,7 +1631,7 @@ func teste_verstecken(b: Bunker) -> void:
 	await warte(0.4)
 	var hell := sp.tarnung.licht
 	var s_hell := sp.tarnung.sichtbarkeit
-	sp.global_position = BunkerPlan.strecken(Vector3(-33.0, 0.05, -5.0))
+	sp.global_position = BunkerPlan.strecken(Vector3(-31.0, 0.05, -3.0))
 	sp.reset_physics_interpolation()
 	await warte(0.4)
 	pruefe(hell > 0.5 and sp.tarnung.licht < hell * 0.2, "Schachthalle hell, Ecke im Lager dunkel (%.2f / %.2f)" % [hell, sp.tarnung.licht])
@@ -2122,7 +2124,7 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 		return
 	var vorn := st.global_position + st.global_basis.z * 1.2
 	vorn.y = 0.0
-	pruefe((BunkerPlan.raum("anzugkammer").rechteck as Rect2).has_point(Vector2(vorn.x, vorn.z)), "Anzugstation steht in der Anzugkammer")
+	pruefe((BunkerPlan.raum("anzugraum").rechteck as Rect2).has_point(Vector2(vorn.x, vorn.z)), "Anzugstation steht im Anzugraum")
 	var nah := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map, vorn)
 	pruefe(Vector2(nah.x - vorn.x, nah.z - vorn.z).length() < 0.3, "vor der Anzugstation ist Platz")
 	var modul: Modulkauf
@@ -3079,7 +3081,7 @@ func teste_run_kraefte(b: Bunker, r: RunRegie) -> void:
 ## Das Reaktorwesen: erwacht beim Betreten der Halle, Stampfer, Ansturm, Helfer, Tod und Sieg.
 func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	var sp := b.spieler
-	sp.global_position = BunkerPlan.strecken(Vector3(-8, 0.05, -24))
+	sp.global_position = BunkerPlan.strecken(Vector3(-6, 0.05, -30))
 	sp.reset_physics_interpolation()
 	pruefe(await warte_bis(func(): return r.boss != null, 3.0), "in der Halle erwacht das Reaktorwesen")
 	if r.boss == null:

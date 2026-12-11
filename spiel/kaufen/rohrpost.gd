@@ -23,19 +23,26 @@ func aufstellen(b: Bunker) -> void:
 	bunker = b
 	_zufall.randomize()
 	bleibt = _zufall.randi_range(3, 5)
+	# Bereich, Raum, Wand (n/s/w/o), Meter entlang der Wand (ab West bzw. Nord): Die Station steht 0,3 m vor der Wand.
 	for eintrag: Array in [
-		[BunkerPlan.EINGANG, Vector3(6.7, 0, 7.8), Vector3.LEFT],   # neben dem Munitionsschrank, nicht davor
-		[BunkerPlan.LAGER, Vector3(-32.8, 0, -5.7), Vector3.BACK],
-		[BunkerPlan.LABOR, Vector3(-32.8, 0, -31.7), Vector3.BACK],
-		[BunkerPlan.GENERATOR, Vector3(30.8, 0, -31.7), Vector3.BACK],
-		[BunkerPlan.WERKSTATT, Vector3(10.7, 0, -4.7), Vector3.LEFT],
-		[BunkerPlan.LEITSTAND, Vector3(9.7, BunkerPlan.ETAGE_HOEHE, -11.0), Vector3.LEFT],   # obere Etage, im Funkraum
-		[BunkerPlan.PUMPWERK, Vector3(48.0, 0, -29.7), Vector3.BACK],   # Nordwand des Pumpwerks (Ostflügel)
+		[BunkerPlan.EINGANG, "eingang", "w", 11.6],
+		[BunkerPlan.LAGER, "lager", "n", 15.9],
+		[BunkerPlan.LABOR, "labor", "w", 16.6],
+		[BunkerPlan.GENERATOR, "generator", "n", 5.8],
+		[BunkerPlan.WERKSTATT, "ruestkammer", "w", 12.0],
+		[BunkerPlan.LEITSTAND, "leitstand", "o", 4.2],   # mittlere Etage
+		[BunkerPlan.PUMPWERK, "pumpwerk", "n", 14.0],
 	]:
+		var raum := BunkerPlan.raum(eintrag[1])
+		var r: Rect2 = raum.rechteck
+		var t: float = eintrag[3]
+		var blick: Vector3 = {"n": Vector3.BACK, "s": Vector3.FORWARD, "w": Vector3.RIGHT, "o": Vector3.LEFT}[eintrag[2]]
+		var ort: Vector3 = {"n": Vector3(r.position.x + t, 0, r.position.y), "s": Vector3(r.position.x + t, 0, r.end.y),
+			"w": Vector3(r.position.x, 0, r.position.y + t), "o": Vector3(r.end.x, 0, r.position.y + t)}[eintrag[2]]
 		var station := RohrpostStation.new()
-		station.position = BunkerPlan.strecken(eintrag[1], BunkerPlan.etage_von((eintrag[1] as Vector3).y))
+		station.position = ort + blick * 0.3 + Vector3(0, float(raum.y), 0)
 		add_child(station)
-		station.aufstellen(self, eintrag[0], eintrag[2])
+		station.aufstellen(self, eintrag[0], blick)
 		stationen.append(station)
 	_anzeigen()
 
