@@ -1750,6 +1750,13 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 				"%s %d: eigenes Bauteil an der Waffe" % [art, stufe])
 			pruefe((w._optik._licht != null) == (stufe == 2), "%s %d: Lichtschein nur auf Stufe II" % [art, stufe])
 			pruefe(w._optik._glut != null and _hat_glut(w._modell), "%s %d: Glut im Metall der Waffe" % [art, stufe])
+			var teil: String = {"singularitaet": "kardan", "ueberspannung": "spule", "kristallsaat": "kristall", "zeitriss": "zahnrad"}.get(art, "")
+			if teil != "":
+				pruefe(w._optik.find_children("*", "MeshInstance3D", true, false).any(
+					func(m: MeshInstance3D) -> bool: return m.mesh != null and m.mesh.resource_name.begins_with(teil)),
+					"%s %d: Bauteil aus Blender (%s)" % [art, stufe, teil])
+	pruefe(Arsenal.kennung(w.daten) in Arsenal.SONDER or float(w._optik._glut.get_shader_parameter("hat_fugen")) == 1.0,
+		"die Glut kennt die Fugen der Waffe (%s)" % Arsenal.kennung(w.daten))
 	await process_frame
 	await process_frame
 	# Schussspur: jede Resonanz legt Knoten in die Welt, die nach kurzer Zeit wieder weg sind

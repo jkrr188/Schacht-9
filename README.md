@@ -121,7 +121,10 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   sechs Orgelpfeifen (eine je Resonanz, jede mit eigenem Ton) und Pegelsäulen. Die Waffe schwebt zwischen die Zinken, die
   Hämmer schlagen an (Stufe I einmal, Stufe II dreimal mit Kristallstrahl und Überschwingen, dessen Druckwelle Zombies
   wegwirft), die Gabel singt, die Waffe kommt glühend zurück. Stufe I/II für 5000/20000 Punkte (alte Stände mit III
-  werden II). Mehr Schaden und Munition, Glut im Metall der Waffe (resonanzglut.gdshader), dazu ein Effekt:
+  werden II). Mehr Schaden und Munition, Glut im Metall der Waffe (resonanzglut.gdshader: Adern im Metall, Fugen und
+  Kehlen glühen aus der gebackenen Verdeckung, R von `_pixel_orm.png`; Stufe II mit Strömen und Ladungswelle zur Mündung),
+  Bauteile an der Waffe aus Blender (`blender/resonatoren.py` → `assets/resonanz/`: Zahnkranz, Kardanring, Isolatorspule,
+  Kristallgruppen), dazu ein Effekt:
   Singularität (violett, jeder 5.–7. Treffer: schwarzes Loch fängt Zombies ein, zieht sie zusammen, zerreibt sie,
   Kills verlängern es, am Ende Kollaps mit Druckwelle), Überspannung (cyan, nach ein paar Treffern springt ein Bogen über
   und lähmt, aufgeladene Tote entladen sich), Echo (Geisterschuss, springt vom Toten zum Nächsten),

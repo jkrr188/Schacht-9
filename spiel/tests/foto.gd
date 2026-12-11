@@ -8,6 +8,7 @@ extends SceneTree
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)
 ##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
+##            resonanz=zeitriss:2 (in einer Map: Resonanz an der Waffe in der Hand)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
@@ -141,6 +142,9 @@ func _init() -> void:
 	if wahl.has("aufsaetze"):
 		for id in String(wahl.aufsaetze).split(","):
 			spieler.waffe.aufsatz_anbringen(id)
+	if wahl.has("resonanz"):   # Resonanz an der Waffe in der Hand (resonanz=zeitriss:2)
+		var teile := String(wahl.resonanz).split(":")
+		spieler.waffe.resonanz_setzen(teile[0], int(teile[1]) if teile.size() > 1 else 1)
 	if wahl.has("zielen"):
 		spieler.waffe.zielen = 1.0
 		spieler.waffe.set_process(false)

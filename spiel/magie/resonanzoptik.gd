@@ -32,6 +32,11 @@ var _schuetze_stoss := 0.0
 
 const GLUT := preload("res://magie/resonanzglut.gdshader")
 const GLUT_ZELLE := 0.0045              ## Kantenlänge einer Glut-Zelle in Metern (Pixelraster im Metall)
+const BAUTEILE := "res://assets/resonanz/"   ## Bauteile aus Blender (blender/resonatoren.py), Einheitsgröße
+const KRISTALLE := ["kristall_a", "kristall_b", "kristall_c"]
+
+static var _netze := {}                 ## Name → Netz eines Bauteils (einmal geladen)
+var _kristalle_gesetzt := 0
 
 
 ## Legt die Glut als material_overlay über alle Netze des Modells (skala = Skalierung des Modells, für das Raster).
@@ -42,8 +47,17 @@ static func glut_anlegen(modell: Node, f: Color, s: int, skala: float, staerke :
 	stoff.set_shader_parameter("stufe", float(s))
 	stoff.set_shader_parameter("staerke", staerke)
 	stoff.set_shader_parameter("zelle", GLUT_ZELLE / maxf(skala, 0.01))
+	var box := Bau.umriss(modell as Node3D) if modell is Node3D else AABB()
+	stoff.set_shader_parameter("spanne", Vector2(box.position.x, box.end.x))
 	for n in modell.find_children("*", "MeshInstance3D", true, false):
-		(n as MeshInstance3D).material_overlay = stoff
+		var netz := n as MeshInstance3D
+		netz.material_overlay = stoff
+		# Fugen der Waffe (R von _pixel_orm.png, steckt im Stoff als Rauheitskarte): dort glüht die Resonanz
+		var vorlage := netz.mesh.surface_get_material(0) if netz.mesh and netz.mesh.get_surface_count() > 0 else null
+		if vorlage is BaseMaterial3D and (vorlage as BaseMaterial3D).roughness_texture \
+				and (vorlage as BaseMaterial3D).roughness_texture.resource_path.ends_with("_pixel_orm.png"):
+			stoff.set_shader_parameter("fugen", (vorlage as BaseMaterial3D).roughness_texture)
+			stoff.set_shader_parameter("hat_fugen", 1.0)
 	return stoff
 
 
@@ -171,7 +185,7 @@ func _kern(w: Waffe, quer: float, g: float) -> Vector3:
 	halter.add_child(hof)
 	var ringe := _a + 1
 	for i in ringe:
-		var ring := _torus(0.019 * g + i * 0.003, 0.0012 * g, Wirkung._leucht(farbe.lightened(0.15 * i), 0.9))
+		var ring := _ring("kardan", 0.019 * g + i * 0.0032, {"metall": _messing(), "leucht": Wirkung._leucht(farbe.lightened(0.15 * i), 0.9)})
 		ring.rotation = Vector3(0.9 * i + 0.4, 0.7 * i, 0.3)
 		halter.add_child(ring)
 		_drehen.append({"knoten": ring, "achse": Vector3(0.2 * i, 1.0, 0.1).normalized(), "tempo": 6.0 - i * 1.6})
@@ -207,23 +221,12 @@ func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vecto
 		var spule := Node3D.new()
 		spule.position = Vector3(seite * (quer + 0.0075 * g), w._muendung_y - 0.002, hinten - laenge * 0.5)
 		add_child(spule)
-		var kern := MeshInstance3D.new()
-		var zylinder := CylinderMesh.new()
-		zylinder.top_radius = 0.0034 * g
-		zylinder.bottom_radius = 0.0034 * g
-		zylinder.height = laenge
-		zylinder.radial_segments = 8
-		zylinder.material = metall
-		kern.mesh = zylinder
-		kern.rotation.x = PI / 2
-		spule.add_child(kern)
-		var windungen := 3 + _a * 2
-		for i in windungen:
-			var ring := _torus(0.0052 * g, 0.0012 * g, wicklung)
-			ring.rotation.x = PI / 2
-			ring.position.z = lerpf(-laenge * 0.42, laenge * 0.42, float(i) / maxf(windungen - 1, 1))
-			spule.add_child(ring)
-		var spitze := Wirkung._kugel(0.0032 * g, farbe.lightened(0.5), true)
+		# Isolator mit Keramikscheiben, glimmender Kupferwendel und Polkugel vorn (Modell längs x, Pol auf +x → −z)
+		var koerper := _bauteil("spule", {"metall": metall, "keramik": _keramik(), "leucht": wicklung})
+		koerper.rotation.y = PI / 2
+		koerper.scale = Vector3(laenge, 0.045 * g, 0.045 * g)
+		spule.add_child(koerper)
+		var spitze := Node3D.new()
 		spitze.position.z = -laenge * 0.5 - 0.002
 		spule.add_child(spitze)
 		spitzen.append(spule.position + Vector3(0, 0, -laenge * 0.5 - 0.002))
@@ -433,18 +436,11 @@ func _uhrringe(w: Waffe, quer: float, g: float) -> Vector3:
 		add_child(halter)
 		var dreh := Node3D.new()
 		halter.add_child(dreh)
-		dreh.add_child(_torus(r, 0.0009 * g, stoff))
-		for k in 12:
-			var winkel := TAU * k / 12.0
-			var gross := k % 3 == 0
-			var marke := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.0012, 0.0012, (0.005 if gross else 0.0028) * g)
-			box.material = strich
-			marke.mesh = box
-			marke.position = Vector3(cos(winkel), 0, sin(winkel)) * (r + 0.0018 * g)
-			marke.rotation.y = PI / 2 - winkel   # lange Seite zeigt nach außen
-			dreh.add_child(marke)
+		# Zahnkranz mit Zifferblatt-Strichen (Achse x im Modell → y im Halter, um die dreh tickt)
+		var kranz := _bauteil("zahnrad", {"metall": _messing(), "leucht": stoff if i % 2 == 0 else strich})
+		kranz.rotation.z = PI / 2
+		kranz.scale = Vector3.ONE * r
+		dreh.add_child(kranz)
 		_ticken.append({"knoten": dreh, "tempo": 1.6 + i * 0.7, "schritt": (TAU / 12.0) * (1.0 if i % 2 == 0 else -1.0)})
 	if _a >= 3:
 		var staub := _teilchen(14, 1.4, 0.0013, Wirkung._leucht(farbe.lightened(0.2), 1.0))
@@ -460,6 +456,59 @@ func _uhrringe(w: Waffe, quer: float, g: float) -> Vector3:
 
 # --- Bausteine ----------------------------------------------------------------------------------------------------
 
+## Bauteil aus Blender: eigene Kopie des Netzes, jede Fläche bekommt den Stoff ihres Namens (stoffe: Name → Stoff).
+## Die Stoffe hängen am Netz, nicht an der Instanz (wie bei den Formen aus Code).
+func _bauteil(name: String, stoffe: Dictionary) -> MeshInstance3D:
+	if not _netze.has(name):
+		var szene := (load(BAUTEILE + name + ".glb") as PackedScene).instantiate()
+		_netze[name] = (szene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		szene.free()
+	var vorlage: Mesh = _netze[name]
+	var netz := vorlage.duplicate() as Mesh
+	for i in netz.get_surface_count():
+		var alt := vorlage.surface_get_material(i)
+		var stoff: Material = stoffe.get(alt.resource_name if alt else "", stoffe.values()[0])
+		netz.surface_set_material(i, stoff)
+	var m := MeshInstance3D.new()
+	m.mesh = netz
+	return m
+
+
+## Ring (Kardan) mit Achse y wie ein TorusMesh, Radius in Metern.
+func _ring(name: String, radius: float, stoffe: Dictionary) -> Node3D:
+	var halter := Node3D.new()
+	var m := _bauteil(name, stoffe)
+	m.rotation.z = PI / 2
+	m.scale = Vector3.ONE * radius
+	halter.add_child(m)
+	return halter
+
+
+func _messing() -> StandardMaterial3D:
+	var s := StandardMaterial3D.new()
+	s.albedo_color = Color(0.3, 0.23, 0.12)
+	s.metallic = 0.9
+	s.roughness = 0.38
+	s.rim_enabled = true
+	s.rim = 0.3
+	return s
+
+
+func _keramik() -> StandardMaterial3D:
+	var s := StandardMaterial3D.new()
+	s.albedo_color = Color(0.5, 0.47, 0.42)
+	s.roughness = 0.3
+	s.metallic_specular = 0.7
+	return s
+
+
+func _bruch() -> StandardMaterial3D:
+	var s := StandardMaterial3D.new()
+	s.albedo_color = Color(farbe.r * 0.12, farbe.g * 0.14, farbe.b * 0.13)
+	s.roughness = 0.8
+	return s
+
+
 func _torus(radius: float, dicke: float, stoff: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var t := TorusMesh.new()
@@ -472,12 +521,13 @@ func _torus(radius: float, dicke: float, stoff: Material) -> MeshInstance3D:
 	return m
 
 
-## Kristallspitze, die von ihrem Fuß aus in Richtung raus zeigt.
+## Kristallgruppe (Blender), die von ihrem Fuß aus in Richtung raus wächst.
 func _spitze(breite: float, laenge: float, stoff: Material, raus: Vector3) -> Node3D:
 	var fuss := Node3D.new()
-	var m := MeshInstance3D.new()
-	m.mesh = Schussspur.kristall_mesh(breite, laenge, stoff)
-	m.position.y = laenge * 0.5
+	var m := _bauteil(KRISTALLE[_kristalle_gesetzt % KRISTALLE.size()], {"kristall": stoff, "metall": _bruch()})
+	_kristalle_gesetzt += 1
+	m.scale = Vector3(breite * 2.5, laenge, breite * 2.5)
+	m.rotation.y = _kristalle_gesetzt * 1.3
 	fuss.add_child(m)
 	fuss.basis = Schussspur.basis_zu(raus)
 	return fuss

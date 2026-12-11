@@ -8,7 +8,8 @@ extends SceneTree
 ## feinen, scharfen Pixeln passend zu den Händen (PIXEL × PIXEL): brünierter Stahl mit blanken Kanten, Lack zum Einfärben (Lackierung
 ## aus den Herausforderungen), Holz mit wenigen Tönen, geriffelter Griff, Schmutz in den Kehlen. Kanten und Kehlen kommen
 ## aus dem Netz selbst: Wo zwei Flächen im Knick aufeinandertreffen, wird die Kante im Atlas hell (abgewetzt) oder dunkel.
-## Ergebnis je Waffe: <waffe>_pixel.png (Farbe), _pixel_orm.png (G Rauheit, B Metall), _lack.png (Maske), _normal.png.
+## Ergebnis je Waffe: <waffe>_pixel.png (Farbe), _pixel_orm.png (R Fugen: 1 frei, dunkel in Kehlen und Ritzen, dort
+## glüht die Resonanz; G Rauheit, B Metall), _lack.png (Maske), _normal.png.
 ## Neu backen, wenn sich ein Modell oder ein Quellatlas ändert.
 
 const ORDNER := "res://assets/waffen/werkstoff/"
@@ -147,7 +148,7 @@ func backen(kennung: String, modell: String) -> void:
 			f = f * lerpf(0.45, 1.0, verdeckt)                                  # Kehlen und Ritzen dunkel
 			rau = minf(rau + (1.0 - verdeckt) * 0.2, 1.0)
 			bild.set_pixel(x, y, Color(f, 1.0))
-			stoff.set_pixel(x, y, Color(1.0, rau, metall))
+			stoff.set_pixel(x, y, Color(verdeckt * (0.6 if k < 0 else 1.0), rau, metall))   # R: Fugen (Glut der Resonanz)
 			hoehe.set_pixel(x, y, Color(h + (rausch - 0.5) * 0.06, 0, 0))
 	var pfad := ProjectSettings.globalize_path(ORDNER + kennung)
 	bild.save_png(pfad + "_pixel.png")
