@@ -349,19 +349,13 @@ func _salon() -> void:
 	_in("salon")
 	var b := _r.size.x
 	# Bar an der Nordwand: Tresen mit Messingstange, Flaschenwand mit bernsteinfarbenem Licht, Hocker
-	_teile(_ort(5.2, 0, 2.2), 0.0, [[Vector3(0, 0.55, 0), Vector3(6.4, 1.1, 0.7), _holz, true], [Vector3(0, 1.13, 0.03), Vector3(6.6, 0.06, 0.86), _holz_dunkel],
-		[Vector3(0, 0.25, 0.4), Vector3(6.2, 0.04, 0.04), _messing]])
+	# Tresen mit Füllungsfront und Lederwulst, Rückbuffet mit leuchtender Rückwand und Flaschen, Barhocker (Blender)
+	_req("bar_tresen", _ort(5.2, 0, 2.2), 0.0, {"leder": _leder}, true, Vector3.ONE, AABB(Vector3(-3.3, 0, -0.35), Vector3(6.6, 1.16, 0.82)))
 	var glut := Stoffe.leucht(Color(1.0, 0.55, 0.18), 0.55)
-	_teile(_wand("n", 5.2), 0.0, [[Vector3(0, 1.6, 0.2), Vector3(6.4, 2.4, 0.4), _holz_dunkel, true], [Vector3(0, 1.7, 0.41), Vector3(6.0, 1.6, 0.02), glut]])
-	for i in 22:
-		var farbe: Color = [Color(0.5, 0.25, 0.06, 0.6), Color(0.1, 0.3, 0.12, 0.6), Color(0.6, 0.55, 0.4, 0.5), Color(0.3, 0.05, 0.05, 0.6)][i % 4]
-		bau.block(_ort(2.5 + (i % 11) * 0.54, 1.38 + int(i / 11.0) * 0.72, 0.52), Vector3(0.1, 0.34 + (i % 3) * 0.05, 0.1), Stoffe.glas(farbe), false, 0.0, false)
-	for y in [1.2, 1.92]:
-		bau.block(_ort(5.2, y, 0.52), Vector3(6.0, 0.03, 0.2), _messing, false, 0.0, false)
+	_req("flaschenwand", _wand("n", 5.2), 0.0, {"leucht-bar": glut}, true, Vector3.ONE, AABB(Vector3(-3.2, 0, 0), Vector3(6.4, 2.97, 0.6)))
 	_lampe(_ort(5.2, 2.2, 1.6), 1.4, 6.0, false, false, Color(1.0, 0.62, 0.25), glut)
 	for x in [2.8, 4.4, 6.0, 7.6]:
-		bau.zylinder(_ort(x, 0.4, 3.2), 0.04, 0.8, _messing, Vector3.UP, false, 6)
-		bau.zylinder(_ort(x, 0.82, 3.2), 0.2, 0.08, _leder, Vector3.UP, false, 10)
+		_req("barhocker", _ort(x, 0, 3.2), x * 37.0, {"leder": _leder}, false)
 	for glas: Vector3 in [Vector3(3.0, 1.16, 2.3), Vector3(4.7, 1.16, 2.15), Vector3(6.3, 1.16, 2.35)]:
 		bau.block(_ort(glas.x, glas.y + 0.05, glas.z), Vector3(0.07, 0.1, 0.07), Stoffe.glas(), false, 0.0, false)
 	_toter(_ort(6.0, 0.36, 3.05), 180.0)
@@ -376,11 +370,8 @@ func _salon() -> void:
 	bau.block(_ort(10.3, 0.47, 9.0), Vector3(0.3, 0.02, 0.3), _messing, false, 0.0, false)
 	_kerze(_ort(10.9, 0.45, 8.9), 0.2)
 	# Billardtisch im Südosten
-	_teile(_ort(16.5, 0, 14.0), 0.0, [[Vector3(0, 0.45, 0), Vector3(2.9, 0.9, 1.6), _holz_dunkel, true], [Vector3(0, 0.91, 0), Vector3(2.6, 0.03, 1.3), Stoffe.farbe(Color(0.05, 0.25, 0.12), 0.95)],
-		[Vector3(0.5, 0.95, 0.2), Vector3(1.5, 0.03, 0.03), _holz]])
-	for kugel: Array in [[Vector3(-0.6, 0, 0.1), Color(0.8, 0.1, 0.1)], [Vector3(0.2, 0, -0.3), Color(0.9, 0.85, 0.7)], [Vector3(0.9, 0, 0.35), Color(0.05, 0.05, 0.05)],
-			[Vector3(-0.1, 0, 0.4), Color(0.85, 0.7, 0.1)]]:
-		bau.block(_ort(16.5, 0.96, 14.0) + (kugel[0] as Vector3), Vector3(0.06, 0.06, 0.06), Stoffe.farbe(kugel[1], 0.2), false, 30.0, false)
+	# Gedrechselte Beine, Banden, Taschen mit Messingkappen, Kugeln einer angefangenen Partie, Queue (Blender)
+	_req("billardtisch", _ort(16.5, 0, 14.0), 0.0, {}, true, Vector3.ONE, AABB(Vector3(-1.45, 0, -0.8), Vector3(2.9, 0.92, 1.6)))
 	licht.haengelampe(_ort(16.5, 2.6, 14.0), false, false, 3.0, 50.0)
 	# Bücherwand im Osten: drei Regale, das mittlere ist die Tür zum Pokerraum. Alle drei Leuchter sehen gleich aus.
 	var tuer_von := 7.0
@@ -433,11 +424,8 @@ func _pokerraum() -> void:
 	_flur("gang_poker")
 	_in("pokerraum")
 	var mitte := _ort(6.6, 0, 6.3)
-	var filz := Stoffe.farbe(Color(0.04, 0.24, 0.12), 0.95)
 	# Runder Tisch: Holzrand, grüner Filz, Messingfuß
-	bau.zylinder(mitte + Vector3(0, 0.38, 0), 0.35, 0.76, _holz_dunkel, Vector3.UP, false, 12)
-	bau.zylinder(mitte + Vector3(0, 0.78, 0), 1.75, 0.1, _holz, Vector3.UP, false, 24)
-	bau.zylinder(mitte + Vector3(0, 0.835, 0), 1.55, 0.02, filz, Vector3.UP, false, 24)
+	_req("pokertisch", mitte, 0.0, {"leder": _leder}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, mitte + Vector3(0, 0.42, 0)), Vector3(2.6, 0.84, 2.6))
 	var tisch := mitte + Vector3(0, 0.846, 0)
 	var chipfarben := [Color(0.72, 0.08, 0.08), Color(0.08, 0.12, 0.5), Color(0.06, 0.35, 0.15), Color(0.04, 0.04, 0.04), Color(0.85, 0.83, 0.76), Color(0.85, 0.62, 0.15)]
@@ -744,9 +732,8 @@ func _direktion() -> void:
 	var mitte := _ort(b / 2.0, 0, 10.6)
 	_teppich(_ort(b / 2.0, 0, 9.0), Vector2(9.0, 8.0), Color(0.22, 0.04, 0.05))
 	# Schreibtisch quer vor dem Schott zum Labor, Blick zur Galerie: Platte aus Marmor, Front mit Goldleiste
-	_teile(mitte, 0.0, [[Vector3(0, 0.4, 0), Vector3(4.6, 0.8, 1.5), _holz_dunkel, true], [Vector3(0, 0.83, 0), Vector3(4.9, 0.07, 1.7), Stoffe.beton(Color(0.1, 0.1, 0.11), 0.2, 0.6)],
-		[Vector3(0, 0.45, -0.76), Vector3(4.2, 0.5, 0.02), _holz], [Vector3(0, 0.72, -0.765), Vector3(4.6, 0.04, 0.02), _gold], [Vector3(0, 0.1, -0.765), Vector3(4.6, 0.04, 0.02), _gold],
-		[Vector3(-1.5, 0.89, 0.1), Vector3(0.5, 0.03, 0.7), _leder], [Vector3(-1.5, 0.91, 0.1), Vector3(0.42, 0.01, 0.6), _weiss],
+	_req("schreibtisch_chef", mitte, 0.0, {}, true, Vector3.ONE, AABB(Vector3(-2.3, 0, -0.75), Vector3(4.6, 0.865, 1.5)))
+	_teile(mitte, 0.0, [[Vector3(-1.5, 0.89, 0.1), Vector3(0.5, 0.03, 0.7), _leder], [Vector3(-1.5, 0.91, 0.1), Vector3(0.42, 0.01, 0.6), _weiss],
 		[Vector3(0.5, 0.92, -0.3), Vector3(0.24, 0.1, 0.2), _schwarz], [Vector3(1.7, 0.95, 0.2), Vector3(0.3, 0.16, 0.3), _gold],
 		[Vector3(-0.3, 0.9, -0.5), Vector3(0.5, 0.06, 0.1), _messing]])
 	_schild("DER DIREKTOR", mitte + Vector3(0, 0.45, -0.78), Vector3(0, 0, -1), 0.003, Color(0.9, 0.78, 0.45, 0.9))
@@ -803,17 +790,10 @@ func _gemaecher() -> void:
 	_in("gemaecher")
 	# Himmelbett an der Südwand: Pfosten, Baldachin aus Samt, zerwühltes Laken mit einem dunklen Fleck
 	var bett := _ort(12.6, 0, -1.9)
-	_teile(bett, 0.0, [[Vector3(0, 0.3, 0), Vector3(2.4, 0.6, 3.0), _holz_dunkel, true], [Vector3(0, 0.68, 0.05), Vector3(2.2, 0.18, 2.8), _weiss],
-		[Vector3(0, 1.1, 1.46), Vector3(2.4, 1.4, 0.1), _holz_dunkel], [Vector3(0.3, 0.79, -0.4), Vector3(1.5, 0.05, 1.7), Stoffe.farbe(Color(0.3, 0.05, 0.07), 0.9)],
-		[Vector3(-0.6, 0.82, 1.0), Vector3(0.7, 0.14, 0.45), _weiss], [Vector3(0.5, 0.82, 1.05), Vector3(0.7, 0.14, 0.45), _weiss],
-		[Vector3(0, 2.7, 0), Vector3(2.6, 0.08, 3.2), _samt]])
-	for x in [-1.15, 1.15]:
-		for z in [-1.45, 1.45]:
-			bau.block(bett + Vector3(x, 1.35, z), Vector3(0.1, 2.7, 0.1), _holz_dunkel, false)
-		bau.block(bett + Vector3(x * 1.1, 2.0, 0.9), Vector3(0.04, 1.4, 1.0), _samt, false, 0.0, false)
+	_req("himmelbett", bett, 0.0, {"samt": _samt}, true, Vector3.ONE, AABB(Vector3(-1.2, 0, -1.5), Vector3(2.4, 0.7, 3.0)))
 	bau.modell(PROPS + "blood_2.gltf", bett + Vector3(0.3, 0.8, -0.3), 40.0, 0.8, false)
 	for x in [-1.9, 1.9]:
-		_teile(bett + Vector3(x, 0, 1.1), 0.0, [[Vector3(0, 0.3, 0), Vector3(0.6, 0.6, 0.5), _holz, true]])
+		_req("nachttisch", bett + Vector3(x, 0, 1.1), 180.0, {}, true)
 	_leselampe(bett + Vector3(-1.9, 0.6, 1.1))
 	_kerze(bett + Vector3(1.9, 0.6, 1.1), 0.18)
 	# Kleiderschrank an der Westwand im Süden (eine Tür steht offen), Frisiertisch mit Spiegel an der Nordwand
@@ -846,11 +826,8 @@ func _bad() -> void:
 	var stein := Stoffe.beton(Color(0.7, 0.69, 0.66), 0.25, 0.5)
 	# Frei stehende Wanne mit goldenen Füßen; darin steht es dunkelrot bis zum Rand
 	var wanne := _ort(-3.0, 0, 5.0)
-	_teile(wanne, 0.0, [[Vector3(0, 0.38, 0), Vector3(1.3, 0.6, 2.4), stein, true], [Vector3(0, 0.66, 0), Vector3(1.1, 0.06, 2.2), Stoffe.fluessigkeit(Color(0.35, 0.02, 0.02), 0.25)],
-		[Vector3(0.75, 0.9, -1.0), Vector3(0.05, 0.5, 0.05), _gold], [Vector3(0.62, 1.12, -1.0), Vector3(0.3, 0.05, 0.05), _gold]])
-	for x in [-0.5, 0.5]:
-		for z in [-1.0, 1.0]:
-			bau.block(wanne + Vector3(x, 0.05, z), Vector3(0.14, 0.1, 0.14), _gold, false, 0.0, false)
+	_req("badewanne", wanne, 0.0, {"farbe-fluessig": Stoffe.fluessigkeit(Color(0.35, 0.02, 0.02), 0.25)}, true, Vector3.ONE,
+		AABB(Vector3(-0.65, 0, -1.2), Vector3(1.3, 0.7, 2.4)))
 	bau.block(wanne + Vector3(-0.72, 0.62, 0.3), Vector3(0.16, 0.1, 0.5), Stoffe.farbe(GRAUEN, 0.8), false, 0.0, false)   # ein Arm über dem Rand
 	bau.modell(PROPS + "blood_3.gltf", wanne + Vector3(-1.2, 0.02, 0.4), 0.0, 0.9, false)
 	# Waschtisch mit Spiegel an der Nordwand; jemand hat mit dem Finger auf das Glas geschrieben
