@@ -1029,6 +1029,78 @@ func teste_szene_klang(_p: WaffenDaten) -> void:
 	teste_boden_und_hall()
 
 
+## Soundtrack: alle Stücke gebacken, Schleifen in ganzen Takten (bleiben zusammen im Takt), Spannung aus der Lage,
+## Schichten blenden der Reihe nach ein, Bus „Musik“ mit Regler.
+func teste_szene_musik(_p: WaffenDaten) -> void:
+	pruefe(Musikstueck.takt_proben("grund") == 80000 and Musikstueck.takt_proben("menue") == 120000, "Takt in ganzen Proben (96 und 64 Schläge je Minute)")
+	var laengste := Musikstueck.proben("grund")
+	for name: String in Musikstueck.alle():
+		var strom := Musik.laden(name) as AudioStreamWAV
+		pruefe(strom != null and strom.mix_rate == Musikstueck.RATE, "Musik %s ist gebacken" % name)
+		if strom == null:
+			continue
+		var proben := strom.data.size() / 2
+		pruefe(proben == Musikstueck.proben(name), "Musik %s hat die richtige Länge (%d)" % [name, proben])
+		if Musikstueck.ist_schleife(name):
+			pruefe(strom.loop_mode == AudioStreamWAV.LOOP_FORWARD and strom.loop_end == proben and proben % Musikstueck.takt_proben(name) == 0,
+				"%s läuft als Schleife aus ganzen Takten" % name)
+		else:
+			pruefe(strom.loop_mode != AudioStreamWAV.LOOP_FORWARD, "Einwurf %s läuft einmal" % name)
+	for schicht: String in Musikstueck.SCHICHTEN:
+		pruefe(laengste % Musikstueck.proben(schicht) == 0, "Schicht %s passt in die Grundschicht (bleibt im Takt)" % schicht)
+	var antrieb := Musikstueck.rechnen("antrieb")
+	var proben := PackedFloat32Array()
+	var daten := antrieb.data
+	proben.resize(daten.size() / 2)
+	for i in proben.size():
+		proben[i] = daten.decode_s16(i * 2) / 32767.0
+	nahe(Musikstueck.effektivwert(proben, Musikstueck.HOERGRENZE), Musikstueck.ZIEL_RMS.antrieb, "gebackene Schicht hat die geplante Lautheit")
+	var spitze := 0.0
+	for v in proben:
+		spitze = maxf(spitze, absf(v))
+	pruefe(spitze < 0.96, "keine Übersteuerung (%.2f)" % spitze)
+	# Spannung aus der Lage
+	pruefe(Spannung.ziel({}) == 0.0, "keine Welle, niemand jagt: Ruhe")
+	var welle := Spannung.ziel({"kampf": true, "welle": 1})
+	pruefe(welle > Spannung.SCHWELLEN.puls.x and welle < Spannung.SCHWELLEN.antrieb.x, "Welle läuft: Puls setzt ein (%.2f)" % welle)
+	var horde := Spannung.ziel({"kampf": true, "welle": 5, "jagen": 6, "nah": 2})
+	pruefe(horde > Spannung.SCHWELLEN.antrieb.y and horde < Spannung.SCHWELLEN.spannung.y, "viele Zombies: Trommeln (%.2f)" % horde)
+	var knapp := Spannung.ziel({"kampf": true, "welle": 5, "jagen": 6, "nah": 2, "leben": 0.2})
+	pruefe(knapp >= Spannung.SCHWELLEN.spannung.y, "wenig Leben: alles spielt (%.2f)" % knapp)
+	pruefe(Spannung.ziel({"leben": 0.2}) > Spannung.ziel({"leben": 0.5}) and Spannung.ziel({"leben": 0.7}) == 0.0, "je knapper das Leben, desto mehr Spannung")
+	pruefe(Spannung.ziel({"boss": true}) >= 0.8, "Boss: hohe Spannung")
+	pruefe(Spannung.ziel({"kampf": true, "jagen": 20, "nah": 10, "harmlos": true}) <= 0.6, "harmlose Zombies (Grube): höchstens mittel")
+	pruefe(Spannung.ziel({"kampf": true, "jagen": 8, "boss": true, "tot": true}) == 0.0, "tot: Ruhe")
+	var sp := Spannung.new()
+	var lage := {"kampf": true, "welle": 5, "jagen": 8, "nah": 3, "leben": 0.2}
+	for i in 30:
+		sp.schritt(lage, 0.1)
+	pruefe(sp.wert > 0.85, "Spannung steigt schnell (%.2f nach 3 s)" % sp.wert)
+	for i in 30:
+		sp.schritt({}, 0.1)
+	pruefe(sp.wert > 0.85, "Höchststand hält eine Weile (%.2f)" % sp.wert)
+	for i in 100:
+		sp.schritt({}, 0.1)
+	pruefe(sp.wert < 0.4 and sp.wert > 0.0, "dann fällt sie langsam (%.2f)" % sp.wert)
+	for i in 30:
+		sp.schritt({"kampf": true, "jagen": 8, "tot": true}, 0.1)
+	pruefe(sp.wert < 0.05, "nach dem Tod fällt sie gleich (%.2f)" % sp.wert)
+	for i in 40:
+		sp.schritt({"boss": true}, 0.1)
+	pruefe(sp.boss > 0.9, "Boss blendet seine Schicht ein")
+	# Schichten
+	var ruhe := Spannung.lautstaerken(0.0, 0.0)
+	pruefe(ruhe.grund > -6.0 and ruhe.puls == Spannung.STILL and ruhe.antrieb == Spannung.STILL and ruhe.boss == Spannung.STILL, "in Ruhe nur die Grundschicht")
+	var mittel := Spannung.anteile(0.5, 0.0)
+	pruefe(mittel.puls == 1.0 and mittel.antrieb > 0.5 and mittel.spannung == 0.0, "mittlere Spannung: Puls und Trommeln")
+	var voll := Spannung.lautstaerken(1.0, 1.0)
+	pruefe(Musikstueck.SCHICHTEN.all(func(s: String) -> bool: return voll[s] > -10.0), "volle Spannung mit Boss: alle Schichten")
+	pruefe(Einstellungen.BUSSE.has("Musik") and Englisch.TEXTE.has(Einstellungen.BUSSE["Musik"]), "Regler „Musik“ in den Einstellungen")
+	pruefe(AudioServer.get_bus_index(Musik.BUS) >= 0, "Bus „Musik“ ist angelegt")
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null and tonspur.schichten.stream_count == Musikstueck.SCHICHTEN.size(), "Tonspur läuft als Autoload mit allen Schichten")
+
+
 ## Neue Zombie-Stimmen: kein Furzen mehr (wenig Energie unter 150 Hz), alle gebackenen Laute da, Rufe begrenzt.
 func teste_zombie_stimmen() -> void:
 	for art in Stimme.ARTEN:

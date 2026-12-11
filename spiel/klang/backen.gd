@@ -1,13 +1,19 @@
 extends SceneTree
-## Backt Zombie-Stimmen (Stimme), Geräusche der Ferne (Atmo), das Stimmwerk der Resonanzkammer (Kammerklang) und
-## Schüsse (Schussklang) als WAV nach klang/gebacken/.
-##   godot --headless --path spiel --script res://klang/backen.gd
+## Backt Zombie-Stimmen (Stimme), Geräusche der Ferne (Atmo), das Stimmwerk der Resonanzkammer (Kammerklang),
+## Schüsse (Schussklang) und den Soundtrack (Musikstueck) als WAV nach klang/gebacken/.
+##   godot --headless --path spiel --script res://klang/backen.gd            alles
+##   godot --headless --path spiel --script res://klang/backen.gd -- musik   nur die Musik (gut eine halbe Minute)
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Stimme.ORDNER))
 	var start := Time.get_ticks_msec()
+	if "musik" in OS.get_cmdline_user_args():
+		_musik()
+		print("fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
 	for art in Stimme.ARTEN:
 		for v in Stimme.VARIANTEN:
 			var wav := Stimme.rechnen(art, v)
@@ -25,5 +31,13 @@ func _init() -> void:
 			wav.save_to_wav(ProjectSettings.globalize_path(Schussklang.pfad(art, v)))
 			print("schuss_%s_%d: %.2f s, Anteil unter 160 Hz %.2f, Dichte %.2f" % [art, v, wav.data.size() / 2.0 / Schussklang.RATE,
 				Schussklang.anteil_tief(wav), Schussklang.dichte(wav)])
+	_musik()
 	print("fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 	quit()
+
+
+func _musik() -> void:
+	for name: String in Musikstueck.alle():
+		var wav := Musikstueck.rechnen(name)
+		wav.save_to_wav(ProjectSettings.globalize_path(Musikstueck.pfad(name)))
+		print("musik_%s: %.1f s" % [name, Musikstueck.proben(name) / float(Musikstueck.RATE)])
