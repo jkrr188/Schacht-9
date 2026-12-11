@@ -2,8 +2,14 @@ class_name Stoffe
 extends RefCounted
 ## Materialien des Bunkers, prozedural erzeugt und zwischengespeichert: Beton, nasser Boden, Fliesen,
 ## Metall, Glas, Leuchtflächen, Warnstreifen. Jede Kombination wird nur einmal gebaut.
+## Was die Ladezeit bestimmt, sind die Bilder: Gleiche Rauschbilder (textur) gibt es nur einmal, auch wenn viele
+## Materialien sie nutzen, und die gezeichneten Werkstoffe (paneel, schalbeton, …) rechnen ihr Muster nur einmal je
+## Art und färben es für jeden Grundton nur noch ein (_muster, _einfaerben).
 
 static var _cache := {}
+static var _texturen := {}   ## Schlüssel aus Rauschen, Verlauf und Größe → ImageTexture
+static var _auftraege: Array[Dictionary] = []   ## Rauschbilder, die noch zu rechnen sind (textur)
+static var _muster := {}     ## Art → {deck: Image, normalen: ImageTexture}
 
 
 static func _hole(schluessel: String, macher: Callable) -> Material:
@@ -38,24 +44,8 @@ static func nasser_boden(grund := Color(0.3, 0.3, 0.29)) -> StandardMaterial3D:
 ## Fliesen mit Fugen und Schmutz (Kantine, Labor). hell = Grundton der Fliese.
 static func fliesen(hell: Color, groesse := 0.5, nass := false) -> StandardMaterial3D:
 	return _hole("fliesen%s%s%s" % [hell, groesse, nass], func():
-		var n := 256
-		var bild := Image.create(n, n, false, Image.FORMAT_RGBA8)
-		var schmutz := rauschen(0.03, 4, 41)
-		var zufall := RandomNumberGenerator.new()
-		zufall.seed = 7
-		var toene := []
-		for i in 4:
-			toene.append(hell.darkened(zufall.randf_range(0.0, 0.12)))
-		for y in n:
-			for x in n:
-				var fuge := (x % 128) < 5 or (y % 128) < 5
-				var feld := int(x / 128) + int(y / 128) * 2
-				var c: Color = Color(0.17, 0.17, 0.16) if fuge else toene[feld % 4]
-				var d := (schmutz.get_noise_2d(x, y) + 1.0) * 0.5
-				bild.set_pixel(x, y, c.darkened(clampf(d - 0.45, 0.0, 0.5) * 0.7))
-		bild.generate_mipmaps()
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(bild)
+		m.albedo_texture = _einfaerben(_muster_holen("fliesen", 256, _fliesen_farbe()), hell)
 		m.roughness = 0.35 if not nass else 0.12
 		m.metallic_specular = 0.55
 		m.normal_enabled = true
@@ -63,6 +53,22 @@ static func fliesen(hell: Color, groesse := 0.5, nass := false) -> StandardMater
 		m.normal_scale = 0.25
 		_dreifach(m, 1.0 / (groesse * 2.0))
 		return m)
+
+
+## Bildpunkt der Fliesen zum Grundton hell: vier Töne je Fliese, Fugen, Schmutz.
+static func _fliesen_farbe() -> Callable:
+	var schmutz := rauschen(0.03, 4, 41)
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 7
+	var dunkler: Array[float] = []
+	for i in 4:
+		dunkler.append(zufall.randf_range(0.0, 0.12))
+	return func(x: int, y: int, hell: Color) -> Color:
+		var fuge := (x % 128) < 5 or (y % 128) < 5
+		var feld := int(x / 128) + int(y / 128) * 2
+		var c: Color = Color(0.17, 0.17, 0.16) if fuge else hell.darkened(dunkler[feld % 4])
+		var d := (schmutz.get_noise_2d(x, y) + 1.0) * 0.5
+		return c.darkened(clampf(d - 0.45, 0.0, 0.5) * 0.7)
 
 
 ## Dunkles Holz mit Maserung (Täfelung, Parkett, Möbel der Chefetage).
@@ -214,17 +220,68 @@ static func rauschen(frequenz: float, oktaven: int, saat: int) -> FastNoiseLite:
 	return r
 
 
-static func textur(r: FastNoiseLite, v: Gradient, normal := false, groesse := 512) -> NoiseTexture2D:
-	var t := NoiseTexture2D.new()
-	t.width = groesse
-	t.height = groesse
-	t.seamless = true
-	t.noise = r
-	t.color_ramp = v
-	t.as_normal_map = normal
-	t.bump_strength = 6.0
-	t.generate_mipmaps = true
+## Rauschbild (eingefärbt mit dem Verlauf v oder als Normalenkarte), wie es NoiseTexture2D rechnet (nahtlos, Rand 0,1,
+## normalisiert, Relief 6). Gleiche Bilder gibt es nur einmal. Die Textur kommt sofort zurück, ihr Bild rechnet
+## _rechnen am Ende des Bildes (vor dem Zeichnen) für alle neuen Texturen auf einmal und parallel: NoiseTexture2D
+## rechnete jedes Bild beim ersten Mal einzeln auf dem Hauptfaden, das kostete beim Laden des Bunkers ~10 s.
+static func textur(r: FastNoiseLite, v: Gradient, normal := false, groesse := 512) -> Texture2D:
+	var k := "%d|%s|%d|%d|%s|%s|%s|%d|%s|%s" % [r.noise_type, r.frequency, r.fractal_octaves, r.seed, r.domain_warp_enabled,
+		r.domain_warp_amplitude, r.domain_warp_frequency, groesse, normal, ("%s%s" % [v.colors, v.offsets]) if v else ""]
+	if _texturen.has(k):
+		return _texturen[k]
+	var t := ImageTexture.new()
+	_texturen[k] = t
+	if _auftraege.is_empty():
+		(func() -> void: fertigstellen()).call_deferred()
+	_auftraege.append({"rauschen": r, "farben": _farbtabelle(v) if v else PackedByteArray(), "normal": normal, "groesse": groesse, "textur": t})
 	return t
+
+
+## Rechnet sofort alle Rauschbilder, die noch ausstehen (sonst geschieht das am Ende des Bildes von selbst).
+static func fertigstellen() -> void:
+	if _auftraege.is_empty():
+		return
+	var liste := _auftraege
+	_auftraege = []
+	var gruppe := WorkerThreadPool.add_group_task(func(i: int) -> void: _rauschbild(liste[i]), liste.size(), -1, true, "Rauschbilder")
+	WorkerThreadPool.wait_for_group_task_completion(gruppe)
+	for a in liste:
+		(a.textur as ImageTexture).set_image(a.bild)
+
+
+## Farbe je Grauwert (0..255) des Verlaufs als RGBA8, so wie NoiseTexture2D den Verlauf über die Helligkeit legt.
+static func _farbtabelle(v: Gradient) -> PackedByteArray:
+	var tabelle := PackedByteArray()
+	tabelle.resize(256 * 4)
+	for i in 256:
+		var c := v.sample(Color(i / 255.0, i / 255.0, i / 255.0).get_luminance())
+		for kanal in 4:
+			tabelle[i * 4 + kanal] = clampi(int(c[kanal] * 255.0), 0, 255)
+	return tabelle
+
+
+## Ein Rauschbild rechnen (läuft auf einem Arbeitsfaden; jeder Auftrag hat sein eigenes Rauschen und Bild).
+static func _rauschbild(a: Dictionary) -> void:
+	var n: int = a.groesse
+	var bild := (a.rauschen as FastNoiseLite).get_seamless_image(n, n, false, false, 0.1, true)
+	var farben: PackedByteArray = a.farben
+	if not farben.is_empty():
+		var grau := bild.get_data()
+		var daten := PackedByteArray()
+		daten.resize(grau.size() * 4)
+		var j := 0
+		for wert in grau:
+			var o := wert * 4
+			daten[j] = farben[o]
+			daten[j + 1] = farben[o + 1]
+			daten[j + 2] = farben[o + 2]
+			daten[j + 3] = farben[o + 3]
+			j += 4
+		bild = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, daten)
+	if a.normal:
+		bild.bump_map_to_normal_map(6.0)
+	bild.generate_mipmaps()
+	a.bild = bild
 
 
 static func verlauf(farben: Array, punkte: Array) -> Gradient:
@@ -243,24 +300,57 @@ static func _dreifach(m: StandardMaterial3D, uv: float) -> void:
 
 # --- Werkstoffe der unteren Etagen: gezeichnete Kacheln mit Relief ---------------------------------
 
-## Baut ein Material aus zwei Bildern: farbe(x, y) liefert den Farbton, hoehe(x, y) das Relief (0..1), aus dem die
-## Normalen entstehen. x und y laufen von 0 bis n - 1, die Kachel wiederholt sich.
-static func _relief(n: int, farbe: Callable, hoehe: Callable, staerke: float) -> StandardMaterial3D:
-	var bild := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var berg := Image.create(n, n, false, Image.FORMAT_RGBA8)
+## Muster einer Art von Werkstoff, einmal gerechnet. farbe(x, y, grund) liefert den Bildpunkt zum Grundton, hoehe(x, y)
+## das Relief (0..1), aus dem die Normalen entstehen; x und y laufen von 0 bis n - 1, die Kachel wiederholt sich.
+## Die Farbe hängt in jedem Bildpunkt affin vom Grundton ab (abdunkeln, aufhellen, zu einer festen Farbe mischen):
+## farbe = a · grund + b mit demselben a in allen Kanälen. Gerechnet wird darum nur zweimal (Grundton Schwarz gibt b,
+## Weiß gibt a + b). Daraus wird ein Deckbild mit Farbe b / (1 - a) und Deckkraft 1 - a, das _einfaerben über eine
+## Fläche im Grundton legt: Das ist dasselbe Bild wie Punkt für Punkt gerechnet (bis auf Rundung in 8 Bit).
+static func _relief(art: String, n: int, grund: Color, farbe: Callable, hoehe: Callable, staerke: float) -> StandardMaterial3D:
+	var muster := _muster_holen(art, n, farbe, hoehe, staerke)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _einfaerben(muster, grund)
+	m.normal_enabled = true
+	m.normal_texture = muster.normalen
+	return m
+
+
+## Muster der Art (beim ersten Mal gerechnet) aus farbe(x, y, grund); hoehe ist optional (sonst ohne Normalen).
+static func _muster_holen(art: String, n: int, farbe: Callable, hoehe := Callable(), staerke := 0.0) -> Dictionary:
+	if _muster.has(art):
+		return _muster[art]
+	var deck := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for y in n:
 		for x in n:
-			bild.set_pixel(x, y, farbe.call(x, y))
-			var h: float = hoehe.call(x, y)
-			berg.set_pixel(x, y, Color(h, h, h))
+			var b: Color = farbe.call(x, y, Color.BLACK)
+			var w: Color = farbe.call(x, y, Color.WHITE)
+			var deckkraft := 1.0 - (w.r - b.r)
+			if deckkraft < 0.002:
+				deck.set_pixel(x, y, Color(0, 0, 0, 0))
+			else:
+				deck.set_pixel(x, y, Color(b.r / deckkraft, b.g / deckkraft, b.b / deckkraft, deckkraft))
+	var muster := {"deck": deck, "n": n, "normalen": null, "farbe": farbe}
+	if hoehe.is_valid():
+		var berg := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var h: float = hoehe.call(x, y)
+				berg.set_pixel(x, y, Color(h, h, h))
+		berg.bump_map_to_normal_map(staerke)
+		berg.generate_mipmaps()
+		muster.normalen = ImageTexture.create_from_image(berg)
+	_muster[art] = muster
+	return muster
+
+
+## Bild eines Musters im Grundton: Fläche in grund, darüber das Deckbild.
+static func _einfaerben(muster: Dictionary, grund: Color) -> ImageTexture:
+	var n: int = muster.n
+	var bild := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	bild.fill(Color(grund.r, grund.g, grund.b, 1.0))
+	bild.blend_rect(muster.deck, Rect2i(0, 0, n, n), Vector2i.ZERO)
 	bild.generate_mipmaps()
-	berg.bump_map_to_normal_map(staerke)
-	berg.generate_mipmaps()
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(bild)
-	m.normal_enabled = true
-	m.normal_texture = ImageTexture.create_from_image(berg)
-	return m
+	return ImageTexture.create_from_image(bild)
 
 
 ## Stahlpaneel: genietete Blechtafeln mit Fugen, Laufspuren von Rost und Schmutz. feld = Kantenlänge einer Tafel in Metern.
@@ -278,13 +368,13 @@ static func paneel(grund: Color, feld := 1.2, rauheit := 0.5, metallisch := 0.55
 			if Vector2(x, y).distance_to(p) < 5.0:
 				return true
 		return false
-	var farbe := func(x: int, y: int) -> Color:
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
 		var r := mini(mini(x, n - 1 - x), mini(y, n - 1 - y))
 		if r < 3:
-			return grund.darkened(0.72)
+			return ton.darkened(0.72)
 		if niete.call(x, y):
-			return grund.lightened(0.28)
-		var c := grund.lightened(0.16) if r < 6 else grund
+			return ton.lightened(0.28)
+		var c := ton.lightened(0.16) if r < 6 else ton
 		var lauf := (spur.get_noise_2d(x * 3.0, y * 0.12) + 1.0) * 0.5
 		c = c.darkened(clampf(lauf - 0.58, 0.0, 0.3) * 1.3 * (float(y) / n + 0.3))
 		return c.lerp(Color(0.32, 0.17, 0.08), clampf((schmutz.get_noise_2d(x, y) - 0.38) * 2.2, 0.0, 0.55))
@@ -295,7 +385,7 @@ static func paneel(grund: Color, feld := 1.2, rauheit := 0.5, metallisch := 0.55
 		if niete.call(x, y):
 			return 1.0
 		return 0.55 if r < 6 else 0.5
-	var m := _relief(n, farbe, hoehe, 5.0)
+	var m := _relief("paneel", n, grund, farbe, hoehe, 5.0)
 	m.metallic = metallisch
 	m.roughness = rauheit
 	m.metallic_specular = 0.6
@@ -322,17 +412,17 @@ static func schalbeton(grund: Color, feld := 2.6) -> StandardMaterial3D:
 			if Vector2(xx, yy).distance_to(p) < 3.2:
 				return 2
 		return 0
-	var farbe := func(x: int, y: int) -> Color:
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
 		var t: int = tief.call(x, y)
 		if t > 0:
-			return grund.darkened(0.45 if t == 1 else 0.6)
-		var c := grund.darkened(0.16).lerp(grund.lightened(0.1), (wolke.get_noise_2d(x, y) + 1.0) * 0.5)
+			return ton.darkened(0.45 if t == 1 else 0.6)
+		var c := ton.darkened(0.16).lerp(ton.lightened(0.1), (wolke.get_noise_2d(x, y) + 1.0) * 0.5)
 		c = c.darkened((korn.get_noise_2d(x, y) + 1.0) * 0.04)
 		var lauf := (spur.get_noise_2d(x * 2.4, y * 0.08) + 1.0) * 0.5
 		return c.darkened(clampf(lauf - 0.55, 0.0, 0.3) * (1.0 - float(y % 128) / 128.0) * 1.1)
 	var hoehe := func(x: int, y: int) -> float:
 		return 0.0 if tief.call(x, y) > 0 else 0.5 + korn.get_noise_2d(x, y) * 0.08
-	var m := _relief(n, farbe, hoehe, 4.0)
+	var m := _relief("schalbeton", n, grund, farbe, hoehe, 4.0)
 	m.roughness = 0.9
 	_dreifach(m, 2.0 / feld)
 	_cache[k] = m
@@ -349,11 +439,11 @@ static func riffelblech(grund: Color) -> StandardMaterial3D:
 		if (int(x / 32) + int(y / 32)) % 2 == 0:
 			p = Vector2(p.y, p.x)
 		return absf(p.x) / 11.0 + absf(p.y) / 3.2 < 1.0
-	var farbe := func(x: int, y: int) -> Color:
-		return grund.lightened(0.22) if traene.call(x, y) else grund
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		return ton.lightened(0.22) if traene.call(x, y) else ton
 	var hoehe := func(x: int, y: int) -> float:
 		return 1.0 if traene.call(x, y) else 0.3
-	var m := _relief(128, farbe, hoehe, 6.0)
+	var m := _relief("riffelblech", 128, grund, farbe, hoehe, 6.0)
 	m.metallic = 0.8
 	m.roughness = 0.42
 	_dreifach(m, 2.5)
@@ -369,15 +459,15 @@ static func hallenboden(grund: Color, feld := 4.0) -> StandardMaterial3D:
 	var wolke := rauschen(0.02, 4, 81)
 	var abrieb := rauschen(0.006, 3, 82)
 	var kratzer := rauschen(0.3, 1, 83)
-	var farbe := func(x: int, y: int) -> Color:
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
 		if x < 2 or y < 2:
-			return grund.darkened(0.6)
-		var c := grund.darkened(0.12).lerp(grund.lightened(0.08), (wolke.get_noise_2d(x, y) + 1.0) * 0.5)
+			return ton.darkened(0.6)
+		var c := ton.darkened(0.12).lerp(ton.lightened(0.08), (wolke.get_noise_2d(x, y) + 1.0) * 0.5)
 		c = c.lerp(Color(0.34, 0.34, 0.33), clampf((abrieb.get_noise_2d(x, y) - 0.1) * 2.0, 0.0, 1.0) * 0.55)
 		return c.darkened(0.25) if kratzer.get_noise_2d(x * 0.15, y * 3.0) > 0.72 else c
 	var hoehe := func(x: int, y: int) -> float:
 		return 0.0 if x < 2 or y < 2 else 0.5
-	var m := _relief(256, farbe, hoehe, 3.0)
+	var m := _relief("hallenboden", 256, grund, farbe, hoehe, 3.0)
 	m.roughness = 0.55
 	m.roughness_texture = textur(rauschen(0.01, 3, 84), verlauf([Color(0.3, 0.3, 0.3), Color(0.5, 0.5, 0.5), Color.WHITE], [0.0, 0.5, 1.0]))
 	m.metallic_specular = 0.65
