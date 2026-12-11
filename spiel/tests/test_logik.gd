@@ -46,6 +46,8 @@ func _alle() -> void:
 	teste_gesundheit()
 	teste_tarnung()
 	teste_atlas()
+	teste_raumgraph()
+	await teste_stoffe()
 	teste_spielgefuehl()
 	teste_einstellungen()
 	teste_herausforderungen()
@@ -737,7 +739,14 @@ func teste_nahkampf() -> void:
 		pruefe(Nahkampf.schaden(d, &"kopf") > Nahkampf.schaden(d, &"koerper"), "%s: Kopf zählt mehr als Rumpf" % id)
 		pruefe(Englisch.TEXTE.has(d.name) and Englisch.TEXTE.has(d.beschreibung), "%s: Name und Beschreibung auf Englisch" % id)
 		var modell := Nahkampfmodell.bauen(id, true)
-		pruefe(modell.get_child_count() >= 8 and (modell.get_meta("klingen") as Array).size() == 1, "%s: Modell aus Kästen mit eigener Schneide" % id)
+		var netze := modell.find_children("*", "MeshInstance3D", true, false)
+		var stoffe_ok := not netze.is_empty()
+		for n: MeshInstance3D in netze:
+			for i in n.mesh.get_surface_count():
+				var s := n.get_surface_override_material(i) as StandardMaterial3D
+				stoffe_ok = stoffe_ok and s != null and (s.uv1_triplanar or s.emission_enabled)
+		pruefe(stoffe_ok, "%s: Modell aus Blender, alle Stoffe durch Pixel-Kacheln ersetzt" % id)
+		pruefe((modell.get_meta("klingen") as Array).size() == 1, "%s: Schneide mit eigenem Stoff (Blut)" % id)
 		var l := Nahkampfmodell.laenge(id)
 		pruefe(l > 0.25 and l < 0.8, "%s: Länge %.2f m" % [id, l])
 		modell.free()
@@ -1133,8 +1142,8 @@ func teste_szene_klang(_p: WaffenDaten) -> void:
 ## Soundtrack: alle Stücke gebacken, Schleifen in ganzen Takten (bleiben zusammen im Takt), Spannung aus der Lage,
 ## Schichten blenden der Reihe nach ein, Bus „Musik“ mit Regler.
 func teste_szene_musik(_p: WaffenDaten) -> void:
-	pruefe(Musikstueck.takt_proben("grund") == 80000 and Musikstueck.takt_proben("menue") == 120000, "Takt in ganzen Proben (96 und 64 Schläge je Minute)")
-	var laengste := Musikstueck.proben("grund")
+	pruefe(Musikstueck.takt_proben("kampf") == 80000 and Musikstueck.takt_proben("menue") == 120000, "Takt in ganzen Proben (96 und 64 Schläge je Minute)")
+	var laengste := Musikstueck.proben("ruhe")
 	for name: String in Musikstueck.alle():
 		var strom := Musik.laden(name) as AudioStreamWAV
 		pruefe(strom != null and strom.mix_rate == Musikstueck.RATE, "Musik %s ist gebacken" % name)
@@ -1148,54 +1157,68 @@ func teste_szene_musik(_p: WaffenDaten) -> void:
 		else:
 			pruefe(strom.loop_mode != AudioStreamWAV.LOOP_FORWARD, "Einwurf %s läuft einmal" % name)
 	for schicht: String in Musikstueck.SCHICHTEN:
-		pruefe(laengste % Musikstueck.proben(schicht) == 0, "Schicht %s passt in die Grundschicht (bleibt im Takt)" % schicht)
-	var antrieb := Musikstueck.rechnen("antrieb")
+		pruefe(laengste % Musikstueck.proben(schicht) == 0, "Schicht %s passt in die Ruhe-Schicht (bleibt im Takt)" % schicht)
+	var herz := Musikstueck.rechnen("herz")
 	var proben := PackedFloat32Array()
-	var daten := antrieb.data
+	var daten := herz.data
 	proben.resize(daten.size() / 2)
 	for i in proben.size():
 		proben[i] = daten.decode_s16(i * 2) / 32767.0
-	nahe(Musikstueck.effektivwert(proben, Musikstueck.HOERGRENZE), Musikstueck.ZIEL_RMS.antrieb, "gebackene Schicht hat die geplante Lautheit")
+	nahe(Musikstueck.effektivwert(proben, Musikstueck.HOERGRENZE), Musikstueck.ZIEL_RMS.herz, "gebackene Schicht hat die geplante Lautheit")
 	var spitze := 0.0
 	for v in proben:
 		spitze = maxf(spitze, absf(v))
 	pruefe(spitze < 0.96, "keine Übersteuerung (%.2f)" % spitze)
+	pruefe(absf(proben[0] - proben[-1]) < 0.05, "Schleife ohne Sprung an der Naht")
 	# Spannung aus der Lage
 	pruefe(Spannung.ziel({}) == 0.0, "keine Welle, niemand jagt: Ruhe")
 	var welle := Spannung.ziel({"kampf": true, "welle": 1})
-	pruefe(welle > Spannung.SCHWELLEN.puls.x and welle < Spannung.SCHWELLEN.antrieb.x, "Welle läuft: Puls setzt ein (%.2f)" % welle)
-	var horde := Spannung.ziel({"kampf": true, "welle": 5, "jagen": 6, "nah": 2})
-	pruefe(horde > Spannung.SCHWELLEN.antrieb.y and horde < Spannung.SCHWELLEN.spannung.y, "viele Zombies: Trommeln (%.2f)" % horde)
-	var knapp := Spannung.ziel({"kampf": true, "welle": 5, "jagen": 6, "nah": 2, "leben": 0.2})
-	pruefe(knapp >= Spannung.SCHWELLEN.spannung.y, "wenig Leben: alles spielt (%.2f)" % knapp)
-	pruefe(Spannung.ziel({"leben": 0.2}) > Spannung.ziel({"leben": 0.5}) and Spannung.ziel({"leben": 0.7}) == 0.0, "je knapper das Leben, desto mehr Spannung")
-	pruefe(Spannung.ziel({"boss": true}) >= 0.8, "Boss: hohe Spannung")
-	pruefe(Spannung.ziel({"kampf": true, "jagen": 20, "nah": 10, "harmlos": true}) <= 0.6, "harmlose Zombies (Grube): höchstens mittel")
+	pruefe(welle > Spannung.EIN.lauern.x and welle < Spannung.AUS.ruhe.x, "Welle läuft, niemand da: Ruhe mit etwas Lauern (%.2f)" % welle)
+	var suchen := Spannung.ziel({"kampf": true, "welle": 1, "suchen": 2})
+	pruefe(suchen >= Spannung.EIN.lauern.y and suchen < Spannung.EIN.kampf.x, "Zombies suchen in der Nähe: Lauern (%.2f)" % suchen)
+	var gefecht := Spannung.ziel({"kampf": true, "welle": 3, "jagen": 2, "kills_neu": 2})
+	pruefe(gefecht >= Spannung.EIN.kampf.y and gefecht < Spannung.EIN.hetze.x, "zwei jagen, es wird geschossen: Kampf (%.2f)" % gefecht)
+	var horde := Spannung.ziel({"kampf": true, "welle": 5, "jagen": 6, "nah": 2, "kills_neu": 2})
+	pruefe(horde >= Spannung.EIN.hetze.y, "Horde: Hetze (%.2f)" % horde)
+	pruefe(Spannung.ziel({"leben": 0.2}) > Spannung.ziel({"leben": 0.4}) and Spannung.ziel({"leben": 0.7}) == 0.0, "je knapper das Leben, desto mehr Spannung")
+	pruefe(Spannung.knapp_von({"leben": 0.1}) == 1.0 and Spannung.knapp_von({"leben": 0.6}) == 0.0 and Spannung.knapp_von({"leben": 0.1, "tot": true}) == 0.0,
+		"Herz rast nur bei wenig Leben, nicht im Tod")
+	pruefe(Spannung.ziel({"boss": true}) >= 0.85, "Boss: hohe Spannung")
+	pruefe(Spannung.ziel({"kampf": true, "jagen": 20, "nah": 10, "harmlos": true}) < Spannung.EIN.hetze.x, "harmlose Zombies (Grube): höchstens Kampf")
 	pruefe(Spannung.ziel({"kampf": true, "jagen": 8, "boss": true, "tot": true}) == 0.0, "tot: Ruhe")
 	var sp := Spannung.new()
-	var lage := {"kampf": true, "welle": 5, "jagen": 8, "nah": 3, "leben": 0.2}
+	var lage := {"kampf": true, "welle": 5, "jagen": 8, "nah": 3, "leben": 0.1}
 	for i in 30:
 		sp.schritt(lage, 0.1)
-	pruefe(sp.wert > 0.85, "Spannung steigt schnell (%.2f nach 3 s)" % sp.wert)
+	pruefe(sp.wert > 0.9 and sp.knapp > 0.9, "Spannung und Herz steigen schnell (%.2f nach 3 s)" % sp.wert)
+	for i in 50:
+		sp.schritt({}, 0.1)
+	pruefe(sp.wert > 0.9 and sp.knapp < 0.3, "Höchststand hält eine Weile, das Herz beruhigt sich (%.2f)" % sp.wert)
+	for i in 120:
+		sp.schritt({}, 0.1)
+	pruefe(sp.wert < 0.2 and sp.wert > 0.0, "dann fällt sie langsam zurück in die Ruhe (%.2f)" % sp.wert)
 	for i in 30:
-		sp.schritt({}, 0.1)
-	pruefe(sp.wert > 0.85, "Höchststand hält eine Weile (%.2f)" % sp.wert)
-	for i in 100:
-		sp.schritt({}, 0.1)
-	pruefe(sp.wert < 0.4 and sp.wert > 0.0, "dann fällt sie langsam (%.2f)" % sp.wert)
+		sp.schritt({"kampf": true, "jagen": 8}, 0.1)
 	for i in 30:
 		sp.schritt({"kampf": true, "jagen": 8, "tot": true}, 0.1)
 	pruefe(sp.wert < 0.05, "nach dem Tod fällt sie gleich (%.2f)" % sp.wert)
 	for i in 40:
 		sp.schritt({"boss": true}, 0.1)
 	pruefe(sp.boss > 0.9, "Boss blendet seine Schicht ein")
-	# Schichten
-	var ruhe := Spannung.lautstaerken(0.0, 0.0)
-	pruefe(ruhe.grund > -6.0 and ruhe.puls == Spannung.STILL and ruhe.antrieb == Spannung.STILL and ruhe.boss == Spannung.STILL, "in Ruhe nur die Grundschicht")
-	var mittel := Spannung.anteile(0.5, 0.0)
-	pruefe(mittel.puls == 1.0 and mittel.antrieb > 0.5 and mittel.spannung == 0.0, "mittlere Spannung: Puls und Trommeln")
-	var voll := Spannung.lautstaerken(1.0, 1.0)
-	pruefe(Musikstueck.SCHICHTEN.all(func(s: String) -> bool: return voll[s] > -10.0), "volle Spannung mit Boss: alle Schichten")
+	# Schichten lösen einander ab
+	var ruhe := Spannung.anteile(0.0, 0.0)
+	pruefe(ruhe.ruhe == 1.0 and ruhe.lauern == 0.0 and ruhe.kampf == 0.0 and ruhe.hetze == 0.0 and ruhe.boss == 0.0 and ruhe.herz == 0.0,
+		"in Ruhe nur die Ruhe-Schicht")
+	var lauern := Spannung.anteile(0.25, 0.0)
+	pruefe(lauern.lauern == 1.0 and lauern.ruhe > 0.5 and lauern.kampf == 0.0, "Lauern: Herzschlag über der Ruhe")
+	var kampf := Spannung.anteile(0.6, 0.0)
+	pruefe(kampf.kampf == 1.0 and kampf.ruhe == 0.0 and kampf.lauern < 0.6 and kampf.hetze == 0.0, "Kampf: Action statt Ruhe")
+	var voll := Spannung.anteile(1.0, 0.0, 1.0)
+	pruefe(voll.kampf == 1.0 and voll.hetze == 1.0 and voll.ruhe == 0.0 and voll.herz == 1.0, "volle Spannung: Kampf, Hetze und rasendes Herz")
+	var still := Spannung.lautstaerken(0.0, 0.0)
+	pruefe(still.ruhe > -6.0 and still.kampf == Spannung.STILL and still.boss == Spannung.STILL, "stille Schichten schweigen ganz")
+	var boss := Spannung.anteile(1.0, 1.0)
+	pruefe(boss.boss == 1.0 and boss.hetze < 0.5, "Boss verdrängt die Hetze ein Stück")
 	pruefe(Einstellungen.BUSSE.has("Musik") and Englisch.TEXTE.has(Einstellungen.BUSSE["Musik"]), "Regler „Musik“ in den Einstellungen")
 	pruefe(AudioServer.get_bus_index(Musik.BUS) >= 0, "Bus „Musik“ ist angelegt")
 	var tonspur := root.get_node_or_null("Tonspur") as Musik
@@ -1264,6 +1287,84 @@ func teste_boden_und_hall() -> void:
 	hall.room_size = 0.95
 	Klang.raum_hall()
 	nahe(Klang.raum_effekt().room_size, 0.7, "Grube und Schießstand bekommen wieder den Grundhall")
+
+
+## Raum-Graph des Bunkers (BunkerPlan.NACHBARN, abstand): Grundlage für den Raumschlaf.
+func teste_raumgraph() -> void:
+	var n := BunkerPlan.NACHBARN
+	pruefe(n.size() == BunkerPlan.NAMEN.size(), "jeder Bereich hat einen Eintrag im Raum-Graph")
+	pruefe(n[BunkerPlan.EINGANG] == [BunkerPlan.LAGER, BunkerPlan.KANTINE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK],
+		"Schachthalle grenzt an Lager, Kantine, Rüstkammer und (Förderkorb) Hängebank (%s)" % [n[BunkerPlan.EINGANG]])
+	for s in BunkerPlan.SCHOTTE:
+		pruefe(BunkerPlan.abstand(s.von, s.nach) == 1, "Schott %s – %s verbindet Nachbarn" % [BunkerPlan.NAMEN[s.von], BunkerPlan.NAMEN[s.nach]])
+	for a in BunkerPlan.NAMEN.size():
+		pruefe(BunkerPlan.abstand(a, a) == 0, "%s ist von sich selbst 0 Schritte weg" % BunkerPlan.NAMEN[a])
+		pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, a) < 99, "%s ist von der Schachthalle aus erreichbar" % BunkerPlan.NAMEN[a])
+		for b in BunkerPlan.NAMEN.size():
+			pruefe(BunkerPlan.abstand(a, b) == BunkerPlan.abstand(b, a), "Abstand %s – %s gilt in beide Richtungen" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
+	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.EMPFANG) == 2, "Chefetage: zwei Fahrten mit dem Korb")
+	pruefe(BunkerPlan.abstand(BunkerPlan.LABOR, BunkerPlan.REAKTOR) == 1, "Labor und Reaktorhalle sind Nachbarn (Schott und Kammer K)")
+	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.REAKTOR) == 3, "Reaktorhalle: drei Schritte von der Schachthalle")
+	var lager: Rect2 = BunkerPlan.raum("lager").rechteck
+	var in_der_wand := Vector3(lager.position.x - BunkerPlan.WAND / 2.0, 0.5, lager.get_center().y)
+	pruefe(BunkerPlan.bereich_von(in_der_wand) < 0 and BunkerPlan.bereich_nahe(in_der_wand) == BunkerPlan.LAGER, "in der Wand gilt der nächste Raum")
+	pruefe(BunkerPlan.bereich_nahe(Vector3(500, 0, 500)) < 0, "weit draußen: kein Bereich")
+	for b in BunkerPlan.NAMEN.size():
+		var y := BunkerPlan.etage_des_bereichs(b) * BunkerPlan.ETAGE_HOEHE + 1.0
+		pruefe(Bunker.bereich_der_ebene(Bunker.ebene_von(b) | Beleuchtung.ALLGEMEIN, y) == b, "Render-Ebene und Höhe nennen %s" % BunkerPlan.NAMEN[b])
+	pruefe(Bunker.bereich_der_ebene(Bunker.ebene_von(0) | Bunker.ebene_von(1), 1.0) < 0, "zwei Ebenen: kein eindeutiger Bereich")
+	# Durchblicke: in jeder Öffnung zwischen zwei Nachbarn einer, klein wie eine Tür bzw. der Schacht
+	var paare := {}
+	for d in BunkerPlan.durchblicke():
+		var k: AABB = d.kasten
+		pruefe(BunkerPlan.abstand(d.a, d.b) == 1, "Durchblick %s – %s verbindet Nachbarn" % [BunkerPlan.NAMEN[d.a], BunkerPlan.NAMEN[d.b]])
+		pruefe(k.size.x > 0.5 and k.size.z > 0.5 and maxf(k.size.x, k.size.z) <= 8.0 and k.size.y <= 12.0,
+			"Durchblick %s – %s ist so groß wie eine Öffnung (%s)" % [BunkerPlan.NAMEN[d.a], BunkerPlan.NAMEN[d.b], k.size])
+		paare[mini(d.a, d.b) * 100 + maxi(d.a, d.b)] = true
+	for a: int in BunkerPlan.NACHBARN:
+		for b: int in BunkerPlan.NACHBARN[a]:
+			pruefe(paare.has(mini(a, b) * 100 + maxi(a, b)), "zwischen %s und %s gibt es einen Durchblick" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
+
+
+## Werkstoffe (maps/baukasten/stoffe.gd): gleiche Rauschbilder gibt es nur einmal, sie gleichen NoiseTexture2D aufs Bit,
+## und eingefärbte Muster gleichen der Farbe Punkt für Punkt.
+func teste_stoffe() -> void:
+	var a := Stoffe.beton(Color(0.31, 0.32, 0.33))
+	var b := Stoffe.beton(Color(0.41, 0.32, 0.33))
+	pruefe(a != b and a.normal_texture == b.normal_texture, "zwei Betonfarben teilen sich die Normalenkarte")
+	pruefe(Stoffe.metall(Color(0.1, 0.2, 0.3)).roughness_texture == Stoffe.metall(Color(0.3, 0.2, 0.1)).roughness_texture, "Metall teilt sich das Rauheitsbild")
+	for fall in [[Stoffe.verlauf([Color(0.2, 0.25, 0.3), Color(0.5, 0.45, 0.4), Color(0.9, 0.8, 0.7)], [0.0, 0.55, 1.0]), false, 256], [null, true, 128]]:
+		var r := Stoffe.rauschen(0.05, 3, 4711)
+		var ref := NoiseTexture2D.new()
+		ref.width = fall[2]
+		ref.height = fall[2]
+		ref.seamless = true
+		ref.color_ramp = fall[0]
+		ref.as_normal_map = fall[1]
+		ref.bump_strength = 6.0
+		ref.generate_mipmaps = true
+		ref.noise = r
+		var mein := Stoffe.textur(r, fall[0], fall[1], fall[2])
+		Stoffe.fertigstellen()
+		await process_frame
+		var ist := mein.get_image()
+		var soll := ref.get_image()
+		pruefe(ist != null and soll != null and ist.get_data() == soll.get_data(), "Rauschbild gleicht NoiseTexture2D aufs Bit (%s)" % ("Normalen" if fall[1] else "Verlauf"))
+	for ton in [Color(0.2, 0.25, 0.17), Color(0.78, 0.4, 0.08)]:
+		for art in ["paneel", "schalbeton", "hallenboden", "fliesen", "riffelblech"]:
+			var m: StandardMaterial3D = {"paneel": Stoffe.paneel, "schalbeton": Stoffe.schalbeton, "hallenboden": Stoffe.hallenboden,
+				"fliesen": Stoffe.fliesen, "riffelblech": Stoffe.riffelblech}[art].call(ton)
+			var muster: Dictionary = Stoffe._muster[art]
+			var bild := m.albedo_texture.get_image()
+			var schlimmst := 0.0
+			for i in 400:
+				var x := (i * 37) % int(muster.n)
+				var y := (i * 91 + 13) % int(muster.n)
+				var c: Color = muster.farbe.call(x, y, ton)
+				var p := bild.get_pixel(x, y)
+				schlimmst = maxf(schlimmst, maxf(absf(c.r - p.r), maxf(absf(c.g - p.g), absf(c.b - p.b))))
+			pruefe(schlimmst <= 3.0 / 255.0, "%s %s: eingefärbtes Muster gleicht der Farbe Punkt für Punkt (%.1f / 255)" % [art, ton, schlimmst * 255.0])
+	pruefe(Stoffe.paneel(Color(0.3, 0.3, 0.3)).normal_texture == Stoffe.paneel(Color(0.5, 0.2, 0.2), 0.9).normal_texture, "alle Paneele teilen sich das Relief")
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Leistung von Schacht 9 auf diesem Rechner messen:  python3 messen.py  [stufen=0,1] [bilder=240] [lichtblick=aus]
+"""Leistung von Schacht 9 auf diesem Rechner messen:  python3 messen.py  [stufen=0,1] [bilder=240] [lichtblick=aus] [raumschlaf=aus]
 
 Startet den Bunker im Vollbild (Auflösung des Bildschirms), schaltet den Strom ein, lässt Zombies vor dem Spieler laufen
 und misst an sechs Blickpunkten je Grafikstufe (0 Ultra, 1 Hoch, 2 Mittel, 3 Leistung) Bildzeit, fps und die Zeit auf der
 Grafikkarte. Dazu kommt je Stufe, welche Arbeitsschritte der Grafikkarte (Licht, globale Beleuchtung, Nebel, Spiegelungen …)
-wie viele Millisekunden kosten. Die Ausgabe kann man so weitergeben. Dauert mit allen Stufen etwa zwei Minuten.
+wie viele Millisekunden kosten. Die Ausgabe kann man so weitergeben. Dauert mit allen Stufen etwa drei Minuten.
+raumschlaf=aus lässt alle Räume wach (zum Vergleich: sonst ruhen Räume, die mehr als einen Raum entfernt sind).
+Die erste Zeile nennt auch die Ladezeit des Bunkers bis zum ersten Bild.
 Godot wird wie in bauen.py gefunden oder nach ~/.cache/schacht-9/ geladen.
 """
 

@@ -47,6 +47,13 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   als direkte Kinder der Map: Der `Lichtblick` hängt sie unter einen Halter je Bereich und schaltet sie aus, solange man den
   Bereich nicht sieht. Kurzlebige Effekte (Partikel, Zahlen) ohne Schatten, sonst zeichnet jede Schattenlampe neu.
   Leistung messen: `python3 messen.py` (Joni, echte Grafikkarte), F4 im Spiel.
+- Raumschlaf (`maps/bunker/raumschlaf.gd`): Nur der Bereich des Spielers und seine Nachbarn (`BunkerPlan.abstand` ≤ 1, Graph
+  aus Durchgängen und Förderkorb-Halten) sind wach; die Einrichtung aller anderen hängt unter `Bereich_<Name>` und ist
+  unsichtbar und angehalten (`process_mode` DISABLED: auch Tweens, Timer, Klänge). Alles, was `Bunker._ready` nach der
+  Raumhülle als Kind der Map baut, kommt dorthin (Zuordnung über Render-Ebene, sonst Ort); Logik über mehrere Bereiche
+  (Förderkorb, Rohrpost, Schotte, Sammlung) bleibt draußen. Was man durch eine Öffnung sieht (`BunkerPlan.durchblicke`,
+  Melder auf Render-Ebene 21 = `Raumschlaf.EBENE_MELDER`, die nur die Kamera sieht, keine Spiegelungssonde), wacht auf.
+  Tests, die in einem fernen Bereich etwas tun, stellen den Spieler vorher dorthin. Texturen der `Stoffe` sind geteilt: nie eine davon für ein einzelnes Material verändern.
 - Tarnung (`doku/tarnung.md`): Zombies jagen nur, wen sie sehen (Licht am Spieler aus dem `Lichtmesser`, Ducken, Tempo) oder hören.
   Neue laute Dinge rufen `Tarnung.laerm(baum, ort, weite)` auf; Zeitpunkte der Tarnung laufen über `spieler.tarnung.uhr` (Spielzeit).
 - Klang: Zombie-Stimmen und Atmo sind gebacken (`klang/gebacken/*.wav`). Schüsse ebenso (`schussklang.gd`: Schichten je Waffenart,
@@ -56,13 +63,16 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   hinter Wänden auf „Dumpf“ (Strahl vom Ohr); neue Klänge in der Map also über `Effekte.klang_bei` bzw. Bus „Raum“.
 - Musik: Soundtrack gebacken (`klang/musikstueck.gd`, `klang/instrumente.gd`, neu backen mit `backen.gd -- musik`, dann `--import`;
   die `.import` der `musik_*.wav` stehen auf PCM, `compress/mode=0`). Autoload „Tonspur“ (`klang/musik.gd`) spielt Menüthema bzw.
-  fünf Schichten im Takt (AudioStreamSynchronized) und liest die Lage nur aus `regie`/`bude`/`spieler` der Map – Maps nicht umbauen,
-  neue Auslöser in `Musik.lage_von` und `Spannung.ziel`. Schleifenlängen müssen ganze Takte sein und in die Grundschicht passen.
+  sechs Schichten im Takt (AudioStreamSynchronized: ruhe, lauern, kampf, hetze, boss, herz), die sich nach `Spannung.anteile` ablösen,
+  und liest die Lage nur aus `regie`/`bude`/`spieler` der Map – Maps nicht umbauen, neue Auslöser in `Musik.lage_von` und
+  `Spannung.ziel`. Schleifenlängen müssen ganze Takte sein und in die Ruhe-Schicht (16 Takte) passen. Lautheit je Stück in
+  `Musikstueck.ZIEL_RMS` (gemessen ohne Tiefbass), Mischung in `Spannung.PEGEL`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
 - Nahkampf auf V: `waffen/nahkampf.gd` (hängt an der Kamera neben dem Arsenal, eigene Hände), Werte in `waffen/daten/nahkampf/*.tres`
-  (`NahkampfDaten`), Modelle aus Kästen in `nahkampfmodell.gd`, Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
+  (`NahkampfDaten`), Modelle in Blender gebaut (`blender/nahkampf.py` → `assets/nahkampf/*.glb`, Stoffe tragen die Namen aus
+  `Nahkampfmodell._stoffe` und werden dort durch Pixel-Kacheln ersetzt), Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
   (Sichtkontrolle: `foto.gd nahkampf=feueraxt hieb=0.53 hiebart=spalten hiebziel=1`). Während eines Treffers zeigt `Nahkampf.schlaegt`
   auf den Schlagenden (wie `Waffe.schiesst`); Tafeln zum Nehmen sind `Nahkampftafel` (`kaufen/`).
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der

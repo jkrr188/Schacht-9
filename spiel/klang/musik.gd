@@ -1,10 +1,12 @@
 class_name Musik
 extends Node
 ## Autoload „Tonspur“: der Soundtrack (Musikstueck, gebacken in klang/gebacken/musik_*.wav). Im Hauptmenü läuft das
-## Thema, in jeder Map die Spielmusik: fünf Schichten, die synchron als Schleifen laufen (AudioStreamSynchronized) und
-## je nach Spannung ein- und ausblenden. Fünfmal pro Sekunde liest die Tonspur die Lage aus der Map (lage_von: Welle,
-## jagende Zombies und wie nah sie sind, Spezialgegner, Reaktorwesen, Gesundheit des Spielers), Spannung macht daraus
-## die Lautstärken. Dazu Einwürfe: eine Welle beginnt oder der Boss erwacht (welle), Tod (ende), Run geschafft (sieg).
+## Thema, in jeder Map die Spielmusik: sechs Schichten, die synchron als Schleifen laufen (AudioStreamSynchronized) und
+## je nach Spannung einander ablösen (Ruhe, Lauern, Kampf, Hetze, Boss, Herz). Fünfmal pro Sekunde liest die Tonspur
+## die Lage aus der Map (lage_von: Welle, suchende und jagende Zombies und wie nah sie sind, Kills der letzten
+## Sekunden, Spezialgegner, Reaktorwesen, Gesundheit des Spielers), Spannung macht daraus die Lautstärken. Bei wenig
+## Leben rast das Herz und die Musik wird dumpf. Dazu Einwürfe: eine Welle beginnt oder der Boss erwacht (welle), Tod
+## (ende), Run geschafft (sieg), und in der Ruhe ab und zu ein Gruselmoment (Glocken, Kreischen, Flüstern, Dröhnen).
 ## Beim Wechsel zwischen Menü und Map blendet die Musik über; solange die Map lädt, spielt das Menüthema leise weiter.
 ## Eigener Bus „Musik“ mit Hall (Regler in den Einstellungen, Einstellungen.BUSSE); in der Pause klingt sie gedämpft.
 ## Die Maps wissen davon nichts: gelesen werden nur ihre Felder regie, bude und spieler.
@@ -24,16 +26,24 @@ const NAH := 7.0
 const HOEHE := 5.0            ## höher oder tiefer zählt nicht (andere Etage)
 const SCHWER := 1.5           ## ab dieser Zombie.groesse ist es ein Boss (Reaktorwesen)
 const BOSSWELLE := 3          ## so viele Spezialgegner auf einmal zählen wie ein Boss
+const SUCHEN_WEIT := 20.0     ## so nah zählt ein suchender Zombie (m)
+const KILLS_FENSTER := 8.0    ## Kills so vieler Sekunden zählen als Kampf
 const PAUSE_HZ := 900.0       ## Tiefpass in der Pause
+const KNAPP_HZ := 2200.0      ## Tiefpass bei fast leerem Leben
 const OFFEN_HZ := 20000.0
+const GRUSEL_DB := -13.0
+const GRUSEL_RUHE := 0.2      ## Gruselmomente nur, solange die Spannung darunter liegt
+const GRUSEL_ABSTAND := Vector2(22.0, 50.0)   ## s zwischen zwei Gruselmomenten
 
 var spannung := Spannung.new()
 var lage := {}
 var stueck := ""              ## "menue", "spiel" oder "" (keine Szene)
 var letzter_einwurf := ""
+var letzter_grusel := ""
 var menue_spieler: AudioStreamPlayer
 var spiel_spieler: AudioStreamPlayer
 var einwurf_spieler: AudioStreamPlayer
+var grusel_spieler: AudioStreamPlayer
 var schichten: AudioStreamSynchronized
 var _menue_anteil := 0.0
 var _spiel_anteil := 0.0
@@ -41,6 +51,11 @@ var _gedaempft := 0.0
 var _szene: Node
 var _takt := 0.0
 var _einwuerfe := {}
+var _kills := -1              ## Kills der Partie beim letzten Blick (-1: noch keiner)
+var _kill_zeiten: Array[float] = []
+var _zeit := 0.0
+var _grusel_in := 0.0
+var _zufall := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -54,8 +69,10 @@ func _ready() -> void:
 		schichten.set_sync_stream_volume(i, Spannung.STILL)
 	spiel_spieler = _spieler(schichten)
 	einwurf_spieler = _spieler(null)
+	grusel_spieler = _spieler(null)
 	for name: String in Musikstueck.EINWUERFE:
 		_einwuerfe[name] = laden(name)
+	_zufall.randomize()
 
 
 ## Ein gebackenes Stück; Schleifen bekommen ihre Schleifenpunkte (ganze Takte). null, wenn es nicht gebacken ist.
@@ -89,6 +106,7 @@ static func bus() -> StringName:
 		var tief := AudioEffectLowPassFilter.new()
 		tief.cutoff_hz = OFFEN_HZ
 		tief.resonance = 0.5
+		tief.db = AudioEffectFilter.FILTER_12DB
 		AudioServer.add_bus_effect(i, tief, 1)
 		AudioServer.set_bus_effect_enabled(i, 1, false)
 		var grenze := AudioEffectHardLimiter.new()
@@ -108,6 +126,7 @@ func _spieler(strom: AudioStream) -> AudioStreamPlayer:
 
 func _process(delta: float) -> void:
 	var d := minf(delta, 0.1)   # nach dem Laden einer Map nicht auf einen Schlag springen
+	_zeit += d
 	_takt -= d
 	if _takt <= 0.0:
 		_takt = TAKT
@@ -122,10 +141,12 @@ func _process(delta: float) -> void:
 	_spiel_anteil = move_toward(_spiel_anteil, spiel_soll, d / (EINBLENDEN if spiel_soll > _spiel_anteil else AUSBLENDEN))
 	if stueck == "spiel":
 		spannung.schritt(lage, d)
-		var db := Spannung.lautstaerken(spannung.wert, spannung.boss)
+		var db := Spannung.lautstaerken(spannung.wert, spannung.boss, spannung.knapp)
 		for i in Musikstueck.SCHICHTEN.size():
 			schichten.set_sync_stream_volume(i, db[Musikstueck.SCHICHTEN[i]])
 	var pause := stueck == "spiel" and get_tree().paused
+	if stueck == "spiel" and not pause:
+		_grusel(d)
 	_gedaempft = move_toward(_gedaempft, 1.0 if pause else 0.0, d * 2.5)
 	_daempfen()
 	_stellen(menue_spieler, _menue_anteil, MENUE_DB)
@@ -142,16 +163,37 @@ func _stellen(s: AudioStreamPlayer, anteil: float, db: float) -> void:
 	s.volume_db = db + linear_to_db(anteil) + PAUSE_DB * _gedaempft
 
 
-## In der Pause: Tiefpass zu, im Spiel aus (kostet dann nichts).
+## In der Pause und bei fast leerem Leben: Tiefpass zu, sonst aus (kostet dann nichts).
 func _daempfen() -> void:
 	var i := AudioServer.get_bus_index(BUS)
 	if i < 0 or AudioServer.get_bus_effect_count(i) < 2:
 		return
-	var an := _gedaempft > 0.001
+	var knapp := spannung.knapp if stueck == "spiel" else 0.0
+	var an := _gedaempft > 0.001 or knapp > 0.01
 	if AudioServer.is_bus_effect_enabled(i, 1) != an:
 		AudioServer.set_bus_effect_enabled(i, 1, an)
 	if an:
-		(AudioServer.get_bus_effect(i, 1) as AudioEffectLowPassFilter).cutoff_hz = OFFEN_HZ * pow(PAUSE_HZ / OFFEN_HZ, _gedaempft)
+		var grenze := minf(OFFEN_HZ * pow(PAUSE_HZ / OFFEN_HZ, _gedaempft), OFFEN_HZ * pow(KNAPP_HZ / OFFEN_HZ, knapp))
+		(AudioServer.get_bus_effect(i, 1) as AudioEffectLowPassFilter).cutoff_hz = grenze
+
+
+## In der Ruhe streut die Musik ab und zu einen Gruselmoment ein (nie zwei kurz hintereinander).
+func _grusel(d: float) -> void:
+	if spannung.wert > GRUSEL_RUHE or lage.get("tot", false):
+		_grusel_in = maxf(_grusel_in, GRUSEL_ABSTAND.x * 0.5)
+		return
+	_grusel_in -= d
+	if _grusel_in > 0.0:
+		return
+	_grusel_in = _zufall.randf_range(GRUSEL_ABSTAND.x, GRUSEL_ABSTAND.y)
+	var name: String = Musikstueck.GRUSEL[_zufall.randi() % Musikstueck.GRUSEL.size()]
+	var strom: AudioStream = _einwuerfe.get(name)
+	letzter_grusel = name
+	if strom == null:
+		return
+	grusel_spieler.stream = strom
+	grusel_spieler.volume_db = GRUSEL_DB
+	grusel_spieler.play()
 
 
 ## Welche Szene läuft, und wie ist die Lage dort?
@@ -161,6 +203,23 @@ func umsehen() -> void:
 		_szene = szene
 		_neue_szene(szene)
 	lage = lage_von(szene) if stueck == "spiel" else {}
+	_kills_zaehlen()
+
+
+## Kills der letzten KILLS_FENSTER Sekunden: wer gerade kämpft, bekommt Action, auch wenn keiner mehr jagt.
+func _kills_zaehlen() -> void:
+	var kills := int(lage.get("kills", -1))
+	if kills < 0:
+		_kills = -1
+		_kill_zeiten.clear()
+	else:
+		if _kills >= 0:
+			for k in mini(kills - _kills, 10):
+				_kill_zeiten.append(_zeit)
+		_kills = kills
+	while not _kill_zeiten.is_empty() and _zeit - _kill_zeiten[0] > KILLS_FENSTER:
+		_kill_zeiten.pop_front()
+	lage["kills_neu"] = _kill_zeiten.size()
 
 
 func _neue_szene(szene: Node) -> void:
@@ -176,6 +235,9 @@ func _neue_szene(szene: Node) -> void:
 	spannung = Spannung.new()
 	spiel_spieler.stop()
 	_spiel_anteil = 0.0
+	_kills = -1
+	_kill_zeiten.clear()
+	_grusel_in = _zufall.randf_range(8.0, 20.0)
 	var regie: Variant = szene.get("regie")
 	if regie is Node:
 		_verbinden(regie, &"welle_beginnt", _welle_beginnt)
@@ -223,6 +285,9 @@ static func lage_von(szene: Node) -> Dictionary:
 		zombies = regie.get("lebend")
 		l.kampf = regie.get("laeuft") == true or not zombies.is_empty()
 		l.welle = int(regie.get("welle"))
+		var statistik: Variant = regie.get("statistik")
+		if statistik is Dictionary:
+			l.kills = int(statistik.get("kills", 0))
 		var boss: Variant = regie.get("boss")
 		if is_instance_valid(boss) and boss is Zombie and not (boss as Zombie).ist_tot():
 			l.boss = true
@@ -230,6 +295,9 @@ static func lage_von(szene: Node) -> Dictionary:
 		zombies = bude.get("lebend")
 		l.kampf = not zombies.is_empty()
 		l.harmlos = true
+		var wertung: Variant = bude.get("wertung")
+		if wertung is Object and "kills" in wertung:
+			l.kills = int(wertung.get("kills"))
 	var sp: Variant = szene.get("spieler")
 	if not is_instance_valid(sp) or not (sp is Spieler) or not (sp as Spieler).is_inside_tree():
 		return l
@@ -237,6 +305,7 @@ static func lage_von(szene: Node) -> Dictionary:
 	l.leben = spieler.gesundheit.wert / maxf(spieler.gesundheit.maximum, 1.0)
 	l.tot = spieler.tot
 	var ort := spieler.global_position
+	var suchen := 0
 	var jagen := 0
 	var nah := 0
 	var spezial := 0
@@ -258,6 +327,9 @@ static func lage_von(szene: Node) -> Dictionary:
 			jagen += 1
 			if weite < NAH:
 				nah += 1
+		elif zombie.zustand == Zombie.Zustand.SUCHEN and weite < SUCHEN_WEIT:
+			suchen += 1
+	l.suchen = suchen
 	l.jagen = jagen
 	l.nah = nah
 	l.spezial = spezial

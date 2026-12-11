@@ -146,6 +146,8 @@ var _glied_schaden := {}           ## Glied → Schaden, den es schon abbekommen
 var _zerrissen := false            ## der tödliche Treffer war eine Schrotladung aus der Nähe
 var _tod_richtung := Vector3.FORWARD
 var _ziel_pruefen := 0.0
+## Läuft in einem schlafenden Bereich (Raumschlaf, maps/bunker/raumschlaf.gd): unsichtbar, Animation steht
+var schlaeft := false
 
 
 func einrichten(werte: Dictionary) -> Zombie:
@@ -297,7 +299,7 @@ func _jagen(delta: float) -> void:
 	_angriff_pause = maxf(_angriff_pause - delta, 0.0)
 	_pfad_zeit -= delta
 	if _pfad_zeit <= 0.0:
-		_pfad_zeit = randf_range(0.2, 0.35)
+		_pfad_zeit = randf_range(0.2, 0.35) * (3.0 if schlaeft else 1.0)   # unbeobachtet genügt ein gröberer Weg
 		# harmlos: immer zum Spieler; sonst dorthin, wo er ihn zuletzt gesehen hat (im Rudel von der Seite)
 		agent.target_position = (ziel.global_position + _versatz) if harmlos else anlaufpunkt()
 	var zum_spieler := ziel.global_position - global_position
@@ -817,6 +819,7 @@ func festnieten(sekunden: float) -> void:
 func treffer(menge: float, zone: StringName, punkt: Vector3, richtung: Vector3) -> bool:
 	if zustand == Zustand.TOT:
 		return false
+	schlafen(false)   # getroffen (Granate, Resonanz durch die Wand): Glieder und Tod brauchen die sichtbare Figur
 	leben -= menge
 	var toedlich := leben <= 0.0
 	var schrot := schrot_nah()
@@ -964,6 +967,7 @@ func _auseinanderfallen() -> void:
 
 
 func _sterben(zone: StringName, richtung: Vector3) -> void:
+	schlafen(false)
 	zustand = Zustand.TOT
 	leben = 0.0
 	collision_layer = 0
@@ -1007,6 +1011,17 @@ func zerfallen() -> void:
 	if ist_tot() and is_instance_valid(_figur):
 		_figur.hide()
 		queue_free()
+
+
+## Läuft er in einem schlafenden Bereich (Raumschlaf), sieht ihn niemand: Er wird nicht gezeichnet und seine Animation
+## steht. Er läuft aber weiter seinen Weg und kommt an, hört und ruft wie immer; nur den Weg rechnet er seltener neu.
+func schlafen(an: bool) -> void:
+	if an == schlaeft or zustand == Zustand.TOT or not is_instance_valid(_figur):
+		return
+	schlaeft = an
+	_figur.visible = not an
+	if _anim:
+		_anim.active = not an
 
 
 func ist_tot() -> bool:
