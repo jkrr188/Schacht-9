@@ -147,7 +147,7 @@ func anmelden(z: Zombie) -> void:
 
 
 func _verletzt(_z: Zombie, zone: StringName, _menge: float, toedlich: bool) -> void:
-	bunker.konto.fuer_treffer(zone, toedlich)
+	bunker.konto.fuer_treffer(zone, toedlich, Nahkampf.art_des_treffers())
 
 
 func _gestorben(z: Zombie, zone: StringName) -> void:

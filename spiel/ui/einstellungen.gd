@@ -9,13 +9,14 @@ const SICHTFELD_MIN := 75.0          ## Grad waagerecht (16:9)
 const SICHTFELD_MAX := 120.0
 const SEITENVERHAELTNIS := 16.0 / 9.0
 ## Busse, die das Menü zeigt: Master gibt es immer, „Raum“ legt Klang.raum_hall() erst in einer Map an, „Schuss“
-## gehört den Waffen (Schussklang). Gibt es einen Bus (noch) nicht, wird sein Wert nur gemerkt.
-const BUSSE := {"Master": "Gesamt", "Raum": "Welt und Gegner", "Schuss": "Waffen"}
+## gehört den Waffen (Schussklang), „Musik“ dem Soundtrack (klang/musik.gd). Gibt es einen Bus (noch) nicht, wird sein
+## Wert nur gemerkt.
+const BUSSE := {"Master": "Gesamt", "Raum": "Welt und Gegner", "Schuss": "Waffen", "Musik": "Musik"}
 const GRENZEN := [0, 60, 120, 144, 165, 240]   ## Bildratengrenze (0 = keine)
 
 ## Waagerechtes Sichtfeld im Stehen; ohne Einstellung genau wie bisher (Waffe.FOV_HUEFTE, senkrecht).
 static var sichtfeld := waagerecht(Waffe.FOV_HUEFTE)
-static var lautstaerke := {"Master": 1.0, "Raum": 1.0, "Schuss": 1.0}   ## Bus → 0 … 1
+static var lautstaerke := {"Master": 1.0, "Raum": 1.0, "Schuss": 1.0, "Musik": 1.0}   ## Bus → 0 … 1
 static var vollbild := true
 static var vsync := false
 static var bildrate := 0

@@ -47,6 +47,8 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_granaten_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_nahkampf_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_resonanzen_im_testraum()
 	await teste_resonanz_stufe_zwei()
 	Engine.time_scale = 1.0
@@ -1219,6 +1221,7 @@ func teste_welle(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return sp.gesundheit.wert < vorher, 4.0), "Zombie schlägt zu (%.0f → %.0f)" % [vorher, sp.gesundheit.wert])
 	pruefe(verletzt[0] >= 1, "Spieler meldet den Schlag")
 	pruefe(not sp.tot, "ein Schlag tötet nicht")
+	teste_musik_im_bunker(b)
 	# erschießen: Punkte und Statistik
 	var stand := b.konto.stand
 	pruefe(z.treffer(10.0, &"koerper", z.global_position, Vector3.FORWARD) == false, "leichter Treffer tötet nicht")
@@ -1241,6 +1244,22 @@ func teste_welle(b: Bunker) -> void:
 		var raus := r.lebend.all(func(k: Zombie): return k.get_instance_id() != kennung)
 		pruefe(raus and r.zu_spawnen + r.lebend.size() == summe, "zurückgezogener Zombie kommt später wieder")
 	Engine.time_scale = 1.0
+
+
+## Soundtrack im Bunker: Spielmusik läuft, die Welle kommt mit einem Einwurf, die Lage (Zombie nah, Spieler
+## verletzt) treibt die Spannung hoch.
+func teste_musik_im_bunker(b: Bunker) -> void:
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null, "Tonspur ist da")
+	if tonspur == null:
+		return
+	var lage := Musik.lage_von(b)
+	pruefe(lage.get("kampf", false) and lage.get("welle", 0) == 1, "Musik sieht die laufende Welle (%s)" % [lage])
+	pruefe(lage.get("jagen", 0) >= 1 and lage.get("nah", 0) >= 1, "Musik sieht den Zombie direkt vor dem Spieler")
+	pruefe(float(lage.get("leben", 1.0)) < 1.0 and not lage.get("tot", true), "Musik kennt die Gesundheit des Spielers")
+	pruefe(tonspur.stueck == "spiel" and tonspur.spiel_spieler.playing and not tonspur.menue_spieler.playing, "im Bunker läuft die Spielmusik")
+	pruefe(tonspur.letzter_einwurf == "welle", "die Welle beginnt mit einem Einwurf")
+	pruefe(Spannung.ziel(lage) > Spannung.ziel({"kampf": true, "welle": 1}), "Zombie nah und Spieler verletzt: mehr Spannung")
 
 
 func teste_munition(b: Bunker) -> void:
@@ -2264,7 +2283,10 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	pruefe(not station.benutzen(sp), "laufende Rohrpost nimmt keinen zweiten Auftrag")
 	pruefe(await warte_bis(func(): return rohr.angebot != "", 4.0), "Kapsel bietet eine Waffe an")
 	var geliefert := rohr.angebot
-	pruefe(station.benutzen(sp) and sp.arsenal.hat(Arsenal.daten(geliefert)), "angebotene Waffe kann genommen werden")
+	var genommen := station.benutzen(sp)
+	var in_hand := sp.nahkampf.kennung == geliefert if geliefert in Nahkampf.ALLE else sp.arsenal.hat(Arsenal.daten(geliefert))
+	pruefe(genommen and in_hand, "angebotene Waffe kann genommen werden (%s)" % geliefert)
+	sp.nahkampf.geben(Nahkampf.START, false)
 	pruefe(b.konto.stand == vorher - Rohrpost.PREIS, "Rohrpost bucht den Preis genau einmal")
 	pruefe(rohr.aktiv == 0 and station.aktiv, "nach einem Zug bleibt die Kapsel an ihrer Station")
 	# Am Ende ihrer Züge ist die Leitung gestört: Punkte zurück, keine Waffe, Umzug in einen offenen Bereich
@@ -2687,6 +2709,8 @@ func teste_tod(b: Bunker) -> void:
 	pruefe(b.regie.vorbei and not ende[0].is_empty(), "Partie ist vorbei")
 	pruefe(ende[0].get("welle", 0) == 1 and ende[0].get("kills", 0) == 1, "Statistik am Ende (%s)" % [ende[0]])
 	pruefe(not b.spieler.waffe.schiessen(), "Tote schießen nicht")
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null and tonspur.letzter_einwurf == "ende" and Musik.lage_von(b).get("tot", false), "Tod: Musik bricht ab, Einwurf „ende“")
 	b.spieler.schaden_nehmen(10.0, Vector3.ZERO)
 	pruefe(b.spieler.gesundheit.wert == 0.0, "Tote nehmen keinen Schaden mehr")
 	pruefe(ende[0].has("splitter") and Steuerung.skilltree.beste_welle == 1, "Partie wird für den Skilltree abgerechnet")
@@ -2708,6 +2732,9 @@ func teste_menue() -> void:
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
 	pruefe(m.eintraege.size() == 4, "Bunker, Run, Grube und Schießstand zur Wahl")
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
+		"im Hauptmenü läuft das Thema")
 	pruefe(m.figur != null and m.figur.anim != null and m.figur.anim.is_playing(), "Blockmann im Menü bewegt sich")
 	pruefe(m.buehne != null and m.buehne.figur == m.figur, "3D-Bühne mit Blockmann hinter dem Menü")
 	await warte_bis(func(): return m.buehne.licht.strom and m.buehne.kegel.visible, 5.0)
@@ -2746,6 +2773,15 @@ func teste_menue() -> void:
 		m.waffe_waehlen(1)
 		gesehen[Steuerung.startwaffe] = true
 	pruefe(gesehen.size() == startwaffen.size(), "alle Waffen des Modus sind als Startwaffe wählbar")
+	# Nahkampfwaffe (V): eigene Reihe darunter, blättert genauso und gilt in jeder Map
+	var hieb_vorher := Steuerung.nahkampf
+	Steuerung.nahkampf = Nahkampf.START
+	m.nahkampf_waehlen(0)
+	pruefe(m.nahkampfwahl.text == "Grubenmesser", "Menü zeigt die Nahkampfwaffe")
+	m.nahkampfwahl.pressed.emit()
+	pruefe(Steuerung.nahkampf == Nahkampf.ALLE[1] and m.nahkampfwahl.text == "Machete", "Klick nimmt die nächste Nahkampfwaffe")
+	while Steuerung.nahkampf != "feueraxt":
+		m.nahkampf_waehlen(1)
 	await teste_waffeneditor(m)
 	while Steuerung.startwaffe != "pumpgun":
 		m.waffe_waehlen(1)
@@ -2759,6 +2795,9 @@ func teste_menue() -> void:
 	if g:
 		pruefe(not Steuerung.im_menue(), "in der Grube gilt wieder die Spielsteuerung")
 		pruefe(g.spieler.waffe.daten.name == "Pumpgun", "Startwaffe aus dem Menü (%s)" % g.spieler.waffe.daten.name)
+		pruefe(g.spieler.nahkampf.kennung == "feueraxt", "Nahkampfwaffe aus dem Menü (%s)" % g.spieler.nahkampf.kennung)
+		pruefe(g.nahkampfwand.size() == Nahkampf.ALLE.size() and g.nahkampfwand.all(func(n): return absf(n.global_position.z - Grube.HINTEN) < 0.2),
+			"alle Nahkampfwaffen hängen an der Rückwand der Grube")
 		var w := g.spieler.waffe
 		pruefe(w.hat_aufsatz("laser") and w.hat_aufsatz("kurzlauf") and w.resonanz == "seelenfaden" and w.resonanz_stufe == 2,
 			"freier Modus: Pumpgun spawnt mit Ausrüstung aus dem Editor (%s, %s %d)" % [w.aufsaetze, w.resonanz, w.resonanz_stufe])
@@ -2766,6 +2805,7 @@ func teste_menue() -> void:
 		pruefe(g.hud._waffen_name.text.contains("Seelenfaden"), "HUD zeigt die Resonanz der Startwaffe")
 		await teste_grube(g)
 	Steuerung.setze_startwaffe(waffe_vorher)
+	Steuerung.nahkampf = hieb_vorher
 
 
 ## Waffeneditor: Waffe wählen, Plätze und Resonanz durchblättern, Vorschau zeigt alles, Modus-Schalter.
@@ -2869,6 +2909,7 @@ func teste_grube(g: Grube) -> void:
 	pruefe(g.einstiege.size() == 10, "zehn Einstiege in der Grube (%d)" % g.einstiege.size())
 	var sp := g.spieler
 	pruefe(sp.global_position.distance_to(Grube.START) < 0.5, "Spieler startet auf der Galerie")
+	pruefe(Musik.lage_von(g).get("harmlos", false), "Musik weiß: die Zombies der Grube sind harmlos")
 	# Galerie, Steg und Kanzel liegen für die Wegfindung außer Reichweite
 	var karte := g.get_world_3d().navigation_map
 	await warte_bis(func(): return NavigationServer3D.map_get_closest_point(karte, Grube.START) != Vector3.ZERO, 10.0)
@@ -2979,13 +3020,16 @@ func teste_pause_und_einstellungen() -> void:
 		var seite := m.einstellungen_oeffnen()
 		await process_frame
 		pruefe(seite != null and seite.is_inside_tree() and m.einstellungen_oeffnen() == seite, "Einstellungen gehen im Hauptmenü auf (nur einmal)")
-		for name: String in ["maus", "visier", "sichtfeld", "ton_Master", "ton_Raum"]:
+		for name: String in ["maus", "visier", "sichtfeld", "ton_Master", "ton_Raum", "ton_Musik"]:
 			pruefe(seite.regler.has(name), "Regler %s ist da" % name)
 		pruefe(seite.stufen.size() == Grafik.NAMEN.size() and seite.stufen[Steuerung.grafik_stufe].button_pressed, "alle Grafikstufen zur Wahl, die aktuelle ist gedrückt")
 		(seite.regler.maus as HSlider).value = 2.0
 		pruefe(is_equal_approx(Steuerung.maus_stufe, 2.0) and is_equal_approx(Steuerung.empfindlichkeit, Steuerung.GRUND_EMPFINDLICHKEIT * 2.0), "Regler stellt die Mausempfindlichkeit")
 		(seite.regler.visier as HSlider).value = 0.5
 		pruefe(is_equal_approx(Steuerung.empfindlichkeit_visier, Steuerung.empfindlichkeit * 0.5), "Maus beim Zielen folgt ihrem Regler")
+		(seite.regler.ton_Musik as HSlider).value = 40.0
+		var musik := AudioServer.get_bus_index(Musik.BUS)
+		pruefe(musik >= 0 and absf(AudioServer.get_bus_volume_db(musik) - linear_to_db(0.4)) < 0.01, "Lautstärke „Musik“ wirkt auf den Bus Musik")
 		(seite.regler.ton_Master as HSlider).value = 50.0
 		pruefe(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01 and not AudioServer.is_bus_mute(0), "Lautstärke Gesamt wirkt auf den Bus Master")
 		(seite.regler.ton_Master as HSlider).value = 0.0
@@ -3018,6 +3062,8 @@ func teste_pause_und_einstellungen() -> void:
 		await process_frame
 		await process_frame
 		pruefe(p.visible and p._lage.text == "Schießstand", "Pause zeigt das Pausenmenü (%s)" % p._lage.text)
+		var musik_bus := AudioServer.get_bus_index(Musik.BUS)
+		pruefe(await warte_bis(func(): return AudioServer.is_bus_effect_enabled(musik_bus, 1), 2.0), "in der Pause klingt die Musik gedämpft")
 		p.einstellungen_oeffnen()
 		await process_frame
 		pruefe(p.seite != null and not p._spalte.visible, "Einstellungen gehen aus der Pause auf")
@@ -3251,6 +3297,7 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	var boss := r.boss
 	var rw := r.reaktorwesen
 	pruefe(boss.sorte == Reaktorwesen.SORTE and rw != null and rw.zombie == boss, "Reaktorwesen hat sein Verhalten")
+	pruefe(Musik.lage_von(b).get("boss", false), "Musik erkennt das Reaktorwesen (Boss-Schicht)")
 	nahe_genug(boss.max_leben, Reaktorwesen.LEBEN * Wellen.LEBEN_FAKTOR[r.stufe], "Leben des Reaktorwesens")
 	pruefe(BunkerPlan.bereich_von(boss.global_position) == BunkerPlan.REAKTOR, "Reaktorwesen steht in der Halle")
 	pruefe(_weg_erreicht(b, boss.global_position, sp.global_position), "Reaktorwesen findet den Weg zum Spieler")
@@ -3505,6 +3552,119 @@ func teste_granaten_im_testraum() -> void:
 	current_scene = null
 	for i in 6:
 		await process_frame
+
+
+## Nahkampf (V) im Testraum: Schlag trifft und lässt taumeln, die Schusswaffe ist solange unten, Schlagfolge, Meucheln
+## nur von hinten, der Hammer fegt ein Rudel weg und zerlegt es, an der Mauer prallt der Schlag ab, die Tafel tauscht.
+func teste_nahkampf_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var frei_vorher := Steuerung.frei
+	Steuerung.frei = false
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	var nk := sp.nahkampf
+	pruefe(nk != null and nk.daten != null and not nk.visible, "der Spieler trägt eine Nahkampfwaffe, weggesteckt")
+	if sp.waffe == null:
+		sp.arsenal.geben(Arsenal.daten(Arsenal.START), false)
+	if nk and sp.waffe:
+		await _nahkampf_schlaege(raum, sp, nk)
+	Steuerung.frei = frei_vorher
+	raum.queue_free()
+	current_scene = null
+	for i in 6:
+		await process_frame
+
+
+func _nahkampf_schlaege(raum: Node3D, sp: Spieler, nk: Nahkampf) -> void:
+	var fertig := func(): return not nk.aktiv() and nk.weg() <= 0.0
+	nk.geben("messer", false)
+	await warte(0.6)
+	# 1) Treffer: der Zombie vor einem nimmt Schaden und taumelt, die Schusswaffe ist so lange unten
+	var z := _spezial(raum, sp, "", Vector3(0, 0.05, 6.4))
+	z.max_leben = 130.0
+	z.leben = 130.0
+	z.entdecken(false)
+	await physics_frame
+	pruefe(nk.schlagen() and not nk.meuchelt, "V schlägt zu")
+	pruefe(sp.granate_werfen("hand") == null, "mitten im Schlag fliegt keine Granate")
+	await warte(0.08)
+	pruefe(nk.weg() > 0.5 and not sp.waffe.kann_schiessen(), "die Schusswaffe geht aus dem Bild und schießt nicht (%.2f)" % nk.weg())
+	pruefe(await warte_bis(func(): return nk.treffer_zahl > 0, 1.0), "der Schlag trifft den Zombie vor einem")
+	pruefe(z.leben < z.max_leben and not z.ist_tot(), "Schaden ohne Kill (%.0f Leben)" % z.leben)
+	pruefe(z._wucht > 0.0, "der Treffer lässt ihn taumeln")
+	# 2) Schlagfolge: ein weiteres V nach dem Treffer setzt mit der Rückhand fort
+	pruefe(nk.schlagen() and nk._vorgemerkt, "der nächste Schlag ist vorgemerkt")
+	pruefe(await warte_bis(func(): return nk.art() == "hieb_links", 1.0), "die Folge geht mit der Rückhand weiter")
+	pruefe(await warte_bis(func(): return z.ist_tot(), 1.0) and nk.kills == 1, "der zweite Hieb tötet")
+	pruefe(await warte_bis(fertig, 3.0), "danach steckt man die Klinge weg, die Schusswaffe kommt zurück")
+	await warte(0.2)
+	pruefe(sp.waffe.kann_schiessen(), "und schießt wieder")
+	# 3) Meucheln: ein ahnungsloser Zombie, der wegsieht, stirbt lautlos an einem Stich
+	var opfer := _spezial(raum, sp, "", Vector3(0, 0.05, 6.4))
+	opfer.max_leben = 900.0
+	opfer.leben = 900.0
+	opfer.rotation.y = PI
+	await physics_frame
+	pruefe(opfer.zustand == Zombie.Zustand.SUCHEN, "der Zombie hat einen nicht bemerkt")
+	var wertung := [-1]
+	opfer.gestorben.connect(func(_z, _zone): wertung[0] = Nahkampf.art_des_treffers())
+	nk.schlagen()
+	pruefe(nk.meuchelt and nk.art() == "meucheln", "von hinten wird gemeuchelt")
+	pruefe(await warte_bis(func(): return opfer.ist_tot(), 1.5), "ein Stich genügt, auch bei 900 Leben")
+	pruefe(wertung[0] == 2, "der Kill zählt als Meucheln (Punkte)")
+	pruefe(Steuerung.meldung == "Lautlos", "Meldung: lautlos")
+	await warte_bis(fertig, 3.0)
+	# 4) wer einem entgegensieht, wird nicht gemeuchelt, bemerkt einen aber
+	var wach := _spezial(raum, sp, "", Vector3(0, 0.05, 6.4))
+	wach.max_leben = 900.0
+	wach.leben = 900.0
+	await physics_frame
+	var zahl := nk.treffer_zahl
+	nk.schlagen()
+	pruefe(not nk.meuchelt, "kein Meucheln von vorn")
+	pruefe(await warte_bis(func(): return nk.treffer_zahl > zahl, 1.0) and not wach.ist_tot() and wach.zustand != Zombie.Zustand.SUCHEN,
+		"er überlebt den Hieb und weiß jetzt, wo man steht")
+	wach.zurueckziehen()
+	await warte_bis(fertig, 3.0)
+	# 5) Vorschlaghammer: drei nebeneinander, alle tot und in Kästen zerlegt
+	nk.geben("vorschlaghammer", false)
+	var rudel: Array[Zombie] = []
+	for x in [-0.7, 0.0, 0.7]:
+		var k := _spezial(raum, sp, "", Vector3(x, 0.05, 6.4))
+		k.entdecken(false)
+		rudel.append(k)
+	await physics_frame
+	nk.schlagen()
+	pruefe(nk.art() == "schwung", "der Hammer schwingt quer")
+	pruefe(await warte_bis(func(): return rudel.all(func(k): return k.ist_tot()), 2.5), "der Hammer fegt drei Zombies auf einmal weg")
+	pruefe(rudel.all(func(k): return k._zerrissen), "und zerlegt sie")
+	await warte_bis(fertig, 4.0)
+	# 6) an der Mauer prallt der Schlag ab
+	_spieler_hin(sp, Vector3(0, 0.05, 1.3), 1.0, false)
+	nk.geben("machete", false)
+	await warte(0.3)
+	zahl = nk.treffer_zahl
+	nk.schlagen()
+	pruefe(await warte_bis(func(): return nk._getroffen, 1.0) and nk._zaeh_tempo < 0.2 and nk.treffer_zahl == zahl, "an der Mauer prallt der Schlag ab")
+	await warte_bis(fertig, 3.0)
+	# 7) Tafel: E nimmt die Waffe von der Wand
+	var tafel := Nahkampftafel.new().fuer("feueraxt", null)
+	raum.add_child(tafel)
+	tafel.aufhaengen(Vector3(3, 0, 1.3), Vector3(-1, 0, 0))
+	pruefe(tafel.hindernis(sp) == "" and tafel.benutzen(sp) and nk.kennung == "feueraxt" and nk.daten.zweihaendig, "die Tafel gibt die Feueraxt")
+	pruefe(tafel.hindernis(sp) == "Schon in der Hand", "dieselbe Waffe gibt es nicht zweimal")
+	tafel.vorbereiten(sp)
+	pruefe(tafel.text == "Feueraxt nehmen", "Hinweis an der Tafel (%s)" % tafel.text)
+	nk.geben(Nahkampf.START, false)
 
 
 func teste_zerlegen_im_testraum() -> void:

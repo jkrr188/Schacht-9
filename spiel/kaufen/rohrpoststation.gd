@@ -66,18 +66,25 @@ func status_anzeigen(status: String, bereit: bool) -> void:
 	_kapsel.position.x = 0.0
 
 
-func vorschau(waffe: WaffenDaten) -> void:
-	_anzeige.text = waffe.name.to_upper()
+func vorschau(kennung: String) -> void:
+	_anzeige.text = tr(Rohrpost.name_von(kennung)).to_upper()
 	var stoff := (_kapsel.mesh as BoxMesh).material as StandardMaterial3D
-	stoff.albedo_color = Sondermodell.FARBEN.get(Arsenal.kennung(waffe), Color(0.65, 0.29, 0.09))
+	stoff.albedo_color = Sondermodell.FARBEN.get(kennung, Color(0.38, 0.4, 0.42) if kennung in Nahkampf.ALLE else Color(0.65, 0.29, 0.09))
 	if _bewegung:
 		_bewegung.kill()
 	_bewegung = create_tween()
 	_bewegung.tween_property(_kapsel, "position:x", 0.23, 0.085).from(-0.23)
 
 
-func lieferung_zeigen(daten: WaffenDaten) -> void:
-	_geliefert = Waffe.modell_bauen(daten)
+func lieferung_zeigen(kennung: String) -> void:
+	if kennung in Nahkampf.ALLE:
+		# Nahkampfwaffe quer in die Kapsel legen (Modell steht sonst mit dem Stiel nach oben)
+		_geliefert = Node3D.new()
+		var hieb := Nahkampfmodell.bauen(kennung)
+		hieb.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))   # Stiel quer, flache Seite nach vorn
+		_geliefert.add_child(hieb)
+	else:
+		_geliefert = Waffe.modell_bauen(Arsenal.daten(kennung))
 	var box := Bau.umriss(_geliefert)
 	var skala := Vector3(0.68, 0.28, 0.11) / box.size.max(Vector3.ONE * 0.01)
 	var faktor := minf(skala.x, minf(skala.y, skala.z))
@@ -132,7 +139,7 @@ func stoerung_zeigen() -> void:
 
 func vorbereiten(_sp: Spieler) -> void:
 	kosten = Rohrpost.PREIS if _netz.angebot == "" else 0
-	text = "Rohrpost ziehen" if _netz.angebot == "" else tr("%s nehmen") % tr(Arsenal.daten(_netz.angebot).name)
+	text = "Rohrpost ziehen" if _netz.angebot == "" else tr("%s nehmen") % tr(Rohrpost.name_von(_netz.angebot))
 
 
 func _pruefen(sp: Spieler) -> String:

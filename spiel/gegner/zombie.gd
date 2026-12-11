@@ -861,10 +861,23 @@ func _taumeln(zone: StringName, richtung: Vector3) -> void:
 		_spiele("HitReact", 1.3)
 
 
+## Nahkampf: Ein Schlag lässt ihn taumeln, auch wenn der Schaden allein dafür nicht reicht (wucht 1 = ein harter
+## Treffer, mehr stößt weiter). Kurz danach ist er wie sonst standfest.
+func stossen(richtung: Vector3, wucht: float) -> void:
+	if zustand == Zustand.TOT or zustand == Zustand.AUFTAUCHEN or wucht <= 0.0:
+		return
+	_wucht = maxf(_wucht, WUCHT_TAUMELN * wucht)
+	if _uhr >= _taumel_ab:
+		_taumeln(&"koerper", richtung)
+
+
 # --- Zerlegen --------------------------------------------------------------------------------------
 
-## Wer gerade auf ihn schießt (Waffe.schiesst zeigt nur während eines Treffers auf die Waffe), sonst null.
+## Wer gerade auf ihn schießt oder schlägt (Waffe.schiesst bzw. Nahkampf.schlaegt zeigen nur während eines Treffers
+## darauf), sonst null.
 func schuetze() -> Spieler:
+	if is_instance_valid(Nahkampf.schlaegt):
+		return Nahkampf.schlaegt.spieler
 	var waffe := Waffe.schiesst
 	if not is_instance_valid(waffe) or not is_instance_valid(waffe.spieler):
 		return null
@@ -876,6 +889,8 @@ func schuetze() -> Spieler:
 func schrot_nah() -> bool:
 	if Granate.zerreisst:
 		return true   # Handgranate ganz nah: zerreißt genauso
+	if is_instance_valid(Nahkampf.schlaegt):
+		return Nahkampf.schlaegt.daten.zerreisst   # Vorschlaghammer: zerlegt wie Schrot aus der Nähe
 	var wer := schuetze()
 	if wer == null or Waffe.schiesst.werte == null or not Waffe.schiesst.werte.ist_schrot():
 		return false

@@ -12,6 +12,8 @@ const TREFFER := 10
 const KILL := 60
 const KILL_KOPF := 100
 const KILL_GLIED := 50
+const KILL_NAHKAMPF := 40      ## obendrauf für einen Kill im Nahkampf (V) …
+const KILL_MEUCHELN := 100     ## … und für einen lautlosen von hinten
 
 var stand := START
 var verdient := 0   ## Summe aller Gutschriften (für die Statistik am Ende)
@@ -23,19 +25,21 @@ static func startpunkte(frei: bool) -> int:
 
 
 ## Punkte für einen Treffer; tödliche Treffer zählen als Kill statt als Treffer.
-static func wert(zone: StringName, toedlich: bool) -> int:
+## nahkampf: 0 = Schuss, 1 = Schlag (Nahkampf.art_des_treffers), 2 = Meucheln.
+static func wert(zone: StringName, toedlich: bool, nahkampf := 0) -> int:
 	if not toedlich:
 		return TREFFER
+	var bonus: int = [0, KILL_NAHKAMPF, KILL_MEUCHELN][clampi(nahkampf, 0, 2)]
 	match zone:
 		&"kopf":
-			return KILL_KOPF
+			return KILL_KOPF + bonus
 		&"glied":
-			return KILL_GLIED
-	return KILL
+			return KILL_GLIED + bonus
+	return KILL + bonus
 
 
-func fuer_treffer(zone: StringName, toedlich: bool) -> int:
-	var menge := wert(zone, toedlich)
+func fuer_treffer(zone: StringName, toedlich: bool, nahkampf := 0) -> int:
+	var menge := wert(zone, toedlich, nahkampf)
 	gutschrift(menge)
 	return menge
 

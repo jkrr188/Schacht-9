@@ -61,9 +61,17 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `godot --headless --path spiel --script res://klang/backen.gd`, dann `--import`. Hall je Raum, Boden der Schritte und Fernes macht die
   `Klangregie` (im Bunker). Zombie-Leerlaufrufe begrenzt `Klang.stimme_frei` (kein Chor). 3D-Klänge auf dem Bus „Raum“ schaltet die Klangregie
   hinter Wänden auf „Dumpf“ (Strahl vom Ohr); neue Klänge in der Map also über `Effekte.klang_bei` bzw. Bus „Raum“.
+- Musik: Soundtrack gebacken (`klang/musikstueck.gd`, `klang/instrumente.gd`, neu backen mit `backen.gd -- musik`, dann `--import`;
+  die `.import` der `musik_*.wav` stehen auf PCM, `compress/mode=0`). Autoload „Tonspur“ (`klang/musik.gd`) spielt Menüthema bzw.
+  fünf Schichten im Takt (AudioStreamSynchronized) und liest die Lage nur aus `regie`/`bude`/`spieler` der Map – Maps nicht umbauen,
+  neue Auslöser in `Musik.lage_von` und `Spannung.ziel`. Schleifenlängen müssen ganze Takte sein und in die Grundschicht passen.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
+- Nahkampf auf V: `waffen/nahkampf.gd` (hängt an der Kamera neben dem Arsenal, eigene Hände), Werte in `waffen/daten/nahkampf/*.tres`
+  (`NahkampfDaten`), Modelle aus Kästen in `nahkampfmodell.gd`, Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
+  (Sichtkontrolle: `foto.gd nahkampf=feueraxt hieb=0.53 hiebart=spalten hiebziel=1`). Während eines Treffers zeigt `Nahkampf.schlaegt`
+  auf den Schlagenden (wie `Waffe.schiesst`); Tafeln zum Nehmen sind `Nahkampftafel` (`kaufen/`).
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der
   Resonanz der Waffe in der Hand). Der Knall ist als Schussklang-Art „explosion“ gebacken. Sichtkontrolle: `foto.gd wirkung=granate zeitlupe=0.03`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.

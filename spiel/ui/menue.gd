@@ -1,7 +1,7 @@
 class_name Hauptmenue
 extends Control
 ## Hauptmenü: Map wählen (Bunker mit Wellen, Run durch den Bunker, Zombie-Grube zum Spaß, Schießstand zum Üben),
-## Schwierigkeit, Startwaffe und Beenden. Bunker und Run laden dieselbe Map, der Eintrag setzt Steuerung.modus.
+## Schwierigkeit, Startwaffe, Nahkampfwaffe und Beenden. Bunker und Run laden dieselbe Map, der Eintrag setzt Steuerung.modus.
 ## „Anpassen“ öffnet den Waffeneditor (ui/waffeneditor.gd); oben rechts schaltet man zwischen „Frei“ (Startwaffe mit
 ## Aufsätzen und Resonanz aus dem Editor) und „Normal“ (nackte Startwaffe).
 ## Dahinter liegt eine 3D-Bühne (ui/menue_buehne.gd): ein Bunkergang, rechts steht ein Blockmann unter einer Lampe
@@ -57,6 +57,8 @@ var eintraege: Array[Button] = []
 var stufen: Array[Button] = []
 var startwahl: Button             ## zeigt die Startwaffe; Klick nimmt die nächste
 var _waffen_text: Label
+var nahkampfwahl: Button          ## zeigt die Nahkampfwaffe (V); Klick nimmt die nächste
+var _nahkampf_text: Label
 var _ausruestung_text: Label
 var anpassen: Button               ## öffnet den Waffeneditor
 var editor: Waffeneditor
@@ -202,6 +204,28 @@ func _spalte() -> void:
 	waffen_reihe.add_child(_waffen_text)
 	_ausruestung_text = _text("", 17, Color(KNOCHEN, 0.6))
 	spalte.add_child(_ausruestung_text)
+	var hieb_reihe := HBoxContainer.new()
+	hieb_reihe.add_theme_constant_override("separation", 10)
+	spalte.add_child(hieb_reihe)
+	var hieb_titel := _text("Nahkampf (V)", 18, Color(KNOCHEN, 0.55))
+	hieb_titel.custom_minimum_size.x = 150
+	hieb_titel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hieb_reihe.add_child(hieb_titel)
+	var hieb_zurueck := _knopf("<", 22, Vector2(48, 40))
+	hieb_zurueck.pressed.connect(nahkampf_waehlen.bind(-1))
+	hieb_reihe.add_child(hieb_zurueck)
+	nahkampfwahl = _knopf("", 20, Vector2(230, 40))
+	nahkampfwahl.pressed.connect(nahkampf_waehlen.bind(1))
+	hieb_reihe.add_child(nahkampfwahl)
+	var hieb_vor := _knopf(">", 22, Vector2(48, 40))
+	hieb_vor.pressed.connect(nahkampf_waehlen.bind(1))
+	hieb_reihe.add_child(hieb_vor)
+	_nahkampf_text = _text("", 16, Color(1, 1, 1, 0.5))
+	_nahkampf_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_nahkampf_text.custom_minimum_size.x = 260
+	_nahkampf_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hieb_reihe.add_child(_abstand(4))
+	hieb_reihe.add_child(_nahkampf_text)
 	_startwaffe_zeigen()
 	spalte.add_child(_abstand(12))
 	var ende := _knopf("Beenden", 20, Vector2(150, 46))
@@ -240,7 +264,18 @@ func waffe_waehlen(schritt: int) -> void:
 	_startwaffe_zeigen()
 
 
+## Nächste oder vorige Nahkampfwaffe (Taste V im Spiel); gespeichert wie die Startwaffe.
+func nahkampf_waehlen(schritt: int) -> void:
+	var liste := Nahkampf.startwahl(Steuerung.frei)
+	Steuerung.setze_nahkampf(liste[posmod(liste.find(Steuerung.nahkampf_start()) + schritt, liste.size())])
+	_startwaffe_zeigen()
+
+
 func _startwaffe_zeigen() -> void:
+	if nahkampfwahl:
+		var n := Nahkampf.laden(Steuerung.nahkampf_start())
+		nahkampfwahl.text = n.name
+		_nahkampf_text.text = n.beschreibung
 	var d := Steuerung.startwaffe_daten()
 	startwahl.text = d.name
 	_waffen_text.text = tr("%s · %d Schuss") % [tr(d.beschreibung), d.magazin]
