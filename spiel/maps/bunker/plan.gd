@@ -112,10 +112,10 @@ const RAEUME_ROH := [
 	{"name": "kueche", "bereich": KANTINE, "rechteck": Rect2(19, 12, 10, 5), "hoehe": 3.4, "boden": "fliesen", "linien": false},
 	{"name": "gang_kantine", "bereich": KANTINE, "rechteck": Rect2(8, 3.5, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
 	# obere Etage
-	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6, 1, 12, 11), "hoehe": 5.0, "boden": "werk",
+	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6, 1, 12, 11), "hoehe": 7.0, "boden": "werk",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z), "bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
 	{"name": "gang_leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-1.5, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	{"name": "leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-18, -14, 28, 12), "hoehe": 4.2, "boden": "fliesen"},
+	{"name": "leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-18, -14, 28, 12), "hoehe": 5.4, "boden": "fliesen"},
 	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
 	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
 	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
