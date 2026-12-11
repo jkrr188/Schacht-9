@@ -89,17 +89,16 @@ func _handgranate() -> Node3D:
 	return wurzel
 
 
-## Resonanzkern: leuchtender Würfel in einem dunklen Käfig, mit kleinem Licht ohne Schatten.
+## Resonanzkern: glühender Kristall im Käfig (Blender-Modell resonanzkern), mit kleinem Licht ohne Schatten.
 func _kern() -> Node3D:
 	var wurzel := Node3D.new()
 	var farbe := Resonanz.farbe_von(resonanz) if resonanz != "" else SCHOCK_FARBE
-	_kasten(wurzel, Vector3.ZERO, Vector3(0.07, 0.07, 0.07), Wirkung._leucht(farbe, 0.95))
-	var kaefig := Werkstoffe.stoff("stahl", Color(0.1, 0.1, 0.11), 24.0)
-	for x in [-1, 1]:
-		for z in [-1, 1]:
-			_kasten(wurzel, Vector3(x * 0.043, 0, z * 0.043), Vector3(0.012, 0.1, 0.012), kaefig)
-	for y in [-1, 1]:
-		_kasten(wurzel, Vector3(0, y * 0.05, 0), Vector3(0.1, 0.012, 0.1), kaefig)
+	var netz := Requisit.teil("resonanzkern", {"leucht-kern": Wirkung._leucht(farbe, 0.95)})
+	if netz:
+		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wurzel.add_child(netz)
+	else:
+		_kasten(wurzel, Vector3.ZERO, Vector3(0.07, 0.07, 0.07), Wirkung._leucht(farbe, 0.95))
 	var licht := OmniLight3D.new()
 	licht.light_color = farbe
 	licht.light_energy = 0.8

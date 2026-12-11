@@ -417,6 +417,9 @@ func teste_fluegel(b: Bunker) -> void:
 	pruefe(BunkerPlan.LAGER in hand_orte and BunkerPlan.HAENGEBANK in hand_orte and hand_orte.size() == 2, "Handgranaten in Lager und Hängebank (%s)" % [hand_orte])
 	pruefe(BunkerPlan.WERKSTATT in kern_orte and BunkerPlan.WAFFENKAMMER in kern_orte and BunkerPlan.PRIVATLABOR in kern_orte and kern_orte.size() == 3,
 		"Resonanzkerne an der Resonanzkammer, in der Waffenkammer und im Privatlabor (%s)" % [kern_orte])
+	var koffer_netz := Requisit.netz_von("resonanzkern_koffer")
+	var koffer := b.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh == koffer_netz)
+	pruefe(koffer_netz != null and koffer.size() == 3, "jede Kernkiste ist ein Koffer aus Blender (%d)" % koffer.size())
 	for k: Granatkiste in granatkisten:
 		if k.art == "hand":
 			sp.granaten.hand = 1
@@ -1552,7 +1555,34 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	b.konto.gutschrift(60000)
 	pruefe(b.licht.strom or wahl.hindernis(sp) == "Kein Strom", "ohne Strom läuft die Kammer nicht (%s)" % wahl.hindernis(sp))
 	var strom := k.strom_da
+	# Stimmpult: sechs Kristalle aus Blender; ohne Strom sinken sie in die Fassungen
+	var pult := k.pult
+	pruefe(pult != null and pult.kristalle.size() == Resonanz.ARTEN.size(), "das Stimmpult trägt alle Kristalle")
+	var modelle := pult.kristalle.filter(func(kr: Node3D): return kr.get_child_count() > 0 and kr.get_child(0) is MeshInstance3D)
+	pruefe(modelle.size() == Resonanz.ARTEN.size(), "jeder Kristall ist ein eigenes Modell (%d)" % modelle.size())
+	var oben := Stimmpult.OBEN + Stimmpult.SCHWEBE
+	k.strom_da = func() -> bool: return false
+	pruefe(await warte_bis(func(): return pult.kristalle[5].position.y < oben - 0.05, 3.0), "ohne Strom sinken die Kristalle")
 	k.strom_da = func() -> bool: return true   # Strom erst später in teste_strom
+	pruefe(await warte_bis(func(): return pult.kristalle[5].position.y > oben - 0.02, 5.0), "mit Strom steigen sie wieder auf")
+	# Blick auf den ersten Kristall: er hebt sich, glüht, und das Stimmwerk färbt sich in seiner Farbe
+	var ort_vorher := sp.global_position
+	var raus := Stimmpult.ort(0) * Vector3(1, 0, 1)
+	sp.global_position = k.global_transform * (raus.normalized() * (Stimmpult.R + 1.2) + Vector3(0, 0.05, 0))
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	var weg := k.wahlen[0].global_position - sp.kamera.global_position
+	sp._blick = Vector2(rad_to_deg(atan2(-weg.x, -weg.z)), rad_to_deg(asin(weg.normalized().y)))
+	await warte(0.1)
+	sp._kaufpunkt_suchen()
+	pruefe(sp.kaufpunkt == k.wahlen[0], "Blick auf den Kristall wählt ihn aus (%s)" % [sp.kaufpunkt.text if sp.kaufpunkt else "nichts"])
+	pruefe(await warte_bis(func(): return pult.fokus == 0 and pult.helligkeit(0) > 0.95, 1.5), "der Kristall im Blick hebt sich und glüht")
+	var farbe0 := Resonanz.farbe_von(pult.arten[0])
+	pruefe(await warte_bis(func(): return pult.kristalle[0].position.y > oben + 0.02 and k._licht.light_color.is_equal_approx(farbe0), 1.5),
+		"das Stimmwerk leuchtet in seiner Farbe (%s, %.2f)" % [k._licht.light_color, pult.kristalle[0].position.y - oben])
+	sp.global_position = ort_vorher
+	sp.reset_physics_interpolation()
 	# die Shows dauern: solange keine Angriffe der Welle (wie in teste_strom)
 	b.regie.set_physics_process(false)
 	for lebend: Zombie in b.regie.lebend.duplicate():
@@ -1562,6 +1592,7 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	var stand := b.konto.stand
 	var schaden := w.werte.schaden
 	pruefe(wahl.benutzen(sp) and b.konto.stand == stand - 5000, "Singularität gekauft")
+	pruefe(pult.entladung(0) > 0.9, "der Kristall entlädt sich in die Waffe")
 	pruefe(w.in_kammer and not w.kann_schiessen(), "Waffe liegt in der Kammer und schießt nicht")
 	pruefe(wahl.hindernis(sp) == "Die Kammer arbeitet", "währenddessen kein zweiter Auftrag")
 	pruefe(k.stufe_laeuft == 1 and k._schwebe != null and k._glut != null, "Stimmwerk: die Waffe schwebt mit Glut zwischen den Zinken")
