@@ -1,7 +1,7 @@
 class_name MenueBuehne
 extends Node3D
-## 3D-Bühne hinter dem Hauptmenü: ein Stück Bunkergang mit nassem Boden, Deckenträgern, Rohren und einem Schott
-## am Ende. Ein Blockmann steht unter einer Hängelampe, Nebel macht die Lichtkegel sichtbar. Beim Öffnen springt
+## 3D-Bühne hinter dem Hauptmenü: ein Stück Bunkergang mit nassem Boden, Schalbeton über genieteten Stahlpaneelen,
+## Deckenträgern, Rohren, einer Lichtfuge unter der Decke, einer Leitlinie am Boden und einem Schott am Ende. Ein Blockmann steht unter einer Hängelampe, Nebel macht die Lichtkegel sichtbar. Beim Öffnen springt
 ## der Strom an (Lampen nacheinander, wie im Bunker), danach flackert die Lampe ab und zu.
 ## Gebaut mit Bau, Stoffe und Beleuchtung aus maps/baukasten, aber ohne Kollision und Navigationsnetz.
 ## Läuft nur im Menü (eigene Welt im SubViewport); im Spiel kostet sie nichts.
@@ -12,6 +12,9 @@ const RECHTS := 3.2
 const HOEHE := 4.0
 const KAMERA_ORT := Vector3(-0.85, 1.55, 6.0)
 const KAMERA_ZIEL := Vector3(-1.75, 1.35, -1.0)
+const FUGE := Color(1.0, 0.6, 0.26)         ## Lichtfuge unter der Decke
+const LINIE := Color(0.95, 0.72, 0.18)      ## Leitlinie am Boden, wie im Bunker
+const FUGE_Y := 2.55                        ## Höhe der Lichtfuge (unter Rohren und Kabelpritsche)
 
 var bau: Bau
 var licht: Beleuchtung
@@ -30,6 +33,7 @@ func _init(zufall: RandomNumberGenerator) -> void:
 	_umgebung()
 	_gang()
 	_lampen()
+	_fuge_und_linie()
 	_einrichtung()
 	kamera = Camera3D.new()
 	kamera.fov = 38.0
@@ -89,14 +93,14 @@ func _gang() -> void:
 	var mitte_z := 8.0 - LAENGE * 0.5
 	var breite := RECHTS - LINKS
 	var mitte_x := (LINKS + RECHTS) * 0.5
-	var wand := Stoffe.beton(Color(0.34, 0.34, 0.32))
+	var wand := Stoffe.schalbeton(Color(0.34, 0.34, 0.32))
 	bau.block(Vector3(mitte_x, -0.1, mitte_z), Vector3(breite, 0.2, LAENGE), Stoffe.nasser_boden(), false)
 	bau.block(Vector3(mitte_x, HOEHE + 0.1, mitte_z), Vector3(breite, 0.2, LAENGE), Stoffe.beton(Color(0.2, 0.2, 0.2)), false)
 	for x in [LINKS - 0.1, RECHTS + 0.1]:
 		bau.block(Vector3(x, HOEHE * 0.5, mitte_z), Vector3(0.2, HOEHE, LAENGE), wand, false)
-		# Sockel in alter Bunkerfarbe und eine dünne Kante darüber
+		# Sockel aus genieteten Stahlpaneelen und eine dünne Kante darüber
 		var innen: float = signf(mitte_x - x) * 0.02
-		bau.block(Vector3(x + innen, 0.6, mitte_z), Vector3(0.22, 1.2, LAENGE), Stoffe.farbe(Color(0.17, 0.2, 0.18), 0.6), false, 0.0, false)
+		bau.block(Vector3(x + innen, 0.6, mitte_z), Vector3(0.22, 1.2, LAENGE), Stoffe.paneel(Color(0.17, 0.2, 0.18), 1.2), false, 0.0, false)
 		bau.block(Vector3(x + innen * 2.0, 1.22, mitte_z), Vector3(0.22, 0.04, LAENGE), Stoffe.metall(Color(0.3, 0.3, 0.3), 0.5), false, 0.0, false)
 	bau.block(Vector3(mitte_x, HOEHE * 0.5, 8.1), Vector3(breite, HOEHE, 0.2), wand, false)
 	# Rückwand mit Schott
@@ -121,6 +125,30 @@ func _gang() -> void:
 	bau.block(Vector3(LINKS + 0.5, 3.35, mitte_z), Vector3(0.5, 0.05, LAENGE), Stoffe.gitter(), false, 0.0, false)
 	bau.zylinder(Vector3(LINKS + 0.4, 3.42, mitte_z), 0.03, LAENGE, Stoffe.dunkel(), Vector3.BACK, false, 6)
 	bau.zylinder(Vector3(LINKS + 0.55, 3.41, mitte_z), 0.025, LAENGE, Stoffe.farbe(Color(0.5, 0.12, 0.08)), Vector3.BACK, false, 6)
+
+
+## Lichtfuge an beiden Wänden (wie in den Hallen des Bunkers, am Netz: geht mit dem Strom an) und eine
+## nachleuchtende Leitlinie am Boden zum Schott.
+func _fuge_und_linie() -> void:
+	var mitte_z := 8.0 - LAENGE * 0.5
+	var leuchte := Stoffe.leucht(FUGE, 2.0)
+	var fassung := Stoffe.dunkel()
+	for x in [LINKS + 0.04, RECHTS - 0.04]:
+		var innen: float = signf(x - (LINKS + RECHTS) * 0.5) * 0.02
+		bau.block(Vector3(x, FUGE_Y, mitte_z), Vector3(0.06, 0.07, LAENGE), leuchte, false, 0.0, false)
+		bau.block(Vector3(x + innen, FUGE_Y + 0.075, mitte_z), Vector3(0.12, 0.08, LAENGE), fassung, false, 0.0, false)
+	var linie := Stoffe.leucht(LINIE, 0.7)
+	bau.block(Vector3(1.7, 0.006, mitte_z - 1.0), Vector3(0.1, 0.012, LAENGE - 2.0), linie, false, 0.0, false)
+	var fuell := OmniLight3D.new()
+	fuell.light_color = FUGE
+	fuell.light_energy = 0.5
+	fuell.omni_range = 12.0
+	fuell.omni_attenuation = 0.8
+	fuell.light_specular = 0.2
+	fuell.light_volumetric_fog_energy = 0.0
+	fuell.position = Vector3(-1.0, 2.6, -4.0)
+	add_child(fuell)
+	licht.am_netz(fuell, leuchte)
 
 
 func _lampen() -> void:
@@ -149,8 +177,10 @@ func _lampen() -> void:
 
 func _einrichtung() -> void:
 	var fabrik := "res://assets/fabrik/"
-	bau.modell(fabrik + "box-large.glb", Vector3(2.2, 0, -2.4), 12.0, 1.0, false)
-	bau.modell(fabrik + "box-small.glb", Vector3(2.35, 0.0, -1.3), -20.0, 1.0, false)
+	# aufgeräumt wie der Bunker: statt loser Kisten ein Spind an der Wand
+	var spind := Stoffe.paneel(Color(0.22, 0.25, 0.24), 0.9)
+	bau.block(Vector3(RECHTS - 0.32, 0.95, -2.2), Vector3(0.6, 1.9, 0.9), spind, false)
+	bau.block(Vector3(RECHTS - 0.62, 1.4, -2.2), Vector3(0.02, 0.5, 0.06), Stoffe.metall(Color(0.5, 0.48, 0.42), 0.4), false, 0.0, false)
 	bau.modell(fabrik + "machine.glb", Vector3(-4.0, 0, -9.0), 90.0, 1.2, false)
 	bau.modell(fabrik + "structure-tall.glb", Vector3(2.4, 0, -11.0), 0.0, 1.0, false)
 	bau.modell(fabrik + "warning-orange.glb", Vector3(-0.2, 0, -16.0), 0.0, 1.0, false)
