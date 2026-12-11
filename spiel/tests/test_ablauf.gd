@@ -656,17 +656,14 @@ func teste_chefetage(b: Bunker) -> void:
 	# Kimme und Korn enden auf derselben Höhe, und das ist die Oberkante des Modells (dorthin zielt die Bildmitte)
 	var gold := Sondermodell.bauen("wespe")
 	var umriss := Bau.umriss(gold)
-	var spitzen := {}
-	for netz in gold.get_children():
-		var mi := netz as MeshInstance3D
-		if mi and mi.mesh is BoxMesh and absf(mi.position.y + (mi.mesh as BoxMesh).size.y / 2.0 - umriss.end.y) < 0.002:
-			spitzen[snappedf(mi.position.x, 0.01)] = true
-	pruefe(spitzen.size() == 2 and absf(umriss.get_center().z) < 0.001, "Wespe: Kimme und Korn liegen auf einer Höhe und mittig (%s)" % [spitzen.keys()])
+	var visier := _visier(gold, umriss.end.y)
+	pruefe(absf(umriss.end.y - Sondermodell.VISIER_OBEN) < 0.002 and visier.spitzen.size() == 2 and absf(visier.seite) < 0.002,
+		"Wespe: Kimme und Korn liegen auf einer Höhe und mittig (%s)" % [visier.spitzen])
 	gold.free()
 	pruefe("wespe" in Arsenal.SONDER and "wespe" not in Arsenal.ROHRPOST, "Wespe kommt nicht aus der Rohrpost")
 	var tafel := _wandkauf(b, "wespe")
 	pruefe(tafel != null and not tafel.find_children("*", "MeshInstance3D", true, false).filter(
-		func(m: MeshInstance3D) -> bool: return m.mesh is BoxMesh and (m.mesh as BoxMesh).material is StandardMaterial3D and ((m.mesh as BoxMesh).material as StandardMaterial3D).metallic > 0.8).is_empty(),
+		func(m: MeshInstance3D) -> bool: return _stoffe_am(m).any(func(s: Material) -> bool: return s is StandardMaterial3D and (s as StandardMaterial3D).metallic > 0.8)).is_empty(),
 		"an der Tafel hängt das goldene Modell")
 	# Wächterdrohne: kostet, folgt dem Spieler, sticht Zombies in Sicht
 	pruefe(dock != null and BunkerPlan.bereich_von(dock.global_position) == BunkerPlan.PRIVATLABOR and dock.kosten == Chefetage.DROHNE_PREIS, "Dock der Wächterdrohne steht im Privatlabor")
@@ -772,18 +769,12 @@ func teste_geheimkammer(b: Bunker) -> void:
 	pruefe(tafel != null and kr.has_point(Vector2(tafel.global_position.x, tafel.global_position.z)), "Schlagwetter hängt in der Kammer")
 	var glut := Sondermodell.bauen("schlagwetter")
 	pruefe(not glut.find_children("*", "MeshInstance3D", true, false).filter(
-		func(m: MeshInstance3D) -> bool: return m.mesh.surface_get_material(0) is ShaderMaterial or m.get_surface_override_material(0) is ShaderMaterial or m.material_override is ShaderMaterial).is_empty(),
+		func(m: MeshInstance3D) -> bool: return _stoffe_am(m).any(func(s: Material) -> bool: return s is ShaderMaterial)).is_empty(),
 		"Schlagwetter trägt die Glut-Tarnung")
 	var umriss := Bau.umriss(glut)
-	var seite := 0.0
-	var spitzen := {}
-	for netz in glut.get_children():
-		var mi := netz as MeshInstance3D
-		if mi and mi.mesh is BoxMesh and absf(mi.position.y + (mi.mesh as BoxMesh).size.y / 2.0 - umriss.end.y) < 0.002:
-			seite += mi.position.z
-			spitzen[snappedf(mi.position.x, 0.01)] = true
-	pruefe(absf(umriss.end.y - Sondermodell.VISIER_OBEN) < 0.002 and spitzen.size() == 2 and absf(seite) < 0.001,
-		"Schlagwetter: Kimme und Korn enden an der Oberkante und sitzen mittig (%s)" % [spitzen.keys()])
+	var visier := _visier(glut, umriss.end.y)
+	pruefe(absf(umriss.end.y - Sondermodell.VISIER_OBEN) < 0.002 and visier.spitzen.size() == 2 and absf(visier.seite) < 0.002,
+		"Schlagwetter: Kimme und Korn enden an der Oberkante und sitzen mittig (%s)" % [visier.spitzen])
 	glut.free()
 	# drei Hinweise in den Gängen: so viele Punkte wie die Stelle
 	var funde := 0
@@ -795,6 +786,43 @@ func teste_geheimkammer(b: Bunker) -> void:
 	sp.global_position = BunkerPlan.START
 	sp.velocity = Vector3.ZERO
 	await warte(0.1)
+
+
+## Stoffe aller Flächen eines Netzes (eigene vor denen der Form).
+func _stoffe_am(m: MeshInstance3D) -> Array[Material]:
+	var liste: Array[Material] = []
+	if m.material_override:
+		liste.append(m.material_override)
+	for i in m.mesh.get_surface_count():
+		var s := m.get_surface_override_material(i)
+		liste.append(s if s else m.mesh.surface_get_material(i))
+	return liste
+
+
+## Kimme und Korn eines Modells: alle Ecken auf der Höhe oben, längs der Waffe in Gruppen (Lage x je Gruppe), und wie
+## weit sie im Mittel neben der Mittelachse liegen (seite).
+func _visier(modell: Node3D, oben: float) -> Dictionary:
+	var lagen: Array[float] = []
+	var seite := 0.0
+	for netz in modell.find_children("*", "MeshInstance3D", true, false):
+		var mi := netz as MeshInstance3D
+		var t := Transform3D.IDENTITY
+		var k: Node = mi
+		while k != modell and k is Node3D:
+			t = (k as Node3D).transform * t
+			k = k.get_parent()
+		for i in mi.mesh.get_surface_count():
+			for p: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var q := t * p
+				if absf(q.y - oben) < 0.002:
+					lagen.append(q.x)
+					seite += q.z
+	lagen.sort()
+	var spitzen: Array[float] = []
+	for x in lagen:
+		if spitzen.is_empty() or x - spitzen[-1] > 0.15:
+			spitzen.append(snappedf(x, 0.01))
+	return {"spitzen": spitzen, "seite": seite / maxf(lagen.size(), 1.0)}
 
 
 ## Leben in den unteren Etagen: Kleinkram zum Zerschießen, Schießbude, Wichtel, Gasflaschen, Glocke, Radio, Lichtschalter,
