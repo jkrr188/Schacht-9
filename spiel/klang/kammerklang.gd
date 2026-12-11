@@ -5,12 +5,14 @@ extends RefCounted
 ##   anschlag       – die Hämmer schlagen die Stimmgabel an: dumpfer Schlag, Blech, dann ein langer, reiner Ton mit Schwebung
 ##   einschwingen   – der Ton baut sich auf, wird heller und pulsiert schneller
 ##   ueberschwingen – Stufe II: tiefer Schlag, Ton als Akkord, Rauschen, langes Ausklingen
+##   wahl           – ein Kristall am Stimmpult leuchtet auf: gläserner Glockenton mit leichter Schwebung
+##   entladung      – der gewählte Kristall entlädt sich in die Waffe: Zischen, Knistern, aufsteigender Ton
 ## Grundton A3 (220 Hz); jede Resonanz spielt ihn mit eigener Tonhöhe (Resonanzkammer.STIMMTON).
 
 const RATE := 22050
 const GRUND := 220.0
 ## Art → Länge in Sekunden.
-const ARTEN := {"einzug": 0.8, "anschlag": 3.4, "einschwingen": 3.0, "ueberschwingen": 3.8}
+const ARTEN := {"einzug": 0.8, "anschlag": 3.4, "einschwingen": 3.0, "ueberschwingen": 3.8, "wahl": 1.8, "entladung": 1.3}
 
 
 static func pfad(art: String) -> String:
@@ -29,6 +31,10 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			p = _anschlag(dauer, z, 1.0)
 		"einschwingen":
 			p = _einschwingen(dauer)
+		"wahl":
+			p = _wahl(dauer)
+		"entladung":
+			p = _entladung(dauer, z)
 		_:
 			p = _ueberschwingen(dauer, z)
 	return Stimme._zu_wav(Stimme._normieren(p, 0.9))
@@ -116,4 +122,47 @@ static func _ueberschwingen(dauer: float, z: RandomNumberGenerator) -> PackedFlo
 			akkord += sin(TAU * GRUND * float(k[0]) * t + float(k[1])) * (0.5 + 0.5 * sin(TAU * (0.8 + float(k[1])) * t))
 		akkord *= smoothstep(0.05, 0.4, t) * exp(-t * 0.55) * 0.22
 		p[i] = schlag[i] * 0.7 + absturz + reissen + akkord
+	return p
+
+
+## Kristall im Blick: Glasglocke eine Oktave über dem Grundton (Teiltöne wie angeschlagenes Kristallglas, die hohen
+## klingen schneller ab), zwei leicht verstimmte Stimmen schweben gegeneinander.
+static func _wahl(dauer: float) -> PackedFloat32Array:
+	var n := int(RATE * dauer)
+	var p := PackedFloat32Array()
+	p.resize(n)
+	var teile := [[1.0, 1.0, 2.2], [2.0, 0.3, 3.2], [2.76, 0.45, 3.8], [4.07, 0.22, 5.5], [5.4, 0.14, 7.5]]
+	var f0 := GRUND * 2.0
+	for i in n:
+		var t := float(i) / RATE
+		var ton := 0.0
+		for k in teile:
+			var f := f0 * float(k[0])
+			ton += (sin(TAU * f * t) + sin(TAU * f * 1.0035 * t + 0.6) * 0.6) * float(k[1]) * exp(-t * float(k[2]))
+		var ein := smoothstep(0.0, 0.003, t)
+		p[i] = ton * ein * 0.35 * (1.0 - smoothstep(dauer - 0.2, dauer, t))
+	return p
+
+
+## Entladung: kurzes Zischen, dann Knistern von Funken, darunter ein Ton, der vom Grundton zwei Oktaven hinauf gleitet.
+static func _entladung(dauer: float, z: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * dauer)
+	var p := PackedFloat32Array()
+	p.resize(n)
+	var phase := 0.0
+	var tief := 0.0
+	var funke := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var u := t / dauer
+		phase += TAU * GRUND * lerpf(1.0, 4.0, pow(u, 0.6)) / RATE
+		var ton := (sin(phase) + sin(phase * 2.0) * 0.4 + sin(phase * 3.01) * 0.2) * smoothstep(0.0, 0.05, t) * exp(-t * 2.0) * 0.5
+		var rausch := z.randf_range(-1.0, 1.0)
+		tief += (rausch - tief) * 0.35
+		if z.randf() < lerpf(0.02, 0.003, u):
+			funke = z.randf_range(0.5, 1.0) * (1.0 - u)
+		funke *= 0.985
+		var knistern := (rausch - tief) * funke * 0.8
+		var zisch := rausch * exp(-t * 9.0) * 0.3
+		p[i] = (ton + knistern + zisch) * (1.0 - smoothstep(dauer - 0.25, dauer, t))
 	return p
