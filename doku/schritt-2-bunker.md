@@ -6,19 +6,17 @@ Nebel, Zombies, Wellen, Punkte, Schotte und HUD. Diese Seite erklärt, wie die T
 ## Grundriss
 
 ```
-                [Reaktorhalle]
-                /            \
-  [Labor] ── Schott      Schott ── [Generatorraum]
-     |          [Werkstatt]              |
-   Schott           |                  Schott
-     |            Schott                 |
-  [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine]
-                       [Schleuse]
+  [Labor] ─ Schott ─ [ Reaktorhalle ] ─ Schott ─ [Generatorraum]
+     |                 [Anzugraum]                    |
+   Schott              [Rüstkammer]                 Schott
+     |                   Schott                       |
+  [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine + Küche]
+                        [Schleuse]
 ```
 
 Die Schachthalle (Start, früher Eingangsschleuse) ist 6 m hoch; in der Mitte steht der Förderkorb, über ihm führt der Schacht durch
 ein Loch in der Decke (`deckenloch` in `RAEUME`, Lage in `BunkerPlan.SCHACHT`) 14 m nach oben. Das Gitter des Korbs ist eine Sperre nur
-für den Spieler (Ebene 16), Schüsse gehen hindurch. Die Werkstatt hält in `BunkerPlan.PLAETZE` je einen Platz für Upgrade-Maschine und
+für den Spieler (Ebene 16), Schüsse gehen hindurch. Die Rüstkammer (Bereich `WERKSTATT`) hält in `BunkerPlan.PLAETZE` je einen Platz für Upgrade-Maschine und
 Werkbank frei. Sie liegt auf Render-Ebene 11, weil Ebene 10 den Zombies gehört (`Bunker.ebene_von`).
 
 **Obere Etage:** `BunkerPlan.ETAGE_HOEHE` (12 m) über der unteren liegen Hängebank, Leitstand und Archiv (Räume mit `etage = 1`,
@@ -81,7 +79,9 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/baukasten/bau.gd` | Baukasten: Blöcke, Zylinder, Modelle. Alles Feste landet in `hindernisse` – daraus wird das Navigationsnetz gebacken |
 | `maps/baukasten/stoffe.gd` | Materialien (Beton, nasser Boden, Fliesen, Metall, Glas, Leuchtflächen), prozedural und zwischengespeichert |
 | `maps/baukasten/beleuchtung.gd` | Neonröhren, Hängelampen, Notlicht, Scheinwerfer, Rundumlicht; Stromnetz mit Einschalt-Folge und Flackern |
-| `maps/bunker/einrichtung.gd` | Möbel, Maschinen, Tanks, Reaktor, Schilder und Lampen je Bereich; Geräusche der Umgebung |
+| `maps/bunker/einrichtung.gd` | Gemeinsamer Baukasten der Einrichtung: Orte im Raum (`_in`, `_ort`, `_wand`), Schilder, Leuchtkästen, Strahler, Pfeiler, Schauwaffen, Bausteine fürs Leben |
+| `maps/bunker/einrichtung_unten.gd` | Untere Etage, Ring um den Schacht: Schachthalle mit Förderturm, Lager, Labor, Reaktorhalle, Generatorraum, Kantine mit Küche |
+| `maps/bunker/ruestkammer.gd` | Rüstkammer (Resonanzkammer, Werkbank, Waffenausgabe, Schießbahn) und Anzugraum mit der Anzugstation |
 | `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
 | `maps/bunker/chefetage.gd`, `geheimtuer.gd` | Chefetage: Empfang, Konferenz, Salon, Pokerraum (hinter der Geheimtür), Bibliothek, Speisesaal, Direktion, Gemächer, Bad, Privatlabor |
 | `maps/bunker/geheimkammer.gd`, `zahlenschloss.gd`, `ui/zahlenpad.gd` | Kammer K hinter dem Labor: Zahlenpad mit Code, Wandtür, Schlagwetter, Ausguck in die Reaktorhalle |
@@ -91,10 +91,8 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/bunker/leitsystem.gd` | Leitlinien am Boden, Leuchttafeln über den Schotten, Lagepläne an der Wand |
 | `maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd` | Kostenlose Aufsätze, Anzugmodule und Resonanzkerne auf Feldkisten |
 | `maps/bunker/dichte.gd` | Füllt die Räume der unteren zwei Etagen mit Gruppen (Regalgassen, Kisten, Maschinen …) je Bereich; hält Durchgänge, Kaufpunkte, Einstiege und Leitlinien frei |
-| `maps/bunker/anzugkammer.gd` | Anzugkammer östlich der Werkstatt mit der Anzugstation |
 | `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
 | `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze |
-| `maps/bunker/ausbau.gd` | Zweite Ausbaustufe der unteren Etage (Kanäle, Kabelbahnen, Schränke, Flecken) – ohne neue Lampen |
 | `maps/bunker/foerderkorb.gd` | Förderkorb: Schachtgerüst, Tore, fahrende Plattform, Kaufpunkte |
 | `maps/bunker/schott.gd`, `kaufen/kaufpunkt.gd` | Panzerschott und alles, was man mit E benutzt (Schott, Munitionsschrank, Stromhebel) |
 | `kaufen/munitionskiste.gd` | Munitionskiste für jede Waffe (Kantine, Leitstand, Waffenkammer; aufgestellt über `Einrichtung._munitionskiste`) |

@@ -21,14 +21,19 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Alle 20 Render-Ebenen sind belegt: Die Bereiche der Chefetage teilen ihre Ebene mit einem Bereich weiter unten (`BunkerPlan.TEILT`),
   ein weiterer Bereich braucht ebenfalls eine geteilte Ebene auf einer anderen Etage. Flügel und Chefetage haben Räume mit `linien = false`.
   Sonderwaffen, die nur an der Wand hängen (Wespe, Schlagwetter), stehen in `Arsenal.SONDER`, aber nicht in `Arsenal.ROHRPOST`. Rückrufe, die länger leben können als die Map (Backen, Timer), nicht als Lambda auf ein Objekt der Map.
-- Kleinkram und Interaktives der unteren zwei Etagen steht in `maps/bunker/leben.gd`, Orientierung in `leitsystem.gd`, kostenlose Funde in
+- Kleinkram und Interaktives der Flügel und der mittleren Etage steht in `maps/bunker/leben.gd` (im Ring der unteren Etage beim jeweiligen Raum), Orientierung in `leitsystem.gd`, kostenlose Funde in
   `fundstuecke.gd` (alle in echten Metern, nicht im Rohmaß). Dinge zum Beschießen sind `Schiessding` (Kollisionsebene 4, Haken in
   `waffe.gd` und `granate.gd`); Lärm, der Zombies nur anlocken soll, über `Tarnung.locken`. Ein Knoten, der erst später laufen soll,
   schaltet `_process` in `_ready()` ab: Ein `set_process(false)` vor `add_child` geht verloren. Wer Möbel in einen Laufweg stellt,
   prüft die Leitlinien (`Leitsystem.LINIEN`) mit.
 - `maps/bunker/dichte.gd` läuft als Letztes und füllt die unteren zwei Etagen mit Gruppen je Bereich (`Dichte.THEMEN`, Platzregeln in
   `_passt`: bündig an der Wand oder `GASSE` Abstand). Wer dort etwas Neues von Hand aufstellt, baut es vor `Dichte`, dann weicht die
-  Füllung aus. Die Anzugstation steht in der Anzugkammer (`anzugkammer.gd`, Räume `gang_anzugkammer`/`anzugkammer` der Werkstatt).
+  Füllung aus (Rüstkammer, Anzugraum, Küche und Schachthalle füllt sie nicht).
+- Die untere Etage ist ein Ring um den Schacht (Lager, Labor, Reaktor, Generator, Kantine), gebaut in `einrichtung_unten.gd`; im Herzen
+  liegen Rüstkammer und Anzugraum (`ruestkammer.gd`, Bereich `WERKSTATT`, Anzugstation im Raum `anzugraum`). `einrichtung.gd` ist nur
+  noch der gemeinsame Baukasten aller Einrichtungs-Klassen (`_in`, `_ort`, `_wand`, Leuchtkästen, Strahler, Schauwaffen, Bausteine
+  fürs Leben wie `_ding`, `_spind`, `_notiz`). Möbel nie auf Leitlinien, Kaufplätze (`BunkerPlan.PLAETZE`) oder die festen
+  Spielerorte in `test_ablauf.gd` stellen. `BunkerPlan.strecken` rastet nur an Wänden von Räumen mit `linien = true` ein.
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

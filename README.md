@@ -27,7 +27,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Der Schalter oben rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
 - **Wandkauf**: Jede Standardwaffe außer der Dienstpistole hängt im Bunker als beleuchtete Tafel an einer Wand (Preis 500 bis
   1400): Wachpistole in der Schachthalle, Pumpgun und Doppelflinte im Lager, Maschinenpistole in der Kantine,
-  Schnellfeuerpistole in der Werkstatt, Sturmgewehr in der Waffenkammer, Revolver im Generatorraum. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
+  Schnellfeuerpistole in der Rüstkammer, Sturmgewehr in der Waffenkammer, Revolver im Generatorraum. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
   die in der Hand. Eine Waffe, die man schon trägt, bekommt an ihrer Tafel Munition zum halben Preis.
   In Zombie-Grube und Schießstand gibt es eine **Waffenwand** mit den Standardwaffen zum freien Nehmen.
 
@@ -35,7 +35,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   18 % Chance eine Sonderwaffe. Nach drei bis fünf Zügen ist die Leitung gestört, sobald ein anderer Bereich mit Station
   offen ist: Dampf statt Waffe, die Punkte kommen zurück, und die Kapsel zieht dorthin um. Zerleger,
   Nietkanone und Bohrkopf gibt es regulär über die Rohrpost. Im Freien Modus kannst du sie auch als Startwaffe wählen
-  und mit einer Resonanz ausrüsten. Stationen: Schachthalle, Lager, Labor, Generatorraum, Werkstatt, Pumpwerk und oben im Leitstand.
+  und mit einer Resonanz ausrüsten. Stationen: Schachthalle, Lager, Labor, Generatorraum, Rüstkammer, Pumpwerk und oben im Leitstand.
 - **Freier Modus**: Start mit 20000 Punkten und allen Aufsätzen zum Ausprobieren. Im normalen Modus startet man mit
   500 Punkten und nackter Dienstpistole.
 - **Anzugmodule**: An der Anzugstation im Generatorraum hängt ein Schutzanzug, daneben stehen die sechs Module in Vitrinen
@@ -84,7 +84,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Tiefenschicht wirken nur ausgerüstet: 3 Plätze, ab Rang „Schachtmeister“ einer mehr je Rang (höchstens 9 von 18),
   Umstecken per Rechtsklick oder R kostet nichts. Im freien Modus sind alle Schalter frei. Alles zusammen kostet rund
   4.200 Kernsplitter (16 Ränge).
-- **Werkbank** in der Werkstatt: An einer Lochwand hängen in zwei Reihen 18 Aufsätze für sechs Plätze (Optik: Rotpunkt-,
+- **Werkbank** in der Rüstkammer: An einer Lochwand hängen in zwei Reihen 18 Aufsätze für sechs Plätze (Optik: Rotpunkt-,
   Holovisier, Zielfernrohr für Gewehr und Revolver · Lauf: Schalldämpfer, langer, kurzer, Präzisions- und schwerer Lauf ·
   Unterlauf: Griff, Laser mit sichtbarem Strahl · Magazin: groß, Trommel, Schnellwechsel, Gurt · Schaft: Klapp- und
   Präzisionsschaft · Abzug: Schnell- und Feinabzug), 500 bis 2000 Punkte. Damit lässt sich umbauen: die MP mit schwerem
@@ -108,7 +108,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
   eingesaugt, verkohlt, Nachbilder, Kristall zerspringt, Seele fliegt zum Spieler, Gold rieselt weg.
 - **Map** mit vierundzwanzig Bereichen auf drei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
-  dazu die Werkstatt als Seitenflügel nördlich der Schachthalle. Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
+  im Herzen des Rings nördlich der Schachthalle die Rüstkammer (Resonanzkammer auf einer Bühne, Werkbank, Waffenausgabe, Schießbahn) und dahinter der Anzugraum (Anzugstation, Glasröhren mit Schutzanzügen, Prüfstand). Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
 - **Erweiterung fürs späte Spiel** (`maps/bunker/fluegel.gd`): Krankenstation mit Isolierstation (West, zwischen Lager und Labor), Pumpwerk
   (Ost, zwischen Kantine und Generator), Unterkünfte (ein Schlafsaal mit Wache als Sackgasse südlich des Lagers); oben Funkzentrale,
   Lüftungszentrale und dahinter die Waffenkammer. Schotte werden nach außen teurer (750 bis 2500). In Unterkünften, Pumpwerk und Funkzentrale
@@ -127,9 +127,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
   weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
 - **Fundstücke** (`maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd`): Auf vierzehn offenen Feldkisten liegen Aufsätze, zwei
-- **Dichte und Anzugkammer** (`maps/bunker/dichte.gd`, `anzugkammer.gd`): Die Räume der unteren zwei Etagen sind mit Gruppen
-  je Bereich gefüllt (enge Gassen neben offenen Flächen, fest gewürfelt je Raum). Die Anzugstation steht in einer eigenen Kammer
-  östlich der Werkstatt (Dekon-Schleuse, Glasspinde, Prüfstand).
+- **Dichte** (`maps/bunker/dichte.gd`): Die Räume der unteren zwei Etagen sind mit Gruppen
+  je Bereich gefüllt (enge Gassen neben offenen Flächen, fest gewürfelt je Raum). Die Anzugstation steht im Anzugraum
+  nördlich der Rüstkammer (Dekon-Schleuse, Glasröhren, Prüfstand; `maps/bunker/ruestkammer.gd`).
   Anzugmodule und zwei Resonanzkerne. Sie kosten nichts und sind einmal je Partie zu haben; alle gefunden: 1000 Punkte
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er
   kostenlos: **E** am Fahrpult eine Etage hoch, **F** eine Etage runter (`maps/bunker/foerderkorb.gd`). Zur Chefetage fährt er erst mit
@@ -153,8 +153,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Nebel). Durch das Gitter des Korbs schießt man hindurch, hinein kommt man nicht; man umkreist ihn. Deckung: Betonleitwände,
   Kabeltrommel, Kisten und Spinde mit dunklen Ecken dahinter. Im Süden die fast dunkle Schleusenkammer vor dem verriegelten
   Außentor (Versteck mit nur einem Ausweg).
-- **Werkstatt** (Schott 1000): Versuchsstand an der Nordwand als Platz für die Upgrade-Maschine, Lochwand im Westen als Platz
-  für die Werkbank (`BunkerPlan.PLAETZE`), zwei Pfeiler zum Umkreisen, Wandwaffe an der Ostwand mit Platz für weitere Tafeln
+- **Rüstkammer** (Schott 1000): Resonanzkammer auf einer Bühne in der Raummitte unter dem Laufkran, Werkbank an der Westwand
+  (`BunkerPlan.PLAETZE`), Waffenausgabe hinter Gitter im Osten, Schießbahn mit Pappkameraden; dahinter durch die Dekon-Schleuse
+  der **Anzugraum** mit Anzugstation, sechs Glasröhren voller Schutzanzüge und Prüfstand
 - **Kantine**: Tische in lockeren Gruppen, vor dem Gang zum Generatorraum eine Barrikade aus umgekippten Tischen,
   Getränkeautomaten mit Leuchtfront, schwarzes Brett; eine Spindwand trennt die Quartiere ab (Durchgang im Osten).
 - **Lager**: Hochregal-Gassen A bis C mit Quergang und gelben Bodenlinien, im Südosten eine Ladezone mit Rolltor
@@ -327,7 +328,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 
 | Neu | Ordner |
 |---|---|
-| Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell nach `assets/waffen/` (Quelle in `CREDITS.md`), im Bunker eine Tafel in `einrichtung.gd` |
+| Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell nach `assets/waffen/` (Quelle in `CREDITS.md`), im Bunker eine Tafel in `einrichtung_unten.gd` bzw. `ruestkammer.gd` |
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` |

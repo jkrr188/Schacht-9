@@ -3,21 +3,20 @@ extends RefCounted
 ## Grundriss des Forschungsbunkers: zehn Bereiche aus Räumen und Gängen auf zwei Etagen, Schotte zwischen den
 ## Bereichen und die Einstiege, aus denen Zombies kriechen. Meter, Boden der unteren Etage auf y = 0, Norden ist -z.
 ##
-##                 [Reaktorhalle]
-##                 /            \
-##   [Labor] ── Schott      Schott ── [Generatorraum]
-##      |         [Werkstatt]            |
-##    Schott          |                Schott
-##      |           Schott               |
-##   [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine]
-##                          [Schleuse]
+##        [Labor] ─ Schott ─ [ Reaktorhalle ] ─ Schott ─ [Generatorraum]
+##           |                 [Anzugraum]                    |
+##         Schott              [Rüstkammer]                 Schott
+##           |                   Schott                       |
+##        [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine + Küche]
+##                              [Schleuse]
 ##
-## Wer alle Schotte öffnet, kann einmal im Kreis laufen. Die Erweiterung legt weitere Ringe darum:
+## Wer alle Schotte öffnet, läuft einmal im Kreis um den Schacht. Im Herzen des Rings liegt nördlich der Schachthalle die
+## Rüstkammer (Resonanzkammer, Werkbank, Waffenausgabe, Schießbahn) und dahinter als Sackgasse der Anzugraum mit der
+## Anzugstation. Weitere Ringe liegen außen herum:
 ##   Westflügel  [Krankenstation]/[Isolierstation] zwischen Lager und Labor,
 ##   Ostflügel   [Pumpwerk] zwischen Kantine und Generatorraum,
-##   Südflügel   [Unterkünfte]: ein Schlafsaal als Sackgasse südlich des Lagers (der frühere zweite Saal und der lange
-##               Flur zur Kantine sind gestrichen, die Etage war zu weitläufig). Die Werkstatt ist ein Seitenflügel nördlich der
-## Schachthalle mit Platz für Upgrade-Maschine, Werkbank und Wandwaffen.
+##   Südflügel   [Unterkünfte]: ein Schlafsaal als Sackgasse südlich des Lagers.
+## Hinter dem Labor liegt die Kammer K (Geheimtür mit Zahlencode) mit Ausguck in die Reaktorhalle.
 ##
 ## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
 ##

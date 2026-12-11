@@ -564,7 +564,9 @@ func _generator() -> void:
 	_schild("GENERATORRAUM", _wand("o", 19.4, 5.0) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.012, Color(0.85, 0.82, 0.72, 0.75))
 	# Licht
 	for p: Array in [[3.0, 6.0, false, false], [11.2, 8.0, true, false], [11.2, 17.6, false, true], [19.6, 17.0, false, false], [4.0, 20.4, false, false]]:
-		licht.haengelampe(_ort(p[0], h - 1.3, p[1]), p[2], p[3], 8.0)
+		licht.haengelampe(_ort(p[0], h - 1.3, p[1]), p[2], p[3], 10.0, 65.0)
+	for p: Array in [[6.0, 7.0], [16.5, 7.0], [11.2, 15.0]]:
+		_glimmen(_ort(p[0], 4.6, p[1]), Color(1.0, 0.82, 0.6), 2.6, 13.0)
 	for z in [8.6, 11.9]:
 		licht.neonroehre(_ort(1.3, 3.3, z), false, false, z > 10.0, true, Beleuchtung.WEISS, 2.4, 9.0)
 	licht.notlampe(_wand("w", 16.5, 3.0) + Vector3(0.07, 0, 0), Vector3(1, 0, 0))
