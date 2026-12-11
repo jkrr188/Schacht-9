@@ -2,8 +2,9 @@ class_name Schiessstand
 extends Node3D
 ## Schießstand als Waffen-Testlabor: Halle aus Schalbeton mit Stahlpaneel-Sockel, Lichtfuge und Kugelfang, sieben
 ## stehende Blockmänner auf 10, 25 und 40 m. Über der Theke hängt eine Messtafel: Schaden je Sekunde, Schaden der
-## letzten Salve, Trefferquote und Kopfschüsse. Hinter dem Spieler hängen alle Waffen an der Wand; Aufsätze und
-## Resonanz kommen aus dem Waffeneditor (Spawn „Frei“). Gebaut mit Bau, Stoffe und Beleuchtung wie die Maps.
+## letzten Salve, Trefferquote und Kopfschüsse. Hinter dem Spieler hängen alle Waffen an der Wand, rechts daneben die
+## Nahkampfwaffen (V); Aufsätze und Resonanz kommen aus dem Waffeneditor (Spawn „Frei“). Gebaut mit Bau, Stoffe und
+## Beleuchtung wie die Maps.
 
 const BREITE := 20.0     ## x von -10 bis 10
 const VORNE := 8.0       ## z-Ende hinter dem Spieler
@@ -48,6 +49,8 @@ func _ready() -> void:
 	_messtafel()
 	# Waffenwand hinter dem Spieler: alle Waffen zum Ausprobieren
 	Wandkauf.waffenwand(self, Vector3(0, 0, VORNE), Vector3(0, 0, -1), bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
+	# rechts daneben alle Nahkampfwaffen (V) zum Ausprobieren
+	Nahkampftafel.reihe(self, Vector3(7.6, 0, VORNE), Vector3(0, 0, -1), bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
 	Grafik.anwenden(get_tree(), Steuerung.grafik_stufe)
 	Klang.raum_hall()
 	Klang.vorbereiten()

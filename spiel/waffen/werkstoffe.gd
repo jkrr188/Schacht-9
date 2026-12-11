@@ -1,13 +1,13 @@
 class_name Werkstoffe
 extends RefCounted
 ## Gemeinsame Pixel-Kacheln für alles, was man in der Hand sieht: Handschuhe und Ärmel (Haende), die Wunderwaffen
-## (Sondermodell) und die Aufsätze. Dieselbe Machart wie die gebackenen Atlanten der Waffen (optik_backen.gd):
+## (Sondermodell), die Aufsätze und die Nahkampfwaffen (Nahkampfmodell, mit Holz). Dieselbe Machart wie die gebackenen Atlanten der Waffen (optik_backen.gd):
 ## grobe Pixel in wenigen Stufen, Kratzer, Schmutzflecken, matt und düster. Die Kacheln sind grau bis weiß gemalt, die
 ## Farbe kommt aus dem Stoff (albedo_color). Lokal triplanar, damit Kästen ohne UV-Netz sauber gekachelt sind.
 ## Alles wird nur einmal gerechnet (Kachel je Art, Stoff je Art/Farbe/Dichte).
 
 const PIXEL := 64           ## Kantenlänge einer Kachel
-const ARTEN := ["stahl", "gummi", "anzug", "platte"]
+const ARTEN := ["stahl", "gummi", "anzug", "platte", "holz"]
 
 static var _kacheln: Dictionary = {}   ## Art → ImageTexture
 static var _stoffe: Dictionary = {}    ## Schlüssel → StandardMaterial3D
@@ -36,6 +36,13 @@ static func kachel_bild(art: String) -> Image:
 					# Köperbindung: schräge Rippen über zwei Pixel, dazwischen dunklere Fäden
 					h = 1.0 if (x + y) % 4 < 2 else 0.84
 					h *= 0.94 + 0.06 * _stufe(rausch, 3)
+				"holz":
+					# Maserung längs (Bildhöhe = Stiel entlang): Streifen, die sacht wandern, feine Fasern, dunkle Ringe
+					var wandern := 2.0 * sin(y * TAU / 64.0) + sin(y * TAU / 32.0 + 1.0)
+					var ring := 0.5 + 0.5 * sin((x + wandern) * TAU / 16.0)
+					h = 0.8 + 0.16 * _stufe(ring, 4) + 0.06 * _stufe(_rausch(x, y / 4, art), 3)
+					if ring < 0.12:
+						h = 0.62   # Jahresring
 				"platte":
 					h = 0.88 + 0.1 * _stufe(grob, 3)
 					if x % 32 == 0 or y % 32 == 0:
@@ -75,6 +82,9 @@ static func stoff(art: String, farbe: Color, dichte: float, rauheit := -1.0, met
 		"anzug":
 			s.roughness = 0.95
 			s.metallic_specular = 0.05
+		"holz":
+			s.roughness = 0.78   # geöltes, abgegriffenes Holz
+			s.metallic_specular = 0.3
 		_:
 			s.roughness = 0.62   # matt brüniert: kein Spiegel unter den Deckenlampen
 			s.metallic = 0.6

@@ -50,6 +50,7 @@ var _munition: Label
 var _reserve: Label
 var _waffen_name: Label
 var _granate: Label   ## Handgranaten am Gürtel (G)
+var _hieb: Label      ## Nahkampfwaffe (V)
 var _kern: Label      ## Resonanzkerne (Q), in der Farbe, die sie zünden würden
 var _zweitwaffe: Label
 var _fps: Label
@@ -214,6 +215,13 @@ func _ready() -> void:
 	_granate.offset_top = -186
 	_granate.offset_right = -132
 	_granate.offset_bottom = -152
+	_hieb = _label(17, HORIZONTAL_ALIGNMENT_RIGHT)
+	_hieb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hieb.offset_left = -400
+	_hieb.offset_top = -214
+	_hieb.offset_right = -44
+	_hieb.offset_bottom = -188
+	_hieb.modulate = Color(1, 1, 1, 0.45)
 	_kern = _label(24, HORIZONTAL_ALIGNMENT_RIGHT)
 	_kern.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_kern.offset_left = -126
@@ -237,7 +245,7 @@ func _ready() -> void:
 	_hilfe.offset_right = 900
 	_hilfe.offset_bottom = -36
 	_hilfe.modulate = Color(1, 1, 1, 0.5)
-	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen"
+	_hilfe.text = "WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen · V Nahkampf\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen"
 	_meldung = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_meldung.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_meldung.offset_left = -400
@@ -380,12 +388,16 @@ func _process(delta: float) -> void:
 		_richtung.queue_redraw()
 
 
-## Gürtel: „G ×2   Q ×1“; der Kern leuchtet in der Farbe der Resonanz, die er zünden würde.
+## Gürtel: „G ×2   Q ×1“, darüber die Nahkampfwaffe („V · Machete“); der Kern leuchtet in der Farbe der Resonanz, die er zünden würde.
 func _granaten_zeigen() -> void:
 	var g := _spieler.granaten
 	_granate.visible = not _spieler.tot
 	_kern.visible = not _spieler.tot
 	_granate.text = "G ×%d" % g.hand
+	var nk := _spieler.nahkampf
+	_hieb.visible = not _spieler.tot and nk != null and nk.daten != null
+	if _hieb.visible:
+		_hieb.text = tr("V · %s") % tr(nk.daten.name)
 	_granate.modulate = Color(1, 1, 1, 0.85 if g.hand > 0 else 0.3)
 	_kern.text = "Q ×%d" % g.kerne
 	var art := waffe.resonanz if waffe and is_instance_valid(waffe) and waffe.resonanz_stufe > 0 else ""

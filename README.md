@@ -207,6 +207,14 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Granatkisten in Lager und Hängebank füllen auf (200 je fehlende). **Q** wirft einen Resonanzkern: Er zündet beim Aufprall die Resonanz
   der Waffe in der Hand im Großen (Loch, Kettenblitz, Nachhall, Kristalle, Seelenlichter, Zeitblase); ohne Resonanz ist es ein Schockkern,
   der lähmt. Kerne (2500, höchstens 2) gibt es neben der Resonanzkammer und in der Waffenkammer. Im freien Modus ist der Gürtel voll.
+- **Nahkampf** (`waffen/nahkampf.gd`): **V** zieht die Nahkampfwaffe, die Schusswaffe geht kurz aus dem Bild. Weitere V setzen die
+  Schlagfolge fort (Vorhand, Rückhand, Stich bzw. Spaltschlag). Sechs Waffen aus Kästen (`Nahkampfmodell`, Werte in
+  `waffen/daten/nahkampf/*.tres`): Grubenmesser (schnell, leise), Machete (trennt Glieder ab), Feueraxt (köpft), Keilhaue (hält fest),
+  Vorschlaghammer (fegt bis zu vier weg und zerlegt sie) und die Stimmgabel (Schallwelle, nur frei oder selten aus der Rohrpost).
+  Die Bewegungen sind Schlüsselposen in `waffen/schwung.gd`, der Treffer ein Strahlenfächer über den Bogen des Schlags. Ein
+  ahnungsloser Zombie, der nicht herschaut, stirbt lautlos an einem Schlag (Meucheln, 100 Punkte extra), V aus dem Sprint ist
+  ein Sturmschlag. Gewählt wird im Hauptmenü; im Bunker liefert die Rohrpost manchmal eine, in Grube und Schießstand hängen
+  alle an der Wand.
 - **Munitionskiste** (`kaufen/munitionskiste.gd`) in Kantine, Leitstand und Waffenkammer: füllt jede Waffe in der Hand auf,
   auch Sonderwaffen aus der Rohrpost. Preis: halber Waffenpreis + 250, Sonderwaffen 1500.
 - **Verstecken im Dunkeln**: Zombies jagen nur, wen sie bemerkt haben. Wie weit sie einen sehen, hängt vom Licht am
@@ -286,7 +294,7 @@ Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` 
 `~/.cache/schacht-9/` und holt aus dem Vorlagenpaket nur die Linux-Vorlage (rund 75 MB statt 1,3 GB).
 
 Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
-R nachladen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · F im Förderkorb eine Etage runter · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
+R nachladen · V Nahkampf · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · F im Förderkorb eine Etage runter · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
 F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild
 
 ## Entwickeln
@@ -310,7 +318,7 @@ spiel/
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
@@ -349,6 +357,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Neu | Ordner |
 |---|---|
 | Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell nach `assets/waffen/` (Quelle in `CREDITS.md`), im Bunker eine Tafel in `einrichtung_unten.gd` bzw. `ruestkammer.gd` |
+| Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Kästen in `Nahkampfmodell.TEILE`, neue Bewegung in `Schwung.ARTEN` |
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` |

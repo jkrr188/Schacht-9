@@ -20,6 +20,9 @@ extends SceneTree
 ##            Sekunden in die Show, dann steht alles still; ohne ansichten= Fotos von vorn, blicke=abstand,seite,nick;…)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
+##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
+##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
+##            in Zeitlupe bis zum Anteil, mit Treffer)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -144,9 +147,13 @@ func _init() -> void:
 		spieler.waffe.position = spieler.waffe.position_visier()
 		spieler.waffe.rotation = Vector3.ZERO
 		spieler.kamera.fov = spieler.waffe.werte.fov_visier
+	if wahl.has("nahkampf"):
+		spieler.nahkampf.geben(String(wahl.nahkampf), false)
 	var ende := Time.get_ticks_msec() + int(float(wahl.get("warten", "1.0")) * 1000.0)
 	while Time.get_ticks_msec() < ende:
 		await process_frame
+	if wahl.has("hieb"):
+		await _hieb_zeigen(szene, spieler, String(wahl.get("hiebart", "")), float(wahl.hieb), wahl.has("hiebziel"))
 	for i in int(wahl.get("schuesse", "0")):
 		spieler.waffe._abklingen = 0.0
 		spieler.waffe.schiessen()
@@ -195,6 +202,53 @@ func _init() -> void:
 
 
 var wahl_zeitlupe := 1.0   ## zeitlupe=0.03: Spieltempo während der Wirkung (Explosionen festhalten)
+
+
+## Nahkampf fürs Foto: Schlag beginnen und beim Anteil anhalten. Ohne Ziel wird die Pose gesetzt; mit Ziel steht ein
+## Zombie vor dem Spieler und der Schlag läuft in Zeitlupe bis dorthin (mit Treffer, Blut und Taumeln).
+func _hieb_zeigen(welt: Node3D, sp: Spieler, art: String, anteil: float, mit_ziel: bool) -> void:
+	var nk := sp.nahkampf
+	if mit_ziel:
+		var vorne := -sp.kamera.global_basis.z
+		vorne.y = 0.0
+		vorne = vorne.normalized()
+		var z := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 1.0e6, "tempo": 1.0,
+			"gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp})
+		welt.add_child(z)
+		z.global_position = sp.global_position + vorne * 1.5
+		z.rotation.y = atan2(-vorne.x, -vorne.z)
+		z._aufgetaucht()
+		z.set_physics_process(false)
+		for i in 6:
+			await process_frame
+	Steuerung.fangen()
+	nk.schlagen()
+	if art != "":
+		nk._art = art
+		nk._start = Schwung.UNTEN.duplicate()
+	if mit_ziel:
+		var lauf := nk._art
+		Engine.time_scale = 0.02
+		while nk.art() != "" and nk._t < anteil:
+			await process_frame
+		Engine.time_scale = 0.0001
+		nk.set_process(false)
+		# Der erste Treffer baut Shader (langes Bild): der Schlag springt dann weit. Zurück auf den gewünschten Anteil.
+		nk._art = lauf
+		nk._t = anteil
+		nk._pose = Schwung.pose(lauf, anteil, nk._start, nk._ruhe())
+		nk._raus = 0.0
+		nk._weg = 1.0
+		nk.visible = true
+	else:
+		nk._t = anteil
+		nk._getroffen = true
+		nk._pose = Schwung.pose(nk._art, anteil, nk._start, nk._ruhe())
+		nk.set_process(false)
+		for i in 8:
+			nk._weg = 1.0
+			await process_frame
+	nk._zeigen(1.0)
 
 
 ## Resonanz-Wirkung fürs Foto: fünf stehende Zombies im Bogen vor dem Spieler, an der mittleren wird ausgelöst.
