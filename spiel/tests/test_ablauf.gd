@@ -1216,6 +1216,7 @@ func teste_welle(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return sp.gesundheit.wert < vorher, 4.0), "Zombie schlägt zu (%.0f → %.0f)" % [vorher, sp.gesundheit.wert])
 	pruefe(verletzt[0] >= 1, "Spieler meldet den Schlag")
 	pruefe(not sp.tot, "ein Schlag tötet nicht")
+	teste_musik_im_bunker(b)
 	# erschießen: Punkte und Statistik
 	var stand := b.konto.stand
 	pruefe(z.treffer(10.0, &"koerper", z.global_position, Vector3.FORWARD) == false, "leichter Treffer tötet nicht")
@@ -1238,6 +1239,22 @@ func teste_welle(b: Bunker) -> void:
 		var raus := r.lebend.all(func(k: Zombie): return k.get_instance_id() != kennung)
 		pruefe(raus and r.zu_spawnen + r.lebend.size() == summe, "zurückgezogener Zombie kommt später wieder")
 	Engine.time_scale = 1.0
+
+
+## Soundtrack im Bunker: Spielmusik läuft, die Welle kommt mit einem Einwurf, die Lage (Zombie nah, Spieler
+## verletzt) treibt die Spannung hoch.
+func teste_musik_im_bunker(b: Bunker) -> void:
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null, "Tonspur ist da")
+	if tonspur == null:
+		return
+	var lage := Musik.lage_von(b)
+	pruefe(lage.get("kampf", false) and lage.get("welle", 0) == 1, "Musik sieht die laufende Welle (%s)" % [lage])
+	pruefe(lage.get("jagen", 0) >= 1 and lage.get("nah", 0) >= 1, "Musik sieht den Zombie direkt vor dem Spieler")
+	pruefe(float(lage.get("leben", 1.0)) < 1.0 and not lage.get("tot", true), "Musik kennt die Gesundheit des Spielers")
+	pruefe(tonspur.stueck == "spiel" and tonspur.spiel_spieler.playing and not tonspur.menue_spieler.playing, "im Bunker läuft die Spielmusik")
+	pruefe(tonspur.letzter_einwurf == "welle", "die Welle beginnt mit einem Einwurf")
+	pruefe(Spannung.ziel(lage) > Spannung.ziel({"kampf": true, "welle": 1}), "Zombie nah und Spieler verletzt: mehr Spannung")
 
 
 func teste_munition(b: Bunker) -> void:
@@ -2577,6 +2594,8 @@ func teste_tod(b: Bunker) -> void:
 	pruefe(b.regie.vorbei and not ende[0].is_empty(), "Partie ist vorbei")
 	pruefe(ende[0].get("welle", 0) == 1 and ende[0].get("kills", 0) == 1, "Statistik am Ende (%s)" % [ende[0]])
 	pruefe(not b.spieler.waffe.schiessen(), "Tote schießen nicht")
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null and tonspur.letzter_einwurf == "ende" and Musik.lage_von(b).get("tot", false), "Tod: Musik bricht ab, Einwurf „ende“")
 	b.spieler.schaden_nehmen(10.0, Vector3.ZERO)
 	pruefe(b.spieler.gesundheit.wert == 0.0, "Tote nehmen keinen Schaden mehr")
 	pruefe(ende[0].has("splitter") and Steuerung.skilltree.beste_welle == 1, "Partie wird für den Skilltree abgerechnet")
@@ -2598,6 +2617,9 @@ func teste_menue() -> void:
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
 	pruefe(m.eintraege.size() == 4, "Bunker, Run, Grube und Schießstand zur Wahl")
+	var tonspur := root.get_node_or_null("Tonspur") as Musik
+	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
+		"im Hauptmenü läuft das Thema")
 	pruefe(m.figur != null and m.figur.anim != null and m.figur.anim.is_playing(), "Blockmann im Menü bewegt sich")
 	pruefe(m.buehne != null and m.buehne.figur == m.figur, "3D-Bühne mit Blockmann hinter dem Menü")
 	await warte_bis(func(): return m.buehne.licht.strom and m.buehne.kegel.visible, 5.0)
@@ -2759,6 +2781,7 @@ func teste_grube(g: Grube) -> void:
 	pruefe(g.einstiege.size() == 10, "zehn Einstiege in der Grube (%d)" % g.einstiege.size())
 	var sp := g.spieler
 	pruefe(sp.global_position.distance_to(Grube.START) < 0.5, "Spieler startet auf der Galerie")
+	pruefe(Musik.lage_von(g).get("harmlos", false), "Musik weiß: die Zombies der Grube sind harmlos")
 	# Galerie, Steg und Kanzel liegen für die Wegfindung außer Reichweite
 	var karte := g.get_world_3d().navigation_map
 	await warte_bis(func(): return NavigationServer3D.map_get_closest_point(karte, Grube.START) != Vector3.ZERO, 10.0)
@@ -2869,13 +2892,16 @@ func teste_pause_und_einstellungen() -> void:
 		var seite := m.einstellungen_oeffnen()
 		await process_frame
 		pruefe(seite != null and seite.is_inside_tree() and m.einstellungen_oeffnen() == seite, "Einstellungen gehen im Hauptmenü auf (nur einmal)")
-		for name: String in ["maus", "visier", "sichtfeld", "ton_Master", "ton_Raum"]:
+		for name: String in ["maus", "visier", "sichtfeld", "ton_Master", "ton_Raum", "ton_Musik"]:
 			pruefe(seite.regler.has(name), "Regler %s ist da" % name)
 		pruefe(seite.stufen.size() == Grafik.NAMEN.size() and seite.stufen[Steuerung.grafik_stufe].button_pressed, "alle Grafikstufen zur Wahl, die aktuelle ist gedrückt")
 		(seite.regler.maus as HSlider).value = 2.0
 		pruefe(is_equal_approx(Steuerung.maus_stufe, 2.0) and is_equal_approx(Steuerung.empfindlichkeit, Steuerung.GRUND_EMPFINDLICHKEIT * 2.0), "Regler stellt die Mausempfindlichkeit")
 		(seite.regler.visier as HSlider).value = 0.5
 		pruefe(is_equal_approx(Steuerung.empfindlichkeit_visier, Steuerung.empfindlichkeit * 0.5), "Maus beim Zielen folgt ihrem Regler")
+		(seite.regler.ton_Musik as HSlider).value = 40.0
+		var musik := AudioServer.get_bus_index(Musik.BUS)
+		pruefe(musik >= 0 and absf(AudioServer.get_bus_volume_db(musik) - linear_to_db(0.4)) < 0.01, "Lautstärke „Musik“ wirkt auf den Bus Musik")
 		(seite.regler.ton_Master as HSlider).value = 50.0
 		pruefe(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01 and not AudioServer.is_bus_mute(0), "Lautstärke Gesamt wirkt auf den Bus Master")
 		(seite.regler.ton_Master as HSlider).value = 0.0
@@ -2908,6 +2934,8 @@ func teste_pause_und_einstellungen() -> void:
 		await process_frame
 		await process_frame
 		pruefe(p.visible and p._lage.text == "Schießstand", "Pause zeigt das Pausenmenü (%s)" % p._lage.text)
+		var musik_bus := AudioServer.get_bus_index(Musik.BUS)
+		pruefe(await warte_bis(func(): return AudioServer.is_bus_effect_enabled(musik_bus, 1), 2.0), "in der Pause klingt die Musik gedämpft")
 		p.einstellungen_oeffnen()
 		await process_frame
 		pruefe(p.seite != null and not p._spalte.visible, "Einstellungen gehen aus der Pause auf")
@@ -3141,6 +3169,7 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	var boss := r.boss
 	var rw := r.reaktorwesen
 	pruefe(boss.sorte == Reaktorwesen.SORTE and rw != null and rw.zombie == boss, "Reaktorwesen hat sein Verhalten")
+	pruefe(Musik.lage_von(b).get("boss", false), "Musik erkennt das Reaktorwesen (Boss-Schicht)")
 	nahe_genug(boss.max_leben, Reaktorwesen.LEBEN * Wellen.LEBEN_FAKTOR[r.stufe], "Leben des Reaktorwesens")
 	pruefe(BunkerPlan.bereich_von(boss.global_position) == BunkerPlan.REAKTOR, "Reaktorwesen steht in der Halle")
 	pruefe(_weg_erreicht(b, boss.global_position, sp.global_position), "Reaktorwesen findet den Weg zum Spieler")

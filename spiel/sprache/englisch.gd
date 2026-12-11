@@ -61,6 +61,7 @@ const TEXTE := {
 	"Gesamt": "Master",
 	"Welt und Gegner": "World and enemies",
 	"Waffen": "Weapons",
+	"Musik": "Music",
 	"Grafik": "Graphics",
 	"Stufe": "Preset",
 	"Ultra": "Ultra",
