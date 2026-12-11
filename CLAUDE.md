@@ -62,7 +62,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
 - Nahkampf auf V: `waffen/nahkampf.gd` (hängt an der Kamera neben dem Arsenal, eigene Hände), Werte in `waffen/daten/nahkampf/*.tres`
-  (`NahkampfDaten`), Modelle aus Kästen in `nahkampfmodell.gd`, Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
+  (`NahkampfDaten`), Modelle in Blender gebaut (`blender/nahkampf.py` → `assets/nahkampf/*.glb`, Stoffe tragen die Namen aus
+  `Nahkampfmodell._stoffe` und werden dort durch Pixel-Kacheln ersetzt), Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
   (Sichtkontrolle: `foto.gd nahkampf=feueraxt hieb=0.53 hiebart=spalten hiebziel=1`). Während eines Treffers zeigt `Nahkampf.schlaegt`
   auf den Schlagenden (wie `Waffe.schiesst`); Tafeln zum Nehmen sind `Nahkampftafel` (`kaufen/`).
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der
