@@ -29,6 +29,11 @@ const GELAENDER_HOEHE := 1.05
 const SPERRE_HOEHE := 2.6     ## unsichtbare Sperre über dem Geländer (nur für den Spieler)
 const START := Vector3(-5.0, 0.05, 4.0)   ## neben dem Steg, damit sich die Zombies nicht unter ihm verstecken
 const STROM_NACH := 0.8       ## Sekunden bis die Hallenbeleuchtung anspringt
+const FUGE := Color(1.0, 0.62, 0.24)    ## Lichtfuge unter der Decke
+const BAND := Color(1.0, 0.3, 0.12)     ## Leuchtband über dem Sockel unten in der Grube
+## Wandpfeiler und Pfetten; frei von Rohren (z -6, -19), Notlampen (z -10, -23) und Deckenlampen
+const PFEILER_Z := [3.0, -2.0, -13.0, -15.5, -25.0]
+const PFETTEN_Z := [6.0, 1.5, -6.5, -12.0, -18.0, -25.2]
 
 var bau: Bau
 var licht: Beleuchtung
@@ -143,7 +148,7 @@ func _umgebung() -> void:
 # --- Halle und Grube ---------------------------------------------------------------------------
 
 func _halle() -> void:
-	var beton := Stoffe.beton(Color(0.42, 0.41, 0.39), 0.85, 0.35)
+	var beton := Stoffe.schalbeton(Color(0.4, 0.39, 0.37))
 	var dunkel := Stoffe.beton(Color(0.3, 0.29, 0.28), 0.9, 0.3)
 	var laenge := HINTEN - ENDE
 	var mitte_z := (HINTEN + ENDE) / 2.0
@@ -154,7 +159,7 @@ func _halle() -> void:
 	var boden := bau.block(Vector3(0, -TIEFE - 0.25, grube_z), Vector3(BREITE, 0.5, grube_l), Stoffe.nasser_boden(Color(0.26, 0.26, 0.25)))
 	boden.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bau.block(Vector3(0, (unten - 0.3) / 2.0, (KANTE + HINTEN) / 2.0), Vector3(BREITE, -0.3 - unten, HINTEN - KANTE), dunkel)
-	var platte := bau.block(Vector3(0, -0.15, (KANTE - 0.15 + HINTEN) / 2.0), Vector3(BREITE, 0.3, HINTEN - KANTE + 0.15), Stoffe.nasser_boden())
+	var platte := bau.block(Vector3(0, -0.15, (KANTE - 0.15 + HINTEN) / 2.0), Vector3(BREITE, 0.3, HINTEN - KANTE + 0.15), Stoffe.hallenboden(Color(0.27, 0.3, 0.29)))
 	platte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bau.block(Vector3(0, 0.005, KANTE + 0.1), Vector3(BREITE, 0.012, 0.2), Stoffe.warnstreifen(), false, 0.0, false)
 	# Wände von ganz unten bis zur Decke
@@ -165,9 +170,9 @@ func _halle() -> void:
 	bau.block(Vector3(0, wand_y, ENDE - 0.25), Vector3(BREITE, wand_h, 0.5), beton)
 	bau.block(Vector3(0, wand_y, HINTEN + 0.25), Vector3(BREITE, wand_h, 0.5), beton)
 	bau.block(Vector3(0, HOEHE + 0.25, mitte_z), Vector3(BREITE + 1.0, 0.5, laenge + 1.0), Stoffe.beton(Color(0.2, 0.2, 0.2), 0.9, 0.4))
-	# gestrichener Sockel unten in der Grube mit gelbem Streifen, Galerie mit eigenem Sockel
-	var sockel := Stoffe.farbe(Color(0.2, 0.27, 0.24))
-	var gelb := Stoffe.farbe(Color(0.75, 0.6, 0.12))
+	# Sockel aus genieteten Stahlpaneelen unten in der Grube, darüber ein Leuchtband; Galerie mit eigenem Sockel
+	var sockel := Stoffe.paneel(Color(0.2, 0.25, 0.23), 1.6)
+	var gelb := Stoffe.dunkel()
 	var s_y := -TIEFE + 0.8
 	for seite in [-1.0, 1.0]:
 		bau.block(Vector3(seite * (BREITE / 2.0 - 0.02), s_y, grube_z), Vector3(0.04, 1.6, grube_l), sockel, false, 0.0, false)
@@ -183,6 +188,7 @@ func _halle() -> void:
 		for i in 3:
 			var spur := bau.block(Vector3(x + i * 0.16, -TIEFE + 2.0 + i * 0.05, KANTE - 0.012), Vector3(0.05, 0.75, 0.02), spuren, false, 0.0, false)
 			spur.rotation.z = deg_to_rad(x * 1.5 + i * 3.0)
+	_huelle()
 	# Rohre unter der Decke
 	var rohr := Stoffe.metall(Color(0.3, 0.27, 0.22), 0.45)
 	for x in [-12.8, -12.2, 12.6]:
@@ -190,9 +196,56 @@ func _halle() -> void:
 		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Raumhülle wie in den Hallen des Bunkers: Wandpfeiler von der Grubensohle bis zur Decke, Pfetten unter der Decke,
+## eine Lichtfuge rundum unter der Decke und ein Leuchtband über dem Sockel unten in der Grube (beide am Netz).
+func _huelle() -> void:
+	var rippe := Stoffe.beton(Color(0.27, 0.27, 0.26), 0.9, 0.4)
+	var stahl := Stoffe.metall(Color(0.2, 0.21, 0.21), 0.55, 0.8)
+	var unten := -TIEFE - 0.5
+	for seite in [-1.0, 1.0]:
+		for z in PFEILER_Z:
+			bau.block(Vector3(seite * (BREITE / 2.0 - 0.1), (unten + HOEHE) / 2.0, z), Vector3(0.2, HOEHE - unten, 0.42), rippe, false)
+	for z in PFETTEN_Z:
+		bau.block(Vector3(0, HOEHE - 0.07, z), Vector3(BREITE, 0.14, 0.12), stahl, false, 0.0, false)
+	# Lichtfuge oben rundum, Leuchtband unten rundum (an der Galerie über dem Sockel)
+	var fuge := Stoffe.leucht(FUGE, 2.2)
+	var band := Stoffe.leucht(BAND, 1.8)
+	var fassung := Stoffe.dunkel()
+	var laenge := HINTEN - ENDE
+	var mitte_z := (HINTEN + ENDE) / 2.0
+	var grube_z := (KANTE + ENDE) / 2.0
+	var grube_l := KANTE - ENDE
+	var oben := HOEHE - 0.62
+	var b_y := -TIEFE + 1.63
+	for seite in [-1.0, 1.0]:
+		var x: float = seite * (BREITE / 2.0 - 0.04)
+		bau.block(Vector3(x, oben, mitte_z), Vector3(0.06, 0.07, laenge), fuge, false, 0.0, false)
+		bau.block(Vector3(x - seite * 0.02, oben + 0.075, mitte_z), Vector3(0.12, 0.08, laenge), fassung, false, 0.0, false)
+		bau.block(Vector3(seite * (BREITE / 2.0 - 0.05), b_y, grube_z), Vector3(0.05, 0.05, grube_l), band, false, 0.0, false)
+	for z in [ENDE + 0.04, HINTEN - 0.04]:
+		var n := 1.0 if z < 0.0 else -1.0
+		bau.block(Vector3(0, oben, z), Vector3(BREITE, 0.07, 0.06), fuge, false, 0.0, false)
+		bau.block(Vector3(0, oben + 0.075, z + n * 0.02), Vector3(BREITE, 0.08, 0.12), fassung, false, 0.0, false)
+	bau.block(Vector3(0, b_y, ENDE + 0.05), Vector3(BREITE, 0.05, 0.05), band, false, 0.0, false)
+	bau.block(Vector3(0, b_y, KANTE - 0.05), Vector3(BREITE, 0.05, 0.05), band, false, 0.0, false)
+	# schwaches Fülllicht in der Farbe der Fuge, geht mit dem Strom an
+	for z in [0.0, -16.0]:
+		var fuell := OmniLight3D.new()
+		fuell.position = Vector3(0, HOEHE * 0.5, z)
+		fuell.light_color = FUGE
+		fuell.light_energy = 1.0
+		fuell.omni_range = 24.0
+		fuell.omni_attenuation = 0.7
+		fuell.light_specular = 0.2
+		fuell.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+		fuell.set_meta("fuell", true)
+		add_child(fuell)
+		licht.am_netz(fuell, fuge if z == 0.0 else band)
+
+
 ## Steg von der Galerie zur Kanzel mitten über der Grube, getragen von Stützen.
 func _steg() -> void:
-	var blech := Stoffe.metall(Color(0.46, 0.47, 0.48), 0.5, 0.75)
+	var blech := Stoffe.riffelblech(Color(0.4, 0.41, 0.42))
 	var traeger := Stoffe.metall(Color(0.2, 0.2, 0.21), 0.6, 0.85)
 	# beginnt bündig an der Bodenplatte der Galerie (die steht 15 cm über die Kante)
 	var anfang := KANTE - 0.15
@@ -302,25 +355,38 @@ func _lichter() -> void:
 	licht.rundumlicht(Vector3(0, 4.55, ENDE + 0.4), 12.0)
 
 
+## Aufgeräumt wie der Bunker: keine Fässer, Säcke oder Sperrmüll. Unten Abläufe und Ketten, die vom Steg hängen,
+## oben auf der Galerie ein Pult der Verhaltensforschung und eine Bank für Zuschauer.
 func _ausstattung() -> void:
 	var u := -TIEFE
-	bau.modell("res://assets/props/barrel.gltf", Vector3(-12.6, u, -14.5), 0.0, 1.2)
-	bau.modell("res://assets/props/barrel.gltf", Vector3(-12.2, u, -15.6), 40.0, 1.2)
-	bau.modell("res://assets/props/barrel.gltf", Vector3(12.5, u, -11.0), 10.0, 1.2)
-	# flache Paletten ohne Kollision: darüber käme ein Zombie nicht hinweg, obwohl die Wegfindung es erlaubt
-	bau.modell("res://assets/props/pallet_broken.gltf", Vector3(-4.5, u, -7.0), 30.0, 1.3, false)
-	bau.modell("res://assets/props/pallet.gltf", Vector3(10.5, u, -16.0), 75.0, 1.3, false)
-	bau.modell("res://assets/props/cinderblock.gltf", Vector3(4.0, u, -9.5), 20.0, 1.4)
-	bau.modell("res://assets/props/cinderblock.gltf", Vector3(-9.0, u, -21.0), -15.0, 1.4)
-	bau.modell("res://assets/props/trashbag_1.gltf", Vector3(-12.6, u, -25.6), 0.0, 1.3, false)
-	bau.modell("res://assets/props/couch.gltf", Vector3(11.8, u, -24.6), -30.0, 1.1)
+	var gitter := Stoffe.gitter()
+	var rahmen := Stoffe.metall(Color(0.16, 0.17, 0.17), 0.6, 0.7)
+	for ort in [Vector3(-4.5, u, -8.0), Vector3(4.5, u, -15.0), Vector3(-6.0, u, -24.0), Vector3(9.0, u, -6.0)]:
+		bau.block(ort + Vector3(0, 0.006, 0), Vector3(1.0, 0.012, 1.0), rahmen, false, 0.0, false)
+		bau.block(ort + Vector3(0, 0.014, 0), Vector3(0.86, 0.006, 0.86), gitter, false, 0.0, false)
+	# Ketten von den Pfetten über der Grube, unten ein Haken
+	var kette := Stoffe.metall(Color(0.3, 0.29, 0.27), 0.5, 0.9)
+	for k in [Vector3(-8.5, 0, -12.0), Vector3(7.0, 0, -6.5), Vector3(-6.5, 0, -18.5), Vector3(9.5, 0, -18.0)]:
+		var lang := HOEHE - 0.14 - (u + 2.2)
+		var z := bau.zylinder(Vector3(k.x, HOEHE - 0.14 - lang / 2.0, k.z), 0.025, lang, kette, Vector3.UP, false, 6)
+		z.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bau.block(Vector3(k.x, u + 2.12, k.z), Vector3(0.05, 0.16, 0.18), kette, false, 0.0, false)
 	var blut: Array[Vector3] = [Vector3(-3.0, u + 0.01, -2.0), Vector3(2.5, u + 0.01, -14.0), Vector3(-8.0, u + 0.01, -17.0)]
 	for i in blut.size():
 		bau.modell("res://assets/props/blood_%d.gltf" % (i + 1), blut[i], 50.0 * i, 0.8, false, 0.0)
-	# oben auf der Galerie
-	bau.modell("res://assets/props/container_green.gltf", Vector3(-11.6, 0, 6.2), 90.0, 0.55)
-	bau.modell("res://assets/props/barrel.gltf", Vector3(11.8, 0, 3.0), 0.0, 1.2)
-	bau.modell("res://assets/props/plasticbarrier.gltf", Vector3(6.5, 0, 6.3), 0.0, 1.2)
+	# oben auf der Galerie: Pult mit Bildschirmen und Leuchtknöpfen, Bank aus Stahl
+	var pult := Stoffe.paneel(Color(0.24, 0.26, 0.26), 1.0)
+	bau.block(Vector3(-11.4, 0.5, 5.9), Vector3(2.6, 1.0, 0.9), pult)
+	bau.block(Vector3(-11.4, 1.05, 5.75), Vector3(2.7, 0.1, 1.1), rahmen, false, 0.0, false)
+	for x in [-12.2, -10.6]:
+		bau.block(Vector3(x, 1.45, 6.15), Vector3(0.9, 0.6, 0.06), rahmen, false, 0.0, false)
+		bau.block(Vector3(x, 1.45, 6.11), Vector3(0.8, 0.5, 0.01), Stoffe.leucht(Color(0.35, 0.9, 0.6), 0.9), false, 0.0, false)
+	for i in 5:
+		var farbe := Color(1.0, 0.25, 0.1) if i % 2 == 0 else Color(1.0, 0.75, 0.2)
+		bau.block(Vector3(-12.3 + i * 0.4, 1.12, 5.5), Vector3(0.08, 0.03, 0.08), Stoffe.leucht(farbe, 2.0), false, 0.0, false)
+	bau.block(Vector3(10.5, 0.45, 6.3), Vector3(3.0, 0.08, 0.5), Stoffe.riffelblech(Color(0.36, 0.37, 0.38)))
+	for x in [9.2, 11.8]:
+		bau.block(Vector3(x, 0.21, 6.3), Vector3(0.08, 0.42, 0.44), rahmen, false)
 
 
 func _schilder() -> void:
