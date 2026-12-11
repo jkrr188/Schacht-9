@@ -210,6 +210,8 @@ const SICHERUNGEN := 3
 
 ## Förderkorb: was die Instandsetzung kostet (danach fährt er kostenlos zwischen den Etagen)
 const FOERDERKORB_KOSTEN := 3000
+## Bereiche, in denen der Förderkorb hält, von unten nach oben (der Schacht verbindet je zwei übereinander)
+const KORB_HALTE := [EINGANG, HAENGEBANK, EMPFANG]
 
 ## art: schacht = Lüftungsschacht unten in der Wand, rohr = großes Rohr, gitter = Bodengitter.
 ## ort liegt auf der Wandlinie (bzw. im Boden), blick zeigt in den Raum.
@@ -297,6 +299,9 @@ static var SCHACHT: Vector3 = strecken(SCHACHT_ROH)
 static var RAEUME: Array[Dictionary] = _raeume()
 static var EINSTIEGE: Array[Dictionary] = _einstiege()
 static var PLAETZE: Dictionary = _plaetze()
+## Nachbarn je Bereich und Schritte zwischen je zwei Bereichen (nachbarn(), abstand()); für den Raumschlaf
+static var NACHBARN: Dictionary = _nachbarn()
+static var _ABSTAENDE: Dictionary = _abstaende()
 
 
 ## Punkt aus dem Rohmaß in Spielkoordinaten: x und z wachsen um SKALA, y bleibt. Liegt eine Koordinate nah an einer
@@ -450,6 +455,101 @@ static func bereich_von(ort: Vector3) -> int:
 		if raum.etage == etage and r.grow(0.05).has_point(Vector2(ort.x, ort.z)):
 			return raum.bereich
 	return -1
+
+
+## Bereich am Ort; außerhalb aller Räume (in einer Wand, im Schacht zwischen zwei Böden) der Bereich des nächsten Raums
+## derselben Etage (bis zu weit Meter entfernt), sonst -1.
+static func bereich_nahe(ort: Vector3, weit := 3.0) -> int:
+	var b := bereich_von(ort)
+	if b >= 0:
+		return b
+	var etage := etage_von(ort.y)
+	var beste := weit
+	for raum in RAEUME:
+		if raum.etage != etage:
+			continue
+		var r: Rect2 = raum.rechteck
+		var p := Vector2(clampf(ort.x, r.position.x, r.end.x), clampf(ort.z, r.position.y, r.end.y))
+		var d := p.distance_to(Vector2(ort.x, ort.z))
+		if d < beste:
+			beste = d
+			b = raum.bereich
+	return b
+
+
+## Schritte von Bereich a nach Bereich b: 0 = derselbe, 1 = Nachbar (Schott, offener Durchgang oder eine Fahrt mit dem
+## Förderkorb), 2 = ein Bereich dazwischen … Geschlossene Schotte zählen mit, man kann sie ja öffnen.
+static func abstand(a: int, b: int) -> int:
+	return int((_ABSTAENDE[a] as Dictionary).get(b, 99))
+
+
+## Bereiche, die sich irgendwo berühren (dort ist ein Schott oder ein offener Durchgang), dazu die Halte des Förderkorbs
+## übereinander. Bereich → Array[int], aufsteigend.
+static func _nachbarn() -> Dictionary:
+	var paare := {}
+	for b in NAMEN.size():
+		paare[b] = {}
+	for i in RAEUME.size():
+		for seite in seiten(RAEUME[i].rechteck):
+			for d in durchgaenge(i, seite):
+				var a: int = RAEUME[i].bereich
+				var n: int = RAEUME[d.nachbar].bereich
+				if a != n:
+					paare[a][n] = true
+					paare[n][a] = true
+	for k in KORB_HALTE.size() - 1:
+		paare[KORB_HALTE[k]][KORB_HALTE[k + 1]] = true
+		paare[KORB_HALTE[k + 1]][KORB_HALTE[k]] = true
+	var ergebnis := {}
+	for b: int in paare:
+		var liste: Array[int] = []
+		liste.assign(paare[b].keys())
+		liste.sort()
+		ergebnis[b] = liste
+	return ergebnis
+
+
+## Öffnungen zwischen zwei Bereichen, durch die man vom einen in den anderen sieht: jeder Durchgang (das Stück Wand,
+## an dem sich zwei Räume berühren, samt Wanddicke) und der Schacht zwischen zwei Halten des Förderkorbs.
+## Rückgabe: [{a, b (Bereiche), kasten (AABB in Weltkoordinaten)}]
+static func durchblicke() -> Array[Dictionary]:
+	var liste: Array[Dictionary] = []
+	for i in RAEUME.size():
+		var raum: Dictionary = RAEUME[i]
+		for seite in seiten(raum.rechteck):
+			for d in durchgaenge(i, seite):
+				var nachbar: Dictionary = RAEUME[d.nachbar]
+				if raum.bereich == nachbar.bereich or d.nachbar < i:   # jedes Paar von Räumen nur einmal
+					continue
+				var kasten := AABB(punkt(seite, d.von, raum.y) - seite.normale * WAND, Vector3.ZERO)
+				kasten = kasten.expand(punkt(seite, d.bis, raum.y + d.hoehe) + seite.normale * WAND)
+				liste.append({"a": raum.bereich, "b": nachbar.bereich, "kasten": kasten})
+	for k in KORB_HALTE.size() - 1:
+		for raum in RAEUME:
+			if raum.bereich != KORB_HALTE[k] or not raum.has("deckenloch"):
+				continue
+			var loch: Rect2 = raum.deckenloch
+			var unten: float = raum.y + raum.hoehe - 0.5
+			var oben: float = (raum.etage + 1) * ETAGE_HOEHE + 0.5
+			liste.append({"a": KORB_HALTE[k], "b": KORB_HALTE[k + 1],
+				"kasten": AABB(Vector3(loch.position.x, unten, loch.position.y), Vector3(loch.size.x, oben - unten, loch.size.y))})
+	return liste
+
+
+## Breitensuche von jedem Bereich aus: Bereich → {Bereich → Schritte}
+static func _abstaende() -> Dictionary:
+	var alle := {}
+	for start in NAMEN.size():
+		var schritte := {start: 0}
+		var reihe: Array[int] = [start]
+		while not reihe.is_empty():
+			var b: int = reihe.pop_front()
+			for n: int in NACHBARN[b]:
+				if not schritte.has(n):
+					schritte[n] = schritte[b] + 1
+					reihe.append(n)
+		alle[start] = schritte
+	return alle
 
 
 ## Raum mit diesem Namen (leer, wenn es ihn nicht gibt).

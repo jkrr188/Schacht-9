@@ -46,6 +46,8 @@ func _alle() -> void:
 	teste_gesundheit()
 	teste_tarnung()
 	teste_atlas()
+	teste_raumgraph()
+	await teste_stoffe()
 	teste_spielgefuehl()
 	teste_einstellungen()
 	teste_herausforderungen()
@@ -1278,6 +1280,84 @@ func teste_boden_und_hall() -> void:
 	hall.room_size = 0.95
 	Klang.raum_hall()
 	nahe(Klang.raum_effekt().room_size, 0.7, "Grube und Schießstand bekommen wieder den Grundhall")
+
+
+## Raum-Graph des Bunkers (BunkerPlan.NACHBARN, abstand): Grundlage für den Raumschlaf.
+func teste_raumgraph() -> void:
+	var n := BunkerPlan.NACHBARN
+	pruefe(n.size() == BunkerPlan.NAMEN.size(), "jeder Bereich hat einen Eintrag im Raum-Graph")
+	pruefe(n[BunkerPlan.EINGANG] == [BunkerPlan.LAGER, BunkerPlan.KANTINE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK],
+		"Schachthalle grenzt an Lager, Kantine, Rüstkammer und (Förderkorb) Hängebank (%s)" % [n[BunkerPlan.EINGANG]])
+	for s in BunkerPlan.SCHOTTE:
+		pruefe(BunkerPlan.abstand(s.von, s.nach) == 1, "Schott %s – %s verbindet Nachbarn" % [BunkerPlan.NAMEN[s.von], BunkerPlan.NAMEN[s.nach]])
+	for a in BunkerPlan.NAMEN.size():
+		pruefe(BunkerPlan.abstand(a, a) == 0, "%s ist von sich selbst 0 Schritte weg" % BunkerPlan.NAMEN[a])
+		pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, a) < 99, "%s ist von der Schachthalle aus erreichbar" % BunkerPlan.NAMEN[a])
+		for b in BunkerPlan.NAMEN.size():
+			pruefe(BunkerPlan.abstand(a, b) == BunkerPlan.abstand(b, a), "Abstand %s – %s gilt in beide Richtungen" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
+	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.EMPFANG) == 2, "Chefetage: zwei Fahrten mit dem Korb")
+	pruefe(BunkerPlan.abstand(BunkerPlan.LABOR, BunkerPlan.REAKTOR) == 1, "Labor und Reaktorhalle sind Nachbarn (Schott und Kammer K)")
+	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.REAKTOR) == 3, "Reaktorhalle: drei Schritte von der Schachthalle")
+	var lager: Rect2 = BunkerPlan.raum("lager").rechteck
+	var in_der_wand := Vector3(lager.position.x - BunkerPlan.WAND / 2.0, 0.5, lager.get_center().y)
+	pruefe(BunkerPlan.bereich_von(in_der_wand) < 0 and BunkerPlan.bereich_nahe(in_der_wand) == BunkerPlan.LAGER, "in der Wand gilt der nächste Raum")
+	pruefe(BunkerPlan.bereich_nahe(Vector3(500, 0, 500)) < 0, "weit draußen: kein Bereich")
+	for b in BunkerPlan.NAMEN.size():
+		var y := BunkerPlan.etage_des_bereichs(b) * BunkerPlan.ETAGE_HOEHE + 1.0
+		pruefe(Bunker.bereich_der_ebene(Bunker.ebene_von(b) | Beleuchtung.ALLGEMEIN, y) == b, "Render-Ebene und Höhe nennen %s" % BunkerPlan.NAMEN[b])
+	pruefe(Bunker.bereich_der_ebene(Bunker.ebene_von(0) | Bunker.ebene_von(1), 1.0) < 0, "zwei Ebenen: kein eindeutiger Bereich")
+	# Durchblicke: in jeder Öffnung zwischen zwei Nachbarn einer, klein wie eine Tür bzw. der Schacht
+	var paare := {}
+	for d in BunkerPlan.durchblicke():
+		var k: AABB = d.kasten
+		pruefe(BunkerPlan.abstand(d.a, d.b) == 1, "Durchblick %s – %s verbindet Nachbarn" % [BunkerPlan.NAMEN[d.a], BunkerPlan.NAMEN[d.b]])
+		pruefe(k.size.x > 0.5 and k.size.z > 0.5 and maxf(k.size.x, k.size.z) <= 8.0 and k.size.y <= 12.0,
+			"Durchblick %s – %s ist so groß wie eine Öffnung (%s)" % [BunkerPlan.NAMEN[d.a], BunkerPlan.NAMEN[d.b], k.size])
+		paare[mini(d.a, d.b) * 100 + maxi(d.a, d.b)] = true
+	for a: int in BunkerPlan.NACHBARN:
+		for b: int in BunkerPlan.NACHBARN[a]:
+			pruefe(paare.has(mini(a, b) * 100 + maxi(a, b)), "zwischen %s und %s gibt es einen Durchblick" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
+
+
+## Werkstoffe (maps/baukasten/stoffe.gd): gleiche Rauschbilder gibt es nur einmal, sie gleichen NoiseTexture2D aufs Bit,
+## und eingefärbte Muster gleichen der Farbe Punkt für Punkt.
+func teste_stoffe() -> void:
+	var a := Stoffe.beton(Color(0.31, 0.32, 0.33))
+	var b := Stoffe.beton(Color(0.41, 0.32, 0.33))
+	pruefe(a != b and a.normal_texture == b.normal_texture, "zwei Betonfarben teilen sich die Normalenkarte")
+	pruefe(Stoffe.metall(Color(0.1, 0.2, 0.3)).roughness_texture == Stoffe.metall(Color(0.3, 0.2, 0.1)).roughness_texture, "Metall teilt sich das Rauheitsbild")
+	for fall in [[Stoffe.verlauf([Color(0.2, 0.25, 0.3), Color(0.5, 0.45, 0.4), Color(0.9, 0.8, 0.7)], [0.0, 0.55, 1.0]), false, 256], [null, true, 128]]:
+		var r := Stoffe.rauschen(0.05, 3, 4711)
+		var ref := NoiseTexture2D.new()
+		ref.width = fall[2]
+		ref.height = fall[2]
+		ref.seamless = true
+		ref.color_ramp = fall[0]
+		ref.as_normal_map = fall[1]
+		ref.bump_strength = 6.0
+		ref.generate_mipmaps = true
+		ref.noise = r
+		var mein := Stoffe.textur(r, fall[0], fall[1], fall[2])
+		Stoffe.fertigstellen()
+		await process_frame
+		var ist := mein.get_image()
+		var soll := ref.get_image()
+		pruefe(ist != null and soll != null and ist.get_data() == soll.get_data(), "Rauschbild gleicht NoiseTexture2D aufs Bit (%s)" % ("Normalen" if fall[1] else "Verlauf"))
+	for ton in [Color(0.2, 0.25, 0.17), Color(0.78, 0.4, 0.08)]:
+		for art in ["paneel", "schalbeton", "hallenboden", "fliesen", "riffelblech"]:
+			var m: StandardMaterial3D = {"paneel": Stoffe.paneel, "schalbeton": Stoffe.schalbeton, "hallenboden": Stoffe.hallenboden,
+				"fliesen": Stoffe.fliesen, "riffelblech": Stoffe.riffelblech}[art].call(ton)
+			var muster: Dictionary = Stoffe._muster[art]
+			var bild := m.albedo_texture.get_image()
+			var schlimmst := 0.0
+			for i in 400:
+				var x := (i * 37) % int(muster.n)
+				var y := (i * 91 + 13) % int(muster.n)
+				var c: Color = muster.farbe.call(x, y, ton)
+				var p := bild.get_pixel(x, y)
+				schlimmst = maxf(schlimmst, maxf(absf(c.r - p.r), maxf(absf(c.g - p.g), absf(c.b - p.b))))
+			pruefe(schlimmst <= 3.0 / 255.0, "%s %s: eingefärbtes Muster gleicht der Farbe Punkt für Punkt (%.1f / 255)" % [art, ton, schlimmst * 255.0])
+	pruefe(Stoffe.paneel(Color(0.3, 0.3, 0.3)).normal_texture == Stoffe.paneel(Color(0.5, 0.2, 0.2), 0.9).normal_texture, "alle Paneele teilen sich das Relief")
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:

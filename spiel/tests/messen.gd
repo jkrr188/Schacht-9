@@ -4,6 +4,8 @@ extends SceneTree
 ##   python3 messen.py                      (Fenster 2560 × 1440, alle Stufen; ruft dieses Skript auf)
 ##   godot --path spiel --script res://tests/messen.gd -- [stufen=0,1] [bilder=240] [zombies=12] [ansichten=halle,lager]
 ##         [lichtblick=aus]   (alle Lampen an lassen, zum Vergleich mit dem Lichtblick)
+##         [raumschlaf=aus]   (alle Räume wach lassen, zum Vergleich mit dem Raumschlaf: sonst ruhen Räume, die mehr als
+##                             einen Raum vom Spieler entfernt sind, und alles auf anderen Etagen)
 ##         [alt=1]            (Kantenglättung, Spiegelungen, Nebel wie vor Dezember 2026: Grafik.wie_frueher)
 ##         [fotos=/ordner]    (nach jeder Messung ein Bild <stufe>-<ansicht>.png, zum Vergleich zweier Läufe)
 ## Mit --gpu-profile (macht messen.py) druckt Godot jedes Bild die Zeit jedes Arbeitsschritts; die Zeilen
@@ -32,10 +34,15 @@ func _init() -> void:
 		stufen.append(int(s))
 	var bilder := int(wahl.get("bilder", "240"))
 	var namen: PackedStringArray = String(wahl.get("ansichten", ",".join(ANSICHTEN.keys()))).split(",", false)
+	var laden := Time.get_ticks_msec()
 	change_scene_to_file.call_deferred("res://maps/bunker/bunker.tscn")
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame
+	await process_frame   # das erste Bild erzeugt die Rauschtexturen (Stoffe.fertigstellen)
+	var ladezeit := (Time.get_ticks_msec() - laden) / 1000.0
 	var bunker := current_scene as Bunker
+	if wahl.get("raumschlaf", "an") == "aus":
+		bunker.raumschlaf.abschalten(true)
 	bunker.regie.set_physics_process(false)
 	var spieler := bunker.spieler
 	spieler.gesundheit.wert = 1.0e9
@@ -51,7 +58,8 @@ func _init() -> void:
 			(bunker.lichtblick.halter[b] as Node3D).visible = true
 	var ansicht := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(ansicht, true)
-	print("Auflösung %s, Renderer %s" % [root.get_visible_rect().size, RenderingServer.get_current_rendering_driver_name()])
+	print("Auflösung %s, Renderer %s, Ladezeit Bunker %.1f s" % [root.get_visible_rect().size,
+		RenderingServer.get_current_rendering_driver_name(), ladezeit])
 	Grafik.wie_frueher = wahl.has("alt")
 	var tabelle: Array[String] = []
 	for stufe in stufen:
@@ -67,6 +75,9 @@ func _init() -> void:
 			spieler._blick = Vector2(o[2], -4.0)
 			var horde := _zombies(bunker, spieler, int(wahl.get("zombies", "12")))
 			for i in 20:   # Schatten, Sonden und Nebel einschwingen lassen
+				await process_frame
+			var ruhe := Time.get_ticks_msec() + int((Raumschlaf.EINSCHLAFEN_NACH + 0.5) * 1000.0)
+			while Time.get_ticks_msec() < ruhe:   # Bereiche der vorigen Ansicht schlafen lassen (Raumschlaf)
 				await process_frame
 			var gpu := 0.0
 			var cpu := 0.0
@@ -84,8 +95,9 @@ func _init() -> void:
 			print("MESSUNG ENDE")
 			if wahl.has("fotos"):
 				root.get_texture().get_image().save_png("%s/%s-%s.png" % [wahl.fotos, Grafik.NAMEN[stufe].to_lower(), name])
-			var zeile := "%-8s %-10s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms  CPU-Render %5.2f ms  Draw Calls %5.0f  Physik-Schritt %5.2f ms  Lampenbereiche an %s" % [
-				Grafik.NAMEN[stufe], name, bild, 1000.0 / bild, gpu / bilder, cpu / bilder, aufrufe / bilder, physik / bilder, _bereiche_an(bunker)]
+			var zeile := "%-8s %-10s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms  CPU-Render %5.2f ms  Draw Calls %5.0f  Physik-Schritt %5.2f ms  Lampenbereiche an %s  wach %s" % [
+				Grafik.NAMEN[stufe], name, bild, 1000.0 / bild, gpu / bilder, cpu / bilder, aufrufe / bilder, physik / bilder,
+				_bereiche_an(bunker), _bereiche_wach(bunker)]
 			print(zeile)
 			tabelle.append(zeile)
 			summe[0] += bild
@@ -109,6 +121,15 @@ func _bereiche_an(bunker: Bunker) -> String:
 		if bunker.lichtblick.an(b):
 			an += BunkerPlan.NAMEN[b].left(2)
 	return an
+
+
+## Welche Bereiche gerade wach sind (Raumschlaf), als Anfangsbuchstaben.
+func _bereiche_wach(bunker: Bunker) -> String:
+	var wach := ""
+	for b: int in bunker.raumschlaf.halter:
+		if bunker.raumschlaf.ist_wach(b):
+			wach += BunkerPlan.NAMEN[b].left(2)
+	return wach
 
 
 ## Ein paar Zombies 6 bis 12 m vor dem Spieler, die auf ihn zulaufen (Haut, Schatten, Animation zählen mit).
