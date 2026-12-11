@@ -206,7 +206,11 @@ func _kill(z: Zombie, zone: StringName) -> void:
 		if stufe("nachschub") > 0.0:
 			_nachschub(int(stufe("nachschub")))
 		if stufe("zeitsplitter") > 0.0 and _glueck(stufe("zeitsplitter")):
-			var feld := Resonanz.zeitriss(1 + mini(int(stufe("zeitdehnung")), 2))
+			# Zeitblase wie Zeitriss I; Zeitdehnung macht sie je Stufe größer und länger (der Stillstand bleibt Stufe II)
+			var feld := Resonanz.zeitriss(1)
+			var dehnung := float(mini(int(stufe("zeitdehnung")), 2))
+			feld.radius = float(feld.radius) * (1.0 + 0.2 * dehnung)
+			feld.dauer = float(feld.dauer) * (1.0 + 0.25 * dehnung)
 			Wirkung.zeitriss(bunker, ort + Vector3(0, 1.0, 0), feld, Resonanz.farbe_von("zeitriss"))
 		if stufe("abpraller") > 0.0 and tiefe < sprung_grenze():
 			_spruenge.append({"zeit": uhr() + ABPRALLER_TAKT, "von": _kopf_von(z), "tiefe": tiefe + 1, "quelle": z.get_instance_id()})

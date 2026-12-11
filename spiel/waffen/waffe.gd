@@ -569,7 +569,7 @@ func resonanz_setzen(art: String, stufe: int) -> void:
 	if has_meta(Wirkung.PAUSE_META):
 		remove_meta(Wirkung.PAUSE_META)
 	resonanz = art if Resonanz.ARTEN.has(art) and stufe > 0 else ""
-	resonanz_stufe = clampi(stufe, 0, Resonanz.STUFEN) if resonanz != "" else 0
+	resonanz_stufe = Resonanz.stufe_begrenzen(stufe) if resonanz != "" else 0
 	_werte_neu()
 	magazin.inhalt = magazin.groesse
 	munition_auffuellen()
@@ -594,12 +594,14 @@ func _werte_neu() -> void:
 	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
 
 
-## Schmale Leiterbahnen auf beiden Seiten lassen Metall, Holz und Aufsätze sichtbar.
+## Schmale Leiterbahnen auf beiden Seiten lassen Metall, Holz und Aufsätze sichtbar; dazu Bauteil und Glut im Metall
+## (ResonanzOptik).
 func _resonanz_zeigen() -> void:
 	if _resonanzbahn:
 		_halter.remove_child(_resonanzbahn)
 		_resonanzbahn.queue_free()
 		_resonanzbahn = null
+	ResonanzOptik.glut_entfernen(_modell)
 	var farbe := Resonanz.farbe_von(resonanz)
 	var blitz_stoff := _blitz_quad.material as StandardMaterial3D
 	blitz_stoff.albedo_color = Color(1.0, 0.8, 0.5) if resonanz == "" else farbe.lightened(0.27)
@@ -610,7 +612,7 @@ func _resonanz_zeigen() -> void:
 	var stoff := ShaderMaterial.new()
 	stoff.shader = preload("res://magie/resonanzbahn.gdshader")
 	stoff.set_shader_parameter("farbe", farbe)
-	stoff.set_shader_parameter("stufe", float(resonanz_stufe))
+	stoff.set_shader_parameter("stufe", float(resonanz_stufe + 1))   # Bahnen hell wie früher II bzw. III
 	_resonanzbahn = Node3D.new()
 	_halter.add_child(_resonanzbahn)
 	var metallbox := Bau.umriss(_modell)
@@ -628,6 +630,7 @@ func _resonanz_zeigen() -> void:
 	_optik = ResonanzOptik.new()
 	_optik.einrichten(self, quer)
 	_resonanzbahn.add_child(_optik)
+	_optik.glut_an(_modell, daten.skala)
 
 
 ## Setzt die Modelle der Aufsätze an die Waffe und verschiebt Mündung und Visierlinie.

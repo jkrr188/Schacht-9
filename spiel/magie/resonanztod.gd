@@ -7,7 +7,7 @@ extends RefCounted
 ##   Kristallsaat  – er erstarrt zu Kristall, Spitzen wachsen heraus, dann zerspringt er
 ##   Seelenfaden   – er wird grau, seine Seele steigt rot auf und fliegt zum Spieler
 ##   Zeitriss      – er erstarrt in Gold unter tickenden Uhrringen und rieselt als Goldsand weg
-## Stufe III legt Lichtblitz, mehr Teilchen und eine zweite Welle drauf. Statuen und Geister sind gebackene Abbilder der
+## Stufe II legt Lichtblitz, mehr Teilchen und eine zweite Welle drauf. Statuen und Geister sind gebackene Abbilder der
 ## Pose (bake_mesh_from_current_skeleton_pose); der echte Zombie verschwindet dann über Zombie.zerfallen().
 ## Höchstens MAX_GLEICHZEITIG laufen zugleich, darüber leuchtet der Zombie nur auf (Bildrate).
 
@@ -66,7 +66,7 @@ static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 	welt.add_child(loch)
 	loch.global_position = mitte
 	loch.add_child(Wirkung._kugel(0.2, Color(0.0, 0.0, 0.01), false))
-	for i in stufe:
+	for i in stufe + 1:
 		var ring := MeshInstance3D.new()
 		var torus := TorusMesh.new()
 		torus.inner_radius = 0.3 + i * 0.07
@@ -91,15 +91,14 @@ static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 	s.tween_property(dreh, "scale", Vector3.ONE * 0.02, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	s.tween_callback(func(): _knall(welt, mitte, farbe, stufe, 1.0))
 	s.tween_callback(dreh.queue_free)
-	if stufe >= 2:
-		var sog := Schussspur.teilchen(welt, mitte, Schussspur.kugel_mesh(0.02, Wirkung._leucht(farbe.lightened(0.3), 1.0)), 10 + stufe * 8, 0.5)
-		sog.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
-		sog.emission_sphere_radius = 1.3
-		sog.radial_accel_min = -14.0
-		sog.radial_accel_max = -9.0
-		sog.tangential_accel_min = 4.0
-		sog.tangential_accel_max = 7.0
-		sog.gravity = Vector3.ZERO
+	var sog := Schussspur.teilchen(welt, mitte, Schussspur.kugel_mesh(0.02, Wirkung._leucht(farbe.lightened(0.3), 1.0)), 18 + stufe * 8, 0.5)
+	sog.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	sog.emission_sphere_radius = 1.3
+	sog.radial_accel_min = -14.0
+	sog.radial_accel_max = -9.0
+	sog.tangential_accel_min = 4.0
+	sog.tangential_accel_max = 7.0
+	sog.gravity = Vector3.ZERO
 	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 1.0)
 	return 0.9
 
@@ -115,7 +114,7 @@ static func _ueberspannung(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 	var t := z.create_tween()
 	t.tween_property(stoff, "shader_parameter/mischung", 0.95, 0.45)
 	t.parallel().tween_property(stoff, "shader_parameter/hell", 0.12, 0.6)
-	var zuckungen := 6 + stufe * 2
+	var zuckungen := 8 + stufe * 2
 	for i in zuckungen:
 		t.parallel().tween_callback(func(): _zucken(welt, z, farbe, stufe)).set_delay(i * 0.08)
 	t.tween_callback(func(): _zucken_ende(z))
@@ -123,7 +122,7 @@ static func _ueberspannung(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 	t.parallel().tween_property(stoff, "shader_parameter/leucht", Color(1.0, 0.45, 0.15), 0.6)   # Glut statt Strom
 	t.parallel().tween_property(stoff, "shader_parameter/glanz", 0.25, 1.2)
 	t.parallel().tween_property(stoff, "shader_parameter/risse", 0.35, 1.2)
-	if stufe >= 3:
+	if stufe >= 2:
 		for i in 4:
 			var winkel := TAU * i / 4.0 + randf() * 0.6
 			var boden := z.global_position + Vector3(cos(winkel), 0.02, sin(winkel)) * randf_range(1.0, 1.7)
@@ -158,7 +157,7 @@ static func _zucken(welt: Node, z: Zombie, farbe: Color, stufe: int) -> void:
 	if z._anim:
 		z._anim.speed_scale = randf_range(0.0, 2.6)
 	var fuss := z.global_position
-	for i in 1 + int(stufe >= 2):
+	for i in 1 + stufe:
 		var a := fuss + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.7), randf_range(-0.3, 0.3))
 		var b := fuss + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.7), randf_range(-0.3, 0.3))
 		Wirkung.blitz(welt, a, b, farbe.lightened(0.35), 0.07)
@@ -174,7 +173,7 @@ static func _echo(welt: Node, z: Zombie, stufe: int, richtung: Vector3, farbe: C
 	var brust := z.global_position + Vector3.UP * 1.1
 	var seite := flach.cross(Vector3.UP)
 	Resonanztreffer.aufleuchten(z, farbe, 1.1)
-	for i in 1 + stufe:
+	for i in 2 + stufe:
 		var stoff := _geist_stoff(farbe, 0.75 - i * 0.1, 0.12)
 		stoff.set_shader_parameter("streifen", 1.0)
 		var bild := _abbild(welt, z, stoff)
@@ -186,7 +185,7 @@ static func _echo(welt: Node, z: Zombie, stufe: int, richtung: Vector3, farbe: C
 		t.parallel().tween_property(stoff, "shader_parameter/staerke", 0.0, 0.55).set_ease(Tween.EASE_IN)
 		t.tween_callback(bild.queue_free)
 	Schussspur.ring(welt, brust, flach, 0.3, farbe, 0.5, 4.0, 0.45)
-	if stufe >= 3:
+	if stufe >= 2:
 		var w := welt.create_tween()
 		w.tween_interval(0.12)
 		w.tween_callback(func(): Schussspur.ring(welt, brust, flach, 0.3, farbe, 0.5, 5.5, 0.5))
@@ -213,7 +212,7 @@ static func _kristall(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	glas.emission = farbe
 	glas.emission_energy_multiplier = 2.2
 	glas.rim_enabled = true
-	for i in 6 + stufe * 3:
+	for i in 9 + stufe * 3:
 		var winkel := randf() * TAU
 		var raus := Vector3(cos(winkel), randf_range(-0.3, 0.9), sin(winkel)).normalized()
 		var ort := fuss + Vector3(0, randf_range(0.35, 1.7), 0) + Vector3(raus.x, 0, raus.z) * 0.12
@@ -299,7 +298,7 @@ static func _seele(welt: Node, z: Zombie, stufe: int, farbe: Color, spieler: Nod
 		s.tween_property(dreh, "global_position", oben + Vector3.UP * 1.5, 0.6)
 		s.parallel().tween_property(stoff, "shader_parameter/staerke", 0.0, 0.6)
 	s.tween_callback(dreh.queue_free)
-	if stufe >= 3:
+	if stufe >= 2:
 		_lichtblitz(welt, brust, farbe, 3.0)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), brust, 2.0, 0.8)
 	return 1.1
@@ -314,7 +313,7 @@ static func _gold(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var statue := _abbild(welt, z, stoff)
 	z.zerfallen()
 	var gold := Wirkung._leucht(farbe, 0.95)
-	for i in 1 + int(stufe >= 3):
+	for i in stufe:
 		var uhr := Node3D.new()
 		statue.add_child(uhr)
 		uhr.position = Vector3(0, 0.75 + i * 0.6, 0)
@@ -349,7 +348,7 @@ static func _gold(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	t.tween_property(stoff, "shader_parameter/zerfall", 1.0, 1.3).set_ease(Tween.EASE_IN_OUT)
 	t.parallel().tween_property(gold, "albedo_color:a", 0.0, 1.3).set_ease(Tween.EASE_IN)
 	t.tween_callback(statue.queue_free)
-	if stufe >= 3:
+	if stufe >= 2:
 		_lichtblitz(welt, fuss + Vector3.UP, farbe, 3.0)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("zeit"), fuss + Vector3.UP, 1.0, 0.7)
 	return 1.8
@@ -438,11 +437,11 @@ static func _knall(welt: Node, ort: Vector3, farbe: Color, stufe: int, groesse: 
 	t.chain().tween_callback(kugel.queue_free)
 	Schussspur.ring(welt, Vector3(ort.x, ort.y - 0.85, ort.z), Vector3.UP, 0.4 * groesse, farbe, 0.4, 4.0 + stufe, 0.4)
 	Wirkung._funken(welt, ort, farbe, 10 + stufe * 6)
-	if stufe >= 3:
+	if stufe >= 2:
 		_lichtblitz(welt, ort, farbe, 5.0)
 
 
-## Kurzer farbiger Lichtschein (nur Stufe III, damit nicht zu viele Lichter gleichzeitig brennen).
+## Kurzer farbiger Lichtschein (nur Stufe II, damit nicht zu viele Lichter gleichzeitig brennen).
 static func _lichtblitz(welt: Node, ort: Vector3, farbe: Color, staerke: float) -> void:
 	var licht := OmniLight3D.new()
 	licht.light_color = farbe

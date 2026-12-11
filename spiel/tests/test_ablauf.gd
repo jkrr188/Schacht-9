@@ -48,6 +48,7 @@ func _alle() -> void:
 	await teste_granaten_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_resonanzen_im_testraum()
+	await teste_resonanz_stufe_zwei()
 	Engine.time_scale = 1.0
 	await teste_zielwahl_im_testraum()
 	Engine.time_scale = 1.0
@@ -1434,20 +1435,46 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	pruefe(b.licht.strom or wahl.hindernis(sp) == "Kein Strom", "ohne Strom läuft die Kammer nicht (%s)" % wahl.hindernis(sp))
 	var strom := k.strom_da
 	k.strom_da = func() -> bool: return true   # Strom erst später in teste_strom
+	# die Shows dauern: solange keine Angriffe der Welle (wie in teste_strom)
+	b.regie.set_physics_process(false)
+	for lebend: Zombie in b.regie.lebend.duplicate():
+		lebend.zurueckziehen()
+	sp.gesundheit.wert = sp.gesundheit.maximum
 	pruefe(wahl.hindernis(sp) == "" and wahl.kosten == 5000 and wahl.text.begins_with("Singularität I für"), "Singularität I kostet 5000 (%s)" % wahl.text)
 	var stand := b.konto.stand
 	var schaden := w.werte.schaden
 	pruefe(wahl.benutzen(sp) and b.konto.stand == stand - 5000, "Singularität gekauft")
 	pruefe(w.in_kammer and not w.kann_schiessen(), "Waffe liegt in der Kammer und schießt nicht")
 	pruefe(wahl.hindernis(sp) == "Die Kammer arbeitet", "währenddessen kein zweiter Auftrag")
-	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.DAUER + 2.0), "Waffe kommt zurück")
+	pruefe(k.stufe_laeuft == 1 and k._schwebe != null and k._glut != null, "Stimmwerk: die Waffe schwebt mit Glut zwischen den Zinken")
+	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.dauer(1) + 2.0), "Waffe kommt zurück")
+	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[1].size(), "Stufe I: ein Hammerschlag (%d)" % k.schlaege)
 	pruefe(w.resonanz == "singularitaet" and w.resonanz_stufe == 1 and w.werte.schaden >= schaden * 1.9, "aufgeladen: Singularität I, doppelter Schaden")
+	pruefe(w._optik != null and w._optik._glut != null, "die aufgeladene Waffe glüht")
 	await process_frame
 	await process_frame
 	pruefe(w.anzeige_name().ends_with("Singularität I") and b.hud._waffen_name.text == w.anzeige_name(), "HUD zeigt den neuen Namen")
 	pruefe(w.hat_aufsatz("schalldaempfer"), "Aufsätze bleiben bei der Resonanz")
 	wahl.hindernis(sp)
-	pruefe(wahl.kosten == 15000 and wahl.text.begins_with("Singularität II"), "danach wird Stufe II angeboten (%s)" % wahl.text)
+	pruefe(wahl.kosten == Resonanz.preis(2) and wahl.text.begins_with("Singularität II") and wahl.text.ends_with(Resonanz.zwei_name("singularitaet")),
+		"danach wird Stufe II mit ihrem Effekt angeboten (%s)" % wahl.text)
+	# Stufe II: drei Schläge, Strahl und Überschwingen, das Zombies in der Nähe wegwirft
+	var nah := _sucher(b, sp, k.global_position + k.global_basis * Vector3(2.5, 0, 0.5))
+	nah.leben = 1.0e7
+	nah.set_physics_process(false)
+	pruefe(k.ueberschwingen() >= 1 and nah._stoss.length() > 1.0, "das Überschwingen wirft Zombies in der Nähe weg")
+	nah._stoss = Vector3.ZERO
+	stand = b.konto.stand
+	pruefe(wahl.benutzen(sp) and b.konto.stand == stand - Resonanz.preis(2) and k.stufe_laeuft == 2, "Singularität II gekauft")
+	pruefe(await warte_bis(func(): return k._strahl.visible, Resonanzkammer.dauer(2)), "Stufe II: Strahl auf die Waffe")
+	pruefe(await warte_bis(func(): return nah._stoss.length() > 1.0, Resonanzkammer.dauer(2)), "das Finale wirft den Zombie neben der Kammer weg")
+	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.dauer(2) + 2.0), "Waffe kommt nach Stufe II zurück")
+	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[2].size() and w.resonanz_stufe == 2, "Stufe II: drei Hammerschläge (%d)" % k.schlaege)
+	nah.queue_free()
+	wahl.hindernis(sp)
+	pruefe(wahl.stufe == 0 and wahl.hindernis(sp) == "Schon höchste Stufe", "über Stufe II geht es nicht")
+	w.resonanz_setzen("singularitaet", 3)
+	pruefe(w.resonanz_stufe == 2, "alte Stufe III wird zu II")
 	# Effekte im Spiel: jede Resonanz an einem Zombie auslösen, ohne Fehler
 	var z := _sucher(b, sp, sp.global_position + Vector3(3, 0, 0))
 	z.leben = 1.0e7
@@ -1456,15 +1483,16 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	z.verletzt.connect(func(_z, _zone, _m, _t): treffer[w.resonanz] = treffer.get(w.resonanz, 0) + 1)
 	Wirkung.immer = true
 	for art: String in ["singularitaet", "ueberspannung", "echo", "kristallsaat"]:
-		w.resonanz_setzen(art, 3)
+		w.resonanz_setzen(art, Resonanz.STUFEN)
 		for i in 8:
 			w.set_meta(Wirkung.PAUSE_META, 0)
 			Wirkung.ausloesen(w, z, 10.0, &"koerper", z.global_position + Vector3(0, 1, 0), Vector3.RIGHT, false)
 		await warte(1.6)
 		pruefe(treffer.get(art, 0) > 0, "%s macht Schaden (%d Treffer)" % [art, treffer.get(art, 0)])
 	Wirkung.immer = false
-	w.resonanz_setzen("zeitriss", 3)
-	Wirkung.zeitriss(current_scene, z.global_position, Resonanz.zeitriss(3), Color.GOLD)
+	_resonanzen_abraeumen()   # Tochterlöcher, Kugelblitze und Dornen der Stufe II
+	w.resonanz_setzen("zeitriss", Resonanz.STUFEN)
+	Wirkung.zeitriss(current_scene, z.global_position, Resonanz.zeitriss(Resonanz.STUFEN), Color.GOLD)
 	await warte(0.5)
 	pruefe(float(z.get_meta(Wirkung.ZEITLUPE_META, 1.0)) < 0.5, "im Zeitriss läuft der Zombie langsam")
 	z.zeitfeld_setzen(-1, 0.7)
@@ -1474,15 +1502,17 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	sp.gesundheit.schaden(40.0)
 	var vorher := sp.gesundheit.wert
 	Wirkung.seelenfaden(current_scene, z.global_position, sp, 14.0, Color.RED)
-	pruefe(sp.gesundheit.wert > vorher, "Seelenfaden heilt")
-	await warte(Resonanz.zeitriss(3).dauer + 0.5)
+	pruefe(sp.gesundheit.wert > vorher, "Seelenfaden heilt (%.0f → %.0f, tot: %s)" % [vorher, sp.gesundheit.wert, sp.gesundheit.tot])
+	await warte(Resonanz.zeitriss(Resonanz.STUFEN).dauer + 0.5)
 	pruefe(not is_instance_valid(z) or not z.has_meta(Wirkung.ZEITLUPE_META), "nach dem Zeitriss wieder normal")
 	if is_instance_valid(z):
 		z.queue_free()
+	_resonanzen_abraeumen()
 	w.resonanz_setzen("", 0)
 	pruefe(w.anzeige_name() == w.daten.name, "Resonanz lässt sich entfernen")
 	b.regie.statistik.kills = kills_vorher   # die Statistik am Ende zählt nur den Kill aus teste_welle
 	k.strom_da = strom
+	b.regie.set_physics_process(true)
 
 
 func teste_strom(b: Bunker) -> void:
@@ -1560,25 +1590,26 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 	var sp := b.spieler
 	var w := sp.waffe
 	for art: String in Resonanz.ARTEN:
-		for stufe in [1, 3]:
+		for stufe in [1, 2]:
 			w.resonanz_setzen(art, stufe)
 			pruefe(w._optik != null and w._optik.art == art and w._optik.stufe == stufe and w._optik.get_child_count() > 1,
 				"%s %d: eigenes Bauteil an der Waffe" % [art, stufe])
-			pruefe((w._optik._licht != null) == (stufe == 3), "%s %d: Lichtschein nur auf Stufe III" % [art, stufe])
+			pruefe((w._optik._licht != null) == (stufe == 2), "%s %d: Lichtschein nur auf Stufe II" % [art, stufe])
+			pruefe(w._optik._glut != null and _hat_glut(w._modell), "%s %d: Glut im Metall der Waffe" % [art, stufe])
 	await process_frame
 	await process_frame
 	# Schussspur: jede Resonanz legt Knoten in die Welt, die nach kurzer Zeit wieder weg sind
 	var welt := current_scene
 	for art: String in Resonanz.ARTEN:
 		var vorher := welt.get_child_count()
-		Schussspur.zeichnen(welt, art, 3, sp.global_position + Vector3(0, 1.5, 0), sp.global_position + Vector3(0, 1.5, -12), Color.WHITE)
+		Schussspur.zeichnen(welt, art, 2, sp.global_position + Vector3(0, 1.5, 0), sp.global_position + Vector3(0, 1.5, -12), Color.WHITE)
 		pruefe(welt.get_child_count() > vorher, "%s zeichnet eine Schussspur" % art)
 	# Treffer leuchtet den Zombie auf, tödliche Treffer starten den eigenen Tod
 	Wirkung.immer = true
 	var kills_vorher: int = b.regie.statistik.kills
 	var liegen: Array[Zombie] = []
 	for art: String in Resonanz.ARTEN:
-		w.resonanz_setzen(art, 3)
+		w.resonanz_setzen(art, 2)
 		var z := _sucher(b, sp, sp.global_position + Vector3(2.5, 0, 2.5))
 		z.leben = 1.0e7   # Kristalle, Soglöcher und Seelenlichter der vorigen Resonanzen töten ihn nicht vorzeitig
 		liegen.append(z)
@@ -1605,7 +1636,16 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 	Wirkung.immer = false
 	w.resonanz_setzen("", 0)
 	pruefe(w._optik == null, "ohne Resonanz kein Bauteil")
+	pruefe(not _hat_glut(w._modell), "ohne Resonanz keine Glut")
 	b.regie.statistik.kills = kills_vorher
+
+
+## true, wenn ein Netz des Modells die Glut der Resonanz trägt (ResonanzOptik.glut_anlegen).
+func _hat_glut(modell: Node) -> bool:
+	for m: MeshInstance3D in modell.find_children("*", "MeshInstance3D", true, false):
+		if m.material_overlay is ShaderMaterial and (m.material_overlay as ShaderMaterial).shader == ResonanzOptik.GLUT:
+			return true
+	return false
 
 
 func _sucher(welt: Node3D, sp: Spieler, ort: Vector3) -> Zombie:
@@ -3502,8 +3542,9 @@ func teste_resonanzen_im_testraum() -> void:
 	var hinten := _spezial(raum, sp, "", Vector3(0, 0.05, 2.5))   # hinter der Wand (z = 0)
 	for z in [links, rechts, hinten]:
 		z.leben = 1.0e6
-	var w := Resonanz.singularitaet(3)
-	w.stufe = 3
+	var w := Resonanz.singularitaet(Resonanz.STUFEN)
+	w.stufe = Resonanz.STUFEN
+	w.toechter = 0   # Tochterlöcher prüft teste_resonanz_stufe_zwei, hier würden sie die Geschleuderten wieder fangen
 	var loch := Wirkung.singularitaet(raum, Vector3(0, 0.7, -2.0), w, 40.0, lila)
 	await warte(1.2)
 	var mitte := Vector2(0, -2.0)
@@ -3560,8 +3601,9 @@ func teste_resonanzen_im_testraum() -> void:
 		z.queue_free()
 	# 4) Kristallsaat: bremst, ein Kill sprengt den Kristall sofort, Splitter säen weiter
 	Wirkung.immer = true
-	var k := Resonanz.kristallsaat(3)
-	k.stufe = 3
+	var k := Resonanz.kristallsaat(Resonanz.STUFEN)
+	k.stufe = Resonanz.STUFEN
+	k.dornen_radius = 0.0   # das Dornenfeld (Stufe II) bremst sonst weiter
 	var wirt := _spezial(raum, sp, "", Vector3(2, 0.05, -3))
 	var nebenan := _spezial(raum, sp, "", Vector3(3, 0.05, -3.5))
 	nebenan.leben = 1.0e6
@@ -3592,8 +3634,8 @@ func teste_resonanzen_im_testraum() -> void:
 	naher.queue_free()
 	_resonanzen_abraeumen()
 	# 6) Zeitriss: Schaden in der Blase kommt als Zeitschuld noch einmal
-	var zr := Resonanz.zeitriss(3)
-	zr.stufe = 3
+	var zr := Resonanz.zeitriss(Resonanz.STUFEN)
+	zr.stufe = Resonanz.STUFEN
 	zr.dauer = 0.8
 	var schuldner := _spezial(raum, sp, "", Vector3(-3, 0.05, -5))
 	schuldner.leben = 1000.0
@@ -3604,6 +3646,151 @@ func teste_resonanzen_im_testraum() -> void:
 	await warte(0.8)
 	nahe_genug(schuldner.leben, 900.0 - 100.0 * float(zr.schuld), "beim Platzen wird die Zeitschuld ausgezahlt")
 	schuldner.queue_free()
+
+
+## Stufe II jeder Resonanz (magie/): Tochterlöcher, Kugelblitz, Geisterschütze, Dornenfeld, Seelennova, Stillstand.
+func teste_resonanz_stufe_zwei() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	# 1) Tochterlöcher: der Kollaps reißt kleine Löcher auf, die selbst keine Töchter haben
+	var s1 := Resonanz.singularitaet(1)
+	s1.stufe = 1
+	s1.dauer = 0.4
+	var einzeln := Wirkung.singularitaet(raum, Vector3(0, 0.7, -4.0), s1, 40.0, Resonanz.farbe_von("singularitaet")).get_instance_id()
+	pruefe(await warte_bis(func(): return not is_instance_id_valid(einzeln), 2.0)
+		and get_nodes_in_group(Wirkung.GRUPPE_DAUER).filter(func(n): return n is Sogloch).is_empty(), "Stufe I: das Loch kollabiert ohne Töchter")
+	var s2 := Resonanz.singularitaet(2)
+	s2.stufe = 2
+	s2.dauer = 0.4
+	var opfer := _spezial(raum, sp, "", Vector3(1.0, 0.05, -4.0))
+	opfer.leben = 1.0e6
+	Wirkung.singularitaet(raum, Vector3(0, 0.7, -4.0), s2, 40.0, Resonanz.farbe_von("singularitaet"))
+	await warte(0.75)
+	var toechter := get_nodes_in_group(Wirkung.GRUPPE_DAUER).filter(func(n): return n is Sogloch and n.ist_tochter())
+	pruefe(toechter.size() == int(s2.toechter),
+		"Stufe II: %d Tochterlöcher nach dem Kollaps (%d)" % [int(s2.toechter), toechter.size()])
+	for t in toechter:
+		pruefe(Vector2(t.global_position.x, t.global_position.z).distance_to(Vector2(0, -4.0)) > 1.5, "Tochterloch am Rand der Druckwelle")
+	await warte(float(s2.tochter_dauer) + 0.8)
+	pruefe(get_nodes_in_group(Wirkung.GRUPPE_DAUER).filter(func(n): return n is Sogloch).is_empty(), "Töchter kollabieren ohne neue Töchter")
+	opfer.queue_free()
+	# 2) Kugelblitz: die Entladung lässt eine Kugel zurück, die treibt und einschlägt
+	if sp.waffe == null:
+		sp.arsenal.geben(Arsenal.daten("dienstpistole"), false)
+		await warte_bis(func(): return sp.waffe != null, 2.0)
+	var w := sp.waffe
+	pruefe(w != null, "Spieler hat eine Waffe")
+	if w == null:
+		return
+	var ziel := _spezial(raum, sp, "", Vector3(2.0, 0.05, -3.0))
+	ziel.leben = 1.0e6
+	w.resonanz_setzen("ueberspannung", 1)
+	for i in int(Resonanz.ueberspannung(1).ladung):
+		Wirkung.ausloesen(w, ziel, 1.0, &"koerper", ziel.global_position + Vector3(0, 1, 0), Vector3.FORWARD, false)
+	pruefe(get_nodes_in_group(Kugelblitz.GRUPPE).is_empty(), "Stufe I: Entladung ohne Kugelblitz")
+	w.resonanz_setzen("ueberspannung", 2)
+	ziel.set_meta(Wirkung.LADUNG_META, 0)
+	for i in int(Resonanz.ueberspannung(2).ladung):
+		Wirkung.ausloesen(w, ziel, 1.0, &"koerper", ziel.global_position + Vector3(0, 1, 0), Vector3.FORWARD, false)
+	pruefe(get_nodes_in_group(Kugelblitz.GRUPPE).size() == 1, "Stufe II: die Entladung lässt einen Kugelblitz zurück")
+	var vorher := ziel.leben
+	await warte(0.6)
+	pruefe(ziel.leben < vorher, "der Kugelblitz schlägt in den Zombie ein (%.0f)" % (vorher - ziel.leben))
+	var u2 := Resonanz.ueberspannung(2)
+	for i in Kugelblitz.HOECHSTENS + 1:
+		Kugelblitz.rufen(raum, Vector3(-2.0, 1.3, -3.0), u2, 40.0, Color.CYAN)
+	pruefe(get_nodes_in_group(Kugelblitz.GRUPPE).size() == Kugelblitz.HOECHSTENS, "höchstens %d Kugelblitze" % Kugelblitz.HOECHSTENS)
+	_resonanzen_abraeumen()
+	await process_frame
+	# 3) Geisterschütze: auf Stufe II schwebt ein Geisterbild neben der Waffe und rächt jeden Kill
+	w.resonanz_setzen("echo", 1)
+	pruefe(w._optik != null and w._optik._schuetze == null, "Echo I: kein Geisterschütze")
+	w.resonanz_setzen("echo", 2)
+	pruefe(w._optik != null and w._optik._schuetze != null, "Echo II: Geisterschütze an der Waffe")
+	var beute := _spezial(raum, sp, "", Vector3(-1.5, 0.05, -5.5))
+	beute.leben = 1.0
+	vorher = ziel.leben
+	var punkt := beute.global_position + Vector3(0, 1, 0)
+	var tot := beute.treffer(10.0, &"koerper", punkt, Vector3.FORWARD)
+	Wirkung.ausloesen(w, beute, 0.0, &"koerper", punkt, Vector3.FORWARD, tot)   # 0 Schaden: es trifft nur die Rache
+	await warte(0.5)
+	pruefe(vorher - ziel.leben >= w.werte.schaden * float(Resonanz.echo(2).rache) * 0.8,
+		"der Geisterschütze rächt den Kill am nächsten Zombie (%.0f)" % (vorher - ziel.leben))
+	# 4) Dornenfeld: wo ein Kristall platzt, wachsen Dornen, die bremsen und stechen
+	var k := Resonanz.kristallsaat(2)
+	k.stufe = 2
+	k.saat = 0.0
+	var wirt := _spezial(raum, sp, "", Vector3(2.0, 0.05, -6.0))
+	var daneben := _spezial(raum, sp, "", Vector3(2.8, 0.05, -6.0))
+	daneben.leben = 1.0e6
+	Wirkung.kristall(raum, wirt, wirt.global_position + Vector3(0, 1.2, 0), k, 40.0, Resonanz.farbe_von("kristallsaat"))
+	wirt.treffer(1.0e4, &"koerper", wirt.global_position + Vector3(0, 1, 0), Vector3.FORWARD)
+	await process_frame
+	await process_frame
+	var felder := get_nodes_in_group(Dornenfeld.GRUPPE)
+	pruefe(felder.size() == 1, "Stufe II: der geplatzte Kristall lässt ein Dornenfeld wachsen")
+	if felder.size() == 1:
+		pruefe(absf((felder[0] as Node3D).global_position.y) < 0.1, "die Dornen stehen auf dem Boden")
+	await physics_frame
+	await physics_frame
+	vorher = daneben.leben
+	pruefe(float(daneben.get_meta(Wirkung.ZEITLUPE_META, 1.0)) <= float(k.dornen_bremse) + 0.01, "das Dornenfeld bremst")
+	await warte(Dornenfeld.TAKT + 0.1)
+	pruefe(daneben.leben < vorher, "das Dornenfeld sticht")
+	await warte(float(k.dornen_dauer))
+	pruefe(get_nodes_in_group(Dornenfeld.GRUPPE).is_empty() and not daneben.has_meta(Wirkung.ZEITLUPE_META), "die Dornen ziehen sich zurück")
+	daneben.queue_free()
+	# 5) Seelennova: fällt das Leben tief, stürzen die Lichter in den Spieler, heilen ihn und werfen Zombies weg
+	var sl := Resonanz.seelenfaden(2)
+	sl.stufe = 2
+	var nah := _spezial(raum, sp, "", sp.global_position + Vector3(3.0, 0, -1.0))
+	nah.leben = 1.0e6
+	for i in int(sl.lichter):
+		Seelenlicht.rufen(raum, sp.global_position + Vector3(0, 1, -1), sp, sl, 40.0, Resonanz.farbe_von("seelenfaden"))
+	sp.gesundheit.wert = sp.gesundheit.maximum * 0.2
+	var leben_sp := sp.gesundheit.wert
+	await physics_frame
+	await physics_frame
+	pruefe(sp.gesundheit.wert >= leben_sp + float(sl.nova_heilung) * float(sl.lichter) * 0.9, "die Nova heilt je Licht")
+	pruefe(nah.leben < 1.0e6 and nah._stoss.length() > 1.0, "die Nova trifft und wirft den Zombie weg")
+	pruefe(not Seelenlicht.nova_bereit(sp), "danach braucht die Nova eine Pause")
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	sp.remove_meta(Seelenlicht.NOVA_META)
+	nah.queue_free()
+	_resonanzen_abraeumen()
+	# 6) Stillstand: in der Blase steht die Zeit erst ganz still, dann taut alles auf
+	var zr := Resonanz.zeitriss(2)
+	zr.stufe = 2
+	var steif := _spezial(raum, sp, "", Vector3(-3.0, 0.05, -5.0))
+	steif.leben = 1.0e6
+	var feld := Wirkung.zeitriss(raum, steif.global_position, zr, Resonanz.farbe_von("zeitriss"))
+	await warte(0.4)
+	pruefe(feld._eingefroren.has(steif.get_instance_id()) and steif._festgenietet > 0.0, "Stillstand: der Zombie ist festgenagelt")
+	pruefe(steif._anim == null or steif._anim.speed_scale == 0.0, "Stillstand: die Animation steht")
+	await warte(float(zr.stillstand))
+	pruefe(feld.eingefroren() == 0 and (steif._anim == null or steif._anim.speed_scale == 1.0), "nach dem Stillstand taut er auf")
+	pruefe(float(steif.get_meta(Wirkung.ZEITLUPE_META, 1.0)) < 0.5, "danach läuft die Zeitlupe weiter")
+	var z1 := Resonanz.zeitriss(1)
+	z1.stufe = 1
+	var feld1 := Wirkung.zeitriss(raum, Vector3(3.0, 0.05, -5.0), z1, Color.GOLD)
+	pruefe(feld1.stillstand == 0.0, "Stufe I: kein Stillstand")
+	feld.queue_free()
+	feld1.queue_free()
+	steif.queue_free()
+	ziel.queue_free()
+	w.resonanz_setzen("", 0)
+	_resonanzen_abraeumen()
+	await process_frame
 
 
 func _resonanzen_abraeumen() -> void:

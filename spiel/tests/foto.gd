@@ -15,7 +15,9 @@ extends SceneTree
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            siegel=1 (Run: Akt 2, Versiegelung im Privatlabor läuft; Ansicht mit 6. Wert 24)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
-##            wirkung=singularitaet:3 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
+##            wirkung=singularitaet:2 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
+##            wirkung=nova (Seelennova: drei Seelenlichter, Leben tief) · stimmwerk=echo:2 (Resonanzkammer arbeitet; stimmzeit=2.5
+##            Sekunden in die Show, dann steht alles still; ohne ansichten= Fotos von vorn, blicke=abstand,seite,nick;…)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
@@ -170,6 +172,8 @@ func _init() -> void:
 			(szene.find_children("*", "Pausenmenue", true, false)[0] as Pausenmenue).einstellungen_oeffnen()
 		for i in 40:
 			await process_frame
+	if wahl.has("stimmwerk") and szene is Bunker:
+		await _stimmwerk_zeigen(szene as Bunker, spieler, String(wahl.stimmwerk), float(wahl.get("stimmzeit", "2.5")), wahl)
 	if wahl.has("wirkung"):
 		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
@@ -197,7 +201,7 @@ var wahl_zeitlupe := 1.0   ## zeitlupe=0.03: Spieltempo während der Wirkung (Ex
 func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> void:
 	var teile := wert.split(":")
 	var art := teile[0]
-	var stufe := int(teile[1]) if teile.size() > 1 else 3
+	var stufe := int(teile[1]) if teile.size() > 1 else Resonanz.STUFEN
 	if art == "kern":
 		stufe = int(teile[2]) if teile.size() > 2 else 2
 	if Resonanz.ARTEN.has(art):
@@ -233,6 +237,15 @@ func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> vo
 		"ueberspannung":
 			for i in int(Resonanz.ueberspannung(stufe).ladung):
 				Wirkung.ausloesen(sp.waffe, mitte, 10.0, &"koerper", punkt, vorne, false)
+		"nova":
+			# Seelennova: Lichter um den Spieler, das Leben fällt unter die Schwelle
+			var w := Resonanz.seelenfaden(2)
+			w.stufe = 2
+			for i in int(w.lichter):
+				Seelenlicht.rufen(welt, sp.global_position + Vector3(0, 1.2, 0), sp, w, 40.0, Resonanz.farbe_von("seelenfaden"))
+			for i in 3:
+				await process_frame
+			sp.gesundheit.wert = sp.gesundheit.maximum * 0.2
 		"echo", "seelenfaden":
 			for z: Zombie in [mitte, zombies[0]]:
 				z.leben = 1.0
@@ -244,3 +257,41 @@ func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> vo
 	var ende := Time.get_ticks_msec() + int(zeit * 1000.0)
 	while Time.get_ticks_msec() < ende:
 		await process_frame
+
+
+## Resonanzkammer mitten in der Show: art:stufe aufladen, zeit Sekunden laufen lassen, dann anhalten. Ohne ansichten=
+## steht der Spieler vor dem Pult und schaut auf die Gabel.
+func _stimmwerk_zeigen(b: Bunker, sp: Spieler, wert: String, zeit: float, wahl: Dictionary) -> void:
+	var k := b.resonanzkammer
+	if k == null or sp.waffe == null:
+		return
+	var teile := wert.split(":")
+	var art := teile[0] if Resonanz.ARTEN.has(teile[0]) else "echo"
+	var stufe := int(teile[1]) if teile.size() > 1 else 1
+	var vorne := k.global_basis.z
+	vorne.y = 0.0
+	vorne = vorne.normalized()
+	var ort := k.global_position + vorne * 4.6
+	if not wahl.has("ansichten"):
+		# blicke=abstand,seite,nick;… (Meter vor der Kammer, nach rechts, Grad nach oben), je ein Foto auf die Gabel
+		var liste: Array[String] = []
+		for blick in String(wahl.get("blicke", "4.6,0,12")).split(";"):
+			var w := blick.split(",")
+			var da := k.global_position + vorne * float(w[0]) + vorne.cross(Vector3.UP) * (float(w[1]) if w.size() > 1 else 0.0)
+			var hin := k.global_position - da
+			liste.append("stimmwerk_%s_%d_%d:%.2f:%.2f:%.1f:%.1f:%.2f" % [art, stufe, liste.size(), da.x, da.z, rad_to_deg(atan2(-hin.x, -hin.z)),
+				float(w[2]) if w.size() > 2 else 12.0, k.global_position.y])
+		wahl["ansichten"] = ";".join(liste)
+	sp.global_position = Vector3(ort.x, k.global_position.y + 0.05, ort.z)
+	sp.reset_physics_interpolation()
+	k.strom_da = func() -> bool: return true
+	if stufe >= 2:
+		sp.waffe.resonanz_setzen(art, 1)
+	# in Zeitlupe bis zum Zeitpunkt der Show (bei einem Bild pro Sekunde wäre er sonst nur auf eine Sekunde genau)
+	Engine.time_scale = 0.12
+	k.aufladen(sp, art, stufe)
+	while k._zeit < zeit:
+		await process_frame
+	Engine.time_scale = 0.0001
+	b.hud._ansage.visible = false   # „Der Strom ist an“ verdeckt sonst das Schild
+

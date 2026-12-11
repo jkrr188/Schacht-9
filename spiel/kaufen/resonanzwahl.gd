@@ -1,7 +1,7 @@
 class_name Resonanzwahl
 extends Kaufpunkt
 ## Ein Kristall am Pult der Resonanzkammer: E lädt die Waffe in der Hand mit dieser Resonanz auf.
-## Hat die Waffe sie schon, gibt es die nächste Stufe; eine andere Resonanz beginnt wieder bei Stufe 1.
+## Hat die Waffe sie schon, gibt es Stufe II; eine andere Resonanz beginnt wieder bei Stufe I.
 
 var art := ""
 var kammer: Resonanzkammer
@@ -21,7 +21,10 @@ func vorbereiten(sp: Spieler) -> void:
 	var w := sp.waffe if sp else null
 	stufe = Resonanz.naechste_stufe(w.resonanz, w.resonanz_stufe, art) if w else 1
 	var name := Resonanz.name_von(art)
-	if stufe > 0:
+	if stufe >= Resonanz.STUFEN and w:
+		# Stufe II nennt den Effekt, den sie freischaltet
+		text = tr("%s %s für %s · %s") % [name, Resonanz.ROEMISCH[stufe], tr(w.daten.name), Resonanz.zwei_name(art)]
+	elif stufe > 0:
 		text = tr("%s %s für %s") % [name, Resonanz.ROEMISCH[stufe], tr(w.daten.name)] if w else name
 	else:
 		text = name

@@ -3,6 +3,8 @@ extends Node3D
 ## Seelenfaden „Seelenwacht“ (Wirkung.ausloesen): Jeder Kill ruft ein Seelenlicht, das um den Spieler kreist
 ## (höchstens w.lichter zugleich). Kommt ein Zombie dem Spieler näher als w.weite, stürzt sich ein Licht auf ihn:
 ## Schaden (w.licht_schaden × Waffenschaden), ein Kill heilt den Spieler. Nach w.licht_dauer verglimmt es.
+## Stufe II „Seelennova“: Fällt das Leben des Spielers unter w.nova_schwelle, stürzen alle seine Lichter in ihn und
+## platzen als rote Nova (nova): Schaden und Stoß im Umkreis, Heilung je Licht; danach w.nova_pause Sekunden Ruhe.
 ## Leuchtet ohne Lampe und ohne Schatten (Bildrate).
 
 const GRUPPE := &"seelenlichter"
@@ -11,6 +13,7 @@ const HOEHE := 1.0            ## auf Brusthöhe, so zieht es unten durchs Bild
 const TAKT := 0.15           ## so oft sieht es sich nach Zombies um
 const FLUG := 0.22           ## Sekunden für den Sturzflug
 const BEUTE_META := &"seelenlicht_beute"   ## am Zombie: ein Licht ist schon zu ihm unterwegs
+const NOVA_META := &"seelennova_ab"        ## am Spieler: Spielzeit (s), ab der wieder eine Nova platzen darf
 
 var spieler: Spieler
 var w: Dictionary = {}       ## Werte aus Resonanz.seelenfaden
@@ -95,6 +98,9 @@ func _physics_process(delta: float) -> void:
 	if rest <= 0.0:
 		_verglimmen()
 		return
+	if float(w.get("nova_schwelle", 0.0)) > 0.0 and spieler.gesundheit.anteil() < float(w.nova_schwelle) and nova_bereit(spieler):
+		nova(get_parent(), spieler, w, grundschaden, farbe)
+		return
 	_winkel += delta * 2.4
 	var a := _winkel + phase
 	var soll := spieler.global_position + Vector3(cos(a) * KREIS, HOEHE + sin(a * 1.7) * 0.12, sin(a) * KREIS)
@@ -160,6 +166,65 @@ func _exit_tree() -> void:
 	var z := _beute.get_ref() as Node3D
 	if is_instance_valid(z) and z.has_meta(BEUTE_META):
 		z.remove_meta(BEUTE_META)
+
+
+static func nova_bereit(sp: Spieler) -> bool:
+	return sp.tarnung.uhr >= float(sp.get_meta(NOVA_META, -1.0))
+
+
+## Seelennova: alle Lichter des Spielers stürzen in ihn und platzen. Gibt zurück, wie viele Ziele sie trifft.
+static func nova(welt: Node, sp: Spieler, werte: Dictionary, waffen_schaden: float, f: Color) -> int:
+	var lichter := von(sp)
+	if lichter.is_empty() or welt == null or not welt.is_inside_tree():
+		return 0
+	sp.set_meta(NOVA_META, sp.tarnung.uhr + float(werte.get("nova_pause", 20.0)))
+	var anzahl := lichter.size()
+	var mitte := sp.global_position + Vector3(0, 1.0, 0)
+	for l: Seelenlicht in lichter:
+		l._weg = true
+		var t := l.create_tween()
+		t.tween_property(l, "global_position", mitte, 0.14).set_ease(Tween.EASE_IN)
+		t.tween_callback(l.queue_free)
+	sp.gesundheit.heilen(float(werte.get("nova_heilung", 15.0)) * anzahl)
+	var schaden := waffen_schaden * float(werte.get("nova_schaden", 3.0)) * anzahl
+	var weite := float(werte.get("nova_radius", 6.0))
+	var getroffen := 0
+	for z in Wirkung.ziele(sp.get_tree()):
+		var n := z as Node3D
+		var weg := n.global_position - sp.global_position
+		var flach := Vector3(weg.x, 0.0, weg.z)
+		if absf(weg.y) > 2.0 or flach.length() > weite:
+			continue
+		var raus := flach.normalized() if flach.length() > 0.05 else Vector3.BACK
+		var tot := Wirkung._schaden(n, schaden * lerpf(1.0, 0.5, flach.length() / weite), n.global_position + Vector3(0, 1.0, 0), raus,
+			welt, f, "seelenfaden", 2)
+		if not tot and n is Zombie and (n as Zombie).groesse < Wirkung.SCHWER:
+			(n as Zombie)._stoss = raus * 10.0
+		getroffen += 1
+	# Bild: rote Kugel, die aufbläht, zwei Ringe am Boden, aufsteigende Seelenfunken
+	var kugel := Wirkung._kugel(0.5, f.lightened(0.3), true)
+	var stoff := (kugel.mesh as SphereMesh).material as StandardMaterial3D
+	welt.add_child(kugel)
+	kugel.global_position = mitte
+	var t2 := kugel.create_tween().set_parallel()
+	t2.tween_property(kugel, "scale", Vector3.ONE * weite * 0.9, 0.3).from(Vector3.ONE * 0.3).set_ease(Tween.EASE_OUT)
+	t2.tween_property(stoff, "albedo_color:a", 0.0, 0.35).set_ease(Tween.EASE_IN)
+	t2.chain().tween_callback(kugel.queue_free)
+	var boden := sp.global_position + Vector3(0, 0.08, 0)
+	Schussspur.ring(welt, boden, Vector3.UP, 0.5, f, 1.0, weite * 2.0, 0.5, 0.96)
+	Schussspur.ring(welt, boden + Vector3(0, 0.6, 0), Vector3.UP, 0.5, f.lightened(0.4), 0.6, weite * 1.6, 0.4, 0.95)
+	var funken := Schussspur.teilchen(welt, mitte, Schussspur.kugel_mesh(0.03, Wirkung._leucht(f, 0.9)), 30, 1.1)
+	funken.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	funken.emission_sphere_radius = 1.2
+	funken.direction = Vector3.UP
+	funken.spread = 40.0
+	funken.initial_velocity_min = 1.5
+	funken.initial_velocity_max = 3.5
+	funken.gravity = Vector3(0, 0.5, 0)
+	sp.erschuettern(0.3)
+	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), mitte, 4.0, 0.5)
+	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 0.0, 1.3)
+	return getroffen
 
 
 func _verglimmen() -> void:

@@ -21,7 +21,7 @@ static func takt(feuerrate: float) -> int:
 static func zeichnen(welt: Node, art: String, stufe: int, von: Vector3, nach: Vector3, farbe: Color) -> void:
 	if welt == null or not welt.is_inside_tree() or von.distance_squared_to(nach) < 0.04:
 		return
-	var k := 0.8 + 0.2 * stufe
+	var k := 1.0 + 0.2 * stufe
 	match art:
 		"singularitaet":
 			_strudel(welt, von, nach, farbe, k, stufe)
@@ -37,9 +37,9 @@ static func zeichnen(welt: Node, art: String, stufe: int, von: Vector3, nach: Ve
 			_zeitwellen(welt, von, nach, farbe, k, stufe)
 
 
-## Ring, der sich an der Mündung quer zur Schussrichtung aufweitet (ab Stufe II).
+## Ring, der sich an der Mündung quer zur Schussrichtung aufweitet.
 static func muendungsring(welt: Node, ort: Vector3, achse: Vector3, farbe: Color, stufe: int) -> void:
-	ring(welt, ort, achse, 0.03, farbe, 0.4, 2.0 + stufe * 0.4, 0.09)
+	ring(welt, ort, achse, 0.03, farbe, 0.4, 2.4 + stufe * 0.4, 0.09)
 
 
 static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
@@ -52,7 +52,7 @@ static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: f
 	var b := basis_zu(achse)
 	var weit := minf(von.distance_to(nach), FORM_WEIT)
 	var punkte_zahl := clampi(int(weit * 6.0), 8, 96)
-	var straenge := 2 if stufe < 3 else 3
+	var straenge := 2 if stufe < 2 else 3
 	for s in straenge:
 		var punkte: Array[Vector3] = []
 		for i in punkte_zahl + 1:
@@ -70,7 +70,7 @@ static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 	var laenge := von.distance_to(nach)
 	var glieder := clampi(int(laenge / 0.6), 4, 32)
 	var stoff := Wirkung._leucht(farbe.lightened(0.3), 1.0)
-	var straenge := 2 if stufe < 3 else 3
+	var straenge := 2 if stufe < 2 else 3
 	var wurzel := Node3D.new()
 	wurzel.top_level = true
 	welt.add_child(wurzel)
@@ -81,7 +81,7 @@ static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 		if s == 0:
 			haupt = punkte
 		wurzel.add_child(_netz(rohr(punkte, (0.003 if s == 0 else 0.0016) * k, stoff)))
-	for i in 1 + stufe:
+	for i in 2 + stufe:
 		var start: Vector3 = haupt[z.randi_range(1, haupt.size() - 2)]
 		var weg := Vector3(z.randf_range(-1, 1), z.randf_range(-0.6, 1), z.randf_range(-1, 1)).normalized() * z.randf_range(0.3, 0.7) * k
 		wurzel.add_child(_netz(rohr(zickzack(start, start + weg, 4, 0.05 * k, z), 0.0014 * k, stoff)))
@@ -99,7 +99,7 @@ static func _nachbilder(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k
 	var b := basis_zu((nach - von).normalized())
 	spur(welt, [von, nach], 0.0028 * k, Wirkung._leucht(farbe, 0.95), 0.12)
 	var t := welt.create_tween()
-	for i in range(1, stufe + 2):
+	for i in range(1, stufe + 3):
 		var versatz := (b.x if i % 2 == 1 else -b.x) * 0.02 * i * k + b.z * 0.012 * i
 		var deckung := 0.75 - i * 0.15
 		t.tween_interval(0.055)
@@ -110,7 +110,7 @@ static func _splitter(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: 
 	spur(welt, [von, nach], 0.0028 * k, Wirkung._leucht(farbe, 0.85), 0.1)
 	var achse := (nach - von).normalized()
 	var weit := minf(von.distance_to(nach), FORM_WEIT * 0.6)
-	var menge := 4 + stufe * 3
+	var menge := 7 + stufe * 3
 	var orte := PackedVector3Array()
 	for i in menge:
 		orte.append(achse * lerpf(0.5, weit, pow(float(i) / menge, 1.4)))
@@ -139,22 +139,21 @@ static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 		punkte.append(von + achse * t * weit + b.z * sin(w) * hub + b.x * cos(w * 0.5) * hub * 0.5)
 	punkte.append(nach)
 	spur(welt, punkte, 0.0028 * k, Wirkung._leucht(farbe, 0.95), 0.24)
-	if stufe >= 2:
-		var orte := PackedVector3Array()
-		for i in 3 + stufe * 2:
-			orte.append(punkte[randi_range(0, punkte.size() - 2)] - von)
-		var p := teilchen(welt, von, kugel_mesh(0.006 * k, Wirkung._leucht(farbe, 1.0)), orte.size(), 0.5)
-		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-		p.emission_points = orte
-		p.gravity = Vector3(0, -6.0, 0)
-		p.initial_velocity_max = 0.3
+	var orte := PackedVector3Array()
+	for i in 5 + stufe * 2:
+		orte.append(punkte[randi_range(0, punkte.size() - 2)] - von)
+	var p := teilchen(welt, von, kugel_mesh(0.006 * k, Wirkung._leucht(farbe, 1.0)), orte.size(), 0.5)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.emission_points = orte
+	p.gravity = Vector3(0, -6.0, 0)
+	p.initial_velocity_max = 0.3
 
 
 static func _zeitwellen(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
 	var achse := (nach - von).normalized()
 	spur(welt, [von, nach], 0.0024 * k, Wirkung._leucht(farbe, 0.85), 0.3)
 	var weit := minf(von.distance_to(nach), FORM_WEIT)
-	var ringe := 2 + stufe
+	var ringe := 3 + stufe
 	for i in ringe:
 		var t := (float(i) + 0.5) / ringe
 		ring(welt, von + achse * lerpf(0.8, weit, t), achse, 0.05 * k, farbe, 0.4, 2.0 + stufe * 0.5, 0.45 + i * 0.04)
@@ -204,11 +203,12 @@ static func spur(welt: Node, punkte: Array, dicke: float, stoff: StandardMateria
 
 
 ## Leuchtender Ring quer zur achse, der von skala_von auf skala_bis wächst und dabei verblasst.
-static func ring(welt: Node, ort: Vector3, achse: Vector3, radius: float, farbe: Color, skala_von: float, skala_bis: float, dauer: float) -> MeshInstance3D:
+static func ring(welt: Node, ort: Vector3, achse: Vector3, radius: float, farbe: Color, skala_von: float, skala_bis: float, dauer: float,
+		innen := 0.86) -> MeshInstance3D:
 	var stoff := Wirkung._leucht(farbe, 0.9)
 	var m := MeshInstance3D.new()
 	var t := TorusMesh.new()
-	t.inner_radius = radius * 0.86
+	t.inner_radius = radius * innen   # innen nahe 1: dünner Reif auch bei großer Skala
 	t.outer_radius = radius
 	t.rings = 32
 	t.ring_segments = 6

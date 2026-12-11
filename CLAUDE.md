@@ -50,7 +50,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
 - Tarnung (`doku/tarnung.md`): Zombies jagen nur, wen sie sehen (Licht am Spieler aus dem `Lichtmesser`, Ducken, Tempo) oder hören.
   Neue laute Dinge rufen `Tarnung.laerm(baum, ort, weite)` auf; Zeitpunkte der Tarnung laufen über `spieler.tarnung.uhr` (Spielzeit).
 - Klang: Zombie-Stimmen und Atmo sind gebacken (`klang/gebacken/*.wav`). Schüsse ebenso (`schussklang.gd`: Schichten je Waffenart,
-  Bus „Schuss“ mit Hall je Raum). Nach Änderungen an `stimme.gd`/`atmo.gd`/`schussklang.gd` neu backen:
+  Bus „Schuss“ mit Hall je Raum). Nach Änderungen an `stimme.gd`/`atmo.gd`/`schussklang.gd`/`kammerklang.gd` neu backen:
   `godot --headless --path spiel --script res://klang/backen.gd`, dann `--import`. Hall je Raum, Boden der Schritte und Fernes macht die
   `Klangregie` (im Bunker). Zombie-Leerlaufrufe begrenzt `Klang.stimme_frei` (kein Chor). 3D-Klänge auf dem Bus „Raum“ schaltet die Klangregie
   hinter Wänden auf „Dumpf“ (Strahl vom Ohr); neue Klänge in der Map also über `Effekte.klang_bei` bzw. Bus „Raum“.

@@ -4,7 +4,8 @@ extends Node3D
 ## Gefangene sind festgenietet (laufen und schlagen nicht selbst) und werden über den Boden zum Kern gezogen
 ## (move_and_slide, so stoßen sie aneinander und ballen sich zu einem Klumpen). Im Kern zerreibt es sie; jeder Kill
 ## darin verlängert das Loch. Am Ende kollabiert es: großer Schaden im Umkreis und eine Druckwelle, die Überlebende
-## wegschleudert. Schwere Gegner (Boss) zieht es nicht, sie nehmen nur Schaden.
+## wegschleudert. Schwere Gegner (Boss) zieht es nicht, sie nehmen nur Schaden. Stufe II „Tochterlöcher“: der Kollaps
+## schießt einen Strahl nach oben und reißt w.toechter kleine Löcher am Rand der Druckwelle auf (die selbst keine haben).
 ## Alles leuchtet ohne Schatten und ohne Lampe (Bildrate).
 
 const TAKT := 0.1            ## so oft sucht es neue Opfer
@@ -203,7 +204,63 @@ func kollaps() -> void:
 	var boden := Vector3(mitte.x, _rand.global_position.y + 0.05, mitte.z)
 	Schussspur.ring(welt, boden, Vector3.UP, 0.4, farbe, 1.0, weite / 0.4, 0.35)
 	Wirkung._funken(welt, mitte, farbe, 14 + stufe * 6)
-	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 0.0)
+	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 0.0, 0.85 if ist_tochter() else 1.0)
+	var toechter := 0 if ist_tochter() else int(w.get("toechter", 0))
 	var ende := create_tween()
-	ende.tween_interval(0.4)
+	if toechter > 0:
+		_strahl(welt, mitte)
+		ende.tween_interval(0.12)
+		ende.tween_callback(_toechter.bind(toechter))
+		ende.tween_interval(0.28)
+	else:
+		ende.tween_interval(0.4)
 	ende.tween_callback(queue_free)
+
+
+func ist_tochter() -> bool:
+	return bool(w.get("tochter", false))
+
+
+## Stufe II: heller Strahl nach oben und unten, der in sich zusammenfällt.
+func _strahl(welt: Node, mitte: Vector3) -> void:
+	var stoff := Wirkung._leucht(farbe.lightened(0.45), 0.95)
+	var laenge := 4.0
+	var strahl := Wirkung._faden(mitte + Vector3.DOWN * 0.4, mitte + Vector3.UP * (laenge - 0.4), 0.08, stoff)
+	welt.add_child(strahl)
+	var t := strahl.create_tween().set_parallel()
+	t.tween_property(strahl, "scale", Vector3(0.05, laenge, 0.05), 0.4).set_ease(Tween.EASE_IN)
+	t.tween_property(stoff, "albedo_color:a", 0.0, 0.4).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(strahl.queue_free)
+
+
+## Stufe II: kleine Löcher am Rand der Druckwelle (nicht in Wänden), je mit einem Faden vom Kern aus.
+func _toechter(anzahl: int) -> void:
+	var welt := get_parent()
+	if welt == null or not is_inside_tree():
+		return
+	var raum := get_world_3d().direct_space_state
+	var weite := float(w.kollaps_radius) * 0.9
+	var start := randf() * TAU
+	for i in anzahl:
+		var winkel := start + TAU * i / anzahl
+		var richtung := Vector3(cos(winkel), 0, sin(winkel))
+		var ziel := global_position + richtung * weite
+		var wand := raum.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, ziel, 1))
+		if not wand.is_empty():
+			ziel = (wand.position as Vector3) - richtung * 0.5
+		var werte := w.duplicate()
+		werte.tochter = true
+		werte.toechter = 0
+		werte.radius = float(w.radius) * 0.55
+		werte.dauer = float(w.get("tochter_dauer", 1.4))
+		werte.kollaps = float(w.kollaps) * 0.5
+		werte.kollaps_radius = float(w.kollaps_radius) * 0.6
+		werte.hunger_max = 0.6
+		var kind := Sogloch.oeffnen(welt, ziel, werte, grundschaden, farbe)
+		kind.scale = Vector3.ONE * 0.6
+		var stoff := Wirkung._leucht(farbe.lightened(0.3), 0.9)
+		var spur := Wirkung._faden(global_position, ziel, 0.02, stoff)
+		welt.add_child(spur)
+		var t := spur.create_tween()
+		t.tween_property(stoff, "albedo_color:a", 0.0, 0.3)
+		t.tween_callback(spur.queue_free)

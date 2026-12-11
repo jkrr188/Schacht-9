@@ -323,6 +323,9 @@ func _uebernehmen(speichern := true) -> void:
 	resonanz_knopf.add_theme_color_override("font_hover_color", farbe if art != "" else Hauptmenue.KNOCHEN)
 	_resonanz_info.text = str(Resonanz.ARTEN[art].info) if art != "" else "Magie aus der Resonanzkammer: stärker plus Spezialeffekt"
 	resonanz_knopf.tooltip_text = tr(_resonanz_info.text)
+	if art != "" and int(eintrag.stufe) >= Resonanz.STUFEN:
+		# Stufe II schaltet den eigenen Effekt frei
+		_resonanz_info.text = tr(Resonanz.ARTEN[art].info) + "\n" + tr("Stufe II · %s: %s") % [Resonanz.zwei_name(art), Resonanz.zwei_info(art)]
 	_resonanz_info.add_theme_color_override("font_color", Color(farbe, 0.85) if art != "" else Color(1, 1, 1, 0.35))
 	for i in stufen.size():
 		stufen[i].disabled = art == ""

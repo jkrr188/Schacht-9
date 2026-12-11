@@ -3,12 +3,13 @@ extends Node3D
 ## Aussehen einer Resonanzwaffe in der Hand und in der Vorschau des Waffeneditors. Jede Resonanz hat ihr eigenes Bauteil
 ## an der linken Seite (die man in der Hand sieht) oder um den Lauf: Singularität einen schwarzen Kern in Ringen,
 ## Überspannung zwei Spulen mit Funkenbögen, Echo nachziehende Geisterbilder der Waffe, Kristallsaat Kristalle aus dem Lauf,
-## Seelenfaden pochende Adern und ein Herz, Zeitriss tickende Uhrringe. Stufe I klein, II voll, III dazu Lichtschein und
-## Teilchen. Beim Schuss: Mündungsring, Schussspur (Schussspur) und eine eigene Klangschicht.
+## Seelenfaden pochende Adern und ein Herz, Zeitriss tickende Uhrringe. Stufe I voll ausgebaut, Stufe II dazu Lichtschein,
+## Teilchen und Glut im Metall (resonanzglut.gdshader). Beim Schuss: Mündungsring, Schussspur (Schussspur) und eine eigene Klangschicht.
 ## Waffe._resonanz_zeigen baut es (Kind von _resonanzbahn), Waffe._schuss_strahlen ruft schuss() mit dem Treffpunkt.
 
 var art := ""
 var stufe := 0
+var _a := 2                             ## Ausbau der Bauteile: 2 = Stufe I, 3 = Stufe II (voll mit Licht und Teilchen)
 var farbe := Color.WHITE
 var _waffe: Waffe
 var _zeit := 0.0
@@ -25,6 +26,39 @@ var _wellen: Array[Dictionary] = []     ## Echo: Ringe, die von der Mündung weg
 var _puls: Array[BaseMaterial3D] = []   ## Kristall und Seelenfaden: Stoffe, deren Leuchten pulsiert
 var _herz: Node3D
 var _geister_bereit := false
+var _glut: ShaderMaterial               ## Glut im Metall der Waffe (resonanzglut.gdshader), flackert beim Schuss auf
+var _schuetze: Node3D                   ## Echo II: Geisterbild neben der Waffe, aus dem die Echos kommen
+var _schuetze_stoss := 0.0
+
+const GLUT := preload("res://magie/resonanzglut.gdshader")
+const GLUT_ZELLE := 0.0045              ## Kantenlänge einer Glut-Zelle in Metern (Pixelraster im Metall)
+
+
+## Legt die Glut als material_overlay über alle Netze des Modells (skala = Skalierung des Modells, für das Raster).
+static func glut_anlegen(modell: Node, f: Color, s: int, skala: float, staerke := 1.0) -> ShaderMaterial:
+	var stoff := ShaderMaterial.new()
+	stoff.shader = GLUT
+	stoff.set_shader_parameter("farbe", f)
+	stoff.set_shader_parameter("stufe", float(s))
+	stoff.set_shader_parameter("staerke", staerke)
+	stoff.set_shader_parameter("zelle", GLUT_ZELLE / maxf(skala, 0.01))
+	for n in modell.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).material_overlay = stoff
+	return stoff
+
+
+static func glut_entfernen(modell: Node) -> void:
+	if modell == null:
+		return
+	for n in modell.find_children("*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).material_overlay and ((n as MeshInstance3D).material_overlay as ShaderMaterial) \
+				and ((n as MeshInstance3D).material_overlay as ShaderMaterial).shader == GLUT:
+			(n as MeshInstance3D).material_overlay = null
+
+
+## Glut an die Waffe in der Hand (nach einrichten, damit die Geisterbilder des Echos sie nicht mitnehmen).
+func glut_an(modell: Node, skala: float) -> void:
+	_glut = glut_anlegen(modell, farbe, stufe, skala)
 
 
 ## w: die Waffe, quer: halbe Breite des Modells (Meter, im Halter).
@@ -32,8 +66,9 @@ func einrichten(w: Waffe, quer: float) -> void:
 	_waffe = w
 	art = w.resonanz
 	stufe = clampi(w.resonanz_stufe, 1, Resonanz.STUFEN)
+	_a = stufe + 1
 	farbe = Resonanz.farbe_von(art)
-	var g: float = [0.75, 1.0, 1.25][stufe - 1] * clampf(0.75 + w._vorn, 0.9, 1.2)
+	var g: float = [0.75, 1.0, 1.25][_a - 1] * clampf(0.75 + w._vorn, 0.9, 1.2)
 	var z := RandomNumberGenerator.new()
 	z.seed = hash(w.daten.name + art)     # jede Waffe sieht mit derselben Resonanz immer gleich aus
 	var mitte := Vector3(-(quer + 0.02 * g), w._muendung_y, -w._vorn * 0.55)
@@ -50,7 +85,7 @@ func einrichten(w: Waffe, quer: float) -> void:
 			mitte = _adern(w, quer, g, z)
 		"zeitriss":
 			mitte = _uhrringe(w, quer, g)
-	if stufe >= 3:
+	if _a >= 3:
 		_licht = OmniLight3D.new()
 		_licht.light_color = farbe
 		_licht.omni_range = 0.32
@@ -77,7 +112,7 @@ func _process(delta: float) -> void:
 		var t := _zeit * float(d.tempo)
 		(d.knoten as Node3D).rotation.y = (floor(t) + ease(fposmod(t, 1.0), 0.15)) * float(d.schritt)
 	if not _boegen.is_empty():
-		var chance: float = [0.06, 0.12, 0.22][stufe - 1] + _stoss * 0.6
+		var chance: float = [0.06, 0.12, 0.22][_a - 1] + _stoss * 0.6
 		for b in _boegen:
 			b.visible = randf() < chance
 	if not _geister.is_empty():
@@ -95,6 +130,8 @@ func _process(delta: float) -> void:
 				s.emission_energy_multiplier = 0.8 + p * 1.6 + _stoss * 2.0
 		if _herz:
 			_herz.scale = Vector3.ONE * (1.0 + p * 0.28)
+	if _glut:
+		_glut.set_shader_parameter("stoss", _stoss)
 	if _licht:
 		var flackern := randf_range(0.6, 1.3) if art == "ueberspannung" else 1.0
 		if art == "seelenfaden":
@@ -111,14 +148,13 @@ func schuss(ende: Vector3) -> void:
 	var welt := get_tree().current_scene
 	var von := _waffe._muendung.global_position
 	Schussspur.zeichnen(welt, art, stufe, von, ende, farbe)
-	if stufe >= 2:
-		Schussspur.muendungsring(welt, von, (ende - von).normalized(), farbe, stufe)
+	Schussspur.muendungsring(welt, von, (ende - von).normalized(), farbe, stufe)
 	_klang.pitch_scale = randf_range(0.94, 1.06)
-	_klang.volume_db = [-15.0, -12.0, -9.0][stufe - 1] + (-4.0 if _waffe.gedaempft() else 0.0)
+	_klang.volume_db = [-15.0, -12.0, -9.0][_a - 1] + (-4.0 if _waffe.gedaempft() else 0.0)
 	_klang.play()
 
 
-# --- Singularität: schwarzer Kern in Ringen, Stufe II mit Scheibe, Stufe III mit Sog-Teilchen ---------------------
+# --- Singularität: schwarzer Kern in Ringen, mit Scheibe, Stufe II mit Sog-Teilchen ---------------------
 
 func _kern(w: Waffe, quer: float, g: float) -> Vector3:
 	var halter := Node3D.new()
@@ -133,18 +169,18 @@ func _kern(w: Waffe, quer: float, g: float) -> Vector3:
 	hof_stoff.set_shader_parameter("staerke", 0.9)
 	(hof.mesh as SphereMesh).material = hof_stoff
 	halter.add_child(hof)
-	var ringe := stufe + 1
+	var ringe := _a + 1
 	for i in ringe:
 		var ring := _torus(0.019 * g + i * 0.003, 0.0012 * g, Wirkung._leucht(farbe.lightened(0.15 * i), 0.9))
 		ring.rotation = Vector3(0.9 * i + 0.4, 0.7 * i, 0.3)
 		halter.add_child(ring)
 		_drehen.append({"knoten": ring, "achse": Vector3(0.2 * i, 1.0, 0.1).normalized(), "tempo": 6.0 - i * 1.6})
-	if stufe >= 2:
+	if _a >= 2:
 		var scheibe := _torus(0.016 * g, 0.006 * g, Wirkung._leucht(farbe.darkened(0.2), 0.4))
 		scheibe.scale = Vector3(1.0, 0.12, 1.0)
 		scheibe.rotation.x = 0.35
 		halter.add_child(scheibe)
-	if stufe >= 3:
+	if _a >= 3:
 		var sog := _teilchen(24, 0.45, 0.0016 * g, Wirkung._leucht(farbe.lightened(0.3), 1.0))
 		sog.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
 		sog.emission_sphere_radius = 0.045 * g
@@ -181,7 +217,7 @@ func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vecto
 		kern.mesh = zylinder
 		kern.rotation.x = PI / 2
 		spule.add_child(kern)
-		var windungen := 3 + stufe * 2
+		var windungen := 3 + _a * 2
 		for i in windungen:
 			var ring := _torus(0.0052 * g, 0.0012 * g, wicklung)
 			ring.rotation.x = PI / 2
@@ -191,7 +227,7 @@ func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vecto
 		spitze.position.z = -laenge * 0.5 - 0.002
 		spule.add_child(spitze)
 		spitzen.append(spule.position + Vector3(0, 0, -laenge * 0.5 - 0.002))
-		if stufe >= 3:
+		if _a >= 3:
 			var funken := _teilchen(6, 0.3, 0.0012, Wirkung._leucht(farbe.lightened(0.4), 1.0))
 			funken.position = spitze.position
 			funken.local_coords = false
@@ -204,7 +240,7 @@ func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vecto
 	var muendung := w._muendung.position + Vector3(0, 0, 0.01)
 	var paare := [[spitzen[0], muendung], [spitzen[1], muendung], [spitzen[0], spitzen[1]]]
 	var stoff := Wirkung._leucht(farbe.lightened(0.35), 1.0)
-	for i in 2 + stufe * 2:
+	for i in 2 + _a * 2:
 		var paar: Array = paare[i % paare.size()]
 		var a: Vector3 = paar[0]
 		var b: Vector3 = paar[1]
@@ -222,29 +258,35 @@ func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vecto
 # --- Echo: Geisterbilder der Waffe, die jeder Bewegung nachziehen, dazu Schallringe an der Mündung --------------------
 
 func _echo(w: Waffe, g: float) -> Vector3:
-	var anzahl := 1 if stufe < 3 else 2
+	var anzahl := 1 if _a < 3 else 2
 	for i in anzahl:
 		var bild: Node3D = w._modell.duplicate()
 		var stoff := ShaderMaterial.new()
 		stoff.shader = preload("res://magie/geist.gdshader")
 		stoff.set_shader_parameter("farbe", farbe)
-		stoff.set_shader_parameter("staerke", [0.1, 0.14, 0.17][stufe - 1] - i * 0.04)
-		stoff.set_shader_parameter("kern", 0.0)
+		stoff.set_shader_parameter("staerke", 0.2 if i == 1 else [0.1, 0.14, 0.17][_a - 1])
+		stoff.set_shader_parameter("kern", 0.12 if i == 1 else 0.0)
 		stoff.set_shader_parameter("streifen", 1.0)
 		for netz in bild.find_children("*", "MeshInstance3D", true, false):
 			(netz as MeshInstance3D).material_override = stoff
 		bild.top_level = true
 		bild.visible = false     # erst sichtbar, wenn es an der Waffe sitzt (_geister_folgen)
 		add_child(bild)
-		_geister.append({"knoten": bild, "nachzug": 9.0 - i * 4.0, "versatz": Vector3(-0.007, 0.005, 0.01) * (i + 1)})
-	if stufe >= 2:
-		for i in stufe - 1:
+		if i == 1:
+			# Stufe II: der Geisterschütze schwebt vor und über der Waffe (deckt sie nicht zu, beim Zielen weg), zieht träge
+			# nach und feuert die Echos
+			_schuetze = bild
+			_geister.append({"knoten": bild, "nachzug": 5.0, "versatz": Vector3(-0.05, 0.08, -0.08), "schuetze": true})
+		else:
+			_geister.append({"knoten": bild, "nachzug": 9.0, "versatz": Vector3(-0.007, 0.005, 0.01)})
+	if _a >= 2:
+		for i in _a - 1:
 			var stoff := Wirkung._leucht(farbe, 0.8)
 			var ring := _torus(0.011 * g, 0.0007 * g, stoff)
 			ring.rotation.x = PI / 2
 			ring.position = w._muendung.position + Vector3(0, 0, 0.012)
 			add_child(ring)
-			_wellen.append({"knoten": ring, "stoff": stoff, "phase": float(i) / (stufe - 1)})
+			_wellen.append({"knoten": ring, "stoff": stoff, "phase": float(i) / (_a - 1)})
 	return Vector3(-0.03, w._muendung_y, -w._vorn * 0.5)
 
 
@@ -252,10 +294,16 @@ func _geister_folgen(delta: float) -> void:
 	var vorlage := _waffe._modell
 	if not is_instance_valid(vorlage) or not vorlage.is_inside_tree():
 		return
+	_schuetze_stoss = move_toward(_schuetze_stoss, 0.0, delta * 6.0)
 	for d: Dictionary in _geister:
 		var bild: Node3D = d.knoten
 		var ziel := vorlage.global_transform
 		ziel.origin += _waffe._halter.global_basis * (d.versatz as Vector3)
+		if d.get("schuetze", false):
+			if _waffe.zielen > 0.5:
+				bild.visible = false   # beim Zielen nicht im Bild
+				continue
+			ziel.origin += _waffe._halter.global_basis * Vector3(0, 0.01, 0.05) * _schuetze_stoss
 		if not _geister_bereit or bild.global_position.distance_to(ziel.origin) > 0.25:
 			bild.global_transform = ziel
 			bild.visible = true
@@ -266,7 +314,7 @@ func _geister_folgen(delta: float) -> void:
 	_geister_bereit = true
 
 
-# --- Kristallsaat: Kristalle wachsen aus Lauf und Seite, Stufe III mit kreisenden Splittern ---------------------------
+# --- Kristallsaat: Kristalle wachsen aus Lauf und Seite, Stufe II mit kreisenden Splittern ---------------------------
 
 func _kristalle(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector3:
 	var stoff := StandardMaterial3D.new()
@@ -280,7 +328,7 @@ func _kristalle(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Ve
 	stoff.rim_enabled = true
 	stoff.rim = 0.8
 	_puls.append(stoff)
-	var anzahl: int = [4, 7, 11][stufe - 1]
+	var anzahl: int = [4, 7, 11][_a - 1]
 	for i in anzahl:
 		var t := float(i) / anzahl
 		var unten := i % 4 == 3
@@ -289,7 +337,7 @@ func _kristalle(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Ve
 		var spitze := _spitze(z.randf_range(0.0028, 0.0055) * g, z.randf_range(0.013, 0.03) * g, stoff, raus)
 		spitze.position = basis
 		add_child(spitze)
-	if stufe >= 3:
+	if _a >= 3:
 		var kreis := Node3D.new()
 		kreis.position = Vector3(0, w._muendung_y, -w._vorn * 0.82)
 		add_child(kreis)
@@ -307,12 +355,12 @@ func _kristalle(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Ve
 	return Vector3(-quer - 0.02, w._muendung_y, -w._vorn * 0.6)
 
 
-# --- Seelenfaden: rote Adern an der Seite, pochend im Herzschlag; Stufe III mit Herz und Tropfen ---------------------
+# --- Seelenfaden: rote Adern an der Seite, pochend im Herzschlag; Stufe II mit Herz und Tropfen ---------------------
 
 func _adern(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector3:
 	var stoff := Wirkung._leucht(farbe, 0.9)
 	_puls.append(stoff)
-	var adern := stufe
+	var adern := _a
 	for a in adern:
 		var punkte: Array[Vector3] = []
 		var hoehe := w._muendung_y - 0.006 + a * 0.007
@@ -322,16 +370,16 @@ func _adern(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector
 			var welle := sin(t * TAU * 2.2 + a * 1.7) * 0.0035 * g
 			punkte.append(Vector3(-(quer + 0.0012 + a * 0.0006), hoehe + welle, lerpf(-w._vorn * 0.06, -w._vorn * (0.86 - a * 0.1), t)))
 		var rohr := MeshInstance3D.new()
-		rohr.mesh = Schussspur.rohr(punkte, (0.0012 + 0.0004 * stufe) * g, stoff)
+		rohr.mesh = Schussspur.rohr(punkte, (0.0012 + 0.0004 * _a) * g, stoff)
 		add_child(rohr)
 		# kleine Abzweige
-		for i in stufe:
+		for i in _a:
 			var von: Vector3 = punkte[z.randi_range(3, schritte - 3)]
 			var nach := von + Vector3(-0.001, z.randf_range(-0.012, 0.012), z.randf_range(-0.012, 0.012)) * g
 			var ast := MeshInstance3D.new()
 			ast.mesh = Schussspur.rohr([von, (von + nach) * 0.5 + Vector3(0, 0.002, 0), nach], 0.0008 * g, stoff)
 			add_child(ast)
-	if stufe >= 3:
+	if _a >= 3:
 		_herz = Node3D.new()
 		_herz.position = Vector3(-(quer + 0.011 * g), w._muendung_y - 0.012, -w._vorn * 0.2)
 		add_child(_herz)
@@ -353,18 +401,31 @@ func _adern(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector
 	return Vector3(-quer - 0.02, w._muendung_y, -w._vorn * 0.5)
 
 
+## Echo: Ort, von dem ein Echo startet. Stufe II aus der Mündung des Geisterschützen (feuern: er ruckt und blitzt).
+func echo_ursprung(feuern := false) -> Vector3:
+	var muendung := _waffe._muendung.global_position
+	if _schuetze == null or not _schuetze.visible or not is_instance_valid(_waffe._modell):
+		return muendung
+	var ort := muendung + (_schuetze.global_position - _waffe._modell.global_position)
+	if feuern:
+		_schuetze_stoss = 1.0
+		if is_inside_tree():
+			Schussspur.muendungsring(get_tree().current_scene, ort, -_waffe._halter.global_basis.z, farbe, stufe)
+	return ort
+
+
 static func _herzschlag(t: float) -> float:
 	var p := fmod(t, 1.05)
 	return exp(-pow(p / 0.07, 2.0)) + 0.7 * exp(-pow((p - 0.24) / 0.07, 2.0))
 
 
-# --- Zeitriss: goldene Uhrringe um den Lauf, die ruckweise ticken; Stufe III mit Goldstaub -----------------------------
+# --- Zeitriss: goldene Uhrringe um den Lauf, die ruckweise ticken; Stufe II mit Goldstaub -----------------------------
 
 func _uhrringe(w: Waffe, quer: float, g: float) -> Vector3:
 	var stoff := Wirkung._leucht(farbe, 0.95)
 	var strich := Wirkung._leucht(farbe.lightened(0.3), 1.0)
 	var orte := [0.58, 0.74, 0.42]
-	for i in stufe:
+	for i in _a:
 		var r := maxf(quer, 0.013) + 0.009 * g + i * 0.004
 		var halter := Node3D.new()
 		halter.position = Vector3(0, w._muendung_y, -w._vorn * float(orte[i]))
@@ -385,7 +446,7 @@ func _uhrringe(w: Waffe, quer: float, g: float) -> Vector3:
 			marke.rotation.y = PI / 2 - winkel   # lange Seite zeigt nach außen
 			dreh.add_child(marke)
 		_ticken.append({"knoten": dreh, "tempo": 1.6 + i * 0.7, "schritt": (TAU / 12.0) * (1.0 if i % 2 == 0 else -1.0)})
-	if stufe >= 3:
+	if _a >= 3:
 		var staub := _teilchen(14, 1.4, 0.0013, Wirkung._leucht(farbe.lightened(0.2), 1.0))
 		staub.local_coords = false
 		staub.explosiveness = 0.0

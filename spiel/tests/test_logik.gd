@@ -237,6 +237,9 @@ func teste_ausruestung() -> void:
 		"resonanz": "echo", "stufe": 9})
 	pruefe(e.aufsaetze == ["rotpunkt", "laser"], "Editor: eine Optik, kein Holo und kein Griff an der Pistole (%s)" % [e.aufsaetze])
 	pruefe(e.resonanz == "echo" and e.stufe == Resonanz.STUFEN, "Editor: Stufe wird begrenzt")
+	var alt := Ausruestung.bereinigen("sturmgewehr", {"aufsaetze": [], "resonanz": "zeitriss", "stufe": 3})
+	pruefe(alt.resonanz == "zeitriss" and alt.stufe == 2, "alter Speicherstand: Stufe III wird zu Stufe II (%s)" % [alt])
+	pruefe(Ausruestung.zusammenfassung({"aufsaetze": [], "resonanz": "echo", "stufe": 3}).ends_with("Echo II"), "alte Stufe III heißt im Menü II")
 	pruefe(Ausruestung.bereinigen("pumpgun", "Unsinn") == {"aufsaetze": [], "resonanz": "", "stufe": 0}, "Editor: kaputter Eintrag wird leer")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "zauber", "stufe": 2}).resonanz == "", "Editor: unbekannte Resonanz fällt weg")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "echo", "stufe": 0}).resonanz == "", "Editor: Resonanz braucht Stufe")
@@ -471,23 +474,37 @@ func teste_resonanz() -> void:
 		farben[Resonanz.farbe_von(art).to_html()] = true
 		pruefe(Resonanz.name_von(art) != "" and Resonanz.ARTEN[art].info != "", "%s hat Name und Beschreibung" % art)
 	pruefe(farben.size() == 6, "jede Resonanz hat ihre eigene Farbe")
-	pruefe(Resonanz.PREISE == [5000, 15000, 30000], "Stufen kosten 5000, 15000, 30000")
+	pruefe(Resonanz.STUFEN == 2 and Resonanz.PREISE == [5000, 20000], "zwei Stufen, sie kosten 5000 und 20000")
 	pruefe(Resonanz.naechste_stufe("", 0, "echo") == 1 and Resonanz.naechste_stufe("echo", 1, "echo") == 2
-		and Resonanz.naechste_stufe("echo", 3, "echo") == 0 and Resonanz.naechste_stufe("echo", 2, "zeitriss") == 1,
-		"Kammer: gleiche Resonanz steigt, andere beginnt bei 1, nach 3 ist Schluss")
+		and Resonanz.naechste_stufe("echo", 2, "echo") == 0 and Resonanz.naechste_stufe("echo", 2, "zeitriss") == 1,
+		"Kammer: gleiche Resonanz steigt, andere beginnt bei I, nach II ist Schluss")
+	pruefe(Resonanz.stufe_begrenzen(3) == 2 and Resonanz.stufe_begrenzen(1) == 1 and Resonanz.stufe_begrenzen(0) == 0, "alte Stufe III wird II")
+	for art: String in Resonanz.ARTEN:
+		pruefe(Resonanz.zwei_name(art) != "" and Resonanz.zwei_info(art) != "", "%s: Stufe II hat einen eigenen Effekt mit Namen" % art)
+	pruefe(Resonanzkammer.dauer(2) > Resonanzkammer.dauer(1) and Resonanzkammer.dauer(1) >= 3.0, "Stufe II dauert in der Kammer länger")
+	for art: String in Resonanz.ARTEN:
+		pruefe(Resonanzkammer.STIMMTON.has(art), "%s hat einen eigenen Ton im Stimmwerk" % art)
+	for art: String in Kammerklang.ARTEN:
+		var k := Klang.kammer(art)
+		pruefe(k != null and k.get_length() >= float(Kammerklang.ARTEN[art]) * 0.9, "Stimmwerk-Klang %s ist gebacken (%.1f s)" % [art, k.get_length() if k else 0.0])
 	pruefe(Resonanz.waffen_name("Sturmgewehr", "singularitaet", 2) == "Sturmgewehr · Singularität II", "Name der aufgeladenen Waffe")
 	pruefe(Resonanz.waffen_name("Revolver", "", 0) == "Revolver", "ohne Resonanz bleibt der Name")
 	var mp := Arsenal.daten("maschinenpistole")
 	var w := Aufsaetze.werte(mp, [])
 	Resonanz.verstaerken(w, "echo", 1)
-	pruefe(is_equal_approx(w.schaden, mp.schaden * 2.0) and w.magazin > mp.magazin and w.reserve > mp.reserve, "Stufe 1: doppelter Schaden, mehr Munition")
-	var w3 := Aufsaetze.werte(mp, [])
-	Resonanz.verstaerken(w3, "echo", 3)
-	pruefe(w3.schaden > w.schaden and w3.klang == "resonanz" and Klang.SCHUSS.has("resonanz"), "Stufe 3: stärker und eigener Schussklang")
-	for stufe in [1, 2, 3]:
+	pruefe(is_equal_approx(w.schaden, mp.schaden * 2.25) and w.magazin > mp.magazin and w.reserve > mp.reserve and w.klang != "resonanz",
+		"Stufe I: mehr als doppelter Schaden, mehr Munition")
+	var w2 := Aufsaetze.werte(mp, [])
+	Resonanz.verstaerken(w2, "echo", 2)
+	pruefe(w2.schaden > w.schaden * 1.3 and w2.magazin > w.magazin and w2.klang == "resonanz" and Klang.SCHUSS.has("resonanz"),
+		"Stufe II: deutlich stärker und eigener Schussklang")
+	var w9 := Aufsaetze.werte(mp, [])
+	Resonanz.verstaerken(w9, "echo", 3)
+	pruefe(is_equal_approx(w9.schaden, w2.schaden), "Stufe III gibt es nicht mehr: wirkt wie II")
+	for stufe in [1, 2]:
 		pruefe(int(Resonanz.singularitaet(stufe).ladung) > 1 and float(Resonanz.zeitriss(stufe).faktor) < 1.0, "Werte für Stufe %d" % stufe)
-	pruefe(float(Resonanz.echo(3).anteil) > float(Resonanz.echo(1).anteil) and float(Resonanz.seelenfaden(3).heilung) > float(Resonanz.seelenfaden(1).heilung),
-		"höhere Stufen wirken stärker")
+	pruefe(float(Resonanz.echo(2).anteil) > float(Resonanz.echo(1).anteil) and float(Resonanz.seelenfaden(2).heilung) > float(Resonanz.seelenfaden(1).heilung),
+		"Stufe II wirkt stärker")
 	var l := Resonanz.aufladen(0, 1)
 	for i in int(Resonanz.ueberspannung(1).ladung) - 2:
 		l = Resonanz.aufladen(l[0], 1)
@@ -522,7 +539,7 @@ func teste_resonanz_wirkungen() -> void:
 		r = Resonanz.laden(r[0], 6)
 		schuesse += 1
 	pruefe(schuesse == 6 and r[0] == 0, "Ladung: jeder 6. Treffer löst aus, danach beginnt sie neu")
-	for stufe in [1, 2]:
+	for stufe in [1]:
 		var a := Resonanz.singularitaet(stufe)
 		var b := Resonanz.singularitaet(stufe + 1)
 		pruefe(int(b.ladung) <= int(a.ladung) and float(b.sog) > float(a.sog) and float(b.kollaps) > float(a.kollaps)
@@ -537,9 +554,17 @@ func teste_resonanz_wirkungen() -> void:
 		pruefe(float(Resonanz.zeitriss(stufe + 1).schuld) > float(Resonanz.zeitriss(stufe).schuld)
 			and int(Resonanz.zeitriss(stufe + 1).ladung) < int(Resonanz.zeitriss(stufe).ladung), "Zeitriss %d → %d: mehr Zeitschuld, öfter" % [stufe, stufe + 1])
 	pruefe(float(Resonanz.kristallsaat(1).saat) == 0.0, "Kristallsaat I sät nicht weiter")
-	pruefe(float(Resonanz.echo(3).nachhall) > 0.0 and float(Resonanz.echo(1).nachhall) == 0.0 and float(Resonanz.echo(1).sprung) > 0.0,
-		"Echo springt immer weiter, hallt erst auf Stufe III nach")
-	for stufe in [1, 2, 3]:
+	pruefe(float(Resonanz.echo(2).nachhall) > 0.0 and float(Resonanz.echo(1).nachhall) == 0.0 and float(Resonanz.echo(1).sprung) > 0.0,
+		"Echo springt immer weiter, hallt erst auf Stufe II nach")
+	# die eigenen Effekte von Stufe II gibt es nur dort
+	pruefe(int(Resonanz.singularitaet(1).toechter) == 0 and int(Resonanz.singularitaet(2).toechter) > 0, "Tochterlöcher erst auf Stufe II")
+	pruefe(int(Resonanz.ueberspannung(1).kugelblitz) == 0 and int(Resonanz.ueberspannung(2).kugelblitz) > 0, "Kugelblitz erst auf Stufe II")
+	pruefe(float(Resonanz.echo(1).rache) == 0.0 and float(Resonanz.echo(2).rache) > 0.0, "Geisterschütze erst auf Stufe II")
+	pruefe(float(Resonanz.kristallsaat(1).dornen_radius) == 0.0 and float(Resonanz.kristallsaat(2).dornen_radius) > 1.0, "Dornenfeld erst auf Stufe II")
+	pruefe(float(Resonanz.seelenfaden(1).nova_schwelle) == 0.0 and float(Resonanz.seelenfaden(2).nova_schwelle) > 0.0, "Seelennova erst auf Stufe II")
+	pruefe(float(Resonanz.zeitriss(1).stillstand) == 0.0 and float(Resonanz.zeitriss(2).stillstand) > 0.5, "Stillstand erst auf Stufe II")
+	pruefe(float(Resonanz.zeitriss(2).stillstand) < float(Resonanz.zeitriss(2).dauer), "nach dem Stillstand läuft die Zeitlupe weiter")
+	for stufe in [1, 2]:
 		var s := Resonanz.singularitaet(stufe)
 		pruefe(float(s.dauer) > 1.0 and float(s.kollaps_radius) <= float(s.radius) and float(Resonanz.ueberspannung(stufe).kurzschluss) > 0.0,
 			"Werte der Wirkungen für Stufe %d stimmen" % stufe)
@@ -1579,7 +1604,7 @@ func teste_runkarten() -> void:
 	pruefe(arten.size() == Runkarten.ART_NAMEN.size(), "alle Arten kommen vor (%s)" % [arten.keys()])
 	pruefe(ids.size() == Runkarten.KARTEN.size(), "jede Karte kommt vor (%d von %d)" % [ids.size(), Runkarten.KARTEN.size()])
 	# was nichts bringt, kommt nicht
-	var voll := {"waffe": mp, "aufsaetze": [], "resonanz": "echo", "resonanz_stufe": 3, "module": ["panzerplatte", "handschuh", "leisesohlen", "injektor"],
+	var voll := {"waffe": mp, "aufsaetze": [], "resonanz": "echo", "resonanz_stufe": 2, "module": ["panzerplatte", "handschuh", "leisesohlen", "injektor"],
 		"plaetze": 4, "abschnitt": 0}
 	var kraefte: Array = []
 	for id: String in Runkarten.KARTEN:
@@ -1587,7 +1612,7 @@ func teste_runkarten() -> void:
 			kraefte.append(id)
 	for i in 100:
 		for k in Runkarten.ziehen(z, voll, kraefte, 3):
-			pruefe(k.art in ["aufsatz", "punkte"], "voller Anzug, Resonanz III, alle Kräfte genommen: nur Aufsatz oder Punkte (%s)" % k.id)
+			pruefe(k.art in ["aufsatz", "punkte"], "voller Anzug, Resonanz II, alle Kräfte genommen: nur Aufsatz oder Punkte (%s)" % k.id)
 	var zerleger := {"waffe": Arsenal.daten("zerleger"), "aufsaetze": [], "resonanz": "zeitriss", "resonanz_stufe": 1, "module": [],
 		"plaetze": 4, "abschnitt": 2}
 	for i in 100:

@@ -44,7 +44,7 @@ static func ausloesen(waffe: Waffe, ziel: Node3D, menge: float, zone: StringName
 			var w := Resonanz.ueberspannung(stufe)
 			w.stufe = stufe
 			if tot:
-				# Kurzschluss: ein aufgeladener Zombie entlädt sich im Sterben (Stufe III: jeder Kill)
+				# Kurzschluss: ein aufgeladener Zombie entlädt sich im Sterben (Stufe II: jeder Kill)
 				var ladung := int(ziel.get_meta(LADUNG_META, 0))
 				if ladung > 0 or stufe >= Resonanz.STUFEN:
 					ziel.set_meta(LADUNG_META, 0)
@@ -56,10 +56,19 @@ static func ausloesen(waffe: Waffe, ziel: Node3D, menge: float, zone: StringName
 			ziel.set_meta(LADUNG_META, r[0])
 			_funken(welt, punkt, farbe, 4)
 			if r[1]:
+				var ort := ziel.global_position
 				ueberspannung(welt, ziel, w, basis, farbe)
+				if int(w.get("kugelblitz", 0)) > 0:
+					Kugelblitz.rufen(welt, ort + Vector3(0, Kugelblitz.HOEHE, 0), w, basis, farbe)
 		"echo":
 			var w := Resonanz.echo(stufe)
 			echo(welt, waffe, ziel, menge * float(w.anteil), zone, richtung, float(w.verzug), farbe, stufe, float(w.sprung), float(w.nachhall))
+			if tot and float(w.rache) > 0.0 and welt is Node3D:
+				# Stufe II: der Geisterschütze rächt den Kill am nächsten Zombie
+				var neu := _naechstes(welt as Node3D, ziel.global_position + Vector3(0, 1.0, 0), float(w.sprung), ziel)
+				if neu:
+					_echo_schuss(welt, _echo_ursprung(waffe), weakref(neu), neu.global_position, basis * float(w.rache), &"koerper",
+						(neu.global_position - ziel.global_position).normalized(), 0.12, farbe, stufe, float(w.sprung), 0.0, weakref(waffe))
 		"kristallsaat":
 			var w := Resonanz.kristallsaat(stufe)
 			w.stufe = stufe
@@ -218,20 +227,32 @@ static func echo(welt: Node, waffe: Waffe, ziel: Node3D, menge: float, zone: Str
 		stufe := 1, sprung := 0.0, nachhall := 0.0) -> void:
 	if not is_instance_valid(waffe.kamera) or not is_instance_valid(ziel):
 		return
-	_echo_schuss(welt, waffe._muendung.global_position, weakref(ziel), ziel.global_position, menge, zone, richtung, verzug, farbe,
-		stufe, sprung, nachhall)
+	_echo_schuss(welt, _echo_ursprung(waffe), weakref(ziel), ziel.global_position, menge, zone, richtung, verzug, farbe,
+		stufe, sprung, nachhall, weakref(waffe))
+
+
+## Woher die Echos kommen: Stufe II aus dem Geisterschützen neben der Waffe (ResonanzOptik), sonst aus der Mündung.
+## feuern: der Geisterschütze schießt jetzt (Rückstoß und Mündungsring).
+static func _echo_ursprung(waffe: Waffe, feuern := false) -> Vector3:
+	if is_instance_valid(waffe._optik):
+		return waffe._optik.echo_ursprung(feuern)
+	return waffe._muendung.global_position
 
 
 ## Ein Geisterschuss von von auf das Ziel hinter ref (zuletzt bei ort). Ist es tot, springt er vom Toten zum nächsten
 ## Zombie im Umkreis sprung. nachhall > 0: danach kommt noch ein Echo mit diesem Anteil (das selbst nicht nachhallt).
+## quelle: die Waffe, aus der es kommt (dann startet es dort, wo sie bzw. ihr Geisterschütze beim Abfeuern ist).
 static func _echo_schuss(welt: Node, von: Vector3, ref: WeakRef, ort: Vector3, menge: float, zone: StringName, richtung: Vector3,
-		verzug: float, farbe: Color, stufe: int, sprung: float, nachhall: float) -> void:
+		verzug: float, farbe: Color, stufe: int, sprung: float, nachhall: float, quelle: WeakRef = null) -> void:
 	var warten := welt.create_tween()
 	warten.tween_interval(verzug)
 	warten.tween_callback(func():
 		var ziel := ref.get_ref() as Node3D
 		var zuletzt := ziel.global_position if is_instance_valid(ziel) else ort
 		var start := von
+		var schuetze := quelle.get_ref() as Waffe if quelle != null else null
+		if is_instance_valid(schuetze) and schuetze.is_inside_tree() and is_instance_valid(ziel) and not ziel.ist_tot():
+			start = _echo_ursprung(schuetze, true)
 		var weg := richtung
 		if not is_instance_valid(ziel) or ziel.ist_tot():
 			if sprung <= 0.0 or not (welt is Node3D):
@@ -299,6 +320,7 @@ static func zeitriss(welt: Node, ort: Vector3, w: Dictionary, farbe: Color) -> Z
 	feld.radius = w.radius
 	feld.schuld = float(w.get("schuld", 0.0))
 	feld.stufe = int(w.get("stufe", 1))
+	feld.stillstand = float(w.get("stillstand", 0.0))
 	feld.farbe = farbe
 	welt.add_child(feld)
 	feld.global_position = ort
@@ -318,6 +340,8 @@ static func zeitriss(welt: Node, ort: Vector3, w: Dictionary, farbe: Color) -> Z
 		netz.position.y = -0.5 + i * 0.12
 		netz.rotation.x = i * 0.065
 		sicht.add_child(netz)
+	if feld.stillstand > 0.0:
+		_zifferblatt(sicht, feld, farbe)
 	sicht.scale = Vector3.ONE * 0.05
 	var t := feld.create_tween()
 	t.tween_property(sicht, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -325,6 +349,50 @@ static func zeitriss(welt: Node, ort: Vector3, w: Dictionary, farbe: Color) -> Z
 	t.tween_property(sicht, "scale", Vector3.ONE * 0.04, 0.3)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("zeit"), ort, -2.0)
 	return feld
+
+
+## Zeitriss II: Zifferblatt am Boden der Blase. Der Zeiger steht während des Stillstands und läuft danach rasend nach.
+static func _zifferblatt(sicht: Node3D, feld: Zeitfeld, farbe: Color) -> void:
+	var blatt := Node3D.new()
+	blatt.position.y = -0.95
+	sicht.add_child(blatt)
+	var stoff := _leucht(farbe.lightened(0.2), 0.9)
+	var r := feld.radius * 0.55
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.outer_radius = r
+	torus.inner_radius = r - 0.05
+	torus.rings = 36
+	torus.ring_segments = 4
+	torus.material = stoff
+	ring.mesh = torus
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blatt.add_child(ring)
+	var marken := SurfaceTool.new()
+	marken.begin(Mesh.PRIMITIVE_TRIANGLES)
+	marken.set_material(stoff)
+	for k in 12:
+		var winkel := TAU * k / 12.0
+		var box := BoxMesh.new()
+		box.size = Vector3(0.05, 0.03, 0.28 if k % 3 == 0 else 0.15)
+		marken.append_from(box, 0, Transform3D(Basis(Vector3.UP, PI / 2.0 - winkel), Vector3(cos(winkel), 0, sin(winkel)) * (r - 0.22)))
+	var striche := MeshInstance3D.new()
+	striche.mesh = marken.commit()
+	striche.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blatt.add_child(striche)
+	var zeiger := Node3D.new()
+	blatt.add_child(zeiger)
+	var hand := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.06, 0.03, r * 0.8)
+	box.material = _leucht(Color.WHITE.lerp(farbe, 0.3), 1.0)
+	hand.mesh = box
+	hand.position.z = -r * 0.4
+	hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	zeiger.add_child(hand)
+	var t := zeiger.create_tween()
+	t.tween_interval(feld.stillstand)
+	t.tween_property(zeiger, "rotation:y", -TAU * 3.0, maxf(feld.dauer - feld.stillstand, 0.1)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 static func niete(welt: Node3D, von: Vector3, wand: Vector3) -> void:

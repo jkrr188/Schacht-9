@@ -43,7 +43,7 @@ func alles() -> void:
 
 # --- Rüstkammer: 30,8 × 16,8 m, 6 m hoch. Süden: Gang zur Schachthalle, Norden: Dekon-Schleuse zum Anzugraum ---------
 
-## Die Resonanzkammer als Mittelpunkt: dunkle Platte, vier Masten, Lichtrahmen, Kabel, Strahler von oben.
+## Die Resonanzkammer (Stimmwerk) als Mittelpunkt: dunkle Platte, vier Masten, Lichtrahmen, Kabel, Strahler von vorn oben.
 func _buehne() -> void:
 	var k: Vector3 = BunkerPlan.PLAETZE.upgrade_maschine.ort + Vector3(0, 0, -0.5)   # der Platz selbst bleibt frei: Dort steht, wer die Kammer bedient
 	bunker.anker["resonanzkammer"] = k
@@ -58,13 +58,13 @@ func _buehne() -> void:
 			bau.block(fuss + Vector3(0, oben / 2.0, 0), Vector3(0.24, oben, 0.24), _rahmen, true)
 			bau.block(fuss + Vector3(0, 0.2, 0), Vector3(0.5, 0.4, 0.5), _dunkel, false, 0.0, false)
 			_leuchtband(fuss + Vector3(-sx * 0.13, 0.6, -sz * 0.13), fuss + Vector3(-sx * 0.13, oben - 0.4, -sz * 0.13), _blau, 0.04)
-			_rohr(fuss + Vector3(0, oben, 0), k + Vector3(sx * 0.5, 3.3, sz * 0.5), 0.05, Stoffe.farbe(Color(0.06, 0.06, 0.07), 0.9))
+			_rohr(fuss + Vector3(0, oben, 0), k + Vector3(sx * 0.5, 3.86, sz * 0.5), 0.05, Stoffe.farbe(Color(0.06, 0.06, 0.07), 0.9))
 	for s in [-1.0, 1.0]:
 		bau.block(k + Vector3(s * 2.8, oben, 0), Vector3(0.2, 0.3, 5.84), _rahmen, false)
 		bau.block(k + Vector3(0, oben, s * 2.8), Vector3(5.84, 0.3, 0.2), _rahmen, false)
 		_leuchtband(k + Vector3(s * 2.68, oben - 0.17, -2.5), k + Vector3(s * 2.68, oben - 0.17, 2.5), _blau, 0.05)
-	bau.zylinder(k + Vector3(0, 3.35, 0), 0.6, 0.12, _dunkel, Vector3.UP, false, 12)
-	_strahler(k + Vector3(0, 5.7, 0.4), k + Vector3(0, 0.4, 0), 10.0, 30.0, Color(0.7, 0.85, 1.0), true, true)
+	bau.zylinder(k + Vector3(0, 3.83, 0), 0.6, 0.12, _dunkel, Vector3.UP, false, 12)   # Kabelknoten auf dem Querhaupt des Stimmwerks
+	_strahler(k + Vector3(0, 5.6, 1.7), k + Vector3(0, 1.2, 0), 10.0, 32.0, Color(0.7, 0.85, 1.0), true, true)
 	_glimmen(k + Vector3(0, 4.2, 0), BLAU, 1.6, 9.0, _blau, 0.12)
 	bunker.resonanzkammer_aufstellen(k, BunkerPlan.PLAETZE.upgrade_maschine.blick)
 	# Laufkran quer durch die Halle, am Haken eine Waffenkiste
