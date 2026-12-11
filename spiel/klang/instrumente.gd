@@ -172,18 +172,20 @@ static func herz(p: PackedFloat32Array, start: float, staerke: float) -> void:
 		var ph := 0.0
 		for i in b.y:
 			var t := float(i) / RATE
-			ph += TAU * (36.0 + 32.0 * exp(-t * 24.0)) / RATE
-			p[b.x + i] += sin(ph) * exp(-t * 12.0) * minf(t / 0.004, 1.0) * schlag.y * staerke
+			ph += TAU * (46.0 + 40.0 * exp(-t * 24.0)) / RATE
+			# Grundschlag plus ein kurzer, höherer Anteil (die Klappe), damit man ihn auch ohne Bassboxen hört
+			var x := sin(ph) * exp(-t * 12.0) + 0.45 * sin(2.0 * ph) * exp(-t * 26.0) + 0.2 * sin(3.0 * ph) * exp(-t * 40.0)
+			p[b.x + i] += x * minf(t / 0.004, 1.0) * schlag.y * staerke
 
 
-## Ticken wie eine Uhr: kurzer, heller Klick.
-static func tick(p: PackedFloat32Array, start: float, staerke: float) -> void:
+## Ticken wie eine Uhr: kurzer, heller Klick (hz: Tonhöhe, Tick und Tack verschieden).
+static func tick(p: PackedFloat32Array, start: float, staerke: float, hz := 2900.0) -> void:
 	var b := _bereich(p, start, 0.05)
 	var z := RandomNumberGenerator.new()
 	z.seed = int(start * 1000.0)
 	for i in b.y:
 		var t := float(i) / RATE
-		p[b.x + i] += (sin(TAU * 2900.0 * t) * exp(-t * 170.0) + z.randf_range(-1.0, 1.0) * exp(-t * 420.0) * 0.35) * staerke
+		p[b.x + i] += (sin(TAU * hz * t) * exp(-t * 170.0) + z.randf_range(-1.0, 1.0) * exp(-t * 420.0) * 0.35) * staerke
 
 
 ## Kick: Sinus, der von oben in die Tiefe fällt, mit Klick am Anfang, angezerrt.
@@ -281,18 +283,19 @@ static func amboss(p: PackedFloat32Array, start: float, staerke: float) -> void:
 
 ## Streicher: vier verstimmte Sägezähne mit spätem Vibrato, Tief- und Hochpass; tremolo (Hz) lässt den Bogen
 ## schnell wechseln (0 = gestrichen).
+## glanz hebt den Tiefpass (am Steg gestrichen: glasig), tief_hz ist der Hochpass.
 static func streicher(p: PackedFloat32Array, start: float, dauer: float, midi: float, staerke: float, tremolo := 12.8,
-		anschlag := 0.25, ausklang := 0.5) -> void:
+		anschlag := 0.25, ausklang := 0.5, glanz := 5.0, tief_hz := 180.0) -> void:
 	var f := hz(midi)
 	var b := _bereich(p, start, dauer + ausklang)
 	var z := RandomNumberGenerator.new()
 	z.seed = int(midi * 131.0 + start * 17.0)
 	var verstimmt := [0.9973, 0.9991, 1.0009, 1.0027]
 	var ph := [z.randf(), z.randf(), z.randf(), z.randf()]
-	var c := _svf(minf(f * 5.0 + 400.0, 5200.0), 1.0)
+	var c := _svf(minf(f * glanz + 400.0, 9000.0), 1.0)
 	var ic1 := 0.0
 	var ic2 := 0.0
-	var tief_a := 1.0 - exp(-TAU * 180.0 / RATE)
+	var tief_a := 1.0 - exp(-TAU * tief_hz / RATE)
 	var tiefpass := 0.0
 	var p0: float = ph[0]
 	var p1: float = ph[1]
@@ -479,3 +482,121 @@ static func einschlag(p: PackedFloat32Array, start: float, staerke: float, laeng
 		ph += TAU * (28.0 + 55.0 * exp(-t * 3.0)) / RATE
 		var x := sin(ph) * exp(-t * 1.6) * minf(t / 0.003, 1.0)
 		p[b.x + i] += tanh(x * 2.0) * clampf((laenge - t) / 0.3, 0.0, 1.0) * staerke
+
+
+## Glas: hoher, reiner Ton, der langsam an- und abschwillt und leicht zittert (unheimlich, zu zweit eine kleine Sekunde).
+static func glas(p: PackedFloat32Array, start: float, dauer: float, midi: float, staerke: float) -> void:
+	var f := hz(midi)
+	var b := _bereich(p, start, dauer)
+	var ph := 0.0
+	for i in b.y:
+		var t := float(i) / RATE
+		var u := t / dauer
+		ph += TAU * f * (1.0 + 0.002 * sin(TAU * 4.7 * t)) / RATE
+		var a := sin(PI * u)
+		p[b.x + i] += (sin(ph) + 0.08 * sin(3.0 * ph)) * a * a * staerke
+
+
+## Gestrichenes Blech: Rauschen regt fünf unharmonische Eigentöne an, schwillt an und ab (wie ein Bogen am Geländer).
+## gleiten: so viel steigt die Tonhöhe bis zum Ende (Faktor, 1 = gar nicht).
+static func blechstreichen(p: PackedFloat32Array, start: float, dauer: float, grund_hz: float, staerke: float, gleiten := 1.0) -> void:
+	var b := _bereich(p, start, dauer)
+	var z := RandomNumberGenerator.new()
+	z.seed = int(grund_hz * 7.0 + start * 3.0)
+	var moden := [1.0, 1.47, 2.09, 2.83, 3.71]
+	var s1 := PackedFloat32Array([0, 0, 0, 0, 0])
+	var s2 := PackedFloat32Array([0, 0, 0, 0, 0])
+	var cs: Array[Vector3] = []
+	cs.resize(5)
+	var rau := 0.0
+	for i in b.y:
+		var t := float(i) / RATE
+		var u := t / dauer
+		if i % 32 == 0:
+			for k in 5:
+				cs[k] = _svf(grund_hz * float(moden[k]) * lerpf(1.0, gleiten, u), 0.012 + 0.004 * k)
+		rau += (z.randf_range(-1.0, 1.0) - rau) * 0.3
+		var y := 0.0
+		for k in 5:
+			var c := cs[k]
+			var v3 := rau - s2[k]
+			var v1 := c.x * s1[k] + c.y * v3
+			var v2 := s2[k] + c.y * s1[k] + c.z * v3
+			s1[k] = 2.0 * v1 - s1[k]
+			s2[k] = 2.0 * v2 - s2[k]
+			y += v1 / (1.0 + k * 0.5)
+		var a := sin(PI * u)
+		p[b.x + i] += y * 0.02 * a * a * staerke
+
+
+## Flüstern: Rauschen durch Formantfilter, der Vokal wandert von „u“ nach „a“ und zurück (Chor ohne Ton).
+static func fluestern(p: PackedFloat32Array, start: float, dauer: float, staerke: float) -> void:
+	var b := _bereich(p, start, dauer)
+	var z := RandomNumberGenerator.new()
+	z.seed = int(start * 13.0) + 5
+	var s := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+	var c0 := Vector3.ZERO
+	var c1 := Vector3.ZERO
+	for i in b.y:
+		var t := float(i) / RATE
+		var u := t / dauer
+		var vokal := sin(PI * u)
+		if i % 32 == 0:
+			c0 = _svf(lerpf(320.0, 750.0, vokal), 0.15)
+			c1 = _svf(lerpf(800.0, 1200.0, vokal), 0.12)
+		var x := z.randf_range(-1.0, 1.0) * (0.7 + 0.3 * sin(TAU * 7.0 * t))
+		var v3 := x - s[1]
+		var v1 := c0.x * s[0] + c0.y * v3
+		var v2 := s[1] + c0.y * s[0] + c0.z * v3
+		s[0] = 2.0 * v1 - s[0]
+		s[1] = 2.0 * v2 - s[1]
+		var y := v1 * 0.15
+		v3 = x - s[3]
+		v1 = c1.x * s[2] + c1.y * v3
+		v2 = s[3] + c1.y * s[2] + c1.z * v3
+		s[2] = 2.0 * v1 - s[2]
+		s[3] = 2.0 * v2 - s[3]
+		y += v1 * 0.1
+		var a := sin(PI * u)
+		p[b.x + i] += y * a * a * staerke
+
+
+## Becken: langes, helles Rauschen mit Metallglanz (Crash auf der Eins).
+static func becken(p: PackedFloat32Array, start: float, staerke: float, laenge := 2.2) -> void:
+	var b := _bereich(p, start, laenge)
+	var z := RandomNumberGenerator.new()
+	z.seed = int(start * 977.0) + 3
+	var c := _svf(5200.0, 1.0)
+	var ic1 := 0.0
+	var ic2 := 0.0
+	for i in b.y:
+		var t := float(i) / RATE
+		var r := z.randf_range(-1.0, 1.0)
+		var v3 := r - ic2
+		var v1 := c.x * ic1 + c.y * v3
+		var v2 := ic2 + c.y * ic1 + c.z * v3
+		ic1 = 2.0 * v1 - ic1
+		ic2 = 2.0 * v2 - ic2
+		var hoch := r - v1 - v2
+		var glanz := sin(TAU * 3170.0 * t) * 0.15 + sin(TAU * 4630.0 * t) * 0.1
+		p[b.x + i] += (hoch + glanz * exp(-t * 3.0)) * exp(-t * 2.2) * minf(t / 0.001, 1.0) \
+			* clampf((laenge - t) / 0.2, 0.0, 1.0) * staerke
+
+
+## Dauerton für Schleifen: Sinus (mit etwas Oberton) über den ganzen Puffer, Frequenz und Schwebung auf die Länge
+## gerundet, damit die Schleife ohne Naht weiterläuft. schweben: Hz zwischen den beiden Stimmen (ungefähr).
+## obertoene: Anteil der 2. bis 5. Teiltöne (0 = fast reiner Sinus, 1 = wie eine Orgel, hörbar auch auf kleinen Boxen).
+static func dauerton(p: PackedFloat32Array, n: int, ton_hz: float, staerke: float, schweben := 0.1, atmen := 0.3,
+		obertoene := 0.0) -> void:
+	var laenge := float(n) / RATE
+	var f := maxf(roundf(ton_hz * laenge), 1.0) / laenge
+	var f2 := f + maxf(roundf(schweben * laenge), 1.0) / laenge
+	var welle := maxf(roundf(laenge / 20.0), 1.0) / laenge   # ein Atemzug etwa alle 20 s
+	for i in mini(n, p.size()):
+		var t := float(i) / RATE
+		var a := (1.0 - atmen) + atmen * sin(TAU * welle * t + ton_hz)
+		var w := TAU * f * t
+		var x := sin(w) + 0.7 * sin(TAU * f2 * t) + 0.2 * sin(2.0 * w)
+		if obertoene > 0.0:
+			x += obertoene * (0.5 * sin(2.0 * w) + 0.32 * sin(3.0 * w) + 0.18 * sin(4.0 * w) + 0.1 * sin(5.0 * w))
+		p[i] += x * 0.5 * a * staerke
