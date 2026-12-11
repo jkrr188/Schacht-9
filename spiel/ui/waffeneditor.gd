@@ -172,12 +172,6 @@ func aufsatz_setzen(platz: String, id: String) -> void:
 	_uebernehmen()
 
 
-## Am Platz zum nächsten passenden Aufsatz blättern („nichts“ gehört dazu).
-func aufsatz_waehlen(platz: String, schritt: int) -> void:
-	var moeglich := Ausruestung.auswahl(platz, vorschau.daten)
-	aufsatz_setzen(platz, Ausruestung.blaettern(moeglich, Ausruestung.am_platz(eintrag.aufsaetze, platz), schritt))
-
-
 ## Durch die Resonanzen blättern („keine“ gehört dazu); eine neue Resonanz beginnt mit Stufe I.
 func resonanz_waehlen(schritt: int) -> void:
 	var neu := Ausruestung.blaettern(Resonanz.ARTEN.keys(), eintrag.resonanz, schritt)

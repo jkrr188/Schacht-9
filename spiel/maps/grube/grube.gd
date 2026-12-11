@@ -73,9 +73,14 @@ func _ready() -> void:
 	add_child(hud)
 	hud.verbinden(spieler.waffe)
 	hud.verbinden_schiessbude(bude)
-	get_tree().create_timer(STROM_NACH).timeout.connect(func():
-		licht.strom_an()
-		Effekte.klang_bei(self, Klang.strom(), Vector3(0, 3.0, HINTEN - 1.0), -4.0))
+	var strom := create_tween()
+	strom.tween_interval(STROM_NACH)
+	strom.tween_callback(_strom_an)
+
+
+func _strom_an() -> void:
+	licht.strom_an()
+	Effekte.klang_bei(self, Klang.strom(), Vector3(0, 3.0, HINTEN - 1.0), -4.0)
 
 
 func navigation_bereit() -> bool:

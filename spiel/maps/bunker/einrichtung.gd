@@ -260,18 +260,6 @@ func _kanal(a: Vector3, b: Vector3, breite := 0.7, hoehe := 0.45) -> void:
 		n += 1
 
 
-## Schaltkasten an der Wand mit Leitungsrohr nach oben (bis zur Höhe hoch, z. B. zur Kabelbahn).
-func _wandkasten(wand: Vector3, normale: Vector3, hoch: float) -> void:
-	var dreh := rad_to_deg(atan2(normale.x, normale.z))
-	var b := Basis(Vector3.UP, deg_to_rad(dreh))
-	bau.block(wand + b * Vector3(0, 1.5, 0.09), Vector3(0.7, 0.9, 0.18), Stoffe.metall(Color(0.28, 0.3, 0.29), 0.55, 0.6), false, dreh, false)
-	bau.block(wand + b * Vector3(0, 1.5, 0.185), Vector3(0.6, 0.8, 0.01), Stoffe.metall(Color(0.2, 0.22, 0.21), 0.5, 0.6), false, dreh, false)
-	bau.block(wand + b * Vector3(0.2, 1.75, 0.195), Vector3(0.06, 0.06, 0.02), Stoffe.leucht(Color(1.0, 0.7, 0.15), 1.5), false, dreh, false)
-	bau.block(wand + b * Vector3(-0.12, 1.42, 0.195), Vector3(0.22, 0.14, 0.005), Stoffe.warnstreifen(), false, dreh, false)
-	for x in [-0.2, 0.0, 0.2]:
-		_rohr(wand + b * Vector3(x, 1.95, 0.07), wand + b * Vector3(x, hoch, 0.07), 0.025, _dunkel)
-
-
 ## Bodenrinne mit Gitterrost von a nach b (flach, keine Kollision).
 func _rinne(a: Vector3, b: Vector3) -> void:
 	var d := b - a
@@ -411,14 +399,6 @@ func _kabeltrommel(ort: Vector3, drehung: float) -> void:
 	var kern := bau.zylinder(ort + Vector3(0, 0.85, 0), 0.55, 0.82, Stoffe.metall(Color(0.08, 0.08, 0.08), 0.7, 0.3), Vector3.RIGHT, false, 18)
 	kern.rotation_degrees.y = drehung
 	bau.kollision(Transform3D(achse, ort + Vector3(0, 0.85, 0)), Vector3(1.0, 1.7, 1.6))
-
-
-## Kisten auf Paletten in einer Ecke: dahinter ist es dunkel.
-func _kistenstapel(ort: Vector3) -> void:
-	_palette(ort, 8.0)
-	bau.modell(FABRIK + "box-large.glb", ort + Vector3(1.2, 0, 0.3), -15.0, 1.1)
-	bau.modell(FABRIK + "box-large.glb", ort + Vector3(1.1, 0.55, 0.2), 20.0, 1.0)
-	bau.modell(FABRIK + "box-wide.glb", ort + Vector3(0.2, 0, 1.4), 80.0, 1.0)
 
 
 ## Förderwagen (Lore) mit Schutt.
@@ -631,16 +611,6 @@ func _regal(ort: Vector3) -> void:
 				else:
 					bau.modell(FABRIK + k, ort + Vector3(_zufall.randf_range(-0.12, 0.12), y, z + 0.3), 90.0 + _zufall.randf_range(-8, 8), 0.82, false)
 			z += 0.68
-
-
-func _palette(ort: Vector3, drehung: float) -> void:
-	bau.modell(PROPS + "pallet.gltf", ort, drehung, 1.2, false)
-	var b := Basis(Vector3.UP, deg_to_rad(drehung))
-	bau.modell(FABRIK + "box-large.glb", ort + Vector3(0, 0.17, 0) + b * Vector3(-0.1, 0, -0.2), drehung + 5.0, 0.95, false)
-	bau.modell(FABRIK + "box-small.glb", ort + Vector3(0, 0.17, 0) + b * Vector3(0.2, 0, 0.45), drehung - 12.0, 0.95, false)
-	if _zufall.randf() < 0.6:
-		bau.modell(FABRIK + "box-wide.glb", ort + Vector3(0, 0.7, 0) + b * Vector3(-0.1, 0, -0.1), drehung + 80.0, 0.9, false)
-	bau.kollision(Transform3D(b, ort + Vector3(0, 0.6, 0)), Vector3(1.1, 1.2, 1.5))
 
 
 func _tisch(ort: Vector3, drehung: float, geraete: Array) -> void:
@@ -1025,8 +995,9 @@ func _spind(wand: Vector3, normale: Vector3, inhalt: String, wert := 0) -> Spind
 	return s
 
 
-func _schreck(art: String, ort: Vector3, drehung: float) -> Schreck:
-	var s := Schreck.new().bauen(bunker, bau.ebene, art)
+## Etwas, das sich rührt, wenn man näher kommt (Spuk der Art sack, tuer oder kiste).
+func _schreck(art: String, ort: Vector3, drehung: float) -> Spuk:
+	var s := Spuk.new().bauen(bunker, bau.ebene, art)
 	bunker.add_child(s)
 	s.global_position = ort
 	s.rotation.y = deg_to_rad(drehung)

@@ -87,7 +87,7 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/bunker/geheimkammer.gd`, `zahlenschloss.gd`, `ui/zahlenpad.gd` | Kammer K hinter dem Labor: Zahlenpad mit Code, Wandtür, Schlagwetter, Ausguck in die Reaktorhalle |
 | `maps/bunker/leben.gd`, `sammlung.gd` | Leben in den unteren Etagen: Schießdinge, Schießbude, Bildschirme, Radios, Lichtschalter, Spinde, Notizen, Dampffallen, Wichtel |
 | `maps/baukasten/schiessding.gd`, `bildschirm.gd` | Dosen, Flaschen, Gläser, Gasflaschen, Glocke, Wichtel zum Beschießen; laufende Bildschirme mit Programmen |
-| `maps/bunker/radio.gd`, `lichtschalter.gd`, `spind.gd`, `notiz.gd`, `dampfventil.gd`, `schreck.gd`, `dosenautomat.gd` | die einzelnen Bausteine dazu (`ui/notizblatt.gd` zeigt einen Zettel) |
+| `maps/bunker/radio.gd`, `lichtschalter.gd`, `spind.gd`, `notiz.gd`, `dampfventil.gd`, `spuk.gd`, `dosenautomat.gd` | die einzelnen Bausteine dazu (`ui/notizblatt.gd` zeigt einen Zettel) |
 | `maps/bunker/leitsystem.gd` | Leitlinien am Boden, Leuchttafeln über den Schotten, Lagepläne an der Wand |
 | `maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd` | Kostenlose Aufsätze, Anzugmodule und Resonanzkerne auf Feldkisten |
 | `maps/bunker/dichte.gd` | Füllt die Räume der unteren zwei Etagen mit Gruppen (Regalgassen, Kisten, Maschinen …) je Bereich; hält Durchgänge, Kaufpunkte, Einstiege und Leitlinien frei |

@@ -6,7 +6,6 @@ extends RefCounted
 ## Die Blicksteuerung läuft weiter (Maus wirkt direkt auf den Blick), es gibt also keine Eingabeverzögerung.
 
 const DAUER_KILL := 0.045        ## Sekunden echte Zeit
-const DAUER_KOPF_KILL := 0.07    ## tödlicher Kopfschuss: etwas länger
 const TEMPO := 0.08              ## Zeitfaktor während der Pause
 const ABSTAND_MS := 220          ## mindestens so viel echte Zeit zwischen zwei Pausen (Dauerfeuer stottert sonst)
 

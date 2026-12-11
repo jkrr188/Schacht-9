@@ -17,8 +17,8 @@ const EINTRAEGE := [
 	{"titel": "Zombie-Grube", "text": "Nur zum Spaß: von oben in die Grube schießen, kein Körperkontakt", "pfad": Steuerung.GRUBE, "animation": "Idle_Attack"},
 	{"titel": "Schießstand", "text": "In Ruhe auf stehende Ziele üben", "pfad": Steuerung.SCHIESSSTAND, "animation": "Idle"},
 ]
-const KNOCHEN := Color(0.9, 0.86, 0.76)
-const AKZENT := Color(0.78, 0.1, 0.06)
+const KNOCHEN := UiStil.KNOCHEN
+const AKZENT := UiStil.AKZENT
 ## Schleier über der 3D-Bühne: links dunkel, damit die Schrift gut lesbar bleibt, dazu Nebelschwaden, Vignette,
 ## ein Hauch Rot von unten und feines Filmkorn.
 const GRUND_SHADER := """
@@ -51,7 +51,7 @@ void fragment() {
 	COLOR = vec4(farbe, deckung);
 }
 """
-const FEIN := Color(0.62, 0.08, 0.05)   ## dunkles Rot für Verläufe
+const FEIN := UiStil.FEIN   ## dunkles Rot für Verläufe
 
 var eintraege: Array[Button] = []
 var stufen: Array[Button] = []
@@ -420,54 +420,19 @@ func _eintrag(titel: String, text: String, nummer: int) -> Button:
 
 
 func _knopf(text: String, groesse: int, mindest: Vector2) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = mindest
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_font_size_override("font_size", groesse)
-	b.add_theme_color_override("font_color", Color(KNOCHEN, 0.8))
-	b.add_theme_color_override("font_hover_color", KNOCHEN)
-	b.add_theme_color_override("font_focus_color", KNOCHEN)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
-	var ruhe := _kasten(Color(0.05, 0.055, 0.06, 0.6), Color(1, 1, 1, 0.12))
-	var aktiv := _kasten(Color(0.13, 0.1, 0.09, 0.8), AKZENT)
-	b.add_theme_stylebox_override("normal", ruhe)
-	b.add_theme_stylebox_override("hover", aktiv)
-	b.add_theme_stylebox_override("focus", _kasten(Color(0, 0, 0, 0), AKZENT))
-	b.add_theme_stylebox_override("pressed", _kasten(Color(0.3, 0.05, 0.03, 0.85), AKZENT))
-	b.add_theme_stylebox_override("hover_pressed", _kasten(Color(0.36, 0.06, 0.04, 0.9), AKZENT))
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	return b
+	return UiStil.knopf(text, groesse, mindest)
 
 
 func _kasten(grund: Color, kante: Color) -> StyleBoxFlat:
-	var k := StyleBoxFlat.new()
-	k.bg_color = grund
-	k.border_color = kante
-	k.border_width_left = 4
-	k.content_margin_left = 16
-	k.content_margin_right = 16
-	return k
+	return UiStil.kasten(grund, kante)
 
 
 func _text(text: String, groesse: int, farbe: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", groesse)
-	l.add_theme_color_override("font_color", farbe)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("outline_size", maxi(4, groesse / 8))
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+	return UiStil.text(text, groesse, farbe)
 
 
 func _abstand(hoehe: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(0, hoehe)
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return c
+	return UiStil.abstand(hoehe)
 
 
 # --- Blockmann rechts ---------------------------------------------------------------------------
@@ -520,29 +485,12 @@ func _zeige(animation: String) -> void:
 
 ## Standardschrift mit Sperrung (Abstand zwischen den Buchstaben) und etwas mehr Gewicht.
 func _gesperrt(abstand: int, gewicht := 0.0) -> FontVariation:
-	var f := FontVariation.new()
-	f.base_font = ThemeDB.fallback_font
-	f.spacing_glyph = abstand
-	f.variation_embolden = gewicht
-	return f
+	return UiStil.gesperrt(abstand, gewicht)
 
 
 ## Waagerechter Verlauf von farbe nach durchsichtig (Linie unter dem Titel, Glanz der Einträge).
 func _verlauf(groesse: Vector2, farbe: Color) -> TextureRect:
-	var verlauf := Gradient.new()
-	verlauf.colors = PackedColorArray([farbe, Color(farbe, 0.0)])
-	var bild := GradientTexture2D.new()
-	bild.gradient = verlauf
-	bild.width = 256
-	bild.height = 4
-	var r := TextureRect.new()
-	r.texture = bild
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.custom_minimum_size = groesse
-	r.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
+	return UiStil.verlauf(groesse, farbe)
 
 
 ## Feine Staubkörner, die im Lichtkegel schweben (nur dort sieht man sie, weil sie Licht brauchen).

@@ -1,7 +1,7 @@
 class_name UiStil
 extends RefCounted
 ## Bausteine im Look des Hauptmenüs (Knochenweiß auf Dunkel, roter Akzent, Kante links) für Seiten, die auch ohne
-## Hauptmenü aufgehen: Pausenmenü und Einstellungen. Größen kommen fertig umgerechnet herein (siehe masstab).
+## Hauptmenü aufgehen: Pausenmenü, Einstellungen, Herausforderungen. Größen kommen fertig umgerechnet herein (siehe masstab).
 
 const KNOCHEN := Color(0.9, 0.86, 0.76)
 const AKZENT := Color(0.78, 0.1, 0.06)
@@ -44,6 +44,53 @@ static func schleier(links := 1.0) -> ColorRect:
 	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_STOP   # Klicks daneben fangen nicht die Maus
 	return r
+
+
+## Seite als Tafel über dem weichgezeichneten Spiel: Schleier, in der Mitte ein dunkles Feld mit roter Oberkante.
+## Hängt alles an seite und gibt das Feld zurück, in das der Inhalt kommt. rand = Innenabstand oben und unten.
+static func tafel(seite: Control, k: float, rand := 32.0) -> PanelContainer:
+	seite.add_child(schleier(0.0))
+	var mitte := CenterContainer.new()
+	mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mitte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seite.add_child(mitte)
+	var rahmen := PanelContainer.new()
+	var flaeche := StyleBoxFlat.new()
+	flaeche.bg_color = Color(0.02, 0.022, 0.026, 0.86)
+	flaeche.border_width_top = maxi(int(3 * k), 2)
+	flaeche.border_color = Color(AKZENT, 0.9)
+	flaeche.shadow_color = Color(0, 0, 0, 0.5)
+	flaeche.shadow_size = int(30 * k)
+	flaeche.content_margin_left = 54.0 * k
+	flaeche.content_margin_right = 54.0 * k
+	flaeche.content_margin_top = rand * k
+	flaeche.content_margin_bottom = rand * k
+	rahmen.add_theme_stylebox_override("panel", flaeche)
+	mitte.add_child(rahmen)
+	return rahmen
+
+
+## Überschrift eines Abschnitts in Versalien mit feiner Linie darunter.
+static func abschnitt(eltern: Control, name: String, groesse: int) -> void:
+	var l := text(Sprache.t(name).to_upper(), groesse, Color(AKZENT.lightened(0.25), 0.95))
+	l.add_theme_font_override("font", gesperrt(4, 0.3))
+	eltern.add_child(l)
+	var linie := ColorRect.new()
+	linie.color = Color(1, 1, 1, 0.08)
+	linie.custom_minimum_size = Vector2(0, 1)
+	linie.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eltern.add_child(linie)
+
+
+## Leises Klicken, wenn ein Knopf in bereich den Fokus bekommt (klick = Methode der Seite, die die Ruhezeit kennt).
+static func klicken(seite: Node, bereich: Node, klick: Callable) -> AudioStreamPlayer:
+	var tick := AudioStreamPlayer.new()
+	tick.stream = Klang.klick()
+	tick.volume_db = -20.0
+	seite.add_child(tick)
+	for b: Button in bereich.find_children("*", "Button", true, false):
+		b.focus_entered.connect(klick)
+	return tick
 
 
 static func knopf(text: String, groesse: int, mindest: Vector2) -> Button:

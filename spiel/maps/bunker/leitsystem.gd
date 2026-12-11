@@ -33,7 +33,6 @@ const OHNE_TAFEL := [[BunkerPlan.HAENGEBANK, BunkerPlan.LEITSTAND]]
 const GRUPPE_PLAENE := &"lageplaene"
 const AUSLEGER := 0.34       ## so weit hängt ein Leuchtkasten vor der Wand (vor dem Rahmen des Schotts)
 const BREITE := 0.11        ## Breite einer Leitlinie
-const SPUR := 0.26          ## Abstand zweier Linien nebeneinander
 const PLAN_BREITE := 2.3    ## Breite eines Lageplans an der Wand
 const PLAN_PIXEL := 3.0     ## Bildpunkte je Meter im Lageplan
 

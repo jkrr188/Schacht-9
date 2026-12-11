@@ -2,7 +2,9 @@ class_name Spuk
 extends Node3D
 ## Schreckmomente der unteren Etagen, sparsam gesetzt: ein Schatten läuft hinter Milchglas vorbei, ein Körper fällt aus
 ## dem Lüftungsschacht, das Licht fällt für einen Moment aus, Probe 7 folgt dem Spieler mit dem Kopf und schlägt gegen
-## die Scheibe. Nur Stimmung, kein Schaden. Geprüft wird ein paar Mal je Sekunde der Abstand zum Spieler.
+## die Scheibe. Dazu Dinge, die sich rühren, wenn man näher kommt: der Leichensack, der zuckt; die Zellentür, gegen die
+## von innen jemand schlägt (und der verstummt, wenn man davor steht); die Kiste, in der es rappelt.
+## Nur Stimmung, kein Schaden. Geprüft wird ein paar Mal je Sekunde der Abstand zum Spieler.
 
 const TAKT := 0.2
 const GRUPPE := &"spuk"
@@ -11,6 +13,7 @@ var art := "schatten"
 var bunker: Node3D
 var ausgeloest := 0
 var weite := 6.0            ## ab diesem Abstand geht es los
+var nah := 0.0              ## näher als das bleibt es still (tuer)
 var ebene := 1
 var hoehe := 3.0            ## fall: Fallhöhe; lichtaus: Raumhöhe
 
@@ -18,11 +21,13 @@ var _seit := 0.0
 var _zeit := 0.0
 var _naechstes := 0.0
 var _teil: Node3D
+var _klang_hoehe := 1.2
 var _zufall := RandomNumberGenerator.new()
 
 
 ## art: schatten (Leuchtscheibe an der Wand, Rücken an z = 0, Breite = masz), fall (Körper hängt in masz Höhe über dem
-## Ort), lichtaus (kein Körper), blick (Figur im Tank, steht auf y = 0).
+## Ort), lichtaus (kein Körper), blick (Figur im Tank, steht auf y = 0), sack (liegt, Kopfende nach -z), tuer (Rücken an
+## z = 0, zeigt nach +z), kiste (steht auf y = 0).
 func bauen(b: Node3D, ebene_: int, art_: String, masz := 4.0) -> Spuk:
 	bunker = b
 	art = art_
@@ -62,6 +67,35 @@ func bauen(b: Node3D, ebene_: int, art_: String, masz := 4.0) -> Spuk:
 		"blick":
 			weite = 3.6
 			_figur(_teil, Stoffe.farbe(Color(0.3, 0.4, 0.3), 0.8), 0.26)
+		"sack":
+			weite = 3.2
+			_klang_hoehe = 0.8
+			var plane := Stoffe.farbe(Color(0.09, 0.1, 0.11), 0.45)
+			Geheimtuer._teil(_teil, Vector3(0, 0.14, 0), Vector3(0.62, 0.26, 1.9), plane, ebene)
+			Geheimtuer._teil(_teil, Vector3(0, 0.2, -0.75), Vector3(0.4, 0.22, 0.34), plane, ebene, false)       # Kopf
+			Geheimtuer._teil(_teil, Vector3(0, 0.21, 0.82), Vector3(0.34, 0.2, 0.2), plane, ebene, false)        # Füße
+			Geheimtuer._teil(_teil, Vector3(0, 0.275, 0), Vector3(0.02, 0.006, 1.8), Stoffe.metall(Color(0.6, 0.6, 0.6), 0.4), ebene, false)   # Reißverschluss
+			Geheimtuer._teil(_teil, Vector3(0.2, 0.275, 0.5), Vector3(0.14, 0.004, 0.09), Stoffe.farbe(Color(0.85, 0.82, 0.7), 0.9), ebene, false)   # Anhänger
+		"tuer":
+			# von weitem schlägt es, aus der Nähe ist es still
+			weite = 9.0
+			nah = 2.6
+			_klang_hoehe = 0.8
+			var stahl := Stoffe.metall(Color(0.24, 0.27, 0.26), 0.55, 0.7)
+			Geheimtuer._teil(self, Vector3(0, 1.1, 0.02), Vector3(1.3, 2.3, 0.04), Stoffe.metall(Color(0.16, 0.17, 0.17), 0.6, 0.6), ebene, false)   # Zarge
+			Geheimtuer._teil(_teil, Vector3(0, 1.05, 0.06), Vector3(1.1, 2.1, 0.06), stahl, ebene, false)
+			Geheimtuer._teil(_teil, Vector3(0, 1.6, 0.092), Vector3(0.3, 0.2, 0.006), Stoffe.dunkel(), ebene, false)                                # Sichtfenster
+			for y in [0.5, 1.05, 1.9]:
+				Geheimtuer._teil(_teil, Vector3(0, y, 0.095), Vector3(1.14, 0.06, 0.02), stahl, ebene, false)                                      # Riegel
+			Geheimtuer._teil(_teil, Vector3(0.42, 1.05, 0.11), Vector3(0.1, 0.16, 0.05), Stoffe.metall(Color(0.5, 0.45, 0.2), 0.4), ebene, false)   # Schloss
+		"kiste":
+			weite = 2.6
+			_klang_hoehe = 0.8
+			var holz := Stoffe.holz(Color(0.3, 0.22, 0.13), 0.8)
+			Geheimtuer._teil(_teil, Vector3(0, 0.3, 0), Vector3(0.9, 0.6, 0.6), holz, ebene)
+			Geheimtuer._teil(_teil, Vector3(0, 0.615, 0), Vector3(0.94, 0.03, 0.64), holz, ebene, false)
+			for x in [-0.3, 0.3]:
+				Geheimtuer._teil(_teil, Vector3(x, 0.3, 0.305), Vector3(0.06, 0.6, 0.012), Stoffe.metall(Color(0.2, 0.2, 0.2), 0.6), ebene, false)
 	return self
 
 
@@ -98,7 +132,7 @@ func _process(delta: float) -> void:
 		# Probe 7 dreht sich langsam mit, nie schnell genug, um es sicher zu sehen
 		var ziel := atan2(weg.x, weg.z) - global_rotation.y + _teil.rotation.y
 		_teil.rotation.y = lerp_angle(_teil.rotation.y, ziel, 0.07)
-	if _zeit < _naechstes or d > weite:
+	if _zeit < _naechstes or d > weite or d < nah:
 		return
 	if art == "fall" and ausgeloest > 0:
 		return
@@ -149,6 +183,23 @@ func ausloesen() -> void:
 			t.tween_interval(0.5)
 			t.tween_property(_teil, "position:z", 0.0, 1.4).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(_teil, "rotation:x", 0.0, 1.4)
+		"sack":
+			_naechstes = _zeit + _zufall.randf_range(40.0, 90.0)
+			for w in [0.1, -0.08, 0.05, 0.0]:
+				t.tween_property(_teil, "rotation:z", w, 0.09)
+			_klang(Kleinklang.schlag(), -9.0, 1.5)
+		"tuer":
+			_naechstes = _zeit + _zufall.randf_range(9.0, 22.0)
+			for i in 3:
+				t.tween_callback(_klang.bind(Kleinklang.schlag(), -1.0, _zufall.randf_range(0.8, 0.95)))
+				t.tween_property(_teil, "position:z", 0.035, 0.04)
+				t.tween_property(_teil, "position:z", 0.0, 0.1)
+				t.tween_interval(_zufall.randf_range(0.25, 0.5))
+		"kiste":
+			_naechstes = _zeit + _zufall.randf_range(30.0, 70.0)
+			for w in [0.06, -0.06, 0.04, -0.03, 0.0]:
+				t.tween_property(_teil, "rotation:y", w, 0.06)
+			_klang(Kleinklang.schlag(), -6.0, 1.9)
 
 
 func _licht(an: bool) -> void:
@@ -159,4 +210,4 @@ func _licht(an: bool) -> void:
 
 func _klang(strom: AudioStream, laut: float, tonhoehe: float) -> void:
 	if is_inside_tree() and is_instance_valid(bunker):
-		Effekte.klang_bei(bunker, strom, global_position + Vector3(0, 1.2, 0), laut, tonhoehe)
+		Effekte.klang_bei(bunker, strom, global_position + Vector3(0, _klang_hoehe, 0), laut, tonhoehe)
