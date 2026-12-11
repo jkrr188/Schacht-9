@@ -83,6 +83,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   schreibt das glb mit Verweis darauf. Neu bauen: `pip install bpy==5.3.1` (Python 3.13), dann
   `python3 blender/schusswaffen.py [waffe …]`, danach die Pixel-Atlanten backen (nächster Punkt). Maße folgen
   `waffen/halterungen.gd`; die Oberkante von Kimme und Korn ist der höchste Punkt des Modells.
+  Die Einzelstücke (Zerleger, Nietkanone, Bohrkopf, Wespe, Schlagwetter) baut `blender/sonderwaffen.py` nach
+  `assets/waffen/sonder/`: ohne Atlas, jede Fläche heißt nach ihrem Stoff, `Sondermodell` setzt Pixel-Kacheln,
+  glimmende Kerne in der Kennfarbe und die Glut-Tarnung ein.
 - **Waffen-Look**: düster und leicht pixelig, passend zu den Kasten-Händen. `waffen/optik_backen.gd` backt aus den
   Farbatlanten der Modelle eigene Pixel-Atlanten (brünierter Stahl mit abgewetzten Kanten, Holz, geriffelter Griff,
   Lackflächen, Messing, roter Kunststoff, Schatten in Kehlen aus der gebackenen Verdeckung) samt Rauheit, Lackmaske und

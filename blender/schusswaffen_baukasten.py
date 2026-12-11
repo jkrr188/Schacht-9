@@ -457,8 +457,10 @@ class Waffe:
         return np.clip(ao, 0.0, 1.0)
 
     def _export(self, ob, pfad):
-        for o in bpy.context.view_layer.objects:
-            o.select_set(o == ob)
+        bpy.context.view_layer.update()
+        for o in list(bpy.context.view_layer.objects):
+            if o is not None:
+                o.select_set(o == ob)
         bpy.context.view_layer.objects.active = ob
         bpy.ops.export_scene.gltf(filepath=pfad, export_format="GLB", use_selection=True, export_yup=True,
                                   export_apply=True, export_texcoords=True, export_normals=True, export_tangents=False,
