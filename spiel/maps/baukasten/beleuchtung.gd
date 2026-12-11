@@ -301,8 +301,8 @@ func lampe_bei(ort: Vector3, weite: float) -> Light3D:
 	var naechst := weite
 	for e in _netz:
 		var l: Light3D = e.licht
-		if not is_instance_valid(l) or not l.visible or e.get("kaputt", false):
-			continue
+		if not is_instance_valid(l) or not l.visible or e.get("kaputt", false) or l.has_meta("fuell"):
+			continue   # das Fülllicht der Raumhülle ist keine Lampe, die man zerschlagen kann
 		var p := l.global_position
 		if absf(p.y - ort.y) > 11.0:
 			continue   # andere Etage

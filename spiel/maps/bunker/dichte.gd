@@ -15,7 +15,7 @@ const GASSE := 1.5
 ## Abstand zur Wand, wenn eine Gruppe bündig steht (vor dem Sockel)
 const RAND := 0.14
 ## so viel Grundfläche eines Raums belegen die neuen Gruppen höchstens
-const ANTEIL := 0.24
+const ANTEIL := 0.13
 const VERSUCHE := 2500
 const GRUPPE := &"dichte_gruppen"
 
@@ -30,30 +30,30 @@ const GRUPPEN := {
 }
 
 ## Kleines, das in die Lücken passt (zweiter Durchgang, in jedem Bereich)
-const KLEIN := ["stapel", "stapel", "fasspaar", "spinde", "rohre", "saecke", "faesser"]
+const KLEIN := ["spinde", "rohre"]
 
 ## Was in welchem Bereich steht (mehrfach genannt = häufiger). Dazu die Hauptfarbe der Maschinen und Tanks.
 const THEMEN := {
-	BunkerPlan.EINGANG: [["kisten", "saecke", "saecke", "faesser", "rohre", "gitterbox"], Color(0.3, 0.3, 0.28)],
-	BunkerPlan.WERKSTATT: [["maschine", "regale2", "gitterbox", "faesser", "schaltschraenke", "kisten"], Color(0.2, 0.32, 0.36)],
-	BunkerPlan.LAGER: [["regale3", "regale3", "regale2", "kisten", "kisten", "gitterbox", "faesser"], Color(0.3, 0.3, 0.28)],
-	BunkerPlan.LABOR: [["trennwand", "schaltschraenke", "tank", "rohre", "server", "kisten", "pult"], Color(0.62, 0.66, 0.66)],
-	BunkerPlan.REAKTOR: [["maschine", "maschine", "tank", "rohre", "rohre", "schaltschraenke", "kisten", "saecke", "gitterbox"], Color(0.36, 0.3, 0.14)],
-	BunkerPlan.GENERATOR: [["maschine", "schaltschraenke", "rohre", "tank", "faesser", "kisten", "gitterbox"], Color(0.42, 0.2, 0.12)],
-	BunkerPlan.KANTINE: [["tische", "tische", "trennwand", "kisten", "faesser", "saecke"], Color(0.4, 0.4, 0.36)],
-	BunkerPlan.KRANKENSTATION: [["betten", "betten", "trennwand", "schaltschraenke", "kisten", "tank"], Color(0.7, 0.74, 0.72)],
-	BunkerPlan.UNTERKUENFTE: [["trennwand", "kisten", "saecke", "tische", "faesser"], Color(0.3, 0.34, 0.3)],
-	BunkerPlan.PUMPWERK: [["tank", "tank", "rohre", "rohre", "maschine", "faesser", "schaltschraenke", "gitterbox"], Color(0.14, 0.3, 0.4)],
-	BunkerPlan.HAENGEBANK: [["kisten", "saecke", "faesser", "gitterbox", "rohre"], Color(0.3, 0.3, 0.28)],
+	BunkerPlan.EINGANG: [["rohre"], Color(0.3, 0.3, 0.28)],
+	BunkerPlan.WERKSTATT: [["maschine", "regale2", "schaltschraenke"], Color(0.2, 0.32, 0.36)],
+	BunkerPlan.LAGER: [["regale3", "regale3", "regale2"], Color(0.3, 0.3, 0.28)],
+	BunkerPlan.LABOR: [["trennwand", "schaltschraenke", "tank", "rohre", "server", "pult"], Color(0.62, 0.66, 0.66)],
+	BunkerPlan.REAKTOR: [["maschine", "maschine", "tank", "rohre", "rohre", "schaltschraenke"], Color(0.36, 0.3, 0.14)],
+	BunkerPlan.GENERATOR: [["maschine", "schaltschraenke", "rohre", "tank"], Color(0.42, 0.2, 0.12)],
+	BunkerPlan.KANTINE: [["tische", "tische", "trennwand"], Color(0.4, 0.4, 0.36)],
+	BunkerPlan.KRANKENSTATION: [["betten", "betten", "trennwand", "schaltschraenke", "tank"], Color(0.7, 0.74, 0.72)],
+	BunkerPlan.UNTERKUENFTE: [["trennwand", "tische"], Color(0.3, 0.34, 0.3)],
+	BunkerPlan.PUMPWERK: [["tank", "tank", "rohre", "rohre", "maschine", "schaltschraenke"], Color(0.14, 0.3, 0.4)],
+	BunkerPlan.HAENGEBANK: [["rohre"], Color(0.3, 0.3, 0.28)],
 	BunkerPlan.LEITSTAND: [["pult", "pult", "server", "trennwand", "akten2", "schaltschraenke"], Color(0.2, 0.3, 0.26)],
-	BunkerPlan.ARCHIV: [["akten3", "akten3", "akten2", "kisten", "trennwand"], Color(0.3, 0.28, 0.24)],
-	BunkerPlan.FUNK: [["server", "server", "pult", "trennwand", "schaltschraenke", "rohre", "kisten"], Color(0.18, 0.22, 0.3)],
-	BunkerPlan.LUEFTUNG: [["maschine", "maschine", "rohre", "rohre", "tank", "schaltschraenke", "gitterbox"], Color(0.34, 0.36, 0.34)],
-	BunkerPlan.WAFFENKAMMER: [["waffenregale", "waffenregale", "gitterbox", "kisten", "saecke"], Color(0.22, 0.25, 0.18)],
+	BunkerPlan.ARCHIV: [["akten3", "akten3", "akten2", "trennwand"], Color(0.3, 0.28, 0.24)],
+	BunkerPlan.FUNK: [["server", "server", "pult", "trennwand", "schaltschraenke", "rohre"], Color(0.18, 0.22, 0.3)],
+	BunkerPlan.LUEFTUNG: [["maschine", "maschine", "rohre", "rohre", "tank", "schaltschraenke"], Color(0.34, 0.36, 0.34)],
+	BunkerPlan.WAFFENKAMMER: [["waffenregale", "waffenregale"], Color(0.22, 0.25, 0.18)],
 }
 
 ## Räume, die bleiben, wie sie sind: von Hand gebaut, zu klein oder (Schachthalle) Startplatz mit Korb und allen Leitlinien
-const OHNE := ["eingang", "schleuse", "geheimkammer", "ruestkammer", "anzugraum", "kueche"]
+const OHNE := ["eingang", "schleuse", "geheimkammer", "ruestkammer", "anzugraum", "kueche", "lager", "labor", "reaktor", "generator", "kantine"]
 
 var gruppen := 0            ## so viele Gruppen stehen (für den Test)
 var _wuerfel := RandomNumberGenerator.new()

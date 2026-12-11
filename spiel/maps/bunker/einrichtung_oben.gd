@@ -44,13 +44,9 @@ func _haengebank() -> void:
 	_foerdermaschine(_ort(-2.2, 0, -2.0))
 	# Deckung und Kram
 	_kabeltrommel(_ort(3.0, 0, 3.2), 35.0)
-	_kistenstapel(_ort(-4.6, 0, 0.9))
 	_leitwand(_ort(-3.2, 0, 5.6), 90.0)
 	for zz in [1.0, 1.75]:
 		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, zz + 1.2), 90.0, 1.9)
-	bau.modell(PROPS + "barrel.gltf", _ort(-1.0, 0, 1.0), 0.0, 1.15)
-	bau.modell(PROPS + "barrel.gltf", _ort(-1.75, 0, 0.9), 50.0, 1.15)
-	bau.modell(PROPS + "trashbag_2.gltf", _ort(0.9, 0, -0.9), 10.0, 1.2)
 	bau.modell(PROPS + "blood_2.gltf", _ort(5.2, 0, -5.0), 110.0, 1.0, false)
 	# Schilder
 	_schild("HÄNGEBANK", _ort(_r.size.x / 2.0, 4.0, 0.03), Vector3(0, 0, 1), 0.011, Color(0.85, 0.82, 0.72, 0.8))
@@ -238,8 +234,6 @@ func _archiv() -> void:
 	_tisch(_ort(-3.6, 0, -4.4), 0.0, [STATION + "computer.glb"])
 	bau.modell(STATION + "chair.glb", _ort(-3.4, 0, -3.2), 170.0, 1.7, false)
 	bau.modell(PROPS + "couch.gltf", _ort(-4.0, 0, -1.0), 180.0, 1.3)
-	_palette(_ort(-2.2, 0, 2.2), 15.0)
-	bau.modell(PROPS + "trashbag_1.gltf", _ort(1.0, 0, -1.0), 60.0, 1.2)
 	bau.modell(PROPS + "blood_2.gltf", _ort(9.2, 0, 8.6), 200.0, 1.0, false)
 	_brett(_ort(b / 2.0, 1.7, 0.001), Vector3(0, 0, 1))
 	_schild("ARCHIV", _ort(-0.03, 3.3, 4.0), Vector3(-1, 0, 0), 0.01, Color(0.85, 0.8, 0.68, 0.75))

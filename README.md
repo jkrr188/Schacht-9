@@ -126,6 +126,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Blickfänge der mittleren Etage und der Flügel**: Förderturm auf der Hängebank, im Leitstand dreht sich das Lagebild (der Bunker
   als leuchtendes Modell aus drei Ebenen), Tresor mit runder Panzertür im Archiv, Röhrensender in der Funkzentrale, Waffenwand in
   der Waffenkammer; unten OP-Leuchte, Probe 8 in ihrer Röhre, leuchtendes Pumpenbecken und die Lichterkette im Schlafsaal
+- **Werkstoffe, Raumhülle und Schreckmomente**: Die unteren zwei Etagen haben eigene Materialien (genietete Stahlpaneele, Schalbeton,
+  Riffelblech, versiegelte Hallenböden in `maps/baukasten/stoffe.gd`), jede Halle Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
+  des Raums, die mit dem Strom angeht (`Bunker._huelle`). Die Räume sind aufgeräumt: keine Müllsäcke, losen Kisten und Fässer mehr.
+  Fünf Schreckmomente (`maps/bunker/spuk.gd`): Schatten hinter Milchglas, ein Körper fällt aus dem Schacht, Lichtausfall im Lager,
+  Probe 7 folgt dem Spieler mit dem Kopf, etwas schlägt gegen die Kühlraumtür
 - **Leitsystem** (`maps/bunker/leitsystem.gd`): Jeder Bereich der unteren zwei Etagen hat eine Farbe. In dieser Farbe läuft eine
   Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
   weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
