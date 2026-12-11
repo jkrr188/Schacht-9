@@ -259,6 +259,7 @@ func teste_bunker() -> void:
 	await teste_talente(b)
 	await teste_tiefenschicht(b)
 	await teste_rohrpost_und_anzug(b)
+	await teste_kopflampe_und_schild(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
 	await teste_chefetage(b)
@@ -1195,9 +1196,9 @@ func teste_fundstuecke(b: Bunker) -> void:
 		match [f.art, f.kennung]:
 			["aufsatz", "griff"]: griff = f
 			["aufsatz", "laser"]: laser = f
-			["modul", "restlicht"]: modul = f
+			["modul", "kopflampe"]: modul = f
 			["kern", _]: kern = kern if kern else f
-	pruefe(griff != null and laser != null and modul != null and kern != null, "Griff, Laser, Restlichtlinse und Resonanzkern sind dabei")
+	pruefe(griff != null and laser != null and modul != null and kern != null, "Griff, Laser, Kopflampe und Resonanzkern sind dabei")
 	if griff == null or laser == null or modul == null or kern == null:
 		return
 	# Aufsatz: kommt an die Waffe in der Hand, genau einmal
@@ -1219,10 +1220,12 @@ func teste_fundstuecke(b: Bunker) -> void:
 	for id in vorher:
 		waffe.aufsatz_anbringen(id)
 	# Anzugmodul: dieselbe Prüfung wie an der Anzugstation
-	var grund := sp.anzug.hindernis("restlicht")
-	pruefe(modul.hindernis(sp) == grund, "Fundstück Restlichtlinse prüft wie die Anzugstation (%s)" % grund)
+	var grund := sp.anzug.hindernis("kopflampe")
+	pruefe(modul.hindernis(sp) == grund, "Fundstück Kopflampe prüft wie die Anzugstation (%s)" % grund)
 	if grund == "":
-		pruefe(modul.benutzen(sp) and sp.anzug.hat("restlicht") and not modul.aktiv, "Restlichtlinse steckt im Anzug")
+		pruefe(modul.benutzen(sp) and sp.anzug.hat("kopflampe") and not modul.aktiv, "Kopflampe steckt im Anzug")
+		pruefe(sp.kopflampe != null and sp.kopflampe.stufe == 1 and not sp.kopflampe.mit_akku, "Kopflampe sitzt am Helm, ohne Akku")
+		sp.kopflampe.an = false   # die folgenden Tests schleichen im Dunkeln
 	# Resonanzkern
 	var kerne := sp.granaten.kerne
 	sp.granaten.kerne = Granaten.KERN_MAX
@@ -2405,12 +2408,78 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	sp.modul_einsetzen("handschuh")
 	pruefe(is_equal_approx(sp.nachlade_faktor, 0.75), "Handschuh verkürzt Nachladen")
 	sp.modul_einsetzen("injektor")
-	pruefe(sp.anzug.hindernis("restlicht") != "", "vier Module belegen alle Plätze")
+	pruefe(sp.anzug.hindernis("kopflampe") != "", "vier Module belegen alle Plätze")
 	sp.schaden_nehmen(1000.0, sp.global_position)
 	pruefe(not sp.tot and not sp.anzug.injektor_bereit and sp.gesundheit.wert > 0.0, "Injektor fängt genau einen tödlichen Treffer ab")
 	pruefe(await warte_bis(func(): return st._injektor_stoff.emission_energy_multiplier < 0.5, 1.0),
 		"verbrauchter Injektor leuchtet am Anzug nicht mehr")
 	await teste_anzug_am_koerper(sp)
+
+
+## Kopflampe als Anzugmodul (am Helm, ohne Akku, die Hand greift an den Kopf, Zombies sehen das Licht) und Prallschild
+## (an der Anzugstation laden, fängt Schläge ganz ab, glüht kurz nach, zerbricht, sichtbar im Bild, am Arm und am Anzug).
+func teste_kopflampe_und_schild(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	if st == null:
+		return
+	sp.global_position = st.global_position + st.global_basis.z * 1.2 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	await warte(0.1)
+	var haende: Haende = null
+	for h in sp.waffe.find_children("*", "Haende", true, false):
+		haende = h
+	# Kopflampe: ein fünfter Platz (wie aus dem Skilltree), dann einbauen
+	sp.anzug.plaetze += 1
+	pruefe(sp.kopflampe == null, "ohne Modul keine Kopflampe")
+	sp.modul_einsetzen("kopflampe")
+	var lampe := sp.kopflampe
+	pruefe(lampe != null and lampe.stufe == 1 and not lampe.mit_akku and lampe.an, "Kopflampe brennt am Helm, ohne Akku")
+	if lampe == null:
+		return
+	pruefe(lampe.licht.spot_range > Kopflampe.REICHWEITE and lampe.licht.spot_angle > Kopflampe.WINKEL, "Modul: weiter und breiter als die Lampe der Geisterschicht")
+	await warte(0.1)
+	pruefe(sp.eigenlicht > 0.5 and sp.anzug.lampe_an, "ihr Licht sehen die Zombies (%.2f)" % sp.eigenlicht)
+	pruefe(await warte_bis(func(): return st.am_anzug("kopflampe"), 1.0), "Kopflampe sitzt auch am Anzug der Station")
+	lampe.tick(0.02, true)
+	lampe.tick(0.6, true)   # halten: ohne Akku wird nicht gekurbelt
+	lampe.tick(0.02, false)
+	pruefe(not lampe.an and not lampe.kurbelt and lampe.akku == Geisterschicht.AKKU_VOLL, "Drücken schaltet sofort, ohne Kurbel und ohne Verbrauch")
+	pruefe(haende != null and haende._griff >= 0.0, "beim Schalten greift die linke Hand an den Helm")
+	await warte(0.1)
+	pruefe(sp.eigenlicht == 0.0 and not sp.anzug.lampe_an, "aus: kein eigenes Licht mehr")
+	pruefe(haende != null and await warte_bis(func(): return haende._griff < 0.0, 1.0), "die Hand kehrt vom Helm zurück")
+	# Prallschild an der Anzugstation laden
+	var k := st.schildkauf
+	pruefe(k != null and k.kosten == Anzug.SCHILD_PREIS, "Prallschild hat einen Kaufpunkt am Anzug")
+	if k == null:
+		return
+	b.konto.gutschrift(Anzug.SCHILD_PREIS * 2)
+	var stand := b.konto.stand
+	pruefe(k.benutzen(sp) and sp.anzug.schild == Anzug.SCHILD_LADUNGEN and b.konto.stand == stand - Anzug.SCHILD_PREIS, "Prallschild geladen und bezahlt")
+	pruefe(k.hindernis(sp) == "Prallschild ist voll" and not k.benutzen(sp), "voller Schild lässt sich nicht nachladen")
+	await warte(0.2)
+	pruefe(sp.prallschild != null and sp.prallschild.sichtbar(), "Schild steht im Bild")
+	pruefe(st._blase.visible, "um den Anzug der Station steht die Blase")
+	pruefe(haende != null and "schild" in haende.anbauten(), "Schildgeber sitzt am linken Arm")
+	# Schläge: der erste kostet eine Ladung, gleich danach glüht er nach, dann wieder eine Ladung
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	var voll := sp.gesundheit.wert
+	sp.schaden_nehmen(30.0, sp.global_position + Vector3(0.5, 0, 0))
+	pruefe(sp.gesundheit.wert == voll and sp.anzug.schild == Anzug.SCHILD_LADUNGEN - 1, "Schild fängt den Schlag ganz ab")
+	sp.schaden_nehmen(30.0, sp.global_position)
+	pruefe(sp.gesundheit.wert == voll and sp.anzug.schild == Anzug.SCHILD_LADUNGEN - 1, "gleich danach glüht er nach: kein Schaden, keine Ladung")
+	for i in Anzug.SCHILD_LADUNGEN - 1:
+		sp.tarnung.uhr += 1.0
+		sp.schaden_nehmen(30.0, sp.global_position)
+	pruefe(sp.anzug.schild == 0 and sp.gesundheit.wert == voll and sp.prallschild.bricht >= 0.0, "mit der letzten Ladung zerbricht er")
+	pruefe(haende != null and await warte_bis(func(): return not "schild" in haende.anbauten(), 1.0), "Schildgeber ist weg")
+	pruefe(await warte_bis(func(): return not sp.prallschild.sichtbar(), 1.5) and not st._blase.visible, "zerbrochen: nichts mehr im Bild und am Anzug")
+	sp.tarnung.uhr += 1.0
+	sp.schaden_nehmen(30.0, sp.global_position)
+	pruefe(sp.gesundheit.wert < voll, "danach trifft ein Schlag wieder")
+	pruefe(k.hindernis(sp) == "", "zerbrochen: neu laden geht")
+	sp.gesundheit.wert = sp.gesundheit.maximum
 
 
 ## Eingebaute Module sitzen sichtbar an Händen und Ärmeln; Panzerplatte und Injektor wirken spürbar.
@@ -2423,7 +2492,7 @@ func teste_anzug_am_koerper(sp: Spieler) -> void:
 	var teile := haende.anbauten()
 	for id in ["rueckenhalfter", "panzerplatte", "handschuh", "injektor", "rechner"]:
 		pruefe(id in teile, "%s sitzt sichtbar an Händen oder Ärmeln (%s)" % [id, teile])
-	pruefe(not "restlicht" in teile, "nicht eingebaute Module sieht man nicht")
+	pruefe(not "leisesohlen" in teile and not "schild" in teile, "nicht eingebaute Module sieht man nicht")
 	pruefe(await warte_bis(func(): return haende._fuellstand < 0.05, 4.0), "Injektor-Kartusche am Arm ist nach dem Spritzen leer")
 	pruefe(sp.schub_bis > sp.tarnung.uhr, "Injektor: danach kurz schneller")
 	# Panzerplatte: nach Ruhe fängt sie einen Teil des ersten Schlags ab, gleich danach nicht mehr

@@ -8,6 +8,9 @@ extends Node3D
 ## Beim Kauf öffnet sich die Vitrine, ein Greifer an einer Laufschiene trägt das Modul zum Anzug und setzt es an.
 ## Ein Leuchtband am Sockel zeigt die belegten Plätze. Alles ohne zusätzliche Lampen und ohne Schatten der
 ## bewegten Teile, damit keine Schattenkarte neu gezeichnet wird.
+## Den Prallschild lädt man am Anzug selbst (schauen, E): Zwei Feldspulen links und rechts glühen auf und um den Anzug
+## steht eine Blase aus Waben, solange der Schild des Spielers hält; sie zuckt, wenn er einen Schlag abfängt.
+## Die Kopflampe sitzt am Helm und wirft einen Lichtkegel (nur gezeichnet, keine Lampe).
 
 const BREITE := 3.0
 const HOEHE := 2.5
@@ -27,13 +30,17 @@ const ANKER := {
 	"panzerplatte": Vector3(0, 1.6, 0.17),
 	"handschuh": Vector3(0.34, 1.2, 0.09),
 	"leisesohlen": Vector3(0.11, 0.42, 0.2),
-	"restlicht": Vector3(0, 2.1, 0.19),
+	"kopflampe": Vector3(0.12, 2.17, 0.17),
 	"injektor": Vector3(-0.2, 1.27, 0.19),
 	"rueckenhalfter": Vector3(0.16, 1.9, 0.1),
 }
 const BAND := 5                            ## Segmente im Leuchtband (vier Plätze, einer aus dem Skilltree)
+const SPULE_X := 0.56                      ## Feldspulen des Prallschilds links und rechts vom Anzug
+const BLASE := Vector3(0.5, 1.12, 0.3)     ## Halbachsen der Blase um den Anzug …
+const BLASE_MITTE := Vector3(0, 1.34, 0.03)   ## … und ihre Mitte (Puppe lokal)
 
 var kaeufe: Array[Modulkauf] = []
+var schildkauf: Kaufpunkt                  ## Prallschild laden (am Anzug selbst)
 var _ebene := 1
 var _lampen := {}                          ## Modul → Material des Lämpchens
 var _anzug: Anzug
@@ -55,6 +62,12 @@ var _haelt: Node3D
 var _schlange: Array[String] = []
 var _im_flug := {}
 var _laeuft := false
+var _blase: MeshInstance3D
+var _blase_stoff: ShaderMaterial
+var _spulen_glut: StandardMaterial3D
+var _blase_treffer := 9.0
+var _blase_aufbau := 1.0
+var _schild_schrift: Label3D
 
 
 ## Stellt die Station auf. wand = Punkt auf der Wandlinie in Bodenhöhe, normale zeigt in den Raum.
@@ -91,6 +104,7 @@ func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene :
 	_nische()
 	_greifer_bauen()
 	_leuchtband()
+	_schildplatz(konto)
 	_ebene_setzen(self)
 	anzeigen()
 	var l := OmniLight3D.new()
@@ -112,9 +126,15 @@ func verbinden(anzug: Anzug) -> void:
 		return
 	if _anzug and _anzug.eingesetzt.is_connected(_eingesetzt):
 		_anzug.eingesetzt.disconnect(_eingesetzt)
+		_anzug.schild_geladen.disconnect(_schild_geladen)
+		_anzug.schild_getroffen.disconnect(_schild_getroffen)
+		_anzug.schild_zerbrochen.disconnect(_schild_zerbrochen)
 	_anzug = anzug
 	if _anzug:
 		_anzug.eingesetzt.connect(_eingesetzt)
+		_anzug.schild_geladen.connect(_schild_geladen)
+		_anzug.schild_getroffen.connect(_schild_getroffen)
+		_anzug.schild_zerbrochen.connect(_schild_zerbrochen)
 	anzeigen()
 
 
@@ -163,16 +183,24 @@ func anzeigen() -> void:
 		m.emission = f
 		m.emission_energy_multiplier = 2.6 if i < belegt else (0.5 if i < plaetze else 0.0)
 	_injektor_zeigen()
+	_schild_zeigen()
 
 
 func _mit_preis() -> bool:
 	return not kaeufe.is_empty() and kaeufe[0].kosten > 0
 
 
-## Der Injektor am Gürtel leuchtet rot, solange er bereit ist, und wird nach Gebrauch dunkel.
-func _process(_delta: float) -> void:
+## Der Injektor am Gürtel leuchtet rot, solange er bereit ist, und wird nach Gebrauch dunkel. Die Blase des
+## Prallschilds schimmert, zuckt bei Treffern und baut sich nach dem Laden auf.
+func _process(delta: float) -> void:
 	if _anzug and _anzug.hat("injektor") and _anzug.injektor_bereit != _injektor_an:
 		_injektor_zeigen()
+	if _blase and _blase.visible:
+		_blase_treffer += delta
+		_blase_aufbau = minf(_blase_aufbau + delta / Prallschild.AUFBAU, 1.0)
+		_blase_stoff.set_shader_parameter("treffer_alter", _blase_treffer)
+		_blase_stoff.set_shader_parameter("aufbau", _blase_aufbau)
+		_spulen_glut.emission_energy_multiplier = 2.2 + 0.9 * sin(Time.get_ticks_msec() * 0.006) + maxf(1.0 - _blase_treffer * 2.0, 0.0) * 4.0
 
 
 func _injektor_zeigen() -> void:
@@ -205,18 +233,37 @@ func _vitrine(id: String, ort: Vector3, rahmen: Material) -> void:
 	var m := modell(id)
 	m.position = ort + Vector3(0, 0, 0.18)
 	m.rotation.y = 0.35
+	m.scale = Vector3.ONE * 1.2
 	add_child(m)
 	_ohne_schatten(m)
 	_modelle[id] = m
 	_modell_ort[id] = m.position
 
 
-## Der Schutzanzug in der Mitte, aus Kästen gebaut.
+## Der Schutzanzug in der Mitte (Blender: anzug_puppe; fehlt das Modell, aus Kästen gebaut).
 func _puppe() -> void:
 	var p := Node3D.new()
 	p.position = PUPPE
 	add_child(p)
 	_puppe_knoten = p
+	var netz := Requisit.netz_von("anzug_puppe")
+	if netz:
+		var mi := MeshInstance3D.new()
+		mi.name = "anzug"
+		mi.mesh = netz
+		p.add_child(mi)
+	else:
+		_puppe_kaesten(p)
+	for id: String in ANKER:
+		var a := Node3D.new()
+		a.visible = false
+		p.add_child(a)
+		_anbau(a, id)
+		_ohne_schatten(a)
+		_anbauten[id] = a
+
+
+func _puppe_kaesten(p: Node3D) -> void:
 	var anzug := Stoffe.farbe(ANZUG_FARBE, 0.8)
 	var gummi := Stoffe.farbe(Color(0.1, 0.1, 0.1), 0.9)
 	var stahl := Stoffe.metall(Color(0.5, 0.52, 0.5), 0.4, 0.8)
@@ -233,13 +280,6 @@ func _puppe() -> void:
 		_teil(p, Vector3(0.12, 0.13, 0.13), Vector3(s * 0.34, 1.2, 0), gummi)
 		_teil(p, Vector3(0.17, 0.72, 0.2), Vector3(s * 0.11, 0.86, 0), anzug)
 		_teil(p, Vector3(0.18, 0.14, 0.28), Vector3(s * 0.11, 0.44, 0.03), gummi)
-	for id: String in ANKER:
-		var a := Node3D.new()
-		a.visible = false
-		p.add_child(a)
-		_anbau(a, id)
-		_ohne_schatten(a)
-		_anbauten[id] = a
 
 
 ## Was ein eingebautes Modul am Anzug zeigt (Koordinaten der Puppe, Front zeigt nach +Z).
@@ -248,35 +288,35 @@ func _anbau(a: Node3D, id: String) -> void:
 	var dunkel := Stoffe.farbe(Color(0.09, 0.09, 0.1), 0.85)
 	match id:
 		"panzerplatte":
-			# Brustplatte mit Rippen und Nieten, dazu Schulterstücke
-			_teil(a, Vector3(0.36, 0.36, 0.035), Vector3(0, 1.6, 0.15), stahl)
-			for y in [1.52, 1.6, 1.68]:
-				_teil(a, Vector3(0.3, 0.025, 0.012), Vector3(0, y, 0.172), Stoffe.metall(Color(0.2, 0.21, 0.22), 0.5, 0.8))
-			for x in [-0.15, 0.15]:
-				for y in [1.45, 1.75]:
-					_teil(a, Vector3(0.022, 0.022, 0.012), Vector3(x, y, 0.172), Stoffe.metall(Color(0.7, 0.66, 0.55), 0.35, 0.9))
+			# Brustplatte (das Modell aus der Vitrine, größer), dazu Schulterstücke
+			var platte := modell(id)
+			platte.scale = Vector3.ONE * 1.4
+			platte.position = Vector3(0, 1.6, 0.15)
+			a.add_child(platte)
 			for s in [-1.0, 1.0]:
-				_teil(a, Vector3(0.19, 0.07, 0.24), Vector3(s * 0.3, 1.86, 0), stahl, Vector3(0, 0, s * -0.25))
+				_teil(a, Vector3(0.19, 0.06, 0.24), Vector3(s * 0.29, 1.86, 0), Stoffe.metall(Color(0.16, 0.17, 0.18), 0.5, 0.8),
+					Vector3(0, 0, s * -0.25))
 		"handschuh":
-			# Technik-Handschuhe über beiden Händen, mit leuchtendem Streifen am Handrücken
+			# Technik-Handschuhe über beiden Händen (das Modell aus der Vitrine, Finger nach unten)
 			for s in [-1.0, 1.0]:
-				_teil(a, Vector3(0.15, 0.15, 0.16), Vector3(s * 0.34, 1.19, 0), Stoffe.farbe(Color(0.2, 0.2, 0.19), 0.8))
-				_teil(a, Vector3(0.16, 0.05, 0.17), Vector3(s * 0.34, 1.28, 0), Stoffe.farbe(ANZUG_FARBE.darkened(0.2), 0.8))
-				_teil(a, Vector3(0.1, 0.018, 0.01), Vector3(s * 0.34, 1.2, 0.083), Stoffe.leucht(Color(0.3, 0.7, 1.0), 2.0))
+				var hand := modell(id)
+				hand.scale = Vector3.ONE * 1.25
+				hand.rotation = Vector3(0, 0, PI)
+				hand.position = Vector3(s * 0.34, 1.2, 0.0)
+				a.add_child(hand)
 		"leisesohlen":
 			# dicke, dunkle Sohlen unter den Stiefeln mit schmalem Leuchtrand
 			for s in [-1.0, 1.0]:
 				_teil(a, Vector3(0.2, 0.05, 0.32), Vector3(s * 0.11, 0.35, 0.03), Stoffe.farbe(Color(0.12, 0.13, 0.15), 0.95))
 				_teil(a, Vector3(0.205, 0.012, 0.25), Vector3(s * 0.11, 0.36, 0.05), Stoffe.leucht(Color(0.3, 0.9, 0.85), 1.0))
-		"restlicht":
-			# Kopfband mit Doppellinse vor dem Visier
-			_teil(a, Vector3(0.3, 0.04, 0.3), Vector3(0, 2.1, 0), dunkel)
-			_teil(a, Vector3(0.2, 0.08, 0.05), Vector3(0, 2.1, 0.16), stahl)
-			for x in [-0.05, 0.05]:
-				var linse := _rohr(0.028, 0.05, Stoffe.leucht(Color(0.35, 1.0, 0.45), 2.5))
-				linse.position = Vector3(x, 2.1, 0.19)
-				linse.rotation.x = PI / 2.0
-				a.add_child(linse)
+		"kopflampe":
+			# Kopfband, links vorn am Helm das Lampengehäuse mit Linse, davor der Lichtkegel
+			var ort: Vector3 = ANKER["kopflampe"]
+			_teil(a, Vector3(0.3, 0.035, 0.3), Vector3(0, 2.15, 0), dunkel)
+			var lampe := _lampenkopf()
+			lampe.position = ort + Vector3(0, 0, -0.03)
+			a.add_child(lampe)
+			a.add_child(_lichtkegel(ort + Vector3(0, 0, 0.03), Vector3(0, -0.28, 1.0).normalized(), 1.1, 0.32))
 		"injektor":
 			# Halter am Gürtel mit leuchtender Ampulle (dunkel, sobald verbraucht)
 			_teil(a, Vector3(0.07, 0.13, 0.05), Vector3(-0.2, 1.25, 0.16), dunkel)
@@ -345,6 +385,100 @@ func _leuchtband() -> void:
 		_band.append(m)
 
 
+## Prallschild: Kaufpunkt am Anzug, zwei Feldspulen neben ihm, eine Blase aus Waben um ihn (zeigt den Schild des
+## Spielers) und ein Schild am Sockel.
+func _schildplatz(konto: Konto) -> void:
+	var spule := Requisit.netz_von("anzug_feldspule")
+	_spulen_glut = Requisit.leuchtstoff("anzug_feldspule", "leucht-spule") if spule else null
+	if _spulen_glut == null:
+		_spulen_glut = Stoffe.leucht(Anzug.SCHILD_FARBE, 0.0)
+	var dunkel := Stoffe.metall(Color(0.1, 0.11, 0.12), 0.5, 0.7)
+	var kupfer := Stoffe.metall(Color(0.62, 0.36, 0.2), 0.35, 0.9)
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * SPULE_X
+		if spule:
+			var mi := MeshInstance3D.new()
+			mi.mesh = spule
+			mi.position = Vector3(x, 0.16, 0.16)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			continue
+		var stab := _rohr(0.018, 1.9, dunkel)
+		stab.position = Vector3(x, 1.25, 0.16)
+		add_child(stab)
+		for k in 2:
+			_teil(self, Vector3(0.12, 0.05, 0.12), Vector3(x, 0.3 + k * 1.9, 0.16), dunkel)
+		for i in 9:
+			var y := 0.55 + i * 0.18
+			var wicklung := _rohr(0.05, 0.1, kupfer)
+			wicklung.position = Vector3(x, y, 0.16)
+			add_child(wicklung)
+			var ring := _rohr(0.056, 0.018, _spulen_glut)
+			ring.position = Vector3(x, y + 0.064, 0.16)
+			add_child(ring)
+	_blase = MeshInstance3D.new()
+	var kugel := SphereMesh.new()
+	kugel.radius = 1.0
+	kugel.height = 2.0
+	kugel.radial_segments = 32
+	kugel.rings = 16
+	_blase.mesh = kugel
+	_blase.scale = BLASE
+	_blase.position = PUPPE + BLASE_MITTE
+	_blase_stoff = Prallschild.stoff_neu(false)
+	_blase.material_override = _blase_stoff
+	_blase.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_blase.visible = false
+	add_child(_blase)
+	_schild_schrift = _schrift("", Vector3(0, 0.28, TIEFE + 0.02), 40, 0.0011, Color(0.55, 0.9, 1.0, 0.95))
+	schildkauf = Kaufpunkt.new().einrichten("Prallschild laden", Anzug.SCHILD_PREIS if konto else 0, konto, 2.2)
+	schildkauf.position = PUPPE + Vector3(0, 1.45, 0.3)
+	schildkauf.pruefung = func(sp: Spieler) -> String: return sp.anzug.schild_hindernis() if sp else "-"
+	schildkauf.text = tr("Prallschild laden (fängt %d Schläge ab und stößt Zombies zurück)") % Anzug.SCHILD_LADUNGEN
+	schildkauf.benutzt.connect(_schild_gekauft)
+	add_child(schildkauf)
+
+
+func _schild_gekauft(sp: Spieler) -> void:
+	sp.anzug.schild_laden()
+	verbinden(sp.anzug)
+	if is_inside_tree():
+		Effekte.klang_bei(get_parent(), Klang.kaufen(), schildkauf.global_position, -4.0)
+		Effekte.klang_bei(get_parent(), Klang.datei("forceField_000.ogg"), schildkauf.global_position, -6.0)
+
+
+func _schild_geladen() -> void:
+	_blase_aufbau = 0.0
+	_blase_treffer = 9.0
+	anzeigen()
+
+
+func _schild_getroffen(_rest: int, _von: Vector3) -> void:
+	_blase_treffer = 0.0
+	_blase_stoff.set_shader_parameter("treffer_richtung", Vector3(randf_range(-0.6, 0.6), randf_range(-0.2, 0.5), 1.0).normalized())
+	anzeigen()
+
+
+func _schild_zerbrochen(_von: Vector3) -> void:
+	anzeigen()
+	if is_inside_tree() and _blase:
+		Effekte.funken(get_parent(), _blase.global_position, global_basis.z, 10)
+
+
+## Blase, Spulen und Schild am Sockel nach dem Schild des Spielers.
+func _schild_zeigen() -> void:
+	if _blase == null:
+		return
+	var ladungen := _anzug.schild if _anzug else 0
+	_blase.visible = ladungen > 0
+	_blase_stoff.set_shader_parameter("risse", 1.0 - float(ladungen) / Anzug.SCHILD_LADUNGEN)
+	_blase_stoff.set_shader_parameter("staerke", 2.6)   # vor der hell erleuchteten Rückwand kräftiger
+	_spulen_glut.emission_energy_multiplier = 2.2 if ladungen > 0 else 0.0
+	_spulen_glut.albedo_color = Anzug.SCHILD_FARBE if ladungen > 0 else Color(0.08, 0.12, 0.14)
+	var preis := str(Anzug.SCHILD_PREIS) if _mit_preis() or (schildkauf and schildkauf.kosten > 0) else tr("frei")
+	_schild_schrift.text = "%s · %s" % [tr("Prallschild"), (tr("%d/%d Ladungen") % [ladungen, Anzug.SCHILD_LADUNGEN]) if ladungen > 0 else preis]
+
+
 ## g = (x, Höhe) des Greiferkopfs; die Laufkatze fährt mit, das Seil reicht bis zum Kopf.
 func _greifer_setzen(g: Vector2) -> void:
 	_greifer = g
@@ -395,7 +529,7 @@ func _naechster() -> void:
 		_haelt = null
 		_backen_setzen(false))
 	tw.tween_property(m, "position", ziel, 0.15)
-	tw.parallel().tween_property(m, "scale", Vector3.ONE * 0.6, 0.15)
+	tw.parallel().tween_property(m, "scale", Vector3.ONE * 0.7, 0.15)
 	tw.tween_callback(_angesetzt.bind(id))
 	tw.tween_method(_greifer_setzen, ansetzen, RUHE, 0.4)
 	tw.tween_callback(_naechster)
@@ -406,7 +540,7 @@ func _angesetzt(id: String) -> void:
 	var m: Node3D = _modelle[id]
 	m.position = _modell_ort[id]
 	m.rotation = Vector3(0, 0.35, 0)
-	m.scale = Vector3.ONE
+	m.scale = Vector3.ONE * 1.2
 	_im_flug.erase(id)
 	anzeigen()
 	var ort := to_global(PUPPE + ANKER[id])
@@ -425,11 +559,17 @@ static func _ohne_schatten(wurzel: Node) -> void:
 		(wurzel as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Kleines Modell eines Moduls (etwa 0,3 m), aus Kästen und Zylindern.
+## Kleines Modell eines Moduls (etwa 0,3 m): aus Blender (modul_<id>), sonst aus Kästen und Zylindern.
 static func modell(id: String) -> Node3D:
 	var m := Node3D.new()
 	var stahl := Stoffe.metall(Color(0.35, 0.37, 0.38), 0.4, 0.85)
 	var dunkel := Stoffe.farbe(Color(0.1, 0.1, 0.1), 0.85)
+	var aus_blender := Requisit.netz_von("modul_" + id) if ResourceLoader.exists(Requisit.ORDNER + "modul_" + id + ".glb") else null
+	if aus_blender:
+		var mi := MeshInstance3D.new()
+		mi.mesh = aus_blender
+		m.add_child(mi)
+		return m
 	match id:
 		"panzerplatte":
 			_teil(m, Vector3(0.24, 0.28, 0.03), Vector3.ZERO, stahl)
@@ -450,14 +590,24 @@ static func modell(id: String) -> Node3D:
 				_teil(m, Vector3(0.085, 0.26, 0.03), Vector3(x, 0, 0), sohle)
 				for y in [-0.08, 0.0, 0.08]:
 					_teil(m, Vector3(0.07, 0.02, 0.01), Vector3(x, y, 0.017), Stoffe.farbe(Color(0.35, 0.36, 0.38), 0.9))
-		"restlicht":
-			_teil(m, Vector3(0.26, 0.04, 0.02), Vector3(0, 0, -0.03), dunkel)
-			_teil(m, Vector3(0.18, 0.08, 0.05), Vector3(0, 0, 0), stahl)
-			for x in [-0.045, 0.045]:
-				var linse := _rohr(0.03, 0.05, Stoffe.leucht(Color(0.35, 1.0, 0.45), 2.5))
-				linse.position = Vector3(x, 0, 0.04)
-				linse.rotation.x = PI / 2.0
-				m.add_child(linse)
+		"kopflampe":
+			# Lampe mit Kopfband (das Band liegt flach dahinter)
+			var lampe := _lampenkopf()
+			lampe.scale = Vector3.ONE * 1.6
+			lampe.position = Vector3(0, -0.02, 0.03)
+			m.add_child(lampe)
+			var band := TorusMesh.new()
+			band.inner_radius = 0.1
+			band.outer_radius = 0.118
+			band.rings = 24
+			band.ring_segments = 6
+			var b := MeshInstance3D.new()
+			b.mesh = band
+			b.material_override = dunkel
+			b.scale = Vector3(1.0, 1.0, 0.75)
+			b.position = Vector3(0, -0.02, -0.06)
+			b.rotation.x = 0.35
+			m.add_child(b)
 		"injektor":
 			var koerper := _rohr(0.025, 0.18, Stoffe.fluessigkeit(Color(1.0, 0.15, 0.1), 2.0))
 			koerper.rotation.z = PI / 2.0
@@ -475,6 +625,65 @@ static func modell(id: String) -> Node3D:
 			_teil(m, Vector3(0.06, 0.06, 0.02), Vector3(0, 0, 0.01), Stoffe.metall(Color(0.75, 0.6, 0.3), 0.35, 0.9))
 			_teil(m, Vector3(0.09, 0.14, 0.04), Vector3(0.07, -0.08, 0.02), leder)
 	return m
+
+
+## Lampengehäuse der Kopflampe (Blender-Modell, etwa 9 cm, Linse nach +Z).
+static func _lampenkopf() -> Node3D:
+	var netz := Requisit.netz_von("anzug_kopflampe")
+	if netz:
+		var mi := MeshInstance3D.new()
+		mi.mesh = netz
+		return mi
+	var m := Node3D.new()
+	_teil(m, Vector3(0.08, 0.065, 0.07), Vector3.ZERO, Stoffe.metall(Color(0.35, 0.37, 0.38), 0.4, 0.85))
+	var linse := _rohr(0.026, 0.02, Stoffe.leucht(Kopflampe.FARBE, 3.0))
+	linse.position = Vector3(0, 0, 0.04)
+	linse.rotation.x = PI / 2.0
+	m.add_child(linse)
+	return m
+
+
+## Gezeichneter Lichtkegel (keine Lampe): Spitze bei ort, zeigt nach richtung, wird zum Ende hin schwächer.
+static func _lichtkegel(ort: Vector3, richtung: Vector3, laenge: float, weite: float) -> MeshInstance3D:
+	var kegel := CylinderMesh.new()
+	kegel.top_radius = 0.02
+	kegel.bottom_radius = weite
+	kegel.height = laenge
+	kegel.radial_segments = 16
+	kegel.rings = 1
+	kegel.cap_top = false
+	kegel.cap_bottom = false
+	var netz := MeshInstance3D.new()
+	netz.mesh = kegel
+	if _kegel_shader == null:
+		_kegel_shader = Shader.new()
+		_kegel_shader.code = KEGEL
+	var stoff := ShaderMaterial.new()
+	stoff.shader = _kegel_shader
+	stoff.set_shader_parameter("farbe", Kopflampe.FARBE * 0.55)
+	stoff.set_shader_parameter("laenge", laenge)
+	netz.material_override = stoff
+	netz.basis = Basis(Quaternion(Vector3.UP, -richtung))
+	netz.position = ort + richtung * laenge / 2.0
+	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return netz
+
+
+static var _kegel_shader: Shader
+const KEGEL := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec3 farbe : source_color = vec3(0.5, 0.45, 0.4);
+uniform float laenge = 1.0;
+varying float weg;
+void vertex() {
+	weg = clamp(0.5 - VERTEX.y / laenge, 0.0, 1.0);
+}
+void fragment() {
+	float rand = pow(abs(dot(NORMAL, VIEW)), 1.5);
+	ALBEDO = farbe * pow(1.0 - weg, 1.6) * rand * 0.6;
+}
+"""
 
 
 static func _teil(eltern: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, drehung := Vector3.ZERO) -> MeshInstance3D:

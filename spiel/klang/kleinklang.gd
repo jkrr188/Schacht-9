@@ -407,3 +407,90 @@ static func abschalten() -> AudioStreamWAV:
 			var schlag := sin(TAU * 46.0 * t) * exp(-maxf(t - 0.05, 0.0) * 7.0) * smoothstep(0.0, 0.01, t)
 			p[i] = (brumm * 0.32 + schlag * 0.4) * smoothstep(dauer, dauer - 0.3, t)
 		return _halb(p))
+
+
+## Prallschild fängt einen Schlag ab: heller Knack, gläsernes Klingen und ein kurzes Sirren, das abfällt.
+static func schild_treffer() -> AudioStreamWAV:
+	return _hole(&"schild_treffer", func():
+		var dauer := 0.5
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 31
+		var vor := 0.0
+		var phase := 0.0
+		var toene := PackedFloat32Array([1320.0, 1985.0, 2960.0])
+		for i in n:
+			var t := float(i) / RATE
+			var rausch := z.randf_range(-1.0, 1.0)
+			var knack := (rausch - vor) * 0.55 * exp(-t * 70.0)
+			vor = rausch
+			var klingen := 0.0
+			for k in 3:
+				var f: float = toene[k]
+				klingen += sin(TAU * f * t + 0.6 * sin(TAU * 7.0 * t)) * exp(-t * (7.0 + k * 3.0)) / (1.0 + k)
+			phase += TAU * lerpf(2400.0, 900.0, minf(t / 0.25, 1.0)) / RATE
+			var sirren := sin(phase) * exp(-t * 10.0)
+			var koerper := sin(TAU * 260.0 * t) * exp(-t * 22.0)
+			p[i] = (knack + klingen * 0.2 + sirren * 0.16 + koerper * 0.22) * smoothstep(0.0, 0.0015, t)
+		return Klang._zu_wav(p))
+
+
+## Prallschild zerbricht: dumpfer Stoß, Scherben, die lange ausklimpern, und ein knisternder Entladungsbogen.
+static func schild_bruch() -> AudioStreamWAV:
+	return _hole(&"schild_bruch", func():
+		var dauer := 1.0
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 404
+		var scherben := []
+		for i in 16:
+			scherben.append([z.randf_range(0.0, 0.5), z.randf_range(2200.0, 7600.0), z.randf_range(0.2, 0.6)])
+		var vor := 0.0
+		var phase := 0.0
+		var knistern := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			var rausch := z.randf_range(-1.0, 1.0)
+			var hoch := rausch - vor
+			vor = rausch
+			var s := hoch * 0.6 * exp(-t * 20.0)
+			for sch: Array in scherben:
+				var ts: float = t - sch[0]
+				if ts > 0.0:
+					s += sin(TAU * sch[1] * ts) * exp(-ts * 18.0) * sch[2] * 0.2
+			# Entladung: gleitet von hell nach mittel (nicht tiefer: kein Brummen), mit Knistern darin
+			phase += TAU * lerpf(3200.0, 480.0, pow(minf(t / 0.6, 1.0), 0.7)) / RATE
+			if z.randf() < 0.004:
+				knistern = 1.0
+			knistern *= 0.993
+			s += sin(phase + 1.5 * sin(TAU * 61.0 * t)) * exp(-t * 3.5) * 0.12
+			s += hoch * knistern * 0.35 * exp(-t * 2.5)
+			s += sin(TAU * 110.0 * t) * exp(-t * 30.0) * 0.45
+			p[i] = s * smoothstep(0.0, 0.001, t) * smoothstep(dauer, dauer - 0.1, t)
+		return Klang._zu_wav(p))
+
+
+## Prallschild lädt: ein Summen, das in Stufen hochsteigt, oben ein heller Doppelton.
+static func schild_laden() -> AudioStreamWAV:
+	return _hole(&"schild_laden", func():
+		var dauer := 1.1
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var phase := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			var steig := minf(t / 0.85, 1.0)
+			var f := lerpf(330.0, 1250.0, steig * steig)
+			phase += TAU * f / RATE
+			var summen := (sin(phase) + 0.35 * sin(phase * 2.0) + 0.15 * sin(phase * 3.0)) * (0.7 + 0.3 * sin(TAU * 14.0 * t))
+			var s := summen * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.82, 0.9, t)) * 0.14
+			var ts := t - 0.86
+			if ts > 0.0:
+				s += (sin(TAU * 1760.0 * ts) + 0.6 * sin(TAU * 2640.0 * ts)) * exp(-ts * 9.0) * 0.18
+			p[i] = s
+		return Klang._zu_wav(p))
