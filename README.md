@@ -130,7 +130,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   „Schnellwechsel“ zum Patronenhalter an der Seite. Mit Schalldämpfer hören Zombies einen Schuss
   nur noch 6 statt 30 m weit; das Zielfernrohr vergrößert und zeigt beim Zielen den runden Blick durchs Glas.
 - **Resonanzkammer** „Stimmwerk“ in der Rüstkammer (braucht Strom): eine riesige Stimmgabel zwischen zwei Hydraulikhämmern,
-  sechs Orgelpfeifen (eine je Resonanz, jede mit eigenem Ton) und Pegelsäulen. Die Waffe schwebt zwischen die Zinken, die
+  sechs Orgelpfeifen (eine je Resonanz, jede mit eigenem Ton) und Pegelsäulen, alles aus Blender (`blender/bunker/stimmwerk.py`).
+  Davor das Stimmpult: sechs schwebende Resonanzkristalle in Messingkrallen, jeder mit eigener Form (schwarzes Loch mit
+  Akkretionsringen, Quarz mit Kupferwendel, Doppeloktaeder, Kristallgruppe, Ampulle mit Seelenfaden, Sanduhr im Zahnrad).
+  Im Blick hebt sich ein Kristall, glüht auf, klingt in seinem Ton, und das ganze Stimmwerk färbt sich in seiner Farbe; beim
+  Kauf entlädt er sich in Blitzen auf die Waffe; ohne Strom sinken die Kristalle dunkel in die Fassungen. Die Waffe schwebt zwischen die Zinken, die
   Hämmer schlagen an (Stufe I einmal, Stufe II dreimal mit Kristallstrahl und Überschwingen, dessen Druckwelle Zombies
   wegwirft), die Gabel singt, die Waffe kommt glühend zurück. Stufe I/II für 5000/20000 Punkte (alte Stände mit III
   werden II). Mehr Schaden und Munition, Glut im Metall der Waffe (resonanzglut.gdshader: Adern im Metall, Fugen und
@@ -385,7 +389,7 @@ spiel/
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd)
 │   ├── spezial/          Spezialgegner: Tabelle und Auswahl je Welle (spezialgegner.gd), eigenes Verhalten (verhalten.gd)
 │   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer)
-├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, resonanzwahl.gd)
+├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd)
 ├── modi/
 │   ├── wellen/           Wellen-Modus: Regie (regie.gd) und Zahlen je Welle und Schwierigkeit (wellen.gd)
 │   ├── runs/             Run-Modus: Abschnitte und Splitter (run.gd), Regie (runregie.gd), Karten (karten.gd), Kühlschrank mit Probe

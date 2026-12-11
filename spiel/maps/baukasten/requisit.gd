@@ -17,6 +17,7 @@ const AB_SCHATTEN := 0.7   ## Modelle mit kleinerer Diagonale werfen keinen Scha
 static var _netze := {}      ## Name → Mesh (Materialien ersetzt)
 static var _stoffe := {}     ## Schlüssel → Material
 static var _leucht := {}     ## Modell/Stoff → Leuchtmaterial (zum Schalten am Netz)
+static var _namen := {}      ## Name → Stoffnamen je Fläche (die eingesetzten Werkstoffe tragen keinen Namen mehr)
 
 
 ## Stellt das Modell name auf: ort = Fußpunkt, drehung in Grad um y (0 = Vorderseite nach +z). fest: Kollisionsbox
@@ -35,20 +36,50 @@ static func stellen(bau: Bau, name: String, ort: Vector3, drehung := 0.0, farben
 	mi.layers = bau.ebene
 	if (netz.get_aabb().size * skala).length() < AB_SCHATTEN:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in netz.get_surface_count():
-		var alt := netz.surface_get_material(i)
-		var schluessel := _art_name(alt.resource_name if alt else "")
-		var wahl: Variant = farben.get(schluessel, farben.get(schluessel.get_slice("-", 0), null))
-		if wahl is Material:
-			mi.set_surface_override_material(i, wahl)
-		elif wahl is Color:
-			mi.set_surface_override_material(i, _stoff(schluessel, wahl, alt))
+	_umfaerben(mi, name, farben)
 	bau.wurzel.add_child(mi)
 	if fest:
 		var box := kollision if kollision.size != Vector3.ZERO else netz.get_aabb()
 		var b := Basis(Vector3.UP, deg_to_rad(drehung))
 		bau.kollision(Transform3D(b, ort + b * (box.get_center() * skala)), box.size * skala)
 	return mi
+
+
+## Bewegliches Teil aus einem Modell (ohne Kollision, noch ohne Eltern): Die Kammer hängt Zinken, Hämmer und Kristalle
+## an eigene Knoten. farben wie bei stellen.
+static func teil(name: String, farben := {}, ebene := 1) -> MeshInstance3D:
+	var netz := netz_von(name)
+	if netz == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = netz
+	mi.layers = ebene
+	if netz.get_aabb().size.length() < AB_SCHATTEN:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_umfaerben(mi, name, farben)
+	return mi
+
+
+## Stoffname einer Fläche, wie er im Modell steht („leucht-birne“, „monitor:farbe.2“ …).
+static func stoffname(name: String, flaeche: int) -> String:
+	netz_von(name)
+	var liste: PackedStringArray = _namen.get(name, PackedStringArray())
+	return liste[flaeche] if flaeche < liste.size() else ""
+
+
+## Setzt je Fläche das Material aus farben ein (Schlüssel: voller Stoffname oder nur die Art, Wert Material oder Farbe).
+static func _umfaerben(mi: MeshInstance3D, name: String, farben: Dictionary) -> void:
+	if farben.is_empty():
+		return
+	var netz := mi.mesh
+	for i in netz.get_surface_count():
+		var schluessel := _art_name(stoffname(name, i))
+		var wahl: Variant = farben.get(schluessel, farben.get(schluessel.get_slice("-", 0), null))
+		if wahl is Material:
+			mi.set_surface_override_material(i, wahl)
+		elif wahl is Color:
+			mi.set_surface_override_material(i, _stoff(schluessel, wahl, netz.surface_get_material(i)))
 
 
 ## Netz eines Modells mit den Werkstoffen des Bunkers (einmal geladen, dann geteilt). null, wenn es fehlt.
@@ -63,15 +94,18 @@ static func netz_von(name: String) -> Mesh:
 	var szene: Node = (load(pfad) as PackedScene).instantiate()
 	var quelle: MeshInstance3D = szene if szene is MeshInstance3D else szene.find_children("*", "MeshInstance3D", true, false)[0]
 	var netz: Mesh = quelle.mesh
+	var namen := PackedStringArray()
 	for i in netz.get_surface_count():
 		var alt := netz.surface_get_material(i)
 		var name_stoff := alt.resource_name if alt else ""
+		namen.append(name_stoff)
 		var neu := _stoff(_art_name(name_stoff), _grundfarbe(alt), alt, name_stoff.contains(":"))
 		if neu is StandardMaterial3D and (neu as StandardMaterial3D).emission_enabled:
 			_leucht["%s/%s" % [name, _art_name(name_stoff)]] = neu
 		netz.surface_set_material(i, neu)
 	szene.free()
 	_netze[name] = netz
+	_namen[name] = namen
 	return netz
 
 
