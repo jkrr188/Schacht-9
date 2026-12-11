@@ -70,7 +70,6 @@ func _krankenstation() -> void:
 	bau.block(_ort(-6.6, 0.45, -3.6), Vector3(0.6, 0.9, 0.9), Stoffe.metall(Color(0.6, 0.62, 0.62), 0.4, 0.8), false, 24.0)
 	_fleck(_ort(-5.2, 0, -4.2), Vector2(2.2, 1.4), 30.0, Color(0.22, 0.03, 0.02))
 	bau.modell(PROPS + "blood_1.gltf", _ort(7.4, 0, 6.8), 60.0, 0.9, false)
-	bau.modell(PROPS + "trashbag_1.gltf", _ort(0.8, 0, 11.0), 10.0, 1.1)
 	# Aufbauspritze: Sanitätsschrank an der Südwand (zwischen den Medikamentenschränken und dem Rohr)
 	_sanitaetsschrank(_ort(6.2, 0, -0.001), Vector3(0, 0, -1))
 	_schild("KRANKENSTATION", _ort(b / 2.0, 3.55, 0.03), Vector3(0, 0, 1), 0.01, Color(0.85, 0.88, 0.85, 0.8))
@@ -203,7 +202,6 @@ func _isolierstation() -> void:
 	# Laborschränke und Probenregal an der Ostwand, Kisten mit Warnzeichen, Leiche unter Plane
 	for z in [3.0, 4.1, 17.0]:
 		_schrank(_ort(-0.001, 0, z), Vector3(-1, 0, 0), Color(0.6, 0.64, 0.62))
-	bau.modell(PROPS + "container_red.gltf", _ort(-2.0, 0, -2.0), 90.0, 0.9)
 	bau.block(_ort(8.6, 0.18, 11.0), Vector3(0.9, 0.36, 1.9), Stoffe.farbe(Color(0.24, 0.3, 0.22), 0.95), false, 12.0)
 	_fleck(_ort(8.4, 0, 12.4), Vector2(1.6, 1.0), 70.0, Color(0.2, 0.03, 0.02))
 	_fleck(_ort(14.0, 0, 6.0), Vector2(2.6, 1.6), 20.0, Color(0.25, 0.8, 0.3), 0.9)
@@ -299,10 +297,6 @@ func _pumpwerk() -> void:
 	_schaltwarte()
 	# Deckung und Kram: Fässer, Kabeltrommeln, Palette, Lore, Pfützen
 	_kabeltrommel(_ort(3.0, 0, 25.0), 15.0)
-	_kistenstapel(_ort(-3.2, 0, 4.0))
-	_palette(_ort(3.4, 0, 31.0), 80.0)
-	for p: Vector3 in [Vector3(1.0, 0, 18.0), Vector3(1.7, 0, 18.6), Vector3(-1.0, 0, 37.5)]:
-		bau.modell(PROPS + "barrel.gltf", _ort(p.x, 0, p.z), _zufall.randf_range(0, 90), 1.15)
 	_fleck(_ort(7.0, 0, 14.0), Vector2(3.4, 2.2), 15.0)
 	_fleck(_ort(12.5, 0, 27.0), Vector2(4.0, 2.6), -20.0)
 	_fleck(_ort(6.0, 0, 39.0), Vector2(2.8, 1.8), 40.0)
@@ -398,7 +392,6 @@ func _schlafsaal_west() -> void:
 	_tisch(_ort(15.8, 0, 8.6), 0.0, [STATION + "computer.glb"])
 	bau.modell(STATION + "chair.glb", _ort(15.4, 0, 9.8), 190.0, 1.7, false)
 	bau.modell(PROPS + "couch.gltf", _ort(21.6, 0, 5.0), 90.0, 1.1)
-	bau.modell(PROPS + "trashbag_2.gltf", _ort(0.8, 0, 13.0), 40.0, 1.2)
 	bau.modell(PROPS + "blood_3.gltf", _ort(10.5, 0, 12.0), 210.0, 1.0, false)
 	_munitionsschrank(_ort(-0.001, 0, 13.0), Vector3(-1, 0, 0))
 	# Wache an der Ostwand: Tisch mit Funkgerät, darauf liegt die Sicherung
@@ -457,8 +450,6 @@ func _funkzentrale() -> void:
 	# Akkuregale und Deckung im Süden, Munitionsschrank an der Ostwand
 	for z in [-8.0, -5.5]:
 		_akkuregal(_ort(9.5, 0, z))   # westlich davon das Bodengitter
-	_kistenstapel(_ort(-4.0, 0, -6.0))
-	bau.modell(PROPS + "barrel.gltf", _ort(14.5, 0, 20.0), 20.0, 1.15)
 	bau.modell(PROPS + "blood_2.gltf", _ort(12.0, 0, 15.0), 300.0, 1.0, false)
 	_munitionsschrank(_ort(-0.001, 0, 21.0), Vector3(-1, 0, 0))
 	_kabelbahn(_ort(0, h - 0.5, 4.2), _ort(-0.001, h - 0.5, 4.2))
@@ -533,7 +524,6 @@ func _lueftung() -> void:
 	_schild("WAFFENKAMMER →", _ort(-0.03, 4.0, 9.1), Vector3(-1, 0, 0), 0.007, Color(0.95, 0.85, 0.3, 0.85))
 	_schild("ZUTRITT NUR MIT DREI SICHERUNGEN", _ort(-0.03, 3.55, 9.1), Vector3(-1, 0, 0), 0.0042, Color(0.95, 0.4, 0.2, 0.85))
 	_schild("LÜFTUNGSZENTRALE", _ort(b / 2.0, 5.2, -0.03), Vector3(0, 0, -1), 0.014, Color(0.85, 0.82, 0.72, 0.75))
-	_kistenstapel(_ort(-4.0, 0, -3.0))
 	_kabeltrommel(_ort(22.0, 0, 14.0), 60.0)
 	_fleck(_ort(10.0, 0, 6.0), Vector2(3.0, 2.0), 30.0)
 	bau.modell(PROPS + "blood_3.gltf", _ort(19.0, 0, 5.0), 130.0, 1.0, false)
@@ -617,8 +607,6 @@ func _waffenkammer() -> void:
 	bau.block(_ort(b / 2.0, 0.45, 9.6), Vector3(3.4, 0.9, 1.6), Stoffe.metall(Color(0.22, 0.24, 0.22), 0.6, 0.6))
 	bau.modell(FABRIK + "box-long.glb", _ort(b / 2.0 - 0.6, 0.9, 9.4), 5.0, 0.9, false)
 	bau.modell(FABRIK + "box-small.glb", _ort(b / 2.0 + 0.9, 0.9, 9.9), -12.0, 0.9, false)
-	_kistenstapel(_ort(-2.0, 0, -2.0))
-	_palette(_ort(2.4, 0, -1.6), 10.0)
 	# Sturmgewehr an der Südwand, Munitionskiste für jede Waffe an der Ostwand
 	bunker.wandkauf("sturmgewehr", _ort(b / 2.0, 0, -0.001), Vector3(0, 0, -1))
 	_munitionskiste(_ort(-0.001, 0, 13.4), Vector3(-1, 0, 0))

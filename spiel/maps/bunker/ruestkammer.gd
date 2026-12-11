@@ -97,7 +97,6 @@ func _werkbank() -> void:
 	_regal(_ort(7.0, 0, 1.45))
 	_regal(_ort(11.4, 0, 1.45))
 	bau.modell(PROPS + "wheels_stack.gltf", _ort(1.0, 0, 5.2), 0.0, 1.3)
-	_palette(_ort(4.4, 0, 9.6), 14.0)
 	_schild("AUFSATZ MONTIERT? ZWEIMAL PRÜFEN.", _wand("w", 5.8, 3.0) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.86, 0.7, 0.75))
 
 
@@ -214,7 +213,6 @@ func _halle() -> void:
 	_rohr(_ort(0, 5.5, 0.5), _ort(-0.001, 5.5, 0.5), 0.16)
 	_rohr(_ort(-0.5, 5.2, 0), _ort(-0.5, 5.2, -0.001), 0.12)
 	_kabelbahn(_ort(0, 5.6, -0.5), _ort(-0.001, 5.6, -0.5))
-	bau.modell(PROPS + "barrel.gltf", _ort(-0.7, 0, -0.8), 0.0, 1.15)
 	bau.modell(PROPS + "blood_3.gltf", _ort(17.6, 0.0, 12.6), 140.0, 1.0, false)
 
 

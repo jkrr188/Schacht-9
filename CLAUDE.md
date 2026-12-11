@@ -28,7 +28,12 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   prüft die Leitlinien (`Leitsystem.LINIEN`) mit.
 - `maps/bunker/dichte.gd` läuft als Letztes und füllt die unteren zwei Etagen mit Gruppen je Bereich (`Dichte.THEMEN`, Platzregeln in
   `_passt`: bündig an der Wand oder `GASSE` Abstand). Wer dort etwas Neues von Hand aufstellt, baut es vor `Dichte`, dann weicht die
-  Füllung aus (Rüstkammer, Anzugraum, Küche und Schachthalle füllt sie nicht).
+  Füllung aus. Sie füllt nur noch Flügel und mittlere Etage, sparsam und ohne Kisten, Fässer und Säcke: Joni will einen
+  aufgeräumten Look, also keinen Müll und keine losen Kisten auf dem Boden verteilen.
+- Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (gezeichnete
+  Kacheln mit Relief über `_relief`). Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
+  Wandpfeiler, Lichtfuge unter der Decke und ein Fülllicht am Netz (Meta `fuell`, gilt nicht als Lampe zum Zerschlagen).
+  Schreckmomente sind `Spuk` (`maps/bunker/spuk.gd`: schatten, fall, lichtaus, blick), gesetzt in `EinrichtungUnten._spukstellen`.
 - Die untere Etage ist ein Ring um den Schacht (Lager, Labor, Reaktor, Generator, Kantine), gebaut in `einrichtung_unten.gd`; im Herzen
   liegen Rüstkammer und Anzugraum (`ruestkammer.gd`, Bereich `WERKSTATT`, Anzugstation im Raum `anzugraum`). `einrichtung.gd` ist nur
   noch der gemeinsame Baukasten aller Einrichtungs-Klassen (`_in`, `_ort`, `_wand`, Leuchtkästen, Strahler, Schauwaffen, Bausteine

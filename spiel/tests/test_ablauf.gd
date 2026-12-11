@@ -259,6 +259,7 @@ func teste_bunker() -> void:
 	await teste_leitsystem(b)
 	await teste_fundstuecke(b)
 	await teste_dichte(b)
+	await teste_spuk(b)
 	await teste_fluegel(b)
 	await teste_tod(b)
 
@@ -1078,11 +1079,21 @@ func teste_leitsystem(b: Bunker) -> void:
 
 
 ## Fundstücke: liegen erreichbar in den Räumen, kosten nichts, geben Aufsatz, Modul oder Kern genau einmal.
+## Schreckmomente: vier Stellen unten, jede lässt sich auslösen, ohne dass etwas hängen bleibt.
+func teste_spuk(b: Bunker) -> void:
+	var stellen := b.get_tree().get_nodes_in_group(Spuk.GRUPPE)
+	pruefe(stellen.size() >= 4, "es gibt Schreckmomente in der unteren Etage (%d)" % stellen.size())
+	for s: Spuk in stellen:
+		s.ausloesen()
+		pruefe(s.ausgeloest == 1, "Schreckmoment „%s“ löst aus" % s.art)
+	await warte(3.5)   # bis Lichtausfall und Nachklang vorbei sind
+
+
 ## Dichte Einrichtung der unteren Etagen und der Anzugraum: viel steht im Raum, aber um jede Gruppe kommt man herum.
 func teste_dichte(b: Bunker) -> void:
 	var karte := b.get_world_3d().navigation_map
 	var marken := b.get_tree().get_nodes_in_group(Dichte.GRUPPE)
-	pruefe(marken.size() >= 120, "die unteren Etagen sind dicht eingerichtet (%d Gruppen)" % marken.size())
+	pruefe(marken.size() >= 30 and marken.size() <= 90, "Flügel und mittlere Etage sind eingerichtet, aber aufgeräumt (%d Gruppen)" % marken.size())
 	var eng := 0
 	var verstellt := ""
 	for m: Node3D in marken:
@@ -2199,7 +2210,7 @@ func teste_lampenschlaeger(b: Bunker) -> void:
 	var lampe: Light3D = null
 	for e in b.licht._netz:
 		var l: Light3D = e.licht
-		if l.visible and l.light_cull_mask & halle != 0 and BunkerPlan.bereich_von(l.global_position) == BunkerPlan.EINGANG:
+		if l.visible and not l.has_meta("fuell") and l.light_cull_mask & halle != 0 and BunkerPlan.bereich_von(l.global_position) == BunkerPlan.EINGANG:
 			lampe = l
 			break
 	pruefe(lampe != null, "in der Schachthalle brennt eine Lampe")

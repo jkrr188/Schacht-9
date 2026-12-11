@@ -29,6 +29,7 @@ func alles() -> void:
 	_gang("gang_kantine", false)
 	_kantine()
 	_kueche()
+	_spukstellen()
 	_geraeusche()
 
 
@@ -105,12 +106,8 @@ func _schachthalle() -> void:
 	_leitwand(_ort(6.4, 0, 4.4), 0.0)
 	_leitwand(_ort(-6.4, 0, 12.2), 8.0)
 	_kabeltrommel(_ort(-5.4, 0, 3.4), 0.0)
-	_kistenstapel(_ort(6.3, 0, 1.2))
 	for z in [-1.4, -0.6]:
 		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, z), 90.0, 1.9)
-	bau.modell(PROPS + "barrel.gltf", _ort(-4.4, 0, -0.9), 0.0, 1.15)
-	bau.modell(PROPS + "barrel.gltf", _ort(-5.1, 0, -0.7), 40.0, 1.15)
-	bau.modell(PROPS + "trashbag_1.gltf", _ort(2.4, 0, -0.8), 30.0, 1.2)
 	bau.modell(PROPS + "blood_2.gltf", m + Vector3(-3.4, 0.0, 4.4), 30.0, 1.0, false)
 	# Rohre: dick unter der Decke, eines auf halber Höhe an der Westwand (da oben sitzt jemand)
 	_rohr(_ort(0, 7.3, 0.45), _ort(-0.001, 7.3, 0.45), 0.16)
@@ -188,7 +185,6 @@ func _schleuse() -> void:
 	_lore(_ort(b / 2.0, 0, 4.0))
 	for z in [4.0, 5.05]:
 		bau.modell(STATION + "container-tall.glb", _ort(-0.75, 0, z), -90.0, 1.9)
-	bau.modell(PROPS + "trashbag_2.gltf", _ort(0.8, 0, -0.9), 80.0, 1.1)
 	licht.notlampe(_wand("w", 5.0, 2.3) + Vector3(0.07, 0, 0), Vector3(1, 0, 0), true, 1.2)
 	licht.rundumlicht(_ort(b / 2.0, 3.35, -0.8), 6.0)
 	licht.neonroehre(_ort(b / 2.0, 3.35, 1.4), true, false, true)
@@ -236,12 +232,9 @@ func _lager() -> void:
 	hupe.benutzt.connect(bunker.krach.bind(hupe.global_position, "hupe", 24.0))
 	_bodenlinie(_ort(-4.2, 0, 15.8), _ort(-0.4, 0, 15.8))
 	_bodenlinie(_ort(-4.2, 0, 15.8), _ort(-4.2, 0, 19.6))
-	_palette(_ort(-1.3, 0, 20.9), 92.0)
-	bau.modell(PROPS + "barrel.gltf", _ort(-0.7, 0, 15.9), 0.0, 1.15)
 	# Nordbereich: Rolltor der Rampe an der Westwand, Container, Kram
 	_rolltor(_wand("w", 9.4), Vector3(1, 0, 0))
 	_schild("RAMPE WEST · AUSSER BETRIEB", _wand("w", 9.4, 3.8) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0042, Color(0.9, 0.86, 0.7, 0.7))
-	_palette(_ort(4.2, 0, 6.4), 70.0)
 	bau.modell(PROPS + "wheels_stack.gltf", _ort(0.9, 0, -0.9), 0.0, 1.6)
 	bau.modell(PROPS + "pallet_broken.gltf", _ort(11.0, 0, 20.4), 25.0, 1.3, false)
 	bau.modell(PROPS + "blood_3.gltf", _ort(16.4, 0.0, 12.2), 80.0, 1.0, false)
@@ -398,7 +391,7 @@ func _grosstank(m: Vector3) -> void:
 	for w in [0.0, 45.0]:
 		bau.kollision(Transform3D(Basis(Vector3.UP, deg_to_rad(w)), m + Vector3(0, h / 2.0, 0)), Vector3(3.7, h, 3.7))
 	# Probe 7: schwebt, den Kopf gesenkt, ein Arm an der Scheibe; Schläuche vom Deckel
-	_blockmann(m + Vector3(0, 1.25, 0), 190.0, Color(0.3, 0.4, 0.3))
+	_spuk("blick", m + Vector3(0, 1.25, 0), 180.0)
 	for dx in [-0.25, 0.3]:
 		_rohr(m + Vector3(dx, h - 0.7, 0.1), m + Vector3(dx * 0.4, 3.0, -0.1), 0.03, _dunkel)
 	_glimmen(m + Vector3(0, 2.4, 0), GIFT, 3.2, 11.0, glut, 0.28)
@@ -496,12 +489,6 @@ func _reaktor() -> void:
 		var ort := _ort(p[0], 0, p[1])
 		bau.block(ort + Vector3(0, 0.6, 0), Vector3(2.4, 1.2, 1.1), beton, true, p[2])
 		bau.block(ort + Vector3(0, 1.22, 0), Vector3(2.44, 0.05, 0.3), Stoffe.warnstreifen(), false, p[2], false)
-	bau.modell(PROPS + "container_green.gltf", _ort(-4.4, 0, 21.6), 90.0, 1.0)
-	for o in [_ort(4.2, 0, 13.4), _ort(5.4, 0, 12.8), _ort(4.7, 0.55, 13.1)]:
-		bau.modell(FABRIK + "box-large.glb", o, _zufall.randf_range(-20, 20), 1.1)
-	_palette(_ort(-10.4, 0, 3.6), 30.0)
-	bau.modell(PROPS + "barrel.gltf", _ort(-1.0, 0, 22.4), 0.0, 1.15)
-	bau.modell(PROPS + "barrel.gltf", _ort(-1.1, 0, 23.4), 50.0, 1.15)
 	_schild("REAKTORHALLE", _wand("n", _r.size.x / 2.0, 8.6) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.02, Color(0.85, 0.85, 0.8, 0.75))
 	_schild("ACHTUNG STRAHLUNG", _wand("n", _r.size.x / 2.0, 7.4) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.008, Color(0.95, 0.75, 0.15, 0.85))
 	# Flutlichter oben in den Ecken, aufs Becken gerichtet
@@ -559,7 +546,6 @@ func _generator() -> void:
 	_schild("DIESEL · 8000 L", tank + Vector3(-1.27, 1.9, 0), Vector3(-1, 0, 0), 0.0075, Color(0.95, 0.85, 0.3, 0.85))
 	_rohr(tank + Vector3(0, 3.0, -1.0), tank + Vector3(0, h - 1.1, -1.0), 0.1)
 	bau.modell(FABRIK + "hopper-high-round.glb", _ort(1.7, 0, -1.6), 0.0, 1.7, true, 0.45)
-	bau.modell(PROPS + "barrel.gltf", _ort(4.4, 0, -1.0), 0.0, 1.15)
 	_fleck(_ort(-4.6, 0, -6.4), Vector2(3.0, 1.8), 25.0)
 	_schild("GENERATORRAUM", _wand("o", 19.4, 5.0) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.012, Color(0.85, 0.82, 0.72, 0.75))
 	# Licht
@@ -684,7 +670,6 @@ func _kantine() -> void:
 	bau.modell(STATION + "chair.glb", _ort(17.4, 0, 4.4), -60.0, 1.7, false)
 	bau.modell(PROPS + "couch.gltf", _ort(1.2, 0, 19.6), 90.0, 1.0)
 	bau.modell(PROPS + "blood_2.gltf", _ort(14.6, 0.0, 9.6), 120.0, 1.1, false)
-	bau.modell(PROPS + "trashbag_1.gltf", _ort(0.7, 0, 20.9), 0.0, 1.2)
 	# Nordwand: Getränkeautomaten (der rote wirft noch Dosen aus), Fernseher mit Knopf
 	_automat(_wand("n", 8.0), Vector3(0, 0, 1), Color(0.45, 0.07, 0.06), Color(1.0, 0.75, 0.5))
 	_automat(_wand("n", 9.4), Vector3(0, 0, 1), Color(0.08, 0.16, 0.32), Color(0.6, 0.85, 1.0))
@@ -784,7 +769,7 @@ func _kueche() -> void:
 		bau.zylinder(o + Vector3(0, -0.12, 0), 0.14 + 0.02 * (i % 2), 0.03, _dunkel, Vector3.BACK, false, 12)
 	# Kühlraumtür in der Westwand, Regal mit Konserven an der Ostwand
 	var tuer := _wand("w", 3.4)
-	bau.block(tuer + Vector3(0.08, 1.1, 0), Vector3(0.16, 2.2, 1.4), edel, false)
+	_schreck("tuer", tuer, 90.0)   # von innen schlägt etwas dagegen
 	bau.zylinder(tuer + Vector3(0.2, 1.2, 0.4), 0.16, 0.05, _dunkel, Vector3.RIGHT, false, 12)
 	_schild("KÜHLRAUM", tuer + Vector3(0.17, 1.9, 0), Vector3(1, 0, 0), 0.004, Color(0.2, 0.3, 0.4, 0.9))
 	_fleck(tuer + Vector3(0.9, 0, 0.1), Vector2(1.6, 0.9), 0.0, Color(0.22, 0.03, 0.02))
@@ -835,3 +820,27 @@ func _geraeusche() -> void:
 		_oben("schleuse", 0.5, 3, 0.9)], Vector2(10.0, 26.0), -16.0)
 	var rechner := [load(KLANG + "computerNoise_000.ogg"), load(KLANG + "computerNoise_001.ogg")]
 	bunker.umgebungsgeraeusch(rechner, [_oben("labor", 0.25, 1.2, 0.7), _oben("labor", 0.78, 1.2, 0.33)], Vector2(3.0, 8.0), -18.0, true)
+
+
+# --- Schreckmomente -----------------------------------------------------------------------------------
+
+func _spuk(art: String, ort: Vector3, drehung: float, masz := 4.0) -> Spuk:
+	var s := Spuk.new().bauen(bunker, bau.ebene, art, masz)
+	bunker.add_child(s)
+	s.global_position = ort
+	s.rotation.y = deg_to_rad(drehung)
+	return s
+
+
+## Schatten hinter Milchglas im Gang zum Lager, ein Körper fällt im Gang zur Kantine aus dem Schacht, im Lager fällt
+## zwischen den Regalen kurz das Licht aus. Probe 7 steht beim Tank im Labor, die Kühlraumtür in der Küche.
+func _spukstellen() -> void:
+	_bereich(BunkerPlan.LAGER)
+	_in("gang_lager")
+	_spuk("schatten", _wand("n", _r.size.x / 2.0), 0.0, 4.4)
+	_schild("DUSCHRAUM · GESPERRT", _wand("n", _r.size.x / 2.0, 2.9) + Vector3(0, 0, 0.04), Vector3(0, 0, 1), 0.0024, Color(0.95, 0.4, 0.2, 0.85))
+	_in("lager")
+	_spuk("lichtaus", _ort(_r.size.x / 2.0, 0, _r.size.y / 2.0), 0.0, _raum.hoehe)
+	_bereich(BunkerPlan.KANTINE)
+	_in("gang_kantine")
+	_spuk("fall", _ort(_r.size.x / 2.0 + 0.6, 0, _r.size.y / 2.0), 90.0, _raum.hoehe - 0.05)

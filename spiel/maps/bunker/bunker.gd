@@ -179,7 +179,7 @@ func _stil(raum: Dictionary) -> Dictionary:
 	match raum.name:
 		"eingang":
 			return {"wand": Stoffe.schalbeton(Color(0.37, 0.37, 0.35)), "sockel": Stoffe.paneel(Color(0.2, 0.25, 0.17)), "hoehe": 1.8, "streifen": true,
-				"band": Color(0.85, 0.6, 0.1), "fuge": Color(1.0, 0.74, 0.4), "rippe": Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4)}
+				"band": Color(0.85, 0.6, 0.1), "fuge": Color(1.0, 0.74, 0.4), "rippe": Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4), "fuell": 1.8}
 		"schleuse":
 			return {"wand": Stoffe.paneel(Color(0.22, 0.23, 0.22), 1.5), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
 		"gang_lager", "gang_kantine":
@@ -208,27 +208,27 @@ func _stil(raum: Dictionary) -> Dictionary:
 		"kueche":
 			return {"wand": Stoffe.beton(Color(0.5, 0.5, 0.47), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.74, 0.76, 0.72), 0.25), "hoehe": 2.6, "streifen": false}
 		"geheimkammer", "gang_geheim":
-			return {"wand": Stoffe.beton(Color(0.27, 0.27, 0.26), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
+			return {"wand": Stoffe.schalbeton(Color(0.27, 0.27, 0.26)), "sockel": Stoffe.paneel(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
 		"haengebank":
-			return {"wand": Stoffe.beton(Color(0.33, 0.33, 0.32), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.2, 0.21, 0.17)), "hoehe": 1.2, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.33, 0.33, 0.32)), "sockel": Stoffe.paneel(Color(0.2, 0.21, 0.17)), "hoehe": 1.2, "streifen": true}
 		"leitstand", "gang_leitstand":
-			return {"wand": Stoffe.beton(Color(0.4, 0.41, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.13, 0.2, 0.17)), "hoehe": 1.5, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.4, 0.41, 0.4)), "sockel": Stoffe.paneel(Color(0.13, 0.2, 0.17)), "hoehe": 1.5, "streifen": true}
 		"archiv", "gang_archiv", "gang_archiv_nord":
-			return {"wand": Stoffe.beton(Color(0.43, 0.41, 0.37), 0.9, 0.35), "sockel": Stoffe.farbe(Color(0.26, 0.19, 0.13)), "hoehe": 1.4, "streifen": false}
+			return {"wand": Stoffe.schalbeton(Color(0.43, 0.41, 0.37)), "sockel": Stoffe.paneel(Color(0.26, 0.19, 0.13)), "hoehe": 1.4, "streifen": false}
 		"krankenstation", "isolierstation", "gang_isolier":
-			return {"wand": Stoffe.beton(Color(0.56, 0.58, 0.56), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.62, 0.74, 0.7), 0.25), "hoehe": 2.0, "streifen": false}
+			return {"wand": Stoffe.schalbeton(Color(0.56, 0.58, 0.56)), "sockel": Stoffe.fliesen(Color(0.62, 0.74, 0.7), 0.25), "hoehe": 2.0, "streifen": false}
 		"gang_kranken_lager", "gang_kranken_labor":
-			return {"wand": beton, "sockel": Stoffe.farbe(Color(0.18, 0.3, 0.27)), "hoehe": 1.4, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.42, 0.41, 0.39)), "sockel": Stoffe.paneel(Color(0.18, 0.3, 0.27)), "hoehe": 1.4, "streifen": true}
 		"pumpwerk", "gang_pumpwerk_kantine", "gang_pumpwerk_generator":
-			return {"wand": Stoffe.beton(Color(0.33, 0.34, 0.33), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.12, 0.22, 0.26)), "hoehe": 1.8, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.33, 0.34, 0.33)), "sockel": Stoffe.paneel(Color(0.12, 0.22, 0.26)), "hoehe": 1.8, "streifen": true}
 		"schlafsaal_west", "gang_unterkuenfte_west":
-			return {"wand": Stoffe.beton(Color(0.46, 0.44, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.3, 0.28, 0.18)), "hoehe": 1.3, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.46, 0.44, 0.4)), "sockel": Stoffe.paneel(Color(0.3, 0.28, 0.18)), "hoehe": 1.3, "streifen": true}
 		"funkzentrale", "gang_funk_bank", "gang_funk_leitstand":
-			return {"wand": Stoffe.beton(Color(0.4, 0.41, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.12, 0.17, 0.2)), "hoehe": 1.5, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.4, 0.41, 0.4)), "sockel": Stoffe.paneel(Color(0.12, 0.17, 0.2)), "hoehe": 1.5, "streifen": true}
 		"lueftung", "gang_lueftung":
-			return {"wand": Stoffe.beton(Color(0.36, 0.36, 0.35), 0.9, 0.3), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
+			return {"wand": Stoffe.schalbeton(Color(0.36, 0.36, 0.35)), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
 		"waffenkammer", "gang_waffenkammer":
-			return {"wand": Stoffe.beton(Color(0.32, 0.32, 0.31), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.22, 0.24, 0.16)), "hoehe": 1.6, "streifen": true}
+			return {"wand": Stoffe.schalbeton(Color(0.32, 0.32, 0.31)), "sockel": Stoffe.paneel(Color(0.22, 0.24, 0.16)), "hoehe": 1.6, "streifen": true}
 		"empfang":
 			return {"wand": Stoffe.beton(Color(0.5, 0.46, 0.38), 0.6, 0.3), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.7, "streifen": true}
 		"konferenz", "gang_konferenz":
@@ -250,6 +250,20 @@ func _stil(raum: Dictionary) -> Dictionary:
 	return {"wand": beton, "sockel": null, "hoehe": 0.0, "streifen": false}
 
 
+## Lichtfarbe der Hülle je Bereich, wo der Stil keine eigene nennt (Flügel, mittlere Etage)
+const FUGEN := {BunkerPlan.KRANKENSTATION: Color(0.7, 1.0, 0.9), BunkerPlan.PUMPWERK: Color(0.45, 0.9, 1.0), BunkerPlan.UNTERKUENFTE: Color(1.0, 0.82, 0.55),
+	BunkerPlan.HAENGEBANK: Color(1.0, 0.74, 0.4), BunkerPlan.LEITSTAND: Color(0.5, 1.0, 0.88), BunkerPlan.ARCHIV: Color(1.0, 0.8, 0.5),
+	BunkerPlan.FUNK: Color(0.6, 0.85, 1.0), BunkerPlan.LUEFTUNG: Color(0.75, 0.9, 1.0), BunkerPlan.WAFFENKAMMER: Color(1.0, 0.7, 0.35)}
+
+
+## Boden der Hallen: versiegelter Anstrich in der Farbe des Raums; nur wo Wasser steht (Pumpwerk, Lüftung, Schleuse,
+## Gänge, Kammer K), bleibt der nasse Beton mit Pfützen.
+func _hallenboden(raum: Dictionary, anstrich: Dictionary) -> Material:
+	if raum.etage >= BunkerPlan.CHEFETAGE or raum.get("gang", false) or raum.name in ["pumpwerk", "lueftung", "schleuse", "geheimkammer"]:
+		return Stoffe.nasser_boden(Color(0.36, 0.37, 0.36))
+	return Stoffe.hallenboden(anstrich.get(raum.name, Color(0.33, 0.34, 0.33)))
+
+
 func _raum(i: int) -> void:
 	var raum: Dictionary = BunkerPlan.RAEUME[i]
 	var r: Rect2 = raum.rechteck
@@ -266,7 +280,7 @@ func _raum(i: int) -> void:
 		"werk":
 			var anstrich := {"eingang": Color(0.3, 0.32, 0.29), "lager": Color(0.27, 0.31, 0.34), "generator": Color(0.34, 0.27, 0.23),
 				"reaktor": Color(0.16, 0.23, 0.24)}
-			boden = Stoffe.hallenboden(anstrich[raum.name]) if anstrich.has(raum.name) else Stoffe.nasser_boden(Color(0.36, 0.37, 0.36))
+			boden = _hallenboden(raum, anstrich)
 		"marmor":
 			boden = Stoffe.schachbrett(Color(0.74, 0.72, 0.66), Color(0.07, 0.07, 0.08), 1.0)
 		"parkett":
@@ -281,7 +295,8 @@ func _raum(i: int) -> void:
 		"kachel":
 			boden = Stoffe.schachbrett(Color(0.56, 0.53, 0.43), Color(0.13, 0.2, 0.17), 0.7)
 		_:
-			boden = Stoffe.nasser_boden()
+			boden = _hallenboden(raum, {"eingang": Color(0.3, 0.32, 0.29), "lager": Color(0.27, 0.31, 0.34), "generator": Color(0.34, 0.27, 0.23),
+				"reaktor": Color(0.16, 0.23, 0.24)})
 	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
 		var t: Rect2 = teil
 		var b := bau.block(Vector3(t.get_center().x, _boden_y - 0.25, t.get_center().y), Vector3(t.size.x, 0.5, t.size.y), boden)
@@ -289,6 +304,11 @@ func _raum(i: int) -> void:
 	_decke(r.grow(w), _boden_y + h, raum.get("deckenloch", Rect2()))
 	_verdecker(mitte + Vector3(0, h + 0.25, 0), Vector3(r.size.x, 0.5, r.size.y), raum.get("deckenloch", Rect2()))
 	var stil := _stil(raum)
+	if raum.etage < BunkerPlan.CHEFETAGE and not raum.get("gang", false) and not stil.has("fuge") and not raum.name in ["schleuse", "kueche", "geheimkammer"]:
+		stil["fuge"] = FUGEN.get(raum.bereich, Color(1.0, 0.86, 0.62))
+		stil["rippe"] = Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4)
+		if raum.name in ["haengebank", "funkzentrale"]:
+			stil["fuell"] = 1.8
 	for seite in BunkerPlan.seiten(r):
 		_wand(i, seite, stil)
 	if not raum.get("gang", false):
@@ -377,17 +397,23 @@ func _huelle(i: int, stil: Dictionary) -> void:
 			var ort := BunkerPlan.punkt(seite, (st[0] + st[1]) / 2.0, _boden_y + h - 0.62) - n * 0.04
 			bau.block(ort, Vector3(lang, 0.07, 0.06) if laengs else Vector3(0.06, 0.07, lang), leuchte, false, 0.0, false)
 			bau.block(ort + Vector3(0, 0.075, 0) - n * 0.02, Vector3(lang, 0.08, 0.12) if laengs else Vector3(0.12, 0.08, lang), fassung, false, 0.0, false)
-	var fuell := OmniLight3D.new()
-	fuell.position = Vector3(r.get_center().x, _boden_y + h * 0.62, r.get_center().y)
-	fuell.light_color = stil.fuge
-	fuell.light_energy = stil.get("fuell", 0.9)
-	fuell.omni_range = maxf(r.size.x, r.size.y) * 0.72 + h
-	fuell.omni_attenuation = 0.7
-	fuell.light_specular = 0.2
-	fuell.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
-	Bau.ausblenden(fuell, 44.0)
-	add_child(fuell)
-	licht.am_netz(fuell, leuchte)
+	# Fülllicht: eins in der Raummitte; steht dort der Schacht, zwei links und rechts davon
+	var orte: Array[Vector2] = [r.get_center()]
+	if loch.size != Vector2.ZERO:
+		orte = [r.get_center() + Vector2(r.size.x * 0.3, 0), r.get_center() - Vector2(r.size.x * 0.3, 0)]
+	for o in orte:
+		var fuell := OmniLight3D.new()
+		fuell.position = Vector3(o.x, _boden_y + h * 0.62, o.y)
+		fuell.light_color = stil.fuge
+		fuell.light_energy = stil.get("fuell", 1.2)
+		fuell.omni_range = maxf(r.size.x, r.size.y) * 0.72 + h
+		fuell.omni_attenuation = 0.7
+		fuell.light_specular = 0.2
+		fuell.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+		Bau.ausblenden(fuell, 44.0)
+		fuell.set_meta("fuell", true)
+		add_child(fuell)
+		licht.am_netz(fuell, leuchte)
 
 
 ## Decke über dem Rechteck r, mit Loch (z. B. für den Förderschacht der Schachthalle).
