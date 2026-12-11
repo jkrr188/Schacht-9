@@ -46,6 +46,7 @@ func _alle() -> void:
 	teste_gesundheit()
 	teste_tarnung()
 	teste_geisterschicht()
+	teste_anzug_schild()
 	teste_atlas()
 	teste_raumgraph()
 	await teste_stoffe()
@@ -910,6 +911,40 @@ func teste_geisterschicht() -> void:
 	pruefe(Geisterschicht.SPUK_ARTEN.size() >= 6 and Geisterschicht.SPUK_PAUSEN < 1.0, "Spuk: mehrere Arten, Schreckmomente öfter")
 	for text in ["Geisterschicht", "{lampe}: Kopflampe · {lampe} halten: kurbeln", "Akku leer · {lampe} halten: kurbeln", "Kopflampe",
 			"Ersatzakku · Kopflampe %d %%", "Schacht 9 · Geisterschicht"]:
+		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)
+	nahe(Geisterschicht.akku_nach(100.0, 10.0, true, false, Kopflampe.AUFGERUESTET["verbrauch"]),
+		100.0 - Geisterschicht.VERBRAUCH * 10.0 * float(Kopflampe.AUFGERUESTET["verbrauch"]), "mit Anzugmodul zehrt die Lampe weniger")
+	nahe(Geisterschicht.akku_nach(10.0, 2.0, false, true, 0.5), 10.0 + Geisterschicht.KURBELN * 2.0, "… die Kurbel lädt gleich schnell")
+
+
+## Anzug: Kopflampe als Modul, Prallschild (Ladungen, Nachglühen, Bruch), Griff an den Helm.
+func teste_anzug_schild() -> void:
+	pruefe(Anzug.MODULE.has("kopflampe") and not Anzug.MODULE.has("restlicht") and Anzug.FARBEN.has("kopflampe"), "Kopflampe ersetzt die Restlichtlinse")
+	pruefe(Anzug.MODULE.size() == 6 and Modulleiste.FARBEN.has("kopflampe") and Anzugstation.ANKER.has("kopflampe"), "sechs Module, alle mit Farbe und Platz am Anzug")
+	var a := Anzug.new()
+	var getroffen: Array = []
+	var zerbrochen: Array = []
+	a.schild_getroffen.connect(func(rest: int, _von: Vector3): getroffen.append(rest))
+	a.schild_zerbrochen.connect(func(_von: Vector3): zerbrochen.append(true))
+	pruefe(not a.schild_faengt(0.0, Vector3.ZERO), "ohne Schild fängt nichts ab")
+	pruefe(a.schild_hindernis() == "" and a.schild_laden() and a.schild == Anzug.SCHILD_LADUNGEN, "Schild lädt voll")
+	pruefe(a.schild_hindernis() != "" and not a.schild_laden(), "voller Schild lädt nicht nach")
+	pruefe(a.schild_faengt(10.0, Vector3.ZERO) and a.schild == Anzug.SCHILD_LADUNGEN - 1 and getroffen == [Anzug.SCHILD_LADUNGEN - 1], "Schlag kostet eine Ladung")
+	pruefe(a.schild_faengt(10.0 + Anzug.SCHILD_NACHGLUEHEN * 0.5, Vector3.ZERO) and a.schild == Anzug.SCHILD_LADUNGEN - 1, "Nachglühen fängt umsonst ab")
+	var t := 20.0
+	while a.schild > 0:
+		pruefe(a.schild_faengt(t, Vector3.ZERO), "jede Ladung fängt einen Schlag")
+		t += 1.0
+	pruefe(zerbrochen.size() == 1 and getroffen.size() == Anzug.SCHILD_LADUNGEN - 1, "mit der letzten Ladung zerbricht er, einmal")
+	pruefe(not a.schild_faengt(t + 1.0, Vector3.ZERO), "zerbrochen fängt er nichts mehr")
+	pruefe(a.schild_hindernis() == "" and a.schild_laden(), "zerbrochen lässt er sich neu laden")
+	pruefe(Anzug.SCHILD_PREIS > 0 and Anzug.SCHILD_LADUNGEN >= 2, "Schild kostet und hält mehrere Schläge")
+	nahe(Haende.helmgriff_anteil(0.0), 0.0, "Griff an den Helm beginnt unten")
+	nahe(Haende.helmgriff_anteil(1.0), 0.0, "… und endet wieder unten")
+	pruefe(Haende.helmgriff_anteil(0.4) > 0.9 and Haende.helmgriff_anteil(0.2) < Haende.helmgriff_anteil(0.34), "dazwischen ist die Hand oben am Helm")
+	for text in ["Kopflampe", "Helmlampe auf {lampe}, Zombies sehen ihr Licht", "{lampe}: Kopflampe an/aus", "Prallschild",
+			"Prallschild laden", "Prallschild laden (fängt %d Schläge ab und stößt Zombies zurück)", "Prallschild ist voll",
+			"Prallschild zerbrochen", "%d/%d Ladungen", "Schild %d/%d"]:
 		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)
 
 

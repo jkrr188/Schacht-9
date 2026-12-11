@@ -6,7 +6,9 @@ extends SceneTree
 ##            laden=0.4 (Waffe mitten im Nachladen zeigen: Anteil des Magazinwechsels, bei der Pumpgun Takt der Patronen)
 ##            waffe=pumpgun (Startwaffe, Kennung aus Arsenal.ALLE; wird nicht gespeichert)
 ##            aufsaetze=rotpunkt,griff (Aufsätze aus Aufsaetze.ALLE an die Waffe in der Hand)
-##            module=panzerplatte,restlicht (Anzugmodule einbauen; Anzugstation und HUD zeigen sie)
+##            module=panzerplatte,kopflampe (Anzugmodule einbauen; Anzugstation und HUD zeigen sie), schild=1 (Prallschild laden;
+##            schild=2: einen Schlag abfangen, schild=3: zerbrechen lassen) · helm=1 (mit module=kopflampe: die linke Hand
+##            greift gerade an den Helm)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            resonanz=zeitriss:2 (in einer Map: Resonanz an der Waffe in der Hand)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
@@ -147,6 +149,8 @@ func _init() -> void:
 	if wahl.has("module"):
 		for id in String(wahl.module).split(","):
 			spieler.modul_einsetzen(id)
+	if wahl.has("schild"):
+		spieler.anzug.schild_laden()
 	if wahl.has("aufsaetze"):
 		for id in String(wahl.aufsaetze).split(","):
 			spieler.waffe.aufsatz_anbringen(id)
@@ -221,11 +225,43 @@ func _init() -> void:
 			var s := Schemen.erscheinen(szene, spieler, g.lampe, zufall)
 			if s:
 				s.set_process(false)   # steht still, auch im Lampenkegel
+		var schild := int(wahl.get("schild", "0"))
+		if schild >= 2:
+			# Prallschild: einen Schlag von vorn rechts abfangen (schild=3: mit der letzten Ladung), in Zeitlupe festhalten
+			for i in 4:
+				await process_frame
+			Engine.time_scale = 0.004   # unter Xvfb dauert ein Bild Sekunden (gilt erst ab dem übernächsten Bild)
+			for i in 2:
+				await process_frame
+			if schild >= 3:
+				spieler.anzug.schild = 1
+			spieler.tarnung.uhr += 1.0
+			var vorn := -spieler.kamera.global_basis.z
+			spieler.schaden_nehmen(10.0, spieler.global_position + vorn * 1.0 + spieler.kamera.global_basis.x * 0.5)
+		if wahl.has("helm") and spieler.kopflampe:
+			var h: Array = spieler.waffe.find_children("*", "Haende", true, false)
+			for i in 4:
+				await process_frame
+			Engine.time_scale = 0.01
+			for i in 2:
+				await process_frame
+			spieler.kopflampe.schalten()
+			spieler.kopflampe.schalten()
+			for i in 40:
+				await process_frame
+				if h.is_empty() or (h[0] as Haende)._griff >= 0.24 or (h[0] as Haende)._griff < 0.0:
+					break
 		for i in 4:
 			await process_frame
 		var ziel := "%s/%s.png" % [ordner, t[0]]
 		get_root().get_texture().get_image().save_png(ziel)
 		print("Foto: ", ziel)
+		if wahl.has("helm"):
+			Engine.time_scale = 1.0
+		if schild >= 2:
+			Engine.time_scale = 1.0
+			spieler.anzug.schild = 0
+			spieler.anzug.schild_laden()
 	quit()
 
 

@@ -17,7 +17,7 @@ const ORTE := [
 	[0, "aufsatz", "praezisionslauf", 29.6, -17.5, 4.0],  # Generatorraum, Südwand
 	[0, "aufsatz", "schalldaempfer", -59.2, -26.0, 0.0],  # Isolierstation: Ruhe bitte
 	[0, "aufsatz", "zielfernrohr", -21.3, 44.0, -10.0],   # Schlafsaal, bei der Wache
-	[0, "modul", "restlicht", -57.2, 2.0, 5.0],           # Krankenstation, Südwand
+	[0, "modul", "kopflampe", -57.2, 2.0, 5.0],           # Krankenstation, Südwand
 	[0, "modul", "leisesohlen", 69.1, -41.0, 90.0],       # Pumpwerk, hinterste Ecke
 	[0, "kern", "", 15.6, -66.2, 30.0],                   # Reaktorhalle, Nordostecke
 	# mittlere Etage

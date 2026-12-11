@@ -32,11 +32,14 @@ func fuer(a: String, id: String, ebene: int) -> Fundstueck:
 			m.rotation_degrees = Vector3(0, 0, 14)
 			_schau.add_child(m)
 			_leuchtring(Aufsaetze.ROT.lerp(Color(1.0, 0.8, 0.4), 0.7), ebene)
-		"modul":
+		"modul":   # dasselbe Modell wie in der Vitrine der Anzugstation
 			var f: Color = Anzug.FARBEN.get(id, Color(0.8, 0.8, 0.8))
-			_kasten(_schau, Vector3.ZERO, Vector3(0.2, 0.1, 0.13), Stoffe.metall(Color(0.2, 0.22, 0.24), 0.45, 0.8), ebene)
-			_kasten(_schau, Vector3(0, 0.055, 0), Vector3(0.14, 0.012, 0.08), Stoffe.leucht(f, 2.0), ebene)
-			_kasten(_schau, Vector3(0.105, 0, 0), Vector3(0.012, 0.05, 0.09), Stoffe.metall(Color(0.75, 0.6, 0.25), 0.3, 1.0), ebene)
+			var m := Anzugstation.modell(id)
+			m.position.y = 0.05
+			_schau.add_child(m)
+			for n in m.find_children("*", "GeometryInstance3D", true, false):
+				(n as GeometryInstance3D).layers = ebene
+				(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_leuchtring(f, ebene)
 		_:
 			_kasten(_schau, Vector3.ZERO, Vector3(0.12, 0.12, 0.12), Stoffe.leucht(KERN_FARBE, 3.0), ebene).rotation_degrees = Vector3(35, 0, 45)

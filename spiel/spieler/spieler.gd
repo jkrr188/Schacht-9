@@ -60,7 +60,9 @@ var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)
 var rutschen := Rutschen.new()
 var tarnung := Tarnung.new()
 var lichtmesser: Lichtmesser
-var eigenlicht := 0.0             ## Licht, das der Spieler selbst trägt und das Zombies sehen (Kopflampe der Geisterschicht)
+var eigenlicht := 0.0             ## Licht, das der Spieler selbst trägt und das Zombies sehen (Kopflampe)
+var kopflampe: Kopflampe          ## Lampe am Helm: Anzugmodul oder Geisterschicht (sonst null)
+var prallschild: Prallschild      ## Prallschild im Bild (entsteht beim ersten Laden)
 var tot := false
 ## Kaufpunkt, auf den der Spieler gerade schaut und der nah genug ist (oder null)
 var kaufpunkt: Kaufpunkt
@@ -142,6 +144,7 @@ func _ready() -> void:
 	add_child(_schritte)
 	lichtmesser = Lichtmesser.new()
 	add_child(lichtmesser)
+	anzug.schild_geladen.connect(_schild_geladen)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -330,6 +333,10 @@ func granate_werfen(art: String) -> Granate:
 func schaden_nehmen(menge: float, von: Vector3) -> void:
 	if tot or menge <= 0.0:
 		return
+	# Prallschild: fängt den Schlag ganz ab und stößt den Schlagenden zurück
+	if anzug.schild_faengt(tarnung.uhr, von):
+		_abgeprallt(von)
+		return
 	# Panzerplatte: nach einer Weile Ruhe fängt sie den ersten Schlag zum Teil ab
 	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= Anzug.PLATTE_RUHE:
 		menge *= 1.0 - Anzug.PLATTE_ANTEIL
@@ -355,6 +362,43 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 			sterben()
 
 
+## Der Prallschild hat einen Schlag abgefangen: Der Blick zuckt nur leicht, der nächste Zombie am Ort des Schlags
+## (Zombie oder Riese) wird zurückgestoßen. Bild und Klang macht Prallschild.
+func _abgeprallt(von: Vector3) -> void:
+	var seite := clampf((Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * (von - global_position)).x, -1.0, 1.0)
+	_kamera_feder.versetzen(Vector3(randf_range(0.8, 1.4), randf_range(-1.0, 1.0), -seite * 1.2))
+	erschuettern(0.12)
+	var bester: Zombie = null
+	var abstand := 1.2
+	for z in get_tree().get_nodes_in_group(Tarnung.GRUPPE_HOERER):
+		var zombie := z as Zombie
+		if zombie == null or zombie.ist_tot():
+			continue
+		var d := zombie.global_position.distance_to(von)
+		if d < abstand:
+			abstand = d
+			bester = zombie
+	if bester:
+		bester.stossen(bester.global_position - global_position, Anzug.SCHILD_STOSS)
+
+
+## Kopflampe am Helm anlegen (Anzugmodul): Gibt es schon eine (Geisterschicht), wird sie stärker.
+func kopflampe_anlegen() -> void:
+	if kopflampe == null or not is_instance_valid(kopflampe):
+		kopflampe = Kopflampe.new().einrichten(self)
+		kopflampe.mit_akku = false
+		add_child(kopflampe)
+		Steuerung.melden(Steuerung.tasten_einsetzen(tr("{lampe}: Kopflampe an/aus")))
+	kopflampe.aufruesten()
+
+
+func _schild_geladen() -> void:
+	if prallschild == null or not is_instance_valid(prallschild):
+		prallschild = Prallschild.new().einrichten(self)
+		add_child(prallschild)
+	prallschild.laden()
+
+
 func _trittlautstaerke() -> float:
 	return 0.25 if anzug.hat("leisesohlen") else 1.0
 
@@ -368,13 +412,8 @@ func modul_einsetzen(id: String) -> void:
 			gesundheit.heilen(30.0)
 		"handschuh":
 			nachlade_faktor *= 0.75
-		"restlicht":
-			var licht := SpotLight3D.new()
-			licht.spot_range = 12.0
-			licht.spot_angle = 44.0
-			licht.light_color = Color(0.67, 0.93, 0.77)
-			licht.light_energy = 0.5
-			kamera.add_child(licht)
+		"kopflampe":
+			kopflampe_anlegen()
 	Steuerung.melden(tr("%s eingebaut · %d/%d") % [tr(Anzug.MODULE[id][0]), anzug.belegt.size(), anzug.plaetze])
 
 

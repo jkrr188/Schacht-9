@@ -7,21 +7,29 @@ extends Node3D
 ## Kommt ein Zombie nah, zuckt die Lampe – eine Warnung, wenn man ihn nicht sieht (Geisterschicht.flacker_rate).
 ## Leuchtet nur den eigenen Bereich und die Nachbarn aus (Geisterschicht.lampen_ebenen); Schatten wie die Lampen der Map.
 ## Hängt am Spieler, damit der Lichtmesser sie nicht als fremde Lampe zählt; die Werte rechnet Geisterschicht.
+## Auch als Anzugmodul (Anzugstation, Spieler.kopflampe_anlegen): Dann hat sie keinen Akku (mit_akku = false), schaltet nur,
+## und ihr Licht verrät einen trotzdem. Das Modul macht eine Lampe der Geisterschicht stärker (aufruesten: heller, weiter,
+## breiter, halber Verbrauch). Beim Schalten greift die linke Hand an den Helm (Anzug.helmgriff, Haende).
 
 signal geschaltet(an: bool)
 
 const HALTEN := 0.3                ## so lange T gedrückt: kurbeln statt schalten
 const NACHLAUF := 13.0             ## wie schnell der Kegel dem Blick folgt (1/s)
-const VERSATZ := Vector3(0.1, 0.11, -0.05)   ## Sitz am Helm, vom Auge aus
+const VERSATZ := Vector3(-0.1, 0.11, -0.05)  ## Sitz am Helm, vom Auge aus (links: dort greift die linke Hand hin)
 const ENERGIE := 7.5
 const REICHWEITE := 24.0
 const WINKEL := 27.0
 const FARBE := Color(1.0, 0.92, 0.78)
 const TAKT := 0.25                 ## so oft werden Bereich und nächster Zombie neu bestimmt
+## Anzugmodul: so viel stärker brennt die Lampe (Energie, Reichweite, Winkel in Grad) und so viel weniger zehrt sie
+const AUFGERUESTET := {"energie": 1.35, "reichweite": 1.3, "winkel": 7.0, "verbrauch": 0.5}
 
 var spieler: Spieler
 var akku := Geisterschicht.AKKU_VOLL
 var an := true
+var mit_akku := true               ## Geisterschicht: Akku und Kurbel; als Anzugmodul im normalen Spiel ohne
+var stufe := 0                     ## 1 = mit Anzugmodul (aufruesten)
+var energie := ENERGIE
 var kurbelt := false
 var stoerung := 0.0                ## Sekunden, die die Lampe noch aussetzt (Spuk)
 var licht: SpotLight3D
@@ -49,7 +57,7 @@ func _ready() -> void:
 	_zufall.randomize()
 	licht = SpotLight3D.new()
 	licht.light_color = FARBE
-	licht.light_energy = ENERGIE
+	licht.light_energy = energie
 	licht.spot_range = REICHWEITE
 	licht.spot_angle = WINKEL
 	licht.spot_angle_attenuation = 0.8
@@ -80,6 +88,8 @@ func _ready() -> void:
 	_klick.stream = Kleinklang.knack()
 	_klick.volume_db = -12.0
 	add_child(_klick)
+	if stufe > 0:
+		_staerke_setzen()
 	if spieler:
 		_bereich_pruefen()
 		_folgen(1.0)
@@ -95,7 +105,12 @@ func _process(delta: float) -> void:
 
 ## Ein Schritt: Taste auswerten (kurz = schalten, halten = kurbeln), Akku, Flackern, Licht und was die Zombies sehen.
 func tick(delta: float, taste: bool) -> void:
-	if taste:
+	if not mit_akku:
+		# ohne Akku nichts zu kurbeln: Drücken schaltet sofort
+		if taste and _gedrueckt < 0.0:
+			schalten()
+		_gedrueckt = 0.0 if taste else -1.0
+	elif taste:
 		_gedrueckt = maxf(_gedrueckt, 0.0) + delta
 		if _gedrueckt >= HALTEN and not kurbelt:
 			kurbeln(true)
@@ -107,7 +122,8 @@ func tick(delta: float, taste: bool) -> void:
 	if spieler and spieler.tot:
 		kurbeln(false)
 	var vorher := akku
-	akku = Geisterschicht.akku_nach(akku, delta, an, kurbelt)
+	if mit_akku:
+		akku = Geisterschicht.akku_nach(akku, delta, an, kurbelt, AUFGERUESTET["verbrauch"] if stufe > 0 else 1.0)
 	if an and akku <= 0.0 and vorher > 0.0:
 		an = false
 		_klick.play()
@@ -128,16 +144,17 @@ func tick(delta: float, taste: bool) -> void:
 	_zuck -= delta
 	if _zuck <= 0.0:
 		_zuck_wert = 1.0
-		if _zufall.randf() < Geisterschicht.flacker_rate(akku, naechster) * delta:
+		if mit_akku and _zufall.randf() < Geisterschicht.flacker_rate(akku, naechster) * delta:
 			_zuck = _zufall.randf_range(0.04, 0.13)
 			_zuck_wert = _zufall.randf_range(0.04, 0.45)
 	var hell := helligkeit()
-	licht.light_energy = ENERGIE * hell
+	licht.light_energy = energie * hell
 	licht.visible = hell > 0.01
 	streu.light_energy = 0.4 * hell
 	streu.visible = licht.visible
 	if spieler:
 		spieler.eigenlicht = Geisterschicht.eigenlicht(an and stoerung <= 0.0, akku)
+		spieler.anzug.lampe_an = licht.visible
 
 
 ## Wie hell sie gerade brennt (0 = aus), samt Flackern und Störung.
@@ -154,7 +171,23 @@ func schalten() -> void:
 		return
 	an = not an
 	_klick.play()
+	if spieler:
+		spieler.anzug.helmgriff.emit()
 	geschaltet.emit(an)
+
+
+## Anzugmodul eingebaut: heller, weiter, breiter, und in der Geisterschicht hält der Akku doppelt so lange.
+func aufruesten() -> void:
+	stufe = 1
+	if licht:
+		_staerke_setzen()
+
+
+func _staerke_setzen() -> void:
+	var a := AUFGERUESTET if stufe > 0 else {"energie": 1.0, "reichweite": 1.0, "winkel": 0.0}
+	energie = ENERGIE * float(a["energie"])
+	licht.spot_range = REICHWEITE * float(a["reichweite"])
+	licht.spot_angle = WINKEL + float(a["winkel"])
 
 
 func kurbeln(ja: bool) -> void:

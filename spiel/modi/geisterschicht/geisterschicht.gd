@@ -39,13 +39,13 @@ const STIMME := 0.3             ## … und rufen seltener und leiser (Zombie.sti
 const SPLITTER_BONUS := 0.5     ## Zuschlag auf die Kernsplitter einer Partie
 
 
-## Ladestand nach sekunden: die Lampe zehrt, die Kurbel lädt.
-static func akku_nach(stand: float, sekunden: float, an: bool, kurbelt: bool) -> float:
+## Ladestand nach sekunden: die Lampe zehrt, die Kurbel lädt. verbrauch < 1: sparsamer (Anzugmodul Kopflampe).
+static func akku_nach(stand: float, sekunden: float, an: bool, kurbelt: bool, verbrauch := 1.0) -> float:
 	var s := stand
 	if kurbelt:
 		s += KURBELN * sekunden
 	if an:
-		s -= VERBRAUCH * sekunden
+		s -= VERBRAUCH * verbrauch * sekunden
 	return clampf(s, 0.0, AKKU_VOLL)
 
 

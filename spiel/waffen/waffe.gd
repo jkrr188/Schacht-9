@@ -24,6 +24,8 @@ const ZIEH_DAUER := 0.35         ## so lange dauert das Ziehen nach einem Wechse
 const ELLBOGEN_LINKS := Vector3(-0.1, -0.6, -0.42)    ## im Raum der Kamera: die Ärmel kommen von unten ins Bild
 const ELLBOGEN_RECHTS := Vector3(0.3, -0.5, -0.02)
 const HAND_WEG := Vector3(-0.06, -0.46, -0.3)          ## unter dem Bildrand (altes Magazin ablegen, Patronen holen)
+const HAND_HELM := Vector3(-0.15, 0.1, -0.23)        ## links am Helm: dort schaltet die linke Hand die Kopflampe …
+const ELLBOGEN_HELM := Vector3(-0.42, -0.12, 0.02)    ## … mit dem Ellbogen seitlich unten, außerhalb des Bilds
 const MAX_EINSCHLAEGE := 4       ## Einschlagspuren pro Schrotschuss (spart Partikel)
 
 var daten: WaffenDaten           ## die Waffe selbst (Kennung, Name, Modell)
@@ -874,6 +876,8 @@ func _haende_bewegen(delta: float) -> void:
 	_haende.ellbogen_links = zum_halter * ELLBOGEN_LINKS
 	_haende.ellbogen_rechts = zum_halter * ELLBOGEN_RECHTS
 	_haende.weg_ort = zum_halter * HAND_WEG
+	_haende.helm_ort = zum_halter * HAND_HELM
+	_haende.helm_ellbogen = zum_halter * ELLBOGEN_HELM
 	_haende.bewegen(delta, _lade_phase if laedt_nach else 0.0, _lade_rein, _lade_hebel, takt, _pump)
 	_magazin_halter.position = _haende.magazin_versatz
 	if _magazin_block:

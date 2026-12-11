@@ -10,8 +10,10 @@ extends Node3D
 ## der Daumen zeigt zum Kopf der Waffe; ohne zweiten Griff bleibt die linke Faust in Deckung.
 ## Eingebaute Anzugmodule (anzug, setzt die Waffe) sitzen sichtbar an Händen und Ärmeln (_module_anbauen): Panzerschienen
 ## auf beiden Unterarmen, Ladeclips und Leuchtstreifen am linken Handschuh (glüht beim Nachladen), Dämpfpolster an den
-## Fingern, Restlichtlinse an der rechten Manschette, Injektor-Kartusche auf dem linken Unterarm (leert sich, wenn er
-## spritzt), Halfterriemen am rechten Ärmel und ein Armbandrechner mit je einem Leuchtpunkt pro Modul.
+## Fingern, Injektor-Kartusche auf dem linken Unterarm (leert sich, wenn er spritzt), Halfterriemen am rechten Ärmel und
+## ein Armbandrechner mit je einem Leuchtpunkt pro Modul. Mit der Kopflampe greift die linke Hand beim Schalten kurz an
+## den Helm (helmgriff). Ein geladener Prallschild sitzt als Schildgeber auf dem linken Handrücken: eine Zelle je Ladung,
+## die erlischt, wenn der Schild einen Schlag abfängt; zerbricht er, sprühen am Geber Funken.
 
 const ANZUG := Color(0.78, 0.42, 0.1)        ## wie der Schutzanzug an der Anzugstation (in der Hand verschmutzt)
 const GUMMI := Color(0.11, 0.115, 0.12)
@@ -21,6 +23,7 @@ const HERAUS := 0.30                          ## … bis das alte Magazin unten 
 const GROESSE := 0.72                         ## die Waffen sind etwas kleiner als echte, die Hände passen dazu
 const FOLGEN := 22.0                          ## wie straff die Hand ihrem Ziel folgt
 const STIEL := Vector3(0.0, -0.03, -0.012)    ## dort läuft ein Stiel durch die Faust (Maß der Hand vor GROESSE)
+const HELMGRIFF := 0.55                       ## so lange dauert der Griff an den Helm (hin, tippen, zurück)
 
 ## Orte im Halter (Meter, Lauf nach -Z, Griff am Ursprung); setzt die Waffe in einrichten().
 var griff := Vector3(0.006, -0.058, 0.024)    ## rechte Hand am Griff
@@ -34,6 +37,8 @@ var luke_ort := Vector3(0, -0.03, -0.08)
 var ellbogen_links := Vector3(-0.2, -0.3, 0.3)
 var ellbogen_rechts := Vector3(0.1, -0.25, 0.3)
 var weg_ort := Vector3(-0.05, -0.4, 0.08)     ## unter dem Bildrand: dort verschwindet das alte Magazin, dort liegen Patronen
+var helm_ort := Vector3(-0.15, 0.12, 0.25)    ## links am Helm (Kopflampe); setzt die Waffe aus Punkten an der Kamera …
+var helm_ellbogen := Vector3(-0.4, -0.1, 0.4) ## … und dort ist der Ellbogen, wenn die Hand oben ist
 
 var magazin_versatz := Vector3.ZERO           ## so weit ist das Magazin gerade aus der Waffe (folgt der linken Hand)
 var _rechts: Node3D
@@ -52,6 +57,9 @@ var _fuellung: MeshInstance3D                 ## Injektor-Kartusche
 var _fuellstand := 1.0
 var _laedt := false
 var _blitz := 0.0
+var _griff := -1.0                            ## Zeit seit dem Griff an den Helm (< 0: keiner)
+var _zellen: Array[StandardMaterial3D] = []   ## Ladezellen des Schildgebers
+var _geber_glut: StandardMaterial3D
 
 
 ## Wo im Nachladen (0..1) welcher Griff dran ist. rein/hebel: Anteile, an denen das Magazin sitzt bzw. durchgeladen wird.
@@ -68,6 +76,17 @@ static func ablauf(phase: float, rein: float, hebel: float) -> Dictionary:
 	var b: float = marken[i + 1][0]
 	return {"von": marken[i][1], "nach": marken[i + 1][1], "t": smoothstep(0.0, 1.0, (p - a) / maxf(b - a, 0.0001)),
 		"haelt": p >= GREIFEN and p < rein}
+
+
+## Griff an den Helm: Anteil des Wegs von der Ruhe zum Helm über den Ablauf t (0..1): schnell hin, kurz tippen, zurück.
+static func helmgriff_anteil(t: float) -> float:
+	if t <= 0.0 or t >= 1.0:
+		return 0.0
+	if t < 0.35:
+		return smoothstep(0.0, 1.0, t / 0.35)
+	if t < 0.55:
+		return 1.0 - 0.08 * sin((t - 0.35) / 0.2 * PI)
+	return 1.0 - smoothstep(0.0, 1.0, (t - 0.55) / 0.45)
 
 
 ## Patrone für Patrone: Anteil des Wegs vom Gürtel zur Ladeluke (0 = am Gürtel, 1 = Patrone steckt) je Takt (0..1).
@@ -105,6 +124,8 @@ func einrichten(mass: Dictionary, lang: bool, magazin := Vector3.INF, ebene := 2
 		if anzug:
 			anzug.platte_faengt.connect(_platte_blitzt)
 			anzug.injiziert.connect(_spritzt)
+			anzug.helmgriff.connect(_zum_helm)
+			anzug.schild_zerbrochen.connect(_geber_bricht)
 		_module_stand = "-"
 		_module_pruefen(0.0)
 		_patrone = MeshInstance3D.new()
@@ -140,10 +161,18 @@ func bewegen(delta: float, phase: float, rein: float, hebel: float, takt: float,
 		haelt = a.haelt
 	elif _lang:
 		ziel.z += 0.06 * sin(pump * PI)
+	# Kopflampe schalten: die linke Hand fährt an den Helm, tippt und kehrt zurück (nicht mitten im Nachladen)
+	if _griff >= 0.0:
+		_griff += delta
+		if _griff >= HELMGRIFF or haelt or takt >= 0.0:
+			_griff = -1.0
+		else:
+			ziel = ziel.lerp(helm_ort, helmgriff_anteil(_griff / HELMGRIFF))
+	var oben := helmgriff_anteil(_griff / HELMGRIFF) if _griff >= 0.0 else 0.0
 	_ort_links = _ort_links.lerp(ziel, 1.0 - exp(-delta * FOLGEN))
 	magazin_versatz = _ort_links - magazin_ort if haelt else Vector3.ZERO
 	_ausrichten(_rechts, griff, ellbogen_rechts, 0.25)
-	_ausrichten(_links, _ort_links, ellbogen_links, -0.5)
+	_ausrichten(_links, _ort_links, ellbogen_links.lerp(helm_ellbogen, oben), lerpf(-0.5, -1.4, oben))
 
 
 ## Nahkampf: rechte Faust am Stiel bei rechts (achse = Stiel zum Kopf der Waffe), linke ebenso oder ohne achse
@@ -226,7 +255,7 @@ func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene:
 func _module_pruefen(delta: float) -> void:
 	if anzug == null or _module_l == null:
 		return
-	var stand := ",".join(anzug.belegt)
+	var stand := "%s|%d" % [",".join(anzug.belegt), anzug.schild]
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
@@ -238,6 +267,8 @@ func _module_pruefen(delta: float) -> void:
 	if _glut_handschuh:
 		var ziel_glut := 6.0 if _laedt else 1.2
 		_glut_handschuh.emission_energy_multiplier = lerpf(_glut_handschuh.emission_energy_multiplier, ziel_glut, 1.0 - exp(-delta * 10.0))
+	if _geber_glut:
+		_geber_glut.emission_energy_multiplier = 1.2 + 0.8 * sin(Time.get_ticks_msec() * 0.004)
 	if _blitz > 0.0:
 		_blitz = maxf(_blitz - delta * 2.5, 0.0)
 		for m in _platten:
@@ -263,7 +294,13 @@ func _module_anbauen() -> void:
 	_glut_handschuh = null
 	_platten.clear()
 	_fuellung = null
-	if anzug == null or anzug.belegt.is_empty():
+	_zellen.clear()
+	_geber_glut = null
+	if anzug == null:
+		return
+	if anzug.schild > 0:
+		_schildgeber()
+	if anzug.belegt.is_empty():
 		return
 	var stahl := Werkstoffe.stoff("platte", Color(0.2, 0.21, 0.22), DICHTE, 0.6, 0.6)
 	var dunkel := Werkstoffe.stoff("gummi", Color(0.06, 0.065, 0.07), DICHTE)
@@ -297,10 +334,6 @@ func _module_anbauen() -> void:
 					var teil := _teil(halter, id)
 					_kasten(teil, Vector3(0.074, 0.012, 0.03), Vector3(0, -0.07, -0.03), Stoffe.farbe(Color(0.3, 0.36, 0.42), 0.95), _ebene)
 					_kasten(teil, Vector3(0.03, 0.006, 0.006), Vector3(0, -0.077, -0.03), Stoffe.leucht(farbe, 0.8), _ebene)
-			"restlicht":   # Linse auf der rechten Manschette
-				var teil := _teil(_module_r, id)
-				_kasten(teil, Vector3(0.034, 0.03, 0.045), Vector3(0, 0.062, 0.08), dunkel, _ebene)
-				_kasten(teil, Vector3(0.024, 0.02, 0.006), Vector3(0, 0.064, 0.056), Stoffe.leucht(farbe, 3.0), _ebene)
 			"injektor":   # Kartusche auf dem linken Unterarm: leuchtet grün, solange er bereit ist
 				var teil := _teil(_module_l, id)
 				_kasten(teil, Vector3(0.042, 0.008, 0.15), Vector3(0, 0.046, 0.3), stahl, _ebene)
@@ -325,6 +358,26 @@ func _module_anbauen() -> void:
 		punkt.name = "punkt_%s" % anzug.belegt[i]
 
 
+## Schildgeber auf dem linken Handrücken: flaches Gehäuse über Manschette und Unterarm, vorn eine Feldlinse, oben eine
+## Zelle je Ladung (leuchten, solange sie voll sind), seitlich ein Leuchtband, das im Takt des Schirms atmet.
+func _schildgeber() -> void:
+	var teil := _teil(_module_l, "schild")
+	var gehaeuse := Werkstoffe.stoff("platte", Color(0.16, 0.18, 0.2), DICHTE, 0.6, 0.5)
+	var dunkel := Werkstoffe.stoff("gummi", Color(0.05, 0.055, 0.06), DICHTE)
+	_geber_glut = Stoffe.leucht(Anzug.SCHILD_FARBE, 1.6)
+	_kasten(teil, Vector3(0.07, 0.022, 0.13), Vector3(0, 0.058, 0.12), gehaeuse, _ebene)
+	_kasten(teil, Vector3(0.06, 0.01, 0.11), Vector3(0, 0.072, 0.12), dunkel, _ebene)
+	_kasten(teil, Vector3(0.044, 0.016, 0.02), Vector3(0, 0.06, 0.045), gehaeuse, _ebene)
+	_kasten(teil, Vector3(0.032, 0.008, 0.006), Vector3(0, 0.062, 0.034), _geber_glut, _ebene)
+	for s in [-1.0, 1.0]:
+		_kasten(teil, Vector3(0.004, 0.008, 0.1), Vector3(s * 0.037, 0.058, 0.12), _geber_glut, _ebene)
+	for i in Anzug.SCHILD_LADUNGEN:
+		var voll := i < anzug.schild
+		var m := Stoffe.leucht(Anzug.SCHILD_FARBE if voll else Color(0.05, 0.08, 0.1), 2.6 if voll else 0.0)
+		_zellen.append(m)
+		_kasten(teil, Vector3(0.036, 0.008, 0.022), Vector3(0, 0.079, 0.08 + i * 0.03), m, _ebene)
+
+
 func _teil(halter: Node3D, id: String) -> Node3D:
 	var teil := Node3D.new()
 	teil.name = id
@@ -335,6 +388,17 @@ func _teil(halter: Node3D, id: String) -> Node3D:
 ## Die Panzerplatte hat einen Schlag abgefangen: die Schienen glühen kurz auf.
 func _platte_blitzt() -> void:
 	_blitz = 1.0
+
+
+## Kopflampe geschaltet: die linke Hand greift an den Helm.
+func _zum_helm() -> void:
+	_griff = 0.0
+
+
+## Der Prallschild ist zerbrochen: am Schildgeber (der gleich verschwindet) sprühen Funken.
+func _geber_bricht(_von: Vector3) -> void:
+	if _links and _links.is_inside_tree():
+		Effekte.funken(_links, _links.global_transform * Vector3(0, 0.07, 0.1), _links.global_basis.y)
 
 
 ## Der Injektor hat gespritzt: die Kartusche leert sich sichtbar (Füllung folgt anzug.injektor_bereit).

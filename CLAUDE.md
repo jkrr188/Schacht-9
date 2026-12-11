@@ -84,6 +84,11 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   nach F2), Zombies über `Regie.zombie_werte`, Schreckmomente über `Spuk.pausen`, Musik über `grusel`/`ausfall` der Regie.
   Die Kopflampe hängt am Spieler (nicht an der Map) und meldet ihr Licht über `Spieler.eigenlicht` an die Tarnung.
   Zahlen und Logik ohne Szene in `geisterschicht.gd`. Sichtkontrolle: `foto.gd geister=1 strom=1 ausfall=1 schemen=1 lampe=0`.
+- Anzug (`spieler/anzug.gd`, Station `kaufen/anzugstation.gd`, Modelle `blender/bunker/anzug.py`): Das Modul „kopflampe“ setzt die
+  `Kopflampe` der Geisterschicht ohne Akku und stärker an den Helm (`Spieler.kopflampe`, die linke Hand greift über `Anzug.helmgriff`
+  an den Kopf). Der Prallschild ist kein Modul, sondern Ladungen (`Anzug.schild`, an der Station gekauft): `Spieler.schaden_nehmen`
+  fragt zuerst `Anzug.schild_faengt`, das Bild macht `spieler/prallschild.gd` (Shader-Hülle um die Kamera, Ebene der Waffe).
+  Sichtkontrolle: `foto.gd module=panzerplatte,kopflampe schild=1|2|3 helm=1`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
