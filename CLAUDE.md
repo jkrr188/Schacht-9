@@ -30,6 +30,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `_passt`: bündig an der Wand oder `GASSE` Abstand). Wer dort etwas Neues von Hand aufstellt, baut es vor `Dichte`, dann weicht die
   Füllung aus. Sie füllt nur noch Flügel und mittlere Etage, sparsam und ohne Kisten, Fässer und Säcke: Joni will einen
   aufgeräumten Look, also keinen Müll und keine losen Kisten auf dem Boden verteilen.
+- Requisiten (Möbel, Lagergut, Technik, Lampen) baut Blender: `blender/bunker/requisiten.py` (Werkzeug in `werkzeug.py`, headless über
+  `pip install bpy==5.3.1`) → `spiel/assets/bunker/*.glb`; aufstellen mit `Einrichtung._req` bzw. `Requisit.stellen` (Kollision aus dem Umriss
+  oder vorgegeben). Stoffe gleicher Art teilen sich ein Material, die Farbe steht in den Eckfarben (mit gebackener Verdeckung); eigene
+  Stoffe (`eigen=True`, Leuchtendes, Glas) lassen sich je Aufstellung umfärben. Neue Requisiten lieber als Modell als aus `bau.block`.
 - Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (gezeichnete
   Kacheln mit Relief über `_relief`). Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
   Wandpfeiler, Lichtfuge unter der Decke und ein Fülllicht am Netz (Meta `fuell`, gilt nicht als Lampe zum Zerschlagen).

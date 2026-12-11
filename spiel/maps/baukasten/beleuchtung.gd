@@ -31,22 +31,8 @@ func _init(baukasten: Bau) -> void:
 ## Neonröhre unter der Decke. am_netz: erst mit Strom an. quer: Röhre entlang x statt z.
 func neonroehre(ort: Vector3, quer := false, schatten := false, flackert := false, am_netz := true,
 		farbe := WEISS, energie := 2.6, reichweite := 11.0) -> OmniLight3D:
-	var drehung := 90.0 if quer else 0.0
-	var halter := bau.block(ort + Vector3(0, 0.1, 0), Vector3(0.22, 0.06, 1.7), Stoffe.metall(Color(0.25, 0.25, 0.26), 0.5), false, drehung, false)
-	halter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var stoff := Stoffe.leucht(farbe, 5.0)
-	var roehre := MeshInstance3D.new()
-	var zyl := CylinderMesh.new()
-	zyl.top_radius = 0.035
-	zyl.bottom_radius = 0.035
-	zyl.height = 1.6
-	zyl.radial_segments = 8
-	zyl.material = stoff
-	roehre.mesh = zyl
-	roehre.rotation_degrees = Vector3(90, drehung, 0)
-	roehre.position = ort
-	roehre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bau.wurzel.add_child(roehre)
+	_leuchte("neonleuchte", ort, 90.0 if quer else 0.0, {"leucht-roehre": stoff})
 	var licht := OmniLight3D.new()
 	licht.position = ort + Vector3(0, -0.15, 0)
 	licht.light_color = farbe
@@ -65,27 +51,8 @@ func neonroehre(ort: Vector3, quer := false, schatten := false, flackert := fals
 
 ## Industrielle Hängelampe mit Schirm, strahlt nach unten (am Netz).
 func haengelampe(ort: Vector3, schatten := false, flackert := false, energie := 7.0, winkel := 55.0) -> SpotLight3D:
-	var schirm := MeshInstance3D.new()
-	var kegel := CylinderMesh.new()
-	kegel.top_radius = 0.08
-	kegel.bottom_radius = 0.38
-	kegel.height = 0.28
-	kegel.radial_segments = 14
-	kegel.material = Stoffe.metall(Color(0.18, 0.2, 0.19), 0.55, 0.6)
-	schirm.mesh = kegel
-	schirm.position = ort
-	bau.wurzel.add_child(schirm)
-	bau.zylinder(ort + Vector3(0, 0.9, 0), 0.012, 1.6, Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6))
 	var stoff := Stoffe.leucht(WARM, 6.0)
-	var birne := MeshInstance3D.new()
-	var kugel := SphereMesh.new()
-	kugel.radius = 0.09
-	kugel.height = 0.18
-	kugel.material = stoff
-	birne.mesh = kugel
-	birne.position = ort + Vector3(0, -0.12, 0)
-	birne.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bau.wurzel.add_child(birne)
+	_leuchte("haengelampe", ort, fposmod(ort.x * 37.0 + ort.z * 11.0, 90.0), {"leucht-birne": stoff})
 	var licht := SpotLight3D.new()
 	licht.position = ort + Vector3(0, -0.15, 0)
 	licht.rotation_degrees = Vector3(-90, 0, 0)
@@ -117,10 +84,8 @@ func haengelampe(ort: Vector3, schatten := false, flackert := false, energie := 
 
 ## Rote Notlampe an der Wand (immer an, mit Strom gedimmt). normale zeigt in den Raum.
 func notlampe(ort: Vector3, normale: Vector3, flackert := false, energie := 1.6) -> OmniLight3D:
-	var drehung := rad_to_deg(atan2(normale.x, normale.z))
-	bau.block(ort, Vector3(0.36, 0.2, 0.12), Stoffe.metall(Color(0.15, 0.15, 0.15), 0.6), false, drehung, false)
 	var stoff := Stoffe.leucht(NOTROT, 4.0)
-	bau.block(ort + normale * 0.07, Vector3(0.3, 0.12, 0.04), stoff, false, drehung, false)
+	_leuchte("notlampe", ort, rad_to_deg(atan2(normale.x, normale.z)), {"leucht-not": stoff})
 	var licht := OmniLight3D.new()
 	licht.position = ort + normale * 0.35
 	licht.light_color = NOTROT
@@ -139,31 +104,18 @@ func notlampe(ort: Vector3, normale: Vector3, flackert := false, energie := 1.6)
 
 ## Akku-Scheinwerfer auf Stativ (immer an): gibt dem Anfang Licht, bevor der Strom läuft.
 func scheinwerfer(fuss: Vector3, ziel: Vector3, energie := 9.0, schatten := true) -> SpotLight3D:
-	var stahl := Stoffe.metall(Color(0.12, 0.12, 0.12), 0.5)
-	for w in [0.0, 120.0, 240.0]:
-		var bein := bau.block(fuss + Vector3(0, 0.7, 0) + Basis(Vector3.UP, deg_to_rad(w)) * Vector3(0, 0, 0.25),
-			Vector3(0.03, 1.45, 0.03), stahl, false, w, false)
-		bein.rotation.x = deg_to_rad(-12.0)
-		bein.rotation.y = deg_to_rad(w)
-	bau.zylinder(fuss + Vector3(0, 1.55, 0), 0.02, 0.4, stahl)
+	var gier := rad_to_deg(atan2(ziel.x - fuss.x, ziel.z - fuss.z))
+	var stativ := Requisit.stellen(bau, "stativ", fuss, gier + 180.0, {}, false)
 	var kopf := Node3D.new()
 	kopf.position = fuss + Vector3(0, 1.8, 0)
 	bau.wurzel.add_child(kopf)
 	kopf.look_at_from_position(kopf.position, ziel, Vector3.UP)
-	var gehaeuse := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.42, 0.3, 0.16)
-	box.material = Stoffe.farbe(Color(0.62, 0.48, 0.08), 0.6)
-	gehaeuse.mesh = box
-	kopf.add_child(gehaeuse)
-	var scheibe := MeshInstance3D.new()
-	var flaeche := BoxMesh.new()
-	flaeche.size = Vector3(0.36, 0.24, 0.02)
-	flaeche.material = Stoffe.leucht(WARM, 8.0)
-	scheibe.mesh = flaeche
-	scheibe.position = Vector3(0, 0, -0.085)
-	scheibe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	kopf.add_child(scheibe)
+	var gehaeuse := Requisit.stellen(bau, "scheinwerfer_kopf", Vector3.ZERO, 0.0, {}, false)
+	if gehaeuse:
+		gehaeuse.reparent(kopf, false)
+		gehaeuse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if stativ:
+		stativ.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var licht := SpotLight3D.new()
 	licht.position = Vector3(0, 0, -0.12)
 	licht.light_color = WARM
@@ -184,19 +136,7 @@ func scheinwerfer(fuss: Vector3, ziel: Vector3, energie := 9.0, schatten := true
 ## Glühbirne im Drahtkorb (z. B. im Förderkorb). Ohne am_netz hängt sie am Akku und brennt immer.
 func kaefiglampe(ort: Vector3, energie := 1.4, reichweite := 5.0, flackert := false, am_netz := false, farbe := WARM) -> OmniLight3D:
 	var stoff := Stoffe.leucht(farbe, 6.0)
-	var birne := MeshInstance3D.new()
-	var kugel := SphereMesh.new()
-	kugel.radius = 0.06
-	kugel.height = 0.14
-	kugel.material = stoff
-	birne.mesh = kugel
-	birne.position = ort
-	birne.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	birne.layers = bau.ebene
-	bau.wurzel.add_child(birne)
-	var korb := bau.zylinder(ort, 0.1, 0.2, Stoffe.gitter(), Vector3.UP, false, 8)
-	korb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bau.block(ort + Vector3(0, 0.12, 0), Vector3(0.16, 0.04, 0.16), Stoffe.metall(Color(0.15, 0.15, 0.15), 0.6), false, 0.0, false)
+	_leuchte("kaefiglampe", ort, 0.0, {"leucht-birne": stoff})
 	var licht := OmniLight3D.new()
 	licht.position = ort + Vector3(0, -0.1, 0)
 	licht.light_color = farbe
@@ -344,6 +284,13 @@ func schalten(ebene: int, von: float, bis: float, an: bool) -> int:
 		if strom:
 			_setze(e, 1.0 if an else 0.0)
 	return menge
+
+
+## Gehäuse einer Lampe als Requisit (assets/bunker/), ohne Schatten; farben gibt der Lampe ihr eigenes Leuchtmaterial.
+func _leuchte(name: String, ort: Vector3, drehung: float, farben: Dictionary) -> void:
+	var m := Requisit.stellen(bau, name, ort, drehung, farben, false)
+	if m:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Anteil 0 = aus, 1 = volle Helligkeit. Unsichtbare Lichter kosten nichts.
