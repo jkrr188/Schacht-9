@@ -8,13 +8,16 @@ extends Einrichtung
 func alles() -> void:
 	_bereich(BunkerPlan.HAENGEBANK)
 	_haengebank()
+	_turm_oben()
 	_bereich(BunkerPlan.LEITSTAND)
 	_gang("gang_leitstand", true)
 	_leitstand()
+	_lagebild()
 	_bereich(BunkerPlan.ARCHIV)
 	_gang("gang_archiv", false)
 	_gang("gang_archiv_nord", true)
 	_archiv()
+	_tresor()
 	_geraeusche_oben()
 
 
@@ -55,8 +58,8 @@ func _haengebank() -> void:
 	_schild("← ARCHIV", _ort(0.03, 3.75, 7.7), Vector3(1, 0, 0), 0.006)
 	_schild("FÖRDERMASCHINE 2", _ort(-0.03, 3.3, -2.0), Vector3(-1, 0, 0), 0.005, Color(0.95, 0.75, 0.15, 0.85))
 	# Licht: zwei Hängelampen (am Netz), Notlicht. Die Ecken bleiben dunkel.
-	licht.haengelampe(_ort(4.4, 4.2, -4.2), true, false, 8.0, 56.0)
-	licht.haengelampe(_ort(-4.4, 4.2, 3.8), false, true, 7.5, 56.0)
+	licht.haengelampe(_ort(4.4, 5.6, -4.2), true, false, 11.0, 62.0)
+	licht.haengelampe(_ort(-4.4, 5.6, 3.8), false, true, 10.0, 62.0)
 	licht.notlampe(_ort(0.07, 2.7, 3.0), Vector3(1, 0, 0))
 	licht.notlampe(_ort(-0.07, 2.7, 5.6), Vector3(-1, 0, 0), true)
 	# Rohre und Kabelbahn unter der Decke
@@ -139,7 +142,7 @@ func _leitstand() -> void:
 			if lx > 30.0 and lz > 8.0:
 				continue
 			licht.neonroehre(_ort(lx, _raum.hoehe - 0.3, lz), true, lx == 16.2 and lz < 8.0, lx == 26.0 and lz > 8.0, true,
-				Color(0.78, 0.92, 0.95), 2.2, 10.0)
+				Color(0.78, 0.92, 0.95), 3.4, 13.0)
 	licht.notlampe(_ort(0.07, 2.7, 9.0), Vector3(1, 0, 0), true)
 	licht.notlampe(_ort(-0.07, 2.7, 11.0), Vector3(-1, 0, 0))
 	licht.notlampe(_ort(18.5, 2.7, -0.07), Vector3(0, 0, -1))
@@ -244,9 +247,9 @@ func _archiv() -> void:
 	for gi in 4:
 		_schild(["A", "B", "C", "D"][gi], _ort(3.6 + gi * 3.2, 2.05, 2.26), Vector3(0, 0, -1), 0.005, Color(0.9, 0.82, 0.55, 0.85))
 	# Licht: drei Hängelampen über den Quergängen, sonst Schatten zwischen den Regalen
-	licht.haengelampe(_ort(8.4, 3.5, 8.5), true, false, 7.5, 58.0)
-	licht.haengelampe(_ort(-4.0, 3.5, -3.6), false, false, 6.5, 54.0)
-	licht.haengelampe(_ort(-5.0, 3.5, 1.4), false, true, 6.5, 54.0)
+	licht.haengelampe(_ort(8.4, 3.5, 8.5), true, false, 10.0, 66.0)
+	licht.haengelampe(_ort(-4.0, 3.5, -3.6), false, false, 9.0, 62.0)
+	licht.haengelampe(_ort(-5.0, 3.5, 1.4), false, true, 9.0, 62.0)
 	licht.notlampe(_ort(0.07, 2.6, 6.0), Vector3(1, 0, 0))
 	licht.notlampe(_ort(12.0, 2.6, -0.07), Vector3(0, 0, -1), true)
 	_rohr(_ort(0, 3.6, 0.6), _ort(-0.001, 3.6, 0.6), 0.1)
@@ -281,3 +284,108 @@ func _geraeusche_oben() -> void:
 	bunker.umgebungsgeraeusch(tropfen, [BunkerPlan.SCHACHT + h, Vector3(-25, 0, 10) + h, Vector3(-5, 0, -12) + h], Vector2(3.0, 8.0), -12.0)
 	var rechner := [load(KLANG + "computerNoise_000.ogg"), load(KLANG + "computerNoise_001.ogg")]
 	bunker.umgebungsgeraeusch(rechner, [Vector3(-8, 0, -14) + h, Vector3(5, 0, -12) + h], Vector2(3.0, 8.0), -18.0, true)
+
+
+# --- Blickfänge der mittleren Etage ------------------------------------------------------------------
+
+## Hängebank: Förderturm wie unten (vier Pfeiler, Ringbalken, Strahler die Pfeiler hinauf), große Leuchttafel.
+func _turm_oben() -> void:
+	_in("haengebank")
+	var h: float = _raum.hoehe
+	var m := BunkerPlan.SCHACHT + Vector3(0, _y, 0)
+	var a := 3.3
+	var warm := Color(1.0, 0.8, 0.55)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var fuss: Vector3 = m + Vector3(sx * a, 0, sz * a)
+			_pfeiler(fuss, 0.8, h)
+			_strahler(fuss + Vector3(sx * 0.7, 0.5, sz * 0.7), fuss + Vector3(sx * 0.45, h - 0.4, sz * 0.45), 4.5, 38.0, warm)
+			bau.block(fuss + Vector3(sx * 0.7, 0.2, sz * 0.7), Vector3(0.3, 0.4, 0.3), _dunkel, false, 45.0, false)
+	for s in [-1.0, 1.0]:
+		bau.block(m + Vector3(s * a, 5.4, 0), Vector3(0.45, 0.55, 2.0 * a), _stahl, false)
+		bau.block(m + Vector3(0, 5.4, s * a), Vector3(2.0 * a, 0.55, 0.45), _stahl, false)
+		bau.block(m + Vector3(0, 5.4, s * (a + 0.235)), Vector3(2.0 * a - 1.2, 0.32, 0.02), Stoffe.warnstreifen(), false, 0.0, false)
+	_leuchtkasten("EBENE -2", _wand("n", _r.size.x / 2.0, 5.3), Vector3(0, 0, 1), 3.4, Color(1.0, 0.78, 0.35), 0.8, 1.2)
+	_leuchtkasten("← ARCHIV", _wand("w", 7.7, 4.6), Vector3(1, 0, 0), 2.0, Color(0.95, 0.85, 0.6), 0.45)
+	_glimmen(_wand("n", _r.size.x / 2.0, 4.6) + Vector3(0, 0, 1.0), warm, 2.2, 9.0)
+	_glimmen(_ort(-3.0, 3.6, -3.0), Color(1.0, 0.7, 0.4), 2.4, 10.0)
+
+
+## Leitstand: über dem Lagetisch schwebt das Lagebild, der ganze Bunker als leuchtendes Modell aus drei Ebenen. Es dreht
+## sich langsam; die eigene Ebene leuchtet bernsteinfarben, der Schacht rot.
+func _lagebild() -> void:
+	_in("leitstand")
+	var h: float = _raum.hoehe
+	var tisch := _ort(16.2, 0, 7.4)
+	var bild := Node3D.new()
+	bild.position = tisch + Vector3(0, 1.7, 0)
+	bau.wurzel.add_child(bild)
+	var m := 0.03
+	var stoffe := [_lichtstoff(Color(0.25, 1.0, 0.85, 0.55)), _lichtstoff(Color(1.0, 0.75, 0.25, 0.75)), _lichtstoff(Color(0.5, 0.75, 1.0, 0.55))]
+	for raum: Dictionary in BunkerPlan.RAEUME:
+		var r: Rect2 = raum.rechteck
+		var e: int = raum.etage
+		var dick := 0.02 if raum.get("gang", false) else 0.09
+		_lichtquader(bild, Vector3(r.get_center().x * m, e * 0.75, (r.get_center().y + 9.8) * m), Vector3(r.size.x * m - 0.012, dick, r.size.y * m - 0.012), stoffe[e])
+	_lichtquader(bild, Vector3(BunkerPlan.SCHACHT.x * m, 0.75, (BunkerPlan.SCHACHT.z + 9.8) * m), Vector3(0.1, 2.0, 0.1), _lichtstoff(Color(1.0, 0.2, 0.1, 0.85)))
+	var dreh := bild.create_tween().set_loops()
+	dreh.tween_property(bild, "rotation:y", TAU, 48.0).from(0.0)
+	# Bildwerfer an der Decke: Ring, Linse, Kegel aufs Modell
+	bau.zylinder(tisch + Vector3(0, h - 0.25, 0), 0.9, 0.3, _dunkel)
+	bau.zylinder(tisch + Vector3(0, h - 0.45, 0), 0.5, 0.12, Stoffe.leucht(Color(0.3, 1.0, 0.85), 2.2))
+	_strahler(tisch + Vector3(0, h - 0.5, 0), tisch + Vector3(0, 1.0, 0), 5.0, 34.0, Color(0.4, 1.0, 0.88))
+	_glimmen(tisch + Vector3(0, 2.3, 0), Color(0.35, 1.0, 0.85), 2.6, 9.0)
+	# Hauptanzeige über der Schalttafel und Warnband quer durch den Raum
+	_leuchtkasten("LAGE: KONTAKT ZU EBENE -3 ABGERISSEN", _wand("n", _r.size.x / 2.0 - 3.0, 4.5), Vector3(0, 0, 1), 9.0, Color(1.0, 0.35, 0.15), 0.55, 1.3)
+	for x in [8.0, 24.0]:
+		_glimmen(_ort(x, 3.4, 2.0), Color(1.0, 0.45, 0.25), 1.6, 8.0)
+
+
+func _lichtstoff(f: Color) -> StandardMaterial3D:
+	var s := StandardMaterial3D.new()
+	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s.albedo_color = f
+	s.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return s
+
+
+func _lichtquader(eltern: Node3D, ort: Vector3, groesse: Vector3, stoff: Material) -> void:
+	var k := MeshInstance3D.new()
+	var netz := BoxMesh.new()
+	netz.size = groesse
+	k.mesh = netz
+	k.material_override = stoff
+	k.position = ort
+	k.layers = bau.ebene
+	k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eltern.add_child(k)
+
+
+## Archiv: Tresor für Verschlusssachen in der Westwand. Die runde Panzertür steht offen, innen glimmt es rot.
+func _tresor() -> void:
+	_in("archiv")
+	var mitte := _wand("w", 7.6)
+	var panzer := Stoffe.metall(Color(0.3, 0.31, 0.3), 0.4, 0.9)
+	bau.block(mitte + Vector3(0.2, 1.7, 0), Vector3(0.4, 3.4, 4.0), _dunkel, true)
+	bau.zylinder(mitte + Vector3(0.42, 1.6, 0), 1.45, 0.06, panzer, Vector3.RIGHT, false, 28)
+	bau.zylinder(mitte + Vector3(0.46, 1.6, 0), 1.2, 0.04, Stoffe.leucht(Color(1.0, 0.25, 0.1), 1.1), Vector3.RIGHT, false, 28)
+	for i in 4:
+		bau.block(mitte + Vector3(0.5, 0.75 + i * 0.5, 0), Vector3(0.03, 0.04, 2.0 - absf(i - 1.5) * 0.5), _dunkel, false, 0.0, false)
+	# Tür: Scheibe am Scharnier, steht quer in den Raum
+	var tuer := mitte + Vector3(1.75, 1.6, -1.6)
+	bau.zylinder(tuer, 1.35, 0.32, panzer, Vector3.BACK, false, 28)
+	bau.zylinder(tuer + Vector3(0, 0, 0.2), 0.42, 0.1, _stahl, Vector3.BACK, false, 16)
+	for w in [0.0, 60.0, 120.0]:
+		bau.block(tuer + Vector3(0, 0, 0.27), Vector3(1.1, 0.07, 0.05), _stahl, false, 0.0, false).rotation_degrees.z = w
+	for w in 8:
+		var r := Vector3(cos(w * TAU / 8.0), sin(w * TAU / 8.0), 0) * 1.12
+		bau.zylinder(tuer + r + Vector3(0, 0, -0.2), 0.07, 0.14, _stahl, Vector3.BACK, false, 8)
+	bau.block(mitte + Vector3(0.5, 1.6, -1.55), Vector3(0.3, 1.8, 0.14), _stahl, false)
+	bau.kollision(Transform3D(Basis.IDENTITY, tuer + Vector3(0, -0.2, 0)), Vector3(2.7, 2.8, 0.4))
+	_schild("VERSCHLUSSSACHEN", mitte + Vector3(0.43, 3.2, 0), Vector3(1, 0, 0), 0.006, Color(0.95, 0.4, 0.2, 0.9))
+	_glimmen(mitte + Vector3(1.4, 1.7, 0.6), Color(1.0, 0.3, 0.12), 2.6, 8.0, null, 0.5)
+	_strahler(mitte + Vector3(3.6, 3.6, 1.4), tuer, 5.0, 36.0, Color(1.0, 0.85, 0.65))
+	# Leseecke: grüne Tischlampe
+	bau.block(_ort(-3.6, 1.0, -4.4), Vector3(0.3, 0.1, 0.16), Stoffe.leucht(Color(0.3, 1.0, 0.5), 1.6), false, 0.0, false)
+	_glimmen(_ort(-3.6, 1.3, -4.4), Color(0.4, 1.0, 0.55), 1.8, 6.0)

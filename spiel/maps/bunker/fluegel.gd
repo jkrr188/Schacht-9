@@ -82,8 +82,18 @@ func _krankenstation() -> void:
 	# Licht: kaltes Neon über den Betten, eine Röhre flackert; OP-Leuchte hängt am Netz
 	for p: Vector3 in [Vector3(4.2, 0, 5.0), Vector3(-4.2, 0, 5.0), Vector3(4.2, 0, 17.5), Vector3(-4.2, 0, 14.0)]:
 		licht.neonroehre(_ort(p.x, _raum.hoehe - 0.3, p.z), false, p.z > 15.0, p.x < 0.0 and p.z > 10.0, true,
-			Color(0.84, 0.95, 0.94), 2.2, 10.0)
+			Color(0.84, 0.95, 0.94), 3.4, 12.0)
 	licht.haengelampe(_ort(-4.6, 3.6, -5.4), true, false, 6.0, 40.0)
+	# Blickfang: OP-Leuchte als Ring aus sieben Spiegeln über dem Tisch, grünes Kreuz über dem Tresen
+	var op := _ort(-4.6, 2.9, -5.4)
+	bau.zylinder(op, 0.85, 0.12, Stoffe.metall(Color(0.7, 0.72, 0.72), 0.3, 0.8))
+	for i in 7:
+		var w := i * TAU / 7.0
+		bau.zylinder(op + Vector3(cos(w) * 0.55, -0.07, sin(w) * 0.55), 0.17, 0.03, Stoffe.leucht(Color(0.9, 1.0, 0.95), 3.0))
+	_rohr(op + Vector3(0, 0.06, 0), _ort(-4.6, _raum.hoehe, -5.4), 0.05)
+	_strahler(op + Vector3(0, -0.1, 0), _ort(-4.6, 0.9, -5.4), 10.0, 44.0, Color(0.9, 1.0, 0.96), true, true)
+	_leuchtkasten("+", _wand("n", b / 2.0, 2.5), Vector3(0, 0, 1), 0.9, Color(0.3, 1.0, 0.5), 0.9, 1.5)
+	_glimmen(_wand("n", b / 2.0, 2.5) + Vector3(0, 0, 1.2), Color(0.4, 1.0, 0.6), 1.8, 8.0)
 	licht.notlampe(_ort(0.07, 2.7, 16.6), Vector3(1, 0, 0))
 	licht.notlampe(_ort(-0.07, 2.7, 9.0), Vector3(-1, 0, 0), true)
 
@@ -206,6 +216,22 @@ func _isolierstation() -> void:
 	licht.neonroehre(_ort(b / 2.0, 3.7, 11.5), false, true, false, true, Color(0.84, 0.95, 0.94), 2.2, 10.0)
 	licht.notlampe(_ort(-0.07, 2.6, 7.5), Vector3(-1, 0, 0), true)
 	licht.notlampe(_ort(2.0, 2.6, -0.07), Vector3(0, 0, -1))
+	# Blickfang: Probe 8 steht noch in ihrer Röhre mitten im Raum, grün angestrahlt; die Röhre daneben ist geborsten
+	var gift := Color(0.3, 1.0, 0.45)
+	for i in 2:
+		var fuss: Vector3 = _ort(b / 2.0 - 1.3 + i * 2.6, 0, 9.0)
+		bau.zylinder(fuss + Vector3(0, 0.2, 0), 0.75, 0.4, _dunkel, Vector3.UP, true)
+		bau.zylinder(fuss + Vector3(0, 0.42, 0), 0.6, 0.04, Stoffe.leucht(gift, 2.0))
+		bau.zylinder(fuss + Vector3(0, 3.0, 0), 0.75, 0.3, _dunkel)
+		if i == 0:
+			_glasroehre(fuss + Vector3(0, 0.4, 0), 0.62, 2.5, false)
+			_blockmann(fuss + Vector3(0, 0.45, 0), 160.0, Color(0.5, 0.62, 0.45))
+			_schild("PROBE 8", fuss + Vector3(0, 0.2, 0.77), Vector3(0, 0, 1), 0.004, Color(0.3, 1.0, 0.5, 0.9))
+		else:
+			bau.block(fuss + Vector3(0.2, 0.9, 0.1), Vector3(0.9, 1.0, 0.02), Stoffe.glas(), false, 35.0, false)
+			_fleck(fuss + Vector3(0.9, 0, 1.2), Vector2(2.4, 1.5), 40.0, Color(0.25, 0.8, 0.3), 0.9)
+			_schild("PROBE 9", fuss + Vector3(0, 0.2, 0.77), Vector3(0, 0, 1), 0.004, Color(1.0, 0.3, 0.2, 0.9))
+		_glimmen(fuss + Vector3(0, 1.6, 0.9), gift, 2.4, 8.0, null, 0.4)
 
 
 ## Glaszelle an der Nordwand von x0 bis x1 (m ab Westwand), tief: Glasfront mit Tür in der Mitte, Liege, Wandleuchte.
@@ -264,7 +290,7 @@ func _pumpwerk() -> void:
 	bau.block(becken + Vector3(-1.4, 0.45, 0), Vector3(0.3, 0.9, laenge), beton)
 	for s in [-1.0, 1.0]:
 		bau.block(becken + Vector3(0, 0.45, s * laenge / 2.0), Vector3(3.1, 0.9, 0.3), beton)
-	bau.block(becken + Vector3(0.1, 0.62, 0), Vector3(2.9, 0.04, laenge - 0.3), Stoffe.fluessigkeit(Color(0.05, 0.12, 0.1), 0.15), false, 0.0, false)
+	bau.block(becken + Vector3(0.1, 0.62, 0), Vector3(2.9, 0.04, laenge - 0.3), Stoffe.fluessigkeit(Color(0.1, 0.5, 0.45), 0.9), false, 0.0, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, becken + Vector3(0, 0.45, 0)), Vector3(3.1, 0.9, laenge))
 	for z in range(int(becken_a) + 1, int(becken_b), 3):
 		bau.block(_ort(-3.15, 0.55, float(z)), Vector3(0.05, 1.1, 0.05), Stoffe.warnstreifen(), false, 0.0, false)
@@ -295,6 +321,11 @@ func _pumpwerk() -> void:
 	licht.haengelampe(_ort(-3.6, h - 2.2, 23.0), false, false, 10.0, 60.0)
 	bau.zylinder(_ort(-3.6, h - 1.0, 23.0), 0.012, 2.0, _dunkel)
 	licht.rundumlicht(_ort(4.6, 3.3, 5.6), 6.0)
+	# Blickfang: das Becken leuchtet von unten, Strahler die Pumpen hinauf
+	for z in [18.0, 23.0, 28.0]:
+		_glimmen(becken + Vector3(0, 1.3, z - 23.0), Color(0.3, 1.0, 0.85), 2.6, 10.0, null, 0.35)
+	for z in [8.0, 20.0, 33.0]:
+		_strahler(_ort(7.6, 0.4, z + 1.6), _ort(10.2, h - 1.5, z), 6.0, 42.0, Color(1.0, 0.8, 0.55))
 	licht.notlampe(_ort(-0.07, 3.0, 4.0), Vector3(-1, 0, 0))
 	licht.notlampe(_ort(0.07, 3.0, 26.0), Vector3(1, 0, 0), true)
 	licht.notlampe(_ort(b / 2.0, 3.0, -0.07), Vector3(0, 0, -1))
@@ -378,8 +409,17 @@ func _schlafsaal_west() -> void:
 	_schild("UNTERKÜNFTE · SCHLAFSAAL", _ort(b / 2.0, 3.1, 0.03), Vector3(0, 0, 1), 0.009, Color(0.85, 0.82, 0.72, 0.75))
 	_kabelbahn(_ort(0, 3.45, 0.5), _ort(-0.001, 3.45, 0.5))
 	for x in [5.5, 12.6, 19.7]:
-		licht.neonroehre(_ort(x, 3.5, 8.4), false, x == 12.6, x == 19.7, true, Color(0.95, 0.9, 0.8), 2.2, 10.0)
+		licht.neonroehre(_ort(x, 3.5, 8.4), false, x == 12.6, x == 19.7, true, Color(0.95, 0.9, 0.8), 3.2, 12.0)
 	licht.notlampe(_ort(0.07, 2.6, 4.0), Vector3(1, 0, 0), true)
+	# Blickfang: Lichterkette der letzten Feier quer durch den Saal, bunte Birnen an einem durchhängenden Kabel
+	var bunt := [Color(1.0, 0.35, 0.2), Color(1.0, 0.8, 0.3), Color(0.35, 1.0, 0.5), Color(0.4, 0.7, 1.0)]
+	for i in 22:
+		var f := i / 21.0
+		var birne := _ort(1.2 + f * (b - 2.4), 3.1 - sin(f * PI * 3.0) ** 2 * 0.45, 4.6 + sin(f * PI) * 1.2)
+		bau.block(birne, Vector3(0.09, 0.13, 0.09), Stoffe.leucht(bunt[i % 4], 2.4), false, 0.0, false)
+		if i % 5 == 2:
+			_glimmen(birne + Vector3(0, -0.3, 0), bunt[i % 4].lerp(Color(1.0, 0.85, 0.6), 0.5), 1.8, 7.0)
+	_leuchtkasten("SCHICHT C · 500 TAGE UNTER TAGE", _wand("s", b / 2.0, 2.9), Vector3(0, 0, -1), 5.0, Color(1.0, 0.85, 0.55), 0.5, 1.0)
 
 
 # --- Funkzentrale (oben): 19,6 × 33,6 m, Funkgeräte an der Nordwand, Antennenschaltung, Kartenwand ------
@@ -428,8 +468,22 @@ func _funkzentrale() -> void:
 		for lx in [5.0, 14.6]:
 			if lz > 20.0 and lx < 10.0:
 				continue
-			licht.neonroehre(_ort(lx, h - 0.3, lz), true, lz == 15.0 and lx < 10.0, lz == 26.0, true, Color(0.78, 0.92, 0.95), 2.8, 11.0)
+			licht.neonroehre(_ort(lx, h - 0.3, lz), true, lz == 15.0 and lx < 10.0, lz == 26.0, true, Color(0.78, 0.92, 0.95), 3.6, 13.0)
 	licht.notlampe(_ort(0.07, 2.8, 22.0), Vector3(1, 0, 0), true)
+	# Blickfang: Röhrensender neben dem Funkpult, vier mannshohe Glaskolben glühen, sobald Strom da ist
+	var sender := _ort(4.6, 0, 16.5)
+	bau.block(sender + Vector3(0, 0.35, 0), Vector3(3.4, 0.7, 2.0), _dunkel, true)
+	bau.block(sender + Vector3(0, 0.72, 0), Vector3(3.5, 0.05, 2.1), Stoffe.warnstreifen(), false, 0.0, false)
+	for i in 4:
+		var fuss: Vector3 = sender + Vector3(-1.2 + i * 0.8, 0.75, 0)
+		_glasroehre(fuss, 0.3, 1.9, false)
+		bau.zylinder(fuss + Vector3(0, 0.95, 0), 0.09, 1.5, Stoffe.leucht(Color(1.0, 0.5, 0.15), 2.6))
+		bau.zylinder(fuss + Vector3(0, 0.95, 0), 0.18, 1.1, Stoffe.gitter(), Vector3.UP, false, 10)
+	_rohr(sender + Vector3(0, 2.7, 0), sender + Vector3(0, h, 0), 0.22, _dunkel)
+	_schild("SENDER 9 · 40 kW", sender + Vector3(0, 0.4, 1.02), Vector3(0, 0, 1), 0.0045, Color(0.95, 0.75, 0.3, 0.9))
+	_glimmen(sender + Vector3(0, 1.8, 1.2), Color(1.0, 0.55, 0.2), 3.0, 10.0)
+	_glimmen(sender + Vector3(0, 1.8, -1.2), Color(1.0, 0.55, 0.2), 2.2, 9.0)
+	_leuchtkasten("AUF SENDUNG", _wand("w", 16.5, 3.6), Vector3(1, 0, 0), 2.4, Color(1.0, 0.2, 0.12), 0.5, 1.4)
 	licht.notlampe(_ort(-0.07, 2.8, t - 4.0), Vector3(-1, 0, 0))
 
 
@@ -488,6 +542,10 @@ func _lueftung() -> void:
 		licht.haengelampe(_ort(lampe.x, h - 2.4, lampe.z), lampe.x < 10.0, lampe.x > 15.0, 11.0, 64.0)
 		bau.zylinder(_ort(lampe.x, h - 1.2, lampe.z), 0.012, 2.2, _dunkel)
 	licht.notlampe(_ort(0.07, 3.0, 6.0), Vector3(1, 0, 0))
+	# Blickfang: kaltes Licht fällt durch die Lüfter in die Halle
+	for x in [6.0, 15.2]:
+		_strahler(_ort(x, 3.6, 0.5), _ort(x, 0.0, 9.0), 9.0, 46.0, Color(0.7, 0.88, 1.0))
+		_glimmen(_ort(x, 3.6, 1.6), Color(0.65, 0.85, 1.0), 2.6, 11.0)
 	licht.notlampe(_ort(b / 2.0, 3.0, -0.07), Vector3(0, 0, -1), true)
 
 
@@ -570,8 +628,16 @@ func _waffenkammer() -> void:
 	_kabelbahn(_ort(0, 4.05, 0.5), _ort(-0.001, 4.05, 0.5))
 	# Licht: warmes Neon, eine Rundumleuchte über der Tür
 	for p: Vector3 in [Vector3(4.2, 0, 5.0), Vector3(12.6, 0, 5.0), Vector3(4.2, 0, 12.5), Vector3(12.6, 0, 12.5)]:
-		licht.neonroehre(_ort(p.x, _raum.hoehe - 0.3, p.z), true, p.x < 8.0 and p.z < 8.0, false, true, Color(1.0, 0.9, 0.75), 2.2, 10.0)
+		licht.neonroehre(_ort(p.x, _raum.hoehe - 0.3, p.z), true, p.x < 8.0 and p.z < 8.0, false, true, Color(1.0, 0.9, 0.75), 3.4, 12.0)
 	licht.notlampe(_ort(-0.07, 2.8, 3.0), Vector3(-1, 0, 0))
+	# Blickfang: Waffenwand im Westen unter Bernsteinlicht, Strahler auf den Tisch
+	var kennungen := ["sturmgewehr", "pumpgun", "maschinenpistole", "doppelflinte", "revolver", "schnellfeuerpistole"]
+	bau.block(_wand("w", 9.5, 1.7) + Vector3(0.04, 0, 0), Vector3(0.06, 2.4, 7.4), Stoffe.metall(Color(0.16, 0.17, 0.16), 0.6, 0.6), false, 0.0, false)
+	for i in kennungen.size():
+		_schauwaffe(kennungen[i], _wand("w", 6.6 + (i % 3) * 2.9, 2.3 - floorf(i / 3.0)) + Vector3(0.14, 0, 0), 90.0)
+	_leuchtband(_wand("w", 5.9, 3.0) + Vector3(0.1, 0, 0), _wand("w", 13.1, 3.0) + Vector3(0.1, 0, 0), Stoffe.leucht(Color(1.0, 0.7, 0.3), 2.0))
+	_glimmen(_wand("w", 9.5, 2.2) + Vector3(1.4, 0, 0), Color(1.0, 0.72, 0.4), 3.4, 9.0)
+	_strahler(_ort(b / 2.0, _raum.hoehe - 0.3, 9.6), _ort(b / 2.0, 0.9, 9.6), 7.0, 40.0, Color(1.0, 0.9, 0.75))
 
 
 ## Waffengestell im Gitterkäfig: Rahmen mit Halterungen, auf einigen Plätzen liegt eine Waffe (nur Deko).
