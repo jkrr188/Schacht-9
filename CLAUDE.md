@@ -34,6 +34,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `pip install bpy==5.3.1`) → `spiel/assets/bunker/*.glb`; aufstellen mit `Einrichtung._req` bzw. `Requisit.stellen` (Kollision aus dem Umriss
   oder vorgegeben). Stoffe gleicher Art teilen sich ein Material, die Farbe steht in den Eckfarben (mit gebackener Verdeckung); eigene
   Stoffe (`eigen=True`, Leuchtendes, Glas) lassen sich je Aufstellung umfärben. Neue Requisiten lieber als Modell als aus `bau.block`.
+  Die Modelle stehen nach Etage in Modulen: `moebel.py` (Möbel, Lager, Lampen), `unten.py` und `technik.py` (untere Etage),
+  `oben.py` (mittlere Etage, Flügel), `chef.py` (Chefetage); neue Module in `requisiten.py` importieren. Leuchtendes, das am Netz
+  hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
 - Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (gezeichnete
   Kacheln mit Relief über `_relief`). Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
   Wandpfeiler, Lichtfuge unter der Decke und ein Fülllicht am Netz (Meta `fuell`, gilt nicht als Lampe zum Zerschlagen).
