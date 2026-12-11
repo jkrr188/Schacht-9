@@ -2,8 +2,9 @@ extends SceneTree
 ## Backt für jede Waffe die Pixel-Atlanten im düsteren Bunker-Look:
 ##   godot --headless --path spiel --script res://waffen/optik_backen.gd      danach:  godot --headless --path spiel --import
 ##
-## Quelle sind die Materialatlanten der Modelle (assets/waffen/werkstoff/<waffe>_farbe.png und _orm.png): Aus ihnen liest
-## das Skript nur, welcher Stoff wo sitzt (Stahl, Lack, Holz, Griff) und die Maserung des Holzes. Gemalt wird neu, in
+## Quelle sind die Materialatlanten der Modelle (assets/waffen/werkstoff/<waffe>_farbe.png und _orm.png, aus
+## blender/schusswaffen.py): Aus ihnen liest das Skript, welcher Stoff wo sitzt (Stahl, Lack, Holz, Griff, Schrift, Messing,
+## Rot), die Maserung des Holzes und die in Blender gebackene Umgebungsverdeckung (R der ORM-Karte, in Stufen). Gemalt wird neu, in
 ## feinen, scharfen Pixeln passend zu den Händen (PIXEL × PIXEL): brünierter Stahl mit blanken Kanten, Lack zum Einfärben (Lackierung
 ## aus den Herausforderungen), Holz mit wenigen Tönen, geriffelter Griff, Schmutz in den Kehlen. Kanten und Kehlen kommen
 ## aus dem Netz selbst: Wo zwei Flächen im Knick aufeinandertreffen, wird die Kante im Atlas hell (abgewetzt) oder dunkel.
@@ -15,7 +16,7 @@ const PIXEL := 512              ## Kantenlänge der Atlanten: scharfe, aber fein
 const KNICK := 28.0             ## ab diesem Winkel zwischen zwei Flächen zählt eine Kante
 const TIEFE := 4.0              ## Stärke des Reliefs der Normal-Map
 
-enum Art { STAHL, LACK, HOLZ, GRIFF, SCHRIFT }
+enum Art { STAHL, LACK, HOLZ, GRIFF, SCHRIFT, MESSING, ROT }
 
 ## Grundfarben (sRGB). Lack ist grau gemalt: die Lackierung färbt ihn im Spiel (Detail-Ebene des Stoffs, Waffenoptik).
 const STAHL := Color(0.135, 0.14, 0.15)
@@ -23,6 +24,9 @@ const STAHL_BLANK := Color(0.3, 0.31, 0.32)
 const LACK := Color(0.5, 0.5, 0.5)
 const GRIFF := Color(0.075, 0.075, 0.08)
 const SCHRIFT := Color(0.62, 0.58, 0.48)
+const MESSING := Color(0.4, 0.29, 0.11)          ## altes, angelaufenes Messing (Hülsen, Plaketten, Perlkorn)
+const MESSING_BLANK := Color(0.7, 0.55, 0.26)
+const ROT := Color(0.34, 0.06, 0.045)            ## roter Kunststoff (Schrothülsen, Feuerwahl)
 const HOLZ := [Color(0.17, 0.095, 0.05), Color(0.22, 0.125, 0.065), Color(0.28, 0.16, 0.085), Color(0.34, 0.2, 0.105),
 	Color(0.4, 0.24, 0.13), Color(0.46, 0.285, 0.155), Color(0.52, 0.33, 0.185), Color(0.58, 0.38, 0.22)]
 
@@ -67,6 +71,7 @@ func backen(kennung: String, modell: String) -> void:
 			var quelle := _mittel(farbe, u, v)
 			var o := orm.get_pixel(int(u * orm.get_width()), int(v * orm.get_height()))
 			var art := art_von(quelle, o)
+			var verdeckt := _stufe(clampf(o.r, 0.0, 0.999), 5)   # gebackene Verdeckung, in Stufen
 			var k := kante[i]
 			var rausch := _rausch(x, y, zufall.seed)
 			var grob := _rausch(x / 3, y / 3, zufall.seed + 1)   # Flecken über mehrere Pixel
@@ -115,6 +120,19 @@ func backen(kennung: String, modell: String) -> void:
 						f = GRIFF.lerp(Color(0.3, 0.3, 0.31), 0.45)
 					rau = 0.85
 					h = 0.6 if raute else 0.4
+				Art.MESSING:
+					f = MESSING * (0.88 + 0.1 * _stufe(rausch, 3) + 0.12 * _stufe(grob, 3))
+					rau = 0.38
+					metall = 0.9
+					if k > 0:
+						f = MESSING_BLANK * (0.9 + 0.12 * rausch)
+						rau = 0.25
+						h = 0.7
+				Art.ROT:
+					f = ROT * (0.9 + 0.1 * _stufe(rausch, 3) + 0.1 * _stufe(grob, 2))
+					if k > 0:
+						f = ROT.lerp(Color(0.55, 0.16, 0.12), 0.5)
+					rau = 0.6
 				Art.SCHRIFT:
 					f = SCHRIFT * (0.9 + 0.1 * rausch) if grob > 0.25 else LACK   # verblasste Schablone mit Lücken
 					if grob <= 0.25:
@@ -126,6 +144,8 @@ func backen(kennung: String, modell: String) -> void:
 				rau = minf(rau + 0.15, 1.0)
 				h -= 0.15
 			f = f * hell[i] * lerpf(1.0, 0.78, smoothstep(0.55, 0.9, dreck))   # oben heller, Schmutz in Flecken
+			f = f * lerpf(0.45, 1.0, verdeckt)                                  # Kehlen und Ritzen dunkel
+			rau = minf(rau + (1.0 - verdeckt) * 0.2, 1.0)
 			bild.set_pixel(x, y, Color(f, 1.0))
 			stoff.set_pixel(x, y, Color(1.0, rau, metall))
 			hoehe.set_pixel(x, y, Color(h + (rausch - 0.5) * 0.06, 0, 0))
@@ -157,11 +177,13 @@ static func _kratzer(zufall: RandomNumberGenerator) -> PackedByteArray:
 static func art_von(farbe: Color, orm: Color) -> Art:
 	var metall := orm.b
 	if metall < 0.12:
-		# nicht metallisch: Holz (warm, satt) oder Griff (dunkel, grau)
+		# nicht metallisch: Rot (Kunststoff), Holz (warm, satt) oder Griff (dunkel, grau)
+		if farbe.r > farbe.g * 2.2 and farbe.r > 0.3:
+			return Art.ROT
 		return Art.HOLZ if farbe.r > farbe.b * 1.35 and farbe.s > 0.25 else Art.GRIFF
 	if metall < 0.4:
 		return Art.SCHRIFT if _hell(farbe) > 0.62 else Art.LACK
-	return Art.STAHL
+	return Art.MESSING if farbe.r > farbe.b * 2.0 and farbe.s > 0.45 else Art.STAHL
 
 
 ## Rastert das Netz in den Atlas: je Pixel die Helligkeit der Fläche (nach oben gerichtete heller) und ob eine Kante
