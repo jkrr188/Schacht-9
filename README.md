@@ -221,7 +221,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   tiefen Grube. Unten kommen ohne Ende harmlose Zombies aus Rohren und Gittern, bleiben ein paar Meter vor einem stehen
   und greifen ins Leere. Munition geht nie aus; Punkte, Kills, Trefferquote und eine Kopfschuss-Serie (bis ×5) zählen mit.
   Gelbe Geländer halten den Spieler über eine unsichtbare Sperre, Schüsse gehen durch.
-- Der **Schießstand** aus Schritt 1 ist geblieben: stehende Ziele zum Üben.
+- Der **Schießstand** ist ein Waffen-Testlabor: stehende Ziele auf 10, 25 und 40 m, Waffenwand und eine Messtafel mit Schaden je Sekunde,
+  letzter Salve, Trefferquote und Kopftreffern.
 - **Bewegung und Schießen** (Zielen, Schadenszahlen wie in Schritt 1), seit dem Spielgefühl-Umbau mit mehr Wucht:
   - **Rutschen**: Im Sprint Strg drücken, und man rutscht geduckt mit Schwung über den Boden (rund 3,5 m, schneller als
     Sprinten). Loslassen steht wieder auf, Springen aus dem Rutschen behält den Schwung, nach einer Wand ist Schluss.

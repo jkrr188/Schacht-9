@@ -5,6 +5,7 @@ extends Node3D
 ## Ein Kopfschuss-Kill schlägt den Kopf ab; beim Aufstehen ist er wieder dran.
 
 signal getoetet
+signal beschossen(menge: float, zone: StringName)   ## jeder Treffer auf ein stehendes Ziel (Messtafel im Schießstand)
 
 const AUFSTEHEN_NACH := 3.0
 
@@ -58,6 +59,8 @@ func nimm_schaden(menge: float, _zone: StringName = &"koerper") -> bool:
 
 ## Von der Waffe aufgerufen.
 func treffer(menge: float, zone: StringName, _punkt: Vector3, richtung: Vector3) -> bool:
+	if not tot:
+		beschossen.emit(menge, zone)
 	var toedlich := nimm_schaden(menge, zone)
 	if toedlich:
 		ZombieKoerper.zonen_schalten(_zonen, false)

@@ -1124,6 +1124,13 @@ func teste_schuss_im_testraum() -> void:
 	pruefe(naechster.tot, "zweiter Kopfschuss tötet das Ziel")
 	pruefe(not naechster._figur.hat_kopf(), "Kopf ist abgeschlagen")
 	pruefe(szene.find_children("Kopf*", "RigidBody3D", false, false).size() == 1, "Kopf fliegt als Klotz durch den Raum")
+	# Messtafel des Testlabors: zwei Schüsse, zwei Treffer, zwei Kopftreffer, Schaden je Sekunde läuft
+	var stand := szene as Schiessstand
+	stand._tafel_auffrischen()
+	pruefe(stand.schuesse == 2 and stand.treffer == 2, "Messtafel zählt Schüsse und Treffer (%d/%d)" % [stand.treffer, stand.schuesse])
+	pruefe(stand.kopfschuesse == 2, "Messtafel zählt Kopftreffer (%d)" % stand.kopfschuesse)
+	pruefe(stand.schaden_je_sekunde() > 0.0 and stand.salve > 0.0, "Messtafel zeigt Schaden je Sekunde und Salve")
+	pruefe("%d" % roundi(stand.salve) in stand.tafel.text, "Tafel zeigt die Salve")
 	naechster.aufstehen()
 	pruefe(naechster._figur.hat_kopf() and not naechster.tot, "nach dem Aufstehen ist der Kopf wieder dran")
 	spieler.waffe.daten.streuung_visier = 0.25
