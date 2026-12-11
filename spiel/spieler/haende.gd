@@ -6,6 +6,8 @@ extends Node3D
 ## die linke stützt (Pistole) oder liegt am Handschutz (lange Waffen). Beim Nachladen führt die linke Hand das Magazin:
 ## greifen, herausziehen, neues holen, einsetzen, durchladen. Patrone für Patrone holt sie Patronen vom Gürtel.
 ## Der Ablauf (ablauf, patronentakt) ist reine Rechnung und wird headless getestet.
+## Im Nahkampf (waffen/nahkampf.gd) greifen die Fäuste einen Stiel (stiel): der Stiel läuft quer durch die Faust,
+## der Daumen zeigt zum Kopf der Waffe; ohne zweiten Griff bleibt die linke Faust in Deckung.
 ## Eingebaute Anzugmodule (anzug, setzt die Waffe) sitzen sichtbar an Händen und Ärmeln (_module_anbauen): Panzerschienen
 ## auf beiden Unterarmen, Ladeclips und Leuchtstreifen am linken Handschuh (glüht beim Nachladen), Dämpfpolster an den
 ## Fingern, Restlichtlinse an der rechten Manschette, Injektor-Kartusche auf dem linken Unterarm (leert sich, wenn er
@@ -18,6 +20,7 @@ const GREIFEN := 0.13                         ## Anteil des Nachladens, bis die 
 const HERAUS := 0.30                          ## … bis das alte Magazin unten aus dem Bild ist
 const GROESSE := 0.72                         ## die Waffen sind etwas kleiner als echte, die Hände passen dazu
 const FOLGEN := 22.0                          ## wie straff die Hand ihrem Ziel folgt
+const STIEL := Vector3(0.0, -0.03, -0.012)    ## dort läuft ein Stiel durch die Faust (Maß der Hand vor GROESSE)
 
 ## Orte im Halter (Meter, Lauf nach -Z, Griff am Ursprung); setzt die Waffe in einrichten().
 var griff := Vector3(0.006, -0.058, 0.024)    ## rechte Hand am Griff
@@ -141,6 +144,32 @@ func bewegen(delta: float, phase: float, rein: float, hebel: float, takt: float,
 	magazin_versatz = _ort_links - magazin_ort if haelt else Vector3.ZERO
 	_ausrichten(_rechts, griff, ellbogen_rechts, 0.25)
 	_ausrichten(_links, _ort_links, ellbogen_links, -0.5)
+
+
+## Nahkampf: rechte Faust am Stiel bei rechts (achse = Stiel zum Kopf der Waffe), linke ebenso oder ohne achse
+## (Vector3.ZERO) als Faust in Deckung bei links. Ellbogen wie beim Schießen über ellbogen_links/ellbogen_rechts.
+func stiel(delta: float, rechts: Vector3, achse_r: Vector3, links: Vector3, achse_l: Vector3) -> void:
+	_patrone.visible = false
+	_laedt = false
+	_module_pruefen(delta)
+	_greifen(_rechts, rechts, achse_r, ellbogen_rechts, false)
+	if achse_l == Vector3.ZERO:
+		_ort_links = _ort_links.lerp(links, 1.0 - exp(-delta * FOLGEN))
+		_ausrichten(_links, _ort_links, ellbogen_links, -0.5)
+	else:
+		_ort_links = links
+		_greifen(_links, links, achse_l, ellbogen_links, true)
+
+
+## Faust um einen Stiel: Unterarm zeigt zum Ellbogen, der Stiel läuft quer durch die Faust, der Daumen zum Kopf.
+func _greifen(hand: Node3D, ort: Vector3, achse: Vector3, ellbogen: Vector3, links: bool) -> void:
+	var z := (ellbogen - ort).normalized()
+	var x := achse - z * achse.dot(z)
+	if x.length() < 0.01:
+		x = Vector3.UP.cross(z)
+	x = x.normalized() * (1.0 if links else -1.0)   # Daumen: rechte Hand bei -x, linke bei +x
+	var b := Basis(x, z.cross(x), z)
+	hand.transform = Transform3D(b.scaled_local(Vector3.ONE * GROESSE), ort - b * STIEL * GROESSE)
 
 
 func _ort(name: String) -> Vector3:

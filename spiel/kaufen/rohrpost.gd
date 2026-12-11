@@ -2,10 +2,13 @@ class_name Rohrpost
 extends Node3D
 ## Teilt eine Kapsel zwischen den erreichbaren Stationen eines Bunkers. Nach drei bis fünf Zügen ist die Leitung
 ## gestört, sofern ein anderer offener Bereich eine Station hat: Statt einer Waffe kommt Dampf, die Punkte gibt es
-## zurück, und die Kapsel zieht dorthin um.
+## zurück, und die Kapsel zieht dorthin um. Mit NAHKAMPF_CHANCE kommt statt einer Schusswaffe eine Nahkampfwaffe (V),
+## ganz selten die Stimmgabel.
 
 const PREIS := 750
 const SONDER_CHANCE := 0.18
+const NAHKAMPF_CHANCE := 0.2   ## so oft liefert die Kapsel eine Nahkampfwaffe …
+const GABEL_CHANCE := 0.04     ## … und so oft davon (unter dem Wurf) die Stimmgabel
 const STOERUNG_DAUER := 2.6    ## so lange zischt und blinkt die gestörte Station, bevor die Kapsel umzieht
 
 var bunker: Bunker
@@ -52,15 +55,34 @@ static func ziehen(chance: float, index: int, schwelle := SONDER_CHANCE) -> Stri
 	return pool[posmod(index, pool.size())]
 
 
+## Nahkampfwaffe für die Kapsel bei einem Wurf von 0..1, sonst "" (dann kommt eine Schusswaffe).
+static func nahkampf_ziehen(wurf: float, index: int) -> String:
+	if wurf >= NAHKAMPF_CHANCE:
+		return ""
+	if wurf < GABEL_CHANCE:
+		return "stimmgabel"
+	return Nahkampf.ROHRPOST[posmod(index, Nahkampf.ROHRPOST.size())]
+
+
+## Anzeigename einer Lieferung (Schuss- oder Nahkampfwaffe).
+static func name_von(kennung: String) -> String:
+	return Nahkampf.laden(kennung).name if kennung in Nahkampf.ALLE else Arsenal.daten(kennung).name
+
+
+## Würfelt eine Lieferung: meist eine Schusswaffe, manchmal eine Nahkampfwaffe.
+func _wuerfeln() -> String:
+	var hieb := nahkampf_ziehen(_zufall.randf(), _zufall.randi())
+	return hieb if hieb != "" else ziehen(_zufall.randf(), _zufall.randi(), sonder_chance)
+
+
 func ordern() -> void:
 	var station := stationen[aktiv]
-	var wahl := ziehen(_zufall.randf(), _zufall.randi(), sonder_chance)
+	var wahl := _wuerfeln()
 	zuege += 1
 	var gestoert := zuege >= bleibt and not _ausweichen().is_empty()
 	_lauf = create_tween()
 	for i in 7:
-		var vorschau := Arsenal.daten(ziehen(_zufall.randf(), _zufall.randi(), sonder_chance))
-		_lauf.tween_callback(station.vorschau.bind(vorschau))
+		_lauf.tween_callback(station.vorschau.bind(_wuerfeln()))
 		_lauf.tween_interval(0.06 + i * 0.023)
 	if gestoert:
 		_lauf.tween_callback(_stoerung)
@@ -70,7 +92,7 @@ func ordern() -> void:
 	_lauf.tween_callback(func():
 		angebot = wahl
 		_anzeigen()
-		station.lieferung_zeigen(Arsenal.daten(wahl)))
+		station.lieferung_zeigen(wahl))
 	_lauf.tween_interval(10.0)
 	_lauf.tween_callback(_abschliessen)
 
@@ -78,10 +100,12 @@ func ordern() -> void:
 func nehmen(sp: Spieler) -> void:
 	if angebot == "":
 		return
-	var daten := Arsenal.daten(angebot)
 	_lauf.kill()
-	sp.arsenal.geben(daten)
-	Steuerung.melden(Sprache.t("Rohrpost · %s") % Sprache.t(daten.name))
+	if angebot in Nahkampf.ALLE:
+		sp.nahkampf.geben(angebot, false)
+	else:
+		sp.arsenal.geben(Arsenal.daten(angebot))
+	Steuerung.melden(Sprache.t("Rohrpost · %s") % Sprache.t(name_von(angebot)))
 	_abschliessen()
 
 
@@ -122,5 +146,5 @@ func _anzeigen() -> void:
 	for i in stationen.size():
 		var status := "AUSSER BETRIEB"
 		if i == aktiv:
-			status = "BEREIT" if angebot == "" else Sprache.t(Arsenal.daten(angebot).name).to_upper()
+			status = "BEREIT" if angebot == "" else Sprache.t(name_von(angebot)).to_upper()
 		stationen[i].status_anzeigen(status, i == aktiv)

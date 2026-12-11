@@ -98,8 +98,8 @@ const TEXTE := {
 	"Schacht 9 · Run": "Schacht 9 · Run",
 	"%d Kopfschüsse in Folge": "%d headshots in a row",
 	"Zombie-Grube · nur zum Spaß": "Zombie Pit · just for fun",
-	"WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen":
-		"WASD move · Shift sprint · Ctrl crouch (slide while sprinting) · Space jump · Left click shoot · Right click aim · R reload\nE use · G hand grenade · Q resonance core · Mouse wheel or 1–3 switch weapon · +/− mouse sensitivity · F2 graphics preset · F3 main menu · F11 fullscreen · Esc pause and settings",
+	"WASD laufen · Shift sprinten · Strg ducken (im Sprint rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen · R nachladen · V Nahkampf\nE benutzen · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü · F11 Vollbild · Esc Pause und Einstellungen":
+		"WASD move · Shift sprint · Ctrl crouch (slide while sprinting) · Space jump · Left click shoot · Right click aim · R reload · V melee\nE use · G hand grenade · Q resonance core · Mouse wheel or 1–3 switch weapon · +/− mouse sensitivity · F2 graphics preset · F3 main menu · F11 fullscreen · Esc pause and settings",
 	"Bunker · Welle %s": "Bunker · Wave %s",
 	"%d Punkte": "%d points",
 	"Zombie-Grube  ·  %s Punkte": "Zombie Pit  ·  %s points",
@@ -446,6 +446,24 @@ const TEXTE := {
 	"SCHACHT 9 · SCHIESSSTAND": "SCHACHT 9 · SHOOTING RANGE",
 	"%d m": "%d m",
 
+	# --- Nahkampf (V): Waffen, Menü, Meldungen ---------------------------------------------------------
+	"Grubenmesser": "Pit Knife",
+	"Schnell und leise, von hinten ein lautloser Stich": "Fast and quiet, a silent stab from behind",
+	"Machete": "Machete",
+	"Lange Klinge, trennt Arme und Beine ab": "Long blade, cuts off arms and legs",
+	"Feueraxt": "Fire Axe",
+	"Schwerer Spaltschlag, köpft Zombies": "Heavy cleaving blow, beheads zombies",
+	"Keilhaue": "Miner's Pick",
+	"Spitzhacke aus dem Schacht, hält Getroffene fest": "Pickaxe from the shaft, pins down whatever it hits",
+	"Vorschlaghammer": "Sledgehammer",
+	"Langsam, fegt ganze Rudel weg und zerlegt sie": "Slow, sweeps away whole packs and smashes them apart",
+	"Stimmgabel": "Tuning Fork",
+	"Singt bei jedem Treffer, die Schallwelle wirft Zombies um": "Sings on every hit, the sound wave knocks zombies down",
+	"Nahkampf (V)": "Melee (V)",
+	"Nahkampf · %s": "Melee · %s",
+	"V · %s": "V · %s",
+	"Lautlos": "Silent",
+
 	# --- Kaufen: Wandkauf, Rohrpost, Werkbank, Resonanzkammer, Anzugstation ------------------------
 	"Munition: %s": "Ammo: %s",
 	"%s nehmen": "Take %s",
@@ -470,6 +488,7 @@ const TEXTE := {
 	"Kein Strom": "No power",
 	"Die Kammer arbeitet": "The chamber is working",
 	"Schon höchste Stufe": "Already at the highest tier",
+	"Schon in der Hand": "Already in hand",
 	"Liegt schon in der Kammer": "Already in the chamber",
 	"%s %s für %s": "%s %s for %s",
 	"%s %s für %s · %s": "%s %s for %s · %s",

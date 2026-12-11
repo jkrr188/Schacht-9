@@ -8,6 +8,7 @@ extends CharacterBody3D
 ## Dazu Leben (heilt nach kurzer Ruhe), Tod und die Benutzen-Taste E für Kaufpunkte.
 ## Tarnung: Der Lichtmesser schätzt, wie hell es am Spieler ist; daraus, aus Ducken und Tempo wird die Sichtbarkeit.
 ## Schritte machen Lärm (geduckt keinen), auf den Zombies hören.
+## Nahkampf auf V (waffen/nahkampf.gd) hängt wie das Arsenal an der Kamera; die Waffe in der Hand geht dabei aus dem Bild.
 
 signal verletzt(menge: float, von: Vector3)
 signal gestorben
@@ -44,6 +45,7 @@ var kopf: Node3D
 var kamera: Camera3D
 var waffe: Waffe                  ## die Waffe in der Hand (aus dem Arsenal)
 var arsenal: Arsenal              ## alle getragenen Waffen (höchstens zwei)
+var nahkampf: Nahkampf            ## Nahkampfwaffe auf V (immer dabei, ab Start das gewählte Stück)
 var schritt_phase := 0.0
 var anzug := Anzug.new()
 var nachlade_faktor := 1.0
@@ -124,6 +126,9 @@ func _ready() -> void:
 		waffe_gewechselt.emit(w))
 	if start_waffe:
 		Steuerung.ausruesten(arsenal.geben(start_waffe, false))   # freier Modus: Aufsätze und Resonanz aus dem Editor
+	nahkampf = Nahkampf.new()
+	kamera.add_child(nahkampf)
+	nahkampf.einrichten(self, kamera, Steuerung.nahkampf_start())
 	var vorrat := Granaten.fuer_start(Steuerung.frei and Steuerung.modus != Steuerung.RUN)   # freier Modus: Gürtel voll
 	granaten.hand = vorrat.hand
 	granaten.kerne = vorrat.kerne
@@ -279,7 +284,7 @@ func tarnung_messen() -> void:
 
 ## Wirft eine Handgranate ("hand") oder einen Resonanzkern ("kern"); null, wenn keine da ist oder gerade geworfen wurde.
 func granate_werfen(art: String) -> Granate:
-	if tot or _wurf_pause > 0.0:
+	if tot or _wurf_pause > 0.0 or (nahkampf and nahkampf.art() != ""):
 		return null
 	if not granaten.nehmen(art):
 		_spiele(Klang.absage(), -10.0)
@@ -412,6 +417,11 @@ func _rueckstoss_erholen(delta: float) -> void:
 	_rueckzug -= schritt
 	if _rueckzug.length() < 0.01:
 		_rueckzug = Vector2.ZERO
+
+
+## Kurzer Stoß der Kamera (Grad: Nick nach oben, Gier nach links, Rollen), z. B. beim Ausholen und Treffen im Nahkampf.
+func kamera_stoss(grad: Vector3) -> void:
+	_kamera_feder.versetzen(grad)
 
 
 ## Rest des Rückstoßes, den der Blick noch zurückholt (Grad).

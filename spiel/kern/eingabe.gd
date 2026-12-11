@@ -10,7 +10,7 @@ const BELEGUNG := {
 	"springen": [KEY_SPACE], "sprinten": [KEY_SHIFT], "ducken": [KEY_CTRL, KEY_C],
 	"nachladen": [KEY_R], "benutzen": [KEY_E], "vollbild": [KEY_F11], "pause": [KEY_ESCAPE], "grafik": [KEY_F2],
 	"szene": [KEY_F3], "messwerte": [KEY_F4], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
-	"granate": [KEY_G], "kern": [KEY_Q], "korb_runter": [KEY_F],
+	"granate": [KEY_G], "kern": [KEY_Q], "korb_runter": [KEY_F], "nahkampf": [KEY_V],
 }
 ## Diese Tasten zählen nach dem aufgedruckten Zeichen (deutsches Layout: + neben Ü, - neben .)
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}
@@ -35,6 +35,7 @@ static var grafik_stufe := Grafik.HOCH
 static var schwierigkeit := Wellen.Stufe.NORMAL   ## gilt ab der nächsten Partie bzw. Welle
 static var modus := WELLEN                        ## Modus im Bunker, wählt das Hauptmenü (nicht gespeichert)
 static var startwaffe := Arsenal.START            ## Kennung der Waffe, mit der man in jede Map startet
+static var nahkampf := Nahkampf.START             ## Nahkampfwaffe (V), mit der man in jede Map startet
 static var frei := true                           ## freier Modus: Startwaffe mit Aufsätzen und Resonanz aus dem Editor
 static var skilltree := Skilltree.new()
 static var herausforderungen := Herausforderungen.new()   ## Bestwerte, Herausforderungen und Lackierungen
@@ -203,6 +204,16 @@ static func setze_frei(an: bool) -> void:
 	_speichern()
 
 
+static func setze_nahkampf(id: String) -> void:
+	nahkampf = id if id in Nahkampf.startwahl(frei) else Nahkampf.START
+	_speichern()
+
+
+## Nahkampfwaffe zum Start (Sonderstücke nur im freien Modus).
+static func nahkampf_start() -> String:
+	return nahkampf if nahkampf in Nahkampf.startwahl(frei) else Nahkampf.START
+
+
 ## Ende einer Partie im Bunker: Bestwerte nachführen und Herausforderungen belohnen. Gibt die Zeilen fürs Endbild
 ## zurück (neue Bestwerte, geschaffte Herausforderungen). Speichern macht der Aufrufer.
 static func partie_melden(statistik: Dictionary) -> PackedStringArray:
@@ -272,6 +283,8 @@ func _laden() -> void:
 	var waffe := str(cfg.get_value("partie", "startwaffe", Arsenal.START))
 	frei = bool(cfg.get_value("editor", "frei", true))
 	startwaffe = waffe if waffe in Arsenal.startwahl(frei) else Arsenal.START
+	var hieb := str(cfg.get_value("partie", "nahkampf", Nahkampf.START))
+	nahkampf = hieb if hieb in Nahkampf.ALLE else Nahkampf.START
 	var gespeichert: Variant = cfg.get_value("editor", "ausruestung", {})
 	ausruestung = {}
 	if gespeichert is Dictionary:
@@ -295,6 +308,7 @@ static func _eintragen(cfg: ConfigFile) -> void:
 	cfg.set_value("grafik", "stufe", grafik_stufe)
 	cfg.set_value("partie", "schwierigkeit", schwierigkeit)
 	cfg.set_value("partie", "startwaffe", startwaffe)
+	cfg.set_value("partie", "nahkampf", nahkampf)
 	cfg.set_value("editor", "frei", frei)
 	cfg.set_value("editor", "ausruestung", ausruestung)
 	skilltree.speichern(cfg)

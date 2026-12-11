@@ -3,7 +3,7 @@ extends Node3D
 ## Map „Zombie-Grube“: Spaß-Schießstand ohne Körperkontakt. Der Spieler steht auf einer Galerie und einem
 ## Steg mit Kanzel über einer vier Meter tiefen Betongrube. Unten kommen ohne Ende harmlose Zombies aus Rohren
 ## und Bodengittern, drängen sich unter dem Spieler und greifen ins Leere (Modus: Schiessbude). An der Rückwand
-## hängen alle Waffen zum Ausprobieren.
+## hängen alle Waffen zum Ausprobieren, rechts daneben die Nahkampfwaffen (V).
 ##
 ## Grundriss (von oben, x nach rechts, z nach unten):
 ##   z  7 ┌──────────────── Rückwand ────────────────┐
@@ -42,6 +42,7 @@ var hud: Hud
 var bude: Schiessbude
 var einstiege: Array[Einstieg] = []
 var waffenwand: Array[Wandkauf] = []
+var nahkampfwand: Array[Nahkampftafel] = []   ## rechts neben der Waffenwand: alle Nahkampfwaffen (V)
 ## Linien der Geländer (Anfang, Ende auf Höhe des Bodens), z. B. für Tests
 var gelaender: Array[PackedVector3Array] = []
 
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_schilder()
 	# Waffenwand hinter dem Start: alle Waffen zum Ausprobieren, umsonst
 	waffenwand = Wandkauf.waffenwand(self, Vector3(0, 0, HINTEN), Vector3(0, 0, -1), bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
+	nahkampfwand = Nahkampftafel.reihe(self, Vector3(8.6, 0, HINTEN), Vector3(0, 0, -1), bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
 	_navigation_backen()
 	Grafik.anwenden(get_tree(), Steuerung.grafik_stufe)
 	Klang.vorbereiten()

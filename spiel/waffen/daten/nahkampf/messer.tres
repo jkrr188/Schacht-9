@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NahkampfDaten" format=3]
+
+[ext_resource type="Script" path="res://waffen/nahkampf_daten.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Grubenmesser"
+beschreibung = "Schnell und leise, von hinten ein lautloser Stich"
+schaden = 70.0
+kopf_faktor = 1.7
+glied_faktor = 0.8
+dauer = 0.36
+reichweite = 1.85
+bogen = 0.8
+ziele = 1
+schwuenge = PackedStringArray("hieb_rechts", "hieb_links", "stich")
+sturm = "stich"
+zweihaendig = false
+wucht = 0.6
+laerm = 2.5
+schwer = 0.4

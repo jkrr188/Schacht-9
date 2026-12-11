@@ -87,6 +87,7 @@ var _lade_hebel := 0.75                ## Anteil, an dem durchgeladen wird
 var _lade_takt := -1.0                 ## Patrone für Patrone: Takte seit Beginn (-1 = lädt nicht)
 var _lade_warten := 0.0
 var _lade_anzahl := 0
+var _lichter: Array[OmniLight3D] = []  ## Füll- und Kantenlicht (aus, solange die Waffe für den Nahkampf unten ist)
 
 
 func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> void:
@@ -150,6 +151,7 @@ func _baue_modell() -> void:
 	fuell.position = Vector3(-0.25, 0.25, 0.1)
 	fuell.shadow_enabled = false
 	add_child(fuell)
+	_lichter.append(fuell)
 	# Kantenlicht von vorn oben rechts: warme Glanzkante auf Lauf und Gehäuse, die beim Schwingen der Waffe wandert
 	var kante := OmniLight3D.new()
 	kante.light_cull_mask = EBENE_WAFFE
@@ -160,6 +162,7 @@ func _baue_modell() -> void:
 	kante.position = Vector3(0.3, 0.28, -0.75)
 	kante.shadow_enabled = false
 	add_child(kante)
+	_lichter.append(kante)
 	_muendung = Node3D.new()
 	_muendung.position = Vector3(0, float(mass.muendung_y) * s, -(vorn + 0.08) * s)
 	_halter.add_child(_muendung)
@@ -238,7 +241,8 @@ func _process(delta: float) -> void:
 	_abklingen = maxf(_abklingen - delta, 0.0)
 	_zieh = move_toward(_zieh, 0.0, delta / ZIEH_DAUER)
 	_pump = move_toward(_pump, 0.0, delta * 3.2)
-	var will_zielen := Input.is_action_pressed("zielen") and not spieler.sprintet() and Steuerung.ist_gefangen()
+	var unten := nahkampf_weg()
+	var will_zielen := Input.is_action_pressed("zielen") and not spieler.sprintet() and Steuerung.ist_gefangen() and unten <= 0.0
 	zielen = move_toward(zielen, 1.0 if will_zielen and not laedt_nach and _zieh < 0.5 else 0.0, delta * 6.5)
 	if Steuerung.darf_schiessen() and not spieler.tot:
 		# Patrone für Patrone: Schießen bricht das Nachladen ab, sobald etwas im Magazin ist
@@ -247,21 +251,29 @@ func _process(delta: float) -> void:
 		var drueckt := Input.is_action_just_pressed("schiessen") if werte.halbautomatisch else Input.is_action_pressed("schiessen")
 		if drueckt:
 			schiessen()
-		if Input.is_action_just_pressed("nachladen"):
+		if Input.is_action_just_pressed("nachladen") and nahkampf_weg() <= 0.0:
 			nachladen()
 	_bewegung(delta)
 	_haende_bewegen(delta)
 	_blitz_zeit -= delta
 	_blitz.light_energy = (1.2 if gedaempft() else 6.0) if _blitz_zeit > 0.0 else 0.0
 	_blitz_netz.visible = _blitz_zeit > 0.0
-	_halter.visible = not durchs_zielfernrohr() and not in_kammer
+	_halter.visible = not durchs_zielfernrohr() and not in_kammer and unten < 0.98
+	for l in _lichter:
+		l.visible = unten < 0.5
 	_laser_aktualisieren(delta)
 	var ziel_fov := lerpf(FOV_HUEFTE, werte.fov_visier, ease(zielen, -2.0))
 	kamera.fov = lerpf(kamera.fov, ziel_fov + spieler.fov_zusatz(), 1.0 - exp(-delta * 18.0))
 
 
 func kann_schiessen() -> bool:
-	return not spieler.tot and not in_kammer and not laedt_nach and _abklingen <= 0.0 and not spieler.sprintet() and _zieh <= 0.0
+	return not spieler.tot and not in_kammer and not laedt_nach and _abklingen <= 0.0 and not spieler.sprintet() and _zieh <= 0.0 \
+		and nahkampf_weg() <= 0.0
+
+
+## So weit ist die Waffe für den Nahkampf aus dem Bild (0 = in der Hand bereit, 1 = ganz unten).
+func nahkampf_weg() -> float:
+	return spieler.nahkampf.weg() if spieler and is_instance_valid(spieler.nahkampf) else 0.0
 
 
 ## Nach einem Wechsel: Waffe kommt von unten ins Bild und schießt erst, wenn sie oben ist.
@@ -833,7 +845,7 @@ func _bewegung(delta: float) -> void:
 	var kick := _federweg
 	var schwer := clampf(0.65 + 0.18 * werte.rueckstoss_hoch, 0.75, 1.65)
 	var pump := sin(_pump * PI)
-	var zieh := ease(_zieh, 1.8)
+	var zieh := maxf(ease(_zieh, 1.8), ease(nahkampf_weg(), 1.4))
 	_halter.position = haltung.position + Vector3(0, 0.004, 0.045 * schwer * lerpf(1.0, 0.6, zielen)) * kick
 	_halter.rotation = haltung.drehung + Vector3(
 		deg_to_rad(9.0 * schwer * lerpf(1.0, 0.45, zielen)) * kick + deg_to_rad(11.0) * _nachlade_dreh

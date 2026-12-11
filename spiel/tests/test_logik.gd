@@ -41,6 +41,7 @@ func _alle() -> void:
 	teste_wellen(pistole)
 	teste_konto()
 	teste_granaten()
+	teste_nahkampf()
 	teste_wertung()
 	teste_gesundheit()
 	teste_tarnung()
@@ -721,6 +722,106 @@ func teste_granaten() -> void:
 	pruefe(g.hand == Granaten.HAND_MAX, "nicht über das Maximum")
 	pruefe(meldungen[0] >= 6, "Änderungen werden gemeldet (%d)" % meldungen[0])
 	pruefe(Klang.SCHUSS.has("explosion"), "Explosion hat einen gebackenen Klang")
+
+
+## Nahkampf (V): Daten, Modelle, Schlagbewegungen ohne Sprünge, Trefferfächer, Meucheln, Punkte, Rohrpost.
+func teste_nahkampf() -> void:
+	for id: String in Nahkampf.ALLE:
+		var d := Nahkampf.laden(id)
+		pruefe(d != null and d.name != "" and d.beschreibung != "", "Nahkampf %s hat Daten" % id)
+		if d == null:
+			continue
+		pruefe(d.schaden > 0.0 and d.dauer > 0.2 and d.reichweite >= 1.8 and d.ziele >= 1, "%s: Schaden, Dauer, Reichweite, Ziele" % id)
+		pruefe(not d.schwuenge.is_empty() and Array(d.schwuenge).all(func(s): return Schwung.ARTEN.has(s)) and Schwung.ARTEN.has(d.sturm),
+			"%s: alle Schläge gibt es in Schwung" % id)
+		pruefe(Nahkampf.schaden(d, &"kopf") > Nahkampf.schaden(d, &"koerper"), "%s: Kopf zählt mehr als Rumpf" % id)
+		pruefe(Englisch.TEXTE.has(d.name) and Englisch.TEXTE.has(d.beschreibung), "%s: Name und Beschreibung auf Englisch" % id)
+		var modell := Nahkampfmodell.bauen(id, true)
+		pruefe(modell.get_child_count() >= 8 and (modell.get_meta("klingen") as Array).size() == 1, "%s: Modell aus Kästen mit eigener Schneide" % id)
+		var l := Nahkampfmodell.laenge(id)
+		pruefe(l > 0.25 and l < 0.8, "%s: Länge %.2f m" % [id, l])
+		modell.free()
+	pruefe(Nahkampf.laden("gibtsnicht").name == Nahkampf.laden(Nahkampf.START).name, "unbekannte Kennung: Grubenmesser")
+	pruefe(not "stimmgabel" in Nahkampf.startwahl(false) and Nahkampf.startwahl(false).size() == Nahkampf.ALLE.size() - Nahkampf.SONDER.size(),
+		"normal: alles außer der Stimmgabel wählbar")
+	pruefe(Nahkampf.startwahl(true) == Nahkampf.ALLE, "frei: alle wählbar")
+	var messer := Nahkampf.laden("messer")
+	var hammer := Nahkampf.laden("vorschlaghammer")
+	pruefe(hammer.dauer > messer.dauer and hammer.schaden > messer.schaden and hammer.ziele > messer.ziele and hammer.laerm > messer.laerm,
+		"Hammer: langsamer, stärker, mehr Ziele, lauter")
+	pruefe(Nahkampf.ALLE.all(func(id): return id == "messer" or Nahkampf.laden(id).laerm > messer.laerm), "das Messer ist am leisesten")
+	pruefe(hammer.zerreisst and not messer.zerreisst and Nahkampf.laden("keilhaue").festhalten > 0.0 and Nahkampf.laden("stimmgabel").welle > 0.0,
+		"Hammer zerlegt, Keilhaue hält fest, Stimmgabel schickt eine Welle")
+	# Bewegungen: beginnen an der Startpose, enden in der Deckung, ohne Sprünge dazwischen
+	for art: String in Schwung.ARTEN:
+		var e: Dictionary = Schwung.ARTEN[art]
+		var vorher := 0.0
+		var reihenfolge := true
+		for k: Array in e.folge:
+			reihenfolge = reihenfolge and float(k[0]) > vorher and float(k[0]) < 1.0
+			vorher = float(k[0])
+		pruefe(reihenfolge, "%s: Posen in Reihenfolge" % art)
+		pruefe(e.folge.any(func(k): return is_equal_approx(float(k[0]), Schwung.treffer_anteil(art))), "%s: Treffer sitzt auf einer Pose" % art)
+		for ruhe: Dictionary in [Schwung.RUHE, Schwung.RUHE_ZWEI]:
+			var p0 := Schwung.pose(art, 0.0, Schwung.UNTEN, ruhe)
+			var p1 := Schwung.pose(art, 1.0, Schwung.UNTEN, ruhe)
+			pruefe((p0.o as Vector3).is_equal_approx(Schwung.UNTEN.o), "%s beginnt an der Startpose" % art)
+			pruefe((p1.o as Vector3).is_equal_approx(ruhe.o) and (p1.a as Vector3).angle_to(ruhe.a) < 0.01, "%s endet in der Deckung" % art)
+			var sprung := 0.0
+			var dreh := 0.0
+			var alt := p0
+			var gerade := true
+			for i in range(1, 201):
+				var p := Schwung.pose(art, i / 200.0, Schwung.UNTEN, ruhe)
+				sprung = maxf(sprung, (p.o as Vector3).distance_to(alt.o))
+				dreh = maxf(dreh, (p.a as Vector3).angle_to(alt.a))
+				gerade = gerade and absf((p.b as Basis).determinant() - 1.0) < 0.01
+				alt = p
+			pruefe(sprung < 0.05 and dreh < 0.25, "%s: keine Sprünge (Schritt %.3f m, %.2f rad)" % [art, sprung, dreh])
+			pruefe(gerade, "%s: Drehung bleibt eine reine Drehung" % art)
+		var fan := Schwung.strahlen(art, 9)
+		pruefe(fan.size() >= 9 and fan.all(func(r): return r.z < -0.3 and is_equal_approx(r.length(), 1.0)), "%s: Trefferfächer zeigt nach vorn" % art)
+	var hieb := Schwung.strahlen("hieb_rechts", 9)
+	pruefe(hieb[0].x > 0.5 and hieb[hieb.size() - 1].x < -0.5, "Vorhand streicht von rechts nach links")
+	var links := Schwung.strahlen("hieb_links", 9)
+	pruefe(links[0].x < -0.5 and links[links.size() - 1].x > 0.5, "Rückhand streicht von links nach rechts")
+	var spalt := Schwung.strahlen("spalten", 9)
+	pruefe(spalt[0].y > 0.4 and spalt[spalt.size() - 1].y < -0.4 and spalt.size() == 27, "Spaltschlag von oben nach unten, drei Spalten breit")
+	pruefe(Schwung.strahlen("schwung", 9, hammer.bogen)[0].x > Schwung.strahlen("schwung", 9)[0].x, "Hammer: breiterer Fächer")
+	pruefe(Schwung.strahlen("schwung", 9, hammer.bogen).all(func(r): return r.z < 0.0), "auch der Hammer schlägt nicht nach hinten")
+	var b := Schwung.basis_von(Vector3(0, 1, -1), Vector3(0, -1, -1))
+	pruefe(b.y.is_equal_approx(Vector3(0, 1, -1).normalized()) and (-b.z).dot(Vector3(0, -1, -1).normalized()) > 0.99, "Basis: Stiel und Schneide wie angegeben")
+	pruefe(Schwung.stossrichtung("hieb_rechts").x < -0.3 and Schwung.stossrichtung("hieb_links").x > 0.3, "Hiebe stoßen in Schlagrichtung")
+	pruefe(Schwung.links("meucheln") == "greifen" and Schwung.links("hieb_rechts") == "deckung", "beim Meucheln packt die linke Hand zu")
+	# Meucheln: nur wer sucht, nicht herschaut und kein Reaktorwesen ist
+	var z := Zombie.new()
+	z.zustand = Zombie.Zustand.SUCHEN
+	pruefe(Nahkampf.kann_meucheln(z), "suchender Zombie kann gemeuchelt werden")
+	pruefe(Nahkampf.sieht_her(0.0, Vector3.ZERO, Vector3(0.5, 0, 3)), "er sieht einem entgegen: kein Meucheln")
+	pruefe(not Nahkampf.sieht_her(0.0, Vector3.ZERO, Vector3(0, 0, -3)) and not Nahkampf.sieht_her(0.0, Vector3.ZERO, Vector3(3, 0, 0)),
+		"von hinten und von der Seite schon")
+	pruefe(Nahkampf.sieht_her(PI, Vector3(1, 0, 1), Vector3(1, 0, -2)), "die Drehung zählt")
+	z.zustand = Zombie.Zustand.JAGEN
+	pruefe(not Nahkampf.kann_meucheln(z), "wer jagt, kann nicht gemeuchelt werden")
+	z.zustand = Zombie.Zustand.SUCHEN
+	z.spezial = Reaktorwesen.SORTE
+	pruefe(not Nahkampf.kann_meucheln(z), "das Reaktorwesen nie")
+	pruefe(not Nahkampf.kann_meucheln(null) and not Nahkampf.kann_meucheln(RefCounted.new()), "nur Zombies")
+	z.free()
+	# Punkte: Kills im Nahkampf zählen mehr, Meucheln am meisten
+	pruefe(Konto.wert(&"koerper", true, 1) == Konto.KILL + Konto.KILL_NAHKAMPF, "Nahkampf-Kill bringt einen Zuschlag")
+	pruefe(Konto.wert(&"kopf", true, 2) == Konto.KILL_KOPF + Konto.KILL_MEUCHELN, "Meucheln bringt mehr")
+	pruefe(Konto.wert(&"koerper", false, 2) == Konto.TREFFER, "ohne Kill kein Zuschlag")
+	pruefe(Nahkampf.art_des_treffers() == 0, "ohne Schlag zählt kein Treffer als Nahkampf")
+	# Rohrpost: meist Schusswaffen, manchmal eine Nahkampfwaffe, selten die Stimmgabel
+	pruefe(Rohrpost.nahkampf_ziehen(Rohrpost.NAHKAMPF_CHANCE + 0.01, 3) == "", "über der Chance kommt eine Schusswaffe")
+	pruefe(Rohrpost.nahkampf_ziehen(0.0, 3) == "stimmgabel", "ganz unten im Wurf die Stimmgabel")
+	var gezogen := {}
+	for i in 8:
+		gezogen[Rohrpost.nahkampf_ziehen(Rohrpost.GABEL_CHANCE + 0.01, i)] = true
+	pruefe(gezogen.size() == Nahkampf.ROHRPOST.size() and gezogen.keys().all(func(k): return k in Nahkampf.ROHRPOST), "Rohrpost liefert alle Nahkampfwaffen ihres Pools")
+	pruefe(Rohrpost.name_von("feueraxt") == "Feueraxt" and Rohrpost.name_von("pumpgun") == Arsenal.daten("pumpgun").name, "Name einer Lieferung")
+	pruefe(Werkstoffe.ARTEN.has("holz"), "Werkstoffe kennen Holz")
 
 
 func teste_wertung() -> void:

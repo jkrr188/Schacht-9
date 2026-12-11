@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NahkampfDaten" format=3]
+
+[ext_resource type="Script" path="res://waffen/nahkampf_daten.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Feueraxt"
+beschreibung = "Schwerer Spaltschlag, köpft Zombies"
+schaden = 210.0
+kopf_faktor = 2.1
+glied_faktor = 1.4
+dauer = 0.7
+reichweite = 2.3
+bogen = 1.0
+ziele = 2
+schwuenge = PackedStringArray("spalten", "hieb_rechts")
+sturm = "spalten"
+zweihaendig = true
+griff_abstand = 0.17
+wucht = 1.6
+laerm = 5.0
+schwer = 1.1
+halten = Vector3(0, -0.02, -0.03)
