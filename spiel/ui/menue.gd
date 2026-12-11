@@ -15,7 +15,7 @@ const EINTRAEGE := [
 	{"titel": "Run", "text": "Lager halten, Proben bergen, das Reaktorwesen besiegen", "pfad": Steuerung.BUNKER,
 		"modus": Steuerung.RUN, "animation": "Run"},
 	{"titel": "Zombie-Grube", "text": "Nur zum Spaß: von oben in die Grube schießen, kein Körperkontakt", "pfad": Steuerung.GRUBE, "animation": "Idle_Attack"},
-	{"titel": "Schießstand", "text": "In Ruhe auf stehende Ziele üben", "pfad": Steuerung.SCHIESSSTAND, "animation": "Idle"},
+	{"titel": "Schießstand", "text": "Waffen testen: Ziele, Entfernungen, Schaden je Sekunde", "pfad": Steuerung.SCHIESSSTAND, "animation": "Idle"},
 ]
 const KNOCHEN := UiStil.KNOCHEN
 const AKZENT := UiStil.AKZENT
