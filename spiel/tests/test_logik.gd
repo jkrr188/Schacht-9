@@ -739,7 +739,14 @@ func teste_nahkampf() -> void:
 		pruefe(Nahkampf.schaden(d, &"kopf") > Nahkampf.schaden(d, &"koerper"), "%s: Kopf zählt mehr als Rumpf" % id)
 		pruefe(Englisch.TEXTE.has(d.name) and Englisch.TEXTE.has(d.beschreibung), "%s: Name und Beschreibung auf Englisch" % id)
 		var modell := Nahkampfmodell.bauen(id, true)
-		pruefe(modell.get_child_count() >= 8 and (modell.get_meta("klingen") as Array).size() == 1, "%s: Modell aus Kästen mit eigener Schneide" % id)
+		var netze := modell.find_children("*", "MeshInstance3D", true, false)
+		var stoffe_ok := not netze.is_empty()
+		for n: MeshInstance3D in netze:
+			for i in n.mesh.get_surface_count():
+				var s := n.get_surface_override_material(i) as StandardMaterial3D
+				stoffe_ok = stoffe_ok and s != null and (s.uv1_triplanar or s.emission_enabled)
+		pruefe(stoffe_ok, "%s: Modell aus Blender, alle Stoffe durch Pixel-Kacheln ersetzt" % id)
+		pruefe((modell.get_meta("klingen") as Array).size() == 1, "%s: Schneide mit eigenem Stoff (Blut)" % id)
 		var l := Nahkampfmodell.laenge(id)
 		pruefe(l > 0.25 and l < 0.8, "%s: Länge %.2f m" % [id, l])
 		modell.free()

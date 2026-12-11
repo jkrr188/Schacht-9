@@ -92,7 +92,7 @@ func aufhaengen(boden: Vector3, normale: Vector3, ebene := 1, maske := 0xFFFFF) 
 	var schrift := Label3D.new()
 	schrift.text = tr(Nahkampf.laden(kennung).name).to_upper() + ("  ·  %d" % kosten if konto else "")
 	schrift.font_size = 56
-	schrift.pixel_size = 0.0011
+	schrift.pixel_size = 0.0011 * minf(1.0, 11.0 / maxf(schrift.text.length(), 1.0))   # lange Namen passen auf die Tafel
 	schrift.modulate = Color(0.95, 0.88, 0.7, 0.9)
 	schrift.outline_size = 0
 	schrift.position = Vector3(0, -HOEHE / 2.0 + 0.05, 0.03)
