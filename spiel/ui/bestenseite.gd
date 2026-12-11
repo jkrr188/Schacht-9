@@ -26,24 +26,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_k = UiStil.masstab(get_viewport())
 	_ruhig_bis = Time.get_ticks_msec() + 400
-	add_child(UiStil.schleier(0.0))
-	var mitte := CenterContainer.new()
-	mitte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mitte.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(mitte)
-	var rahmen := PanelContainer.new()
-	var flaeche := StyleBoxFlat.new()
-	flaeche.bg_color = Color(0.02, 0.022, 0.026, 0.86)
-	flaeche.border_width_top = maxi(int(3 * _k), 2)
-	flaeche.border_color = Color(UiStil.AKZENT, 0.9)
-	flaeche.shadow_color = Color(0, 0, 0, 0.5)
-	flaeche.shadow_size = int(30 * _k)
-	for seite in ["left", "right"]:
-		flaeche.set("content_margin_" + seite, 54.0 * _k)
-	flaeche.content_margin_top = 32.0 * _k
-	flaeche.content_margin_bottom = 32.0 * _k
-	rahmen.add_theme_stylebox_override("panel", flaeche)
-	mitte.add_child(rahmen)
+	var rahmen := UiStil.tafel(self, _k, 32.0)
 	var spalte := VBoxContainer.new()
 	spalte.add_theme_constant_override("separation", int(8 * _k))
 	rahmen.add_child(spalte)
@@ -91,12 +74,7 @@ func _ready() -> void:
 	var hinweis := _text("Belohnungen kommen sofort: Kernsplitter in den Skilltree, Lackierungen hier zur Wahl", 16, Color(1, 1, 1, 0.35))
 	hinweis.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	unten.add_child(hinweis)
-	_tick = AudioStreamPlayer.new()
-	_tick.stream = Klang.klick()
-	_tick.volume_db = -20.0
-	add_child(_tick)
-	for b: Button in spalte.find_children("*", "Button", true, false):
-		b.focus_entered.connect(_klick)
+	_tick = UiStil.klicken(self, spalte, _klick)
 	auffrischen()
 	zurueck.grab_focus.call_deferred()
 	modulate.a = 0.0
@@ -286,14 +264,7 @@ func _fuellung(farbe: Color) -> StyleBoxFlat:
 
 
 func _abschnitt(eltern: Control, name: String) -> void:
-	var l := _text(tr(name).to_upper(), 15, Color(UiStil.AKZENT.lightened(0.25), 0.95))
-	l.add_theme_font_override("font", UiStil.gesperrt(4, 0.3))
-	eltern.add_child(l)
-	var linie := ColorRect.new()
-	linie.color = Color(1, 1, 1, 0.08)
-	linie.custom_minimum_size = Vector2(0, 1)
-	linie.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	eltern.add_child(linie)
+	UiStil.abschnitt(eltern, name, int(15 * _k))
 
 
 func _text(inhalt: String, groesse: int, farbe: Color) -> Label:

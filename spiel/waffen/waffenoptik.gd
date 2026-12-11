@@ -84,11 +84,6 @@ static func lackierung() -> String:
 	return h.lackierung if h and h.lackierung_frei(h.lackierung) else Herausforderungen.WERK   # frei: auch nach Moduswechsel
 
 
-## Kennfarbe der gewählten Lackierung.
-static func lack_farbe() -> Color:
-	return Herausforderungen.LACKIERUNGEN[lackierung()].farbe
-
-
 ## Lackschicht einer Lackierung: liegt über den Lackflächen der Maske (Detail-Ebene). Bilder aus Tarnmuster (gebacken).
 static func _lack_textur(id: String) -> Texture2D:
 	if not _lacke.has(id):

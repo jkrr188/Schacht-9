@@ -110,9 +110,15 @@ func oeffnen() -> void:
 	var t := create_tween()
 	t.tween_property(_platte, "position:y", hoehe + 0.3, DAUER).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_callback(func(): Effekte.klang_bei(self, Klang.schott_ende(), global_position + Vector3(0, hoehe, 0), -3.0, 0.8))
-	get_tree().create_timer(DAUER * 0.45).timeout.connect(func():
-		_koerper.collision_layer = 0
-		geoeffnet.emit(self))
+	# am Knoten, nicht als Timer im Baum: wechselt die Map vorher, läuft nichts mehr ins Leere
+	var frei := create_tween()
+	frei.tween_interval(DAUER * 0.45)
+	frei.tween_callback(_durchgang_frei)
+
+
+func _durchgang_frei() -> void:
+	_koerper.collision_layer = 0
+	geoeffnet.emit(self)
 
 
 static func _teil(eltern: Node3D, ort: Vector3, groesse: Vector3, stoff: Material, ebenen: int) -> MeshInstance3D:

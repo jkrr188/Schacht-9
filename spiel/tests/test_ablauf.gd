@@ -1011,8 +1011,8 @@ func teste_leben(b: Bunker) -> void:
 	automat.rest = 0
 	pruefe(automat.punkt.hindernis(sp) == "Automat ist leer", "irgendwann ist der Automat leer")
 	# Zelle 4: aus der Ferne schlägt es gegen die Tür, aus der Nähe ist es still
-	var tuer: Schreck = null
-	for k: Schreck in b.find_children("*", "Schreck", true, false):
+	var tuer: Spuk = null
+	for k: Spuk in b.get_tree().get_nodes_in_group(Spuk.GRUPPE):
 		if k.art == "tuer":
 			tuer = k
 	pruefe(tuer != null, "Zellentür in der Isolierstation")
@@ -1084,8 +1084,9 @@ func teste_spuk(b: Bunker) -> void:
 	var stellen := b.get_tree().get_nodes_in_group(Spuk.GRUPPE)
 	pruefe(stellen.size() >= 4, "es gibt Schreckmomente in der unteren Etage (%d)" % stellen.size())
 	for s: Spuk in stellen:
+		var vorher := s.ausgeloest
 		s.ausloesen()
-		pruefe(s.ausgeloest == 1, "Schreckmoment „%s“ löst aus" % s.art)
+		pruefe(s.ausgeloest == vorher + 1, "Schreckmoment „%s“ löst aus" % s.art)
 	await warte(3.5)   # bis Lichtausfall und Nachklang vorbei sind
 
 

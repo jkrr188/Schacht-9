@@ -5,7 +5,7 @@ extends Einrichtung
 ## Bausteine dafür – _dingo, _wichtel, _notiz, _spind, _radio, _schalter, _schirm, _schreck – stehen in einrichtung.gd.)
 ## Dosen, Flaschen und Gläser (Schiessding), die Schießbude in der Kantine, Gasflaschen, die Schichtglocke,
 ## laufende Bildschirme (Bildschirm), Kofferradios, Lichtschalter, Spinde zum Öffnen, die Dampffallen in den Gängen,
-## die Zettel der letzten Schicht, Kowalkes Grubenwichtel und ein paar Dinge, die sich von selbst rühren (Schreck).
+## die Zettel der letzten Schicht, Kowalkes Grubenwichtel und ein paar Dinge, die sich von selbst rühren (Spuk).
 ## Orte in echten Metern (wie im Grundriss gebaut), y über dem Boden der Etage des Raums (_in).
 
 const WICHTEL_LOHN := 1500
