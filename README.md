@@ -399,7 +399,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` |
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
-| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in `blender/bunker/requisiten.py` (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
+| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
 | Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |
 | Menüs, Anzeigen | `ui/` |

@@ -22,6 +22,7 @@ import moebel  # noqa: E402,F401  (meldet die Modelle an)
 import unten  # noqa: E402,F401
 import technik  # noqa: E402,F401
 import oben  # noqa: E402,F401
+import chef  # noqa: E402,F401
 from stoffe import MODELLE  # noqa: E402
 
 # --- Ausgabe ---------------------------------------------------------------------------------------------------------

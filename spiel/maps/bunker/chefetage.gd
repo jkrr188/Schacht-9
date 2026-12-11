@@ -85,23 +85,15 @@ func _flur(name: String) -> void:
 ## Kronleuchter: Messingreif an einer Kette mit Kerzenbirnen. ort = Mitte des Reifs.
 func _kronleuchter(ort: Vector3, energie := 3.2, weite := 13.0, flackert := false, schatten := false, radius := 0.7) -> void:
 	var birne := Stoffe.leucht(Color(1.0, 0.78, 0.45), 4.0)
-	bau.zylinder(ort, radius, 0.06, _messing, Vector3.UP, false, 16)
-	bau.zylinder(ort + Vector3(0, 0.35, 0), radius * 0.45, 0.05, _messing, Vector3.UP, false, 12)
-	bau.zylinder(ort + Vector3(0, 0.9, 0), 0.02, 1.8, _messing, Vector3.UP, false, 6)
-	for i in 8:
-		var w := i * TAU / 8.0
-		var p := ort + Vector3(cos(w), 0, sin(w)) * radius
-		bau.block(p + Vector3(0, 0.1, 0), Vector3(0.05, 0.16, 0.05), _weiss, false, 0.0, false)
-		bau.block(p + Vector3(0, 0.22, 0), Vector3(0.045, 0.08, 0.045), birne, false, 0.0, false)
-		bau.block(p + Vector3(0, -0.12, 0), Vector3(0.03, 0.14, 0.03), Stoffe.glas(Color(0.9, 0.9, 1.0, 0.35)), false, 45.0, false)
+	# Messingschaft, acht geschwungene Arme mit Kerzenbirnen, Kristallbehang, Kette zur Decke (Blender)
+	_req("kronleuchter", ort, 0.0, {"leucht-birne": birne}, false, Vector3(radius / 0.7, 1.0, radius / 0.7))
 	_lampe(ort + Vector3(0, -0.3, 0), energie * HELL, weite + 2.0, flackert, schatten, Beleuchtung.WARM, birne)
 
 
-## Wandleuchte: Messingarm mit Kerzenbirne (dieselbe Form wie der Griff der Geheimtür).
+## Wandleuchte: ovale Messingplatte, zwei Arme mit Kerzenbirnen unter Tulpengläsern (Blender).
 func _wandleuchte(wand: Vector3, normale: Vector3, hell := true) -> void:
 	var birne := Stoffe.leucht(Color(1.0, 0.7, 0.35), 2.2)
-	_teile(wand, _dreh(normale), [[Vector3(0, 1.75, 0.03), Vector3(0.12, 0.3, 0.06), _messing], [Vector3(0, 1.72, 0.13), Vector3(0.04, 0.04, 0.2), _messing],
-		[Vector3(0, 1.8, 0.23), Vector3(0.06, 0.16, 0.06), _messing], [Vector3(0, 1.93, 0.23), Vector3(0.05, 0.1, 0.05), birne]])
+	_req("wandleuchte", wand, _dreh(normale), {"leucht-birne": birne}, false)
 	if hell:
 		_lampe(wand + normale * 0.5 + Vector3(0, 1.95, 0), 1.6, 7.5, false, false, Color(1.0, 0.72, 0.42), birne)
 
@@ -112,13 +104,9 @@ func _kerze(ort: Vector3, hoehe := 0.16) -> void:
 	bau.block(ort + Vector3(0, hoehe + 0.025, 0), Vector3(0.018, 0.045, 0.018), Stoffe.leucht(Color(1.0, 0.72, 0.3), 5.0), false, 0.0, false)
 
 
-## Kerzenständer aus Messing mit drei Kerzen (auf Tischen).
+## Kerzenständer aus Messing mit drei brennenden Kerzen (auf Tischen, Blender).
 func _kandelaber(ort: Vector3) -> void:
-	bau.block(ort + Vector3(0, 0.02, 0), Vector3(0.14, 0.04, 0.14), _messing, false, 0.0, false)
-	bau.block(ort + Vector3(0, 0.16, 0), Vector3(0.03, 0.26, 0.03), _messing, false, 0.0, false)
-	bau.block(ort + Vector3(0, 0.28, 0), Vector3(0.34, 0.025, 0.03), _messing, false, 0.0, false)
-	for x in [-0.16, 0.0, 0.16]:
-		_kerze(ort + Vector3(x, 0.29, 0), 0.12 if x != 0.0 else 0.16)
+	_req("kandelaber", ort, 0.0, {}, false)
 
 
 ## Teppich mit goldenem Rand, flach auf dem Boden.
@@ -129,42 +117,39 @@ func _teppich(mitte: Vector3, groesse: Vector2, farbe := Color(0.34, 0.05, 0.06)
 
 ## Marmorsäule mit Sockel und Kapitell.
 func _saeule(fuss: Vector3, hoehe: float) -> void:
-	var stein := Stoffe.beton(Color(0.6, 0.57, 0.5), 0.35, 0.5)
-	bau.block(fuss + Vector3(0, 0.2, 0), Vector3(1.1, 0.4, 1.1), stein)
-	bau.zylinder(fuss + Vector3(0, hoehe / 2.0, 0), 0.38, hoehe - 0.8, stein, Vector3.UP, false, 14)
-	bau.block(fuss + Vector3(0, hoehe - 0.2, 0), Vector3(1.1, 0.4, 1.1), stein, false)
-	bau.block(fuss + Vector3(0, hoehe - 0.45, 0), Vector3(0.9, 0.1, 0.9), _messing, false, 0.0, false)
+	# Fuß mit Wulsten, kannelierter Schaft (auf die Höhe gestreckt), Kapitell mit Voluten (Blender)
+	_req("saeule_fuss", fuss, 0.0, {}, false)
+	_req("saeule_schaft", fuss + Vector3(0, 0.4, 0), 0.0, {}, false, Vector3(1.0, hoehe - 0.8, 1.0))
+	_req("saeule_kopf", fuss + Vector3(0, hoehe - 0.4, 0), 0.0, {}, false)
+	bau.kollision(Transform3D(Basis.IDENTITY, fuss + Vector3(0, 0.2, 0)), Vector3(1.1, 0.4, 1.1))
 	bau.kollision(Transform3D(Basis.IDENTITY, fuss + Vector3(0, hoehe / 2.0, 0)), Vector3(0.8, hoehe, 0.8))
 
 
 ## Ohrensessel aus Leder oder Samt; drehung 0 = Blick nach +z.
 func _sessel(ort: Vector3, drehung: float, stoff: Material = null) -> void:
 	var s: Material = stoff if stoff else _leder
-	_teile(ort, drehung, [[Vector3(0, 0.25, 0), Vector3(0.85, 0.5, 0.8), s, true], [Vector3(0, 0.75, -0.33), Vector3(0.85, 1.0, 0.16), s],
-		[Vector3(-0.39, 0.55, 0.02), Vector3(0.12, 0.3, 0.7), s], [Vector3(0.39, 0.55, 0.02), Vector3(0.12, 0.3, 0.7), s],
-		[Vector3(0, 0.06, 0), Vector3(0.9, 0.06, 0.84), _holz_dunkel]])
+	_req("sessel", ort, drehung, {"leder": s}, true, Vector3.ONE, AABB(Vector3(-0.45, 0, -0.42), Vector3(0.9, 0.55, 0.84)))
 
 
 ## Stuhl mit hoher Lehne; drehung 0 = Blick nach +z. umgefallen: liegt auf der Seite.
 func _stuhl(ort: Vector3, drehung: float, umgefallen := false) -> void:
 	if umgefallen:
-		_teile(ort, drehung, [[Vector3(0, 0.22, 0), Vector3(0.46, 0.44, 0.06), _samt], [Vector3(0.24, 0.22, 0.3), Vector3(0.06, 0.44, 0.6), _holz_dunkel],
-			[Vector3(-0.2, 0.22, 0.6), Vector3(0.04, 0.4, 0.04), _holz_dunkel]])
+		var liegt := _req("stuhl_lehne", ort + Vector3(0, 0.24, 0), drehung, {"samt": _samt}, false)
+		if liegt:
+			liegt.rotation_degrees.z = 90.0
 		return
-	_teile(ort, drehung, [[Vector3(0, 0.46, 0), Vector3(0.46, 0.06, 0.46), _samt], [Vector3(0, 0.85, -0.22), Vector3(0.46, 0.8, 0.05), _holz_dunkel],
-		[Vector3(0, 0.95, -0.19), Vector3(0.36, 0.4, 0.03), _samt], [Vector3(-0.2, 0.22, 0.2), Vector3(0.04, 0.44, 0.04), _holz_dunkel],
-		[Vector3(0.2, 0.22, 0.2), Vector3(0.04, 0.44, 0.04), _holz_dunkel], [Vector3(-0.2, 0.22, -0.2), Vector3(0.04, 0.44, 0.04), _holz_dunkel],
-		[Vector3(0.2, 0.22, -0.2), Vector3(0.04, 0.44, 0.04), _holz_dunkel]])
+	_req("stuhl_lehne", ort, drehung, {"samt": _samt}, false)
 
 
-## Schwerer Holztisch (Platte, Zarge, vier Beine). groesse = Länge (x) und Breite (z) vor dem Drehen.
+## Schwerer Holztisch (Platte, Zarge, vier gedrechselte Beine aus Blender). groesse = Länge (x) und Breite (z) vor dem Drehen.
 func _holztisch(ort: Vector3, groesse: Vector2, drehung := 0.0, hoehe := 0.78) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(drehung))
 	bau.block(ort + Vector3(0, hoehe - 0.04, 0), Vector3(groesse.x, 0.08, groesse.y), _holz, false, drehung)
 	bau.block(ort + Vector3(0, hoehe - 0.16, 0), Vector3(groesse.x - 0.3, 0.16, groesse.y - 0.3), _holz_dunkel, false, drehung, false)
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
-			bau.block(ort + b * Vector3(x * (groesse.x / 2.0 - 0.2), (hoehe - 0.08) / 2.0, z * (groesse.y / 2.0 - 0.2)), Vector3(0.14, hoehe - 0.08, 0.14), _holz_dunkel, false, drehung, false)
+			_req("tischbein", ort + b * Vector3(x * (groesse.x / 2.0 - 0.2), 0, z * (groesse.y / 2.0 - 0.2)), drehung, {}, false,
+				Vector3(1.0, (hoehe - 0.08) / 0.7, 1.0))
 	bau.kollision(Transform3D(b, ort + Vector3(0, hoehe / 2.0, 0)), Vector3(groesse.x, hoehe, groesse.y))
 
 
@@ -193,7 +178,11 @@ func _toter(ort: Vector3, drehung: float, liegend := false, kleidung: Material =
 func _portraet(wand: Vector3, normale: Vector3, breite := 1.1, hoehe := 1.5, augen := false, zerschnitten := false) -> void:
 	var d := _dreh(normale)
 	var bild := Stoffe.farbe(Color(0.09, 0.075, 0.06), 0.6)
-	var teile := [[Vector3(0, 0, 0.03), Vector3(breite + 0.16, hoehe + 0.16, 0.06), _gold], [Vector3(0, 0, 0.065), Vector3(breite, hoehe, 0.02), bild],
+	if breite > hoehe:
+		_req("goldrahmen_quer", wand, d, {}, false, Vector3(breite / 1.5, hoehe / 1.1, 1.0))
+	else:
+		_req("goldrahmen", wand, d, {}, false, Vector3(breite / 1.1, hoehe / 1.5, 1.0))
+	var teile := [[Vector3(0, 0, 0.065), Vector3(breite, hoehe, 0.02), bild],
 		[Vector3(0, -hoehe * 0.22, 0.078), Vector3(breite * 0.62, hoehe * 0.5, 0.01), _anzug],
 		[Vector3(0, hoehe * 0.16, 0.08), Vector3(breite * 0.3, hoehe * 0.24, 0.01), Stoffe.farbe(Color(0.3, 0.26, 0.22), 0.7)]]
 	if zerschnitten:
@@ -296,11 +285,8 @@ func _empfang() -> void:
 
 ## Büste auf einem Marmorsockel mit Messingschild.
 func _bueste(ort: Vector3, name: String) -> void:
-	var stein := Stoffe.beton(Color(0.62, 0.6, 0.55), 0.3, 0.5)
-	var bronze := Stoffe.metall(Color(0.3, 0.22, 0.12), 0.4, 0.9)
-	bau.block(ort + Vector3(0, 0.6, 0), Vector3(0.6, 1.2, 0.6), stein)
-	bau.block(ort + Vector3(0, 1.36, 0), Vector3(0.5, 0.3, 0.3), bronze, false)
-	bau.block(ort + Vector3(0, 1.68, 0), Vector3(0.28, 0.34, 0.28), bronze, false)
+	# Bronzebüste auf Marmorsockel (Blender), das Namensschild sitzt auf der dunklen Tafel
+	_req("bueste", ort, 0.0, {}, true, Vector3.ONE, AABB(Vector3(-0.33, 0, -0.33), Vector3(0.66, 1.2, 0.66)))
 	_schild(name, ort + Vector3(0, 0.9, 0.31), Vector3(0, 0, 1), 0.002, Color(0.9, 0.78, 0.45, 0.9))
 
 
@@ -428,13 +414,9 @@ func _salon() -> void:
 
 ## Konzertflügel: schwarzer Lack, offener Deckel, Tasten, Hocker.
 func _fluegel(ort: Vector3) -> void:
-	var lack := Stoffe.farbe(Color(0.02, 0.02, 0.025), 0.12)
-	_teile(ort, 0.0, [[Vector3(0, 0.85, 0), Vector3(1.5, 0.3, 2.2), lack, true], [Vector3(0, 0.78, 1.2), Vector3(1.5, 0.12, 0.3), lack],
-		[Vector3(0, 0.86, 1.22), Vector3(1.3, 0.02, 0.2), _weiss], [Vector3(-0.6, 0.35, 0.9), Vector3(0.1, 0.7, 0.1), lack], [Vector3(0.6, 0.35, 0.9), Vector3(0.1, 0.7, 0.1), lack],
-		[Vector3(0, 0.35, -0.9), Vector3(0.1, 0.7, 0.1), lack], [Vector3(0, 0.3, 1.9), Vector3(0.7, 0.08, 0.36), _leder], [Vector3(0, 0.14, 1.9), Vector3(0.5, 0.28, 0.2), lack]])
-	var deckel := bau.block(ort + Vector3(-0.35, 1.45, 0), Vector3(1.5, 0.04, 2.1), lack, false)
-	deckel.rotation_degrees.z = -50.0
-	_kandelaber(ort + Vector3(0.45, 1.0, 0.7))
+	# Konzertflügel (Blender): Tastatur nach +z, Deckel aufgestellt, Bank mit Lederpolster davor
+	_req("fluegel", ort, 0.0, {"leder": _leder}, true, Vector3.ONE, AABB(Vector3(-0.78, 0, -1.15), Vector3(1.56, 1.04, 2.6)))
+	_kandelaber(ort + Vector3(0.45, 1.035, 0.7))
 
 
 ## Spielkarte (flach). offen: Bildseite mit rotem Zeichen oben.
@@ -622,43 +604,29 @@ func _bibliothek() -> void:
 
 ## Kamin: Marmorsims, schwarze Feuerstelle, Scheite und ein Feuer, das flackert (brennt auch ohne Strom).
 func _kamin(wand: Vector3, normale: Vector3) -> void:
-	var stein := Stoffe.beton(Color(0.56, 0.54, 0.5), 0.35, 0.5)
-	var feuer := Stoffe.leucht(Color(1.0, 0.45, 0.1), 3.5)
-	_teile(wand, _dreh(normale), [[Vector3(-1.3, 0.9, 0.3), Vector3(0.5, 1.8, 0.6), stein, true], [Vector3(1.3, 0.9, 0.3), Vector3(0.5, 1.8, 0.6), stein, true],
-		[Vector3(0, 1.95, 0.32), Vector3(3.4, 0.3, 0.7), stein], [Vector3(0, 3.6, 0.22), Vector3(2.4, 3.0, 0.44), stein],
-		[Vector3(0, 0.75, 0.06), Vector3(2.1, 1.5, 0.1), _schwarz], [Vector3(0, 0.08, 0.5), Vector3(3.2, 0.16, 1.0), stein],
-		[Vector3(-0.2, 0.26, 0.32), Vector3(0.9, 0.14, 0.16), _holz_dunkel], [Vector3(0.25, 0.3, 0.26), Vector3(0.8, 0.14, 0.16), _holz_dunkel],
-		[Vector3(0, 0.42, 0.3), Vector3(0.5, 0.36, 0.1), feuer], [Vector3(-0.3, 0.36, 0.34), Vector3(0.25, 0.24, 0.08), feuer], [Vector3(0.32, 0.38, 0.28), Vector3(0.22, 0.28, 0.08), feuer]])
+	# Marmorkamin mit Pfeilern, Sims, Aufsatz, Rost, Scheiten und Flammen (Blender)
+	var d := _dreh(normale)
+	var b := Basis(Vector3.UP, deg_to_rad(d))
+	_req("kamin", wand, d, {}, false)
+	for x in [-1.3, 1.3]:
+		bau.kollision(Transform3D(b, wand + b * Vector3(x, 0.9, 0.32)), Vector3(0.6, 1.8, 0.66))
+	bau.kollision(Transform3D(b, wand + b * Vector3(0, 3.55, 0.22)), Vector3(2.4, 2.9, 0.44))
 	_kerze(wand + normale * 0.4 + Vector3(-1.2, 2.1, 0) , 0.2)
 	_kerze(wand + normale * 0.4 + Vector3(1.2, 2.1, 0), 0.14)
 	var l := licht.kaefiglampe(wand + normale * 0.9 + Vector3(0, 0.6, 0), 3.4, 11.0, true, false, Color(1.0, 0.5, 0.18))
 	l.shadow_enabled = false
 
 
-## Leselampe mit grünem Glasschirm.
+## Bankierslampe mit grünem Glasschirm (Blender).
 func _leselampe(ort: Vector3) -> void:
 	var gruen := Stoffe.leucht(Color(0.2, 0.8, 0.4), 1.2)
-	bau.block(ort + Vector3(0, 0.02, 0), Vector3(0.16, 0.04, 0.12), _messing, false, 0.0, false)
-	bau.block(ort + Vector3(0, 0.16, 0), Vector3(0.025, 0.26, 0.025), _messing, false, 0.0, false)
-	bau.block(ort + Vector3(0, 0.31, 0), Vector3(0.34, 0.08, 0.14), gruen, false, 0.0, false)
+	_req("leselampe", ort, 0.0, {"leucht-schirm": gruen}, false)
 	_lampe(ort + Vector3(0, 0.5, 0.2), 0.7, 3.5, false, false, Color(0.7, 1.0, 0.75), gruen)
 
 
 func _globus(ort: Vector3) -> void:
-	bau.block(ort + Vector3(0, 0.4, 0), Vector3(0.12, 0.8, 0.12), _holz_dunkel)
-	bau.block(ort + Vector3(0, 0.04, 0), Vector3(0.6, 0.08, 0.6), _holz_dunkel, false)
-	var kugel := MeshInstance3D.new()
-	var form := SphereMesh.new()
-	form.radius = 0.42
-	form.height = 0.84
-	form.radial_segments = 14
-	form.rings = 7
-	form.material = Stoffe.farbe(Color(0.22, 0.3, 0.3), 0.5)
-	kugel.mesh = form
-	kugel.position = ort + Vector3(0, 1.2, 0)
-	kugel.layers = bau.ebene
-	bau.wurzel.add_child(kugel)
-	bau.zylinder(ort + Vector3(0, 1.2, 0), 0.46, 0.03, _messing, Vector3(0.3, 1, 0).normalized(), false, 16)
+	# Standglobus mit Horizontring und Meridian, Land und Meer (Blender)
+	_req("globus", ort, 30.0, {}, true, Vector3.ONE, AABB(Vector3(-0.4, 0, -0.4), Vector3(0.8, 1.65, 0.8)))
 
 
 # --- Speisesaal: 22,4 × 19,6 m. Die Tafel ist gedeckt, ein Kronleuchter liegt darauf -------------------------------
@@ -743,12 +711,9 @@ func _haube(ort: Vector3, offen: bool) -> void:
 		bau.block(ort + Vector3(0, 0.05, 0), Vector3(0.22, 0.06, 0.22), Stoffe.leucht(Color(0.9, 0.05, 0.02), 1.8), false, 0.0, false)
 
 
-## Standuhr: hoher Holzkasten, Zifferblatt, Pendel. Sie steht.
+## Standuhr (Blender): Kasten mit Glastür und Pendel, Haube mit Zifferblatt, Bogengiebel. Sie steht.
 func _standuhr(wand: Vector3, normale: Vector3) -> void:
-	_teile(wand, _dreh(normale), [[Vector3(0, 1.15, 0.25), Vector3(0.6, 2.3, 0.45), _holz_dunkel, true], [Vector3(0, 2.4, 0.25), Vector3(0.74, 0.14, 0.55), _holz],
-		[Vector3(0, 1.95, 0.48), Vector3(0.4, 0.4, 0.02), _weiss], [Vector3(0, 1.98, 0.495), Vector3(0.02, 0.16, 0.01), _schwarz],
-		[Vector3(0.05, 1.93, 0.495), Vector3(0.12, 0.02, 0.01), _schwarz], [Vector3(0, 1.0, 0.48), Vector3(0.3, 1.1, 0.02), Stoffe.glas(Color(0.7, 0.75, 0.7, 0.2))],
-		[Vector3(0.04, 1.1, 0.44), Vector3(0.02, 0.8, 0.02), _messing], [Vector3(0.04, 0.66, 0.44), Vector3(0.14, 0.14, 0.03), _messing]])
+	_req("standuhr", wand, _dreh(normale), {}, true, Vector3.ONE, AABB(Vector3(-0.36, 0, 0), Vector3(0.72, 2.6, 0.54)))
 
 
 # --- Ahnengalerie: 7 × 8,4 m. Die Direktoren schauen auf jeden, der zum Chef will --------------------------------
@@ -972,7 +937,7 @@ func _privatlabor() -> void:
 		bau.block(_ort(x, 1.3, 1.02), Vector3(0.5, 0.03, 0.02), Stoffe.leucht([cyan, Color(0.3, 1.0, 0.5), Color(1.0, 0.6, 0.2)][int(x * 2.0) % 3], 2.0), false, 0.0, false)
 	# Werkbank im Westen mit Roboterarm und einer zweiten, zerlegten Drohne; Tafel mit Notizen
 	_teile(_ort(3.6, 0, 11.4), 0.0, [[Vector3(0, 0.45, 0), Vector3(4.4, 0.9, 1.3), dunkel, true], [Vector3(0, 0.92, 0), Vector3(4.5, 0.04, 1.4), blech]])
-	bau.modell(FABRIK + "robot-arm-a.glb", _ort(2.2, 0.94, 11.4), 40.0, 0.9, false)
+	_req("roboterarm", _ort(2.2, 0.94, 11.4), 40.0, {"lack-arm": Color(0.8, 0.82, 0.84)}, false, Vector3.ONE * 0.55)
 	var teile := Node3D.new()
 	teile.position = _ort(4.4, 1.02, 11.3)
 	teile.rotation_degrees = Vector3(0, 35, 8)
