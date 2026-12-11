@@ -318,16 +318,16 @@ func _lagebild() -> void:
 	var h: float = _raum.hoehe
 	var tisch := _ort(16.2, 0, 7.4)
 	var bild := Node3D.new()
-	bild.position = tisch + Vector3(0, 1.55, 0)
+	bild.position = tisch + Vector3(0, 1.7, 0)
 	bau.wurzel.add_child(bild)
-	var m := 0.02
-	var stoffe := [_lichtstoff(Color(0.25, 1.0, 0.85, 0.3)), _lichtstoff(Color(1.0, 0.75, 0.25, 0.5)), _lichtstoff(Color(0.5, 0.75, 1.0, 0.3))]
+	var m := 0.03
+	var stoffe := [_lichtstoff(Color(0.25, 1.0, 0.85, 0.55)), _lichtstoff(Color(1.0, 0.75, 0.25, 0.75)), _lichtstoff(Color(0.5, 0.75, 1.0, 0.55))]
 	for raum: Dictionary in BunkerPlan.RAEUME:
 		var r: Rect2 = raum.rechteck
 		var e: int = raum.etage
-		var dick := 0.012 if raum.get("gang", false) else 0.05
-		_lichtquader(bild, Vector3(r.get_center().x * m, e * 0.55, (r.get_center().y + 9.8) * m), Vector3(r.size.x * m - 0.012, dick, r.size.y * m - 0.012), stoffe[e])
-	_lichtquader(bild, Vector3(BunkerPlan.SCHACHT.x * m, 0.55, (BunkerPlan.SCHACHT.z + 9.8) * m), Vector3(0.07, 1.5, 0.07), _lichtstoff(Color(1.0, 0.2, 0.1, 0.85)))
+		var dick := 0.02 if raum.get("gang", false) else 0.09
+		_lichtquader(bild, Vector3(r.get_center().x * m, e * 0.75, (r.get_center().y + 9.8) * m), Vector3(r.size.x * m - 0.012, dick, r.size.y * m - 0.012), stoffe[e])
+	_lichtquader(bild, Vector3(BunkerPlan.SCHACHT.x * m, 0.75, (BunkerPlan.SCHACHT.z + 9.8) * m), Vector3(0.1, 2.0, 0.1), _lichtstoff(Color(1.0, 0.2, 0.1, 0.85)))
 	var dreh := bild.create_tween().set_loops()
 	dreh.tween_property(bild, "rotation:y", TAU, 48.0).from(0.0)
 	# Bildwerfer an der Decke: Ring, Linse, Kegel aufs Modell

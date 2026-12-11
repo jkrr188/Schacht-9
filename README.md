@@ -123,6 +123,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   zu Labor und Generator hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Gang). Neun Zettel der
   letzten Schicht erzählen, was passiert ist (alle gelesen: 1000 Punkte), sechs versteckte Grubenwichtel wollen abgeschossen werden
   (1500 Punkte). Leichensack, Zelle 4 und eine Kiste im Lager rühren sich von selbst
+- **Blickfänge der mittleren Etage und der Flügel**: Förderturm auf der Hängebank, im Leitstand dreht sich das Lagebild (der Bunker
+  als leuchtendes Modell aus drei Ebenen), Tresor mit runder Panzertür im Archiv, Röhrensender in der Funkzentrale, Waffenwand in
+  der Waffenkammer; unten OP-Leuchte, Probe 8 in ihrer Röhre, leuchtendes Pumpenbecken und die Lichterkette im Schlafsaal
 - **Leitsystem** (`maps/bunker/leitsystem.gd`): Jeder Bereich der unteren zwei Etagen hat eine Farbe. In dieser Farbe läuft eine
   Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
   weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
