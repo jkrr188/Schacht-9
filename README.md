@@ -142,7 +142,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er
   kostenlos: **E** am Fahrpult eine Etage hoch, **F** eine Etage runter (`maps/bunker/foerderkorb.gd`). Zur Chefetage fährt er erst mit
   dem Ausweis der Bunkerleitung, der im Leitstand liegt. Zombies kommen immer auf der Etage des Spielers; wer auf einer anderen
-  zurückbleibt, wird nachgeholt. Im Run-Modus bleibt der Korb außer Betrieb
+  zurückbleibt, wird nachgeholt. Im Run-Modus fährt der Korb erst in Akt 2 (nach dem Reaktorwesen, mit Notstrom)
 - **Chefetage** („Ebene -1“, dritte Etage, `maps/bunker/chefetage.gd`): die Räume der Bunkerleitung, edel und verlassen. Empfangshalle
   mit Marmor und Säulen, Konferenzsaal (die letzte Sitzung sitzt noch am Tisch), Salon mit Bar, Flügel und Billard, Bibliothek mit Kamin,
   Speisesaal, Ahnengalerie, Direktion, Privatgemächer mit Bad und ganz hinten das Privatlabor. Schotte kosten 2500 bis 6000.
@@ -209,9 +209,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   dass ein Zombie etwas bemerkt, Gelb „Gehört“ oder „Gesucht“, was sie gerade tun, Rot heißt „Entdeckt“.
 - **HUD**: Punkte, Welle, Munition, Kaufhinweis, roter Rand und Richtungsanzeige bei Schlägen; das Leben heilt nach
   kurzer Ruhe von selbst. Nach dem Tod: Statistik, Schwierigkeit mit 1/2/3 wählen, Enter startet neu.
-- **Run** (im Hauptmenü): fester Weg durch den Bunker in drei Abschnitten, etwa 25 bis 35 Minuten. Im Lager vier Wellen
-  halten, im Labor fünf Proben aus Kühlschränken bergen (jede löst Alarm aus), in der Reaktorhalle das **Reaktorwesen**
-  besiegen: ein riesiger Blockmann mit glühendem Kern, der anstürmt, aufstampft und Helfer ruft. Nach Lager und Labor
+- **Run** (im Hauptmenü): fester Weg durch alle drei Etagen in fünf Abschnitten, etwa 35 bis 45 Minuten. Akt 1 unten: im
+  Lager vier Wellen halten, im Labor fünf Proben aus Kühlschränken bergen (jede löst Alarm aus), in der Reaktorhalle das
+  **Reaktorwesen** besiegen: ein riesiger Blockmann mit glühendem Kern, der anstürmt, aufstampft und Helfer ruft. Akt 2
+  oben: mit dem Förderkorb zur Hängebank, im Leitstand den Notruf senden (läuft nur, solange man dort steht) und damit den
+  Ausweis der Bunkerleitung bekommen, dann auf der Chefetage am Holotisch im Privatlabor **Schacht 9 versiegeln**: 90
+  Sekunden im Labor halten, mit zwei Bosswellen aus Spezialgegnern. Nach jedem Abschnitt
   wählt man eine von drei Karten (Kräfte wie Kopfjäger, Blutdurst oder Kettenreaktion, dazu Aufsatz, Anzugmodul,
   Resonanz oder Punkte), danach sind alle Waffen voll. Die Schotte auf dem Weg öffnet nur der Run. Kernsplitter gibt
   es je geschafftem Abschnitt, ein ganzer Run bringt deutlich mehr als der Wellen-Modus.

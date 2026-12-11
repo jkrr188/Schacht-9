@@ -12,7 +12,7 @@ extends Control
 
 const EINTRAEGE := [
 	{"titel": "Bunker", "text": "Wellen überleben, Schotte kaufen, den Strom einschalten", "pfad": Steuerung.BUNKER, "animation": "Walk"},
-	{"titel": "Run", "text": "Lager halten, Proben bergen, das Reaktorwesen besiegen", "pfad": Steuerung.BUNKER,
+	{"titel": "Run", "text": "Vom Lager bis zur Chefetage: Proben bergen, Reaktorwesen besiegen, Schacht 9 versiegeln", "pfad": Steuerung.BUNKER,
 		"modus": Steuerung.RUN, "animation": "Run"},
 	{"titel": "Zombie-Grube", "text": "Nur zum Spaß: von oben in die Grube schießen, kein Körperkontakt", "pfad": Steuerung.GRUBE, "animation": "Idle_Attack"},
 	{"titel": "Schießstand", "text": "Waffen testen: Ziele, Entfernungen, Schaden je Sekunde", "pfad": Steuerung.SCHIESSSTAND, "animation": "Idle"},

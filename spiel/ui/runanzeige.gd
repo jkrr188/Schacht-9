@@ -1,6 +1,6 @@
 class_name RunAnzeige
 extends Control
-## Run-Modus im HUD: oben in der Mitte die drei Abschnitte (der aktuelle gelb, geschaffte grün), darunter das Ziel.
+## Run-Modus im HUD: oben in der Mitte die fünf Abschnitte (der aktuelle gelb, geschaffte grün), darunter das Ziel.
 ## Ist das Reaktorwesen erwacht, zeigt ein breiter Balken darunter sein Leben.
 
 const KNOCHEN := Color(0.9, 0.86, 0.76)
@@ -84,6 +84,8 @@ func _draw() -> void:
 
 
 func _schritte_zeigen() -> void:
+	if regie and _boss_name.visible and not (is_instance_valid(regie.boss) and not regie.boss.ist_tot()):
+		_boss_name.visible = false   # Reaktorwesen besiegt: weiter mit Akt 2
 	var jetzt := regie.abschnitt if regie else 0
 	var geschafft := regie.abschnitte_geschafft if regie else 0
 	for i in schritte.size():

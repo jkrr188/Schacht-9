@@ -106,7 +106,8 @@ func waehle_einstieg(spieler_ort: Vector3, jetzt: float) -> Einstieg:
 	return auswahl[-1].e
 
 
-func _spawne() -> bool:
+## art: Spezialgegner, der auf jeden Fall kommen soll (Bosswelle im Run); leer = wie die Welle es würfelt.
+func _spawne(art := "") -> bool:
 	var jetzt := Time.get_ticks_msec() / 1000.0
 	var e := waehle_einstieg(bunker.spieler.global_position, jetzt)
 	if e == null:
@@ -121,7 +122,8 @@ func _spawne() -> bool:
 		"schaden": Wellen.schaden(stufe),
 		"ziel": bunker.spieler,
 	}
-	var art := Spezialgegner.waehlen(welle, _zufall, Wellen.LEBEN_FAKTOR[stufe])
+	if art == "":
+		art = Spezialgegner.waehlen(welle, _zufall, Wellen.LEBEN_FAKTOR[stufe])
 	if art != "":
 		werte = Spezialgegner.werte(art, werte)
 	var z := Zombie.new().einrichten(werte)

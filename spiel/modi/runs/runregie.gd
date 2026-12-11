@@ -1,22 +1,27 @@
 class_name RunRegie
 extends Regie
-## Regie im Run-Modus: führt auf fester Strecke durch Lager, Labor und Reaktorhalle (Run.ABSCHNITTE). Die Zombies
+## Regie im Run-Modus: führt auf fester Strecke durch Lager, Labor und Reaktorhalle (Akt 1), dann mit dem Förderkorb
+## hinauf in den Leitstand und ins Privatlabor der Chefetage (Akt 2, Run.ABSCHNITTE). Die Zombies
 ## schickt sie wie im Wellen-Modus (Regie: Einstiege der offenen Bereiche, Spezialgegner, Nachzügler), nur das Tempo
 ## bestimmt der Abschnitt:
 ##   Lager: Wellen wie im Wellen-Modus halten.
 ##   Labor: Zombies rücken ohne Pause nach, bis alle Proben aus den Kühlschränken (Probenschrank) geborgen sind; jede
 ##          Probe löst Alarm aus und lockt mehr an. Danach die letzten erledigen.
 ##   Reaktorhalle: ruhig, bis man hineingeht, dann erwacht das Reaktorwesen (gegner/boss/) mit Begleitern und Helfern.
+##   Leitstand: Der Förderkorb fährt (Notstrom), oben läuft der Notruf nur, solange man im Leitstand steht; Zombies
+##          rücken ohne Pause nach. Ist er gesendet, gibt es den Ausweis der Bunkerleitung für die Chefetage.
+##   Privatlabor: Am Holotisch startet man die Versiegelung von Schacht 9; sie läuft nur, solange man im Labor bleibt,
+##          bei einem und zwei Dritteln kommt eine Bosswelle aus Spezialgegnern. Versiegelt = Run geschafft.
 ## Ist ein Ziel erfüllt und kein Zombie mehr übrig, kommt die Kartenwahl (ui/kartenwahl.gd, Runkarten), danach sind alle
 ## Waffen voll und das Schott zum nächsten Abschnitt fährt hoch. Die Schotte auf dem Weg kann man nicht kaufen.
 
-signal abschnitt_beginnt(nummer: int)      ## 0 = Lager, 1 = Labor, 2 = Reaktorhalle
+signal abschnitt_beginnt(nummer: int)      ## 0 = Lager, 1 = Labor, 2 = Reaktorhalle, 3 = Leitstand, 4 = Privatlabor
 signal ziel_geaendert(text: String)
 signal ansage(text: String, farbe: Color)
 signal karten_gezogen(karten: Array)
 signal boss_erscheint(boss: Zombie)
 
-enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, GESCHAFFT }
+enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, SENDEN, SIEGEL, GESCHAFFT }
 
 const FARBE := Color(1.0, 0.82, 0.35)
 ## Kühlschränke im Labor (Rohmaß, Ort an der Wand, blick in den Raum); zufällig Run.ABSCHNITTE[1].menge davon mit Probe.
@@ -32,6 +37,7 @@ const SCHRAENKE_ROH := [
 const BOSS_ROH := Vector3(0, 0.05, -44.5)                                         ## hinter dem Reaktorkern
 const MUNITION_ROH := {"ort": Vector3(-11.6, 0, -32.0), "blick": Vector3(1, 0, 0)}   ## Munitionskiste neben dem Eingang
 const MUNITION_PAUSE := 30.0
+const SIEGEL_TISCH := 6.2   ## Holotisch im Privatlabor: so weit von der Nordwand, mittig (chefetage.gd)
 
 var phase := Phase.START
 var abschnitt := 0
@@ -46,12 +52,19 @@ var genommen: Array[String] = []
 var karten: Array[Dictionary] = []
 var kartenwahl: Kartenwahl
 var munitionskiste: Kaufpunkt
+var siegel: Kaufpunkt              ## Holotisch im Privatlabor: startet die Versiegelung
+var sekunden := 0.0                ## gesendet bzw. versiegelt (Ziele auf Zeit)
+var versiegelung := false          ## läuft die Versiegelung?
+var bosswellen := 0                ## so viele Bosswellen sind gekommen
 
 var _start := Run.START_PAUSE
 var _ruhe := Run.LABOR_RUHE
 var _extra := 0                    ## so viele Zombies kommen noch zusätzlich (Alarm, Helfer)
 var _ende_in := 0.0
 var _munition_ab := 0.0
+var _boss_rest := 0                ## Spezialgegner der laufenden Bosswelle, die noch kommen
+var _ausweis_frei := false
+var _melden_in := 0.0
 
 
 func _ready() -> void:
@@ -62,6 +75,10 @@ func _ready() -> void:
 	_schotte_sperren()
 	_schraenke_aufstellen()
 	_munitionskiste_aufstellen()
+	_siegel_aufstellen()
+	if bunker.ausweis_punkt:
+		bunker.ausweis_punkt.pruefung = func(_sp: Spieler) -> String:
+			return "" if _ausweis_frei else "Erst den Notruf senden"
 	bunker.navigation_backen()
 
 
@@ -94,6 +111,10 @@ func _physics_process(delta: float) -> void:
 				boss_wecken()
 		Phase.BOSS:
 			_nachschub(delta, Run.BOSS_BEGLEITER, Run.BOSS_ABSTAND)
+		Phase.SENDEN:
+			_senden(delta)
+		Phase.SIEGEL:
+			_versiegeln(delta)
 		Phase.GESCHAFFT:
 			_ende_in -= delta
 			if _ende_in <= 0.0:
@@ -111,6 +132,12 @@ func abschnitt_starten(i: int) -> void:
 	var s := _schott(a.von, a.bereich)
 	if s:
 		s.oeffnen()
+	for paar: Array in a.get("weg", []):
+		var w := _schott(paar[0], paar[1])
+		if w:
+			w.oeffnen()
+	if a.get("korb", false):
+		_korb_bereit()
 	laeuft = false
 	match int(a.ziel):
 		Run.Ziel.HALTEN:
@@ -127,6 +154,16 @@ func abschnitt_starten(i: int) -> void:
 		Run.Ziel.BOSS:
 			phase = Phase.REAKTOR
 			munitionskiste.aktiv = true
+		Run.Ziel.SENDEN, Run.Ziel.SIEGEL:
+			phase = Phase.SENDEN if int(a.ziel) == Run.Ziel.SENDEN else Phase.SIEGEL
+			welle = Run.SENDEN_WELLE if phase == Phase.SENDEN else Run.SIEGEL_WELLE
+			statistik.welle = welle
+			sekunden = 0.0
+			_bis_naechster = 2.0
+			laeuft = true
+			if phase == Phase.SIEGEL:
+				_ausweis_geben()   # falls er im Leitstand liegen geblieben ist
+				siegel.aktiv = true
 	abschnitt_beginnt.emit(i)
 	ansage.emit(tr("Abschnitt %d · %s") % [i + 1, tr(a.auftrag)], FARBE)
 	_ziel_melden()
@@ -331,24 +368,141 @@ func _helfer(anzahl: int) -> void:
 	ansage.emit("Das Reaktorwesen ruft Hilfe", Color(1.0, 0.45, 0.35))
 
 
+## Das Reaktorwesen stirbt: Der Kern reißt alle übrigen Zombies mit, danach geht es mit Akt 2 weiter (Karten, Förderkorb).
 func _boss_tot(_z: Zombie, zone: StringName) -> void:
 	statistik.kills += 1
 	if zone == &"kopf":
 		statistik.kopfschuesse += 1
+	if abschnitt >= Run.anzahl() - 1:
+		_geschafft("Das Reaktorwesen ist besiegt")
+		return
+	phase = Phase.AUFRAEUMEN
+	laeuft = false
+	_extra = 0
+	_alle_erledigen()
+	ansage.emit("Das Reaktorwesen ist besiegt", Color(0.5, 1.0, 0.55))
+	_ziel_melden()
+
+
+## Letztes Ziel erfüllt: alle übrigen Zombies fallen um, nach vier Sekunden kommt das Endbild.
+func _geschafft(text: String) -> void:
 	phase = Phase.GESCHAFFT
 	abschnitte_geschafft = Run.anzahl()
 	statistik.abschnitte = abschnitte_geschafft
 	statistik.geschafft = true
 	laeuft = false
 	_extra = 0
+	_boss_rest = 0
 	_ende_in = 4.0
-	# der sterbende Kern reißt alle übrigen Zombies mit
+	_alle_erledigen()
+	abschnitt_beginnt.emit(abschnitt)
+	ansage.emit(text, Color(0.5, 1.0, 0.55))
+	ziel_geaendert.emit("Run geschafft")
+
+
+func _alle_erledigen() -> void:
 	for z: Zombie in lebend.duplicate():
 		if is_instance_valid(z) and not z.ist_tot():
 			z.treffer(z.leben + 1.0, &"koerper", z.global_position, Vector3.UP)
-	abschnitt_beginnt.emit(abschnitt)
-	ansage.emit("Das Reaktorwesen ist besiegt", Color(0.5, 1.0, 0.55))
-	ziel_geaendert.emit("Run geschafft")
+
+
+# --- Akt 2: Leitstand und Privatlabor --------------------------------------------------------------
+
+## Notstrom an und Förderkorb in Betrieb (im Run kann man ihn nicht kaufen).
+func _korb_bereit() -> void:
+	var korb := bunker.foerderkorb
+	if korb == null or korb.zustand != Foerderkorb.Zustand.GESPERRT:
+		return
+	bunker.licht.strom_an()
+	korb.instandsetzen()
+
+
+func _etage_spieler() -> int:
+	return BunkerPlan.etage_von(bunker.spieler.global_position.y)
+
+
+## Notruf: läuft nur, solange der Spieler im Leitstand steht; Zombies kommen, sobald er oben ist.
+func _senden(delta: float) -> void:
+	if _etage_spieler() >= int(Run.abschnitt(abschnitt).etage):
+		_nachschub(delta, Run.oben_max(stufe), Wellen.abstand(welle) * Run.LABOR_ABSTAND)
+	if _bereich_spieler() == BunkerPlan.LEITSTAND:
+		sekunden += delta
+		stand = Run.prozent(abschnitt, sekunden)
+		if sekunden >= float(Run.abschnitt(abschnitt).menge):
+			notruf_gesendet()
+			return
+	_melden_alle(delta)
+
+
+func notruf_gesendet() -> void:
+	phase = Phase.AUFRAEUMEN
+	stand = 100
+	_extra = 0
+	_ausweis_geben()
+	ansage.emit("Notruf gesendet · der Ausweis der Bunkerleitung gehört dir", FARBE)
+	_ziel_melden()
+
+
+## Gibt den Ausweis der Bunkerleitung frei und steckt ihn gleich ein: Der Förderkorb fährt dann bis zur Chefetage.
+func _ausweis_geben() -> void:
+	_ausweis_frei = true
+	var k := bunker.ausweis_punkt
+	if k and is_instance_valid(k) and k.aktiv:
+		k.benutzen(bunker.spieler)
+	elif bunker.foerderkorb and not bunker.foerderkorb.ausweis:
+		bunker.foerderkorb.ausweis_nehmen()
+
+
+## Versiegelung: Zombies kommen, sobald man auf der Chefetage ist; der Fortschritt läuft nur im Privatlabor.
+func _versiegeln(delta: float) -> void:
+	if _etage_spieler() >= int(Run.abschnitt(abschnitt).etage):
+		_nachschub(delta, Run.oben_max(stufe), Wellen.abstand(welle) * Run.LABOR_ABSTAND)
+	if versiegelung and _bereich_spieler() == BunkerPlan.PRIVATLABOR:
+		sekunden += delta
+		stand = Run.prozent(abschnitt, sekunden)
+		var dauer := float(Run.abschnitt(abschnitt).menge)
+		while bosswellen < Run.BOSSWELLEN.size() and sekunden >= float(Run.BOSSWELLEN[bosswellen]) * dauer:
+			bosswelle()
+		if sekunden >= dauer:
+			_geschafft("Schacht 9 ist versiegelt")
+			return
+	_melden_alle(delta)
+
+
+func versiegeln_starten() -> void:
+	if phase != Phase.SIEGEL or versiegelung:
+		return
+	versiegelung = true
+	siegel.aktiv = false
+	Tarnung.laerm(get_tree(), siegel.global_position, Run.PROBE_LAERM)
+	ansage.emit("Versiegelung läuft · halte das Privatlabor", FARBE)
+	_ziel_melden()
+
+
+## Bosswelle: ein Schub Spezialgegner, laut angekündigt.
+func bosswelle() -> void:
+	bosswellen += 1
+	_boss_rest += Run.BOSSWELLE
+	_bis_naechster = 0.3
+	Tarnung.laerm(get_tree(), siegel.global_position, 60.0)
+	ansage.emit(tr("Bosswelle %d von %d") % [bosswellen, Run.BOSSWELLEN.size()], Color(1.0, 0.45, 0.35))
+
+
+func _melden_alle(delta: float) -> void:
+	_melden_in -= delta
+	if _melden_in <= 0.0:
+		_melden_in = 0.5
+		_ziel_melden()
+
+
+func _siegel_aufstellen() -> void:
+	var raum := BunkerPlan.raum("privatlabor")
+	var r: Rect2 = raum.rechteck
+	siegel = Kaufpunkt.new().einrichten("Schacht 9 versiegeln", 0, null, 2.8)
+	siegel.position = Vector3(r.get_center().x, float(raum.y) + 1.1, r.position.y + SIEGEL_TISCH)
+	siegel.aktiv = false
+	siegel.benutzt.connect(func(_sp: Spieler): versiegeln_starten())
+	bunker.add_child(siegel)
 
 
 func _run_ende() -> void:
@@ -374,6 +528,14 @@ func spieler_gestorben() -> void:
 func _nachschub(delta: float, max_lebend: int, abstand: float) -> void:
 	_bis_naechster -= delta
 	if _bis_naechster > 0.0:
+		return
+	if _boss_rest > 0:
+		var art: String = Run.BOSSWELLE_ARTEN[_zufall.randi() % Run.BOSSWELLE_ARTEN.size()]
+		if _spawne(art):
+			_boss_rest -= 1
+			_bis_naechster = 0.8
+		else:
+			_bis_naechster = 0.5
 		return
 	if _extra > 0 and lebend.size() < max_lebend + _extra:
 		if _spawne():
@@ -435,6 +597,21 @@ func ziel_text() -> String:
 			return "Geh in die Reaktorhalle · Munitionskiste am Eingang"
 		Phase.BOSS:
 			return Run.abschnitt(abschnitt).auftrag
+		Phase.AUFRAEUMEN:
+			if int(Run.abschnitt(abschnitt).ziel) == Run.Ziel.BOSS:
+				return "Erledige die letzten Zombies"
+		Phase.SENDEN:
+			if _etage_spieler() < int(Run.abschnitt(abschnitt).etage):
+				return "Fahr mit dem Förderkorb zur Hängebank"
+			if _bereich_spieler() != BunkerPlan.LEITSTAND:
+				return tr("Zurück in den Leitstand · Notruf %d %%") % stand
+		Phase.SIEGEL:
+			if _etage_spieler() < int(Run.abschnitt(abschnitt).etage):
+				return "Fahr mit dem Förderkorb zur Chefetage"
+			if not versiegelung:
+				return "Starte die Versiegelung am Holotisch im Privatlabor"
+			if _bereich_spieler() != BunkerPlan.PRIVATLABOR:
+				return tr("Zurück ins Privatlabor · Versiegelung %d %%") % stand
 		Phase.GESCHAFFT:
 			return "Run geschafft"
 	return Run.ziel_text(abschnitt, stand)
@@ -462,6 +639,10 @@ func _schotte_sperren() -> void:
 		var s := _schott(a.von, a.bereich)
 		if s:
 			s.sperren(tr("öffnet sich gleich") if i == 0 else tr("öffnet sich nach: %s") % tr(Run.abschnitt(i - 1).name))
+		for paar: Array in a.get("weg", []):
+			var w := _schott(paar[0], paar[1])
+			if w:
+				w.sperren(tr("öffnet sich nach: %s") % tr(Run.abschnitt(i - 1).name))
 	for paar: Array in Run.ZU:
 		var s := _schott(paar[0], paar[1])
 		if s:

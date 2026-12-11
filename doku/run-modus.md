@@ -1,11 +1,13 @@
 # Run-Modus
 
 Der ernste Gegenpol zu den Endlos-Wellen: feste Länge, ein Ziel, ein Ende. Ein Run spielt im bestehenden Bunker und
-führt auf einer festen Strecke durch drei Abschnitte. Im Hauptmenü ist er der Eintrag „Run“ (lädt dieselbe Map wie
+führt auf einer festen Strecke durch fünf Abschnitte in zwei Akten: Akt 1 unten (Lager, Labor, Reaktorhalle), Akt 2 mit
+dem Förderkorb nach oben (Leitstand, Privatlabor der Chefetage). Im Hauptmenü ist er der Eintrag „Run“ (lädt dieselbe Map wie
 „Bunker“, `Steuerung.modus = Steuerung.RUN`).
 
 Joni hat am 9.12.2026 den Vorschlag so bestätigt: fester Weg Schachthalle → Lager → Labor → Reaktorhalle, je Abschnitt ein
 anderes Ziel, danach drei Karten zur Wahl, ein erster Endboss, 25 bis 35 Minuten, Kernsplitter je geschafftem Abschnitt.
+Am 11.12.2026 kam Akt 2 dazu (Leitstand und Privatlabor über den Förderkorb), seitdem dauert ein ganzer Run etwa 35 bis 45 Minuten.
 Die offene Frage „jedes Mal anders oder feste Strecke“ ist so entschieden: feste Strecke, zufällig sind die Karten und
 welche Kühlschränke im Labor eine Probe haben.
 
@@ -16,9 +18,11 @@ welche Kühlschränke im Labor eine Probe haben.
 | Start | – | Nach drei Sekunden fährt das Schott zum Lager von selbst hoch. |
 | 1 Lager | 4 Wellen halten | Wellen wie im Wellen-Modus (Welle 1 bis 4). |
 | 2 Labor | 5 Proben bergen | Sieben Kühlschränke, fünf davon mit leuchtender Probe. Zombies rücken ohne Pause nach (so zäh wie Welle 5, jede Probe eine Welle mehr), jede Probe löst Alarm aus und lockt drei zusätzlich an. Wer nicht ins Labor geht, hat 25 Sekunden Ruhe. Danach die letzten erledigen. |
-| 3 Reaktorhalle | Reaktorwesen besiegen | Ruhig, bis man die Halle betritt. Neben dem Eingang steht eine Munitionskiste (kostenlos, alle 30 s). Das Reaktorwesen erwacht hinter dem Kern, dazu bis zu vier Begleiter. |
+| 3 Reaktorhalle | Reaktorwesen besiegen | Ruhig, bis man die Halle betritt. Neben dem Eingang steht eine Munitionskiste (kostenlos, alle 30 s). Das Reaktorwesen erwacht hinter dem Kern, dazu bis zu vier Begleiter. Stirbt es, reißt der Kern alle Zombies mit. |
+| 4 Leitstand | Notruf senden (60 s) | Der Run schaltet den Notstrom ein und setzt den Förderkorb in Betrieb. Unten bleibt es ruhig; oben rücken Zombies ohne Pause nach (zäh wie Welle 9). Der Notruf läuft nur, solange man im Leitstand steht. Danach gibt es den Ausweis der Bunkerleitung: Der Korb fährt bis zur Chefetage. |
+| 5 Privatlabor | Schacht 9 versiegeln (90 s) | Der Run öffnet Empfang → Direktion → Privatlabor. Am Holotisch startet man die Versiegelung; sie läuft nur im Privatlabor (Zombies zäh wie Welle 12). Bei einem und zwei Dritteln kommt eine Bosswelle aus fünf Spezialgegnern. Versiegelt: Alle Zombies fallen, Run geschafft. |
 
-Nach Lager und Labor kommt die Kartenwahl (drei Karten, eine nehmen), danach sind alle getragenen Waffen voll und das
+Nach jedem Abschnitt bis auf den letzten kommt die Kartenwahl (drei Karten, eine nehmen), danach sind alle getragenen Waffen voll und das
 Schott zum nächsten Abschnitt öffnet sich. Die Schotte auf dem Weg lassen sich nicht kaufen (`Schott.sperren`), das
 Schott Generator → Reaktor bleibt den ganzen Run zu. Kantine, Werkstatt und Generatorraum sind Nebenräume wie im
 Wellen-Modus (Werkbank, Resonanzkammer, Strom, Rohrpost, Anzugstation).
@@ -46,7 +50,7 @@ Ein Blockmann in 1,7-facher Größe (passt mit 3 m noch durch die Schotte) mit g
   (9,5 m/s, bis 1,7 s, prallt an Wänden ab). Wer im Weg steht, nimmt 50 Schaden.
 - **Stampfer**: steht der Spieler näher als 3,6 m, stampft er auf: 40 Schaden im Umkreis von 5,5 m, außen die Hälfte.
 - **Helfer**: bei zwei Dritteln und einem Drittel seines Lebens brüllt er und ruft fünf Zombies.
-- Stirbt er, reißt der Kern alle übrigen Zombies mit, nach vier Sekunden kommt das Endbild.
+- Stirbt er, reißt der Kern alle übrigen Zombies mit; danach Karten und Akt 2.
 
 ## Dateien
 
@@ -59,5 +63,5 @@ Ein Blockmann in 1,7-facher Größe (passt mit 3 m noch durch die Schotte) mit g
 | `gegner/boss/reaktorwesen.gd` | Verhalten des Endbosses |
 | `ui/kartenwahl.gd`, `ui/runanzeige.gd` | Kartenwahl, Abschnitte, Ziel und Boss-Balken im HUD |
 
-Tests: `teste_run`, `teste_runkarten` in `tests/test_logik.gd`, `teste_run` in `tests/test_ablauf.gd` (ein ganzer Run
-im Zeitraffer). Fotos: `foto.gd … run=1 [karten=1] [boss=1]`.
+Tests: `teste_run`, `teste_runkarten` in `tests/test_logik.gd`, `teste_run` und `teste_run_akt2` in `tests/test_ablauf.gd`
+(ein ganzer Run im Zeitraffer). Fotos: `foto.gd … run=1 [karten=1] [boss=1] [siegel=1]`.
