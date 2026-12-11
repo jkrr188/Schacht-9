@@ -45,8 +45,7 @@ func _haengebank() -> void:
 	# Deckung und Kram
 	_kabeltrommel(_ort(3.0, 0, 3.2), 35.0)
 	_leitwand(_ort(-3.2, 0, 5.6), 90.0)
-	for zz in [1.0, 1.75]:
-		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, zz + 1.2), 90.0, 1.9)
+	_spinde(_ort(0.26, 0, 2.6), Vector3(1, 0, 0))
 	bau.modell(PROPS + "blood_2.gltf", _ort(5.2, 0, -5.0), 110.0, 1.0, false)
 	# Schilder
 	_schild("HÄNGEBANK", _ort(_r.size.x / 2.0, 4.0, 0.03), Vector3(0, 0, 1), 0.011, Color(0.85, 0.82, 0.72, 0.8))
@@ -114,10 +113,10 @@ func _leitstand() -> void:
 		bau.block(_ort(glas_x, 1.55, gz), Vector3(0.1, 3.1, 0.1), _stahl, true)
 	bau.block(_ort(glas_x, 1.55, 7.6), Vector3(0.1, 3.1, 0.1), _stahl, true)
 	bau.block(_ort(glas_x, 3.1, t / 2.0), Vector3(0.12, 0.1, t - 2.4), _stahl, false)
-	bau.modell(STATION + "computer-system.glb", _ort(-2.0, 0, 0.6), 0.0, 1.8)
-	bau.modell(STATION + "computer-system.glb", _ort(-4.0, 0, 0.6), 0.0, 1.8)
-	_tisch(_ort(-3.4, 0, 8.4), 90.0, [STATION + "computer-screen.glb", STATION + "computer.glb"])   # vor der Rohrpost bleibt Platz
-	bau.modell(STATION + "chair-cushion.glb", _ort(-4.6, 0, 8.6), 90.0, 1.7, false)
+	_req("rechnerschrank", _ort(-2.0, 0, 0.6), 0.0)
+	_req("rechnerschrank", _ort(-4.0, 0, 0.6), 0.0)
+	_tisch(_ort(-3.4, 0, 8.4), -90.0, ["monitor", "rechner"])   # vor der Rohrpost bleibt Platz
+	_req("stuhl", _ort(-4.2, 0, 8.6), 90.0, {}, false)
 	_schild("→ FUNKZENTRALE", _ort(-0.03, 3.9, 13.3), Vector3(-1, 0, 0), 0.005)
 	_schild("FUNK", _ort(glas_x + 0.08, 2.6, 3.2), Vector3(1, 0, 0), 0.006, Color(0.8, 0.88, 0.85, 0.7))
 	# Pfeiler, Aktenschränke und Deckung im Westteil
@@ -125,11 +124,11 @@ func _leitstand() -> void:
 		bau.block(_ort(px, _raum.hoehe / 2.0, 12.6), Vector3(0.7, _raum.hoehe, 0.7), Stoffe.beton(Color(0.42, 0.42, 0.4), 0.85, 0.4))
 		bau.block(_ort(px, 0.6, 12.6), Vector3(0.74, 1.2, 0.74), Stoffe.warnstreifen(), false, 0.0, false)
 	for sz in [3.0, 3.75, 4.5]:
-		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, sz), 90.0, 1.9)
-	bau.modell(PROPS + "couch.gltf", _ort(12.0, 0, -1.0), 180.0, 1.3)
+		_req("aktenschrank", _ort(0.33, 0, sz), 90.0)
+	_req("sofa", _ort(12.0, 0, -0.6), 180.0, {"leder": Color(0.2, 0.22, 0.17)}, true, Vector3(1.2, 1.0, 1.0))
 	_munitionskiste(_ort(20.0, 0, -0.001), Vector3(0, 0, -1))   # Munition für alle Waffen auch oben
 	_brett(_ort(15.5, 1.7, -0.001), Vector3(0, 0, -1))
-	bau.modell(STATION + "chair.glb", _ort(13.0, 0, 11.6), 200.0, 1.7, false)
+	_req("stuhl", _ort(13.0, 0, 11.6), 200.0, {}, false)
 	bau.modell(PROPS + "blood_3.gltf", _ort(18.6, 0, 11.0), 40.0, 1.0, false)
 	bau.modell(PROPS + "blood_1.gltf", _ort(30.2, 0, 7.4), 100.0, 0.8, false)
 	# Licht: Neonröhren in zwei Reihen, kühl und sparsam; die Bildschirme leuchten selbst
@@ -185,7 +184,7 @@ func _pult(ort: Vector3) -> void:
 	schraeg.rotation_degrees.x = -28.0
 	var tasten := bau.block(ort + Vector3(0, 1.13, -0.285), Vector3(1.5, 0.2, 0.02), Stoffe.leucht(Color(0.1, 0.4, 0.32), 0.6), false, 0.0, false)
 	tasten.rotation_degrees.x = -28.0
-	bau.modell(STATION + "computer-screen.glb", ort + Vector3(0.6, 0.96, -0.05), 0.0, 1.5, false)
+	_req("monitor", ort + Vector3(0.6, 0.96, -0.05), 180.0, {}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.6, 0)), Vector3(2.6, 1.2, 0.95))
 
 
@@ -226,14 +225,14 @@ func _archiv() -> void:
 	# umgestürztes Regal lehnt am nächsten, davor verstreute Kisten
 	bau.block(_ort(4.3, 1.1, 5.95), Vector3(0.5, 2.6, 2.4), Stoffe.metall(Color(0.2, 0.2, 0.19), 0.6, 0.6), false, 0.0).rotation_degrees.z = -32.0
 	bau.kollision(Transform3D(Basis.IDENTITY, _ort(4.5, 0.9, 5.95)), Vector3(1.6, 1.8, 2.4))
-	bau.modell(FABRIK + "box-small.glb", _ort(5.6, 0, 5.2), 30.0, 1.0, false)
-	bau.modell(FABRIK + "box-wide.glb", _ort(5.4, 0, 6.6), -20.0, 1.0, false)
+	_req("karton", _ort(5.6, 0, 5.2), 30.0, {}, false)
+	_req("karton", _ort(5.4, 0, 6.6), -20.0, {}, false)
 	# Aktenschränke an der Westwand, Leseecke mit Tisch und Sofa im Südosten
 	for sz in [2.0, 2.75, 3.5, 11.5, 12.25]:
-		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, sz), 90.0, 1.9)
-	_tisch(_ort(-3.6, 0, -4.4), 0.0, [STATION + "computer.glb"])
-	bau.modell(STATION + "chair.glb", _ort(-3.4, 0, -3.2), 170.0, 1.7, false)
-	bau.modell(PROPS + "couch.gltf", _ort(-4.0, 0, -1.0), 180.0, 1.3)
+		_req("aktenschrank", _ort(0.33, 0, sz), 90.0)
+	_tisch(_ort(-3.6, 0, -4.4), 0.0, ["monitor"])
+	_req("stuhl", _ort(-3.4, 0, -3.6), 170.0, {}, false)
+	_req("sofa", _ort(-4.0, 0, -0.6), 180.0, {"leder": Color(0.3, 0.2, 0.12)})
 	bau.modell(PROPS + "blood_2.gltf", _ort(9.2, 0, 8.6), 200.0, 1.0, false)
 	_brett(_ort(b / 2.0, 1.7, 0.001), Vector3(0, 0, 1))
 	_schild("ARCHIV", _ort(-0.03, 3.3, 4.0), Vector3(-1, 0, 0), 0.01, Color(0.85, 0.8, 0.68, 0.75))

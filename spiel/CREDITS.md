@@ -10,7 +10,7 @@ Alles, was nicht selbst gemacht ist, steht hier – mit Herkunft und Lizenz. Es 
 | `assets/station/*.glb` | Tische, Stühle, Betten, Spinde, Rechner | Kenney | [Space Station Kit](https://kenney.nl/assets/space-station-kit) | CC0 1.0 |
 | `assets/klang/*.ogg` | Schritte, Aufprall, Tropfen, Schleifen, Maschinenbrummen, Rechner | Kenney | [Impact Sounds](https://kenney.nl/assets/impact-sounds), [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) und ältere Kenney-Audiopakete | CC0 1.0 |
 
-Selbst gemacht (keine fremden Quellen): Spielcode, Materialien und Shader, die Blockmänner (Kästen, Kleidung, Gesichter und
+Selbst gemacht (keine fremden Quellen): Spielcode, Materialien und Shader, die Requisiten des Bunkers (`assets/bunker/*.glb`, Möbel, Lagergut, Technik und Lampen, gebaut mit Blender aus `blender/bunker/requisiten.py`), die Blockmänner (Kästen, Kleidung, Gesichter und
 Pixeltexturen entstehen in `gegner/` aus Code, nach keinem Vorbild aus einem anderen Spiel), der Bunker (Wände, Böden, Schotte, Tanks,
 Reaktor, Regale, Lampen – alles aus Code gebaut), Schießstand, Wandkauf-Tafeln, Symbol sowie die Klänge aller Waffen (Schuss je Waffenart, Pumpe, Patrone),
 Trefferanzeige (werden beim Start prozedural erzeugt, `klang/klang.gd`), die Bodenschichten der Schritte (`klang/boden.gd`)

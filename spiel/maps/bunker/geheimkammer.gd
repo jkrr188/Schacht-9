@@ -105,8 +105,8 @@ func _kammer() -> void:
 	bau.block(bett + Vector3(-0.65, 0.39, 0), Vector3(0.45, 0.1, 0.5), Stoffe.farbe(Color(0.5, 0.48, 0.4), 0.95), false, 0.0, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, bett + Vector3(0, 0.2, 0)), Vector3(1.9, 0.4, 0.8))
 	# (der Fuß der Rampe bleibt frei: Kisten stehen an der Südwand)
-	bau.modell(FABRIK + "box-large.glb", _ort(1.0, 0, t - 0.9), 12.0, 1.1)
-	bau.modell(FABRIK + "box-small.glb", _ort(2.3, 0, t - 0.7), -20.0, 1.0)
+	_req("kiste_holz", _ort(1.0, 0, t - 0.9), 12.0)
+	_req("kiste_stahl", _ort(2.3, 0, t - 0.7), -20.0)
 	bau.modell(PROPS + "blood_2.gltf", _ort(4.0, 0, 8.0), 70.0, 0.9, false)
 	# Strichliste an der Südwand: Der Posten hat mitgezählt
 	var striche := ""

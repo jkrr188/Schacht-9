@@ -1,0 +1,130 @@
+class_name Requisit
+extends RefCounted
+## Requisiten aus Blender aufstellen: Möbel, Lagergut, Technik und Licht aus res://assets/bunker/*.glb (gebaut mit
+## blender/bunker/requisiten.py). Jedes Modell ist ein Netz mit wenigen Materialien; deren Namen sagen die Art
+## („holz“, „lack-rot“, „leucht-schirm“ …), Godot setzt dafür die Werkstoffe des Bunkers ein (Stoffe.holz, Stoffe.metall, …).
+##
+## Zusammengelegte Stoffe (Name „modell:art“) sind weiß und bekommen ihre Farbe aus den Eckfarben des Modells; darin
+## steckt auch die in Blender gebackene Verdeckung (Fugen, Unterseiten, Boden). Eigene Stoffe (ohne „:“) tragen ihre
+## Farbe selbst und lassen sich je Aufstellung umfärben (farben = {"leder": Color(…)} oder ein Material).
+## Netze und Materialien gibt es nur einmal: Alle Aufstellungen eines Modells teilen sie.
+
+const ORDNER := "res://assets/bunker/"
+## Arten und welcher Werkstoff dafür steht (Rest: Stoffe.farbe)
+const METALLE := ["lack", "stahl", "chrom", "messing", "gold", "kupfer"]
+const AB_SCHATTEN := 0.7   ## Modelle mit kleinerer Diagonale werfen keinen Schatten (spart Schattenzeichnen)
+
+static var _netze := {}      ## Name → Mesh (Materialien ersetzt)
+static var _stoffe := {}     ## Schlüssel → Material
+static var _leucht := {}     ## Modell/Stoff → Leuchtmaterial (zum Schalten am Netz)
+
+
+## Stellt das Modell name auf: ort = Fußpunkt, drehung in Grad um y (0 = Vorderseite nach +z). fest: Kollisionsbox
+## aus dem Umriss (wie Bau.modell), kollision gibt sie stattdessen in Modellmaßen vor (Mitte und Größe).
+static func stellen(bau: Bau, name: String, ort: Vector3, drehung := 0.0, farben := {}, fest := true,
+		skala := Vector3.ONE, kollision := AABB()) -> MeshInstance3D:
+	var netz := netz_von(name)
+	if netz == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = netz
+	mi.position = ort
+	mi.rotation.y = deg_to_rad(drehung)
+	mi.scale = skala
+	mi.layers = bau.ebene
+	if (netz.get_aabb().size * skala).length() < AB_SCHATTEN:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in netz.get_surface_count():
+		var alt := netz.surface_get_material(i)
+		var schluessel := _art_name(alt.resource_name if alt else "")
+		var wahl: Variant = farben.get(schluessel, farben.get(schluessel.get_slice("-", 0), null))
+		if wahl is Material:
+			mi.set_surface_override_material(i, wahl)
+		elif wahl is Color:
+			mi.set_surface_override_material(i, _stoff(schluessel, wahl, alt))
+	bau.wurzel.add_child(mi)
+	if fest:
+		var box := kollision if kollision.size != Vector3.ZERO else netz.get_aabb()
+		var b := Basis(Vector3.UP, deg_to_rad(drehung))
+		bau.kollision(Transform3D(b, ort + b * (box.get_center() * skala)), box.size * skala)
+	return mi
+
+
+## Netz eines Modells mit den Werkstoffen des Bunkers (einmal geladen, dann geteilt). null, wenn es fehlt.
+static func netz_von(name: String) -> Mesh:
+	if _netze.has(name):
+		return _netze[name]
+	var pfad := ORDNER + name + ".glb"
+	if not ResourceLoader.exists(pfad):
+		push_warning("Requisit fehlt: " + pfad)
+		_netze[name] = null
+		return null
+	var szene: Node = (load(pfad) as PackedScene).instantiate()
+	var quelle: MeshInstance3D = szene if szene is MeshInstance3D else szene.find_children("*", "MeshInstance3D", true, false)[0]
+	var netz: Mesh = quelle.mesh
+	for i in netz.get_surface_count():
+		var alt := netz.surface_get_material(i)
+		var name_stoff := alt.resource_name if alt else ""
+		var neu := _stoff(_art_name(name_stoff), _grundfarbe(alt), alt, name_stoff.contains(":"))
+		if neu is StandardMaterial3D and (neu as StandardMaterial3D).emission_enabled:
+			_leucht["%s/%s" % [name, _art_name(name_stoff)]] = neu
+		netz.surface_set_material(i, neu)
+	szene.free()
+	_netze[name] = netz
+	return netz
+
+
+## Leuchtender Stoff eines Modells (z. B. „leucht-schirm“), damit ihn Beleuchtung am Netz schalten kann.
+static func leuchtstoff(name: String, stoff: String) -> StandardMaterial3D:
+	netz_von(name)
+	return _leucht.get("%s/%s" % [name, stoff], null)
+
+
+## „monitor:farbe.2“ → „farbe“, „leucht-schirm“ bleibt.
+static func _art_name(n: String) -> String:
+	var s := n.get_slice(":", 1) if n.contains(":") else n
+	return s.get_slice(".", 0)
+
+
+static func _grundfarbe(alt: Material) -> Color:
+	return (alt as BaseMaterial3D).albedo_color if alt is BaseMaterial3D else Color.WHITE
+
+
+## Werkstoff zu einer Art in einer Farbe, mit Eckfarben als Faktor (Verdeckung und bei zusammengelegten Stoffen die Farbe).
+static func _stoff(art_voll: String, farbe: Color, alt: Material, weiss := false) -> Material:
+	var art := art_voll.get_slice("-", 0)
+	var rau := (alt as BaseMaterial3D).roughness if alt is BaseMaterial3D else 0.7
+	var metall := (alt as BaseMaterial3D).metallic if alt is BaseMaterial3D else 0.0
+	if weiss:
+		farbe = Color.WHITE
+	var schluessel := "%s|%s|%.2f|%.2f" % [art_voll if art in ["leucht", "glas"] else art, farbe, rau, metall]
+	if _stoffe.has(schluessel):
+		return _stoffe[schluessel]
+	var basis: BaseMaterial3D
+	match art:
+		"holz":
+			basis = Stoffe.holz(farbe, rau)
+		"beton":
+			basis = Stoffe.beton(farbe, rau, 0.5)
+		"dunkel":
+			basis = Stoffe.dunkel()
+		"warn":
+			basis = Stoffe.warnstreifen()
+		"gitter":
+			basis = Stoffe.gitter()
+		"glas":
+			var a := (alt as BaseMaterial3D).albedo_color.a if alt is BaseMaterial3D else 0.2
+			basis = Stoffe.glas(Color(farbe.r, farbe.g, farbe.b, minf(a, 0.6)))
+		"leucht":
+			var energie := 1.5
+			if alt is BaseMaterial3D and (alt as BaseMaterial3D).emission_enabled:
+				energie = maxf((alt as BaseMaterial3D).emission_energy_multiplier, 0.3)
+			basis = Stoffe.leucht(farbe, energie)
+		_:
+			basis = Stoffe.metall(farbe, rau, metall) if art in METALLE else Stoffe.farbe(farbe, rau)
+	var m := basis.duplicate() as BaseMaterial3D
+	if art not in ["leucht", "glas", "gitter", "warn"]:
+		m.vertex_color_use_as_albedo = true
+	_stoffe[schluessel] = m
+	return m

@@ -184,8 +184,8 @@ func _ausgabe() -> void:
 		_glimmen(wand + Vector3(-1.1, 2.4, z - tief / 2.0), BERNSTEIN, 6.0, 8.0, leiste, 0.0)
 	# Munitionskisten hinter dem Tresen, Helme auf dem Bord
 	for p: Array in [[-1.6, z0 + 1.0, 8.0], [-1.7, z0 + 1.9, -5.0], [-1.6, z0 + 8.6, 3.0]]:
-		bau.modell(FABRIK + "box-large.glb", _ort(p[0], 0, p[1]), p[2], 1.1)
-	bau.modell(FABRIK + "box-wide.glb", _ort(-1.65, 0.62, z0 + 1.45), 4.0, 1.0, false)
+		_req("kiste_stahl", _ort(p[0], 0, p[1]), p[2] + 90.0)
+	_req("munitionsdose", _ort(-1.65, 0.45, z0 + 1.0), 94.0, {}, false)
 	# Kaufbares im Osten: Wandwaffe und Munitionskiste an der Südwand, Kern-Granaten an der Nordwand
 	bunker.wandkauf("schnellfeuerpistole", _wand("s", 22.6), Vector3(0, 0, -1))
 	_munitionskiste(_wand("s", -2.2), Vector3(0, 0, -1))

@@ -144,7 +144,7 @@ func _funk_leben() -> void:
 		bau.block(pult + Vector3(-0.1, 0.905, -0.9 + i * 0.26), Vector3(0.12, 0.02, 0.12), Stoffe.leucht([Color(0.9, 0.55, 0.15), Color(0.3, 0.9, 0.5)][i % 2], 1.2), false, 0.0, false)
 	_umschalter(pult + Vector3(-0.1, 0.95, 0), Vector3(1, 0, 0), schirme, "Sender wechseln", false)
 	for z in [-0.7, 0.7]:
-		bau.modell(STATION + "chair-cushion.glb", pult + Vector3(0.9, 0, z), 90.0, 1.7, false)
+		_req("stuhl", pult + Vector3(0.9, 0, z), 90.0, {}, false)
 	_ding("dose", pult.x + 0.1, 0.9, pult.z + 1.1, 2)
 	_ding("glas", pult.x + 0.12, 0.9, pult.z - 1.15)
 
