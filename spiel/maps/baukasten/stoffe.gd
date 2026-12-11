@@ -239,3 +239,148 @@ static func _dreifach(m: StandardMaterial3D, uv: float) -> void:
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * uv
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+# --- Werkstoffe der unteren Etagen: gezeichnete Kacheln mit Relief ---------------------------------
+
+## Baut ein Material aus zwei Bildern: farbe(x, y) liefert den Farbton, hoehe(x, y) das Relief (0..1), aus dem die
+## Normalen entstehen. x und y laufen von 0 bis n - 1, die Kachel wiederholt sich.
+static func _relief(n: int, farbe: Callable, hoehe: Callable, staerke: float) -> StandardMaterial3D:
+	var bild := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var berg := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			bild.set_pixel(x, y, farbe.call(x, y))
+			var h: float = hoehe.call(x, y)
+			berg.set_pixel(x, y, Color(h, h, h))
+	bild.generate_mipmaps()
+	berg.bump_map_to_normal_map(staerke)
+	berg.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(bild)
+	m.normal_enabled = true
+	m.normal_texture = ImageTexture.create_from_image(berg)
+	return m
+
+
+## Stahlpaneel: genietete Blechtafeln mit Fugen, Laufspuren von Rost und Schmutz. feld = Kantenlänge einer Tafel in Metern.
+static func paneel(grund: Color, feld := 1.2, rauheit := 0.5, metallisch := 0.55) -> StandardMaterial3D:
+	var k := "paneel%s%s%s%s" % [grund, feld, rauheit, metallisch]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var schmutz := rauschen(0.05, 3, 61)
+	var spur := rauschen(0.09, 2, 62)
+	var nieten: Array[Vector2] = [Vector2(16, 16), Vector2(128, 16), Vector2(240, 16), Vector2(16, 128), Vector2(240, 128),
+		Vector2(16, 240), Vector2(128, 240), Vector2(240, 240)]
+	var niete := func(x: int, y: int) -> bool:
+		for p in nieten:
+			if Vector2(x, y).distance_to(p) < 5.0:
+				return true
+		return false
+	var farbe := func(x: int, y: int) -> Color:
+		var r := mini(mini(x, n - 1 - x), mini(y, n - 1 - y))
+		if r < 3:
+			return grund.darkened(0.72)
+		if niete.call(x, y):
+			return grund.lightened(0.28)
+		var c := grund.lightened(0.16) if r < 6 else grund
+		var lauf := (spur.get_noise_2d(x * 3.0, y * 0.12) + 1.0) * 0.5
+		c = c.darkened(clampf(lauf - 0.58, 0.0, 0.3) * 1.3 * (float(y) / n + 0.3))
+		return c.lerp(Color(0.32, 0.17, 0.08), clampf((schmutz.get_noise_2d(x, y) - 0.38) * 2.2, 0.0, 0.55))
+	var hoehe := func(x: int, y: int) -> float:
+		var r := mini(mini(x, n - 1 - x), mini(y, n - 1 - y))
+		if r < 3:
+			return 0.0
+		if niete.call(x, y):
+			return 1.0
+		return 0.55 if r < 6 else 0.5
+	var m := _relief(n, farbe, hoehe, 5.0)
+	m.metallic = metallisch
+	m.roughness = rauheit
+	m.metallic_specular = 0.6
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Schalbeton: gegossene Tafeln mit Stoßfugen im Verband, Ankerlöchern und dunklen Laufspuren unter den Fugen.
+static func schalbeton(grund: Color, feld := 2.6) -> StandardMaterial3D:
+	var k := "schal%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var wolke := rauschen(0.018, 4, 71)
+	var korn := rauschen(0.2, 2, 72)
+	var spur := rauschen(0.11, 2, 73)
+	var tief := func(x: int, y: int) -> int:   # 1 = Fuge, 2 = Ankerloch
+		var xx := (x + int(y / 128) * 64) % 128
+		var yy := y % 128
+		if yy < 2 or xx < 2:
+			return 1
+		for p: Vector2 in [Vector2(32, 34), Vector2(96, 34), Vector2(32, 96), Vector2(96, 96)]:
+			if Vector2(xx, yy).distance_to(p) < 3.2:
+				return 2
+		return 0
+	var farbe := func(x: int, y: int) -> Color:
+		var t: int = tief.call(x, y)
+		if t > 0:
+			return grund.darkened(0.45 if t == 1 else 0.6)
+		var c := grund.darkened(0.16).lerp(grund.lightened(0.1), (wolke.get_noise_2d(x, y) + 1.0) * 0.5)
+		c = c.darkened((korn.get_noise_2d(x, y) + 1.0) * 0.04)
+		var lauf := (spur.get_noise_2d(x * 2.4, y * 0.08) + 1.0) * 0.5
+		return c.darkened(clampf(lauf - 0.55, 0.0, 0.3) * (1.0 - float(y % 128) / 128.0) * 1.1)
+	var hoehe := func(x: int, y: int) -> float:
+		return 0.0 if tief.call(x, y) > 0 else 0.5 + korn.get_noise_2d(x, y) * 0.08
+	var m := _relief(n, farbe, hoehe, 4.0)
+	m.roughness = 0.9
+	_dreifach(m, 2.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Riffelblech (Tränenblech) für Bühnen, Stege und Schwellen.
+static func riffelblech(grund: Color) -> StandardMaterial3D:
+	var k := "riffel%s" % grund
+	if _cache.has(k):
+		return _cache[k]
+	var traene := func(x: int, y: int) -> bool:
+		var p := Vector2(x % 32 - 16, y % 32 - 16)
+		if (int(x / 32) + int(y / 32)) % 2 == 0:
+			p = Vector2(p.y, p.x)
+		return absf(p.x) / 11.0 + absf(p.y) / 3.2 < 1.0
+	var farbe := func(x: int, y: int) -> Color:
+		return grund.lightened(0.22) if traene.call(x, y) else grund
+	var hoehe := func(x: int, y: int) -> float:
+		return 1.0 if traene.call(x, y) else 0.3
+	var m := _relief(128, farbe, hoehe, 6.0)
+	m.metallic = 0.8
+	m.roughness = 0.42
+	_dreifach(m, 2.5)
+	_cache[k] = m
+	return m
+
+
+## Versiegelter Hallenboden: farbiger Anstrich mit Dehnfugen, stumpfen Laufwegen und glänzenden Stellen.
+static func hallenboden(grund: Color, feld := 4.0) -> StandardMaterial3D:
+	var k := "halle%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var wolke := rauschen(0.02, 4, 81)
+	var abrieb := rauschen(0.006, 3, 82)
+	var kratzer := rauschen(0.3, 1, 83)
+	var farbe := func(x: int, y: int) -> Color:
+		if x < 2 or y < 2:
+			return grund.darkened(0.6)
+		var c := grund.darkened(0.12).lerp(grund.lightened(0.08), (wolke.get_noise_2d(x, y) + 1.0) * 0.5)
+		c = c.lerp(Color(0.34, 0.34, 0.33), clampf((abrieb.get_noise_2d(x, y) - 0.1) * 2.0, 0.0, 1.0) * 0.55)
+		return c.darkened(0.25) if kratzer.get_noise_2d(x * 0.15, y * 3.0) > 0.72 else c
+	var hoehe := func(x: int, y: int) -> float:
+		return 0.0 if x < 2 or y < 2 else 0.5
+	var m := _relief(256, farbe, hoehe, 3.0)
+	m.roughness = 0.55
+	m.roughness_texture = textur(rauschen(0.01, 3, 84), verlauf([Color(0.3, 0.3, 0.3), Color(0.5, 0.5, 0.5), Color.WHITE], [0.0, 0.5, 1.0]))
+	m.metallic_specular = 0.65
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
