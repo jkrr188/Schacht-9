@@ -106,8 +106,7 @@ func _schachthalle() -> void:
 	_leitwand(_ort(6.4, 0, 4.4), 0.0)
 	_leitwand(_ort(-6.4, 0, 12.2), 8.0)
 	_kabeltrommel(_ort(-5.4, 0, 3.4), 0.0)
-	for z in [-1.4, -0.6]:
-		bau.modell(STATION + "container-tall.glb", _ort(0.55, 0, z), 90.0, 1.9)
+	_spinde(_ort(0.26, 0, -1.0), Vector3(1, 0, 0))
 	bau.modell(PROPS + "blood_2.gltf", m + Vector3(-3.4, 0.0, 4.4), 30.0, 1.0, false)
 	# Rohre: dick unter der Decke, eines auf halber Höhe an der Westwand (da oben sitzt jemand)
 	_rohr(_ort(0, 7.3, 0.45), _ort(-0.001, 7.3, 0.45), 0.16)
@@ -148,8 +147,8 @@ func _anmeldung() -> void:
 	var pult := _ort(-w + 0.55, 0, -t / 2.0 + 0.2)
 	bau.block(pult + Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 2.0), Stoffe.holz(Color(0.3, 0.22, 0.13), 0.7))
 	bau.block(pult + Vector3(0, 0.82, 0), Vector3(0.86, 0.04, 2.06), Stoffe.holz(Color(0.22, 0.16, 0.1), 0.6), false, 0.0, false)
-	bau.modell(STATION + "computer-screen.glb", pult + Vector3(-0.1, 0.84, -0.6), 90.0, 1.3, false)
-	bau.modell(STATION + "chair.glb", pult + Vector3(1.0, 0, 0.2), -80.0, 1.7, false)
+	_req("monitor", pult + Vector3(-0.1, 0.84, -0.6), 90.0, {}, false)
+	_req("stuhl", pult + Vector3(0.9, 0, 0.2), -80.0, {}, false)
 	var blatt := _notiz("schichtbuch", pult + Vector3(0.05, 0.85, 0.35), Vector3.ZERO)
 	blatt.rotation.y = 0.2
 	var bord := _wand("o", -1.3, 1.6)
@@ -183,8 +182,7 @@ func _schleuse() -> void:
 		bau.block(_ort(1.4 + i * (b - 2.8) / 4.0, 2.88, 2.2), Vector3(0.1, 0.14, 0.1), _stahl, false, 0.0, false)
 	# Lore auf den Schienen als Deckung, Spinde an der Ostwand
 	_lore(_ort(b / 2.0, 0, 4.0))
-	for z in [4.0, 5.05]:
-		bau.modell(STATION + "container-tall.glb", _ort(-0.75, 0, z), -90.0, 1.9)
+	_spinde(_ort(-0.26, 0, 4.5), Vector3(-1, 0, 0), true)
 	licht.notlampe(_wand("w", 5.0, 2.3) + Vector3(0.07, 0, 0), Vector3(1, 0, 0), true, 1.2)
 	licht.rundumlicht(_ort(b / 2.0, 3.35, -0.8), 6.0)
 	licht.neonroehre(_ort(b / 2.0, 3.35, 1.4), true, false, true)
@@ -289,20 +287,11 @@ func _hochregal(a: Vector3, b: Vector3) -> void:
 		for x in [-0.5, 0.5]:
 			bau.block(mitte + basis * Vector3(x, 2.6, z), Vector3(0.1, 5.2, 0.1), blau, false, dreh)
 		bau.block(mitte + basis * Vector3(0, 5.1, z), Vector3(1.0, 0.08, 0.08), blau, false, dreh, false)
-	var kisten := ["box-large.glb", "box-long.glb", "box-small.glb", "box-wide.glb"]
 	for y in [0.15, 1.6, 3.05, 4.5]:
 		bau.block(mitte + basis * Vector3(0, y, 0), Vector3(1.1, 0.06, laenge), boden, false, dreh)
 		for x in [-0.52, 0.52]:
 			bau.block(mitte + basis * Vector3(x, y - 0.07, 0), Vector3(0.06, 0.12, laenge), orange, false, dreh, false)
-		var z := -laenge / 2.0 + 0.5
-		while z < laenge / 2.0 - 0.4:
-			var wurf := _zufall.randf()
-			var ort := mitte + basis * Vector3(_zufall.randf_range(-0.1, 0.1), y + 0.03, z)
-			if wurf < 0.16:
-				bau.modell(PROPS + "barrel.gltf", ort, _zufall.randf_range(0, 90), 0.95, false)
-			elif wurf < 0.8:
-				bau.modell(FABRIK + kisten[_zufall.randi() % kisten.size()], ort, dreh + 90.0 + _zufall.randf_range(-8, 8), _zufall.randf_range(0.85, 1.15), false)
-			z += _zufall.randf_range(0.75, 1.0)
+		_regalgut(mitte + Vector3(0, y + 0.03, 0), laenge - 0.6, absf(basis.z.x) > 0.5)
 	bau.kollision(Transform3D(basis, mitte + Vector3(0, 2.6, 0)), Vector3(1.15, 5.2, laenge))
 
 
@@ -666,9 +655,9 @@ func _kantine() -> void:
 	_geburtstag(_ort(20.6, 0, 16.4))
 	for t: Array in [[9.8, 2.6, 18.0], [12.0, 3.4, -4.0]]:
 		_barrikadentisch(_ort(t[0], 0, t[1]), t[2])
-	bau.modell(STATION + "chair.glb", _ort(11.6, 0, 5.2), 140.0, 1.7, false)
-	bau.modell(STATION + "chair.glb", _ort(17.4, 0, 4.4), -60.0, 1.7, false)
-	bau.modell(PROPS + "couch.gltf", _ort(1.2, 0, 19.6), 90.0, 1.0)
+	_req("stuhl", _ort(11.6, 0, 5.2), 140.0, {}, false)
+	_req("stuhl", _ort(17.4, 0, 4.4), -60.0, {}, false)
+	_req("sofa", _ort(1.0, 0, 19.6), 90.0, {"leder": Color(0.3, 0.2, 0.12)})
 	bau.modell(PROPS + "blood_2.gltf", _ort(14.6, 0.0, 9.6), 120.0, 1.1, false)
 	# Nordwand: Getränkeautomaten (der rote wirft noch Dosen aus), Fernseher mit Knopf
 	_automat(_wand("n", 8.0), Vector3(0, 0, 1), Color(0.45, 0.07, 0.06), Color(1.0, 0.75, 0.5))

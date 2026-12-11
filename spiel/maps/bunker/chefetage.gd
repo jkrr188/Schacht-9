@@ -270,8 +270,8 @@ func _empfang() -> void:
 	_schild("SPEISESAAL →", _ort(-0.03, 3.9, 25.2), Vector3(-1, 0, 0), 0.005, Color(0.9, 0.78, 0.45, 0.8))
 	_schild("DIREKTION", _ort(b / 2.0, 5.1, -0.03), Vector3(0, 0, -1), 0.008, Color(0.9, 0.78, 0.45, 0.85))
 	# Sitzgruppen an den Wänden, Büste des Gründers, liegen gelassenes Gepäck: Hier wollte jemand noch weg
-	bau.modell(PROPS + "couch.gltf", _ort(1.1, 0, 7.6), 90.0, 1.3)
-	bau.modell(PROPS + "couch.gltf", _ort(-1.1, 0, 20.0), -90.0, 1.3)
+	_req("sofa", _ort(0.6, 0, 7.6), 90.0, {}, true, Vector3(1.3, 1.0, 1.0))
+	_req("sofa", _ort(-0.6, 0, 20.0), -90.0, {}, true, Vector3(1.3, 1.0, 1.0))
 	_holztisch(_ort(2.6, 0, 7.6), Vector2(0.8, 1.6), 0.0, 0.45)
 	_bueste(_ort(-3.0, 0, 7.4), "DER GRÜNDER")
 	for koffer: Array in [[Vector3(-6.4, 0, 13.0), 20.0, Vector3(0.8, 0.5, 0.3)], [Vector3(-5.6, 0, 13.6), -35.0, Vector3(0.6, 0.22, 0.42)],
@@ -384,7 +384,7 @@ func _salon() -> void:
 	# Sitzgruppe in der Mitte um einen niedrigen Tisch
 	_teppich(_ort(10.6, 0, 9.0), Vector2(6.0, 5.0), Color(0.1, 0.1, 0.2))
 	_holztisch(_ort(10.6, 0, 9.0), Vector2(1.6, 0.9), 0.0, 0.45)
-	bau.modell(PROPS + "couch.gltf", _ort(10.6, 0, 7.0), 0.0, 1.3)
+	_req("sofa", _ort(10.6, 0, 7.4), 0.0, {}, true, Vector3(1.3, 1.0, 1.0))
 	_sessel(_ort(8.3, 0, 9.2), 90.0, _samt)
 	_sessel(_ort(12.9, 0, 9.4), -100.0, _samt)
 	bau.block(_ort(10.3, 0.47, 9.0), Vector3(0.3, 0.02, 0.3), _messing, false, 0.0, false)
@@ -512,7 +512,7 @@ func _pokerraum() -> void:
 	_teile(_wand("o", 9.6), -90.0, [[Vector3(0, 0.8, 0.4), Vector3(1.3, 1.6, 0.8), Stoffe.metall(Color(0.16, 0.17, 0.18), 0.4, 0.9), true],
 		[Vector3(0, 0.8, 0.805), Vector3(1.0, 1.3, 0.02), _schwarz], [Vector3(0.95, 0.8, 1.1), Vector3(0.1, 1.5, 0.9), Stoffe.metall(Color(0.2, 0.21, 0.22), 0.4, 0.9)],
 		[Vector3(0.95, 0.8, 1.56), Vector3(0.3, 0.3, 0.06), _messing]])
-	bau.modell(PROPS + "couch.gltf", _ort(6.3, 0, -1.0), 180.0, 1.3)
+	_req("sofa", _ort(6.3, 0, -0.6), 180.0, {}, true, Vector3(1.3, 1.0, 1.0))
 	_portraet(_wand("s", 2.6, 2.0), Vector3(0, 0, -1), 0.9, 1.1, true)
 	_portraet(_wand("o", 3.2, 2.0), Vector3(-1, 0, 0), 1.4, 1.0)
 	_schild("HAUS GEWINNT IMMER", _ort(6.3, 2.9, 0.03), Vector3(0, 0, 1), 0.004, Color(0.9, 0.78, 0.45, 0.7))
@@ -968,7 +968,7 @@ func _privatlabor() -> void:
 	_schild("PROBE 7 · PROBE 12 · PROBE 31", _ort(-0.03, 3.8, 5.2), Vector3(-1, 0, 0), 0.003, Color(0.5, 0.95, 1.0, 0.7))
 	# Rechnerwand im Norden beiderseits des Schotts, Bildschirme
 	for x in [1.2, 3.0, 4.8, 6.6, b - 6.6, b - 4.8, b - 3.0, b - 1.2]:
-		bau.modell(STATION + "computer-system.glb", _ort(x, 0, 0.6), 0.0, 1.9)
+		_req("rechnerschrank", _ort(x, 0, 0.6), 0.0, {}, true, Vector3(1.1, 1.0, 1.0))
 		bau.block(_ort(x, 1.3, 1.02), Vector3(0.5, 0.03, 0.02), Stoffe.leucht([cyan, Color(0.3, 1.0, 0.5), Color(1.0, 0.6, 0.2)][int(x * 2.0) % 3], 2.0), false, 0.0, false)
 	# Werkbank im Westen mit Roboterarm und einer zweiten, zerlegten Drohne; Tafel mit Notizen
 	_teile(_ort(3.6, 0, 11.4), 0.0, [[Vector3(0, 0.45, 0), Vector3(4.4, 0.9, 1.3), dunkel, true], [Vector3(0, 0.92, 0), Vector3(4.5, 0.04, 1.4), blech]])

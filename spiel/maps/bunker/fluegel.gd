@@ -134,9 +134,9 @@ func _tresen(ort: Vector3) -> void:
 		var g: Vector3 = teil[1]
 		bau.block(ort + lokal + Vector3(0, g.y / 2.0, 0), g, holz)
 		bau.block(ort + lokal + Vector3(0, g.y + 0.02, 0), Vector3(g.x + 0.1, 0.04, g.z + 0.1), platte, false, 0.0, false)
-	bau.modell(STATION + "computer-screen.glb", ort + Vector3(-0.6, 1.09, -1.2), 180.0, 1.4, false)
-	bau.modell(STATION + "computer.glb", ort + Vector3(0.8, 1.09, 1.2), 0.0, 1.4, false)
-	bau.modell(STATION + "chair.glb", ort + Vector3(0.2, 0, 0), -90.0, 1.7, false)
+	_req("monitor", ort + Vector3(-0.6, 1.09, -1.2), 90.0, {}, false)
+	_req("rechner", ort + Vector3(0.8, 1.09, 1.2), 90.0, {}, false)
+	_req("stuhl", ort + Vector3(0.2, 0, 0), -90.0, {}, false)
 	for i in 4:
 		bau.block(ort + Vector3(-1.2 + i * 0.22, 1.13, 1.3), Vector3(0.18, 0.06, 0.26), Stoffe.farbe([Color(0.5, 0.18, 0.12), Color(0.2, 0.3, 0.42), Color(0.7, 0.66, 0.5)][i % 3], 0.9), false, i * 9.0, false)
 
@@ -389,14 +389,14 @@ func _schlafsaal_west() -> void:
 			continue
 		_spinde(_ort(5.0 + i * 1.22, 0, 7.9), Vector3(0, 0, -1), i == 3)
 		_spinde(_ort(5.0 + i * 1.22, 0, 8.9), Vector3(0, 0, 1), i == 0)
-	_tisch(_ort(15.8, 0, 8.6), 0.0, [STATION + "computer.glb"])
-	bau.modell(STATION + "chair.glb", _ort(15.4, 0, 9.8), 190.0, 1.7, false)
-	bau.modell(PROPS + "couch.gltf", _ort(21.6, 0, 5.0), 90.0, 1.1)
+	_tisch(_ort(15.8, 0, 8.6), 0.0, ["monitor"])
+	_req("stuhl", _ort(15.4, 0, 9.4), 190.0, {}, false)
+	_req("sofa", _ort(21.6, 0, 5.0), 90.0, {"leder": Color(0.2, 0.22, 0.17)})
 	bau.modell(PROPS + "blood_3.gltf", _ort(10.5, 0, 12.0), 210.0, 1.0, false)
 	_munitionsschrank(_ort(-0.001, 0, 13.0), Vector3(-1, 0, 0))
 	# Wache an der Ostwand: Tisch mit Funkgerät, darauf liegt die Sicherung
-	_tisch(_ort(-1.3, 0, 8.2), 90.0, [STATION + "computer-screen.glb"])
-	bau.modell(STATION + "chair.glb", _ort(-2.6, 0, 8.4), 90.0, 1.7, false)
+	_tisch(_ort(-1.3, 0, 8.2), -90.0, ["rechner"])
+	_req("stuhl", _ort(-2.3, 0, 8.4), 90.0, {}, false)
 	bunker.sicherung_auslegen(_ort(-1.3, 0.78, 9.2), 30.0)
 	_schild("WACHE", _ort(-0.03, 2.8, 8.2), Vector3(-1, 0, 0), 0.007, Color(0.85, 0.82, 0.72, 0.75))
 	_schild("UNTERKÜNFTE · SCHLAFSAAL", _ort(b / 2.0, 3.1, 0.03), Vector3(0, 0, 1), 0.009, Color(0.85, 0.82, 0.72, 0.75))
@@ -425,9 +425,9 @@ func _funkzentrale() -> void:
 	var h: float = _raum.hoehe
 	# Funkgeräte-Schränke an der Nordwand (Lücke am Rohr bei 11,2 m)
 	for x in [1.0, 2.6, 4.2, 5.8, 15.0, 16.6, 18.2]:
-		bau.modell(STATION + "computer-system.glb", _ort(x, 0, 0.6), 0.0, 1.8)
+		_req("rechnerschrank", _ort(x, 0, 0.6), 0.0)
 	for x in [3.0, 17.0]:
-		_tisch(_ort(x, 0, 2.6), 0.0, [STATION + "computer-screen.glb", STATION + "computer.glb"])
+		_tisch(_ort(x, 0, 2.6), 180.0, ["monitor", "rechner"])
 	# Funkpult in der Mitte: zwei Pulte Rücken an Rücken, darüber das Antennenkabel
 	for z in [10.5, 12.3]:
 		_pultreihe(_ort(9.8, 0, z), 180.0 if z < 11.0 else 0.0)
@@ -605,8 +605,8 @@ func _waffenkammer() -> void:
 		bau.block(_ort(x, 1.5, 3.0), Vector3(0.05, 3.0, 4.6), Stoffe.gitter(), true, 0.0, false)
 	# Tisch in der Mitte mit Kisten, Kisten an den Wänden
 	bau.block(_ort(b / 2.0, 0.45, 9.6), Vector3(3.4, 0.9, 1.6), Stoffe.metall(Color(0.22, 0.24, 0.22), 0.6, 0.6))
-	bau.modell(FABRIK + "box-long.glb", _ort(b / 2.0 - 0.6, 0.9, 9.4), 5.0, 0.9, false)
-	bau.modell(FABRIK + "box-small.glb", _ort(b / 2.0 + 0.9, 0.9, 9.9), -12.0, 0.9, false)
+	_req("kiste_stahl", _ort(b / 2.0 - 0.6, 0.9, 9.4), 5.0, {}, false)
+	_req("munitionsdose", _ort(b / 2.0 + 0.9, 0.9, 9.9), -12.0, {}, false)
 	# Sturmgewehr an der Südwand, Munitionskiste für jede Waffe an der Ostwand
 	bunker.wandkauf("sturmgewehr", _ort(b / 2.0, 0, -0.001), Vector3(0, 0, -1))
 	_munitionskiste(_ort(-0.001, 0, 13.4), Vector3(-1, 0, 0))
