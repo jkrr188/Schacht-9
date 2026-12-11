@@ -31,6 +31,9 @@ var zahlenschloss: Zahlenschloss
 var sammlung: Sammlung   ## zählt Wichtel, Notizen und die Schießbude (maps/bunker/leben.gd)   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
 var drohne: Waechterdrohne    ## Prototyp aus dem Privatlabor, begleitet den Spieler (spieler/waechterdrohne.gd)
 var sicherungen := 0          ## aufgehobene Sicherungen (öffnen zusammen mit Punkten die Waffenkammer)
+## Feste Stellen der Einrichtung, auf die sich spätere Schritte beziehen (Theke der Kantine, Gabelstapler …): Name → Ort.
+## Die Räume tragen sie beim Bauen ein, leben.gd stellt darauf, was man anfassen kann.
+var anker := {}
 
 var _boden_y := 0.0          ## Bodenhöhe des Raums, der gerade gebaut wird (obere Etage: BunkerPlan.ETAGE_HOEHE)
 var _navigation: NavigationRegion3D
@@ -68,8 +71,9 @@ func _ready() -> void:
 	_umgebung()
 	for i in BunkerPlan.RAEUME.size():
 		_raum(i)
-	var einrichtung := Einrichtung.new(self)
-	einrichtung.alles()
+	Leben.sammlung_anlegen(self)
+	EinrichtungUnten.new(self).alles()
+	Ruestkammer.new(self).alles()
 	EinrichtungOben.new(self).alles()
 	Fluegel.new(self).alles()
 	Chefetage.new(self).alles()
@@ -77,7 +81,6 @@ func _ready() -> void:
 	Leben.new(self).alles()
 	Leitsystem.new(self).alles()
 	Fundstuecke.new(self).alles()
-	Anzugkammer.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -175,27 +178,31 @@ func _stil(raum: Dictionary) -> Dictionary:
 	var beton := Stoffe.beton(Color(0.42, 0.41, 0.39), 0.85, 0.35)
 	match raum.name:
 		"eingang":
-			return {"wand": Stoffe.beton(Color(0.34, 0.34, 0.33), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.2, 0.21, 0.17)), "hoehe": 1.2, "streifen": true}
+			return {"wand": Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.17, 0.19, 0.14)), "hoehe": 1.4, "streifen": true}
 		"schleuse":
 			return {"wand": Stoffe.beton(Color(0.3, 0.3, 0.3), 0.9, 0.3), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
 		"gang_lager", "gang_kantine":
 			return {"wand": beton, "sockel": Stoffe.farbe(Color(0.16, 0.24, 0.24)), "hoehe": 1.4, "streifen": true}
-		"werkstatt", "gang_werkstatt":
-			return {"wand": Stoffe.beton(Color(0.44, 0.43, 0.4), 0.85, 0.35), "sockel": Stoffe.farbe(Color(0.14, 0.24, 0.3)), "hoehe": 1.5, "streifen": true}
+		"ruestkammer", "gang_ruestkammer":
+			return {"wand": Stoffe.beton(Color(0.36, 0.38, 0.35), 0.9, 0.3), "sockel": Stoffe.metall(Color(0.16, 0.17, 0.16), 0.6, 0.5), "hoehe": 1.2, "streifen": true,
+				"band": Color(0.8, 0.3, 0.06)}
+		"anzugraum", "gang_anzugraum":
+			return {"wand": Stoffe.beton(Color(0.32, 0.35, 0.39), 0.65, 0.3), "sockel": Stoffe.farbe(Color(0.56, 0.58, 0.57), 0.55), "hoehe": 1.1, "streifen": true,
+				"band": Color(0.85, 0.42, 0.08)}
 		"lager":
-			return {"wand": Stoffe.beton(Color(0.38, 0.38, 0.37), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.2, 0.25, 0.32)), "hoehe": 1.6, "streifen": true}
-		"kantine":
-			return {"wand": Stoffe.beton(Color(0.5, 0.48, 0.44), 0.85, 0.35), "sockel": Stoffe.fliesen(Color(0.66, 0.68, 0.6), 0.25), "hoehe": 1.8, "streifen": false}
+			return {"wand": Stoffe.beton(Color(0.36, 0.36, 0.35), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.14, 0.2, 0.3)), "hoehe": 1.6, "streifen": true}
 		"labor", "gang_labor":
-			return {"wand": Stoffe.beton(Color(0.55, 0.56, 0.55), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.78, 0.82, 0.82), 0.25), "hoehe": 2.2, "streifen": false}
+			return {"wand": Stoffe.beton(Color(0.5, 0.53, 0.52), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.74, 0.8, 0.8), 0.25), "hoehe": 2.4, "streifen": false}
+		"reaktor", "gang_reaktor_west", "gang_reaktor_ost":
+			return {"wand": Stoffe.beton(Color(0.24, 0.25, 0.26), 0.9, 0.25), "sockel": Stoffe.warnstreifen(), "hoehe": 0.6, "streifen": false}
 		"generator", "gang_generator":
-			return {"wand": Stoffe.beton(Color(0.36, 0.35, 0.33), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.42, 0.17, 0.1)), "hoehe": 1.3, "streifen": true}
-		"anzugkammer", "gang_anzugkammer":
-			return {"wand": Stoffe.beton(Color(0.46, 0.47, 0.47), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.72, 0.74, 0.7), 0.25), "hoehe": 1.4, "streifen": true}
+			return {"wand": Stoffe.beton(Color(0.32, 0.3, 0.28), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.36, 0.13, 0.07)), "hoehe": 1.3, "streifen": true}
+		"kantine":
+			return {"wand": Stoffe.farbe(Color(0.5, 0.46, 0.36), 0.92), "sockel": Stoffe.fliesen(Color(0.3, 0.46, 0.4), 0.25), "hoehe": 1.7, "streifen": false}
+		"kueche":
+			return {"wand": Stoffe.beton(Color(0.5, 0.5, 0.47), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.74, 0.76, 0.72), 0.25), "hoehe": 2.6, "streifen": false}
 		"geheimkammer", "gang_geheim":
 			return {"wand": Stoffe.beton(Color(0.27, 0.27, 0.26), 0.95, 0.25), "sockel": Stoffe.farbe(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
-		"reaktor", "gang_reaktor_west", "gang_reaktor_ost":
-			return {"wand": Stoffe.beton(Color(0.3, 0.3, 0.3), 0.9, 0.25), "sockel": Stoffe.warnstreifen(), "hoehe": 0.6, "streifen": false}
 		"haengebank":
 			return {"wand": Stoffe.beton(Color(0.33, 0.33, 0.32), 0.9, 0.3), "sockel": Stoffe.farbe(Color(0.2, 0.21, 0.17)), "hoehe": 1.2, "streifen": true}
 		"leitstand", "gang_leitstand":
@@ -261,6 +268,10 @@ func _raum(i: int) -> void:
 			boden = Stoffe.farbe(ton.get(raum.name, Color(0.3, 0.05, 0.06)), 1.0)
 		"labor":
 			boden = Stoffe.fliesen(Color(0.1, 0.12, 0.14), 0.6, true)
+		"stahl":
+			boden = Stoffe.fliesen(Color(0.24, 0.25, 0.26), 1.2, true)
+		"kachel":
+			boden = Stoffe.schachbrett(Color(0.56, 0.53, 0.43), Color(0.13, 0.2, 0.17), 0.7)
 		_:
 			boden = Stoffe.nasser_boden()
 	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
@@ -359,7 +370,7 @@ func _wandstueck(seite: Dictionary, a: float, b: float, y0: float, y1: float, st
 		if stil.streifen:
 			var st_ort := BunkerPlan.punkt(seite, (a + b) / 2.0, _boden_y + sh + 0.03) - n * 0.025
 			var st_groesse := Vector3(b - a, 0.06, 0.05) if laengs else Vector3(0.05, 0.06, b - a)
-			bau.block(st_ort, st_groesse, Stoffe.farbe(Color(0.75, 0.6, 0.12)), false, 0.0, false)
+			bau.block(st_ort, st_groesse, Stoffe.farbe(stil.get("band", Color(0.75, 0.6, 0.12))), false, 0.0, false)
 
 
 ## Verdecker für die Verdeckungsrechnung: was hinter Wänden liegt, wird gar nicht erst gezeichnet.

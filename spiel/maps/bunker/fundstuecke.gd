@@ -1,5 +1,5 @@
 class_name Fundstuecke
-extends Ausbau
+extends Einrichtung
 ## Fundstücke in den beiden unteren Etagen: Aufsätze, Anzugmodule und Resonanzkerne, die jemand liegen gelassen hat.
 ## Jedes liegt auf einer offenen Feldkiste, kostet nichts und ist einmal je Partie zu haben (kaufen/fundstueck.gd).
 ## Sie liegen hinter den Schotten und in den Ecken, in die man sonst nicht schaut: Wer die Map abläuft, rüstet seine
@@ -11,15 +11,15 @@ const LOHN := 1000
 ## Etage, Art, Kennung, x, z, Drehung der Kiste (Grad)
 const ORTE := [
 	# untere Etage
-	[0, "aufsatz", "griff", 9.0, -20.3, 0.0],             # Werkstatt, Nordwand
+	[0, "aufsatz", "griff", 9.0, -20.3, 0.0],             # Rüstkammer, Nordwand
 	[0, "aufsatz", "trommel", -31.0, 16.0, 8.0],          # Lager, Südwand
-	[0, "aufsatz", "laser", -24.3, -44.0, -6.0],          # Labor, Nordostecke
-	[0, "aufsatz", "praezisionslauf", 37.8, -20.5, 4.0],  # Generatorraum, Südwand
-	[0, "aufsatz", "schalldaempfer", -62.0, -26.0, 0.0],  # Isolierstation: Ruhe bitte
+	[0, "aufsatz", "laser", -46.6, -33.4, 90.0],         # Labor, neben der Tankreihe
+	[0, "aufsatz", "praezisionslauf", 29.6, -17.5, 4.0],  # Generatorraum, Südwand
+	[0, "aufsatz", "schalldaempfer", -59.2, -26.0, 0.0],  # Isolierstation: Ruhe bitte
 	[0, "aufsatz", "zielfernrohr", -21.3, 44.0, -10.0],   # Schlafsaal, bei der Wache
-	[0, "modul", "restlicht", -60.0, 2.0, 5.0],           # Krankenstation, Südwand
-	[0, "modul", "leisesohlen", 71.9, -41.0, 90.0],       # Pumpwerk, hinterste Ecke
-	[0, "kern", "", 15.6, -62.6, 30.0],                   # Reaktorhalle, Nordostecke
+	[0, "modul", "restlicht", -57.2, 2.0, 5.0],           # Krankenstation, Südwand
+	[0, "modul", "leisesohlen", 69.1, -41.0, 90.0],       # Pumpwerk, hinterste Ecke
+	[0, "kern", "", 15.6, -66.2, 30.0],                   # Reaktorhalle, Nordostecke
 	# mittlere Etage
 	[1, "aufsatz", "rotpunkt", -7.5, 5.5, 90.0],          # Hängebank, Westwand
 	[1, "aufsatz", "holo", 12.3, -3.6, 0.0],              # Leitstand, Südostecke

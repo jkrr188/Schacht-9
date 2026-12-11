@@ -1,5 +1,5 @@
 class_name Fluegel
-extends Ausbau
+extends Einrichtung
 ## Einrichtung und Licht der Erweiterung: unten Krankenstation (West), Pumpwerk (Ost) und Unterkünfte (Südwest),
 ## oben Funkzentrale, Lüftungszentrale und die Waffenkammer. Orte über _ort (Meter ab West- und Nordwand).
 ##

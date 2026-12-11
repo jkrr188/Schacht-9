@@ -1,12 +1,16 @@
 class_name Einrichtung
 extends RefCounted
-## Einrichtung und Licht der sieben Bereiche und ihrer Gänge: Regale, Tanks, Generatoren, Reaktor,
-## Tische, Betten, Rohre, Schilder und Lampen. Koordinaten passen zu BunkerPlan.RAEUME.
+## Baukasten der Einrichtung: was alle Etagen des Bunkers gemeinsam haben. Orte im aktuellen Raum (_in, _ort, _wand),
+## Lampen, Rohre, Schilder, Regale, Maschinen, Kisten für Munition und Granaten. Die Räume selbst stehen in
+## einrichtung_unten.gd (untere Etage), ruestkammer.gd (Rüstkammer und Anzugraum), einrichtung_oben.gd (mittlere Etage),
+## fluegel.gd (Flügel beider Etagen) und chefetage.gd.
+## Orte über _ort: Meter ab West- und Nordwand des Raums, negativ ab Ost- und Südwand.
 
 const FABRIK := "res://assets/fabrik/"
 const STATION := "res://assets/station/"
 const PROPS := "res://assets/props/"
 const KLANG := "res://assets/klang/"
+const WAFFEN := "res://assets/waffen/"
 
 var bunker: Bunker
 var bau: Bau
@@ -14,6 +18,8 @@ var licht: Beleuchtung
 var _zufall := RandomNumberGenerator.new()
 var _rohr_stoff: Material
 var _stahl: Material
+var _blech: Material
+var _dunkel: Material
 ## Raum, in dem gerade eingerichtet wird (_in), für Orte relativ zu seinen Wänden (_ort)
 var _raum: Dictionary
 var _r: Rect2
@@ -27,31 +33,8 @@ func _init(b: Bunker) -> void:
 	_zufall.seed = 9
 	_rohr_stoff = Stoffe.metall(Color(0.3, 0.27, 0.22), 0.45)
 	_stahl = Stoffe.metall(Color(0.32, 0.33, 0.33), 0.45, 0.85)
-
-
-func alles() -> void:
-	_bereich(BunkerPlan.EINGANG)
-	_eingang()
-	_bereich(BunkerPlan.LAGER)
-	_gang_lager()
-	_lager()
-	_bereich(BunkerPlan.LABOR)
-	_gang_labor()
-	_labor()
-	_bereich(BunkerPlan.REAKTOR)
-	_gaenge_reaktor()
-	_reaktor()
-	_bereich(BunkerPlan.GENERATOR)
-	_gang_generator()
-	_generator()
-	_bereich(BunkerPlan.KANTINE)
-	_gang_kantine()
-	_kantine()
-	_bereich(BunkerPlan.WERKSTATT)
-	_gang_werkstatt()
-	_werkstatt()
-	_geraeusche()
-	Ausbau.new(bunker).alles()
+	_blech = Stoffe.metall(Color(0.34, 0.36, 0.36), 0.5, 0.8)
+	_dunkel = Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.7)
 
 
 ## Ort aus dem Rohmaß des Grundrisses in Spielkoordinaten (siehe BunkerPlan.strecken).
@@ -63,10 +46,12 @@ func _bereich(b: int) -> void:
 	bau.ebene = Bunker.ebene_von(b)
 
 
+## Ab jetzt wird in diesem Raum gebaut: Render-Ebene seines Bereichs, Orte über _ort und _wand.
 func _in(name: String) -> void:
 	_raum = BunkerPlan.raum(name)
 	_r = _raum.rechteck
 	_y = _raum.y
+	bau.ebene = Bunker.ebene_von(_raum.bereich)
 
 
 ## Ort im aktuellen Raum: x Meter von der Westwand, z Meter von der Nordwand, y über dem Boden.
@@ -75,7 +60,63 @@ func _ort(x: float, y: float, z: float) -> Vector3:
 	return Vector3(_r.position.x + x if x >= 0.0 else _r.end.x + x, _y + y, _r.position.y + z if z >= 0.0 else _r.end.y + z)
 
 
-# --- Gänge ---------------------------------------------------------------------------------------
+## Mitte des aktuellen Raums in der Höhe y über dem Boden.
+func _mitte(y := 0.0) -> Vector3:
+	return Vector3(_r.get_center().x, _y + y, _r.get_center().y)
+
+
+# --- Orte an Wänden, Baugruppen, Lampen --------------------------------------------------------------
+
+
+## Mehrere Kästen um einen Ort, gemeinsam gedreht. teile: [Versatz, Größe, Stoff, fest (optional)].
+func _teile(ort: Vector3, drehung: float, teile: Array) -> void:
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	for t: Array in teile:
+		var fest: bool = t.size() > 3 and t[3]
+		bau.block(ort + b * (t[0] as Vector3), t[1], t[2], fest, drehung, (t[1] as Vector3).length() > 0.6)
+
+
+## Punkt auf einer Wand des aktuellen Raums: seite n/s/w/o, t Meter entlang (ab West bzw. Nord), y über dem Boden.
+func _wand(seite: String, t: float, y := 0.0) -> Vector3:
+	match seite:
+		"n":
+			return _ort(t, y, 0.001)
+		"s":
+			return _ort(t, y, -0.001)
+		"w":
+			return _ort(0.001, y, t)
+	return _ort(-0.001, y, t)
+
+
+func _normale(seite: String) -> Vector3:
+	return {"n": Vector3(0, 0, 1), "s": Vector3(0, 0, -1), "w": Vector3(1, 0, 0), "o": Vector3(-1, 0, 0)}[seite]
+
+
+static func _dreh(normale: Vector3) -> float:
+	return rad_to_deg(atan2(normale.x, normale.z))
+
+
+## Lichtquelle am Netz mit warmem Schein (Kronleuchter, Wandleuchten). stoff = was mitleuchtet.
+func _lampe(ort: Vector3, energie: float, weite: float, flackert := false, schatten := false, farbe := Beleuchtung.WARM,
+		stoff: StandardMaterial3D = null) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = ort
+	l.light_color = farbe
+	l.light_energy = energie
+	l.omni_range = weite
+	l.omni_attenuation = 1.3
+	l.light_size = 0.2
+	l.light_volumetric_fog_energy = 1.4
+	licht._schatten(l, schatten)
+	Bau.ausblenden(l)
+	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+	bau.wurzel.add_child(l)
+	licht._anmelden(l, stoff, true, flackert)
+	return l
+
+
+# --- Technik und Schrift -----------------------------------------------------------------------------
+
 
 func _gang(name: String, laengs_z: bool) -> void:
 	_in(name)
@@ -87,58 +128,6 @@ func _gang(name: String, laengs_z: bool) -> void:
 	else:
 		_rohr(Vector3(_r.position.x, _y + 2.9, _r.position.y + 0.4), Vector3(_r.end.x, _y + 2.9, _r.position.y + 0.4), 0.1)
 		_kabelbahn(Vector3(_r.position.x, _y + 3.2, _r.end.y - 0.35), Vector3(_r.end.x, _y + 3.2, _r.end.y - 0.35))
-
-
-# --- Schachthalle: x -7..7, z 0..12, Höhe 6, Förderschacht in der Mitte -------------------------
-# Südlich hängt die Schleusenkammer an (x -3..3, z 12..16.5, Höhe 3.6), nördlich führt ein Schott in die Werkstatt.
-
-func _eingang() -> void:
-	var mitte := BunkerPlan.SCHACHT
-	bunker.foerderkorb_aufstellen(mitte)
-	_schacht_oben(mitte)
-	# Warnstreifen am Boden rund um den Schacht, Schienen von der Schleuse zum Korb
-	var s := BunkerPlan.SCHACHT_GROESSE / 2.0 + 0.25
-	for seite in [-1.0, 1.0]:
-		bau.block(mitte + Vector3(0, 0.012, seite * s), Vector3(2.0 * s + 0.5, 0.02, 0.5), Stoffe.warnstreifen(), false, 0.0, false)
-		bau.block(mitte + Vector3(seite * s, 0.012, 0), Vector3(0.5, 0.02, 2.0 * s - 0.5), Stoffe.warnstreifen(), false, 0.0, false)
-	for x in [-0.55, 0.55]:
-		bau.block(_s(Vector3(x, 0.03, 12.4)), Vector3(0.08, 0.06, 7.8 * BunkerPlan.SKALA), _stahl, false, 0.0, false)
-	for z in range(9, 17):
-		bau.block(_s(Vector3(0, 0.015, z + 0.2)), Vector3(1.5, 0.03, 0.18), Stoffe.metall(Color(0.2, 0.16, 0.12), 0.8, 0.2), false, 0.0, false)
-	# Schilder: über dem Schott zur Werkstatt der Name, über den Durchgängen die Richtungen
-	_schild("SCHACHT 9", _s(Vector3(0, 5.15, 0.03)), Vector3(0, 0, 1), 0.012, Color(0.85, 0.82, 0.72, 0.8))
-	_schild("FORSCHUNGSBUNKER · EBENE -3", _s(Vector3(0, 4.45, 0.03)), Vector3(0, 0, 1), 0.005, Color(0.8, 0.78, 0.7, 0.7))
-	_schild("← LAGER", _s(Vector3(-6.97, 3.75, 5.0)), Vector3(1, 0, 0), 0.006)
-	_schild("KANTINE →", _s(Vector3(6.97, 3.75, 5.0)), Vector3(-1, 0, 0), 0.006)
-	# Licht. Ohne Strom: Lichtsäule aus dem Schacht, Birne im Korb, ein Akku-Scheinwerfer, Notlicht.
-	# Mit Strom: vier Hängelampen. Die Ecken bleiben dunkel, hinter Kisten und Spinden kann man sich ducken.
-	licht.scheinwerfer(_s(Vector3(5.7, 0, 11.3)), _s(Vector3(-6.5, 1.0, 9.6)), 7.5)
-	for x in [-4.4, 4.4]:
-		for z in [3.0, 9.0]:
-			licht.haengelampe(_s(Vector3(x, 4.4, z)), x < 0 and z > 5.0, x > 0 and z < 5.0, 6.0, 48.0)
-	licht.notlampe(_s(Vector3(-6.93, 2.6, 2.2)), Vector3(1, 0, 0))
-	licht.notlampe(_s(Vector3(6.93, 2.6, 7.8)), Vector3(-1, 0, 0), true)
-	licht.notlampe(_s(Vector3(-4.2, 3.0, 11.93)), Vector3(0, 0, -1))
-	# Deckung: Betonleitwand und Kabeltrommel im Ring um den Korb, Kisten und Spinde in den Ecken
-	_leitwand(_s(Vector3(-4.4, 0, 5.2)), 90.0)
-	_leitwand(_s(Vector3(3.2, 0, 10.6)), 8.0)
-	_kabeltrommel(_s(Vector3(4.6, 0, 6.4)), 0.0)
-	_kistenstapel(_s(Vector3(-6.2, 0, 0.9)))
-	for x in [3.0, 3.75]:
-		bau.modell(STATION + "container-tall.glb", _s(Vector3(x, 0, 0.55)), 180.0, 1.9)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(6.3, 0, 11.3)), 0.0, 1.15)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(5.6, 0, 11.5)), 40.0, 1.15)
-	bau.modell(PROPS + "trashbag_1.gltf", _s(Vector3(-6.4, 0, 11.4)), 30.0, 1.2)
-	bau.modell(PROPS + "blood_2.gltf", _s(Vector3(-2.4, 0.0, 8.8)), 30.0, 1.0, false)
-	# Rohre unter der Decke und eine Leitung zum Schacht
-	_rohr(_s(Vector3(-7, 5.5, 0.45)), _s(Vector3(7, 5.5, 0.45)), 0.14)
-	_rohr(_s(Vector3(-7, 5.65, 0.85)), _s(Vector3(7, 5.65, 0.85)), 0.08)
-	_rohr(_s(Vector3(-6.55, 5.3, 0)), _s(Vector3(-6.55, 5.3, 12)), 0.12)
-	_rohr(_s(Vector3(6.55, 5.4, 0)), _s(Vector3(6.55, 5.4, 12)), 0.1)
-	# Munitionsschrank an der Ostwand, erste Wandwaffe gegenüber im Licht des Scheinwerfers
-	_munitionsschrank(_s(Vector3(7, 0, 9.6)), Vector3(-1, 0, 0))
-	bunker.wandkauf("wachpistole", _s(Vector3(-7, 0, 9.6)), Vector3(1, 0, 0))
-	_schleuse()
 
 
 ## Schacht über der Halle: Betonwände zwischen den Etagen bis unter die Chefetage, Führungsschienen, Querstreben an
@@ -164,32 +153,242 @@ func _schacht_oben(mitte: Vector3) -> void:
 	licht.schachtlicht(mitte + Vector3(0, 18.8, -(s - 0.15)), 18.0, 11.0)
 
 
-## Schleusenkammer: Sackgasse vor dem verriegelten Außentor, fast dunkel. Wer sich hier versteckt, hat nur einen Ausweg.
-func _schleuse() -> void:
-	var tor := Stoffe.metall(Color(0.3, 0.31, 0.3), 0.5, 0.85)
-	bau.block(_s(Vector3(0, 1.55, 16.36)), Vector3(4.6 * BunkerPlan.SKALA, 3.1, 0.28), tor)
-	for x in [-2.45, 2.45]:
-		bau.block(_s(Vector3(x, 1.6, 16.3)), Vector3(0.3, 3.2, 0.4), Stoffe.warnstreifen(), false)
-	for y in [0.8, 1.7, 2.6]:
-		bau.block(_s(Vector3(0, y, 16.18)), Vector3(4.4 * BunkerPlan.SKALA, 0.14, 0.1), Stoffe.metall(Color(0.18, 0.18, 0.18), 0.6), false)
-	bau.zylinder(_s(Vector3(0, 1.6, 16.16)), 0.5, 0.12, Stoffe.metall(Color(0.22, 0.2, 0.17), 0.55), Vector3.BACK)
-	_schild("SCHLEUSE VERRIEGELT", _s(Vector3(0, 3.3, 16.05)), Vector3(0, 0, -1), 0.0036, Color(0.95, 0.3, 0.2))
-	_schild("DEKONTAMINATION", _s(Vector3(-2.97, 2.6, 14.2)), Vector3(1, 0, 0), 0.005, Color(0.85, 0.85, 0.75, 0.75))
-	# Duschbogen der Dekontamination mit Düsen
-	var rohr := Stoffe.metall(Color(0.55, 0.55, 0.5), 0.4, 0.8)
-	for x in [-2.7, 2.7]:
-		bau.block(_s(Vector3(x, 1.5, 13.6)), Vector3(0.12, 3.0, 0.12), rohr)
-	_rohr(_s(Vector3(-2.7, 3.0, 13.6)), _s(Vector3(2.7, 3.0, 13.6)), 0.06, rohr)
-	for x in [-1.8, -0.6, 0.6, 1.8]:
-		bau.block(_s(Vector3(x, 2.88, 13.6)), Vector3(0.1, 0.14, 0.1), _stahl, false, 0.0, false)
-	# Lore auf den Schienen als Deckung, Spinde an der Ostwand
-	_lore(_s(Vector3(0, 0, 14.9)))
-	for z in [14.9, 15.65]:
-		bau.modell(STATION + "container-tall.glb", _s(Vector3(2.45, 0, z)), -90.0, 1.9)
-	bau.modell(PROPS + "trashbag_2.gltf", _s(Vector3(-2.4, 0, 15.9)), 80.0, 1.1)
-	licht.notlampe(_s(Vector3(-2.93, 2.3, 15.6)), Vector3(1, 0, 0), true, 1.2)
-	licht.rundumlicht(_s(Vector3(0, 3.35, 15.9)), 6.0)
-	licht.neonroehre(_s(Vector3(0, 3.35, 13.0)), true, false, true)
+func _flutlicht(ort: Vector3, ziel: Vector3, schatten: bool) -> void:
+	var kopf := Node3D.new()
+	kopf.position = ort
+	bau.wurzel.add_child(kopf)
+	kopf.look_at(ziel, Vector3.UP)
+	var gehaeuse := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.7, 0.5, 0.4)
+	box.material = Stoffe.metall(Color(0.2, 0.2, 0.2), 0.5)
+	gehaeuse.mesh = box
+	gehaeuse.layers = bau.ebene
+	kopf.add_child(gehaeuse)
+	var stoff := Stoffe.leucht(Beleuchtung.WEISS, 8.0)
+	var scheibe := MeshInstance3D.new()
+	var flaeche := BoxMesh.new()
+	flaeche.size = Vector3(0.62, 0.42, 0.02)
+	flaeche.material = stoff
+	scheibe.mesh = flaeche
+	scheibe.position.z = -0.21
+	scheibe.layers = bau.ebene
+	kopf.add_child(scheibe)
+	var l := SpotLight3D.new()
+	l.position.z = -0.25
+	l.light_color = Color(0.9, 0.95, 1.0)
+	l.light_energy = 14.0
+	l.spot_range = 32.0
+	l.spot_angle = 32.0
+	l.spot_attenuation = 0.8
+	l.light_volumetric_fog_energy = 2.5
+	l.shadow_enabled = schatten
+	if schatten:
+		l.add_to_group(Grafik.GRUPPE_SCHATTEN)
+	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+	Bau.ausblenden(l, 40.0)
+	kopf.add_child(l)
+	licht.am_netz(l, stoff)
+
+
+## Kabelbahn unter der Decke: flache Blechrinne mit schwarzen Kabeln, gerade von a nach b (entlang x oder z).
+func _kabelbahn(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var laengs_x := absf(d.x) > absf(d.z)
+	var laenge := d.length()
+	var mitte := (a + b) / 2.0
+	bau.block(mitte, Vector3(laenge, 0.04, 0.34) if laengs_x else Vector3(0.34, 0.04, laenge), Stoffe.metall(Color(0.3, 0.31, 0.3), 0.55, 0.8), false, 0.0, false)
+	for versatz in [-0.09, 0.02, 0.1]:
+		var quer := Vector3(0, 0.05, versatz) if laengs_x else Vector3(versatz, 0.05, 0)
+		bau.block(mitte + quer, Vector3(laenge, 0.05, 0.06) if laengs_x else Vector3(0.06, 0.05, laenge), Stoffe.farbe(Color(0.05, 0.05, 0.05), 0.8), false, 0.0, false)
+
+
+## Gerades Rohr von a nach b.
+func _rohr(a: Vector3, b: Vector3, radius: float, stoff: Material = null) -> void:
+	var richtung := b - a
+	var netz := bau.zylinder((a + b) / 2.0, radius, richtung.length(), stoff if stoff else _rohr_stoff, Vector3.UP, false, 12)
+	var y := richtung.normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	netz.transform = Transform3D(Basis(x, y, z), (a + b) / 2.0)
+	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if radius > 0.09 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Schrift an der Wand; normale zeigt aus der Wand in den Raum.
+func _schild(text: String, ort: Vector3, normale: Vector3, groesse := 0.006, farbe := Color(0.9, 0.86, 0.7, 0.85)) -> Label3D:
+	var s := Label3D.new()
+	s.text = text
+	s.font_size = 96
+	s.pixel_size = groesse
+	s.modulate = farbe
+	s.outline_size = 0
+	s.position = ort
+	s.rotation.y = atan2(normale.x, normale.z)
+	s.layers = bau.ebene
+	s.shaded = true
+	s.double_sided = false
+	bau.wurzel.add_child(s)
+	return s
+
+
+## Gelbe Linie am Boden von a nach b (nur Farbe, keine Kollision).
+func _bodenlinie(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var dreh := rad_to_deg(atan2(d.x, d.z))
+	bau.block((a + b) / 2.0 + Vector3(0, 0.012, 0), Vector3(0.08, 0.01, d.length()), Stoffe.farbe(Color(0.85, 0.65, 0.1), 0.7), false, dreh, false)
+
+
+# --- Technik an Wänden, Boden, Schränke --------------------------------------------------------------
+
+
+## Lüftungskanal aus Blech unter der Decke, gerade von a nach b (entlang x oder z), mit Flanschen und Gittern.
+func _kanal(a: Vector3, b: Vector3, breite := 0.7, hoehe := 0.45) -> void:
+	var d := b - a
+	var laengs_x := absf(d.x) > absf(d.z)
+	var laenge := d.length()
+	var mitte := (a + b) / 2.0
+	bau.block(mitte, Vector3(laenge, hoehe, breite) if laengs_x else Vector3(breite, hoehe, laenge), _blech, false)
+	var t := 1.2
+	var n := 0
+	while t < laenge - 0.6:
+		var ort := a + d.normalized() * t
+		bau.block(ort, Vector3(0.06, hoehe + 0.08, breite + 0.08) if laengs_x else Vector3(breite + 0.08, hoehe + 0.08, 0.06), _dunkel, false, 0.0, false)
+		if n % 2 == 1:
+			var gitter := ort + d.normalized() * 1.1 + Vector3(0, -hoehe / 2.0 - 0.01, 0)
+			bau.block(gitter, Vector3(0.7, 0.02, breite * 0.7) if laengs_x else Vector3(breite * 0.7, 0.02, 0.7), Stoffe.dunkel(), false, 0.0, false)
+		t += 2.2
+		n += 1
+
+
+## Schaltkasten an der Wand mit Leitungsrohr nach oben (bis zur Höhe hoch, z. B. zur Kabelbahn).
+func _wandkasten(wand: Vector3, normale: Vector3, hoch: float) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(wand + b * Vector3(0, 1.5, 0.09), Vector3(0.7, 0.9, 0.18), Stoffe.metall(Color(0.28, 0.3, 0.29), 0.55, 0.6), false, dreh, false)
+	bau.block(wand + b * Vector3(0, 1.5, 0.185), Vector3(0.6, 0.8, 0.01), Stoffe.metall(Color(0.2, 0.22, 0.21), 0.5, 0.6), false, dreh, false)
+	bau.block(wand + b * Vector3(0.2, 1.75, 0.195), Vector3(0.06, 0.06, 0.02), Stoffe.leucht(Color(1.0, 0.7, 0.15), 1.5), false, dreh, false)
+	bau.block(wand + b * Vector3(-0.12, 1.42, 0.195), Vector3(0.22, 0.14, 0.005), Stoffe.warnstreifen(), false, dreh, false)
+	for x in [-0.2, 0.0, 0.2]:
+		_rohr(wand + b * Vector3(x, 1.95, 0.07), wand + b * Vector3(x, hoch, 0.07), 0.025, _dunkel)
+
+
+## Bodenrinne mit Gitterrost von a nach b (flach, keine Kollision).
+func _rinne(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var laengs_x := absf(d.x) > absf(d.z)
+	var mitte := (a + b) / 2.0
+	bau.block(mitte + Vector3(0, 0.006, 0), Vector3(d.length(), 0.012, 0.42) if laengs_x else Vector3(0.42, 0.012, d.length()), Stoffe.dunkel(), false, 0.0, false)
+	var rost := bau.block(mitte + Vector3(0, 0.014, 0), Vector3(d.length(), 0.012, 0.36) if laengs_x else Vector3(0.36, 0.012, d.length()), Stoffe.gitter(), false, 0.0, false)
+	rost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Fleck oder Pfütze am Boden: flach, glänzend, wirft keinen Schatten. leuchten > 0: ausgelaufene Laborflüssigkeit.
+func _fleck(ort: Vector3, groesse: Vector2, drehung: float, farbe := Color(0.05, 0.06, 0.06), leuchten := 0.0) -> void:
+	var stoff: Material = Stoffe.fluessigkeit(farbe, leuchten) if leuchten > 0.0 else _fleck_stoff(farbe)
+	for i in 2:
+		var teil := groesse * (1.0 if i == 0 else 0.6)
+		var versatz := Vector3(0, 0, 0) if i == 0 else Vector3(groesse.x * 0.35, 0, groesse.y * 0.3).rotated(Vector3.UP, deg_to_rad(drehung))
+		var netz := bau.zylinder(ort + versatz + Vector3(0, 0.006 + i * 0.001, 0), 0.5, 0.004, stoff, Vector3.UP, false, 14)
+		netz.scale = Vector3(teil.x, 1.0, teil.y)
+		netz.rotation_degrees.y = drehung
+		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static var _flecken := {}
+
+
+static func _fleck_stoff(farbe: Color) -> StandardMaterial3D:
+	if not _flecken.has(farbe):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(farbe.r, farbe.g, farbe.b, 0.82)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.08
+		m.metallic = 0.3
+		_flecken[farbe] = m
+	return _flecken[farbe]
+
+
+## Schaltschrank an der Wand: grauer Blechschrank mit Türspalt, Griff und drei Meldeleuchten.
+func _schaltschrank(wand: Vector3, normale: Vector3, nummer: int) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(wand + b * Vector3(0, 1.05, 0.25), Vector3(0.88, 2.1, 0.5), Stoffe.metall(Color(0.3, 0.33, 0.31), 0.55, 0.6), true, dreh)
+	bau.block(wand + b * Vector3(0, 1.05, 0.505), Vector3(0.02, 1.9, 0.01), _dunkel, false, dreh, false)
+	bau.block(wand + b * Vector3(0.12, 1.1, 0.52), Vector3(0.04, 0.2, 0.03), _dunkel, false, dreh, false)
+	var farben := [Color(0.3, 1.0, 0.4), Color(1.0, 0.7, 0.15), Color(1.0, 0.2, 0.1)]
+	for i in 3:
+		bau.block(wand + b * Vector3(-0.25 + i * 0.12, 1.75, 0.505), Vector3(0.06, 0.06, 0.02), Stoffe.leucht(farben[(i + nummer) % 3], 1.5), false, dreh, false)
+	bau.block(wand + b * Vector3(-0.2, 1.45, 0.505), Vector3(0.3, 0.16, 0.01), Stoffe.farbe(Color(0.8, 0.78, 0.7), 0.8), false, dreh, false)
+
+
+## Werkzeug- oder Spindschrank an der Wand: Blechkasten mit zwei Türen und Griffen.
+func _schrank(wand: Vector3, normale: Vector3, farbe: Color) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(wand + b * Vector3(0, 0.95, 0.25), Vector3(1.0, 1.9, 0.5), Stoffe.metall(farbe, 0.6, 0.5), true, dreh)
+	bau.block(wand + b * Vector3(0, 0.95, 0.505), Vector3(0.02, 1.8, 0.01), _dunkel, false, dreh, false)
+	for s in [-0.08, 0.08]:
+		bau.block(wand + b * Vector3(s, 1.0, 0.52), Vector3(0.03, 0.16, 0.03), _blech, false, dreh, false)
+	bau.block(wand + b * Vector3(0, 1.93, 0.25), Vector3(1.04, 0.05, 0.54), _dunkel, false, dreh, false)
+
+
+## Werkzeugtafel: Lochblech mit Umrissen und ein paar hängenden Werkzeugen (Blöcke).
+func _werkzeugtafel(ort: Vector3, normale: Vector3) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(ort + normale * 0.03, Vector3(2.2, 1.3, 0.05), Stoffe.farbe(Color(0.2, 0.22, 0.2), 0.8), false, dreh, false)
+	var stahl := Stoffe.metall(Color(0.5, 0.5, 0.48), 0.4, 0.9)
+	var griff := Stoffe.farbe(Color(0.45, 0.12, 0.08), 0.7)
+	for i in 7:
+		var x := -0.9 + i * 0.3
+		var laenge := 0.3 + 0.12 * (i % 3)
+		bau.block(ort + b * Vector3(x, 0.25 - laenge / 2.0, 0.07), Vector3(0.05, laenge, 0.03), stahl, false, dreh, false)
+		bau.block(ort + b * Vector3(x, 0.25 - laenge - 0.07, 0.07), Vector3(0.07, 0.16, 0.04), griff if i % 2 == 0 else _dunkel, false, dreh, false)
+	bau.block(ort + b * Vector3(0.75, 0.42, 0.07), Vector3(0.5, 0.08, 0.03), stahl, false, dreh, false)
+	bau.block(ort + b * Vector3(-0.5, 0.45, 0.07), Vector3(0.36, 0.12, 0.04), _dunkel, false, dreh, false)
+	_schild("WERKZEUG ZURÜCKHÄNGEN", ort + b * Vector3(0, 0.82, 0.03), normale, 0.0035, Color(0.9, 0.86, 0.7, 0.7))
+
+
+## Abzug: Laborkasten an der Wand mit Glasfront, innen dunkel, oben ein Abluftrohr.
+func _abzug(wand: Vector3, normale: Vector3) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	var weiss := Stoffe.farbe(Color(0.62, 0.65, 0.64), 0.6)
+	bau.block(wand + b * Vector3(0, 0.45, 0.4), Vector3(1.6, 0.9, 0.8), weiss, false, dreh)
+	bau.block(wand + b * Vector3(0, 2.25, 0.4), Vector3(1.6, 0.5, 0.8), weiss, false, dreh)
+	for s in [-0.77, 0.77]:
+		bau.block(wand + b * Vector3(s, 1.45, 0.4), Vector3(0.06, 1.1, 0.8), weiss, false, dreh)
+	bau.block(wand + b * Vector3(0, 1.45, 0.06), Vector3(1.5, 1.1, 0.04), Stoffe.dunkel(), false, dreh, false)
+	bau.block(wand + b * Vector3(0, 1.6, 0.78), Vector3(1.48, 0.8, 0.02), Stoffe.glas(), false, dreh, false)
+	bau.block(wand + b * Vector3(0, 0.93, 0.42), Vector3(1.5, 0.04, 0.76), Stoffe.metall(Color(0.2, 0.2, 0.2), 0.4, 0.6), false, dreh, false)
+	for i in 3:
+		bau.zylinder(wand + b * Vector3(-0.4 + i * 0.35, 1.08, 0.4), 0.05, 0.24, Stoffe.glas(Color(0.5, 0.8, 0.6, 0.4)), Vector3.UP, false, 8)
+	_rohr(wand + b * Vector3(0, 2.5, 0.4), wand + b * Vector3(0, 3.9, 0.4), 0.14, _blech)
+	bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.25, 0.4)), Vector3(1.6, 2.5, 0.8))
+
+
+## Probenregal: offenes Stahlregal mit Gläsern und Kanistern.
+func _probenregal(wand: Vector3, normale: Vector3) -> void:
+	var dreh := rad_to_deg(atan2(normale.x, normale.z))
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	for s in [-0.85, 0.85]:
+		bau.block(wand + b * Vector3(s, 1.1, 0.25), Vector3(0.05, 2.2, 0.45), _blech, false, dreh)
+	for i in 4:
+		var y := 0.25 + i * 0.6
+		bau.block(wand + b * Vector3(0, y, 0.25), Vector3(1.7, 0.04, 0.45), _blech, false, dreh, false)
+		for k in 5:
+			if _zufall.randf() < 0.25:
+				continue
+			var x := -0.68 + k * 0.34 + _zufall.randf_range(-0.04, 0.04)
+			if _zufall.randf() < 0.6:
+				var farbe: Color = [Color(0.5, 0.8, 0.6, 0.45), Color(0.8, 0.7, 0.3, 0.45), Color(0.6, 0.7, 0.85, 0.4)][_zufall.randi() % 3]
+				bau.zylinder(wand + b * Vector3(x, y + 0.16, 0.25), 0.07, 0.28, Stoffe.glas(farbe), Vector3.UP, false, 8)
+			else:
+				bau.block(wand + b * Vector3(x, y + 0.15, 0.25), Vector3(0.2, 0.26, 0.26), Stoffe.farbe(Color(0.75, 0.75, 0.7), 0.7), false, dreh, false)
+	bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.1, 0.25)), Vector3(1.75, 2.2, 0.5))
+
+
+# --- Möbel, Maschinen, Lagergut ----------------------------------------------------------------------
 
 
 ## Betonleitwand (New-Jersey-Profil aus zwei Stufen): hüfthohe Deckung.
@@ -233,210 +432,6 @@ func _lore(ort: Vector3) -> void:
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.6, 0)), Vector3(1.1, 1.2, 1.7))
 
 
-# --- Werkstatt: x -11..11, z -15..-3, Höhe 5.5, Schott von der Schachthalle aus -----------------
-# Platz für die Upgrade-Maschine (Versuchsstand an der Nordwand) und die Werkbank (Lochwand im Westen),
-# siehe BunkerPlan.PLAETZE. Zwei Pfeiler zum Umkreisen, Maschinen und Regale als Deckung.
-
-func _gang_werkstatt() -> void:
-	licht.neonroehre(_s(Vector3(0, 3.0, -1.5)), true, false, true)
-	licht.notlampe(_s(Vector3(-1.43, 2.4, -1.5)), Vector3(1, 0, 0))
-	_rohr(_s(Vector3(1.1, 2.85, -3)), _s(Vector3(1.1, 2.85, 0)), 0.1)
-
-
-func _werkstatt() -> void:
-	_versuchsstand(BunkerPlan.PLAETZE.upgrade_maschine.ort)
-	_werkbankplatz(BunkerPlan.PLAETZE.werkbank.ort)
-	_granatkiste(_s(Vector3(2.75, 0, -15)), Vector3(0, 0, 1), "kern")   # neben der Resonanzkammer
-	# Pfeiler mit Warnanstrich unten
-	for x in [-4.6, 4.6]:
-		bau.block(_s(Vector3(x, 2.75, -9.0)), Vector3(0.8, 5.5, 0.8), Stoffe.beton(Color(0.48, 0.47, 0.44), 0.85, 0.4))
-		bau.block(_s(Vector3(x, 0.6, -9.0)), Vector3(0.84, 1.2, 0.84), Stoffe.warnstreifen(), false, 0.0, false)
-	# Maschinen und Regale als Deckung
-	bau.modell(FABRIK + "machine-bed.glb", _s(Vector3(-7.4, 0, -4.4)), 90.0, 1.6, true, 0.55)
-	bau.modell(FABRIK + "piston-round.glb", _s(Vector3(9.7, 0, -12.6)), 0.0, 1.6, true, 0.55)
-	bau.modell(FABRIK + "machine-window.glb", _s(Vector3(4.6, 0, -13.6)), 0.0, 1.7, true, 0.55)
-	_regal(_s(Vector3(8.6, 0, -4.9)))   # Abstand zur Rohrpost an der Ostwand
-	_regal(_s(Vector3(-7.2, 0, -13.6)))
-	_palette(_s(Vector3(-2.6, 0, -6.6)), 20.0)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(10.3, 0, -5.7)), 0.0, 1.15)
-	bau.modell(PROPS + "wheels_stack.gltf", _s(Vector3(-10.1, 0, -3.8)), 0.0, 1.4)
-	bau.modell(PROPS + "blood_3.gltf", _s(Vector3(1.8, 0.0, -8.0)), 140.0, 1.0, false)
-	# Laufkran über dem Versuchsstand
-	var gelb := Stoffe.farbe(Color(0.72, 0.56, 0.1), 0.6)
-	for z in [-12.0, -13.4]:
-		bau.block(_s(Vector3(0, 5.05, z)), Vector3(22.0 * BunkerPlan.SKALA, 0.3, 0.22), _stahl, false)
-	bau.block(_s(Vector3(0, 4.75, -12.7)), Vector3(0.6, 0.35, 1.7), gelb, false)
-	_rohr(_s(Vector3(0, 4.6, -12.7)), _s(Vector3(0, 3.4, -12.7)), 0.025, Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6))
-	bau.block(_s(Vector3(0, 3.3, -12.7)), Vector3(0.3, 0.22, 0.18), gelb, false)
-	# Schilder
-	_schild("WERKSTATT", _s(Vector3(0, 4.3, -3.03)), Vector3(0, 0, -1), 0.011, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("SCHACHTHALLE ↓", _s(Vector3(0, 3.65, -3.03)), Vector3(0, 0, -1), 0.005)
-	# Licht: Hängelampen am Netz, ein Akku-Scheinwerfer auf den Versuchsstand, Notlicht
-	for x in [-6.0, 6.0]:
-		for z in [-6.2, -11.8]:
-			licht.haengelampe(_s(Vector3(x, 4.2, z)), x > 0 and z < -9.0, x < 0 and z < -9.0, 6.5)
-	licht.scheinwerfer(_s(Vector3(-2.6, 0, -4.4)), _s(Vector3(0, 0.6, -13.4)), 7.0, false)
-	licht.notlampe(_s(Vector3(-10.93, 2.8, -6.0)), Vector3(1, 0, 0))
-	licht.notlampe(_s(Vector3(10.93, 2.8, -11.0)), Vector3(-1, 0, 0), true)
-	licht.notlampe(_s(Vector3(3.5, 2.8, -3.07)), Vector3(0, 0, -1))
-	_rohr(_s(Vector3(-11, 5.0, -14.5)), _s(Vector3(11, 5.0, -14.5)), 0.16)
-	_rohr(_s(Vector3(10.5, 4.7, -15)), _s(Vector3(10.5, 4.7, -3)), 0.12)
-	# Wandwaffe an der Ostwand; daneben ist Platz für weitere Tafeln
-	bunker.wandkauf("schnellfeuerpistole", _s(Vector3(11, 0, -10.3)), Vector3(-1, 0, 0))
-
-
-## Versuchsstand: markierte Fläche mit Anschlusskasten und Kabeln, auf der später die Upgrade-Maschine steht.
-## Ein Strahler darüber geht mit dem Strom an.
-func _versuchsstand(ort: Vector3) -> void:
-	bau.block(ort + Vector3(0, 0.01, -0.3), Vector3(4.2, 0.02, 3.2), Stoffe.beton(Color(0.24, 0.24, 0.24), 0.8, 0.6), false, 0.0, false)
-	for seite in [-1.0, 1.0]:
-		bau.block(ort + Vector3(seite * 2.1, 0.015, -0.3), Vector3(0.22, 0.03, 3.4), Stoffe.warnstreifen(), false, 0.0, false)
-		bau.block(ort + Vector3(0, 0.015, -0.3 + seite * 1.6), Vector3(4.4, 0.03, 0.22), Stoffe.warnstreifen(), false, 0.0, false)
-	var wand := Vector3(ort.x, 0, -15.0 * BunkerPlan.SKALA)
-	var kasten := Stoffe.metall(Color(0.26, 0.29, 0.27), 0.5, 0.7)
-	bau.block(wand + Vector3(0, 1.6, 0.3), Vector3(1.8, 2.2, 0.6), kasten)
-	bau.block(wand + Vector3(0, 1.6, 0.61), Vector3(1.6, 2.0, 0.03), Stoffe.metall(Color(0.16, 0.17, 0.16), 0.5), false)
-	var anzeige := Stoffe.leucht(Color(1.0, 0.25, 0.1), 2.5)
-	for i in 3:
-		bau.block(wand + Vector3(-0.4 + i * 0.4, 2.4, 0.64), Vector3(0.18, 0.1, 0.02), anzeige, false, 0.0, false)
-	for x in [-0.5, 0.0, 0.5]:
-		_rohr(wand + Vector3(x, 0.08, 0.6), ort + Vector3(x, 0.08, -0.4), 0.07, Stoffe.metall(Color(0.08, 0.08, 0.08), 0.7, 0.3))
-	_schild("VERSUCHSSTAND 9", wand + Vector3(0, 3.6, 0.03), Vector3(0, 0, 1), 0.01, Color(0.85, 0.85, 0.8, 0.8))
-	_schild("ANSCHLUSS 400 V · NUR MIT STROM", wand + Vector3(0, 3.05, 0.03), Vector3(0, 0, 1), 0.0045, Color(0.95, 0.75, 0.15, 0.85))
-	var strahler := SpotLight3D.new()
-	strahler.position = ort + Vector3(0, 5.2, -0.3)
-	strahler.rotation_degrees = Vector3(-90, 0, 0)
-	strahler.light_color = Color(0.7, 0.85, 1.0)
-	strahler.light_energy = 9.0
-	strahler.spot_range = 8.0
-	strahler.spot_angle = 26.0
-	strahler.light_volumetric_fog_energy = 2.5
-	strahler.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
-	Bau.ausblenden(strahler)
-	bau.wurzel.add_child(strahler)
-	licht.am_netz(strahler)
-	bunker.resonanzkammer_aufstellen(ort + Vector3(0, 0, -0.5), BunkerPlan.PLAETZE.upgrade_maschine.blick)
-
-
-## Platz für die Werkbank: Lochwand mit Werkzeug an der Wand, Markierung am Boden, Lampe darüber.
-## Werkbank mit Lochwand an der Westwand (Aufsätze, kaufen/werkbank.gd); ort = Platz davor, aus BunkerPlan.PLAETZE.
-func _werkbankplatz(ort: Vector3) -> void:
-	var blick: Vector3 = BunkerPlan.PLAETZE.werkbank.blick
-	var wand := BunkerPlan.wand_hinter(ort, blick)
-	bunker.werkbank_aufstellen(wand, blick)
-	for seite in [-1.0, 1.0]:
-		bau.block(ort + Vector3(0, 0.012, seite * 1.4), Vector3(1.6, 0.02, 0.1), Stoffe.farbe(Color(0.75, 0.6, 0.12)), false, 0.0, false)
-	bau.block(ort + Vector3(0.8, 0.012, 0), Vector3(0.1, 0.02, 2.9), Stoffe.farbe(Color(0.75, 0.6, 0.12)), false, 0.0, false)
-	_schild("WERKBANK", wand + blick * 0.03 + Vector3(0, 3.1, 0), blick, 0.008, Color(0.85, 0.82, 0.72, 0.75))
-	licht.haengelampe(Vector3(ort.x + 0.6, 3.6, ort.z), false, false, 4.0, 40.0)
-
-
-# --- Lager: x -34..-14, z -6..12, Höhe 6 -------------------------------------------------------
-
-func _gang_lager() -> void:
-	licht.neonroehre(_s(Vector3(-10.5, 3.0, 5.0)), true)
-	licht.notlampe(_s(Vector3(-11.8, 2.4, 3.55)), Vector3(0, 0, 1), true)
-	_rohr(_s(Vector3(-14, 2.85, 6.15)), _s(Vector3(-7, 2.85, 6.15)), 0.1)
-	_rohr(_s(Vector3(-14, 2.95, 5.85)), _s(Vector3(-7, 2.95, 5.85)), 0.06)
-	bau.modell(PROPS + "trashbag_2.gltf", _s(Vector3(-12.6, 0, 6.05)), 80.0, 1.1)
-
-
-func _lager() -> void:
-	# Hochregal-Gassen A–C mit Quergang in der Mitte, gelbe Linien am Boden, Buchstaben an den Stirnseiten
-	var gassen := {"A": [-29.5, [-2.5, 0.0, 4.5, 7.0]], "B": [-25.0, [-2.5, 0.0, 4.5, 7.0]], "C": [-20.5, [-2.5, 0.0, 4.5]]}
-	for name: String in gassen:
-		var x: float = gassen[name][0]
-		var reihe: Array = gassen[name][1]
-		for z in reihe:
-			_regal(_s(Vector3(x, 0, z)))
-		var nord := _s(Vector3(x, 0, reihe[0] - 1.25))
-		var sued := _s(Vector3(x, 0, reihe[-1] + 1.25))
-		_gassenschild(name, nord, Vector3(0, 0, -1))
-		_gassenschild(name, sued, Vector3(0, 0, 1))
-		for seite in [-0.8, 0.8]:
-			_bodenlinie(Vector3(nord.x + seite, 0, nord.z - 0.4), Vector3(sued.x + seite, 0, sued.z + 0.4))
-	bau.modell(PROPS + "container_red.gltf", _s(Vector3(-27.6, 0, -4.9)), 0.0, 1.0)   # Westwand frei für den Gang, Ecke frei für die Rohrpost
-	bau.modell(PROPS + "container_green.gltf", _s(Vector3(-32.6, 0, 6.2)), 90.0, 1.0)
-	_palette(_s(Vector3(-16.2, 0, -4.4)), 70.0)
-	# Ladezone im Südosten: Gabelstapler mit Palette, markierte Fläche, Palettenstapel; im Süden der Gang zu den Unterkünften
-	_gabelstapler(_s(Vector3(-15.9, 0, 6.6)), 270.0)
-	var zone_a := _s(Vector3(-21.6, 0, 7.4))
-	var zone_b := _s(Vector3(-15.6, 0, 11.6))
-	_bodenlinie(Vector3(zone_a.x, 0, zone_a.z), Vector3(zone_b.x, 0, zone_a.z))
-	_bodenlinie(Vector3(zone_a.x, 0, zone_a.z), Vector3(zone_a.x, 0, zone_b.z))
-	_bodenlinie(Vector3(zone_b.x, 0, zone_a.z), Vector3(zone_b.x, 0, zone_b.z))
-	_palette(_s(Vector3(-20.8, 0, 10.9)), 92.0)
-	_palette(_s(Vector3(-20.8, 0, 9.5)), 86.0)
-	_palette(_s(Vector3(-27.3, 0, 9.6)), 5.0)
-	bau.modell(PROPS + "wheels_stack.gltf", _s(Vector3(-33.1, 0, 10.8)), 0.0, 1.6)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(-15.0, 0, 11.1)), 0.0, 1.15)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(-15.1, 0, 10.2)), 60.0, 1.15)
-	bau.modell(PROPS + "pallet_broken.gltf", _s(Vector3(-23.0, 0, -4.6)), 25.0, 1.3, false)
-	bau.modell(PROPS + "blood_3.gltf", _s(Vector3(-22.8, 0.0, 2.0)), 80.0, 1.0, false)
-	_schild("LAGER B-2", _s(Vector3(-24.0, 4.6, -5.97)), Vector3(0, 0, 1), 0.012, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("LABOR ↑", _s(Vector3(-27.2, 3.4, -5.97)), Vector3(0, 0, 1), 0.006)
-	for x in [-27.25, -22.75]:
-		for z in [-2.5, 4.5]:
-			licht.haengelampe(_s(Vector3(x, 4.9, z)), x < -25 and z < 0, x > -25 and z > 0)
-	licht.haengelampe(_s(Vector3(-17.0, 4.9, 1.0)), true)
-	licht.haengelampe(_s(Vector3(-17.0, 4.9, 7.5)))
-	licht.notlampe(_s(Vector3(-33.93, 3.0, 8.0)), Vector3(1, 0, 0))
-	licht.notlampe(_s(Vector3(-14.07, 3.0, -2.5)), Vector3(-1, 0, 0))
-	licht.notlampe(_s(Vector3(-30.0, 3.0, -5.93)), Vector3(0, 0, 1), true)
-	licht.notlampe(_s(Vector3(-24.0, 3.0, 11.93)), Vector3(0, 0, -1))
-	licht.scheinwerfer(_s(Vector3(-15.6, 0, 1.2)), _s(Vector3(-24.0, 1.0, 4.0)), 7.0, false)
-	_rohr(_s(Vector3(-34, 5.5, -5.5)), _s(Vector3(-14, 5.5, -5.5)), 0.18)
-	# Wandwaffe: Pumpgun an der Südwand (die Doppelflinte hängt im Labor)
-	bunker.wandkauf("pumpgun", _s(Vector3(-25.0, 0, 12)), Vector3(0, 0, -1))
-	_granatkiste(_s(Vector3(-29.8, 0, 12)), Vector3(0, 0, -1), "hand")
-	_rohr(_s(Vector3(-33.5, 5.4, -6)), _s(Vector3(-33.5, 5.4, 12)), 0.14)
-
-
-# --- Labor: x -34..-16, z -32..-14, Höhe 4.5 ---------------------------------------------------
-
-func _gang_labor() -> void:
-	licht.neonroehre(_s(Vector3(-24.5, 3.0, -8.0)))
-	licht.neonroehre(_s(Vector3(-24.5, 3.0, -12.0)), false, false, true)
-	licht.notlampe(_s(Vector3(-25.95, 2.4, -10.0)), Vector3(1, 0, 0))
-	_rohr(_s(Vector3(-25.6, 2.85, -14)), _s(Vector3(-25.6, 2.85, -6)), 0.1)
-	_rohr(_s(Vector3(-23.4, 2.9, -14)), _s(Vector3(-23.4, 2.9, -6)), 0.06)
-
-
-func _labor() -> void:
-	var farben := [Color(0.25, 1.0, 0.45), Color(0.2, 0.85, 1.0), Color(0.6, 1.0, 0.2), Color(0.2, 0.85, 1.0)]
-	var tanks := [_s(Vector3(-31.0, 0, -29.8)), _s(Vector3(-31.0, 0, -26.8)), _s(Vector3(-31.0, 0, -16.5)), _s(Vector3(-28.0, 0, -16.5))]
-	for i in tanks.size():
-		_tank(tanks[i], farben[i])
-	# Glaswand vor den beiden hinteren Tanks
-	var glaswand := _s(Vector3(-28.9, 0, -28.4))
-	for z in [-2.8, -1.2, 0.4, 2.0]:
-		bau.block(glaswand + Vector3(0, 1.4, z + 0.8), Vector3(0.04, 2.8, 1.5), Stoffe.glas(), true, 0.0, false)
-		bau.block(glaswand + Vector3(0, 1.45, z), Vector3(0.1, 2.9, 0.1), _stahl, true)
-	bau.block(glaswand + Vector3(0, 2.9, 0), Vector3(0.12, 0.1, 6.0), _stahl, false)
-	# Labortische mit Rechnern
-	_labortisch(_s(Vector3(-23.0, 0, -18.4)), 0.0)
-	_labortisch(_s(Vector3(-23.0, 0, -27.0)), 0.0)
-	bau.modell(FABRIK + "scanner-high.glb", _s(Vector3(-17.4, 0, -29.0)), -90.0, 1.7)
-	bau.modell(FABRIK + "robot-arm-a.glb", _s(Vector3(-27.6, 0, -22.8)), 30.0, 0.9)
-	# (rechts daneben, bei x = -19, ist die Wand frei: Dort sitzt die Tür der Geheimkammer, maps/bunker/geheimkammer.gd)
-	bau.modell(FABRIK + "screen-panel-wide.glb", _s(Vector3(-31.0, 1.3, -31.75)), 0.0, 1.0, false)
-	_schild("LABOR 3 · BIOCHEMIE", _s(Vector3(-25.0, 3.6, -31.97)), Vector3(0, 0, 1), 0.008, Color(0.85, 0.88, 0.9, 0.8))
-	_schild("ZUTRITT NUR MIT SCHUTZANZUG", _s(Vector3(-25.0, 3.15, -31.97)), Vector3(0, 0, 1), 0.004, Color(0.95, 0.4, 0.2, 0.85))
-	bau.modell(PROPS + "blood_1.gltf", _s(Vector3(-21.5, 0.0, -23.0)), 10.0, 0.7, false)
-	for x in [-30.5, -25.0, -19.5]:
-		for z in [-17.5, -23.0, -28.5]:
-			if x == -30.5 and z == -17.5:
-				continue
-			licht.neonroehre(_s(Vector3(x, 4.25, z)), false, x == -25.0 and z == -23.0, x == -19.5 and z == -28.5, true,
-				Color(0.82, 0.92, 1.0), 2.4, 10.5)
-	licht.notlampe(_s(Vector3(-33.93, 2.8, -25.6)), Vector3(1, 0, 0))
-	licht.notlampe(_s(Vector3(-16.07, 2.8, -19.0)), Vector3(-1, 0, 0), true)
-	licht.notlampe(_s(Vector3(-22.0, 2.8, -31.93)), Vector3(0, 0, 1))
-	_rohr(_s(Vector3(-34, 4.1, -31.6)), _s(Vector3(-16, 4.1, -31.6)), 0.1)
-	# Doppelflinte an der Südwand neben dem Gang zum Lager (das Sturmgewehr hängt jetzt in der Waffenkammer)
-	bunker.wandkauf("doppelflinte", _s(Vector3(-19.5, 0, -14)), Vector3(0, 0, -1))
-
-
 func _tank(fuss: Vector3, farbe: Color) -> void:
 	var r := 0.7
 	bau.zylinder(fuss + Vector3(0, 0.2, 0), r + 0.15, 0.4, _stahl, Vector3.UP, true)
@@ -478,234 +473,6 @@ func _labortisch(ort: Vector3, drehung: float) -> void:
 	Bau.ausblenden(schirm)
 	bau.wurzel.add_child(schirm)
 	licht.am_netz(schirm)
-
-
-# --- Reaktorhalle: x -12..12, z -46..-16, Höhe 10 -----------------------------------------------
-
-func _gaenge_reaktor() -> void:
-	licht.neonroehre(_s(Vector3(-14.0, 3.0, -24.5)), true)
-	licht.notlampe(_s(Vector3(-14.0, 2.4, -25.95)), Vector3(0, 0, 1))
-	licht.neonroehre(_s(Vector3(14.0, 3.0, -24.5)), true, false, true)
-	licht.notlampe(_s(Vector3(14.0, 2.4, -25.95)), Vector3(0, 0, 1))
-	_rohr(_s(Vector3(-16, 2.85, -23.4)), _s(Vector3(-12, 2.85, -23.4)), 0.1)
-	_rohr(_s(Vector3(12, 2.85, -23.4)), _s(Vector3(16, 2.85, -23.4)), 0.1)
-
-
-func _reaktor() -> void:
-	var mitte := _s(Vector3(0, 0, -32))
-	var dunkel := Stoffe.metall(Color(0.16, 0.17, 0.18), 0.45, 0.9)
-	bau.zylinder(mitte + Vector3(0, 0.2, 0), 4.2, 0.4, Stoffe.beton(Color(0.28, 0.28, 0.28), 0.8, 0.3), Vector3.UP, true, 32)
-	bau.zylinder(mitte + Vector3(0, 4.6, 0), 2.4, 8.4, dunkel, Vector3.UP, true, 32)
-	var kern := Stoffe.leucht(Color(0.3, 0.85, 1.0), 6.0)
-	for y in [1.6, 3.4, 5.2, 7.0]:
-		var ring := bau.zylinder(mitte + Vector3(0, y, 0), 2.46, 0.22, kern, Vector3.UP, false, 32)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bau.zylinder(mitte + Vector3(0, 9.0, 0), 2.9, 0.6, _stahl, Vector3.UP, false, 32)
-	for w in [45.0, 135.0, 225.0, 315.0]:
-		var o := Basis(Vector3.UP, deg_to_rad(w)) * Vector3(2.0, 0, 0)
-		_rohr(mitte + o + Vector3(0, 8.6, 0), mitte + o * 2.2 + Vector3(0, 10.0, 0), 0.32)
-	# Geländer rund um den Sockel mit Lücke vorne
-	for i in 20:
-		var w := TAU * i / 20.0
-		var o := Vector3(cos(w), 0, sin(w)) * 5.2
-		bau.zylinder(mitte + o + Vector3(0, 0.55, 0), 0.04, 1.1, Stoffe.warnstreifen())
-	var gelaender := 5.2
-	for i in 20:
-		var w1 := TAU * i / 20.0
-		var w2 := TAU * (i + 1) / 20.0
-		var a := mitte + Vector3(cos(w1), 0, sin(w1)) * gelaender + Vector3(0, 1.08, 0)
-		var b := mitte + Vector3(cos(w2), 0, sin(w2)) * gelaender + Vector3(0, 1.08, 0)
-		_rohr(a, b, 0.035, Stoffe.farbe(Color(0.72, 0.58, 0.12), 0.5))
-	bau.kollision(Transform3D(Basis.IDENTITY, mitte + Vector3(0, 0.6, 0)), _s(Vector3(10.0, 1.2, 10.0)))
-	var kernlicht := OmniLight3D.new()
-	kernlicht.position = mitte + Vector3(0, 5.0, 0)
-	kernlicht.light_color = Color(0.3, 0.85, 1.0)
-	kernlicht.light_energy = 4.0
-	kernlicht.omni_range = 18.0
-	kernlicht.omni_attenuation = 1.3
-	kernlicht.light_volumetric_fog_energy = 1.2
-	kernlicht.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
-	Bau.ausblenden(kernlicht, 34.0)
-	bau.wurzel.add_child(kernlicht)
-	licht.am_netz(kernlicht, kern, 0.12)
-	var summen := AudioStreamPlayer3D.new()
-	summen.position = mitte + Vector3(0, 3.0, 0)
-	summen.stream = Klang.schleife(KLANG + "forceField_000.ogg")
-	summen.volume_db = -10.0
-	summen.unit_size = 6.0
-	summen.max_distance = 36.0
-	summen.bus = &"Raum"
-	bunker.add_child(summen)
-	licht.strom_ist_an.connect(func(): summen.play())
-	# Deckung und Kisten
-	bau.modell(PROPS + "container_green.gltf", _s(Vector3(8.2, 0, -28.0)), 90.0, 1.0)
-	for o in [_s(Vector3(-7.5, 0, -39.5)), _s(Vector3(-6.3, 0, -40.1)), _s(Vector3(-7.0, 0.55, -39.8))]:
-		bau.modell(FABRIK + "box-large.glb", o, _zufall.randf_range(-20, 20), 1.1)
-	_palette(_s(Vector3(6.5, 0, -41.5)), 30.0)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(-10.8, 0, -18.0)), 0.0, 1.15)
-	bau.modell(PROPS + "barrel.gltf", _s(Vector3(-10.9, 0, -19.0)), 50.0, 1.15)
-	_schild("REAKTORHALLE", _s(Vector3(0, 7.5, -45.97)), Vector3(0, 0, 1), 0.02, Color(0.85, 0.85, 0.8, 0.75))
-	_schild("ACHTUNG STRAHLUNG", _s(Vector3(0, 6.4, -45.97)), Vector3(0, 0, 1), 0.008, Color(0.95, 0.75, 0.15, 0.85))
-	# Flutlichter oben an den Wänden, aufs Zentrum gerichtet
-	for ort in [_s(Vector3(-11.3, 8.5, -19.0)), _s(Vector3(11.3, 8.5, -19.0)), _s(Vector3(-11.3, 8.5, -44.5)), _s(Vector3(11.3, 8.5, -44.5))]:
-		_flutlicht(ort, mitte + Vector3(0, 1.0, 0), ort.z > -30.0)
-	licht.notlampe(_s(Vector3(-11.93, 3.0, -30.0)), Vector3(1, 0, 0), true)
-	licht.notlampe(_s(Vector3(11.93, 3.0, -34.0)), Vector3(-1, 0, 0))
-	licht.notlampe(_s(Vector3(-4.0, 3.0, -45.93)), Vector3(0, 0, 1))
-	licht.notlampe(_s(Vector3(4.0, 3.0, -16.07)), Vector3(0, 0, -1))
-	licht.rundumlicht(_s(Vector3(0, 9.6, -16.6)), 9.0)
-
-
-func _flutlicht(ort: Vector3, ziel: Vector3, schatten: bool) -> void:
-	var kopf := Node3D.new()
-	kopf.position = ort
-	bau.wurzel.add_child(kopf)
-	kopf.look_at(ziel, Vector3.UP)
-	var gehaeuse := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.7, 0.5, 0.4)
-	box.material = Stoffe.metall(Color(0.2, 0.2, 0.2), 0.5)
-	gehaeuse.mesh = box
-	gehaeuse.layers = bau.ebene
-	kopf.add_child(gehaeuse)
-	var stoff := Stoffe.leucht(Beleuchtung.WEISS, 8.0)
-	var scheibe := MeshInstance3D.new()
-	var flaeche := BoxMesh.new()
-	flaeche.size = Vector3(0.62, 0.42, 0.02)
-	flaeche.material = stoff
-	scheibe.mesh = flaeche
-	scheibe.position.z = -0.21
-	scheibe.layers = bau.ebene
-	kopf.add_child(scheibe)
-	var l := SpotLight3D.new()
-	l.position.z = -0.25
-	l.light_color = Color(0.9, 0.95, 1.0)
-	l.light_energy = 14.0
-	l.spot_range = 32.0
-	l.spot_angle = 32.0
-	l.spot_attenuation = 0.8
-	l.light_volumetric_fog_energy = 2.5
-	l.shadow_enabled = schatten
-	if schatten:
-		l.add_to_group(Grafik.GRUPPE_SCHATTEN)
-	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
-	Bau.ausblenden(l, 40.0)
-	kopf.add_child(l)
-	licht.am_netz(l, stoff)
-
-
-# --- Generatorraum: x 16..32, z -32..-14, Höhe 6 -----------------------------------------------
-
-func _gang_generator() -> void:
-	licht.neonroehre(_s(Vector3(24.5, 3.0, -8.0)))
-	licht.neonroehre(_s(Vector3(24.5, 3.0, -12.0)))
-	licht.notlampe(_s(Vector3(25.95, 2.4, -10.0)), Vector3(-1, 0, 0), true)
-	_rohr(_s(Vector3(23.4, 2.85, -14)), _s(Vector3(23.4, 2.85, -6)), 0.12)
-
-
-func _generator() -> void:
-	licht.generator = _s(Vector3(24.0, 1.5, -28.0))
-	bau.modell(FABRIK + "machine-fortified.glb", _s(Vector3(19.6, 0, -28.4)), 0.0, 2.2, true, 0.55)
-	bau.modell(FABRIK + "machine-fortified.glb", _s(Vector3(26.2, 0, -28.4)), 0.0, 2.2, true, 0.55)
-	bau.modell(FABRIK + "machine.glb", _s(Vector3(30.2, 0, -25.6)), -90.0, 2.0, true, 0.55)
-	bau.modell(FABRIK + "hopper-high-round.glb", _s(Vector3(30.4, 0, -15.6)), 0.0, 1.7, true, 0.45)
-	bau.modell(FABRIK + "hopper-high-round.glb", _s(Vector3(28.0, 0, -15.6)), 0.0, 1.7, true, 0.45)
-	for x in [19.6, 26.2]:
-		_rohr(_s(Vector3(x, 3.1, -28.4)), _s(Vector3(x, 6.0, -28.4)), 0.3)
-		var lampe := Stoffe.leucht(Color(1.0, 0.5, 0.1), 3.0)
-		bau.block(_s(Vector3(x - 0.6, 2.4, -26.6)), Vector3(0.12, 0.12, 0.04), lampe, false, 0.0, false)
-	_rohr(_s(Vector3(16, 4.8, -31.4)), _s(Vector3(32, 4.8, -31.4)), 0.25)
-	_rohr(_s(Vector3(31.4, 4.4, -32)), _s(Vector3(31.4, 4.4, -14)), 0.2)
-	# Schaltpult mit Hebel an der Nordwand
-	var pult := _s(Vector3(22.9, 0, -31.35))
-	bau.block(pult + Vector3(0, 0.6, 0), Vector3(1.8, 1.2, 0.7), Stoffe.metall(Color(0.28, 0.3, 0.29), 0.5, 0.7))
-	bau.block(pult + Vector3(0, 1.22, 0.1), Vector3(1.8, 0.06, 0.5), Stoffe.metall(Color(0.15, 0.15, 0.15), 0.5), false)
-	bau.block(pult + Vector3(0, 2.1, -0.3), Vector3(1.6, 1.0, 0.1), Stoffe.metall(Color(0.2, 0.21, 0.2), 0.5), false)
-	var anzeige := Stoffe.leucht(Color(1.0, 0.25, 0.1), 2.5)
-	for i in 4:
-		bau.block(pult + Vector3(-0.6 + i * 0.4, 2.2, -0.24), Vector3(0.22, 0.16, 0.02), anzeige, false, 0.0, false)
-	bau.modell(FABRIK + "lever-single.glb", pult + Vector3(0, 1.25, 0.12), 180.0, 2.0, false, 0.4)
-	_schild("HAUPTSTROM", pult + Vector3(0, 2.75, -0.24), Vector3(0, 0, 1), 0.007, Color(0.95, 0.85, 0.3))
-	var hebel := Kaufpunkt.new()
-	hebel.position = pult + Vector3(0, 1.3, 0.5)
-	bunker.add_child(hebel)
-	bunker.stromhebel(hebel)
-	licht.rundumlicht(_s(Vector3(22.9, 3.4, -31.5)), 7.0)
-	for x in [20.0, 28.0]:
-		for z in [-24.0, -18.0]:
-			licht.haengelampe(_s(Vector3(x, 4.9, z)), x < 24.0 and z < -20.0, x > 24.0 and z > -20.0, 8.0)
-	licht.notlampe(_s(Vector3(16.07, 3.0, -18.0)), Vector3(1, 0, 0))
-	licht.notlampe(_s(Vector3(31.93, 3.0, -29.0)), Vector3(-1, 0, 0), true)
-	licht.notlampe(_s(Vector3(18.0, 3.0, -14.07)), Vector3(0, 0, -1))
-	_schild("GENERATOR 2", _s(Vector3(31.97, 3.6, -22.0)), Vector3(-1, 0, 0), 0.01, Color(0.85, 0.82, 0.72, 0.75))
-	bunker.wandkauf("revolver", _s(Vector3(16, 0, -20.6)), Vector3(1, 0, 0))
-	# Brummen der Generatoren, sobald der Strom läuft
-	var brummen := AudioStreamPlayer3D.new()
-	brummen.position = licht.generator
-	brummen.stream = Klang.schleife(KLANG + "spaceEngineLow_000.ogg")
-	brummen.volume_db = -6.0
-	brummen.unit_size = 5.0
-	brummen.max_distance = 40.0
-	brummen.bus = &"Raum"
-	bunker.add_child(brummen)
-	licht.strom_ist_an.connect(func(): brummen.play())
-
-
-# --- Kantine und Quartiere: x 14..34, z -6..12, Höhe 4 -----------------------------------------
-
-func _gang_kantine() -> void:
-	licht.neonroehre(_s(Vector3(10.5, 3.0, 5.0)), true)
-	licht.notlampe(_s(Vector3(9.5, 2.4, 3.55)), Vector3(0, 0, 1))
-	_rohr(_s(Vector3(7, 2.85, 6.15)), _s(Vector3(14, 2.85, 6.15)), 0.1)
-
-
-func _kantine() -> void:
-	# Essensausgabe an der Nordwand
-	bau.block(_s(Vector3(30.3, 0.48, -4.9)), Vector3(5.2, 0.96, 1.0), Stoffe.fliesen(Color(0.6, 0.62, 0.56), 0.25))
-	bau.block(_s(Vector3(30.3, 0.99, -4.9)), Vector3(5.3, 0.05, 1.1), Stoffe.metall(Color(0.6, 0.62, 0.62), 0.3, 0.8), false)
-	for x in [28.5, 30.0, 31.5]:
-		bau.modell(FABRIK + "box-small.glb", _s(Vector3(x, 1.01, -5.2)), _zufall.randf_range(-10, 10), 0.7, false)
-	_schild("AUSGABE", _s(Vector3(30.3, 2.6, -5.97)), Vector3(0, 0, 1), 0.008, Color(0.9, 0.85, 0.7, 0.8))
-	# Tische in lockeren Gruppen statt im Raster; vor dem Gang zum Generator eine Barrikade aus umgekippten Tischen
-	_esstisch(_s(Vector3(19.4, 0, 0.9)), 8.0)
-	_esstisch(_s(Vector3(24.2, 0, 5.0)), -6.0)
-	_esstisch(_s(Vector3(30.0, 0, 2.4)), 87.0)
-	_esstisch(_s(Vector3(18.2, 0, -2.8)), -4.0)
-	for t in [[22.6, -2.3, 18.0], [25.0, -1.6, 0.0], [27.4, -2.3, -18.0]]:
-		_barrikadentisch(_s(Vector3(t[0], 0, t[1])), t[2])
-	bau.modell(STATION + "chair.glb", _s(Vector3(23.8, 0, 0.2)), 140.0, 1.7, false)
-	bau.modell(STATION + "chair.glb", _s(Vector3(26.4, 0, -0.4)), -60.0, 1.7, false)
-	# Getränkeautomaten an der Nordwand, schwarzes Brett neben dem Eingang
-	_automat(_s(Vector3(19.5, 0, -6)), Vector3(0, 0, 1), Color(0.45, 0.07, 0.06), Color(1.0, 0.75, 0.5))
-	_automat(_s(Vector3(20.9, 0, -6)), Vector3(0, 0, 1), Color(0.08, 0.16, 0.32), Color(0.6, 0.85, 1.0))
-	_brett(_s(Vector3(14, 1.55, -2.8)), Vector3(1, 0, 0))
-	# Spindwand trennt die Quartiere ab (Durchgang im Osten)
-	var spind := _s(Vector3(14.9, 0, 7.6))
-	for i in 9:
-		_spinde(spind + Vector3(0.6 + i * 1.22, 0, 0), Vector3(0, 0, -1), i % 3 == 1)
-	# Quartiere im Süden: Stockbetten, Spinde, Sofa
-	for x in [17.0, 21.0, 25.0]:
-		_stockbett(_s(Vector3(x, 0, 10.6)))
-	for z in [7.3, 8.5, 9.7, 10.9]:
-		bau.modell(STATION + "container-tall.glb", _s(Vector3(33.45, 0, z)), -90.0, 1.95)
-	bau.modell(PROPS + "couch.gltf", _s(Vector3(31.0, 0, 5.8)), -90.0, 1.0)
-	bau.modell(PROPS + "trashbag_1.gltf", _s(Vector3(14.6, 0, -5.4)), 0.0, 1.2)
-	bau.modell(PROPS + "blood_2.gltf", _s(Vector3(26.5, 0.0, 1.6)), 120.0, 1.1, false)
-	_schild("KANTINE", _s(Vector3(14.03, 2.9, -1.0)), Vector3(1, 0, 0), 0.012, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("QUARTIERE", _s(Vector3(14.03, 2.9, 9.0)), Vector3(1, 0, 0), 0.008, Color(0.85, 0.82, 0.72, 0.7))
-	for x in [18.5, 29.5]:
-		for z in [-2.5, 3.0, 8.5]:
-			licht.neonroehre(_s(Vector3(x, 3.75, z)), false, x < 20 and z == 3.0, x > 20 and z == -2.5, true, Beleuchtung.WEISS, 2.4, 10.5)
-	licht.neonroehre(_s(Vector3(24.0, 3.75, 0.5)), false, false, false, true, Beleuchtung.WEISS, 2.4, 10.5)
-	licht.neonroehre(_s(Vector3(24.0, 3.75, 6.5)), false, false, false, true, Beleuchtung.WEISS, 2.4, 10.5)
-	licht.notlampe(_s(Vector3(33.93, 2.6, -4.8)), Vector3(-1, 0, 0))
-	licht.notlampe(_s(Vector3(19.0, 2.6, 11.93)), Vector3(0, 0, -1), true)
-	licht.notlampe(_s(Vector3(20.0, 2.6, -5.93)), Vector3(0, 0, 1))
-	_rohr(_s(Vector3(14, 3.6, 11.55)), _s(Vector3(34, 3.6, 11.55)), 0.1)
-	# Wandwaffe: Maschinenpistole an der Westwand (die Schnellfeuerpistole hängt jetzt in der Werkstatt)
-	bunker.wandkauf("maschinenpistole", _s(Vector3(14, 0, 1.2)), Vector3(1, 0, 0))
-	# Munitionskiste an der Nordwand neben den Automaten (auch für Sonderwaffen aus der Rohrpost)
-	_munitionskiste(_s(Vector3(16.9, 0, -6)), Vector3(0, 0, 1))
 
 
 func _esstisch(ort: Vector3, drehung := 0.0) -> void:
@@ -759,13 +526,6 @@ func _brett(ort: Vector3, normale: Vector3) -> void:
 		var zettel := bau.block(ort + b * p, Vector3(0.24, 0.3, 0.005), papier, false, dreh, false)
 		zettel.rotate_object_local(Vector3.FORWARD, _zufall.randf_range(-0.15, 0.15))
 	_schild("AUSHANG", ort + b * Vector3(0, 0.6, 0.03), normale, 0.003)
-
-
-## Gelbe Linie am Boden von a nach b (nur Farbe, keine Kollision).
-func _bodenlinie(a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	var dreh := rad_to_deg(atan2(d.x, d.z))
-	bau.block((a + b) / 2.0 + Vector3(0, 0.012, 0), Vector3(0.08, 0.01, d.length()), Stoffe.farbe(Color(0.85, 0.65, 0.1), 0.7), false, dreh, false)
 
 
 ## Gassenschild an der Stirnseite eines Hochregals: gelbe Tafel mit Buchstabe.
@@ -848,8 +608,6 @@ func _stockbett(ort: Vector3) -> void:
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.95, 0)), Vector3(1.2, 1.9, 2.1))
 
 
-# --- Bausteine ---------------------------------------------------------------------------------
-
 ## Schwerlastregal 2,5 m mit drei Böden, darauf Kisten und Fässer.
 func _regal(ort: Vector3) -> void:
 	var blau := Stoffe.metall(Color(0.12, 0.2, 0.36), 0.55, 0.6)
@@ -890,6 +648,9 @@ func _tisch(ort: Vector3, drehung: float, geraete: Array) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(drehung))
 	for i in geraete.size():
 		bau.modell(geraete[i], ort + Vector3(0, 0.74, 0) + b * Vector3(-0.5 + i * 1.0, 0, 0), drehung + 180.0, 1.6, false)
+
+
+# --- Munition und Granaten ---------------------------------------------------------------------------
 
 
 func _munitionsschrank(wand: Vector3, normale: Vector3) -> void:
@@ -988,31 +749,11 @@ func _granatkiste(wand: Vector3, normale: Vector3, art: String) -> Granatkiste:
 	return k
 
 
-## Kabelbahn unter der Decke: flache Blechrinne mit schwarzen Kabeln, gerade von a nach b (entlang x oder z).
-func _kabelbahn(a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	var laengs_x := absf(d.x) > absf(d.z)
-	var laenge := d.length()
-	var mitte := (a + b) / 2.0
-	bau.block(mitte, Vector3(laenge, 0.04, 0.34) if laengs_x else Vector3(0.34, 0.04, laenge), Stoffe.metall(Color(0.3, 0.31, 0.3), 0.55, 0.8), false, 0.0, false)
-	for versatz in [-0.09, 0.02, 0.1]:
-		var quer := Vector3(0, 0.05, versatz) if laengs_x else Vector3(versatz, 0.05, 0)
-		bau.block(mitte + quer, Vector3(laenge, 0.05, 0.06) if laengs_x else Vector3(0.06, 0.05, laenge), Stoffe.farbe(Color(0.05, 0.05, 0.05), 0.8), false, 0.0, false)
+# --- Bühne: Strahler, Pfeiler, Leuchtkästen, Geländer, Glasröhren, Schauwaffen ------------------------------
 
 
-## Gerades Rohr von a nach b.
-func _rohr(a: Vector3, b: Vector3, radius: float, stoff: Material = null) -> void:
-	var richtung := b - a
-	var netz := bau.zylinder((a + b) / 2.0, radius, richtung.length(), stoff if stoff else _rohr_stoff, Vector3.UP, false, 12)
-	var y := richtung.normalized()
-	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(y)
-	netz.transform = Transform3D(Basis(x, y, z), (a + b) / 2.0)
-	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if radius > 0.09 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## Schrift an der Wand; normale zeigt aus der Wand in den Raum.
-func _schild(text: String, ort: Vector3, normale: Vector3, groesse := 0.006, farbe := Color(0.9, 0.86, 0.7, 0.85)) -> void:
+## Schrift ohne Schattierung (für Leuchtkästen und kleine Nummern).
+func _fertig_schild(text: String, ort: Vector3, normale: Vector3, groesse: float, farbe: Color) -> Label3D:
 	var s := Label3D.new()
 	s.text = text
 	s.font_size = 96
@@ -1022,22 +763,274 @@ func _schild(text: String, ort: Vector3, normale: Vector3, groesse := 0.006, far
 	s.position = ort
 	s.rotation.y = atan2(normale.x, normale.z)
 	s.layers = bau.ebene
-	s.shaded = true
 	s.double_sided = false
 	bau.wurzel.add_child(s)
+	return s
 
 
-# --- Geräusche -------------------------------------------------------------------------------
+## Leuchtkasten an der Wand: dunkler Rahmen, leuchtende Scheibe, dunkle Schrift. ort = Mitte auf der Wandlinie.
+func _leuchtkasten(text: String, ort: Vector3, normale: Vector3, breite: float, farbe: Color, hoehe := 0.5, energie := 0.9) -> void:
+	var dreh := _dreh(normale)
+	var b := Basis(Vector3.UP, deg_to_rad(dreh))
+	bau.block(ort + b * Vector3(0, 0, 0.05), Vector3(breite + 0.1, hoehe + 0.08, 0.1), _dunkel, false, dreh, false)
+	bau.block(ort + b * Vector3(0, 0, 0.102), Vector3(breite, hoehe - 0.06, 0.01), Stoffe.leucht(farbe, energie), false, dreh, false)
+	_fertig_schild(text, ort + b * Vector3(0, 0, 0.112), normale, hoehe * 0.0078, Color(0.04, 0.04, 0.04)).shaded = false
 
-func _geraeusche() -> void:
-	var tropfen := []
-	for n in ["drip1", "drip2", "drip3", "drip4"]:
-		tropfen.append(load(KLANG + n + ".ogg"))
-	bunker.umgebungsgeraeusch(tropfen, [_s(Vector3(-5, 5, 5)), _s(Vector3(5, 5, 2)), _s(Vector3(0, 12, 6)), _s(Vector3(-6, 4, -10)), _s(Vector3(6, 4, -6)), _s(Vector3(-28, 5, 6)), _s(Vector3(-17, 5, -2)),
-		_s(Vector3(-24.5, 3, -10)), _s(Vector3(24.5, 3, -10)), _s(Vector3(20, 5, -20)), _s(Vector3(-8, 9, -40)), _s(Vector3(8, 9, -22))], Vector2(2.0, 6.0), -10.0)
-	var poltern := [load(KLANG + "impactMetal_heavy_000.ogg"), load(KLANG + "impactMetal_heavy_001.ogg"),
-		load(KLANG + "impactPlate_heavy_000.ogg"), load(KLANG + "platesHit1.ogg")]
-	bunker.umgebungsgeraeusch(poltern, [_s(Vector3(-30, 3, 10)), _s(Vector3(30, 3, 10)), _s(Vector3(-30, 3, -30)), _s(Vector3(28, 3, -30)),
-		_s(Vector3(0, 6, -44)), _s(Vector3(-10, 2, 5)), _s(Vector3(10, 2, 5)), _s(Vector3(0, 16, 6)), _s(Vector3(0, 3, 16))], Vector2(10.0, 26.0), -16.0)
-	var rechner := [load(KLANG + "computerNoise_000.ogg"), load(KLANG + "computerNoise_001.ogg")]
-	bunker.umgebungsgeraeusch(rechner, [_s(Vector3(-23, 1.2, -18.4)), _s(Vector3(-23, 1.2, -27))], Vector2(3.0, 8.0), -18.0, true)
+
+## Strahler: Kegel von ort nach ziel. netz = geht erst mit dem Strom an.
+func _strahler(ort: Vector3, ziel: Vector3, energie := 8.0, winkel := 30.0, farbe := Color(0.85, 0.92, 1.0), netz := true,
+		schatten := false, stoff: StandardMaterial3D = null) -> SpotLight3D:
+	var l := SpotLight3D.new()
+	l.position = ort
+	bau.wurzel.add_child(l)
+	var hoch := Vector3.UP if absf((ziel - ort).normalized().y) < 0.98 else Vector3.FORWARD
+	l.look_at_from_position(ort, ziel, hoch)
+	l.light_color = farbe
+	l.light_energy = energie
+	l.spot_range = ort.distance_to(ziel) * 1.5 + 2.0
+	l.spot_angle = winkel
+	l.spot_attenuation = 0.8
+	l.light_volumetric_fog_energy = 2.0
+	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+	licht._schatten(l, schatten)
+	Bau.ausblenden(l, 34.0)
+	if netz:
+		licht.am_netz(l, stoff)
+	return l
+
+
+## Glimmen ohne Schatten (Tanks, Anzeigen, Becken). rest = Anteil, der auch ohne Strom leuchtet.
+func _glimmen(ort: Vector3, farbe: Color, energie: float, weite: float, stoff: StandardMaterial3D = null, rest := 0.0) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = ort
+	l.light_color = farbe
+	l.light_energy = energie
+	l.omni_range = weite
+	l.omni_attenuation = 1.4
+	l.light_volumetric_fog_energy = 1.4
+	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
+	Bau.ausblenden(l, 30.0)
+	bau.wurzel.add_child(l)
+	licht.am_netz(l, stoff, rest)
+	return l
+
+
+## Betonpfeiler vom Boden bis hoehe, unten Warnanstrich, oben ein Stahlkragen.
+func _pfeiler(fuss: Vector3, dicke: float, hoehe: float, warn := true) -> void:
+	bau.block(fuss + Vector3(0, hoehe / 2.0, 0), Vector3(dicke, hoehe, dicke), Stoffe.beton(Color(0.4, 0.4, 0.38), 0.85, 0.4))
+	if warn:
+		bau.block(fuss + Vector3(0, 0.55, 0), Vector3(dicke + 0.04, 1.1, dicke + 0.04), Stoffe.warnstreifen(), false, 0.0, false)
+	bau.block(fuss + Vector3(0, hoehe - 0.25, 0), Vector3(dicke + 0.3, 0.5, dicke + 0.3), _stahl, false, 0.0, false)
+
+
+## Geländer von a nach b (Bodenpunkte): Pfosten alle 1,5 m, Handlauf und Knieleiste. fest = sperrt den Weg.
+func _gelaender(a: Vector3, b: Vector3, fest := true, hoehe := 1.05) -> void:
+	var gelb := Stoffe.farbe(Color(0.72, 0.58, 0.12), 0.5)
+	var n := maxi(1, int(round(a.distance_to(b) / 1.5)))
+	for i in n + 1:
+		bau.zylinder(a.lerp(b, float(i) / n) + Vector3(0, hoehe / 2.0, 0), 0.035, hoehe, gelb, Vector3.UP, false, 8)
+	_rohr(a + Vector3(0, hoehe, 0), b + Vector3(0, hoehe, 0), 0.035, gelb)
+	_rohr(a + Vector3(0, hoehe * 0.5, 0), b + Vector3(0, hoehe * 0.5, 0), 0.022, gelb)
+	if fest:
+		var m := (a + b) / 2.0
+		var gier := atan2(b.x - a.x, b.z - a.z)
+		bau.kollision(Transform3D(Basis(Vector3.UP, gier), m + Vector3(0, hoehe / 2.0, 0)), Vector3(0.12, hoehe, a.distance_to(b)))
+
+
+## Leuchtstreifen (dünner leuchtender Balken) von a nach b.
+func _leuchtband(a: Vector3, b: Vector3, stoff: Material, dicke := 0.05) -> void:
+	var m := (a + b) / 2.0
+	var d := b - a
+	if absf(d.y) > maxf(absf(d.x), absf(d.z)):
+		bau.block(m, Vector3(dicke, d.length(), dicke), stoff, false, 0.0, false)
+	else:
+		bau.block(m, Vector3(dicke, dicke, d.length()), stoff, false, rad_to_deg(atan2(d.x, d.z)), false)
+
+
+## Glasröhre vom Boden: Sockel, Deckel, Glas. Gibt die Mitte in halber Höhe zurück (für den Inhalt).
+func _glasroehre(fuss: Vector3, radius: float, hoehe: float, fest := true) -> Vector3:
+	bau.zylinder(fuss + Vector3(0, 0.15, 0), radius + 0.12, 0.3, _dunkel, Vector3.UP, false, 16)
+	bau.zylinder(fuss + Vector3(0, hoehe - 0.12, 0), radius + 0.12, 0.24, _dunkel, Vector3.UP, false, 16)
+	var glas := bau.zylinder(fuss + Vector3(0, hoehe / 2.0, 0), radius, hoehe - 0.5, Stoffe.glas(Color(0.7, 0.88, 0.9, 0.13)), Vector3.UP, false, 16)
+	glas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if fest:
+		bau.kollision(Transform3D(Basis.IDENTITY, fuss + Vector3(0, hoehe / 2.0, 0)), Vector3(radius * 1.8, hoehe, radius * 1.8))
+	return fuss + Vector3(0, hoehe / 2.0, 0)
+
+
+## Schutzanzug aus Kästen (hängt am Haken oder steht in der Röhre). fuss = unter den Stiefeln.
+func _schutzanzug(fuss: Vector3, drehung: float, lampe: Color, farbe := Color(0.78, 0.42, 0.1)) -> void:
+	var stoff := Stoffe.farbe(farbe, 0.7)
+	var helm := Stoffe.farbe(Color(0.82, 0.8, 0.74), 0.6)
+	var visier := Stoffe.metall(Color(0.05, 0.07, 0.09), 0.15, 0.9)
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	bau.block(fuss + Vector3(0, 1.45, 0), Vector3(0.52, 0.7, 0.26), stoff, false, drehung, false)
+	for x in [-0.14, 0.14]:
+		bau.block(fuss + b * Vector3(x, 0.7, 0), Vector3(0.2, 0.8, 0.22), stoff, false, drehung, false)
+		bau.block(fuss + b * Vector3(x, 0.22, 0.03), Vector3(0.22, 0.2, 0.3), _dunkel, false, drehung, false)
+	for x in [-0.36, 0.36]:
+		bau.block(fuss + b * Vector3(x, 1.4, 0), Vector3(0.16, 0.74, 0.18), stoff, false, drehung, false)
+		bau.block(fuss + b * Vector3(x, 0.97, 0.02), Vector3(0.18, 0.16, 0.2), _dunkel, false, drehung, false)
+	bau.block(fuss + Vector3(0, 1.98, 0), Vector3(0.34, 0.34, 0.32), helm, false, drehung, false)
+	bau.block(fuss + b * Vector3(0, 2.0, 0.165), Vector3(0.26, 0.16, 0.01), visier, false, drehung, false)
+	bau.block(fuss + b * Vector3(0, 1.5, -0.2), Vector3(0.36, 0.5, 0.16), _dunkel, false, drehung, false)
+	bau.block(fuss + b * Vector3(0.17, 1.62, 0.135), Vector3(0.05, 0.05, 0.01), Stoffe.leucht(lampe, 2.0), false, drehung, false)
+
+
+## Waffe als Schaustück (ohne Kauf): Modell der Waffe, auf laenge gebracht. drehung um die Hochachse, neigung = Lauf nach oben.
+func _schauwaffe(kennung: String, ort: Vector3, drehung: float, laenge := 0.9, neigung := 0.0) -> void:
+	var d := Arsenal.daten(kennung)
+	if d == null or d.modell == "" or not ResourceLoader.exists(d.modell):
+		return
+	var m := bau.modell(d.modell, ort, drehung, 1.0, false, -1.0)
+	if m == null:
+		return
+	var box := Bau.umriss(m)
+	var s := laenge / maxf(box.size.x, 0.05)
+	m.scale = Vector3.ONE * s
+	m.rotation_degrees = Vector3(0, drehung, neigung)
+	m.position = ort - m.basis * box.get_center()
+
+
+## Blockmann aus Kästen (Schaustück: im Tank, auf dem Seziertisch). farbe = Haut.
+func _blockmann(fuss: Vector3, drehung: float, farbe: Color, liegend := false) -> void:
+	var haut := Stoffe.farbe(farbe, 0.8)
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	if liegend:
+		b = b * Basis(Vector3.RIGHT, -PI / 2.0)
+	for t: Array in [[Vector3(0, 1.2, 0), Vector3(0.5, 0.7, 0.28)], [Vector3(0, 1.78, 0), Vector3(0.36, 0.36, 0.34)],
+			[Vector3(-0.14, 0.45, 0), Vector3(0.2, 0.9, 0.22)], [Vector3(0.14, 0.45, 0), Vector3(0.2, 0.9, 0.22)],
+			[Vector3(-0.36, 1.15, 0.05), Vector3(0.16, 0.8, 0.18)], [Vector3(0.36, 1.2, 0.12), Vector3(0.16, 0.74, 0.18)]]:
+		var netz := bau.block(fuss + b * (t[0] as Vector3), t[1], haut, false, 0.0, false)
+		netz.basis = b
+
+
+# --- Leben: Dinge zum Anfassen, Zerschießen und Finden (Notizen und Sätze der Sammlung in leben.gd) -----------------------------------------------------------------------------------
+
+## Echte Meter, y über dem Boden des Raums.
+func _p(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x, _y + y, z)
+
+
+func _gier(normale: Vector3) -> float:
+	return atan2(normale.x, normale.z)
+
+
+func _ding(art: String, x: float, y: float, z: float, nummer := 0, absetzen := false) -> Schiessding:
+	return Schiessding.neu(bunker, art, _p(x, y, z), bau.ebene, nummer, absetzen)
+
+
+## Schiessding an einem Ort in Spielkoordinaten (für Orte aus _ort und _wand).
+func _dingo(art: String, ort: Vector3, nummer := 0, absetzen := false) -> Schiessding:
+	return Schiessding.neu(bunker, art, ort, bau.ebene, nummer, absetzen)
+
+
+func _gas(x: float, z: float) -> Schiessding:
+	return _ding("gas", x, 0.0, z)
+
+
+## Ein Grubenwichtel: zählt für die Sammlung, sobald er getroffen ist.
+func _wichtel(ort: Vector3, drehung: float) -> Schiessding:
+	var w := Schiessding.neu(bunker, "wichtel", ort, bau.ebene)
+	w.rotation.y = deg_to_rad(drehung)
+	bunker.sammlung.teil("wichtel")
+	w.getroffen.connect(bunker.sammlung.treffer.bind("wichtel"))
+	return w
+
+
+## Brett an der Wand mit zwei Winkeln; mitte = Punkt an der Wand auf Höhe der Oberkante.
+func _wandbrett(mitte: Vector3, normale: Vector3, breite: float) -> void:
+	var dreh := rad_to_deg(_gier(normale))
+	var b := Basis(Vector3.UP, _gier(normale))
+	bau.block(mitte + b * Vector3(0, -0.02, 0.15), Vector3(breite, 0.04, 0.3), Stoffe.holz(Color(0.36, 0.26, 0.15), 0.7), true, dreh, false)
+	for x in [-breite / 2.0 + 0.15, breite / 2.0 - 0.15]:
+		bau.block(mitte + b * Vector3(x, -0.14, 0.1), Vector3(0.03, 0.2, 0.2), _dunkel, false, dreh, false)
+
+
+func _holzkiste(ort: Vector3, groesse: Vector3, drehung: float) -> void:
+	var holz := Stoffe.holz(Color(0.32, 0.23, 0.13), 0.8)
+	bau.block(ort + Vector3(0, groesse.y / 2.0, 0), groesse, holz, true, drehung)
+	bau.block(ort + Vector3(0, groesse.y * 0.5, 0), Vector3(groesse.x + 0.02, 0.07, groesse.z + 0.02), Stoffe.holz(Color(0.25, 0.18, 0.1), 0.85), false, drehung, false)
+
+
+func _schalter(wand: Vector3, normale: Vector3, bereich: int) -> Lichtschalter:
+	var s := Lichtschalter.new().bauen(bunker, Bunker.ebene_von(bereich), BunkerPlan.etage_von(wand.y), bau.ebene)
+	bunker.add_child(s)
+	s.global_position = wand
+	s.rotation.y = _gier(normale)
+	return s
+
+
+func _schirm(wand: Vector3, normale: Vector3, breite: float, programm: String) -> Bildschirm:
+	var s := Bildschirm.new().bauen(bunker, breite, bau.ebene, programm)
+	bunker.add_child(s)
+	s.global_position = wand
+	s.rotation.y = _gier(normale)
+	return s
+
+
+## Knopf, der Bildschirme weiterschaltet. kasten: kleiner Schaltkasten an der Wand (sonst nur der Bedienpunkt).
+func _umschalter(ort: Vector3, normale: Vector3, schirme: Array, text := "Umschalten", kasten := true) -> Kaufpunkt:
+	var b := Basis(Vector3.UP, _gier(normale))
+	if kasten:
+		bau.block(ort + b * Vector3(0, 0, 0.025), Vector3(0.14, 0.14, 0.05), Stoffe.metall(Color(0.2, 0.22, 0.22), 0.5, 0.7), false, rad_to_deg(_gier(normale)), false)
+		bau.block(ort + b * Vector3(0, 0, 0.055), Vector3(0.06, 0.06, 0.02), Stoffe.leucht(Color(0.9, 0.3, 0.15), 1.2), false, rad_to_deg(_gier(normale)), false)
+	var k := Kaufpunkt.new()
+	k.einrichten(text, 0, null, 2.4)
+	bunker.add_child(k)
+	k.global_position = ort + b * Vector3(0, 0, 0.2)
+	for s: Bildschirm in schirme:
+		k.benutzt.connect(s.umschalten.unbind(1))
+	k.benutzt.connect(bunker.krach.bind(k.global_position, "knack", 0.0))
+	return k
+
+
+func _radio(ort: Vector3, drehung: float) -> Radio:
+	var r := Radio.new().bauen(bunker, bau.ebene)
+	bunker.add_child(r)
+	r.global_position = ort
+	r.rotation.y = deg_to_rad(drehung)
+	return r
+
+
+func _notiz_knoten(schluessel: String) -> Notiz:
+	var eintrag: Array = Leben.NOTIZEN[schluessel]
+	bunker.sammlung.teil("notizen")
+	return Notiz.new().bauen(bunker, bau.ebene, eintrag[0], eintrag[1])
+
+
+## Zettel in der Map. normale = Wand, an der er hängt; Vector3.ZERO = liegt flach am Ort.
+func _notiz(schluessel: String, ort: Vector3, normale: Vector3) -> Notiz:
+	var n := _notiz_knoten(schluessel)
+	bunker.add_child(n)
+	if normale == Vector3.ZERO:
+		n.global_position = ort
+	else:
+		n.global_position = ort + normale * 0.012
+		n.rotation = Vector3(PI / 2.0, _gier(normale), 0)
+	return n
+
+
+## Spind mit dem Rücken an der Wand (wand = Punkt am Boden auf der Wandlinie). Zählt im Navigationsnetz als Kasten.
+func _spind(wand: Vector3, normale: Vector3, inhalt: String, wert := 0) -> Spind:
+	var s := Spind.new().bauen(bunker, bau.ebene, inhalt, wert)
+	bunker.add_child(s)
+	s.global_position = wand + normale * (Spind.TIEFE / 2.0 + 0.01)
+	s.rotation.y = _gier(normale)
+	bau.hindernisse.append({"xform": Transform3D(Basis(Vector3.UP, _gier(normale)), s.global_position + Vector3(0, Spind.HOEHE / 2.0, 0)),
+		"groesse": Vector3(Spind.BREITE, Spind.HOEHE, Spind.TIEFE)})
+	if inhalt == "wichtel":
+		bunker.sammlung.teil("wichtel")
+		s.wichtel.getroffen.connect(bunker.sammlung.treffer.bind("wichtel"))
+	return s
+
+
+func _schreck(art: String, ort: Vector3, drehung: float) -> Schreck:
+	var s := Schreck.new().bauen(bunker, bau.ebene, art)
+	bunker.add_child(s)
+	s.global_position = ort
+	s.rotation.y = deg_to_rad(drehung)
+	if art != "tuer":
+		var g := Vector3(0.62, 0.3, 1.9) if art == "sack" else Vector3(0.9, 0.6, 0.6)
+		bau.kollision(Transform3D(Basis(Vector3.UP, deg_to_rad(drehung)), ort + Vector3(0, g.y / 2.0, 0)), g)
+	return s

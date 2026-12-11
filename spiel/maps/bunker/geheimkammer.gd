@@ -1,5 +1,5 @@
 class_name Geheimkammer
-extends Ausbau
+extends Einrichtung
 ## Easteregg der unteren Etage: Hinter der Nordwand des Labors liegt die Kammer K. Ein Stück Wand ist die Tür, daneben
 ## hängt ein Zahlenpad (E, Code CODE). Die drei Ziffern stehen als Kritzelei in drei Gängen (ein Punkt je Stelle).
 ## In der Kammer hängt die Schlagwetter (Magazin-Schrotflinte, Einzelstück), eine Rampe führt auf den Ausguck:

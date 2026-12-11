@@ -1,5 +1,5 @@
 class_name Leitsystem
-extends Ausbau
+extends Einrichtung
 ## Orientierung in den beiden unteren Etagen: Jeder Bereich hat eine Farbe (FARBEN). In dieser Farbe läuft eine
 ## Leitlinie am Boden vom Förderschacht bis in den Bereich, hängt ein Wegweiser über jedem Schott und ist der Bereich
 ## im Lageplan an der Wand eingefärbt („Sie sind hier“). Nur Farbe und Schrift: keine Kollision, keine Lampe.
@@ -42,24 +42,24 @@ const PLAN_PIXEL := 3.0     ## Bildpunkte je Meter im Lageplan
 ## (N, S, W, O). Am Schacht zeigen alle nach Norden: Wer aus der Schleuse kommt, liest sie im Stehen.
 const LINIEN := [
 	# untere Etage, nach Westen durchs Lager (Hauptgasse zwischen den Hochregalen)
-	{"etage": 0, "bereich": BunkerPlan.LAGER, "weg": [-2.6, 6.61, -21.6, 6.61], "schrift": [[-4.0, 6.2, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.LABOR, "weg": [-2.6, 6.87, -22.9, 6.87, -22.9, 2.6, -34.3, 2.6, -34.3, -21.4],
-		"schrift": [[-7.2, 6.2, "N"], [-27.0, 2.2, "N"], [-34.75, -4.0, "W"]]},
-	{"etage": 0, "bereich": BunkerPlan.KRANKENSTATION, "weg": [-2.6, 7.13, -23.16, 7.13, -23.16, 2.86, -44.6, 2.86, -44.6, -2.1, -54.8, -2.1],
-		"schrift": [[-7.4, 7.85, "N"], [-39.0, 3.3, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.UNTERKUENFTE, "weg": [-2.6, 7.39, -26.0, 7.39, -26.0, 29.5],
-		"schrift": [[-4.3, 7.85, "N"], [-26.45, 13.0, "O"]]},
+	{"etage": 0, "bereich": BunkerPlan.LAGER, "weg": [-2.6, 6.61, -24.0, 6.61], "schrift": [[-4.0, 6.2, "N"]]},
+	{"etage": 0, "bereich": BunkerPlan.LABOR, "weg": [-2.6, 6.87, -34.3, 6.87, -34.3, -19.0],
+		"schrift": [[-7.2, 6.2, "N"], [-34.75, -4.0, "W"]]},
+	{"etage": 0, "bereich": BunkerPlan.KRANKENSTATION, "weg": [-2.6, 7.13, -34.56, 7.13, -34.56, -2.1, -52.0, -2.1],
+		"schrift": [[-7.4, 7.85, "N"], [-41.0, -1.65, "N"]]},
+	{"etage": 0, "bereich": BunkerPlan.UNTERKUENFTE, "weg": [-2.6, 7.39, -24.5, 7.39, -24.5, 30.0],
+		"schrift": [[-4.3, 7.85, "N"], [-24.95, 13.0, "O"]]},
 	# nach Osten durch die Kantine
-	{"etage": 0, "bereich": BunkerPlan.KANTINE, "weg": [2.6, 6.74, 21.6, 6.74], "schrift": [[4.2, 6.3, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.GENERATOR, "weg": [2.6, 7.0, 29.6, 7.0, 29.6, -6.2, 33.3, -6.2, 33.3, -21.4],
-		"schrift": [[4.4, 7.75, "N"], [29.15, 2.6, "W"]]},
-	{"etage": 0, "bereich": BunkerPlan.PUMPWERK, "weg": [2.6, 7.26, 29.86, 7.26, 29.86, -2.1, 54.8, -2.1],
+	{"etage": 0, "bereich": BunkerPlan.KANTINE, "weg": [2.6, 6.74, 24.0, 6.74], "schrift": [[4.2, 6.3, "N"]]},
+	{"etage": 0, "bereich": BunkerPlan.GENERATOR, "weg": [2.6, 7.0, 34.3, 7.0, 34.3, -19.0],
+		"schrift": [[4.4, 7.75, "N"], [33.85, 2.6, "W"]]},
+	{"etage": 0, "bereich": BunkerPlan.PUMPWERK, "weg": [2.6, 7.26, 34.56, 7.26, 34.56, -2.1, 52.0, -2.1],
 		"schrift": [[7.6, 7.75, "N"], [40.5, -1.65, "N"]]},
-	# nach Norden in die Werkstatt
+	# nach Norden in die Rüstkammer
 	{"etage": 0, "bereich": BunkerPlan.WERKSTATT, "weg": [0.0, 5.6, 0.0, -6.4], "schrift": [[0.45, 3.4, "O"]]},
-	# Reaktor: aus Labor und Generatorraum
-	{"etage": 0, "bereich": BunkerPlan.REAKTOR, "weg": [-35.0, -20.4, -35.0, -34.3, -15.2, -34.3], "schrift": [[-28.5, -33.85, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.REAKTOR, "weg": [34.6, -20.4, 34.6, -34.3, 15.2, -34.3], "schrift": [[28.5, -33.85, "N"]]},
+	# Reaktor: aus dem Labor (um den Tank herum) und durch die Gasse zwischen den Aggregaten
+	{"etage": 0, "bereich": BunkerPlan.REAKTOR, "weg": [-34.3, -19.0, -34.3, -21.0, -29.4, -21.0, -29.4, -39.9, -18.0, -39.9], "schrift": [[-27.0, -39.45, "N"]]},
+	{"etage": 0, "bereich": BunkerPlan.REAKTOR, "weg": [34.3, -19.0, 34.3, -39.9, 18.0, -39.9], "schrift": [[28.5, -39.45, "N"]]},
 	# mittlere Etage ab der Hängebank
 	{"etage": 1, "bereich": BunkerPlan.LEITSTAND, "weg": [0.0, 5.6, 0.0, -4.6], "schrift": [[0.45, 3.6, "O"]]},
 	{"etage": 1, "bereich": BunkerPlan.ARCHIV, "weg": [-2.6, 9.1, -15.6, 9.1], "schrift": [[-5.0, 8.65, "N"]]},
@@ -69,9 +69,9 @@ const OBEN := {"N": Vector3(0, 0, -1), "S": Vector3(0, 0, 1), "W": Vector3(-1, 0
 
 ## Lagepläne: Etage, Ort an der Wand (x, Höhe über dem Boden, z), Normale der Wand.
 const PLAENE := [
-	{"etage": 0, "ort": Vector3(-4.7, 1.75, 0.0), "normale": Vector3(0, 0, 1)},
+	{"etage": 0, "ort": Vector3(4.4, 1.75, 0.0), "normale": Vector3(0, 0, 1)},
 	{"etage": 0, "ort": Vector3(-19.6, 1.75, 0.2), "normale": Vector3(-1, 0, 0)},
-	{"etage": 0, "ort": Vector3(19.6, 1.75, -4.5), "normale": Vector3(1, 0, 0)},
+	{"etage": 0, "ort": Vector3(19.6, 1.75, -3.6), "normale": Vector3(1, 0, 0)},
 	{"etage": 1, "ort": Vector3(-4.7, 1.75, 1.4), "normale": Vector3(0, 0, 1)},
 ]
 
