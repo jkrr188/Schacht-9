@@ -52,12 +52,15 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
 - **Soundtrack**, selbst komponiert und gebacken (`klang/musikstueck.gd`, Instrumente in `klang/instrumente.gd`), d-Moll mit
-  einem Leitmotiv: Im Hauptmenü ein ruhiges Thema (E-Piano, Flächen, Glocke). In jeder Map spielt die Musik in fünf
-  Schichten, die im Takt als Schleifen mitlaufen und nach der Spannung ein- und ausblenden (`klang/spannung.gd`): Grund
-  (immer), Puls mit Herzschlag (Welle läuft), Trommeln (Zombies jagen einen), Tremolo-Streicher (viele Zombies, wenig
-  Leben) und Blech mit Chor (Reaktorwesen, Bosswelle). Die Spannung steigt schnell, hält kurz und klingt langsam ab. Dazu
-  Einwürfe bei Wellenbeginn und Boss, Tod und geschafftem Run. Der Autoload „Tonspur“ (`klang/musik.gd`) liest dafür nur
-  die Lage aus der Map; eigener Bus „Musik“ mit Regler, in der Pause klingt die Musik gedämpft. Neu backen:
+  einem Leitmotiv: Im Hauptmenü ein ruhiges Thema (E-Piano, Flächen, Glocke). In jeder Map laufen sechs Schichten im Takt
+  als Schleifen mit, die sich nach der Spannung ablösen statt sich nur zu stapeln (`klang/spannung.gd`): **Ruhe** ohne Takt
+  (Dröhnen, Glastöne, gestrichenes Blech; ab und zu ein Gruselmoment), **Lauern** mit Herzschlag, Ticken und Streichern am
+  Steg (Zombies suchen in der Nähe), **Kampf** mit Trommeln, galoppierendem Bass und Staccato-Streichern (ein Zombie jagt
+  einen, es wird geschossen), **Hetze** mit dem Leitmotiv im Blech (Horde, Zombies ganz nah), **Boss** mit Blech, Taiko
+  und Chor (Reaktorwesen, Bosswelle) und **Herz** (wenig Leben: rasender Herzschlag, Pfeifen im Ohr, die Musik wird
+  dumpf). Die Spannung steigt schnell, hält kurz und klingt langsam ab. Dazu Einwürfe bei Wellenbeginn und Boss, Tod und
+  geschafftem Run. Der Autoload „Tonspur“ (`klang/musik.gd`) liest dafür nur die Lage aus der Map; eigener Bus „Musik“
+  mit Regler, in der Pause klingt die Musik gedämpft. Neu backen:
   `godot --headless --path spiel --script res://klang/backen.gd -- musik`.
 - **Sprache**: Deutsch (Standard) oder Englisch, umschaltbar oben rechts im Hauptmenü und in den Einstellungen,
   gespeichert in `user://einstellungen.cfg`. Der deutsche Text im Code ist der Schlüssel, die englischen Texte stehen in
@@ -381,7 +384,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Menüs, Anzeigen | `ui/` |
 | Sichtbarer Text (Menü, HUD, Schild, Kaufhinweis, Name) | im Code deutsch lassen, die englische Fassung als Zeile in `Englisch.TEXTE` (`sprache/englisch.gd`); zusammengesetzte Texte mit `tr("Welle %d") % n` (statisch: `Sprache.t`) |
 | Klänge | `klang/`: kurze in `Klang` (prozedural), teure Synthese (Schüsse in `klang/schussklang.gd`, Stimmen, Atmo) backen mit `klang/backen.gd`, Schritte je Boden in `klang/boden.gd`, Hall und Atmo einer Map über `Klangregie` |
-| Musik | `klang/musikstueck.gd` (Partitur, neue Schicht in `SCHICHTEN` + Schwelle in `Spannung.SCHWELLEN`), Instrumente in `klang/instrumente.gd`, was die Spannung treibt in `Musik.lage_von` und `Spannung.ziel` |
+| Musik | `klang/musikstueck.gd` (Partitur, neue Schicht in `SCHICHTEN` + Schwellen in `Spannung.EIN`/`AUS`, Gruselmomente in `GRUSEL`), Instrumente in `klang/instrumente.gd`, was die Spannung treibt in `Musik.lage_von` und `Spannung.ziel` |
 | Geräusche, auf die Zombies hören (Schalldämpfer, Fallen, Köder) | `Tarnung.laerm(...)` aufrufen; Hörweiten als Konstanten in `tarnung/tarnung.gd` |
 
 Nach dem Umzug in diese Ordner (Dezember 2026) kennt ein alter Godot-Zwischenspeicher noch die alten Pfade. Einmal
