@@ -3129,18 +3129,75 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	await physics_frame
 	pruefe(rw.gerufen == 1 and r._extra + r.lebend.size() >= extra + Reaktorwesen.HELFER, "Reaktorwesen ruft Helfer")
 	pruefe(await warte_bis(func(): return r.lebend.size() >= 2, 6.0), "Helfer kommen")
+	# Sieg über das Reaktorwesen: Akt 1 geschafft, Karten, dann geht es nach oben
+	boss.treffer(boss.leben + 1.0, &"kopf", boss.global_position, Vector3.FORWARD)
+	pruefe(r.phase in [RunRegie.Phase.AUFRAEUMEN, RunRegie.Phase.KARTEN], "Reaktorwesen besiegt")
+	await physics_frame
+	pruefe(r.lebend.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()), "der sterbende Kern reißt alle Zombies mit")
+	await _alle_erledigen(r)
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "nach dem Reaktorwesen: Kartenwahl")
+	pruefe(r.abschnitte_geschafft == 3 and not r.statistik.geschafft, "Akt 1 geschafft, der Run geht weiter")
+	await _karte_nehmen(b, r, 0)
+	pruefe(not b.hud.find_children("*", "RunAnzeige", true, false)[0]._boss_name.visible, "Balken des Reaktorwesens ist weg")
+	await teste_run_akt2(b, r)
+
+
+## Akt 2: Förderkorb, Notruf im Leitstand, Versiegelung im Privatlabor mit Bosswellen, Sieg.
+func teste_run_akt2(b: Bunker, r: RunRegie) -> void:
+	var sp := b.spieler
+	var korb := b.foerderkorb
+	pruefe(r.phase == RunRegie.Phase.SENDEN and r.abschnitt == Run.AKT_2, "Abschnitt 4: Leitstand")
+	pruefe(korb.zustand == Foerderkorb.Zustand.STEHT and b.licht.strom, "im Run fährt der Förderkorb, der Notstrom ist an")
+	pruefe(r.ziel_text().contains("Förderkorb"), "Ziel schickt zum Förderkorb (%s)" % r.ziel_text())
+	pruefe(b.ausweis_punkt != null and b.ausweis_punkt.hindernis(sp) == "Erst den Notruf senden", "Ausweis gibt es erst nach dem Notruf")
+	pruefe(not korb.ausweis, "Förderkorb fährt noch nicht zur Chefetage")
+	await warte(1.0)
+	pruefe(r.lebend.is_empty() and r.sekunden == 0.0, "unten bleibt es ruhig, der Notruf wartet")
+	pruefe(korb.fahren(1), "Förderkorb fährt zur Hängebank")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.LEITSTAND, false), Schott.DAUER + 2.0), "Schott zum Leitstand öffnet sich")
+	var leit := BunkerPlan.raum("leitstand")
+	var rl: Rect2 = leit.rechteck
+	sp.global_position = Vector3(rl.get_center().x + 6.0, float(leit.y) + 0.05, rl.get_center().y + 4.5)
+	sp.reset_physics_interpolation()
+	pruefe(await warte_bis(func(): return r.sekunden > 0.5, 3.0), "im Leitstand läuft der Notruf")
+	pruefe(r.ziel_text().begins_with("Sende den Notruf"), "Ziel zeigt den Notruf (%s)" % r.ziel_text())
+	pruefe(await warte_bis(func(): return not r.lebend.is_empty(), 8.0), "oben rücken Zombies nach")
+	pruefe(r.lebend.all(func(z: Zombie) -> bool: return BunkerPlan.etage_von(z.global_position.y) == 1), "Zombies kommen auf der Etage des Spielers")
+	r.sekunden = float(Run.abschnitt(Run.AKT_2).menge) - 0.2
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.AUFRAEUMEN, 3.0), "Notruf gesendet")
+	pruefe(korb.ausweis and not b.ausweis_punkt.aktiv, "der Notruf gibt den Ausweis der Bunkerleitung")
+	await _alle_erledigen(r)
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "Leitstand geschafft: Kartenwahl")
+	await _karte_nehmen(b, r, 0)
+	pruefe(r.phase == RunRegie.Phase.SIEGEL and r.abschnitt == 4 and r.siegel.aktiv, "Abschnitt 5: Privatlabor")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.DIREKTION, false) and b.offen.get(BunkerPlan.PRIVATLABOR, false), Schott.DAUER + 2.0), "Schotte bis ins Privatlabor öffnen sich")
+	var pl := BunkerPlan.raum("privatlabor")
+	var rp: Rect2 = pl.rechteck
+	sp.global_position = Vector3(rp.get_center().x + 2.3, float(pl.y) + 0.05, rp.position.y + RunRegie.SIEGEL_TISCH)
+	sp.reset_physics_interpolation()
+	await warte(0.5)
+	pruefe(r.sekunden == 0.0 and r.ziel_text().contains("Holotisch"), "Versiegelung wartet auf den Holotisch (%s)" % r.ziel_text())
+	pruefe(sp.kamera.global_position.distance_to(r.siegel.global_position) < r.siegel.reichweite, "Holotisch ist vom Standplatz aus zu erreichen")
+	pruefe(r.siegel.benutzen(sp) and r.versiegelung and not r.siegel.aktiv, "Versiegelung startet am Holotisch")
+	pruefe(await warte_bis(func(): return r.sekunden > 0.5, 3.0), "Versiegelung läuft im Privatlabor")
+	pruefe(await warte_bis(func(): return not r.lebend.is_empty(), 8.0), "auf der Chefetage rücken Zombies nach")
+	var dauer := float(Run.abschnitt(4).menge)
+	r.sekunden = float(Run.BOSSWELLEN[0]) * dauer - 0.1
+	pruefe(await warte_bis(func(): return r.bosswellen == 1, 3.0), "erste Bosswelle")
+	pruefe(await warte_bis(func(): return r._boss_rest < Run.BOSSWELLE, 6.0), "Spezialgegner der Bosswelle kommen")
 	# Sieg
 	var ende := [{}]
 	r.partie_vorbei.connect(func(s): ende[0] = s)
 	var splitter := Steuerung.skilltree.splitter
-	boss.treffer(boss.leben + 1.0, &"kopf", boss.global_position, Vector3.FORWARD)
-	pruefe(r.phase == RunRegie.Phase.GESCHAFFT, "Reaktorwesen besiegt")
+	r.sekunden = dauer - 0.1
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.GESCHAFFT, 3.0), "Schacht 9 ist versiegelt")
+	pruefe(r.bosswellen == Run.BOSSWELLEN.size(), "alle Bosswellen kamen")
 	await physics_frame
-	pruefe(r.lebend.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()), "der sterbende Kern reißt alle Zombies mit")
-	pruefe(await warte_bis(func(): return not ende[0].is_empty(), 8.0), "Run endet nach dem Sieg")
+	pruefe(r.lebend.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()), "mit dem Siegel fallen alle Zombies")
+	pruefe(await warte_bis(func(): return not ende[0].is_empty(), 8.0), "Run endet nach der Versiegelung")
 	var s: Dictionary = ende[0]
-	pruefe(s.get("geschafft", false) and s.get("abschnitte", 0) == 3, "Statistik: Run geschafft (%s)" % [s])
-	pruefe(int(s.get("splitter", 0)) >= Run.splitter_roh(3, true, 0) and Steuerung.skilltree.splitter > splitter, "Sieg bringt Kernsplitter")
+	pruefe(s.get("geschafft", false) and s.get("abschnitte", 0) == Run.anzahl(), "Statistik: Run geschafft (%s)" % [s])
+	pruefe(int(s.get("splitter", 0)) >= Run.splitter_roh(Run.anzahl(), true, 0) and Steuerung.skilltree.splitter > splitter, "Sieg bringt Kernsplitter")
 	await warte(0.6)
 	pruefe(b.hud._ende.visible and b.hud._ende_titel.text == "Run geschafft", "Endbild: Run geschafft")
 	pruefe(b.hud._ende_text.text.contains("Run geschafft in"), "Endbild nennt die Zeit")

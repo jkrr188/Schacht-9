@@ -26,6 +26,7 @@ var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
 
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
+var ausweis_punkt: Kaufpunkt   ## Ausweis der Bunkerleitung im Leitstand (im Run gibt ihn erst der Notruf frei)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
 var zahlenschloss: Zahlenschloss
 var sammlung: Sammlung   ## zählt Wichtel, Notizen und die Schießbude (maps/bunker/leben.gd)   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
@@ -669,6 +670,7 @@ func ausweis_auslegen(ort: Vector3, drehung: float) -> Kaufpunkt:
 	k.einrichten("Ausweis der Bunkerleitung nehmen", 0, konto, 2.0)
 	k.position = ort + Vector3(0, 0.1, 0)
 	add_child(k)
+	ausweis_punkt = k
 	k.benutzt.connect(func(_sp):
 		k.aktiv = false
 		puls.kill()

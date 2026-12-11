@@ -1,14 +1,17 @@
 class_name Run
 extends RefCounted
-## Zahlen und Texte des Run-Modus: Ein Run führt auf einer festen Strecke durch drei Abschnitte des Bunkers, jeder mit
+## Zahlen und Texte des Run-Modus: Ein Run führt auf einer festen Strecke durch fünf Abschnitte des Bunkers, jeder mit
 ## eigenem Ziel. Ist es erfüllt, zieht der Run drei Karten (Runkarten), eine nimmt man, und das Schott zum nächsten
-## Abschnitt fährt hoch. Im Reaktor wartet das Reaktorwesen (gegner/boss/). Der Ablauf in der Szene steht in RunRegie.
+## Abschnitt fährt hoch. Akt 1 spielt unten und endet am Reaktorwesen (gegner/boss/), Akt 2 fährt mit dem Förderkorb
+## hinauf: Notruf aus dem Leitstand, dann Schacht 9 im Privatlabor der Chefetage versiegeln. Der Ablauf in der Szene
+## steht in RunRegie.
 ## Reine Rechenlogik ohne Szene, headless getestet.
 
-enum Ziel { HALTEN, BERGEN, BOSS }
+enum Ziel { HALTEN, BERGEN, BOSS, SENDEN, SIEGEL }
 
 ## bereich: wo der Abschnitt spielt · von: Bereich davor (das Schott dazwischen öffnet der Run, kaufen geht nicht)
-## ziel und menge: Wellen halten bzw. Proben bergen · auftrag: Ansage zu Beginn
+## ziel und menge: Wellen halten, Proben bergen bzw. Sekunden senden oder versiegeln · auftrag: Ansage zu Beginn
+## korb: man erreicht den Abschnitt mit dem Förderkorb (Etage etage) · weg: weitere Schotte, die der Run dazu öffnet
 const ABSCHNITTE := [
 	{"name": "Lager", "bereich": BunkerPlan.LAGER, "von": BunkerPlan.EINGANG, "ziel": Ziel.HALTEN, "menge": 4,
 		"auftrag": "Halte das Lager"},
@@ -16,7 +19,13 @@ const ABSCHNITTE := [
 		"auftrag": "Birg die Proben aus den Kühlschränken"},
 	{"name": "Reaktorhalle", "bereich": BunkerPlan.REAKTOR, "von": BunkerPlan.LABOR, "ziel": Ziel.BOSS, "menge": 1,
 		"auftrag": "Besiege das Reaktorwesen"},
+	{"name": "Leitstand", "bereich": BunkerPlan.LEITSTAND, "von": BunkerPlan.HAENGEBANK, "ziel": Ziel.SENDEN, "menge": 60,
+		"auftrag": "Sende den Notruf aus dem Leitstand", "korb": true, "etage": 1},
+	{"name": "Privatlabor", "bereich": BunkerPlan.PRIVATLABOR, "von": BunkerPlan.DIREKTION, "ziel": Ziel.SIEGEL, "menge": 90,
+		"auftrag": "Versiegle Schacht 9 im Privatlabor", "korb": true, "etage": 2,
+		"weg": [[BunkerPlan.EMPFANG, BunkerPlan.DIREKTION]]},
 ]
+const AKT_2 := 3                  ## ab diesem Abschnitt fährt man nach oben
 ## Schotte, die im ganzen Run zu bleiben (der Reaktor ist nur über das Labor zu erreichen). Kantine, Werkstatt und
 ## Generatorraum bleiben Nebenräume, die man wie im Wellen-Modus mit Punkten öffnet.
 const ZU := [[BunkerPlan.GENERATOR, BunkerPlan.REAKTOR]]
@@ -31,6 +40,11 @@ const BOSS_WELLE := 9             ## Begleiter des Reaktorwesens
 const BOSS_BEGLEITER := 4         ## so viele laufen neben ihm höchstens herum (ohne die Helfer, die er ruft)
 const BOSS_ABSTAND := 5.0
 const KARTEN := 3
+const SENDEN_WELLE := 9           ## Zombies beim Notruf so zäh wie in Welle 9 …
+const SIEGEL_WELLE := 12          ## … beim Versiegeln wie in Welle 12
+const BOSSWELLEN := [0.33, 0.66]  ## bei diesem Anteil der Versiegelung kommt eine Bosswelle …
+const BOSSWELLE := 5              ## … aus so vielen Spezialgegnern
+const BOSSWELLE_ARTEN := ["zerfaller", "nachtwache", "schreier", "horcher"]
 
 const SPLITTER_ABSCHNITT := 10    ## Kernsplitter je geschafftem Abschnitt …
 const SPLITTER_GESCHAFFT := 25    ## … und für den ganzen Run noch einmal so viele, dazu einer je acht Kills
@@ -54,6 +68,16 @@ static func labor_max(stufe: int) -> int:
 	return Wellen.max_gleichzeitig(stufe) / 2
 
 
+## Zombies, die beim Notruf bzw. beim Versiegeln höchstens gleichzeitig herumlaufen.
+static func oben_max(stufe: int) -> int:
+	return Wellen.max_gleichzeitig(stufe) * 2 / 3
+
+
+## Prozent eines Ziels auf Zeit (Notruf, Versiegelung) nach sekunden.
+static func prozent(i: int, sekunden: float) -> int:
+	return clampi(floori(100.0 * sekunden / maxf(float(abschnitt(i).menge), 1.0)), 0, 100)
+
+
 ## Kernsplitter für einen Run, vor dem Bonus aus dem Skilltree (Skilltree.run_abrechnen).
 static func splitter_roh(abschnitte: int, geschafft: bool, kills: int) -> int:
 	var menge := clampi(abschnitte, 0, ABSCHNITTE.size()) * SPLITTER_ABSCHNITT + maxi(kills, 0) / 8
@@ -71,6 +95,12 @@ static func ziel_text(i: int, stand: int) -> String:
 			if stand >= menge:
 				return Sprache.t("Proben geborgen · erledige die letzten Zombies")
 			return Sprache.t("Birg die Proben · %d von %d") % [stand, menge]
+		Ziel.SENDEN:
+			if stand >= 100:
+				return Sprache.t("Notruf gesendet · erledige die letzten Zombies")
+			return Sprache.t("Sende den Notruf · %d %%") % stand
+		Ziel.SIEGEL:
+			return Sprache.t("Versiegelung · %d %% · bleib im Privatlabor") % stand
 	return Sprache.t(a.auftrag)
 
 

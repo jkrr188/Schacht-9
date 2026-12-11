@@ -13,6 +13,7 @@ extends SceneTree
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
+##            siegel=1 (Run: Akt 2, Versiegelung im Privatlabor läuft; Ansicht mit 6. Wert 24)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
 ##            wirkung=singularitaet:3 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
@@ -122,6 +123,13 @@ func _init() -> void:
 			run.boss_wecken()
 			run.boss.festnieten(1000.0)   # fürs Foto an Ort und Stelle (kein Ansturm)
 			run.reaktorwesen.process_mode = Node.PROCESS_MODE_DISABLED
+		if wahl.has("siegel"):
+			run.abschnitte_geschafft = Run.anzahl() - 1
+			run.abschnitt_starten(Run.anzahl() - 1)
+			run.versiegeln_starten()
+			run.sekunden = 0.4 * float(Run.abschnitt(run.abschnitt).menge)
+			run.stand = Run.prozent(run.abschnitt, run.sekunden)
+			run._ziel_melden()
 	if wahl.has("module"):
 		for id in String(wahl.module).split(","):
 			spieler.modul_einsetzen(id)

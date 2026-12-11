@@ -1489,17 +1489,26 @@ func teste_herausforderungen() -> void:
 # --- Run-Modus -------------------------------------------------------------------------------------
 
 func teste_run() -> void:
-	pruefe(Run.anzahl() == 3, "ein Run hat drei Abschnitte")
+	pruefe(Run.anzahl() == 5, "ein Run hat fünf Abschnitte")
 	var namen := []
 	for i in Run.anzahl():
 		var a := Run.abschnitt(i)
 		namen.append(a.name)
 		pruefe(not BunkerPlan.schott_lage(a.von, a.bereich).is_empty(), "Schott vor %s steht im Grundriss" % a.name)
-		if i > 0:
-			pruefe(int(a.von) == int(Run.abschnitt(i - 1).bereich), "%s schließt an den Abschnitt davor an" % a.name)
-	pruefe(namen == ["Lager", "Labor", "Reaktorhalle"], "Lager, Labor, Reaktorhalle (%s)" % [namen])
+		var start := int(a.von)
+		for paar: Array in a.get("weg", []):
+			pruefe(not BunkerPlan.schott_lage(paar[0], paar[1]).is_empty(), "Schott auf dem Weg zu %s steht im Grundriss" % a.name)
+			start = int(paar[0])
+		if a.get("korb", false):
+			# mit dem Förderkorb: Der Weg beginnt an seiner Haltestelle auf der Etage des Abschnitts
+			var halt := BunkerPlan.HAENGEBANK if int(a.etage) == 1 else BunkerPlan.EMPFANG
+			pruefe(start == halt and int(a.etage) > 0 and i >= Run.AKT_2, "%s erreicht man mit dem Förderkorb" % a.name)
+			pruefe(BunkerPlan.etage_des_bereichs(int(a.bereich)) == int(a.etage), "%s liegt auf Etage %d" % [a.name, int(a.etage)])
+		elif i > 0:
+			pruefe(start == int(Run.abschnitt(i - 1).bereich), "%s schließt an den Abschnitt davor an" % a.name)
+	pruefe(namen == ["Lager", "Labor", "Reaktorhalle", "Leitstand", "Privatlabor"], "Akt 1 unten, Akt 2 oben (%s)" % [namen])
 	pruefe(int(Run.abschnitt(0).von) == BunkerPlan.EINGANG, "der Run beginnt in der Schachthalle")
-	pruefe(Run.abschnitt(99).name == "Reaktorhalle" and Run.abschnitt(-1).name == "Lager", "Abschnitt außerhalb wird begrenzt")
+	pruefe(Run.abschnitt(99).name == "Privatlabor" and Run.abschnitt(-1).name == "Lager", "Abschnitt außerhalb wird begrenzt")
 	# Kernsplitter: jeder Abschnitt zählt, ein ganzer Run deutlich mehr als eine gute Partie im Wellen-Modus
 	pruefe(Run.splitter_roh(0, false, 0) == 0, "ohne Abschnitt keine Splitter")
 	pruefe(Run.splitter_roh(1, false, 16) == Run.SPLITTER_ABSCHNITT + 2, "ein Abschnitt und 16 Kills")
@@ -1519,7 +1528,14 @@ func teste_run() -> void:
 	pruefe(Run.ziel_text(1, 5).begins_with("Proben geborgen"), "alle Proben: aufräumen")
 	pruefe(Run.ende_zeile({"geschafft": true, "zeit": 1394.0}) == "Run geschafft in 23:14 min", "Endzeile geschafft")
 	var zeile := Run.ende_zeile({"abschnitt": 1, "proben": 3})
-	pruefe(zeile == "Gefallen in Abschnitt 2 von 3: Labor (3 von 5 Proben)", "Endzeile gefallen (%s)" % zeile)
+	pruefe(zeile == "Gefallen in Abschnitt 2 von 5: Labor (3 von 5 Proben)", "Endzeile gefallen (%s)" % zeile)
+	# Akt 2: Ziele auf Zeit
+	pruefe(Run.prozent(3, 0.0) == 0 and Run.prozent(3, float(Run.abschnitt(3).menge) / 2.0) == 50 and Run.prozent(3, 999.0) == 100, "Notruf in Prozent")
+	pruefe(Run.ziel_text(3, 40) == "Sende den Notruf · 40 %", "Ziel im Leitstand (%s)" % Run.ziel_text(3, 40))
+	pruefe(Run.ziel_text(3, 100).begins_with("Notruf gesendet"), "Notruf gesendet: aufräumen")
+	pruefe(Run.ziel_text(4, 66).begins_with("Versiegelung · 66 %"), "Ziel im Privatlabor (%s)" % Run.ziel_text(4, 66))
+	pruefe(Run.BOSSWELLEN.size() == 2 and Run.BOSSWELLE_ARTEN.all(func(art): return Spezialgegner.ARTEN.has(art)), "Bosswellen aus echten Spezialgegnern")
+	pruefe(Run.oben_max(Wellen.Stufe.NORMAL) > Run.labor_max(Wellen.Stufe.NORMAL), "oben ist mehr los als im Labor")
 	# Endboss
 	pruefe(ZombieKoerper.SORTEN.has(Reaktorwesen.SORTE) and Reaktorwesen.SORTE not in ZombieKoerper.VARIANTEN, "Reaktorwesen hat ein eigenes Aussehen")
 	pruefe("kern" in ZombieKoerper.SORTEN[Reaktorwesen.SORTE].extras, "Reaktorwesen hat einen glühenden Kern")
