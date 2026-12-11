@@ -76,10 +76,18 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Damastgold, Warnanstrich, Kernwabe, Überspannung, Blockschädel, Platine, Störsignal); gebacken nach `waffen/tarnungen/`
   mit `godot --headless --path spiel --script res://waffen/tarnung_backen.gd`, dann `--import`. Neue Tarnung = Eintrag in
   `Herausforderungen.LACKIERUNGEN` mit „art“ plus Malfunktion in `Tarnmuster`.
+- **Waffenmodelle aus Blender**: Die acht Schusswaffen baut `blender/schusswaffen.py` per Skript (Baukasten in
+  `blender/schusswaffen_baukasten.py`: Seitenprofile mit Fasen, Drehteile mit Bohrungen, Fräsungen, Nieten,
+  Schablonenschrift): gestanzte Gehäuse, Griffrillen, gelochte Laufmäntel, Messing und rote Hülsen. Es legt die UVs aus,
+  malt die Quellatlanten (`werkstoff/<waffe>_farbe.png`, `_orm.png` mit in Cycles gebackener Umgebungsverdeckung) und
+  schreibt das glb mit Verweis darauf. Neu bauen: `pip install bpy==5.3.1` (Python 3.13), dann
+  `python3 blender/schusswaffen.py [waffe …]`, danach die Pixel-Atlanten backen (nächster Punkt). Maße folgen
+  `waffen/halterungen.gd`; die Oberkante von Kimme und Korn ist der höchste Punkt des Modells.
 - **Waffen-Look**: düster und leicht pixelig, passend zu den Kasten-Händen. `waffen/optik_backen.gd` backt aus den
   Farbatlanten der Modelle eigene Pixel-Atlanten (brünierter Stahl mit abgewetzten Kanten, Holz, geriffelter Griff,
-  Lackflächen) samt Rauheit, Lackmaske und Normal-Map: `godot --headless --path spiel --script res://waffen/optik_backen.gd`,
-  dann `--import`. Hände, Wunderwaffen und Aufsätze nehmen dieselben Pixel-Kacheln aus `waffen/werkstoffe.gd`.
+  Lackflächen, Messing, roter Kunststoff, Schatten in Kehlen aus der gebackenen Verdeckung) samt Rauheit, Lackmaske und
+  Normal-Map: `godot --headless --path spiel --script res://waffen/optik_backen.gd`, dann `--import`. Hände,
+  Wunderwaffen und Aufsätze nehmen dieselben Pixel-Kacheln aus `waffen/werkstoffe.gd`.
 - **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit je sieben Knoten als Baum aus Sechsecken
   (`ui/skillmenue.gd`, `ui/skillknoten.gd`, Bilder in `ui/skillbilder.gd`). Bezahlt wird mit Kernsplittern, die es am Ende
   jeder Partie gibt (drei je überstandene Welle, einer je acht Kills, im Run mehr). Am Ende jedes Zweigs wartet ein
@@ -381,7 +389,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 
 | Neu | Ordner |
 |---|---|
-| Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell nach `assets/waffen/` (Quelle in `CREDITS.md`), im Bunker eine Tafel in `einrichtung_unten.gd` bzw. `ruestkammer.gd` |
+| Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell als Funktion in `blender/schusswaffen.py` (glb nach `assets/waffen/`), Plätze der Aufsätze in `waffen/halterungen.gd`, im Bunker eine Tafel in `einrichtung_unten.gd` bzw. `ruestkammer.gd` |
 | Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Funktion in `blender/nahkampf.py` (glb nach `assets/nahkampf/`, Stoffnamen wie in `Nahkampfmodell._stoffe`), neue Bewegung in `Schwung.ARTEN` |
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
