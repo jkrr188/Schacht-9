@@ -41,11 +41,17 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Anzugmodule**: An der Anzugstation im Generatorraum hängt ein Schutzanzug, daneben stehen die sechs Module in Vitrinen
   (Blick auf eine Vitrine, E kauft). Beim Kauf geht die Vitrine auf, ein Greifer an einer Laufschiene trägt das Modul zum
   Anzug und setzt es mit Funken an. Was eingebaut ist, sitzt danach sichtbar am Anzug (Brustpanzer mit Schulterstücken,
-  Handschuhe, dicke Sohlen, Linse vor dem Visier, Ampulle am Gürtel, Gurt mit Waffe über der Schulter), die Vitrine ist leer
-  und ein Leuchtband am Sockel zeigt die belegten Plätze. Vier Module passen gleichzeitig in den Anzug.
+  Handschuhe, dicke Sohlen, Lampe am Helm mit Lichtkegel, Ampulle am Gürtel, Gurt mit Waffe über der Schulter), die Vitrine ist
+  leer und ein Leuchtband am Sockel zeigt die belegten Plätze. Vier Module passen gleichzeitig in den Anzug.
   Das Rückenhalfter gibt einen dritten Waffenplatz (Taste 3). Der Notfallinjektor fängt einmal pro Partie einen tödlichen
-  Treffer ab; seine Ampulle am Anzug und das Feld im HUD werden danach dunkel. Unten links unter den Punkten zeigt das HUD
-  die Anzugplätze mit einem Symbol je Modul, die Restlichtlinse legt grüne Visierwinkel in die Bildecken.
+  Treffer ab; seine Ampulle am Anzug und das Feld im HUD werden danach dunkel. Die Kopflampe sitzt wirklich am Helm
+  (`Kopflampe` aus der Geisterschicht, ohne Akku): Taste der Kopflampe schaltet, die linke Hand greift dabei an den Kopf, und ihr
+  Licht verrät einen an die Zombies. In der Geisterschicht macht das Modul die Lampe heller, weiter und sparsamer.
+  Der **Prallschild** belegt keinen Platz: Man lädt ihn am Anzug der Station (1500 Punkte). Er fängt drei Schläge ganz ab,
+  glüht danach kurz nach (fängt in der Zeit jeden Schlag umsonst) und stößt den Schlagenden zurück; mit der letzten Ladung
+  zerbricht er in Scherben und muss neu geladen werden. Man sieht ihn als Wabenhülle am Bildrand (`spieler/prallschild.gd`,
+  Einschlag und Risse je Ladung), als Schildgeber mit drei Zellen am linken Arm, als Blase um den Anzug der Station und als
+  Waben im HUD. Unten links unter den Punkten zeigt das HUD die Anzugplätze mit einem Symbol je Modul.
 - **Pausenmenü und Einstellungen**: Esc hält das Spiel an und zeigt das Pausenmenü (`ui/pausenmenue.gd`: Weiter,
   Einstellungen, Neu starten, Hauptmenü) über dem weichgezeichneten Bild. Die Einstellungen (`ui/einstellungsmenue.gd`,
   auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner, Waffen, Musik),

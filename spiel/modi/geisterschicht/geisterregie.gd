@@ -36,8 +36,13 @@ func _ready() -> void:
 	_laut.volume_db = -3.0
 	add_child(_laut)
 	verdunkeln()
-	lampe = Kopflampe.new().einrichten(bunker.spieler)
-	bunker.spieler.add_child(lampe)
+	# Wer die Kopflampe schon als Anzugmodul trägt, behält sie (aufgerüstet), nur hat sie jetzt einen Akku
+	var sp := bunker.spieler
+	lampe = sp.kopflampe if sp.kopflampe and is_instance_valid(sp.kopflampe) else Kopflampe.new().einrichten(sp)
+	lampe.mit_akku = true
+	if not lampe.is_inside_tree():
+		sp.add_child(lampe)
+	sp.kopflampe = lampe
 	for s in get_tree().get_nodes_in_group(Spuk.GRUPPE):
 		(s as Spuk).pausen = Geisterschicht.SPUK_PAUSEN
 	bunker.licht.strom_ist_an.connect(_strom_da)
