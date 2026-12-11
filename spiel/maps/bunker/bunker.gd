@@ -602,6 +602,7 @@ func resonanzkammer_aufstellen(ort: Vector3, blick: Vector3) -> Resonanzkammer:
 	add_child(resonanzkammer)
 	resonanzkammer.aufstellen(bau, ort, blick, konto, bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
 	resonanzkammer.strom_da = func() -> bool: return licht.strom
+	resonanzkammer.spieler_holen = func() -> Spieler: return spieler
 	resonanzkammer.fertig.connect(func(w: Waffe):
 		if hud:
 			hud.ansage(w.anzeige_name(), Resonanz.farbe_von(w.resonanz)))

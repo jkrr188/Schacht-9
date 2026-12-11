@@ -576,15 +576,20 @@ func _granatkiste(wand: Vector3, normale: Vector3, art: String) -> Granatkiste:
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
 	var dunkel := Stoffe.metall(Color(0.07, 0.07, 0.07), 0.7, 0.4)
 	if art == "kern":
-		var koffer := Stoffe.metall(Color(0.13, 0.13, 0.15), 0.45, 0.8)
-		bau.block(wand + b * Vector3(0, 0.4, 0.45), Vector3(1.3, 0.8, 0.8), koffer, true, dreh)
-		bau.block(wand + b * Vector3(0, 0.82, 0.45), Vector3(1.34, 0.05, 0.84), dunkel, false, dreh, false)
+		# offener Stahlkoffer aus Blender (resonanzkern_koffer), in vier der sechs Mulden liegen Kerne in Resonanzfarben
 		var farbe := Color(0.62, 0.3, 1.0)
-		for i in 3:
-			var ort := wand + b * Vector3(-0.4 + i * 0.4, 0.93, 0.45)
-			bau.block(ort, Vector3(0.12, 0.12, 0.12), Wirkung._leucht(farbe.lerp(Color(0.25, 0.9, 1.0), i / 2.0), 0.95), false, dreh + 20.0 * i, false)
-			bau.block(ort, Vector3(0.17, 0.17, 0.17), Stoffe.glas(Color(0.7, 0.7, 0.9, 0.15)), false, dreh, false)
-		bau.block(wand + b * Vector3(0, 0.55, 0.86), Vector3(0.9, 0.08, 0.02), Stoffe.leucht(farbe, 2.0), false, dreh, false)
+		_req("resonanzkern_koffer", wand, dreh, {"leucht-koffer": Stoffe.leucht(farbe, 2.0)}, true, Vector3.ONE,
+			AABB(Vector3(-0.67, 0, 0.0), Vector3(1.34, 0.76, 0.84)))
+		var arten := ["seelenfaden", "zeitriss", "ueberspannung", "singularitaet"]
+		for i in 4:
+			var mulde: int = [0, 2, 4, 5][i]
+			var ort := wand + b * Vector3(-0.4 + (mulde % 3) * 0.4, 0.805, 0.61 - floori(mulde / 3.0) * 0.32)
+			var kern := Requisit.teil("resonanzkern", {"leucht-kern": Wirkung._leucht(Resonanz.farbe_von(arten[i]), 0.95)}, bau.ebene)
+			if kern:
+				kern.position = ort
+				kern.rotation = Vector3(0, deg_to_rad(dreh + 35.0 * i), 0)
+				kern.scale = Vector3.ONE * 1.4
+				bau.wurzel.add_child(kern)
 	else:
 		var holz := Stoffe.farbe(Color(0.3, 0.22, 0.13), 0.85)
 		bau.block(wand + b * Vector3(0, 0.35, 0.5), Vector3(1.4, 0.7, 0.9), holz, true, dreh)

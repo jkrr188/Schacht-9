@@ -42,8 +42,11 @@ func fuer(a: String, id: String, ebene: int) -> Fundstueck:
 				(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_leuchtring(f, ebene)
 		_:
-			_kasten(_schau, Vector3.ZERO, Vector3(0.12, 0.12, 0.12), Stoffe.leucht(KERN_FARBE, 3.0), ebene).rotation_degrees = Vector3(35, 0, 45)
-			_kasten(_schau, Vector3.ZERO, Vector3(0.17, 0.03, 0.17), Stoffe.metall(Color(0.15, 0.15, 0.17), 0.4, 0.9), ebene)
+			var kern := Requisit.teil("resonanzkern", {"leucht-kern": Stoffe.leucht(KERN_FARBE, 3.0)}, ebene)
+			if kern:
+				kern.scale = Vector3.ONE * 1.5
+				kern.rotation_degrees = Vector3(0, 0, 20)
+				_schau.add_child(kern)
 			_leuchtring(KERN_FARBE, ebene)
 	return self
 

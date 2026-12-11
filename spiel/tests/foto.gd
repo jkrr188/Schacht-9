@@ -24,6 +24,7 @@ extends SceneTree
 ##            wirkung=nova (Seelennova: drei Seelenlichter, Leben tief) · stimmwerk=echo:2 (Resonanzkammer arbeitet; stimmzeit=2.5
 ##            Sekunden in die Show, dann steht alles still; ohne ansichten= Fotos von vorn, blicke=abstand,seite,nick;…)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
+##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
@@ -200,6 +201,8 @@ func _init() -> void:
 			await process_frame
 	if wahl.has("stimmwerk") and szene is Bunker:
 		await _stimmwerk_zeigen(szene as Bunker, spieler, String(wahl.stimmwerk), float(wahl.get("stimmzeit", "2.5")), wahl)
+	if wahl.has("pult") and szene is Bunker and not wahl.has("ansichten"):
+		wahl["ansichten"] = _pult_blick(szene as Bunker, int(wahl.pult), float(wahl.get("pultweite", "1.0")))
 	if wahl.has("wirkung"):
 		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
@@ -412,6 +415,22 @@ func _stimmwerk_zeigen(b: Bunker, sp: Spieler, wert: String, zeit: float, wahl: 
 		await process_frame
 	Engine.time_scale = 0.0001
 	b.hud._ansage.visible = false   # „Der Strom ist an“ verdeckt sonst das Schild
+
+
+## pult=2: Blick auf Kristall i des Stimmpults (pultweite = Meter vor dem Pult), damit er sich im Blick hebt und glüht.
+func _pult_blick(b: Bunker, i: int, weite: float) -> String:
+	var k := b.resonanzkammer
+	if k == null or k.pult == null:
+		return "start"
+	k.strom_da = func() -> bool: return true
+	var kristall := k.global_transform * Stimmpult.ort(i)
+	var raus := kristall - k.global_position
+	raus.y = 0.0
+	var da := k.global_position + raus.normalized() * (Stimmpult.R + 0.22 + weite)
+	var auge := da + Vector3(0, 1.62, 0)
+	var hin := kristall - auge
+	return "pult_%d:%.2f:%.2f:%.1f:%.1f:%.2f" % [i, da.x, da.z, rad_to_deg(atan2(-hin.x, -hin.z)),
+		rad_to_deg(asin(hin.normalized().y)), k.global_position.y]
 
 
 ## Geisterschicht fürs Foto: Lampe aus (lampe=0), Stromausfall bis zur Dunkelheit (ausfall=1), Schemen vor dem
