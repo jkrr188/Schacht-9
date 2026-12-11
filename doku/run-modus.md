@@ -38,7 +38,7 @@ schneller nachladen), Dickes Fell (+25 Leben), Kopfgeld (+50 % Punkte), Leichtfu
 Kettenreaktion (Getötete platzen und verletzen Nachbarn). Dazu Karten aus dem, was es im Bunker schon gibt:
 Werkbank-Paket (ein passender Aufsatz an die Waffe in der Hand, zuerst für leere Plätze), Anzugmodul, selten
 Resonanzfunke (Resonanz Stufe I oder eine Stufe mehr) und Kriegskasse (1000/1500/2000 Punkte). Höchstens eine seltene
-Karte pro Zug, was gerade nichts bringt (voller Anzug, Resonanz III, Sonderwaffe ohne Aufsätze), kommt nicht.
+Karte pro Zug, was gerade nichts bringt (voller Anzug, Resonanz II, Sonderwaffe ohne Aufsätze), kommt nicht.
 
 ## Reaktorwesen (`gegner/boss/reaktorwesen.gd`)
 

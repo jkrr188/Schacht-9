@@ -22,7 +22,7 @@ static func bereinigen(kennung: String, eintrag: Variant) -> Dictionary:
 				liste = Aufsaetze.einsetzen(liste, id)
 	aus.aufsaetze = liste
 	var art := str(e.get("resonanz", ""))
-	var stufe := clampi(int(e.get("stufe", 0)), 0, Resonanz.STUFEN)
+	var stufe := Resonanz.stufe_begrenzen(int(e.get("stufe", 0)))   # alte Stände mit Stufe III werden II
 	if Resonanz.ARTEN.has(art) and stufe > 0:
 		aus.resonanz = art
 		aus.stufe = stufe
@@ -82,5 +82,5 @@ static func zusammenfassung(eintrag: Dictionary) -> String:
 	var text := ", ".join(teile) if not teile.is_empty() else Sprache.t("ohne Aufsätze")
 	var art: String = eintrag.get("resonanz", "")
 	if art != "":
-		text += " · %s %s" % [Resonanz.name_von(art), Resonanz.ROEMISCH[int(eintrag.get("stufe", 1))]]
+		text += " · %s %s" % [Resonanz.name_von(art), Resonanz.ROEMISCH[clampi(int(eintrag.get("stufe", 1)), 1, Resonanz.STUFEN)]]
 	return text

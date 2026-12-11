@@ -44,6 +44,8 @@ static func vorbereiten() -> void:
 			datei_unter(Stimme.pfad(art, v))
 	for art in Atmo.ARTEN:
 		atmo(art)
+	for art in Kammerklang.ARTEN:
+		datei_unter(Kammerklang.pfad(art))
 	schuss_bus()
 	schuss_hall_setzen(SCHUSS_GRUNDHALL)
 	# Wer einen Schussklang spielt (Waffe), kommt auf den Bus „Schuss“ – ohne dass die Waffe davon wissen muss.
@@ -160,6 +162,15 @@ static func schuss(art := "pistole") -> AudioStream:
 		_cache[schluessel] = wahl
 		_schuesse[wahl] = true
 	return _cache[schluessel]
+
+
+## Stimmwerk der Resonanzkammer (Kammerklang.ARTEN: einzug, anschlag, einschwingen, ueberschwingen), gebacken;
+## fehlt die Datei, wird der Klang hier gerechnet.
+static func kammer(art: String) -> AudioStream:
+	var strom := datei_unter(Kammerklang.pfad(art))
+	if strom == null:
+		strom = _hole(StringName("kammer_" + art), func(): return Kammerklang.rechnen(art))
+	return strom
 
 
 ## Klänge der Resonanzen: sog, blitz, echo, splitter, seele, zeit, implosion und schuss_<art> (Schicht über dem Schuss).

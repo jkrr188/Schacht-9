@@ -1,62 +1,153 @@
 class_name Resonanzkammer
 extends Node3D
-## Die Resonanzkammer: Ein Ring aus Säulen um einen leuchtenden Kern, davor ein Pult mit sechs Kristallen, einer pro
-## Resonanz (Resonanzwahl). Wer einen wählt, legt die Waffe in die Kammer: Sie schwebt im Kern, es summt und blitzt in
-## der Farbe der Resonanz, nach DAUER Sekunden kommt sie aufgeladen zurück (Waffe.resonanz_setzen).
-## Im Bunker läuft sie nur mit Strom (strom_da). Lokales +Z zeigt zum Spieler.
+## Die Resonanzkammer mit dem Stimmwerk: eine mannshohe Stimmgabel aus Stahl zwischen zwei Hydraulikhämmern, dahinter
+## sechs Stimmpfeifen (eine je Resonanz), an den Pfosten Stimmpegel, oben ein Strahler. Davor das Pult mit sechs
+## Kristallen (Resonanzwahl). Wer einen wählt, gibt die Waffe ab:
+##   1. Einzug: Druckluft zischt, die Waffe schwebt zwischen die Zinken und rastet ein, die Pfeife ihrer Resonanz glüht.
+##   2. Anschlag: beide Hämmer schlagen die Gabel an, sie schwingt sichtbar und singt in ihrem eigenen Ton (STIMMTON),
+##      eine Druckwelle läuft über den Sockel, Staub rieselt.
+##   3. Einschwingen: der Pegel steigt, Bögen springen von den Zinken auf die Waffe, die Glut frisst sich ins Metall.
+##   4. Stufe I: ein letzter heller Ton, die Ziffer „I“ leuchtet auf. Stufe II: zwei weitere, härtere Schläge, die Zinken
+##      glühen weiß, der Strahler schießt bis zur Decke, der Pegel läuft über und die Kammer schwingt über: eine Druckwelle
+##      wirft Zombies in der Nähe zurück, die Ziffer „II“ erscheint.
+##   5. Ausgabe: die Waffe schwebt zurück und kommt aufgeladen in die Hand (Waffe.resonanz_setzen).
+## Das Ganze ist laut (Tarnung.laerm). Im Bunker läuft sie nur mit Strom (strom_da). Lokales +Z zeigt zum Spieler.
 
 signal fertig(waffe: Waffe)
 
-const DAUER := 3.2
 const RUHE_FARBE := Color(0.55, 0.6, 0.75)
+const DAUER := [0.0, 4.0, 5.8]                     ## Dauer der Show je Stufe (Sekunden, bis die Waffe zurück ist)
+const SCHLAEGE := [[], [0.9], [0.9, 2.15, 3.2]]    ## Zeitpunkte der Hammerschläge je Stufe
+const WUCHT := [[], [1.0], [1.0, 1.25, 1.6]]
+const FINALE := [0.0, 2.95, 4.25]
+const AUSGABE := [0.0, 3.4, 5.15]
+## Tonhöhe der Stimmgabel je Resonanz (Vielfaches des Grundtons A3): jede Resonanz hat ihren eigenen Ton.
+const STIMMTON := {"singularitaet": 0.749, "ueberspannung": 1.122, "echo": 1.0, "kristallsaat": 1.335, "seelenfaden": 0.891,
+	"zeitriss": 1.189}
+const GABEL_X := 0.56            ## Mitte der Zinken
+const WAFFE_Y := 1.85            ## hier schwebt die Waffe
+const HAMMER_Y := 1.7
+const PFOSTEN_X := 1.2
+const RAMME_ZURUECK := 0.97      ## Ramme ausgeholt (Mitte des Kopfes, Betrag von x)
+const RAMME_RUHE := 0.87
+const RAMME_SCHLAG := 0.715      ## trifft die Außenseite der Zinke
+const STOSS_WEITE := 7.0         ## Stufe II: so weit wirft das Überschwingen Zombies zurück
+const STOSS := 11.0
 
 var wahlen: Array[Resonanzwahl] = []
 var beschaeftigt := false
 var strom_da: Callable          ## gibt true zurück, wenn Strom da ist; ungesetzt = immer
-var _kern: MeshInstance3D
-var _kern_stoff: StandardMaterial3D
+var stufe_laeuft := 0           ## Stufe des laufenden Auftrags (0 = keiner)
+var schlaege := 0               ## Hammerschläge des laufenden Auftrags (Tests)
+var _ebene := 1
 var _licht: OmniLight3D
 var _summen: AudioStreamPlayer3D
-var _auflade_tween: Tween
+var _ablauf: Tween
+var _auftrag := {}              ## {waffe: WeakRef, spieler: WeakRef, art, stufe, farbe}
+var _zinken: Array[Node3D] = []
+var _rammen: Array[Node3D] = []
+var _ader: StandardMaterial3D   ## Leuchtbahn innen an den Zinken
+var _halter: Node3D             ## Ort der schwebenden Waffe
+var _teller: Node3D             ## dreht die Waffe
 var _schwebe: Node3D
+var _glut: ShaderMaterial
+var _wellen: Array[MeshInstance3D] = []
+var _wellen_stoff: StandardMaterial3D
+var _pegel: ShaderMaterial
+var _pfeifen := {}              ## art → StandardMaterial3D der leuchtenden Kappe
+var _strahler_stoff: StandardMaterial3D
+var _strahl: MeshInstance3D
+var _strahl_oben: MeshInstance3D
+var _strahl_stoff: StandardMaterial3D
+var _ziffer: Label3D
+var _staub: CPUParticles3D
+var _zeit := 0.0
+var _schwingen := 0.0           ## Ausschlag der Zinken (klingt ab)
+var _glut_kraft := 0.0
+var _pegel_stand := 0.0
+var _pegel_ziel := 0.0
+var _weiss := 0.0               ## Stufe II: Zinken glühen weiß
+var _boegen := false
+var _bogen_takt := 0.0
+
+
+func _ready() -> void:
+	set_process(false)   # läuft nur während der Show
 
 
 func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1, maske := 0xFFFFF) -> void:
+	_ebene = ebene
 	var dreh := atan2(blick.x, blick.z)
 	position = ort
 	rotation.y = dreh
 	var b := Basis(Vector3.UP, dreh)
-	var stahl := Stoffe.metall(Color(0.18, 0.19, 0.21), 0.4, 0.85)
+	var grad := rad_to_deg(dreh)
+	var stahl := Stoffe.metall(Color(0.15, 0.16, 0.18), 0.42, 0.85)
+	var blech := Stoffe.paneel(Color(0.19, 0.2, 0.21), 0.8, 0.5, 0.7)
 	var messing := Stoffe.metall(Color(0.55, 0.42, 0.18), 0.35, 0.9)
-	# Sockel und Deckel, fest (Zombies laufen außen herum)
-	bau.zylinder(ort + Vector3(0, 0.15, 0), 1.25, 0.3, stahl, Vector3.UP, true, 24)
-	bau.zylinder(ort + Vector3(0, 0.34, 0), 0.9, 0.08, messing, Vector3.UP, false, 24)
-	bau.zylinder(ort + Vector3(0, 3.0, 0), 1.25, 0.35, stahl, Vector3.UP, false, 24)
-	bau.zylinder(ort + Vector3(0, 2.8, 0), 0.9, 0.06, messing, Vector3.UP, false, 24)
-	for i in 6:
-		var w := TAU * (i + 0.5) / 6.0
-		var o := Vector3(sin(w), 0, cos(w)) * 1.05
-		bau.block(ort + o + Vector3(0, 1.6, 0), Vector3(0.14, 2.6, 0.14), stahl, true, rad_to_deg(w))
-		bau.block(ort + o * 0.97 + Vector3(0, 1.6, 0), Vector3(0.05, 2.3, 0.05), messing, false, rad_to_deg(w))
-	# Kern: leuchtende Säule in der Mitte, darin schwebt später die Waffe
-	_kern_stoff = StandardMaterial3D.new()
-	_kern_stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_kern_stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_kern_stoff.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_kern_stoff.albedo_color = Color(RUHE_FARBE, 0.12)
-	_kern = MeshInstance3D.new()
-	var saeule := CylinderMesh.new()
-	saeule.top_radius = 0.55
-	saeule.bottom_radius = 0.55
-	saeule.height = 2.4
-	saeule.material = _kern_stoff
-	_kern.mesh = saeule
-	_kern.position = Vector3(0, 1.6, 0)
-	_kern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_kern.layers = ebene
-	add_child(_kern)
+	var dunkel := Stoffe.metall(Color(0.06, 0.065, 0.07), 0.6, 0.6)
+	# Sockel, Fuß der Gabel, Pfosten mit Hämmern und Querhaupt: fest (Zombies laufen außen herum)
+	bau.zylinder(ort + Vector3(0, 0.16, 0), 1.3, 0.32, blech, Vector3.UP, true, 8)
+	bau.zylinder(ort + Vector3(0, 0.335, 0), 1.2, 0.03, messing, Vector3.UP, false, 8)
+	bau.zylinder(ort + Vector3(0, 0.41, 0), 0.34, 0.12, dunkel, Vector3.UP, false, 8)
+	bau.block(ort + Vector3(0, 0.72, 0), Vector3(0.36, 0.6, 0.36), stahl, false, grad)
+	bau.block(ort + Vector3(0, 0.98, 0), Vector3(GABEL_X * 2.0 + 0.2, 0.22, 0.36), stahl, false, grad)
+	for s in [-1.0, 1.0]:
+		bau.block(ort + b * Vector3(s * 0.36, 0.98, 0.185), Vector3(0.08, 0.08, 0.02), messing, false, grad, false)
+		bau.block(ort + b * Vector3(s * PFOSTEN_X, 1.92, 0), Vector3(0.26, 3.2, 0.32), blech, false, grad)
+		bau.block(ort + b * Vector3(s * (PFOSTEN_X - 0.235), HAMMER_Y, 0), Vector3(0.21, 0.34, 0.34), stahl, false, grad)
+		bau.block(ort + b * Vector3(s * (PFOSTEN_X - 0.13), HAMMER_Y, 0), Vector3(0.02, 0.38, 0.38), messing, false, grad, false)
+		bau.block(ort + b * Vector3(s * PFOSTEN_X, 0.42, 0), Vector3(0.36, 0.2, 0.42), dunkel, false, grad)
+	bau.block(ort + Vector3(0, 3.62, 0), Vector3(PFOSTEN_X * 2.0 + 0.36, 0.3, 0.44), stahl, false, grad)
+	bau.block(ort + b * Vector3(0, 3.49, 0.226), Vector3(PFOSTEN_X * 2.0 + 0.36, 0.05, 0.012), Stoffe.warnstreifen(), false, grad, false)
+	bau.kollision(Transform3D(b, ort + b * Vector3(0, 1.9, -0.25)), Vector3(PFOSTEN_X * 2.0 + 0.3, 3.4, 1.4))
+	_pfeifen_bauen(bau, ort, b, grad, messing, dunkel)
+	_gabel_bauen(stahl, messing, dunkel)
+	_hammer_bauen(stahl, messing, dunkel)
+	_pegel_bauen()
+	_strahler_bauen(dunkel)
+	_halter = Node3D.new()
+	_halter.position = Vector3(0, WAFFE_Y, 0)
+	add_child(_halter)
+	_teller = Node3D.new()
+	_halter.add_child(_teller)
+	_wellen_stoff = Wirkung._leucht(RUHE_FARBE, 0.0)
+	for i in 3:
+		var ring := _torus(0.3 + i * 0.03, 0.008, _wellen_stoff)
+		ring.position = Vector3((i - 1) * 0.3, 0, 0)
+		ring.rotation.z = PI / 2.0   # Ring quer zum Lauf
+		ring.visible = false
+		_halter.add_child(ring)
+		_wellen.append(ring)
+	_ziffer = Label3D.new()
+	_ziffer.font_size = 160
+	_ziffer.pixel_size = 0.0019
+	_ziffer.outline_size = 0
+	_ziffer.position = Vector3(0, 2.78, 0.12)
+	_ziffer.double_sided = false
+	_ziffer.visible = false
+	_ziffer.layers = ebene
+	add_child(_ziffer)
+	_staub = CPUParticles3D.new()
+	_staub.emitting = false
+	_staub.one_shot = true
+	_staub.explosiveness = 0.85
+	_staub.amount = 26
+	_staub.lifetime = 1.4
+	var flocke := BoxMesh.new()
+	flocke.size = Vector3.ONE * 0.022
+	flocke.material = Stoffe.farbe(Color(0.42, 0.4, 0.37), 1.0)
+	_staub.mesh = flocke
+	_staub.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_staub.emission_box_extents = Vector3(1.3, 0.03, 0.2)
+	_staub.position = Vector3(0, 3.44, 0)
+	_staub.gravity = Vector3(0, -5.0, 0)
+	_staub.initial_velocity_max = 0.3
+	_staub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_staub.layers = ebene
+	add_child(_staub)
 	_licht = OmniLight3D.new()
-	_licht.position = Vector3(0, 1.6, 0)
+	_licht.position = Vector3(0, WAFFE_Y, 0.3)
 	_licht.light_color = RUHE_FARBE
 	_licht.light_energy = 0.6
 	_licht.omni_range = 4.5
@@ -65,15 +156,147 @@ func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1
 	_licht.shadow_enabled = false
 	Bau.ausblenden(_licht, 30.0)
 	add_child(_licht)
-	# Pult vor der Kammer, leicht schräg, darauf die sechs Kristalle
+	_pult_bauen(bau, ort, b, grad, stahl, messing, dunkel, konto)
+	var schild := Label3D.new()
+	schild.text = "RESONANZKAMMER"
+	schild.font_size = 72
+	schild.pixel_size = 0.0031
+	schild.modulate = Color(0.9, 0.86, 0.74, 0.92)
+	schild.outline_size = 0
+	schild.position = Vector3(0, 3.64, 0.235)
+	schild.layers = ebene
+	schild.double_sided = false
+	add_child(schild)
+	_summen = AudioStreamPlayer3D.new()
+	_summen.position = Vector3(0, 1.5, 0)
+	_summen.stream = Klang.schleife("res://assets/klang/forceField_000.ogg")
+	_summen.volume_db = -16.0
+	_summen.unit_size = 3.0
+	_summen.max_distance = 20.0
+	_summen.bus = &"Raum"
+	add_child(_summen)
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).layers = ebene
+
+
+# --- Aufbau ----------------------------------------------------------------------------------------------------------
+
+## Stimmgabel: zwei Zinken auf dem Joch, innen je eine Leuchtbahn. Sie drehen sich beim Schwingen um ihren Fuß.
+func _gabel_bauen(stahl: Material, messing: Material, dunkel: Material) -> void:
+	_ader = StandardMaterial3D.new()
+	_ader.albedo_color = Color(0.05, 0.05, 0.06)
+	_ader.emission_enabled = true
+	_ader.emission = RUHE_FARBE
+	_ader.emission_energy_multiplier = 0.4
+	for s in [-1.0, 1.0]:
+		var zinke := Node3D.new()
+		zinke.position = Vector3(s * GABEL_X, 1.08, 0)
+		add_child(zinke)
+		zinke.add_child(_kasten(Vector3(0, 1.05, 0), Vector3(0.2, 2.1, 0.32), stahl))
+		zinke.add_child(_kasten(Vector3(-s * 0.1, 1.0, 0), Vector3(0.026, 1.76, 0.1), _ader))
+		for h in [0.22, 1.0, 1.78]:
+			zinke.add_child(_kasten(Vector3(0, h, 0), Vector3(0.214, 0.05, 0.334), messing))
+		zinke.add_child(_kasten(Vector3(0, 2.13, 0), Vector3(0.24, 0.07, 0.36), dunkel))
+		_zinken.append(zinke)
+
+
+## Hydraulikhämmer: Ramme mit Kolbenstange, fährt aus dem Gehäuse am Pfosten gegen die Zinke.
+func _hammer_bauen(stahl: Material, messing: Material, dunkel: Material) -> void:
+	for s in [-1.0, 1.0]:
+		var ramme := Node3D.new()
+		ramme.position = Vector3(s * RAMME_RUHE, HAMMER_Y, 0)
+		add_child(ramme)
+		ramme.add_child(_kasten(Vector3.ZERO, Vector3(0.1, 0.27, 0.27), dunkel))
+		ramme.add_child(_kasten(Vector3(-s * 0.055, 0, 0), Vector3(0.012, 0.2, 0.2), messing))
+		var stange := MeshInstance3D.new()
+		var zyl := CylinderMesh.new()
+		zyl.top_radius = 0.045
+		zyl.bottom_radius = 0.045
+		zyl.height = 0.32
+		zyl.radial_segments = 8
+		zyl.material = stahl
+		stange.mesh = zyl
+		stange.rotation.z = PI / 2.0
+		stange.position = Vector3(s * 0.2, 0, 0)
+		ramme.add_child(stange)
+		_rammen.append(ramme)
+
+
+## Stimmpegel: an jedem Pfosten vorn eine Säule aus zehn Feldern (ein Shader, ein Netz je Pfosten).
+func _pegel_bauen() -> void:
+	_pegel = ShaderMaterial.new()
+	_pegel.shader = preload("res://kaufen/pegel.gdshader")
+	_pegel.set_shader_parameter("farbe", RUHE_FARBE)
+	for s in [-1.0, 1.0]:
+		var tafel := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.16, 1.5)
+		quad.material = _pegel
+		tafel.mesh = quad
+		tafel.position = Vector3(s * PFOSTEN_X, 2.55, 0.165)
+		tafel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(tafel)
+
+
+## Strahler unter dem Querhaupt: Kristall, der nach unten zeigt; dazu die Strahlen (erst in der Show sichtbar).
+func _strahler_bauen(dunkel: Material) -> void:
+	add_child(_kasten(Vector3(0, 3.42, 0), Vector3(0.3, 0.1, 0.3), dunkel))
+	_strahler_stoff = StandardMaterial3D.new()
+	_strahler_stoff.albedo_color = Color(0.1, 0.1, 0.12)
+	_strahler_stoff.emission_enabled = true
+	_strahler_stoff.emission = RUHE_FARBE
+	_strahler_stoff.emission_energy_multiplier = 0.8
+	var kristall := MeshInstance3D.new()
+	var prisma := PrismMesh.new()
+	prisma.size = Vector3(0.14, 0.26, 0.14)
+	prisma.material = _strahler_stoff
+	kristall.mesh = prisma
+	kristall.rotation.x = PI
+	kristall.position = Vector3(0, 3.24, 0)
+	add_child(kristall)
+	_strahl_stoff = Wirkung._leucht(RUHE_FARBE, 0.0)
+	_strahl = _saeule(0.035, 3.1 - WAFFE_Y, _strahl_stoff)
+	_strahl.position = Vector3(0, (3.1 + WAFFE_Y) / 2.0, 0)
+	add_child(_strahl)
+	_strahl_oben = _saeule(0.06, 2.2, _strahl_stoff)
+	_strahl_oben.position = Vector3(0, 3.8 + 1.1, 0)
+	add_child(_strahl_oben)
+
+
+## Sechs Stimmpfeifen aus Messing hinter der Gabel, eine je Resonanz in der Reihenfolge des Pults, außen kurz, innen lang.
+func _pfeifen_bauen(bau: Bau, ort: Vector3, b: Basis, grad: float, messing: Material, dunkel: Material) -> void:
+	var arten := Resonanz.ARTEN.keys()
+	var hoehen := [1.5, 1.95, 2.4, 2.4, 1.95, 1.5]
+	for i in arten.size():
+		var art: String = arten[i]
+		var h: float = hoehen[i % hoehen.size()]
+		var x := (i - (arten.size() - 1) / 2.0) * 0.32
+		var fuss := Vector3(x, 0.34, -0.8)
+		bau.zylinder(ort + b * (fuss + Vector3(0, h / 2.0, 0)), 0.068, h, messing, Vector3.UP, false, 10)
+		bau.block(ort + b * (fuss + Vector3(0, 0.42, 0.06)), Vector3(0.07, 0.1, 0.03), dunkel, false, grad, false)
+		var kappe := StandardMaterial3D.new()
+		kappe.albedo_color = Color(0.05, 0.05, 0.05)
+		kappe.emission_enabled = true
+		kappe.emission = Resonanz.farbe_von(art)
+		kappe.emission_energy_multiplier = 0.5
+		var ring := _torus(0.075, 0.016, kappe)
+		ring.position = fuss + Vector3(0, h - 0.04, 0)
+		add_child(ring)
+		_pfeifen[art] = kappe
+
+
+## Pult vor der Kammer, leicht schräg, darauf die sechs Kristalle auf Sockeln.
+func _pult_bauen(bau: Bau, ort: Vector3, b: Basis, grad: float, stahl: Material, messing: Material, dunkel: Material, konto: Konto) -> void:
 	var pult := Vector3(0, 0, 1.75)
-	bau.block(ort + b * (pult + Vector3(0, 0.5, 0)), Vector3(2.2, 1.0, 0.5), stahl, true, rad_to_deg(dreh))
-	bau.block(ort + b * (pult + Vector3(0, 1.03, -0.02)), Vector3(2.3, 0.06, 0.6), messing, false, rad_to_deg(dreh))
+	bau.block(ort + b * (pult + Vector3(0, 0.5, 0)), Vector3(2.2, 1.0, 0.5), stahl, true, grad)
+	bau.block(ort + b * (pult + Vector3(0, 1.03, -0.02)), Vector3(2.3, 0.06, 0.6), messing, false, grad)
+	bau.block(ort + b * (pult + Vector3(0, 0.12, 0.26)), Vector3(2.2, 0.24, 0.02), Stoffe.warnstreifen(), false, grad, false)
 	var arten := Resonanz.ARTEN.keys()
 	for i in arten.size():
 		var art: String = arten[i]
 		var x := (i - (arten.size() - 1) / 2.0) * 0.36
 		var ort_k := pult + Vector3(x, 1.06, 0.0)
+		add_child(_kasten(ort_k + Vector3(0, 0.015, 0), Vector3(0.14, 0.03, 0.14), dunkel))
 		var kristall := MeshInstance3D.new()
 		var prisma := PrismMesh.new()
 		prisma.size = Vector3(0.12, 0.26, 0.12)
@@ -82,8 +305,7 @@ func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1
 		leucht.albedo_color = Resonanz.farbe_von(art) * 1.3
 		prisma.material = leucht
 		kristall.mesh = prisma
-		kristall.position = ort_k + Vector3(0, 0.13, 0)
-		kristall.layers = ebene
+		kristall.position = ort_k + Vector3(0, 0.16, 0)
 		kristall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(kristall)
 		var schrift := Label3D.new()
@@ -94,7 +316,7 @@ func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1
 		schrift.outline_size = 0
 		schrift.position = ort_k + Vector3(0, -0.06, 0.26)
 		schrift.rotation.x = -0.5
-		schrift.layers = ebene
+		schrift.layers = _ebene
 		schrift.shaded = false
 		schrift.double_sided = false
 		add_child(schrift)
@@ -102,24 +324,12 @@ func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1
 		k.position = ort_k + Vector3(0, 0.15, 0)
 		add_child(k)
 		wahlen.append(k)
-	var schild := Label3D.new()
-	schild.text = "RESONANZKAMMER"
-	schild.font_size = 96
-	schild.pixel_size = 0.004
-	schild.modulate = Color(0.85, 0.82, 0.72, 0.85)
-	schild.outline_size = 0
-	schild.position = Vector3(0, 3.45, 0.9)
-	schild.layers = ebene
-	schild.double_sided = false
-	add_child(schild)
-	_summen = AudioStreamPlayer3D.new()
-	_summen.position = Vector3(0, 1.5, 0)
-	_summen.stream = Klang.schleife("res://assets/klang/forceField_000.ogg")
-	_summen.volume_db = -14.0
-	_summen.unit_size = 3.0
-	_summen.max_distance = 20.0
-	_summen.bus = &"Raum"
-	add_child(_summen)
+
+
+# --- Auftrag ---------------------------------------------------------------------------------------------------------
+
+static func dauer(stufe: int) -> float:
+	return DAUER[clampi(stufe, 1, Resonanz.STUFEN)]
 
 
 ## Warum es gerade nicht geht ("" = geht).
@@ -135,51 +345,352 @@ func hindernis_fuer(w: Waffe, stufe: int) -> String:
 	return ""
 
 
-## Die Show: Waffe verschwindet aus der Hand, schwebt im Kern, Summen und Blitze, dann aufgeladen zurück.
+## Die Show (siehe oben). Die Waffe ist so lange weg; am Ende kommt sie mit art und stufe zurück.
 func aufladen(sp: Spieler, art: String, stufe: int) -> void:
 	var w := sp.waffe
 	if w == null or hindernis_fuer(w, stufe) != "" or not Resonanz.ARTEN.has(art):
 		return
+	stufe = clampi(stufe, 1, Resonanz.STUFEN)
 	beschaeftigt = true
+	stufe_laeuft = stufe
+	schlaege = 0
 	w.in_kammer = true
 	w.nachladen_abbrechen()
 	var farbe := Resonanz.farbe_von(art)
-	_schwebe = Waffe.modell_bauen(w.daten)
-	_schwebe.scale = Vector3.ONE * w.daten.skala * 3.0
-	_schwebe.position = Vector3(0, 1.5, 0)
-	add_child(_schwebe)
-	_kern_stoff.albedo_color = Color(farbe, 0.3)
+	_auftrag = {"waffe": weakref(w), "spieler": weakref(sp), "art": art, "stufe": stufe, "farbe": farbe}
+	_schwebe_bauen(w, farbe, stufe)
+	# Farben setzen
 	_licht.light_color = farbe
-	if is_inside_tree() and _summen.stream:
-		_summen.play()
-	Effekte.klang_bei(get_parent(), Klang.kaufen(), global_position, -4.0)
-	if _auflade_tween:
-		_auflade_tween.kill()
-	var t := create_tween()
-	_auflade_tween = t
-	t.tween_property(_licht, "light_energy", 5.0, DAUER * 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(_kern_stoff, "albedo_color:a", 0.7, DAUER * 0.8)
+	_wellen_stoff.albedo_color = Color(farbe.r * 1.6, farbe.g * 1.6, farbe.b * 1.6, 0.0)
+	_strahl_stoff.albedo_color = Color(farbe.r * 1.6, farbe.g * 1.6, farbe.b * 1.6, 0.0)
+	_strahler_stoff.emission = farbe
+	_pegel.set_shader_parameter("farbe", farbe)
+	_pegel.set_shader_parameter("ueber", 0.0)
+	_ader.emission = farbe
+	_ziffer.visible = false
+	_pegel_stand = 0.0
+	_pegel_ziel = 0.0
+	_weiss = 0.0
+	_glut_kraft = 0.0
+	_boegen = false
+	_zeit = 0.0
+	set_process(true)
+	if is_inside_tree():
+		Effekte.klang_bei(get_parent(), Klang.kaufen(), global_position + global_basis * Vector3(0, 1.1, 1.75), -4.0)
+		Effekte.klang_bei(get_parent(), Klang.kammer("einzug"), global_position + Vector3(0, 1.8, 0), -2.0)
+	if _ablauf:
+		_ablauf.kill()
+	var t := create_tween().set_parallel(true)
+	_ablauf = t
+	# 1. Einzug: die Waffe schwebt vom Pult zwischen die Zinken, die Rammen holen aus, die Pfeife glüht
+	_halter.position = Vector3(0, 1.3, 1.5)
+	_halter.scale = Vector3.ONE * 0.45
+	_teller.rotation = Vector3(0, PI / 2.0, 0)
+	t.tween_property(_halter, "position", Vector3(0, WAFFE_Y, 0), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(_halter, "scale", Vector3.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(_teller, "rotation:y", 0.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(_pfeifen[art], "emission_energy_multiplier", 4.0, 0.5)
+	t.tween_property(_ader, "emission_energy_multiplier", 1.2, 0.6)
+	t.tween_callback(_einrasten).set_delay(0.55)
+	# 2./3. Anschläge und Einschwingen
+	var zeiten: Array = SCHLAEGE[stufe]
+	for i in zeiten.size():
+		var z: float = zeiten[i]
+		t.tween_callback(_ausholen).set_delay(z - 0.42)
+		t.tween_callback(_anschlag.bind(float(WUCHT[stufe][i]), i)).set_delay(z)
+	t.tween_property(self, "_glut_kraft", 1.0, FINALE[stufe] - 1.0).set_delay(1.0).set_trans(Tween.TRANS_SINE)
+	t.tween_property(_ader, "emission_energy_multiplier", 3.0 + 2.0 * stufe, FINALE[stufe] - 1.0).set_delay(1.0)
+	t.tween_property(_licht, "light_energy", 2.0 + stufe, FINALE[stufe] - 0.6).set_delay(0.6)
+	t.tween_property(_teller, "rotation:y", TAU, FINALE[stufe] - 1.1).set_delay(1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(_einschwingen_klang).set_delay(1.05)
+	if stufe >= 2:
+		t.tween_property(self, "_weiss", 1.0, 1.2).set_delay(SCHLAEGE[stufe][1])
+		t.tween_callback(_strahlen.bind(true)).set_delay(SCHLAEGE[stufe][2])
+	# 4. Finale, 5. Ausgabe, Ende
+	t.tween_callback(_finale).set_delay(FINALE[stufe])
+	t.tween_callback(_ausgabe).set_delay(AUSGABE[stufe])
+	t.tween_callback(_ende).set_delay(DAUER[stufe])
+	t.tween_callback(_ruhe).set_delay(DAUER[stufe] + 1.6)
+
+
+## Schwebende Kopie der Waffe, auf etwa 0,8 m Länge gebracht und um ihre Mitte gedreht; mit Glut (noch aus).
+func _schwebe_bauen(w: Waffe, farbe: Color, stufe: int) -> void:
 	if _schwebe:
-		t.parallel().tween_property(_schwebe, "rotation:y", TAU * 3.0, DAUER).set_trans(Tween.TRANS_SINE)
-	# Blitze zwischen den Säulen und dem Kern
-	for i in 6:
-		var blitz_tween := create_tween()
-		blitz_tween.tween_interval(DAUER * (0.25 + i * 0.11))
-		blitz_tween.tween_callback(func():
-			var wi := TAU * (i + 0.5) / 6.0
-			Wirkung.blitz(get_tree().current_scene, to_global(Vector3(sin(wi), 2.0 - i * 0.2, cos(wi)) * Vector3(1.0, 1.0, 1.0)),
-				to_global(Vector3(0, 1.5, 0)), farbe, 0.12))
-	t.tween_callback(func():
-		if is_instance_valid(w):
-			w.resonanz_setzen(art, stufe)
-			w.in_kammer = false
-		beschaeftigt = false
-		if _schwebe:
-			_schwebe.queue_free()
-			_schwebe = null
-		_summen.stop()
-		Effekte.klang_bei(get_parent(), Klang.resonanz_klang("blitz"), global_position + Vector3(0, 1.5, 0), 2.0)
-		if is_instance_valid(w):
-			fertig.emit(w))
-	t.tween_property(_licht, "light_energy", 0.6, 0.8)
-	t.parallel().tween_property(_kern_stoff, "albedo_color", Color(RUHE_FARBE, 0.12), 0.8)
+		_schwebe.queue_free()
+	_schwebe = Waffe.modell_bauen(w.daten)
+	var box := Bau.umriss(_schwebe)
+	var s := 1.0
+	if box.size.x > 0.0 and box.size.y > 0.0:
+		s = minf(0.82 / box.size.x, 0.42 / box.size.y)
+	_schwebe.scale = Vector3.ONE * s
+	_schwebe.position = -box.get_center() * s
+	_teller.add_child(_schwebe)
+	for n in _schwebe.find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).layers = _ebene
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glut = ResonanzOptik.glut_anlegen(_schwebe, farbe, stufe, s * 0.3, 0.0)
+
+
+func _einrasten() -> void:
+	if not is_inside_tree():
+		return
+	var farbe: Color = _auftrag.get("farbe", RUHE_FARBE)
+	for r in _wellen:
+		r.visible = true
+		r.scale = Vector3.ONE * 0.2
+		create_tween().tween_property(r, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_property(_wellen_stoff, "albedo_color:a", 0.55, 0.3)
+	Wirkung._funken(get_parent(), _halter.global_position, farbe, 10)
+	_pegel_ziel = 0.1
+
+
+## Beide Rammen holen aus (vor jedem Schlag).
+func _ausholen() -> void:
+	for i in _rammen.size():
+		var s := -1.0 if i == 0 else 1.0
+		create_tween().tween_property(_rammen[i], "position:x", s * RAMME_ZURUECK, 0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Schlag der Hämmer: Rammen schnellen vor, die Gabel schwingt und singt, Druckwelle, Staub, Licht. wucht ≥ 1.
+func _anschlag(wucht: float, nummer: int) -> void:
+	for i in _rammen.size():
+		var s := -1.0 if i == 0 else 1.0
+		var t := create_tween()
+		t.tween_property(_rammen[i], "position:x", s * RAMME_SCHLAG, 0.055).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		t.tween_interval(0.12)
+		t.tween_property(_rammen[i], "position:x", s * RAMME_RUHE, 0.4).set_trans(Tween.TRANS_SINE)
+	var t2 := create_tween()
+	t2.tween_interval(0.055)
+	t2.tween_callback(_aufprall.bind(wucht, nummer))
+
+
+func _aufprall(wucht: float, nummer: int) -> void:
+	schlaege += 1
+	_schwingen = minf(_schwingen + wucht, 2.2)
+	var stufe: int = _auftrag.get("stufe", 1)
+	_pegel_ziel = clampf(float(nummer + 1) / float(SCHLAEGE[stufe].size()) * 0.75 + 0.15, 0.0, 1.0)
+	if not is_inside_tree():
+		return
+	var welt := get_parent()
+	var farbe: Color = _auftrag.get("farbe", RUHE_FARBE)
+	var art: String = _auftrag.get("art", "echo")
+	Effekte.klang_bei(welt, Klang.kammer("anschlag"), global_position + Vector3(0, 1.8, 0), -3.0 + wucht * 3.0,
+		float(STIMMTON.get(art, 1.0)) * (1.0 + 0.06 * nummer))
+	Schussspur.ring(welt, to_global(Vector3(0, 0.37, 0)), Vector3.UP, 0.5, farbe, 1.2, 2.2 + wucht * 0.6, 0.5, 0.93)
+	for s in [-1.0, 1.0]:
+		Wirkung._funken(welt, to_global(Vector3(s * (GABEL_X + 0.11), HAMMER_Y, 0.1)), Color(1.0, 0.78, 0.45), int(6 * wucht))
+	_staub.restart()
+	var licht := create_tween()
+	licht.tween_property(_licht, "light_energy", 4.5 * wucht, 0.04)
+	licht.tween_property(_licht, "light_energy", 2.0 + stufe, 0.5)
+	_boegen = true
+	Tarnung.laerm(get_tree(), global_position, 16.0 + 6.0 * wucht)
+	_erschuettern(0.16 * wucht)
+
+
+func _einschwingen_klang() -> void:
+	if not is_inside_tree():
+		return
+	var art: String = _auftrag.get("art", "echo")
+	Effekte.klang_bei(get_parent(), Klang.kammer("einschwingen"), global_position + Vector3(0, 1.8, 0), -6.0, float(STIMMTON.get(art, 1.0)))
+	_summen.play()
+
+
+## Stufe II: Strahl vom Kristall auf die Waffe und hoch zur Decke.
+func _strahlen(an: bool) -> void:
+	_strahl.visible = an
+	_strahl_oben.visible = an
+	var t := create_tween()
+	t.tween_property(_strahl_stoff, "albedo_color:a", 0.85 if an else 0.0, 0.15)
+
+
+## Höhepunkt: Stufe I ein heller Ton und die Ziffer, Stufe II das Überschwingen mit Druckwelle.
+func _finale() -> void:
+	var stufe: int = _auftrag.get("stufe", 1)
+	var farbe: Color = _auftrag.get("farbe", RUHE_FARBE)
+	var art: String = _auftrag.get("art", "echo")
+	_glut_kraft = 1.0
+	_pegel_ziel = 1.0
+	_ziffer.text = Resonanz.ROEMISCH[stufe]
+	_ziffer.modulate = farbe.lerp(Color.WHITE, 0.35 + 0.3 * float(stufe - 1))
+	_ziffer.visible = true
+	_ziffer.scale = Vector3.ONE * 0.2
+	create_tween().tween_property(_ziffer, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var licht := create_tween()
+	licht.tween_property(_licht, "light_energy", 5.0 if stufe == 1 else 10.0, 0.05)
+	licht.tween_property(_licht, "light_energy", 2.0, 0.8)
+	if not is_inside_tree():
+		return
+	var welt := get_parent()
+	var mitte := _halter.global_position
+	Schussspur.ring(welt, mitte, global_basis.z, 0.4, farbe, 0.6, 4.0, 0.45, 0.92)
+	Wirkung._funken(welt, mitte, farbe, 16)
+	if stufe < 2:
+		Effekte.klang_bei(welt, Klang.kammer("anschlag"), mitte, -5.0, float(STIMMTON.get(art, 1.0)) * 2.0)
+		return
+	# Überschwingen: Pegel läuft über, Druckwelle am Boden, Zombies fliegen
+	_pegel.set_shader_parameter("ueber", 1.0)
+	Effekte.klang_bei(welt, Klang.kammer("ueberschwingen"), mitte, 4.0, float(STIMMTON.get(art, 1.0)))
+	var boden := global_position + Vector3(0, 0.06, 0)
+	Schussspur.ring(welt, boden, Vector3.UP, 0.5, farbe, 1.0, STOSS_WEITE * 2.0, 0.7, 0.97)
+	Schussspur.ring(welt, boden + Vector3(0, 0.3, 0), Vector3.UP, 0.5, farbe.lerp(Color.WHITE, 0.5), 0.6, STOSS_WEITE * 1.4, 0.5, 0.96)
+	Schussspur.ring(welt, mitte, global_basis.z, 0.4, Color.WHITE, 0.8, 2.6, 0.3, 0.9)
+	Wirkung._funken(welt, mitte, Color.WHITE, 20)
+	_schwingen = 2.2
+	ueberschwingen()
+	Tarnung.laerm(get_tree(), global_position, 30.0)
+	_erschuettern(0.45)
+
+
+## Die Druckwelle des Überschwingens: wirft Zombies im Umkreis zurück (Boss bleibt stehen). Gibt zurück, wie viele.
+func ueberschwingen() -> int:
+	var anzahl := 0
+	if not is_inside_tree():
+		return 0
+	for z in get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if not (z is Zombie) or (z as Zombie).ist_tot() or (z as Zombie).groesse >= Wirkung.SCHWER:
+			continue
+		var weg: Vector3 = (z as Zombie).global_position - global_position
+		var flach := Vector3(weg.x, 0.0, weg.z)
+		if absf(weg.y) > 2.5 or flach.length() > STOSS_WEITE:
+			continue
+		var raus := flach.normalized() if flach.length() > 0.05 else Vector3.BACK
+		(z as Zombie)._stoss = raus * STOSS * lerpf(1.0, 0.5, flach.length() / STOSS_WEITE)
+		Resonanztreffer.aufleuchten(z, _auftrag.get("farbe", RUHE_FARBE), 1.4)
+		anzahl += 1
+	return anzahl
+
+
+## Die Waffe schwebt zurück zum Pult und verschwindet in die Hand.
+func _ausgabe() -> void:
+	_strahlen(false)
+	_boegen = false
+	var t := create_tween().set_parallel(true)
+	t.tween_property(_halter, "position", Vector3(0, 1.35, 1.5), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(_halter, "scale", Vector3.ONE * 0.08, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(_wellen_stoff, "albedo_color:a", 0.0, 0.4)
+	var art: String = _auftrag.get("art", "")
+	if _pfeifen.has(art):
+		t.tween_property(_pfeifen[art], "emission_energy_multiplier", 0.5, 1.6)
+	t.tween_property(_ader, "emission_energy_multiplier", 0.4, 1.4)
+	t.tween_property(self, "_pegel_ziel", 0.0, 1.2).set_delay(0.6)
+
+
+func _ende() -> void:
+	var w := (_auftrag.waffe as WeakRef).get_ref() as Waffe if _auftrag.has("waffe") else null
+	var art: String = _auftrag.get("art", "")
+	var stufe: int = _auftrag.get("stufe", 1)
+	beschaeftigt = false
+	stufe_laeuft = 0
+	_summen.stop()
+	if _schwebe:
+		_schwebe.queue_free()
+		_schwebe = null
+		_glut = null
+	for r in _wellen:
+		r.visible = false
+	_pegel.set_shader_parameter("ueber", 0.0)
+	var t := create_tween()
+	t.tween_interval(0.6)
+	t.tween_property(_ziffer, "modulate:a", 0.0, 0.9)
+	if is_instance_valid(w):
+		w.resonanz_setzen(art, stufe)
+		w.in_kammer = false
+		if is_inside_tree():
+			Effekte.klang_bei(get_parent(), Klang.resonanz_klang("blitz"), global_position + Vector3(0, 1.5, 0), 0.0)
+		fertig.emit(w)
+
+
+## Nach der Show: alles in Ruhestellung, _process aus.
+func _ruhe() -> void:
+	if beschaeftigt:
+		return
+	_schwingen = 0.0
+	_weiss = 0.0
+	for z in _zinken:
+		z.rotation = Vector3.ZERO
+	_ziffer.visible = false
+	_licht.light_color = RUHE_FARBE
+	_licht.light_energy = 0.6
+	_ader.emission = RUHE_FARBE
+	_strahler_stoff.emission = RUHE_FARBE
+	_pegel.set_shader_parameter("farbe", RUHE_FARBE)
+	_pegel.set_shader_parameter("stand", 0.0)
+	set_process(false)
+
+
+func _erschuettern(staerke: float) -> void:
+	var sp := (_auftrag.spieler as WeakRef).get_ref() as Spieler if _auftrag.has("spieler") else null
+	if is_instance_valid(sp) and sp.global_position.distance_to(global_position) < 10.0:
+		sp.erschuettern(staerke)
+
+
+func _process(delta: float) -> void:
+	_zeit += delta
+	# Zinken schwingen gegeneinander, schnell und abklingend
+	_schwingen *= exp(-delta * 1.7)
+	var ausschlag := _schwingen * 0.02 * sin(_zeit * TAU * 13.0)
+	if _zinken.size() == 2:
+		_zinken[0].rotation.z = ausschlag
+		_zinken[1].rotation.z = -ausschlag
+	# stehende Welle um die Waffe: Ringe pulsieren abwechselnd
+	for i in _wellen.size():
+		_wellen[i].scale = Vector3.ONE * (1.0 + (0.12 + 0.12 * _schwingen) * sin(_zeit * TAU * 2.2 + i * PI))
+	if _glut:
+		_glut.set_shader_parameter("staerke", _glut_kraft)
+		_glut.set_shader_parameter("stoss", clampf(_schwingen * 0.5, 0.0, 1.0))
+	_pegel_stand = move_toward(_pegel_stand, _pegel_ziel, delta * 0.9)
+	_pegel.set_shader_parameter("stand", _pegel_stand + randf_range(-0.04, 0.04) * minf(_schwingen, 1.0))
+	var farbe: Color = _auftrag.get("farbe", RUHE_FARBE)
+	if _weiss > 0.0:
+		_ader.emission = farbe.lerp(Color.WHITE, _weiss * 0.8)
+	_strahler_stoff.emission_energy_multiplier = 0.8 + _glut_kraft * 3.0 + _schwingen
+	# Bögen von den Zinken auf die Waffe
+	if _boegen and is_inside_tree():
+		_bogen_takt -= delta
+		if _bogen_takt <= 0.0:
+			_bogen_takt = randf_range(0.12, 0.22) / (1.0 + _weiss)
+			var s := -1.0 if randf() < 0.5 else 1.0
+			var von := to_global(Vector3(s * (GABEL_X - 0.1), 1.3 + randf() * 1.6, 0))
+			var nach := _halter.global_position + Vector3(randf_range(-0.3, 0.3), randf_range(-0.1, 0.1), randf_range(-0.05, 0.05))
+			Wirkung.blitz(get_parent(), von, nach, farbe.lerp(Color.WHITE, 0.3 * _weiss), 0.07)
+
+
+# --- Bausteine -------------------------------------------------------------------------------------------------------
+
+func _kasten(ort: Vector3, groesse: Vector3, stoff: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = groesse
+	box.material = stoff
+	m.mesh = box
+	m.position = ort
+	return m
+
+
+func _torus(radius: float, dicke: float, stoff: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = radius - dicke
+	t.outer_radius = radius + dicke
+	t.rings = 24
+	t.ring_segments = 6
+	t.material = stoff
+	m.mesh = t
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
+
+
+func _saeule(radius: float, hoehe: float, stoff: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var z := CylinderMesh.new()
+	z.top_radius = radius
+	z.bottom_radius = radius
+	z.height = hoehe
+	z.radial_segments = 8
+	z.rings = 1
+	z.material = stoff
+	m.mesh = z
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	return m

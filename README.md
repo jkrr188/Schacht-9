@@ -23,7 +23,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Waffeneditor** im Hauptmenü („Anpassen“): Die Startwaffe steht groß über die ganze Fläche (ziehen dreht, Mausrad
   zoomt), Marken an der Waffe zeigen die Plätze. Links alle Waffen nach Art, rechts die sechs Plätze als Kacheln: ein Klick
   zeigt darunter nur die Aufsätze, die an diese Waffe passen, mit ihrer Wirkung; Zeigen auf einen Aufsatz zeigt vorab, was er
-  an den Werten ändert. Dazu eine Resonanz mit Stufe I–III und unten die Werte als Balken im Vergleich zur nackten Waffe.
+  an den Werten ändert. Dazu eine Resonanz mit Stufe I–II und unten die Werte als Balken im Vergleich zur nackten Waffe.
   Der Schalter oben rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
 - **Wandkauf**: Jede Standardwaffe außer der Dienstpistole hängt im Bunker als beleuchtete Tafel an einer Wand (Preis 500 bis
   1400): Wachpistole in der Schachthalle, Pumpgun und Doppelflinte im Lager, Maschinenpistole in der Kantine,
@@ -95,16 +95,24 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   verschwindet), Läufe sitzen an der Mündung (an der Doppelflinte an beiden), an Pumpgun, Doppelflinte und Revolver wird
   „Schnellwechsel“ zum Patronenhalter an der Seite. Mit Schalldämpfer hören Zombies einen Schuss
   nur noch 6 statt 30 m weit; das Zielfernrohr vergrößert und zeigt beim Zielen den runden Blick durchs Glas.
-- **Resonanzkammer** neben der Schachthalle (braucht Strom): Waffe in der Hand mit einer von sechs Resonanzen aufladen,
-  Stufe I/II/III für 5000/15000/30000 Punkte. Mehr Schaden und Munition, die Waffe leuchtet in ihrer Farbe, dazu ein Effekt:
+- **Resonanzkammer** „Stimmwerk“ in der Rüstkammer (braucht Strom): eine riesige Stimmgabel zwischen zwei Hydraulikhämmern,
+  sechs Orgelpfeifen (eine je Resonanz, jede mit eigenem Ton) und Pegelsäulen. Die Waffe schwebt zwischen die Zinken, die
+  Hämmer schlagen an (Stufe I einmal, Stufe II dreimal mit Kristallstrahl und Überschwingen, dessen Druckwelle Zombies
+  wegwirft), die Gabel singt, die Waffe kommt glühend zurück. Stufe I/II für 5000/20000 Punkte (alte Stände mit III
+  werden II). Mehr Schaden und Munition, Glut im Metall der Waffe (resonanzglut.gdshader), dazu ein Effekt:
   Singularität (violett, jeder 5.–7. Treffer: schwarzes Loch fängt Zombies ein, zieht sie zusammen, zerreibt sie,
   Kills verlängern es, am Ende Kollaps mit Druckwelle), Überspannung (cyan, nach ein paar Treffern springt ein Bogen über
-  und lähmt, aufgeladene Tote entladen sich), Echo (Geisterschuss, springt vom Toten zum Nächsten, Stufe III hallt nach),
+  und lähmt, aufgeladene Tote entladen sich), Echo (Geisterschuss, springt vom Toten zum Nächsten),
   Kristallsaat (grün, Kristall bremst den Träger und platzt, ein Kill sprengt ihn sofort, Splitter säen weiter),
   Seelenfaden (rot, Kills heilen und rufen Seelenlichter, die um den Spieler kreisen und sich auf nahe Zombies stürzen),
   Zeitriss (gold, jeder 7.–9. Treffer: Zeitlupe-Blase, Schaden darin zahlt sie beim Platzen als Zeitschuld noch einmal aus).
+  Stufe II schaltet je Resonanz einen eigenen Effekt frei (`Resonanz.STUFE_ZWEI`): Tochterlöcher (der Kollaps reißt zwei
+  kleine Löcher auf), Kugelblitz (jede Entladung lässt eine treibende Stromkugel zurück, `kugelblitz.gd`), Geisterschütze
+  (ein Geisterbild der Waffe feuert die Echos und rächt jeden Kill), Dornenfeld (geplatzte Kristalle lassen Dornen aus dem
+  Boden schießen, `dornenfeld.gd`), Seelennova (in Not stürzen die Seelenlichter in den Spieler: Heilung und Druckwelle),
+  Stillstand (in der Blase steht die Zeit erst ganz still).
   Jede Resonanz hat ein eigenes Bauteil an der Waffe (Kern in Ringen, Spulen mit Funkenbögen, Geisterbild, Kristalle, Adern
-  mit Herz, tickende Uhrringe; Stufe III mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
+  mit Herz, tickende Uhrringe; Stufe II größer, mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
   eingesaugt, verkohlt, Nachbilder, Kristall zerspringt, Seele fliegt zum Spieler, Gold rieselt weg.
 - **Map** mit vierundzwanzig Bereichen auf drei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
@@ -317,12 +325,12 @@ spiel/
 │   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte, Lampen nur bei Sicht (lichtblick.gd)
 │   ├── grube/            grube.tscn und grube.gd: Zombie-Grube (Galerie, Steg, Kanzel, Geländer mit Sperre)
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
-├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd), Bauteil an der Waffe (resonanzoptik.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
+├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil und Glut an der Waffe (resonanzoptik.gd, resonanzglut.gdshader), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
 ├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
-├── klang/                Klänge (prozedural, gebackene Schüsse und Zombie-Stimmen in klang/gebacken/, Hall je Raum, Atmo)
+├── klang/                Klänge (prozedural, gebackene Schüsse, Zombie-Stimmen und Klänge der Resonanzkammer (kammerklang.gd) in klang/gebacken/, Hall je Raum, Atmo)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props
 └── tests/                test_logik.gd, test_ablauf.gd (Partie im Bunker, Hauptmenü, Zombie-Grube), foto.gd (Bildschirmfotos), masse.gd
 ```

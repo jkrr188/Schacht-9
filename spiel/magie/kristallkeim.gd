@@ -3,7 +3,8 @@ extends Node3D
 ## Kristallsaat „Splitterbrut“ (Wirkung.kristall): ein Kristallbüschel wächst aus der Wunde und folgt dem Träger.
 ## Der Kristall macht ihn langsamer (wie ein Zeitfeld, Zombie.zeitfeld_setzen). Nach w.zeit platzt er: Splitter treffen
 ## alles im Umkreis und säen mit Chance w.saat neue Kristalle in die Getroffenen (höchstens w.tiefe Generationen).
-## Stirbt der Träger vorher, platzt der Kristall sofort (ein Kill erntet die Saat).
+## Stirbt der Träger vorher, platzt der Kristall sofort (ein Kill erntet die Saat). Stufe II: wo er platzt, wächst ein
+## Dornenfeld aus dem Boden (magie/dornenfeld.gd).
 
 const GRUPPE := &"kristallkeime"
 const HOECHSTENS := 14       ## mehr Kristalle gleichzeitig gibt es nicht (Bildrate, keine endlose Kette)
@@ -100,6 +101,8 @@ func platzen() -> void:
 			var wunde := n.global_position + Vector3(randf_range(-0.15, 0.15), randf_range(0.8, 1.4), randf_range(-0.15, 0.15))
 			if saeen(welt, n, wunde, w, grundschaden, farbe, tiefe + 1):
 				_splitterflug(welt, mitte, wunde)
+	if float(w.get("dornen_radius", 0.0)) > 0.0:
+		Dornenfeld.wachsen(welt, mitte, w, grundschaden, farbe)
 	queue_free()
 
 
