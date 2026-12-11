@@ -68,20 +68,7 @@ func _haengebank() -> void:
 
 ## Fördermaschine: Seiltrommel zwischen zwei Lagerböcken, Motor, Schaltkasten mit Leuchten.
 func _foerdermaschine(ort: Vector3) -> void:
-	var gruen := Stoffe.metall(Color(0.16, 0.24, 0.2), 0.55, 0.6)
-	var dunkel := Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.7)
-	bau.block(ort + Vector3(0, 0.15, 0), Vector3(3.4, 0.3, 2.6), Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.5), false)
-	for x in [-1.0, 1.0]:
-		bau.block(ort + Vector3(x, 0.95, 0), Vector3(0.3, 1.3, 1.0), gruen, false)
-	bau.zylinder(ort + Vector3(0, 1.25, 0), 0.75, 1.5, Stoffe.metall(Color(0.22, 0.2, 0.17), 0.6, 0.7), Vector3.RIGHT, false, 18)
-	for x in [-0.78, 0.78]:
-		bau.zylinder(ort + Vector3(x, 1.25, 0), 0.95, 0.06, dunkel, Vector3.RIGHT, false, 18)
-	bau.block(ort + Vector3(-0.2, 0.75, -0.95), Vector3(1.6, 0.9, 0.6), gruen, false)
-	bau.zylinder(ort + Vector3(0.9, 0.75, -0.95), 0.32, 0.7, dunkel, Vector3.RIGHT, false, 14)
-	bau.block(ort + Vector3(1.35, 1.1, 0.95), Vector3(0.5, 1.6, 0.4), Stoffe.metall(Color(0.26, 0.29, 0.27), 0.5, 0.7), false)
-	for i in 3:
-		bau.block(ort + Vector3(1.35, 1.6 - i * 0.2, 0.74), Vector3(0.1, 0.08, 0.02), Stoffe.leucht([Color(0.3, 1.0, 0.4), Color(1.0, 0.7, 0.15), Color(1.0, 0.2, 0.1)][i], 2.0), false, 0.0, false)
-	bau.block(ort + Vector3(0, 0.33, 1.25), Vector3(3.4, 0.06, 0.1), Stoffe.warnstreifen(), false, 0.0, false)
+	_req("foerdermaschine", ort, 0.0, {}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 1.1, -0.1)), Vector3(3.4, 2.2, 2.4))
 
 
@@ -149,8 +136,6 @@ func _leitstand() -> void:
 ## Anzeigewand an der Nordwand von x0 bis x1 (Meter ab Westwand): dunkle Schalttafel mit Bildschirmen, Zeigerfeldern
 ## und Meldeleuchten. Alles leuchtet selbst und nur schwach; ein paar Felder sind tot. Am Rohr bleibt eine Lücke.
 func _anzeigewand(x0: float, x1: float) -> void:
-	var tafel := Stoffe.metall(Color(0.11, 0.13, 0.13), 0.55, 0.6)
-	var rahmen := Stoffe.metall(Color(0.2, 0.22, 0.22), 0.5, 0.8)
 	var bilder := [Stoffe.leucht(Color(0.12, 0.55, 0.45), 1.1), Stoffe.leucht(Color(0.7, 0.45, 0.1), 0.9),
 		Stoffe.leucht(Color(0.15, 0.4, 0.6), 1.0), Stoffe.metall(Color(0.03, 0.04, 0.04), 0.2, 0.3)]
 	var x := x0
@@ -160,39 +145,24 @@ func _anzeigewand(x0: float, x1: float) -> void:
 			x += 3.4
 			continue
 		var m := _ort(x + 1.6, 0, 0)
-		bau.block(m + Vector3(0, 1.6, 0.14), Vector3(3.2, 3.0, 0.28), tafel)
-		bau.block(m + Vector3(0, 0.5, 0.5), Vector3(3.2, 1.0, 0.5), tafel)
-		bau.block(m + Vector3(0, 1.02, 0.5), Vector3(3.2, 0.04, 0.54), rahmen, false, 0.0, false)
-		# großer Schirm oben, darunter zwei kleine Felder und eine Reihe Meldeleuchten
-		bau.block(m + Vector3(0, 2.25, 0.285), Vector3(2.6, 1.1, 0.02), bilder[_zufall.randi() % 4], false, 0.0, false)
-		bau.block(m + Vector3(0, 2.25, 0.29), Vector3(2.72, 1.22, 0.012), rahmen, false, 0.0, false)
-		for k in 2:
-			bau.block(m + Vector3(-0.72 + k * 1.44, 1.38, 0.285), Vector3(1.1, 0.42, 0.02), bilder[(i + k) % 4], false, 0.0, false)
-		for k in 8:
-			var farbe: Color = [Color(1.0, 0.2, 0.1), Color(0.3, 1.0, 0.4), Color(1.0, 0.7, 0.15)][_zufall.randi() % 3]
-			bau.block(m + Vector3(-1.2 + k * 0.34, 1.1, 0.74), Vector3(0.08, 0.03, 0.08), Stoffe.leucht(farbe, 1.2), false, 0.0, false)
+		# Tafel mit großem Schirm, zwei kleinen Feldern, Zeigern und Meldeleuchten (Blender); tote Felder bleiben dunkel
+		_req("anzeigetafel", m, 0.0, {"leucht-bild": bilder[_zufall.randi() % 4], "leucht-feld": bilder[i % 4]}, false)
+		bau.kollision(Transform3D(Basis.IDENTITY, m + Vector3(0, 1.6, 0.14)), Vector3(3.2, 3.0, 0.28))
+		bau.kollision(Transform3D(Basis.IDENTITY, m + Vector3(0, 0.5, 0.5)), Vector3(3.2, 1.0, 0.5))
 		x += 3.4
 		i += 1
 
 
-## Pult des Leitstands: schräge Konsole mit Bildschirm, Blick nach Norden auf die Anzeigewand.
+## Pult des Leitstands: Konsole mit zwei Bildschirmen und Tastenfeld, der Stuhl davor blickt nach Norden auf die Anzeigewand.
 func _pult(ort: Vector3) -> void:
-	var blech := Stoffe.metall(Color(0.2, 0.24, 0.23), 0.5, 0.6)
-	bau.block(ort + Vector3(0, 0.45, 0), Vector3(2.6, 0.9, 0.9), blech, false)
-	bau.block(ort + Vector3(0, 0.93, 0.05), Vector3(2.6, 0.06, 1.0), Stoffe.metall(Color(0.12, 0.13, 0.13), 0.5, 0.6), false, 0.0, false)
-	var schraeg := bau.block(ort + Vector3(0, 1.12, -0.32), Vector3(2.5, 0.4, 0.06), blech, false, 0.0, false)
-	schraeg.rotation_degrees.x = -28.0
-	var tasten := bau.block(ort + Vector3(0, 1.13, -0.285), Vector3(1.5, 0.2, 0.02), Stoffe.leucht(Color(0.1, 0.4, 0.32), 0.6), false, 0.0, false)
-	tasten.rotation_degrees.x = -28.0
-	_req("monitor", ort + Vector3(0.6, 0.96, -0.05), 180.0, {}, false)
+	_req("leitpult", ort, 0.0, {}, false)
+	_req("stuhl", ort + Vector3(0.45, 0, 0.95), 180.0 + _zufall.randf_range(-25.0, 25.0), {}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 0.6, 0)), Vector3(2.6, 1.2, 0.95))
 
 
 ## Lagetisch: Leuchtplatte mit dem Grundriss der unteren Etage als Linien (selbstleuchtend, keine Lampe).
 func _lagetisch(ort: Vector3) -> void:
-	var blech := Stoffe.metall(Color(0.16, 0.17, 0.17), 0.5, 0.7)
-	bau.block(ort + Vector3(0, 0.45, 0), Vector3(3.2, 0.9, 2.0), blech, false)
-	bau.block(ort + Vector3(0, 0.93, 0), Vector3(3.4, 0.06, 2.2), Stoffe.metall(Color(0.1, 0.1, 0.1), 0.5, 0.6), false, 0.0, false)
+	_req("lagetisch", ort, 0.0, {}, false)
 	bau.block(ort + Vector3(0, 0.965, 0), Vector3(3.1, 0.01, 1.9), Stoffe.leucht(Color(0.08, 0.3, 0.26), 0.8), false, 0.0, false)
 	# Räume der unteren Etage als helle Rahmen, der Schacht rot
 	var linie := Stoffe.leucht(Color(0.4, 1.0, 0.8), 1.6)
@@ -223,10 +193,12 @@ func _archiv() -> void:
 				continue   # umgestürzt
 			_aktenregal(_ort(rx, 0, rz))
 	# umgestürztes Regal lehnt am nächsten, davor verstreute Kisten
-	bau.block(_ort(4.3, 1.1, 5.95), Vector3(0.5, 2.6, 2.4), Stoffe.metall(Color(0.2, 0.2, 0.19), 0.6, 0.6), false, 0.0).rotation_degrees.z = -32.0
-	bau.kollision(Transform3D(Basis.IDENTITY, _ort(4.5, 0.9, 5.95)), Vector3(1.6, 1.8, 2.4))
-	_req("karton", _ort(5.6, 0, 5.2), 30.0, {}, false)
-	_req("karton", _ort(5.4, 0, 6.6), -20.0, {}, false)
+	var umgekippt := _req("aktenregal_b", _ort(4.6, 0, 5.95), 0.0, {}, false)
+	if umgekippt:
+		umgekippt.rotation_degrees.z = -52.0
+	bau.kollision(Transform3D(Basis.IDENTITY, _ort(5.5, 0.85, 5.95)), Vector3(1.9, 1.7, 2.45))
+	_req("karton", _ort(5.6, 0, 4.4), 30.0, {}, false)
+	_req("karton", _ort(5.3, 0, 7.5), -20.0, {}, false)
 	# Aktenschränke an der Westwand, Leseecke mit Tisch und Sofa im Südosten
 	for sz in [2.0, 2.75, 3.5, 11.5, 12.25]:
 		_req("aktenschrank", _ort(0.33, 0, sz), 90.0)
@@ -249,23 +221,10 @@ func _archiv() -> void:
 	_kabelbahn(_ort(-0.6, 3.7, 0), _ort(-0.6, 3.7, -0.001))
 
 
-## Aktenregal: 2,2 m hoch, vier Böden mit Ordnerreihen (bunte Rücken), läuft längs z.
+## Aktenregal (Blender, zwei Fassungen): 2,3 m hoch, vier Böden mit Ordnerreihen, läuft längs z.
 func _aktenregal(ort: Vector3) -> void:
-	var blech := Stoffe.metall(Color(0.2, 0.2, 0.19), 0.6, 0.6)
-	for z in [-1.2, 1.2]:
-		bau.block(ort + Vector3(0, 1.15, z), Vector3(0.5, 2.3, 0.05), blech, false)
-	var farben := [Color(0.3, 0.26, 0.2), Color(0.2, 0.25, 0.22), Color(0.34, 0.2, 0.16), Color(0.42, 0.4, 0.34)]
-	for i in 4:
-		var y := 0.1 + i * 0.55
-		bau.block(ort + Vector3(0, y, 0), Vector3(0.5, 0.04, 2.4), blech, false, 0.0, false)
-		var z := -1.1
-		while z < 1.0:
-			var laenge := _zufall.randf_range(0.3, 0.7)
-			if _zufall.randf() < 0.8:
-				bau.block(ort + Vector3(0, y + 0.19, z + laenge / 2.0), Vector3(0.36, _zufall.randf_range(0.26, 0.34), laenge - 0.04),
-					Stoffe.farbe(farben[_zufall.randi() % farben.size()], 0.85), false, 0.0, false)
-			z += laenge
-	bau.block(ort + Vector3(0, 2.3, 0), Vector3(0.5, 0.04, 2.4), blech, false, 0.0, false)
+	var art := "aktenregal_a" if int(round(ort.x + ort.z)) % 2 == 0 else "aktenregal_b"
+	_req(art, ort, 180.0 if _zufall.randf() < 0.5 else 0.0, {}, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, ort + Vector3(0, 1.15, 0)), Vector3(0.5, 2.3, 2.45))
 
 
