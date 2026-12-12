@@ -53,6 +53,7 @@ func _bunkerluefter() -> void:
 	_kanal(Vector3(o - 1.0, _y + h - 1.0, _r.position.y), Vector3(o - 1.0, _y + h - 1.0, 26.0), 1.2, 0.9)
 	_kanal(Vector3(LUEFTER.x, _y + h - 1.2, _r.position.y), Vector3(LUEFTER.x, _y + h - 1.2, 34.0), 1.4, 1.0)
 	_rohr(Vector3(_r.position.x + 0.6, _y + h - 0.6, _r.position.y), Vector3(_r.position.x + 0.6, _y + h - 0.6, _r.end.y), 0.25)
+	_schild("WETTERKANAL · NUR FÜR DEN WETTERMANN", Vector3(o - 0.03, _y + 8.15, 24.6), Vector3(-1, 0, 0), 0.0026, Color(0.9, 0.86, 0.72, 0.85), "email")
 	_schild("BUNKERLÜFTUNG · FILTERSTUFE 2", _wand("o", 12.6, 6.8) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0042, SCHABLONE, "schablone")
 
 

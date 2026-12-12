@@ -49,7 +49,11 @@ func _steuerpult() -> void:
 	_ding("glas", 24.2, 0.77, PULT_Z + 0.25, 1)
 	_ding("glas", 27.4, 0.77, PULT_Z + 0.3)
 	_ding("dose", 31.1, 0.77, PULT_Z + 0.28, 1)
-	_schild("WARTE · SCHICHTFÜHRUNG", Vector3(28.6, _y + 1.02, PULT_Z + 0.49), Vector3(0, 0, 1), 0.0018, Color(0.85, 0.82, 0.7, 0.85), "messing")
+	_schild("WARTE · SCHICHTFÜHRUNG", Vector3(28.6, _y + 0.6, PULT_Z + 0.49), Vector3(0, 0, 1), 0.0018, Color(0.85, 0.82, 0.7, 0.85), "messing")
+	# Fernsteuerung der Grube (werk/grubensteuerung.gd) vorn auf dem mittleren Feld, leicht schräg
+	var schraeg := Basis(Vector3.RIGHT, deg_to_rad(10.0))
+	Grubensteuerung.new().aufbauen(bunker, bau.wurzel, Transform3D(schraeg, Vector3(28.6, _y + 0.81, PULT_Z + 0.25)),
+		Vector3(28.6, _y, _r.position.y), 0.9, bau.ebene)
 
 
 ## Lagebild über dem Tisch: der Bunker als leuchtendes Modell aus drei Ebenen, dreht sich langsam (die Zeche

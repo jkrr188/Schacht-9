@@ -300,6 +300,8 @@ func _process(delta: float) -> void:
 	_landung = move_toward(_landung, 0.0, delta * 4.0)
 	var rutsch := rutschen.anteil()
 	var hoehe := 0.35 if tot else (KOPF_RUTSCHEN if rutschen.aktiv else (KOPF_DUCKEN if _duckt else KOPF_STEHEN))
+	if platz != null and platz.kopf >= 0.0 and not tot:
+		hoehe = platz.kopf
 	var zielt := waffe.zielen if waffe else 0.0
 	var wipp := clampf(horizontal_tempo() / TEMPO_GEHEN, 0.0, 1.6) * lerpf(1.0, 0.25, zielt) * (1.0 - rutsch) if am_boden() else 0.0
 	_kopf_hoehe = lerpf(_kopf_hoehe, hoehe, 1.0 - exp(-delta * (2.5 if tot else (16.0 if rutschen.aktiv else 12.0))))
@@ -325,6 +327,8 @@ func tarnung_messen() -> void:
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
 	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]) + eigenlicht, _duckt and not rutschen.aktiv, horizontal_tempo())
 	tarnung.sichtbarkeit *= sicht_faktor * (sicht_geduckt if tarnung.duckt else 1.0)
+	if platz != null and platz.verbirgt:
+		tarnung.sichtbarkeit = 0.0
 
 
 ## Wirft eine Handgranate ("hand") oder einen Resonanzkern ("kern"); null, wenn keine da ist oder gerade geworfen wurde.

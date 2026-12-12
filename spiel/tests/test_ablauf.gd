@@ -302,6 +302,7 @@ func teste_bunker() -> void:
 	await teste_leitsystem(b)
 	await teste_fundstuecke(b)
 	await teste_zeche(b)
+	await teste_werk(b)
 	await teste_spuk(b)
 	await teste_fluegel(b)
 	await teste_kristallgrube(b)
@@ -2445,8 +2446,8 @@ func teste_zeche(b: Bunker) -> void:
 		pruefe(frei >= gesamt * 0.55, "%s ist begehbar (%d von %d Rasterpunkten frei)" % [raum.name, frei, gesamt])
 	for k: Kaufpunkt in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
 		var ort := k.global_position
-		if BunkerPlan.etage_von(ort.y) != 1:
-			continue
+		if BunkerPlan.etage_von(ort.y) != 1 or ort.y > Werk.KANAL_Y - 1.0:
+			continue   # im Wetterkanal: dorthin kommt man über die Leiter
 		var boden := Vector3(ort.x, BunkerPlan.ETAGE_HOEHE, ort.z)
 		var nah := NavigationServer3D.map_get_closest_point(karte, boden)
 		pruefe(Vector2(nah.x - boden.x, nah.z - boden.z).length() < 1.4 and absf(nah.y - boden.y) < 1.0, "Kaufpunkt „%s“ in der Zeche ist erreichbar (%s, %.2f m)" % [k.text, ort, Vector2(nah.x - boden.x, nah.z - boden.z).length()])
@@ -2463,6 +2464,85 @@ func teste_zeche(b: Bunker) -> void:
 	var weg := NavigationServer3D.map_get_path(karte, start, ziel, true)
 	pruefe(weg.size() >= 2 and weg[weg.size() - 1].distance_to(ziel) < 0.6, "von der Rüstkammer führt ein Weg vor die Anzugstation")
 	await warte(0.05)
+
+
+## Mechaniken der Zeche (werk/): Grubenwarte steuert die Grube, Wachanlage im Werkschutz, Wetterkanal.
+func teste_werk(b: Bunker) -> void:
+	var sp := b.spieler
+	var strom := b.licht.strom
+	b.licht.strom = true
+	var kills_vorher: int = b.regie.statistik.kills   # Schlagwetter und Selbstschuss töten hier; die Statistik am Ende zählt nur den Kill aus teste_welle
+	var gs: Grubensteuerung = b.anker.get("grubensteuerung")
+	var wa: Wachanlage = b.anker.get("wachanlage")
+	var wk: Wetterkanal = b.anker.get("wetterkanal")
+	pruefe(gs != null and wa != null and wk != null, "Grubensteuerung, Wachanlage und Wetterkanal stehen")
+	if gs == null or wa == null or wk == null:
+		return
+	# Grubenwarte: Wahlschalter, Lampen zählen Zombies, Wettertüren bremsen, Schlagwetter sprengt
+	sp.global_position = Vector3(28.6, BunkerPlan.ETAGE_HOEHE + 0.05, -12.2)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	pruefe(gs.wahlschalter.hindernis(sp) == "" and gs.wettertueren.kosten == Werk.WETTERTUER_PREIS, "an der Warte kann man schalten")
+	gs.waehlen(6)
+	gs._waehlen()
+	pruefe(gs.wahl == 7 and gs.wahlschalter.text.contains("Kaue"), "der Wahlschalter rastet auf die Kaue")
+	var unten := gs._station_ort(7)
+	var z := _gleis_zombie(b, unten + Vector3(0, 0.05, 0), 60.0)
+	await warte(0.7)
+	pruefe(gs.zombies_in(7).has(z) and gs._anzahl[7] >= 1, "das Grubenbild zählt den Zombie in der Kaue")
+	pruefe(gs.tueren(7) >= 1 and is_equal_approx(z.bremse, Werk.WETTERTUER_BREMSE), "Wettertüren zu: der Zombie wird langsam")
+	sp.tarnung.uhr += Werk.WETTERTUER_DAUER + 1.0
+	await warte(0.1)
+	pruefe(is_equal_approx(z.bremse, 1.0) and gs.gebremst.is_empty(), "nach %d s gehen die Wettertüren wieder auf" % Werk.WETTERTUER_DAUER)
+	var welle := b.regie.welle
+	gs.zuenden(7)
+	pruefe(gs.zuendet and gs.hindernis(true) == "Die Zündung läuft", "nach der Warnung läuft die Zündung")
+	pruefe(await warte_bis(func() -> bool: return not gs.zuendet, Werk.SCHLAG_ZUENDEN + 2.0), "das Schlagwetter zündet")
+	pruefe(z.ist_tot() or not is_instance_valid(z), "das Schlagwetter tötet den Zombie in der Station")
+	pruefe(gs.hindernis(true) == "Erst in der nächsten Welle wieder" or b.regie.welle != welle, "Schlagwetter einmal je Welle")
+	gs.letzte_welle = -1
+	b.licht.strom = false
+	pruefe(gs.hindernis(false) == "Die Warte hat keinen Strom" and wa.hindernis() == "Die Anlage hat keinen Strom", "ohne Strom schweigen Warte und Wachanlage")
+	b.licht.strom = true
+	# Wachanlage: Alarm, die Köpfe klappen herunter und schießen den Zombie im Werkschutz, ohne Punkte
+	sp.global_position = Vector3(19.0, BunkerPlan.ETAGE_HOEHE + 0.05, -24.0)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	pruefe(wa.hindernis() == "" and wa.koepfe.size() == 2 and wa.alarm.kosten == Werk.ALARM_PREIS, "der Alarmkasten in der Wache ist bereit")
+	var ziel := _gleis_zombie(b, Vector3(26.0, BunkerPlan.ETAGE_HOEHE + 0.05, -36.0), 60.0)
+	var verdient := b.konto.verdient
+	wa.ausloesen()
+	pruefe(wa.scharf and wa.alarm.hindernis(sp) == "Die Anlage schießt schon", "Alarm: die Anlage ist scharf")
+	pruefe(await warte_bis(func() -> bool: return not is_instance_valid(ziel) or ziel.ist_tot(), 8.0), "die Selbstschussanlage erschießt den Zombie im Werkschutz")
+	pruefe(b.konto.verdient == verdient, "Treffer der Anlage bringen keine Punkte (%d)" % (b.konto.verdient - verdient))
+	sp.tarnung.uhr += Werk.ALARM_DAUER + 1.0
+	await warte(0.1)
+	pruefe(not wa.scharf and wa.alarm.hindernis(sp) == "Erst in der nächsten Welle wieder", "nach %d s ist Schluss bis zur nächsten Welle" % Werk.ALARM_DAUER)
+	wa.letzte_welle = -1
+	# Wetterkanal: Leiter in der Fernmeldezentrale hoch, unsichtbar kriechen, über der Grubenwarte hinab
+	var a: Dictionary = Werk.KANAL_AUSSTIEGE[1]
+	sp.global_position = Wetterkanal.leiter_ort(1, 0.0) + Vector3(a.wand.x, 0.05, a.wand.y) * 0.5
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	pruefe(wk.einstiege[1].hindernis(sp) == "", "an der Leiter kann man einsteigen")
+	wk.einsteigen(sp, 1)
+	pruefe(await warte_bis(func() -> bool: return sp.platz == wk.platz and not wk.wechselt, 8.0), "die Leiter hinauf in den Kanal")
+	pruefe(absf(sp.global_position.y - Werk.KANAL_Y) < 0.1 and wk.platz.verbirgt, "der Spieler liegt im Kanal")
+	sp.tarnung_messen()
+	pruefe(sp.tarnung.sichtbarkeit == 0.0, "im Kanal sehen ihn die Zombies nicht")
+	pruefe(wk.einstiege[0].hindernis(sp) == "Im Wetterkanal ist schon einer" and wk.luken[2].hindernis(sp) == "", "Kanal besetzt, Ausstieg möglich")
+	pruefe(BunkerPlan.etage_von(sp.global_position.y) == 1, "im Kanal bleibt man auf der Etage der Zeche")
+	wk.s = wk.ausstieg_s[2]
+	wk.aussteigen(sp, 2)
+	pruefe(await warte_bis(func() -> bool: return sp.platz == null and not wk.wechselt, 8.0), "über der Grubenwarte wieder hinab")
+	pruefe(absf(sp.global_position.y - BunkerPlan.ETAGE_HOEHE) < 0.3 and BunkerPlan.bereich_nahe(sp.global_position) == BunkerPlan.LEITSTAND,
+		"der Spieler steht in der Grubenwarte (%s)" % sp.global_position)
+	pruefe(wk.platz.frei() and not wk.platz.verbirgt and wk.luken[2].hindernis(sp) == "-", "der Kanal ist wieder frei")
+	await warte(0.3)
+	sp.tarnung_messen()
+	pruefe(sp.tarnung.sichtbarkeit > 0.0, "draußen sieht man ihn wieder")
+	b.licht.strom = strom
+	b.regie.statistik.kills = kills_vorher
 
 
 func teste_fundstuecke(b: Bunker) -> void:

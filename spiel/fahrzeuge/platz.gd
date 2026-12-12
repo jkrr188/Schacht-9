@@ -12,6 +12,8 @@ const EINSTIEG := 0.22   ## s, so lange gleitet man vom Boden auf den Platz
 
 var spieler: Spieler
 var titel := ""          ## z. B. „Fahrerplatz“ (Anzeige)
+var kopf := -1.0         ## Augenhöhe über dem Platz (< 0: wie im Stehen); im Wetterkanal kriecht man
+var verbirgt := false    ## Zombies sehen nicht, wer hier ist (Wetterkanal, werk/wetterkanal.gd)
 
 var _von := Vector3.ZERO
 var _zeit := 0.0
