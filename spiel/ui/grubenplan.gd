@@ -1,0 +1,224 @@
+extends Control
+## Nordfester Schichtplan aus dem vorhandenen Grundriss, ohne zweite Kamera.
+const FERN := Color("70938d")
+const LICHT := Color("a7ffdf")
+const GOLD := Color("ffc479")
+const MITTE := Vector2(151, 110)
+const FELD := Rect2(10, 36, 282, 148)
+var b: Bunker
+var ziel := Vector3.INF
+var titel := ""
+var hinweis := ""
+var ort := Vector3.ZERO
+var bereich := -1
+var ebene := 0
+var rest := 0.0
+var blick := Vector2.UP
+var marken: Array[Vector3] = []
+
+
+func _init(bunker: Bunker) -> void:
+	b = bunker
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size = Vector2(302, 252)
+	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	offset_left = -322
+	offset_right = -20
+	offset_top = 84
+	offset_bottom = 336
+
+
+func txt(de: String, en: String) -> String:
+	return en if Sprache.aktuell == "en" else de
+
+
+func _process(delta: float) -> void:
+	rest -= delta
+	if rest > 0.0:
+		return
+	rest = 0.1
+	visible = is_instance_valid(b.spieler) and not b.spieler.tot and not b.hud._ende.visible and not b.hud._fernrohr.visible
+	if not visible:
+		return
+	ort = b.spieler.global_position
+	var v := -b.spieler.kamera.global_basis.z
+	blick = Vector2(v.x, v.z).normalized()
+	ebene = BunkerPlan.etage_von(ort.y)
+	bereich = BunkerPlan.bereich_nahe(ort)
+	ziel = Vector3.INF
+	marken.clear()
+	titel = ""
+	hinweis = ""
+	if b.regie is RunRegie:
+		_run(b.regie as RunRegie)
+	elif b.quest and b.quest.aktiv:
+		_schicht(b.quest)
+	if ziel.is_finite():
+		marken.append(ziel)
+	queue_redraw()
+
+
+func _run(r: RunRegie) -> void:
+	if r.phase == RunRegie.Phase.WAHL:
+		titel = txt("Wähle deinen Weg", "Choose a route")
+		for option: Dictionary in r._wahl:
+			marken.append(option.schott.global_position)
+		hinweis = txt("Gehe zu einem gelben Schott.", "Go to either amber gate.")
+		return
+	if r.phase == RunRegie.Phase.START:
+		titel = txt("Schichtbeginn", "Shift start")
+		hinweis = txt("Warte auf die Freigabe der Schotte.", "Wait for the gates to unlock.")
+		return
+	if r.route.is_empty() or r.phase in [RunRegie.Phase.KARTEN, RunRegie.Phase.GESCHAFFT]:
+		visible = false
+		return
+	var abschnitt := r.abschnitt_von()
+	var id := int(abschnitt.bereich)
+	titel = tr(abschnitt.name)
+	hinweis = tr(r.ziel_text())
+	if id != bereich:
+		_weg(id)
+	elif r.phase == RunRegie.Phase.LABOR:
+		for schrank in r.schraenke:
+			if schrank.voll:
+				marken.append(schrank.global_position)
+		hinweis = txt("Proben aus den Schränken bergen", "Collect samples from cabinets")
+	elif r.phase == RunRegie.Phase.SIEGEL and not r.versiegelung and r.siegel:
+		ziel = r.siegel.global_position
+		hinweis = txt("Versiegelung am Holotisch starten", "Start sealing at the holo table")
+	elif r.phase == RunRegie.Phase.ANFAHREN and not r.turbine_laeuft:
+		ziel = b.licht.generator
+		hinweis = txt("Hauptschalter umlegen", "Turn on the main switch")
+
+
+func _schicht(q: Questwerk) -> void:
+	var l := q.logik
+	var taste := Steuerung.taste("benutzen")
+	match l.schritt:
+		LetzteSchicht.Schritt.VERBORGEN, LetzteSchicht.Schritt.SUCHEN:
+			for band in q.baender:
+				if l.gehoert.has(band.nummer):
+					continue
+				var nr := band.nummer + 1
+				titel = txt("Was geschah mit der Schicht?", "What happened to the crew?") if nr == 1 else tr(LetzteSchicht.BAENDER[band.nummer].titel)
+				hinweis = txt("%s  Vollraths Band %d anhören", "%s  Play Vollrath’s tape %d") % [taste, nr]
+				ziel = band.global_position
+				_weg(BunkerPlan.raum(LetzteSchicht.BAENDER[band.nummer].raum).bereich)
+				return
+			for key in LetzteSchicht.SCHIEBER:
+				if l.schieber_ist[key] != l.schieber_soll[key] and q.raeder.has(key):
+					titel = txt("Druck von der Ader nehmen", "Relieve vein pressure")
+					hinweis = txt("Stellrad prüfen · Band 2 und 4", "Check valve · tapes 2 and 4")
+					ziel = q.raeder[key].global_position
+					_weg(BunkerPlan.bereich_nahe(ziel))
+					return
+			if not l.folge_fertig and not q.staebe.is_empty():
+				titel = txt("Die Ader zum Schweigen bringen", "Silence the vein")
+				hinweis = txt("Spiele die Tonfolge von Band 3.", "Play the notes from tape 3.")
+				ziel = q.staebe[0].global_position
+				_weg(BunkerPlan.STIMMLABOR)
+		LetzteSchicht.Schritt.HASPEL, LetzteSchicht.Schritt.VERTEIDIGEN:
+			titel = txt("Förderinsel", "Hoist island")
+			hinweis = txt("Bleib bei der Haspel.", "Stay near the hoist.") if l.schritt == LetzteSchicht.Schritt.VERTEIDIGEN else txt("Wirf die Haspel an.", "Start the hoist.")
+			ziel = q.haspel.global_position
+			_weg(BunkerPlan.bereich_nahe(ziel))
+		LetzteSchicht.Schritt.OBERSTEIGER:
+			titel = txt("Der Obersteiger", "The foreman")
+			hinweis = txt("Besiege Vollrath im Krater.", "Defeat Vollrath in the crater.")
+			if is_instance_valid(q.obersteiger):
+				ziel = q.obersteiger.global_position
+		LetzteSchicht.Schritt.MUTTERADER:
+			titel = txt("Die Mutterader", "The mother lode")
+			hinweis = txt("Zerschlage die Ader im Krater.", "Shatter the vein in the crater.")
+			ziel = BunkerPlan.krater_mitte()
+
+
+## Auf dem Weg zum Ziel zuerst das nächste Schott anzeigen. Offene Wege bevorzugen.
+func _weg(id: int) -> void:
+	if bereich < 0 or id < 0 or bereich == id:
+		return
+	if BunkerPlan.etage_des_bereichs(id) != ebene and b.foerderkorb:
+		ziel = b.foerderkorb.global_position
+		hinweis = txt("Nimm den Förderkorb.", "Take the lift.")
+		id = BunkerPlan.KORB_HALTE[ebene]
+		if id == bereich:
+			return
+	var kosten := {bereich: 0}
+	var erster := {}
+	var suche: Array[int] = [bereich]
+	while not suche.is_empty():
+		var hier: int = suche.pop_front()
+		for s in b.schotte:
+			if s.von != hier and s.nach != hier:
+				continue
+			var nach := s.nach if s.von == hier else s.von
+			if b.regie is RunRegie and not s.offen:
+				continue
+			var preis := int(kosten[hier]) + 1 + (0 if s.offen else s.kosten)
+			if preis >= int(kosten.get(nach, 999999)):
+				continue
+			kosten[nach] = preis
+			erster[nach] = s if hier == bereich else erster[hier]
+			suche.append(nach)
+	if not erster.has(id):
+		return
+	var tor: Schott = erster[id]
+	ziel = tor.global_position
+	var name_ort := tr(BunkerPlan.NAMEN[tor.nach if tor.von == bereich else tor.von])
+	if tor.offen or b.regie is RunRegie:
+		hinweis = txt("Durchgang · %s", "Passage · %s") % name_ort
+	else:
+		var fehlt := tor.kosten - b.konto.stand
+		if fehlt > 0:
+			titel = txt("Zombies töten für Punkte", "Kill zombies for points")
+			hinweis = txt("%s · noch %d Punkte", "%s · earn %d more points") % [name_ort, fehlt]
+		else:
+			hinweis = "%s  %s · %d" % [Steuerung.taste("benutzen"), name_ort, tor.kosten]
+
+
+func _punkt(v: Vector3) -> Vector2:
+	return MITTE + Vector2(v.x - ort.x, v.z - ort.z) * 2.8
+
+
+func _text(y: float, wert: String, farbe: Color, groesse: int) -> void:
+	var font := get_theme_default_font()
+	while groesse > 12 and font.get_string_size(wert, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x > 274:
+		groesse -= 1
+	draw_string(font, Vector2(14, y), wert, HORIZONTAL_ALIGNMENT_LEFT, 274, groesse, farbe)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("091b1de8"))
+	draw_rect(Rect2(Vector2.ZERO, size), FERN, false, 1)
+	draw_rect(FELD, Color("061014"))
+	var lokal := tr(BunkerPlan.NAMEN[bereich]) if bereich >= 0 else txt("Schacht", "Shaft")
+	_text(24, "S9   /   %02d   ·   %s" % [3 - ebene, lokal.to_upper()], LICHT, 15)
+	for raum in BunkerPlan.RAEUME:
+		if raum.etage != ebene or not b.offen.get(raum.bereich, false):
+			continue
+		var r: Rect2 = raum.rechteck
+		var flaeche := Rect2(MITTE + (r.position - Vector2(ort.x, ort.z)) * 2.8, r.size * 2.8).intersection(FELD)
+		if flaeche.has_area():
+			draw_rect(flaeche, Color("22504a") if raum.bereich == bereich else Color("193334"))
+			draw_rect(flaeche, FERN, false, 1)
+	for s in b.schotte:
+		var p := _punkt(s.global_position)
+		if BunkerPlan.etage_des_bereichs(s.von) == ebene and FELD.grow(-5).has_point(p) and (b.offen.has(s.von) or b.offen.has(s.nach)):
+			draw_rect(Rect2(p - Vector2(3,3), Vector2(6,6)), LICHT if s.offen else Color("d57b59"))
+	draw_string(get_theme_default_font(), Vector2(17,54), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LICHT)
+	for m in marken:
+		var d := _punkt(m) - MITTE
+		var p := MITTE + d / maxf(1.0, maxf(absf(d.x)/130, absf(d.y)/63))
+		if not FELD.has_point(_punkt(m)):
+			var richtung := d.normalized()
+			draw_line(p - richtung * 19, p - richtung * 9, GOLD, 2, true)
+		draw_arc(p, 8, 0, TAU, 20, GOLD, 2, true)
+		draw_circle(p, 3, GOLD)
+	if marken.size() == 1:
+		var dist := roundi(_punkt(marken[0]).distance_to(MITTE) / 2.8)
+		draw_rect(Rect2(222, 38, 68, 23), Color("061014e0"))
+		draw_string(get_theme_default_font(), Vector2(225, 55), "%d m" % dist, HORIZONTAL_ALIGNMENT_RIGHT, 59, 14, GOLD)
+	var quer := blick.orthogonal() * 5
+	draw_colored_polygon(PackedVector2Array([MITTE + blick * 10, MITTE - blick * 6 + quer, MITTE - blick * 6 - quer]), LICHT)
+	_text(210, titel, GOLD, 18)
+	_text(235, hinweis, Color("f4f0dc"), 16)
