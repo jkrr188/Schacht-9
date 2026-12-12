@@ -558,3 +558,138 @@ def grubenmarke():
     m.rohr([(-0.008, 0.002, 0.0), (-0.016, 0.002, 0.03), (0.0, 0.002, 0.05), (0.016, 0.002, 0.03), (0.008, 0.002, 0.0)], 0.004,
            Stoff("leder", (0.2, 0.11, 0.06), 0.6), 5, False, 2)
     m.fertig(verdeckung=0.1, boden=False, weite=0.05)
+
+
+# --- Trichter und Dinge (Fertigen: Kristall rein, Ding raus) ------------------------------------------------------
+
+@modell
+def maschine_trichter():
+    """Trichter für Rohkristalle, der an der Außenseite der Ausgabe steht: genieteter Blechtrichter mit Messingrand
+    (Rand bei z = 1,42), Schauglas am Hals, darunter ein Mahlkasten mit Kurbel auf einem Rohrständer, Schlauch zur
+    Maschine. Ursprung = Fuß des Ständers; ragt ±0,22 m in x, damit er auf beiden Seiten des Pults passt."""
+    m = Modell("maschine_trichter")
+    # Fußplatte und Ständer
+    m.kasten((0.3, 0.3, 0.03), (0, 0, 0), STAHL_DUNKEL, 0.006, boden=True)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            _niete(m, sx * 0.11, sy * 0.11, 0.032, 0.012, STAHL_HELL, (0, 0, 0))
+    m.zylinder(0.035, 0.8, (0, 0, 0.03), PULTLACK, 12, (0, 0, 0), 0.004)
+    # Mahlkasten mit Kurbel und Schauglas
+    m.kasten((0.2, 0.18, 0.2), (0, 0, 0.8), PULTLACK, 0.01, boden=True)
+    m.kasten((0.16, 0.012, 0.12), (0, -0.092, 0.86), STAHL_DUNKEL, 0.003)
+    m.kasten((0.1, 0.008, 0.06), (0, -0.1, 0.89), ZWEIG, 0.002)
+    m.zylinder(0.03, 0.04, (0.1, 0, 0.9), STAHL, 10, (0, 90, 0), 0.003)
+    m.kasten((0.016, 0.016, 0.12), (0.125, 0, 0.95), STAHL_HELL, 0.003)
+    m.zylinder(0.014, 0.06, (0.125, 0, 1.01), HOLZ_DUNKEL, 8, (0, 90, 0), 0.003)
+    # Hals mit Schauglas und Trichter
+    m.zylinder(0.055, 0.18, (0, 0, 1.0), STAHL, 14, (0, 0, 0), 0.004)
+    m.zylinder(0.04, 0.1, (0, -0.02, 1.04), ZWEIG, 10, (0, 0, 0), 0.0)
+    m.ring(0.056, 0.008, (0, 0, 1.03), MESSING, 14, 6)
+    m.ring(0.056, 0.008, (0, 0, 1.15), MESSING, 14, 6)
+    m.drehteil([(0.05, 1.17), (0.07, 1.2), (0.16, 1.34), (0.2, 1.4), (0.205, 1.42), (0.19, 1.42), (0.15, 1.36),
+                (0.06, 1.21), (0.0, 1.2)], (0, 0, 0), STAHL, 16)
+    m.ring(0.2, 0.012, (0, 0, 1.42), MESSING, 20, 6)
+    for k in range(8):
+        w = k * math.tau / 8
+        _niete(m, math.cos(w) * 0.18, math.sin(w) * 0.18, 1.37, 0.008, STAHL_HELL, (0, 0, 0))
+    # ein paar Rohkristalle im Trichter
+    from grube import KRISTALL, _kristall as kristall
+    from mathutils import Vector
+    for v in ((0.04, 0.02, 1.0), (-0.05, 0.03, 0.85), (0.01, -0.05, 0.7)):
+        kristall(m, Vector((v[0], v[1], 1.24)), Vector((v[0], v[1], v[2])), 0.1, 0.02, KRISTALL)
+    # Schlauch nach hinten zur Maschine
+    m.rohr([(0, 0.09, 0.86), (0, 0.2, 0.82), (0, 0.26, 0.6), (0, 0.26, 0.04)], 0.025, GUMMI, 8)
+    m.fertig(verdeckung=0.5, boden=True, weite=0.3)
+
+
+def _ding_brett(m: Modell, b: float, t: float) -> None:
+    """Filzunterlage, auf der ein Ding im Fach liegt (b × t)."""
+    m.kasten((b, t, 0.008), (0, 0, 0), Stoff("stoff-filz", (0.16, 0.2, 0.17), 1.0), 0.002, boden=True)
+
+
+@modell
+def ding_patronen():
+    """Kristallpatronen: offene Holzschachtel mit zwölf Messingpatronen, deren Spitzen in der Zweigfarbe glimmen.
+    Liegt im mittleren Fach der Ausgabe (Ursprung = Mitte der Unterseite, Fach ist 0,54 × 0,36)."""
+    m = Modell("ding_patronen")
+    _ding_brett(m, 0.34, 0.2)
+    m.kasten((0.3, 0.16, 0.05), (0, 0, 0.008), HOLZ_KISTE, 0.004, boden=True)
+    m.kasten((0.28, 0.14, 0.01), (0, 0, 0.05), SCHWARZ, 0.0, boden=True)
+    for i in range(6):
+        for k in range(2):
+            x, y = -0.11 + i * 0.044, -0.03 + k * 0.06
+            m.zylinder(0.011, 0.05, (x, y, 0.035), MESSING, 10, (0, 0, 0), 0.002)
+            m.drehteil([(0.0105, 0.085), (0.009, 0.1), (0.004, 0.115), (0.0, 0.118)], (x, y, 0), ZWEIG, 8)
+    m.kasten((0.3, 0.012, 0.04), (0, 0.085, 0.07), HOLZ_KISTE, 0.003, (-60, 0, 0))   # Deckel aufgeklappt
+    m.fertig(verdeckung=0.4, weite=0.1)
+
+
+@modell
+def ding_kern():
+    """Resonanzkern: glimmender Kristall in einem Käfig aus Messingbändern, der in einer Holzwiege liegt."""
+    m = Modell("ding_kern")
+    _ding_brett(m, 0.26, 0.2)
+    m.kasten((0.16, 0.12, 0.03), (0, 0, 0.008), HOLZ_DUNKEL, 0.006, boden=True)
+    m.kugel(0.05, (0, 0, 0.09), ZWEIG, 12)
+    for w in (0, 60, 120):
+        m.ring(0.058, 0.005, (0, 0, 0.09), MESSING, 18, 6, (90, 0, w))
+    m.ring(0.058, 0.005, (0, 0, 0.09), MESSING, 18, 6)
+    m.zylinder(0.012, 0.02, (0, 0, 0.148), STAHL, 8, (0, 0, 0), 0.002)
+    m.fertig(verdeckung=0.4, weite=0.1)
+
+
+@modell
+def ding_ampulle():
+    """Blutampulle: Glasröhre mit leuchtendem Saft zwischen zwei Messingkappen, Nadel an einem Ende, in einer Polsterschale."""
+    m = Modell("ding_ampulle")
+    _ding_brett(m, 0.34, 0.16)
+    m.polster((0.3, 0.1, 0.03), (0, 0, 0.008), Stoff("stoff-polster", (0.45, 0.42, 0.36), 0.9), 4.0)
+    m.zylinder(0.024, 0.18, (-0.09, 0, 0.065), SAFT_GLAS, 14, (0, 90, 0), 0.0)
+    m.zylinder(0.018, 0.17, (-0.085, 0, 0.065), ZWEIG, 12, (0, 90, 0), 0.0)
+    for x in (-0.11, 0.09):
+        m.zylinder(0.027, 0.025, (x, 0, 0.065), MESSING, 14, (0, 90, 0), 0.003)
+    m.zylinder(0.004, 0.05, (0.115, 0, 0.065), CHROM, 6, (0, 90, 0), 0.0)
+    m.fertig(verdeckung=0.4, weite=0.1)
+
+
+@modell
+def ding_ladung():
+    """Sprengladung: drei Sprengpatronen im Bündel, mit Leinengurt geschnürt, Zündkapsel mit glimmender Lunte."""
+    m = Modell("ding_ladung")
+    _ding_brett(m, 0.34, 0.2)
+    for i, (y, z) in enumerate(((-0.04, 0.04), (0.04, 0.04), (0.0, 0.105))):
+        m.zylinder(0.035, 0.24, (-0.12, y, z), Stoff("papier-ladung", (0.55, 0.18, 0.1), 0.8), 14, (0, 90, 0), 0.006)
+    for x in (-0.06, 0.06):
+        m.ring(0.068, 0.008, (x, 0, 0.065), Stoff("stoff-gurt", (0.48, 0.42, 0.3), 0.95), 18, 6, (0, 90, 0))
+    m.kasten((0.04, 0.03, 0.03), (0.135, 0, 0.09), MESSING, 0.004, boden=True)
+    m.rohr([(0.15, 0, 0.11), (0.17, 0.02, 0.13), (0.16, 0.05, 0.14)], 0.004, Stoff("stoff-lunte", (0.25, 0.22, 0.18), 0.9), 6)
+    m.kugel(0.008, (0.16, 0.05, 0.14), ZWEIG, 8)
+    m.fertig(verdeckung=0.4, weite=0.1)
+
+
+@modell
+def ding_kondensator():
+    """Kondensator: Porzellankörper mit Rippen, zwei Messingklemmen, ein Leuchtband in der Zweigfarbe."""
+    m = Modell("ding_kondensator")
+    _ding_brett(m, 0.3, 0.18)
+    m.zylinder(0.05, 0.2, (-0.1, 0, 0.058), PORZELLAN, 18, (0, 90, 0), 0.008)
+    for x in (-0.07, -0.03, 0.03, 0.07):
+        m.ring(0.052, 0.006, (x, 0, 0.058), PORZELLAN, 18, 6, (0, 90, 0))
+    m.ring(0.052, 0.007, (0.0, 0, 0.058), ZWEIG, 18, 6, (0, 90, 0))
+    for sx in (-1, 1):
+        m.zylinder(0.03, 0.02, (sx * 0.1 - (0.02 if sx > 0 else 0), 0, 0.058), MESSING, 12, (0, 90, 0), 0.003)
+        m.zylinder(0.008, 0.04, (sx * 0.115 - 0.02, 0, 0.058), STAHL_HELL, 8, (0, 90, 0), 0.002)
+    m.fertig(verdeckung=0.4, weite=0.1)
+
+
+@modell
+def ding_russbeutel():
+    """Rußbeutel: Lederbeutel, oben zugeschnürt, ein Hauch Ruß quillt heraus; daneben ein Lappen."""
+    m = Modell("ding_russbeutel")
+    _ding_brett(m, 0.3, 0.2)
+    m.polster((0.14, 0.12, 0.09), (-0.02, 0, 0.008), LEDER, 2.6, 8, bauch=0.01)
+    m.zylinder(0.03, 0.03, (0.06, 0, 0.05), LEDER, 10, (0, 90, 0), 0.004)
+    m.ring(0.03, 0.005, (0.065, 0, 0.05), Stoff("stoff-kordel", (0.4, 0.33, 0.22), 0.95), 12, 6, (0, 90, 0))
+    m.polster((0.05, 0.05, 0.03), (0.1, 0, 0.035), SCHWARZ, 2.2)
+    m.kasten((0.12, 0.1, 0.01), (0.07, 0.04, 0.008), Stoff("stoff-lappen", (0.2, 0.19, 0.18), 1.0), 0.002, (0, 0, 20), boden=True)
+    m.fertig(verdeckung=0.4, weite=0.1)

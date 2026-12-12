@@ -1,7 +1,8 @@
 class_name Schichtwerk
 extends Node
-## Was eine Schicht in der Kristallgrube aus dem Spieler macht: seine Marke (Grubenmarken) und die Ausbauten, die er an den
-## Stationsmaschinen genommen hat (Zweige). Der Bunker legt einen Knoten an (Bunker._ready) und ruft einrichten() auf;
+## Was eine Schicht in der Kristallgrube aus dem Spieler macht: seine Marke (Grubenmarken), die Meisterstücke, die er an
+## den Stationsmaschinen gefertigt hat (Zweige.AUSBAUTEN, jedes mit mehreren Wirkungen), seine Rohkristalle und die Dinge
+## aus den Trichtern (Zweige.DINGE). Der Bunker legt einen Knoten an (Bunker._ready) und ruft einrichten() auf;
 ## das Schichtwerk hört dann auf die Kills der Regie, die Wellen und die Treffer am Spieler. Zahlen stehen in Grubenmarken
 ## und Zweige, hier steht nur, was sie im Spiel tun. Stellschrauben, an denen es dreht, liegen bei ihren Besitzern
 ## (Spieler, Gesundheit, Granaten, Grubenbahn, Bordgeschütz, Seilbahn, Stimmring, Lokwerkstatt).
@@ -9,13 +10,18 @@ extends Node
 
 signal marke_genommen(kennung: String)
 signal ausbau_genommen(kennung: String)
+signal kristalle_geaendert(anzahl: int)
+signal ding_genommen(zweig: String)
 
 const HINWEIS_NACH := 9.0     ## Sekunden bis zum Wink zum Markenbrett
 
 var bunker: Bunker
 var spieler: Spieler
 var marke := ""
-var ausbauten: Array[String] = []
+var ausbauten: Array[String] = []         ## gefertigte Meisterstücke
+var kristalle := 0                        ## Rohkristalle in der Tasche
+var kristalle_gefunden := 0               ## alle, die man in dieser Schicht aufgesammelt hat
+static var funde_an := true               ## Zombies der Grube lassen Rohkristalle fallen (Tests und Fotos schalten ab)
 var marken_gehabt: Array[String] = []     ## Startausrüstung gibt es je Marke nur einmal
 var kills := 0
 var stehauf_frei := true
@@ -29,10 +35,15 @@ var _schiene := 0.0
 var _lud_nach := false
 var _rutsch_zeit := {}
 var _in_wirkung := false
+var _wirkungen := {}
+var _patronen_bis := -1.0
+var _russ_bis := -1.0
+var _zufall := RandomNumberGenerator.new()
 
 
 func einrichten(b: Bunker) -> void:
 	bunker = b
+	_zufall.randomize()
 	spieler = b.spieler
 	b.regie.kill.connect(_kill)
 	b.regie.welle_beginnt.connect(_welle_beginnt)
@@ -51,8 +62,9 @@ func _hinweis() -> void:
 		bunker.hud.ansage("Ohne Marke keine Seilfahrt · Schichtmarken hängen an der Südwand der Schachthalle", Color(0.95, 0.8, 0.45))
 
 
-func hat(ausbau: String) -> bool:
-	return ausbau in ausbauten
+## Hat der Spieler diese Wirkung (aus einem seiner Meisterstücke)?
+func hat(wirkung: String) -> bool:
+	return _wirkungen.has(wirkung)
 
 
 func uhr() -> float:
@@ -130,23 +142,37 @@ func _startausruestung(kennung: String) -> void:
 
 # --- Ausbauten -------------------------------------------------------------------------------------
 
-## Der Spieler nimmt einen Ausbau aus der Ausgabe einer Maschine. false, wenn er ihn schon hat.
+## Der Spieler nimmt ein Meisterstück aus der Ausgabe einer Maschine. false, wenn er es schon hat.
 func ausbau_nehmen(kennung: String) -> bool:
-	if not Zweige.AUSBAUTEN.has(kennung) or hat(kennung):
+	if not Zweige.AUSBAUTEN.has(kennung) or kennung in ausbauten:
 		return false
 	ausbauten.append(kennung)
+	_wirkungen = Zweige.wirkungen_von(ausbauten)
 	ausbau_anwenden(kennung)
+	_zeichen()
 	ausbau_genommen.emit(kennung)
 	return true
 
 
-## Was ein Ausbau sofort ändert; was erst bei Kills, Treffern oder Wellen wirkt, steht weiter unten.
+## Was ein Meisterstück sofort ändert: jede seiner Wirkungen.
 func ausbau_anwenden(kennung: String) -> void:
+	for w: String in Zweige.AUSBAUTEN[kennung].wirkungen:
+		_wirkung_anwenden(w)
+
+
+## Die Meisterstücke sitzen als Zeichen am linken Ärmel (Haende liest Anzug.zeichen): eine Glut je Stück in seiner Zweigfarbe.
+func _zeichen() -> void:
+	var farben: Array[Color] = []
+	for k in ausbauten:
+		farben.append(Zweige.ZWEIGE[Zweige.zweig_von(k)].farbe)
+	spieler.anzug.zeichen = farben
+
+
+## Was eine Wirkung sofort ändert; was erst bei Kills, Treffern oder Wellen wirkt, steht weiter unten.
+func _wirkung_anwenden(wirkung: String) -> void:
 	var g := spieler.gesundheit
 	var gr := spieler.granaten
-	match kennung:
-		"hartkern":
-			spieler.schaden_faktor *= Zweige.HARTKERN
+	match wirkung:
 		"schmiedegriff":
 			spieler.nachlade_faktor /= Zweige.SCHMIEDEGRIFF
 		"volle_taschen":
@@ -174,8 +200,6 @@ func ausbau_anwenden(kennung: String) -> void:
 		"schnelle_naht":
 			g.verzoegerung = minf(g.verzoegerung, Zweige.NAHT_VERZOEGERUNG)
 			g.rate *= Zweige.NAHT_RATE
-		"schildwache":
-			spieler.anzug.schild_ladung()
 		"grosser_guertel":
 			gr.hand_max += Zweige.GUERTEL
 			gr.hand = gr.hand_max
@@ -193,9 +217,6 @@ func ausbau_anwenden(kennung: String) -> void:
 				bunker.bahn.ramm_faktor *= Zweige.RAMMSPORN
 		"kuehlrippen":
 			_kuehlrippen()
-		"ueberbrueckt":
-			for s: Schott in bunker.schotte:
-				s.nachlass(Zweige.UEBERBRUECKT)
 		"russgesicht":
 			spieler.sicht_faktor *= Zweige.RUSS
 			spieler.sicht_geduckt *= Zweige.RUSS_GEDUCKT / Zweige.RUSS
@@ -224,14 +245,15 @@ func _kuehlrippen(_kennung := "") -> void:
 
 func _welle_beginnt(nummer: int) -> void:
 	stehauf_frei = true
+	# die Drusen der Grube wachsen nach
+	for d in get_tree().get_nodes_in_group(Druse.GRUPPE):
+		(d as Druse).nachwachsen()
 	if nummer <= 1 or not is_instance_valid(spieler) or spieler.tot:
 		return
 	if hat("volle_taschen"):
 		for w in spieler.arsenal.waffen:
 			w.magazin.reserve += w.magazin.groesse
 			w.munition_geaendert.emit(w.magazin.inhalt, w.magazin.reserve)
-	if hat("schildwache"):
-		spieler.anzug.schild_ladung()
 
 
 func _kill(z: Zombie, zone: StringName) -> void:
@@ -239,6 +261,9 @@ func _kill(z: Zombie, zone: StringName) -> void:
 		return
 	kills += 1
 	var nahkampf := Nahkampf.art_des_treffers()
+	var fund := fund_fuer(z)
+	if fund > 0:
+		kristall_fallen.call_deferred(z.global_position + Vector3(0, 0.8, 0), fund)
 	if marke == "steiger":
 		bunker.konto.gutschrift(roundi(Konto.wert(zone, true, nahkampf) * Grubenmarken.LOHN))
 	if marke == "hauer" and nahkampf > 0:
@@ -397,6 +422,14 @@ func _physics_process(delta: float) -> void:
 			stromschiene()
 	if hat("rutschpartie") and spieler.rutschen.aktiv:
 		_rutschen()
+	if _patronen_bis >= 0.0 and uhr() >= _patronen_bis:
+		_patronen_bis = -1.0
+		spieler.schaden_faktor /= Zweige.KRISTALLPATRONEN
+		Steuerung.melden("Die Kristallpatronen sind verschossen")
+	if _russ_bis >= 0.0 and uhr() >= _russ_bis:
+		_russ_bis = -1.0
+		spieler.sicht_faktor /= Zweige.RUSSBEUTEL
+		Steuerung.melden("Der Ruß ist abgewaschen")
 
 
 ## Überdruck: Das leere Magazin fliegt heraus, die Zombies gleich mit.
@@ -456,6 +489,109 @@ func _rutschen() -> void:
 		spieler.erschuettern(0.18)
 		_gezaehlt("rutschpartie")
 	_in_wirkung = false
+
+
+# --- Rohkristalle ---------------------------------------------------------------------------------
+
+## Wie viele Rohkristalle ein toter Zombie fallen lässt: nur in der Grube (Etage 0), Bosse immer, sonst gewürfelt.
+func fund_fuer(z: Zombie) -> int:
+	if not funde_an or z == null or BunkerPlan.etage_von(z.global_position.y) != 0:
+		return 0
+	if z.boss:
+		return Zweige.FUND_BOSS
+	var chance := Zweige.FUND_SPEZIAL if z.spezial != "" else Zweige.FUND_CHANCE
+	return 1 if _zufall.randf() < chance else 0
+
+
+## Legt anzahl Rohkristalle zum Aufsammeln an den Ort (sie springen auseinander und ziehen zum Spieler).
+func kristall_fallen(ort: Vector3, anzahl := 1) -> Array[Rohkristall]:
+	var liste: Array[Rohkristall] = []
+	if not is_inside_tree():
+		return liste
+	for i in anzahl:
+		var k := Rohkristall.new()
+		k.schicht = self
+		bunker.add_child(k)
+		var a := TAU * (float(i) / maxf(anzahl, 1) + _zufall.randf() * 0.2)
+		k.global_position = ort + Vector3(cos(a), 0, sin(a)) * (0.25 if anzahl > 1 else 0.0)
+		liste.append(k)
+	return liste
+
+
+## Ein Rohkristall wurde eingesammelt.
+func kristall_nehmen(anzahl := 1) -> void:
+	kristalle += anzahl
+	kristalle_gefunden += anzahl
+	if kristalle_gefunden == anzahl:
+		Steuerung.melden("Rohkristall · Die Stationsmaschinen fertigen daraus Meisterstücke und Dinge")
+	else:
+		Steuerung.melden(tr("+%d Rohkristall") % anzahl)
+	kristalle_geaendert.emit(kristalle)
+
+
+## Gibt Rohkristalle aus. false, wenn nicht genug da sind.
+func kristall_ausgeben(anzahl: int) -> bool:
+	if anzahl > kristalle:
+		return false
+	kristalle -= anzahl
+	kristalle_geaendert.emit(kristalle)
+	return true
+
+
+# --- Dinge aus dem Trichter ------------------------------------------------------------------------
+
+## Warum man ein Ding gerade nicht brauchen kann ("" = geht): Was voll ist, fertigt der Trichter nicht.
+func ding_unnoetig(zweig: String) -> String:
+	if not is_instance_valid(spieler):
+		return "-"
+	var gr := spieler.granaten
+	match zweig:
+		"klang":
+			return "Kein Platz für noch einen Kern" if gr.kerne >= gr.kern_max else ""
+		"blut":
+			return "Du bist heil und abgesichert" if spieler.anzug.injektor_bereit and spieler.gesundheit.wert >= spieler.gesundheit.maximum else ""
+		"glut":
+			return "Der Gürtel ist voll" if gr.hand >= gr.hand_max else ""
+		"strom":
+			return "Der Prallschild ist voll" if spieler.anzug.schild >= Anzug.SCHILD_LADUNGEN else ""
+	return ""
+
+
+## Der Spieler nimmt das Ding aus der Ausgabe: Es wirkt sofort.
+func ding_nehmen(zweig: String) -> bool:
+	if not Zweige.DINGE.has(zweig) or not is_instance_valid(spieler):
+		return false
+	var gr := spieler.granaten
+	match zweig:
+		"eisen":
+			for w in spieler.arsenal.waffen:
+				w.munition_auffuellen()
+			if _patronen_bis < 0.0:
+				spieler.schaden_faktor *= Zweige.KRISTALLPATRONEN
+			_patronen_bis = uhr() + Zweige.KRISTALLPATRONEN_DAUER
+		"klang":
+			gr.kerne = mini(gr.kerne + 1, gr.kern_max)
+			gr.geaendert.emit()
+		"blut":
+			spieler.gesundheit.heilen(spieler.gesundheit.maximum)
+			spieler.anzug.injektor_bereit = true
+		"glut":
+			gr.hand = gr.hand_max
+			gr.geaendert.emit()
+		"strom":
+			spieler.anzug.schild_ladung()
+		"schatten":
+			if _russ_bis < 0.0:
+				spieler.sicht_faktor *= Zweige.RUSSBEUTEL
+			_russ_bis = uhr() + Zweige.RUSSBEUTEL_DAUER
+	ding_genommen.emit(zweig)
+	return true
+
+
+## Restzeit einer Wirkung auf Zeit ("patronen", "russ"), 0 = keine.
+func rest(art: String) -> float:
+	var bis := _patronen_bis if art == "patronen" else _russ_bis
+	return maxf(bis - uhr(), 0.0) if bis >= 0.0 else 0.0
 
 
 # --- Hilfen ----------------------------------------------------------------------------------------

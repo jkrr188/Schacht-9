@@ -2506,38 +2506,47 @@ func teste_schicht() -> void:
 	nahe(Grubenmarken.nachlass("steiger", "eisen"), Grubenmarken.NACHLASS, "Nachlass im eigenen Fach")
 	nahe(Grubenmarken.nachlass("steiger", "klang"), 0.0, "kein Nachlass im fremden Fach")
 	nahe(Grubenmarken.nachlass("", "eisen"), 0.0, "ohne Marke kein Nachlass")
-	# Zweige: sechs Maschinen mit je fünf Ausbauten
-	pruefe(Zweige.REIHENFOLGE.size() == 6 and Zweige.ZWEIGE.size() == 6 and Zweige.AUSBAUTEN.size() == 30, "sechs Zweige, dreißig Ausbauten")
+	# Zweige: sechs Maschinen mit je zwei Meisterstücken (jedes bündelt Wirkungen) und einem Ding aus dem Trichter
+	pruefe(Zweige.REIHENFOLGE.size() == 6 and Zweige.ZWEIGE.size() == 6 and Zweige.AUSBAUTEN.size() == 12 and Zweige.DINGE.size() == 6,
+		"sechs Zweige, zwölf Meisterstücke, sechs Dinge")
 	var bereiche := {}
+	var alle_wirkungen := {}
 	for z: String in Zweige.REIHENFOLGE:
 		var zw: Dictionary = Zweige.ZWEIGE[z]
 		bereiche[zw.bereich] = true
-		pruefe(Zweige.vorrat(z).size() == 5, "Zweig %s hat fünf Ausbauten" % zw.name)
+		pruefe(Zweige.vorrat(z).size() == Zweige.WAHL, "Zweig %s hat zwei Meisterstücke" % zw.name)
 		pruefe(Englisch.TEXTE.has(zw.name) and Englisch.TEXTE.has(zw.maschine) and Englisch.TEXTE.has(zw.thema) and Englisch.TEXTE.has("%s anwerfen" % zw.maschine),
 			"Zweig %s ist übersetzt" % zw.name)
 		for k in Zweige.vorrat(z):
 			var a: Dictionary = Zweige.AUSBAUTEN[k]
-			pruefe(Zweige.zweig_von(k) == z and Englisch.TEXTE.has(a.name) and Englisch.TEXTE.has(a.text), "Ausbau %s ist übersetzt" % a.name)
+			pruefe(Zweige.zweig_von(k) == z and Englisch.TEXTE.has(a.name) and Englisch.TEXTE.has(a.text), "Meisterstück %s ist übersetzt" % a.name)
 			pruefe(Stationsmaschine._umbrechen(String(a.text), 30).split("\n").size() <= 3, "Text von %s passt ins Fach" % a.name)
+			pruefe((a.wirkungen as Array).size() >= 2, "%s bündelt mehrere Wirkungen" % a.name)
+			for w: String in a.wirkungen:
+				pruefe(not alle_wirkungen.has(w), "Wirkung %s gehört zu genau einem Meisterstück" % w)
+				alle_wirkungen[w] = k
+		var d: Dictionary = Zweige.DINGE[z]
+		pruefe(Englisch.TEXTE.has(d.name) and Englisch.TEXTE.has(d.text) and int(d.kristalle) >= 1 and ResourceLoader.exists("res://assets/bunker/%s.glb" % d.modell),
+			"Ding %s: übersetzt, kostet Rohkristalle, hat ein Modell" % d.name)
 	pruefe(bereiche.size() == 6, "jede Maschine steht in einer anderen Station")
-	pruefe(Zweige.zweig_von("gibtsnicht") == "" and not Zweige.gibt_es(""), "unbekannter Ausbau und Zweig")
-	pruefe(Zweige.preis("eisen", []) == Zweige.PREIS and Zweige.preis("eisen", ["hartkern", "widerhall"]) == Zweige.PREIS + Zweige.PREIS_SCHRITT,
-		"jeder Ausbau desselben Zweigs macht den nächsten teurer, fremde nicht")
+	pruefe(alle_wirkungen.size() >= 24, "die Meisterstücke tragen zusammen %d Wirkungen" % alle_wirkungen.size())
+	pruefe(Zweige.zweig_von("gibtsnicht") == "" and not Zweige.gibt_es(""), "unbekanntes Meisterstück und Zweig")
+	var eisen := Zweige.vorrat("eisen")
+	pruefe(Zweige.preis("eisen", []) == Zweige.PREIS and Zweige.preis("eisen", [eisen[0], "resonanzpanzer"]) == Zweige.PREIS + Zweige.PREIS_SCHRITT,
+		"das zweite Meisterstück desselben Zweigs kostet mehr, fremde nicht")
+	pruefe(Zweige.kristalle("eisen", []) == Zweige.KRISTALLE[0] and Zweige.kristalle("eisen", [eisen[1]]) == Zweige.KRISTALLE[1] and Zweige.KRISTALLE[1] > Zweige.KRISTALLE[0],
+		"das zweite braucht mehr Rohkristalle")
 	pruefe(Zweige.preis("eisen", [], Grubenmarken.NACHLASS) < Zweige.PREIS and Zweige.preis("eisen", [], Grubenmarken.NACHLASS) % 50 == 0, "Nachlass der Marke, auf 50 gerundet")
-	var zufall := RandomNumberGenerator.new()
-	zufall.seed = 9
-	for lauf in 20:
-		var wahl := Zweige.ziehen(zufall, "klang", ["nachhall"])
-		var verschieden := {}
-		for k in wahl:
-			verschieden[k] = true
-		pruefe(wahl.size() == 3 and verschieden.size() == 3 and "nachhall" not in wahl and wahl.all(func(k: String) -> bool: return Zweige.zweig_von(k) == "klang"),
-			"drei verschiedene aus dem Zweig, nichts Gekauftes (%s)" % [wahl])
-	var fast_alle := Zweige.vorrat("blut").slice(0, 4)
-	pruefe(Zweige.ziehen(zufall, "blut", fast_alle) == [Zweige.vorrat("blut")[4]], "am Ende bleibt nur der letzte")
+	pruefe(Zweige.angebot("eisen", []) == eisen and Zweige.angebot("eisen", [eisen[0]]) == ["", eisen[1]], "jedes Meisterstück hat sein festes Fach, Gefertigtes bleibt leer")
+	var w := Zweige.wirkungen_von(["kristallmantel", "resonanzpanzer"])
+	pruefe(w.has("stahlmantel") and w.has("spitzgeschoss") and w.has("widerhall") and w.has("klangstoss") and not w.has("aderlass"), "Wirkungen der gefertigten Meisterstücke")
 	pruefe(Zweige.hindernis("blut", [], false, false) == "" and Zweige.hindernis("blut", [], true, false) == "Die Maschine läuft", "läuft die Maschine, wartet man")
-	pruefe(Zweige.hindernis("blut", [], false, true) == "Nimm erst einen der drei Ausbauten", "erst nehmen")
-	pruefe(Zweige.hindernis("blut", Zweige.vorrat("blut"), false, false) == "Dieser Zweig ist ausgeschöpft" and Zweige.hindernis("x", [], false, false) == "-", "ausgeschöpft")
+	pruefe(Zweige.hindernis("blut", [], false, true) == "Nimm erst, was in der Ausgabe liegt", "erst nehmen")
+	pruefe(Zweige.hindernis("blut", [], false, false, 2) == "Zu wenig Rohkristalle" and Zweige.hindernis("blut", [], false, false, 3) == "", "ohne Rohkristalle kein Meisterstück")
+	pruefe(Zweige.hindernis("blut", Zweige.vorrat("blut"), false, false) == "Beide Meisterstücke sind gefertigt" and Zweige.hindernis("x", [], false, false) == "-", "fertig")
+	pruefe(Zweige.ding_hindernis("schatten", false, false, 1) == "" and Zweige.ding_hindernis("blut", false, false, 2) == "Zu wenig Rohkristalle", "der Trichter will Rohkristalle")
+	pruefe(Zweige.ding_hindernis("eisen", true, false, 9) == "Die Maschine läuft" and Zweige.ding_hindernis("eisen", false, true, 9) != "", "der Trichter wartet auf die Maschine")
+	pruefe(Englisch.TEXTE.has(Zweige.hindernis("blut", [], false, false, 0)) and Englisch.TEXTE.has("Beide Meisterstücke sind gefertigt") and Englisch.TEXTE.has("Nimm erst, was in der Ausgabe liegt"), "Hindernisse sind übersetzt")
 	pruefe(Stationsmaschine._umbrechen("eins zwei drei vier", 9) == "eins zwei\ndrei vier", "Umbruch an Wortgrenzen")
 	for z: String in Zweige.REIHENFOLGE:
 		pruefe(Stationsmaschine.MODELL.has(z) and Stationsmaschine.PULT.has(z), "Maschine %s hat Modell und Pultplatz" % z)

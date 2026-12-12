@@ -96,6 +96,18 @@ func _kristall(name: String, ort: Vector3, drehung := 0.0, masz := 1.0, farbe :=
 	return mi
 
 
+## Druse an der Felswand, aus der man Rohkristalle bricht (schicht/druse.gd): wie _kristall mit „kristall_wand“, aber
+## beschießbar. drehung: Vorderseite (+z) zeigt aus der Wand. Ein Laufweg davor bleibt frei (sie hat keine Kollision für Füße).
+func _druse(ort: Vector3, drehung: float, masz := 1.0, licht_staerke := 1.0, weite := 6.0) -> Druse:
+	var mi := _kristall("kristall_wand", ort, drehung, masz, KRISTALL, licht_staerke, weite)
+	var schein: OmniLight3D = null
+	var liste: Array = bunker.anker.get("kristalle", [])
+	if licht_staerke > 0.0 and not liste.is_empty():
+		schein = liste[-1].schein
+	var vorn := Basis(Vector3.UP, deg_to_rad(drehung)) * Vector3.BACK
+	return Druse.new().aufstellen(bunker, mi, schein, ort, vorn, masz)
+
+
 ## Schein ohne Schatten, der immer leuchtet (Kristalle, Glut).
 func _schein(ort: Vector3, farbe: Color, energie: float, weite: float) -> OmniLight3D:
 	var l := OmniLight3D.new()

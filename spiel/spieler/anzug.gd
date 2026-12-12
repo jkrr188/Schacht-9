@@ -55,6 +55,7 @@ var belegt: Array[String] = []
 var injektor_bereit := false
 var schild := 0                   ## Ladungen des Prallschilds
 var lampe_an := false             ## Kopflampe brennt gerade (für das HUD)
+var zeichen: Array[Color] = []    ## Meisterstücke der Schicht (Schichtwerk): je eine Glut am linken Ärmel
 var _schild_bis := -100.0
 
 
@@ -96,7 +97,7 @@ func schild_laden() -> bool:
 	return true
 
 
-## Legt eine einzelne Ladung nach (Schicht: Sanitäter, Schildwache). false, wenn der Schild schon voll ist.
+## Legt eine einzelne Ladung nach (Schicht: Sanitäter, Kondensator aus dem Umformer). false, wenn der Schild schon voll ist.
 func schild_ladung() -> bool:
 	if schild >= SCHILD_LADUNGEN:
 		return false

@@ -129,16 +129,6 @@ func _wahl_loesen() -> void:
 		kaufpunkt.benutzt.disconnect(_gewaehlt)
 
 
-## Schicht (Ausbau „Überbrückt“): Das Schott kostet nur noch diesen Anteil. Offene und gesperrte bleiben, wie sie sind.
-func nachlass(faktor: float) -> void:
-	if offen or kaufpunkt.kosten <= 0:
-		return
-	kosten = int(round(kosten * faktor / 50.0)) * 50
-	kaufpunkt.kosten = kosten
-	for s in _schilder:
-		s.text = tr("%s\n%d Punkte") % [s.text.get_slice("\n", 0), kosten]
-
-
 func oeffnen() -> void:
 	if offen:
 		return

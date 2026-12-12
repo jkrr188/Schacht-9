@@ -1,7 +1,7 @@
 class_name Schichtzettel
 extends VBoxContainer
-## Schichtzettel im HUD (links oben): die Marke, die man trägt, und darunter die Ausbauten aus den Stationsmaschinen,
-## jeder in der Farbe seines Zweigs; darunter, sobald man ihr auf der Spur ist, der Stand der Geheimquest. Ohne Marke,
+## Schichtzettel im HUD (links oben): die Marke, die man trägt, die Rohkristalle in der Tasche und darunter die
+## Meisterstücke aus den Stationsmaschinen, jedes in der Farbe seines Zweigs; darunter, sobald man ihr auf der Spur ist, der Stand der Geheimquest. Ohne Marke,
 ## Ausbau und Quest bleibt er unsichtbar.
 
 const SCHRIFT := 17
@@ -13,6 +13,7 @@ func verbinden(s: Schichtwerk) -> Schichtzettel:
 	schicht = s
 	s.marke_genommen.connect(func(_k: String): zeigen())
 	s.ausbau_genommen.connect(func(_k: String): zeigen())
+	s.kristalle_geaendert.connect(func(_n: int): zeigen())
 	return self
 
 
@@ -33,6 +34,8 @@ func zeilen() -> Array:
 	if schicht.marke != "":
 		var m: Dictionary = Grubenmarken.MARKEN[schicht.marke]
 		liste.append([tr("Marke %d · %s") % [int(m.nummer), tr(m.name)], (m.farbe as Color).lightened(0.3)])
+	if schicht.kristalle_gefunden > 0:
+		liste.append([tr("Rohkristalle ×%d") % schicht.kristalle, Grubenbau.KRISTALL.lightened(0.3)])
 	for kennung in schicht.ausbauten:
 		var a: Dictionary = Zweige.AUSBAUTEN[kennung]
 		liste.append(["· " + tr(a.name), (Zweige.ZWEIGE[a.zweig].farbe as Color).lightened(0.35)])

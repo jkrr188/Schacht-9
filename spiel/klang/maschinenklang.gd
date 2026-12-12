@@ -15,11 +15,16 @@ extends RefCounted
 ##   klappe    – Klappe der Ausgabe springt auf: Riegel, Blech
 ##   nehmen    – Ausbau genommen: Riegel, ein heller Dreiklang
 ##   marke     – Messingmarke vom Haken: zwei helle Schläge
+##   druse     – Schuss oder Schlag auf eine Kristalldruse: heller Glaston, es knistert im Kristall
+##   bruch     – die Druse bricht: Kristall splittert, Brocken fallen auf Fels
+##   trichter  – Rohkristalle rutschen durch den Blechtrichter ins Pult
+##   kristall  – ein Rohkristall eingesammelt: zwei klare, schwebende Töne
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"hammer": 1.5, "dampf": 0.9, "schale": 3.2, "tauchen": 1.0, "pumpe": 0.7, "raste": 0.16, "funke": 0.45,
-	"zuendung": 1.6, "hochlauf": 2.6, "birne": 0.35, "klappe": 0.5, "nehmen": 1.3, "marke": 0.7}
+	"zuendung": 1.6, "hochlauf": 2.6, "birne": 0.35, "klappe": 0.5, "nehmen": 1.3, "marke": 0.7,
+	"druse": 0.9, "bruch": 1.4, "trichter": 1.1, "kristall": 0.8}
 
 
 static func pfad(art: String) -> String:
@@ -57,6 +62,14 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			_klappe(p, z)
 		"nehmen":
 			_nehmen(p, z, dauer)
+		"druse":
+			_druse(p, z, dauer)
+		"bruch":
+			_bruch(p, z, dauer)
+		"trichter":
+			_trichter(p, z, dauer)
+		"kristall":
+			_kristall(p, dauer)
 		_:
 			_marke(p)
 	return Stimme._zu_wav(Stimme._normieren(p, 0.85))
@@ -227,3 +240,46 @@ static func _marke(p: PackedFloat32Array) -> void:
 	Bahnklang._blech(p, 0.11, 2349.0, 0.35, 12.0, [1.0, 2.32, 3.9])
 	Bahnklang._blech(p, 0.16, 3136.0, 0.15, 18.0)
 	_ausblenden(p, 0.7, 0.15)
+
+
+static func _druse(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	# harter Anschlag, dann singt der Kristall in unharmonischen Teiltönen nach; feines Knistern im Inneren
+	Bahnklang._stoss(p, 0.0, 240.0, 0.4, 70.0, z)
+	Bahnklang._blech(p, 0.0, 1480.0, 0.45, 6.0, [1.0, 2.63, 4.11, 5.97])
+	Bahnklang._blech(p, 0.002, 2210.0, 0.25, 9.0, [1.0, 1.51, 3.2])
+	for k in 9:
+		Bahnklang._blech(p, 0.05 + z.randf() * 0.35, 3000.0 + z.randf() * 2500.0, 0.05, 120.0, [1.0])
+	_ausblenden(p, dauer, 0.25)
+
+
+static func _bruch(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	# Knacks durch den ganzen Kristall, helles Splittern, dann fallen Brocken klirrend auf den Fels
+	Bahnklang._stoss(p, 0.0, 70.0, 0.9, 12.0, z)
+	Bahnklang._blech(p, 0.0, 980.0, 0.5, 8.0, [1.0, 2.63, 4.11, 5.97])
+	for k in 22:
+		var t := z.randf() * 0.25
+		Bahnklang._blech(p, t, 1800.0 + z.randf() * 4200.0, 0.12 + z.randf() * 0.1, 60.0 + z.randf() * 60.0, [1.0, 2.4])
+	for k in 6:
+		var t := 0.35 + k * 0.12 + z.randf() * 0.05
+		Bahnklang._stoss(p, t, 160.0 + z.randf() * 80.0, 0.3 - k * 0.03, 50.0, z)
+		Bahnklang._blech(p, t, 1300.0 + z.randf() * 1500.0, 0.12 - k * 0.012, 30.0, [1.0, 2.9])
+	_ausblenden(p, dauer, 0.3)
+
+
+static func _trichter(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	# Kristalle prasseln in das Blech, rutschen den Hals hinunter, die Klappe unten schlägt zu
+	for k in 26:
+		var t := 0.02 + pow(z.randf(), 1.6) * 0.6
+		Bahnklang._blech(p, t, 1600.0 + z.randf() * 2600.0, 0.1 + z.randf() * 0.08, 40.0 + z.randf() * 50.0, [1.0, 2.2])
+		Bahnklang._blech(p, t, 420.0 + z.randf() * 200.0, 0.05, 25.0, [1.0, 2.76, 5.4])
+	Bahnklang._stoss(p, 0.72, 120.0, 0.6, 30.0, z)
+	Bahnklang._blech(p, 0.722, 560.0, 0.3, 18.0, [1.0, 2.3, 4.1, 6.8])
+	_ausblenden(p, dauer, 0.2)
+
+
+static func _kristall(p: PackedFloat32Array, dauer: float) -> void:
+	# zwei klare Töne (e'' und h''), leicht gegeneinander verstimmt, damit es schwebt
+	Bahnklang._blech(p, 0.0, 1318.5, 0.35, 5.0, [1.0, 3.01])
+	Bahnklang._blech(p, 0.0, 1322.0, 0.2, 5.5, [1.0])
+	Bahnklang._blech(p, 0.08, 1975.5, 0.3, 6.0, [1.0, 2.98])
+	_ausblenden(p, dauer, 0.25)

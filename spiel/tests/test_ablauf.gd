@@ -31,6 +31,7 @@ func _alle() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
 	Grubengrusel.an = false   # Lauernde, Schreckmomente und Ereignisse würfeln: Hier löst sie nur teste_grusel gezielt aus
+	Schichtwerk.funde_an = false   # Rohkristalle von Zombies würfeln: teste_schicht legt sie gezielt
 	# Nur einen Teil laufen lassen (nach einem roten Lauf): … --script res://tests/test_ablauf.gd -- nur=run_ostweg,geisterschicht
 	# Geht für Teile, die ihre Szene selbst laden (teste_<name> ohne Argument).
 	var nur: PackedStringArray = []
@@ -696,8 +697,8 @@ func _teste_rampe(b: Bunker, bahn: Grubenbahn, netz: Bahnnetz, schlaege: Array) 
 	await warte(0.3)
 
 
-## Schicht (schicht/): Marke vom Brett nehmen und tauschen, Stationsmaschine anwerfen, einen von drei Ausbauten nehmen,
-## Nachlass der Marke im eigenen Fach, Schichtzettel im HUD.
+## Schicht (schicht/): Marke vom Brett nehmen und tauschen, Rohkristalle sammeln (Fund, Druse), Stationsmaschine für ein
+## Meisterstück anwerfen und eines der zwei nehmen, im Trichter ein Ding fertigen, Nachlass der Marke, Schichtzettel.
 func teste_schicht(b: Bunker) -> void:
 	var sp := b.spieler
 	var zurueck := sp.global_position
@@ -747,36 +748,109 @@ func teste_schicht(b: Bunker) -> void:
 		return
 	pruefe(hammer.preis() == Zweige.PREIS and umformer.preis() == Zweige.preis("strom", [], Grubenmarken.NACHLASS) and umformer.preis() < hammer.preis(),
 		"der Elektriker bekommt den Umformer billiger (%d statt %d)" % [umformer.preis(), hammer.preis()])
-	# Fallhammer anwerfen: Show, drei Klappen, einen Ausbau nehmen
+	# Fallhammer: ohne Rohkristalle kein Meisterstück
 	sp.global_position = hammer.konsole.global_position + hammer.konsole.global_basis.z * 1.3 + Vector3(0, 0.05, 0)
 	sp.reset_physics_interpolation()
 	await warte(0.3)
 	hammer.eile = 30.0
+	pruefe(s.kristalle == 0 and hammer.punkt.hindernis(sp) == "Zu wenig Rohkristalle", "ohne Rohkristalle läuft der Fallhammer nicht (%s)" % hammer.punkt.hindernis(sp))
+	pruefe(hammer.punkt.text.contains("%d Rohkristalle" % Zweige.KRISTALLE[0]) and hammer.trichter.text.contains("Kristallpatronen"), "Pult und Trichter nennen ihren Preis (%s | %s)" % [hammer.punkt.text, hammer.trichter.text])
+	# Rohkristall: fällt, zieht zum Spieler, landet in der Tasche
+	var gefallen := s.kristall_fallen(sp.global_position + sp.global_basis.z * -2.5 + Vector3(0, 0.8, 0), 1)
+	pruefe(gefallen.size() == 1 and is_instance_valid(gefallen[0]), "ein Rohkristall liegt vor dem Spieler")
+	pruefe(await warte_bis(func(): return s.kristalle == 1, 4.0), "er fliegt zum Spieler und landet in der Tasche")
+	pruefe(zettel.zeilen().any(func(z: Array) -> bool: return String(z[0]) == "Rohkristalle ×1"), "Schichtzettel zählt die Rohkristalle (%s)" % [zettel.zeilen()])
+	# Druse: drei Treffer, sie bricht, ein Kristall springt heraus; zur nächsten Welle wächst sie nach
+	var drusen := get_nodes_in_group(Druse.GRUPPE)
+	pruefe(drusen.size() >= 8, "in der Grube stehen Drusen (%d)" % drusen.size())
+	var druse: Druse = null
+	for d: Druse in drusen:
+		if BunkerPlan.bereich_nahe(d.global_position) == BunkerPlan.KRATER:
+			druse = d
+	if druse == null and not drusen.is_empty():
+		druse = drusen[0]
+	if druse != null:
+		sp.global_position = druse.mitte() + druse.global_basis.z * 1.0 - Vector3(0, 0.4, 0)
+		sp.reset_physics_interpolation()
+		await warte(0.5)
+		pruefe(BunkerPlan.etage_von(druse.global_position.y) == 0 and druse.collision_layer == Schiessding.EBENE, "Drusen liegen auf der Ebene der Schüsse")
+		var vorne := druse.mitte() + druse.global_basis.z * 0.4
+		pruefe(Schiessding.melden(druse, vorne, -druse.global_basis.z, 30.0) > 0 and druse.treffer == 1 and not druse.kaputt, "ein Schuss trifft die Druse, sie hält noch")
+		for k in Zweige.DRUSE_TREFFER - 1:
+			druse.beschossen(vorne, -druse.global_basis.z, 30.0)
+		pruefe(druse.kaputt and druse.brueche == 1, "nach %d Treffern bricht sie" % Zweige.DRUSE_TREFFER)
+		pruefe(await warte_bis(func(): return s.kristalle == 1 + Zweige.DRUSE_KRISTALLE, 5.0), "der Rohkristall aus der Druse landet in der Tasche (%d)" % s.kristalle)
+		druse.beschossen(vorne, -druse.global_basis.z, 30.0)
+		pruefe(druse.brueche == 1 and s.kristalle == 1 + Zweige.DRUSE_KRISTALLE, "ein Stumpf gibt nichts mehr")
+		s._welle_beginnt(1)
+		pruefe(not druse.kaputt and druse.treffer == 0, "zur nächsten Welle ist sie nachgewachsen")
+	# Funde von Zombies: nur in der Grube, Bosse immer
+	pruefe(Zweige.FUND_BOSS >= 1 and Zweige.FUND_CHANCE > 0.0 and Zweige.FUND_SPEZIAL > Zweige.FUND_CHANCE, "Spezialgegner lassen öfter Rohkristalle fallen")
+	# Meisterstück: Punkte und Rohkristalle, die Show läuft, die äußeren Klappen gehen auf
+	sp.global_position = hammer.konsole.global_position + hammer.konsole.global_basis.z * 1.3 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	s.kristalle = 10
 	stand = b.konto.stand
 	pruefe(hammer.punkt.hindernis(sp) == "" and hammer.punkt.benutzen(sp), "Fallhammer lässt sich anwerfen")
-	pruefe(b.konto.stand == stand - Zweige.PREIS and hammer.laeuft and hammer.wahl.is_empty(), "bezahlt, die Maschine läuft")
-	pruefe(hammer.punkt.hindernis(sp) != "", "während der Show geht kein zweites Mal")
-	pruefe(await warte_bis(func(): return hammer.wahl.size() == Zweige.WAHL and not hammer.laeuft, 8.0), "nach der Show liegen drei Ausbauten in der Ausgabe")
-	var alle_eisen := hammer.wahl.all(func(k: String) -> bool: return Zweige.zweig_von(k) == "eisen")
-	pruefe(alle_eisen and hammer.faecher.all(func(k: Kaufpunkt) -> bool: return k.aktiv), "alle drei aus dem Zweig Eisen, die Fächer sind offen (%s)" % [hammer.wahl])
-	pruefe(hammer.hindernis() == "Nimm erst einen der drei Ausbauten", "erst nehmen, dann wieder anwerfen")
-	var gewaehlt: String = hammer.wahl[1]
-	pruefe((hammer.faecher[1] as Kaufpunkt).text.contains(Zweige.AUSBAUTEN[gewaehlt].name), "das Fach nennt den Ausbau (%s)" % (hammer.faecher[1] as Kaufpunkt).text)
-	pruefe((hammer.faecher[1] as Kaufpunkt).benutzen(sp) and s.hat(gewaehlt) and s.ausbauten.size() == 1, "Ausbau genommen: %s" % gewaehlt)
-	pruefe(hammer.wahl.is_empty() and not (hammer.faecher[0] as Kaufpunkt).aktiv, "die anderen beiden sind weg")
-	pruefe(hammer.preis() == Zweige.PREIS + Zweige.PREIS_SCHRITT, "der nächste Ausbau am Fallhammer kostet mehr (%d)" % hammer.preis())
-	pruefe(zettel.zeilen().size() == 2 and String(zettel.zeilen()[1][0]).contains(Zweige.AUSBAUTEN[gewaehlt].name), "Schichtzettel zeigt den Ausbau")
+	pruefe(b.konto.stand == stand - Zweige.PREIS and s.kristalle == 10 - Zweige.KRISTALLE[0] and hammer.laeuft and not hammer.wartet(), "bezahlt (Punkte und Rohkristalle), die Maschine läuft")
+	pruefe(hammer.punkt.hindernis(sp) != "" and hammer.trichter.hindernis(sp) != "" and hammer.ding_hindernis() == "Die Maschine läuft", "während der Show geht nichts")
+	var eisen := Zweige.vorrat("eisen")
+	pruefe(await warte_bis(func(): return hammer.wartet() and not hammer.laeuft, 8.0), "nach der Show liegt etwas in der Ausgabe")
+	pruefe(hammer.angebot == [eisen[0], "", eisen[1]], "links und rechts je ein Meisterstück, die Mitte bleibt zu (%s)" % [hammer.angebot])
+	pruefe((hammer.faecher[0] as Kaufpunkt).aktiv and not (hammer.faecher[1] as Kaufpunkt).aktiv and (hammer.faecher[2] as Kaufpunkt).aktiv, "nur die beiden äußeren Fächer sind offen")
+	pruefe(hammer.hindernis() == "Nimm erst, was in der Ausgabe liegt", "erst nehmen, dann wieder anwerfen")
+	pruefe((hammer.faecher[2] as Kaufpunkt).text.contains(Zweige.AUSBAUTEN[eisen[1]].name), "das Fach nennt das Meisterstück (%s)" % (hammer.faecher[2] as Kaufpunkt).text)
+	var nachladen := sp.nachlade_faktor
+	pruefe((hammer.faecher[2] as Kaufpunkt).benutzen(sp) and s.ausbauten == [eisen[1]], "Meisterstück genommen: %s" % eisen[1])
+	pruefe(s.hat("volle_taschen") and s.hat("schmiedegriff") and not s.hat("stahlmantel") and sp.nachlade_faktor < nachladen, "es bringt seine Wirkungen mit (nachladen ×%.2f)" % sp.nachlade_faktor)
+	pruefe(sp.anzug.zeichen.size() == 1 and sp.anzug.zeichen[0] == Zweige.ZWEIGE.eisen.farbe, "das Meisterstück sitzt als Zeichen am Ärmel")
+	pruefe(not hammer.wartet() and not (hammer.faecher[0] as Kaufpunkt).aktiv, "das andere Fach ist wieder zu")
+	pruefe(hammer.preis() == Zweige.PREIS + Zweige.PREIS_SCHRITT and hammer.kristalle() == Zweige.KRISTALLE[1], "das zweite kostet mehr (%d und %d Rohkristalle)" % [hammer.preis(), hammer.kristalle()])
+	pruefe(zettel.zeilen().any(func(z: Array) -> bool: return String(z[0]).contains(Zweige.AUSBAUTEN[eisen[1]].name)), "Schichtzettel zeigt das Meisterstück")
 	pruefe(await warte_bis(func(): return hammer.punkt.aktiv, 6.0), "danach ist die Maschine wieder bereit")
-	# Wirkung: Überbrückt macht geschlossene Schotte billiger
-	var krater: Schott = null
-	for schott in b.schotte:
-		if not schott.offen and schott.kosten > 0:
-			krater = schott
-			break
-	if krater != null:
-		var vorher := krater.kosten
-		pruefe(s.ausbau_nehmen("ueberbrueckt") and krater.kosten < vorher and krater.kaufpunkt.kosten == krater.kosten, "Überbrückt: Schott kostet %d statt %d" % [krater.kosten, vorher])
-		pruefe(not s.ausbau_nehmen("ueberbrueckt"), "denselben Ausbau gibt es nur einmal")
+	s.kristalle = 10
+	var durchschlag := sp.durchschlag_bonus
+	pruefe(hammer.punkt.benutzen(sp), "das zweite Meisterstück")
+	pruefe(await warte_bis(func(): return hammer.wartet() and not hammer.laeuft, 8.0) and hammer.angebot == [eisen[0], "", ""], "jetzt liegt nur noch das erste in seinem Fach")
+	pruefe((hammer.faecher[0] as Kaufpunkt).benutzen(sp) and sp.durchschlag_bonus == durchschlag + 1 and s.ausbauten.size() == 2, "Kristallmantel: Kugeln durchschlagen mehr")
+	pruefe(await warte_bis(func(): return hammer.punkt.aktiv, 6.0) and hammer.hindernis() == "Beide Meisterstücke sind gefertigt", "danach hat der Fallhammer nichts mehr")
+	# Trichter: Rohkristalle rein, Ding raus
+	s.kristalle = 2
+	var w: Waffe = sp.waffe
+	w.magazin.inhalt = 1
+	w.magazin.reserve = 0
+	var schaden := sp.schaden_faktor
+	pruefe(hammer.trichter.hindernis(sp) == "" and hammer.trichter.benutzen(sp), "Rohkristalle in den Trichter")
+	pruefe(s.kristalle == 0 and hammer.laeuft, "der Trichter zieht sie ein, die Maschine läuft")
+	pruefe(await warte_bis(func(): return hammer.wartet() and not hammer.laeuft, 8.0) and hammer.angebot == ["", Stationsmaschine.DING, ""], "das Ding liegt im mittleren Fach")
+	pruefe(hammer.ding != null and hammer.ding.visible and (hammer.faecher[1] as Kaufpunkt).aktiv, "man sieht es dort liegen")
+	pruefe((hammer.faecher[1] as Kaufpunkt).benutzen(sp) and not hammer.ding.visible, "Kristallpatronen genommen")
+	pruefe(w.magazin.reserve > 0 and is_equal_approx(sp.schaden_faktor, schaden * Zweige.KRISTALLPATRONEN) and s.rest("patronen") > 30.0, "Munition voll, eine Weile mehr Schaden")
+	s._patronen_bis = s.uhr()
+	await warte(0.1)
+	pruefe(is_equal_approx(sp.schaden_faktor, schaden) and s.rest("patronen") == 0.0, "dann sind sie verschossen")
+	pruefe(hammer.trichter.hindernis(sp) != "" and Zweige.ding_hindernis("eisen", false, false, s.kristalle) == "Zu wenig Rohkristalle", "ohne Rohkristalle fertigt der Trichter nichts")
+	# die anderen Dinge
+	var gr := sp.granaten
+	gr.hand = gr.hand_max
+	pruefe(s.ding_unnoetig("glut") == "Der Gürtel ist voll", "volle Granaten fertigt die Zündkammer nicht")
+	gr.hand = 0
+	pruefe(s.ding_unnoetig("glut") == "" and s.ding_nehmen("glut") and gr.hand == gr.hand_max, "Sprengladung: der Gürtel ist voll")
+	var schild := sp.anzug.schild
+	sp.anzug.schild = 0
+	pruefe(s.ding_nehmen("strom") and sp.anzug.schild == 1, "Kondensator: eine Ladung für den Prallschild")
+	sp.anzug.schild = schild
+	var injektor := sp.anzug.injektor_bereit
+	sp.anzug.injektor_bereit = false
+	pruefe(s.ding_nehmen("blut") and sp.anzug.injektor_bereit and sp.gesundheit.wert == sp.gesundheit.maximum, "Blutampulle: heil, und ein tödlicher Treffer ist abgefangen")
+	sp.anzug.injektor_bereit = injektor
+	var sicht := sp.sicht_faktor
+	pruefe(s.ding_nehmen("schatten") and is_equal_approx(sp.sicht_faktor, sicht * Zweige.RUSSBEUTEL), "Rußbeutel: halb so gut zu sehen")
+	s._russ_bis = s.uhr()
+	await warte(0.1)
+	pruefe(is_equal_approx(sp.sicht_faktor, sicht), "bis der Ruß abgewaschen ist")
+	pruefe(not s.ausbau_nehmen(eisen[0]), "dasselbe Meisterstück gibt es nur einmal")
 	b.regie.set_physics_process(true)
 	sp.global_position = zurueck
 	sp.reset_physics_interpolation()

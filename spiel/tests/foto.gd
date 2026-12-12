@@ -48,8 +48,10 @@ extends SceneTree
 ##            kran=pflug:4.5 (Bahn unter den Kran, Teil bestellen, nach so vielen Sekunden anhalten) · weiche=1 (Abzweig)
 ##            gondel=nord|insel|sued (Gondel dorthin; gondelfahrt=insel:3 fährt mit dem Spieler so viele Sekunden dorthin)
 ##            maschine=eisen (vor die Stationsmaschine des Zweigs; maschine=eisen:1.2 hält die Show nach so vielen Sekunden an,
-##            maschine=eisen:offen zeigt die offene Ausgabe; maschinenweite=2.6 Meter vor dem Pult, maschinenseite=1.0 daneben,
+##            maschine=eisen:offen zeigt die offene Ausgabe mit den Meisterstücken, maschine=eisen:ding das Ding aus dem
+##            Trichter; maschinenweite=2.6 Meter vor dem Pult, maschinenseite=1.0 daneben,
 ##            maschinenblick=0.4 Blick zwischen Maschine (0) und Pult (1), maschinennick=-5) · marke=steiger (Schichtmarke nehmen) · brett=1 (vor das Markenbrett)
+##            meister=kristallmantel,kammerton (Meisterstücke: Zeichen am Ärmel) · druse=1 (die Drusen der Grube brechen)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -234,7 +236,7 @@ func _init() -> void:
 		await _gegner_zeigen(szene, spieler, String(wahl.gegner).split(","), wahl)
 	if szene is Bunker and (wahl.has("bahn") or wahl.has("bahnort") or wahl.has("sitz") or wahl.has("kran") or wahl.has("gondel") or wahl.has("weiche")):
 		await _fuhrpark_zeigen(szene as Bunker, spieler, wahl)
-	if szene is Bunker and (wahl.has("maschine") or wahl.has("marke") or wahl.has("brett")):
+	if szene is Bunker and (wahl.has("maschine") or wahl.has("marke") or wahl.has("brett") or wahl.has("meister") or wahl.has("druse")):
 		await _schicht_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("lauerer") or wahl.has("ereignis") or wahl.has("grubenlampe")):
 		await _grusel_zeigen(szene as Bunker, spieler, wahl)
@@ -731,8 +733,16 @@ func _schicht_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void
 			var vorn := brett.global_basis.z
 			spieler.global_position = brett.global_position + vorn * float(wahl.brett) + Vector3(0, 0.05, 0)
 			spieler._blick = Vector2(rad_to_deg(atan2(vorn.x, vorn.z)), float(wahl.get("maschinennick", "0")))
+	if wahl.has("meister"):
+		for k in String(wahl.meister).split(","):
+			bunker.schicht.ausbau_nehmen(k)
+	if wahl.has("druse"):
+		Schichtwerk.funde_an = false
+		for d in bunker.get_tree().get_nodes_in_group(Druse.GRUPPE):
+			(d as Druse).brechen()
 	if wahl.has("maschine"):
 		var t := String(wahl.maschine).split(":")
+		bunker.schicht.kristalle = 30
 		var m: Stationsmaschine = bunker.anker["maschine_" + t[0]]
 		var pult := m.konsole.global_transform
 		spieler.global_position = pult.origin + pult.basis.z * float(wahl.get("maschinenweite", "2.6")) \
@@ -743,12 +753,15 @@ func _schicht_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void
 		spieler._blick = Vector2(rad_to_deg(atan2(-ziel.x, -ziel.z)), float(wahl.get("maschinennick", "0")))
 		for i in 8:
 			await process_frame
-		if t.size() > 1 and t[1] == "offen":
+		if t.size() > 1 and t[1] in ["offen", "ding"]:
 			m.eile = 30.0
-			m.anwerfen()
+			if t[1] == "ding":
+				m.fertigen()
+			else:
+				m.anwerfen()
 			for i in 200:
 				await process_frame
-				if not m.laeuft and not m.wahl.is_empty():
+				if not m.laeuft and m.wartet():
 					break
 			m.eile = 1.0
 			for i in 6:
