@@ -1,6 +1,6 @@
 # Die Zeche (mittlere Etage)
 
-Stand: 12.12.2026, Schritte 1–4 des Umbaus der mittleren Etage. Die Etage auf 12 m Höhe ist die alte **Zechenverwaltung
+Stand: 12.12.2026, Schritte 1–5 des Umbaus der mittleren Etage. Die Etage auf 12 m Höhe ist die alte **Zechenverwaltung
 von Schacht 9**, die später zum Bunker ausgebaut wurde: Eiche, Messing, Kacheln und Putz der Zeche stehen neben Beton
 und Stahl des Bunkers. Jeder Raum hat seinen eigenen Stil (`Bunker._stil`) und seine Aufgabe in der Geschichte.
 
@@ -82,6 +82,39 @@ ohne Ort (sie schlafen nicht mit ihrem Raum), ihre Modelle und Kaufpunkte hänge
 - Klänge in `klang/maschinenklang.gd`: `sirene`, `wecker`, `stellmotor`, `kriechen`.
 - Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5`, `alarm=3` (Wachanlage scharf), `warte=7` (Wahlschalter).
 
+## Verwaltungs-Grusel (grusel/)
+
+Die Werksleitung wusste Bescheid, und die Zeche erinnert daran. Zahlen, Texte und Wahl ohne Szene in `Verwaltung`
+(`grusel/verwaltung.gd`), die Regie ist `Zechengrusel` (`bunker.verwaltung`, außerhalb des Raumschlafs, nur Etage 1,
+gewürfelt nur mit `Grubengrusel.an`):
+
+- **Telefone** (`Telefon`, Modelle `wandtelefon`, `wandtelefon_hoerer`): in jedem Raum eins neben der Tür
+  (`Zeche.VERWALTUNG`, aufgestellt mit `Zechenbau._telefon`). Eins in 5–26 m klingelt; jede Runde lockt Zombies
+  (`Tarnung.locken`). Wer abhebt (E), hört die Werksleitung als Untertitel (`Verwaltung.ANRUFE` der Reihe nach, dann
+  Spuk) und bekommt `ANRUF_PUNKTE`; wer es klingeln lässt, verpasst den Anruf (er kommt später wieder).
+- **Durchsagen**: Gong aus den zwei nächsten Trichterlautsprechern (`bunker.anker.lautsprecher`, Modell `lautsprecher`),
+  dann der Text (`Verwaltung.DURCHSAGEN`: welle, ruhe, boss).
+- **Fernschreiber** (`Fernschreiber`, auf dem linken Gerät der Fernmeldezentrale): druckt ein neues Fernschreiben, wenn
+  man in der Nähe ist und das letzte gelesen hat; lesen mit E (Notizblatt). Die Befehle von oben, der Reihe nach.
+- **Kameras**: Wer nah vor einem Kameraschirm der Zeche steht und hinsieht, sieht sich selbst (Programm `wache` im
+  `Bildschirm`) und eine Gestalt, die von hinten näher kommt. Dreht er sich um: kein Signal, niemand da. Bleibt er
+  stehen: „HINTER DIR“ und Atem im Nacken.
+- Klänge in `klang/gruselklang.gd`: `klingeln`, `gabel`, `gong`, `fernschreiber`, `rauschen`, `stempel`, `kasse`.
+
+## Gegner und Boss der Zeche
+
+- Belegschaft (`ZombieKoerper.ETAGEN[1]`): Angestellte der Werksleitung (Sakko, Krawatte, Brille, mit Aktenordner) und
+  Werkschutz in blauer Uniform, dazu weniger Bunkertruppe.
+- **Lohnbuchhalter** (`gegner/spezial/lohnbuchhalter.gd`, Spezialgegner der Etage 1): Jeder Treffer, den er landet,
+  zieht Punkte ab (`Verwaltung.lohnabzug`), dann flieht er blind und taub. Wer ihn erwischt, bekommt den Lohn mit
+  Zuschlag zurück; die Kassette in seiner Hand (Schwachstelle `kasse`) zerschossen gibt das Geld sofort zurück.
+- **Betriebsführer Krämer** (`gegner/boss/betriebsfuehrer.gd`, Etagen-Boss, `Bosse.ETAGEN[1]`): Riesenstempel und
+  Aktenkoffer. *Bescheid*: Stempelrahmen am Boden, dann fällt ein riesiger Stempel hinein (`Bescheid`, Abdruck
+  „ABGELEHNT“). *Durchwahl*: verschwindet in der Leitung und tritt aus einem klingelnden Telefon in der Nähe des Spielers
+  wieder heraus (`Zechengrusel.telefon_nahe`). *Kündigung*: Stempelschlag im Umkreis. Stempel zerschossen: er wankt und
+  stellt keine Bescheide mehr aus. Helfer: Lohnbuchhalter. Der Schaltwärter bleibt als Art, ist aber kein Etagen-Boss mehr.
+- Modelle in `blender/gegner.py`: `stempel`, `aktenkoffer`, `geldkassette`, `aermelschoner`, `aktenordner`, `ehrennadel`.
+
 ## Glas zum Zerschießen
 
 `Scheibe` (`maps/baukasten/scheibe.gd`) liegt auf der Ebene der `Schiessding`e (4), dazu eine Sperre nur für den Spieler
@@ -98,14 +131,17 @@ den Weg frei, Panzerglas hält, Druck sprengt; jeder Raum der Zeche ist zu mehr 
 der Zeche liegt erreichbar am Navigationsnetz. `teste_werk`: Wahlschalter, Lampen zählen, Wettertüren bremsen und gehen
 wieder auf, Schlagwetter tötet und gilt einmal je Welle, ohne Strom geht nichts; Alarm, die Anlage erschießt einen
 Zombie ohne Punkte; Leiter hoch in den Kanal, unsichtbar, über der Grubenwarte wieder hinab. Ohne Szene:
-`teste_werk` in `tests/test_logik.gd` (Weg des Kanals über allen Decken, Ausstiege, Kriechen, Regeln).
+`teste_werk` in `tests/test_logik.gd` (Weg des Kanals über allen Decken, Ausstiege, Kriechen, Regeln). `teste_verwaltung`
+(Ablauf): Telefon klingelt, abheben, Untertitel, Punkte, verpasst; Durchsage; Fernschreiber druckt und wird gelesen;
+Kamera mit Gestalt und „kein Signal“; Lohnbuchhalter zieht ab und gibt zurück. Betriebsführer in
+`teste_bosse_im_testraum`; ohne Szene `teste_verwaltung` in `test_logik.gd`.
 
 ## Nächste Schritte
 
 2. ✓ Bahn: Fahrstufen, allein ans Bordgeschütz (Fernhebel), Zahnradrampe von der Brecherhalle in die Wagenhalle.
 3. ✓ Maschinen neu: „Kristall rein, Ding raus“ und je Maschine zwei große Meisterstücke.
 4. ✓ Mechaniken der Mitte: Grubenwarte steuert die Grube, Werkschutz als Festung, Wetterkanal zum Schleichen.
-5. Verwaltungs-Grusel (Telefone, Durchsagen, Fernschreiber, Kameras), Gegner und Boss der Zeche.
-6. Hauptquest hoch und wieder runter, Direktor als Boss, Run Akt 2 mit Gabelungen.
+5. ✓ Verwaltungs-Grusel (Telefone, Durchsagen, Fernschreiber, Kameras), Gegner und Boss der Zeche.
+6. Hauptquest hoch und wieder runter, Direktor als Boss, Run Akt 2 mit Gabelungen (Joni: erst Feinschliff der Etagen).
 
 Alle Zahlen und Maße sind geschätzt und nicht probegespielt.

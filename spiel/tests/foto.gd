@@ -53,6 +53,9 @@ extends SceneTree
 ##            maschinenblick=0.4 Blick zwischen Maschine (0) und Pult (1), maschinennick=-5) · marke=steiger (Schichtmarke nehmen) · brett=1 (vor das Markenbrett)
 ##            meister=kristallmantel,kammerton (Meisterstücke: Zeichen am Ärmel) · druse=1 (die Drusen der Grube brechen)
 ##            kanal=12 (im Wetterkanal, kanalblick=gier:nick) · alarm=3 (Wachanlage scharf, Sekunden) · warte=4 (Wahlschalter)
+##            telefon=lohnhalle (vor das Telefon des Raums, es klingelt; telefon=lohnhalle:ohr hebt ab, Untertitel läuft;
+##            telefonweite=1.6) · kamera=0.6 (vor einen Kameraschirm der Zeche, Gestalt so weit heran; kameraweite=1.2)
+##            fernschreiben=1 (vor den Fernschreiber, er druckt; fernschreiben=2 liest es auch)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -245,6 +248,8 @@ func _init() -> void:
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte")):
 		await _werk_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and (wahl.has("telefon") or wahl.has("kamera") or wahl.has("fernschreiben")):
+		await _verwaltung_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -746,6 +751,68 @@ func _werk_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 			wahl["ansichten"] = "kanal"
 		for i in 30:
 			await process_frame
+
+
+## Verwaltungs-Grusel der Zeche (siehe Kopf: telefon=, kamera=, fernschreiben=).
+func _verwaltung_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
+	var v := bunker.verwaltung
+	if v == null:
+		return
+	bunker.raumschlaf.abschalten(true)
+	if wahl.has("telefon"):
+		var t := String(wahl.telefon).split(":")
+		var tel: Telefon = null
+		for x in v.telefone:
+			if x.raum == t[0]:
+				tel = x
+		if tel != null:
+			_vor(spieler, tel.vorne(float(wahl.get("telefonweite", "1.6"))), tel.global_position + Vector3(0, 0.1, 0))
+			for i in 6:
+				await process_frame
+			tel.klingeln(60.0)
+			if t.size() > 1 and t[1] == "ohr":
+				tel.abheben(spieler)
+				for i in 60:
+					await process_frame
+					if v.untertitel_text() != "":
+						break
+				v._lauf.pause()   # erste Zeile stehen lassen
+			else:
+				for i in 40:
+					await process_frame
+	if wahl.has("kamera") and not v.kameras.is_empty():
+		var s: Bildschirm = v.kameras[0]
+		var vorn := s.global_basis.z
+		var p := s.global_position + vorn * float(wahl.get("kameraweite", "1.2"))
+		_vor(spieler, Vector3(p.x, BunkerPlan.ETAGE_HOEHE, p.z), s.global_position)
+		for i in 6:
+			await process_frame
+		v.kamera_starten(s)
+		v.kamera = {}   # nicht weiterlaufen lassen: die Gestalt bleibt, wo das Foto sie will
+		s.wache_gestalt = float(wahl.kamera)
+		for i in 30:
+			await process_frame
+	if wahl.has("fernschreiben") and v.fernschreiber != null:
+		var f := v.fernschreiber
+		_vor(spieler, f.global_transform * Vector3(0, 0, 1.5), f.global_transform * Vector3(0, 1.0, 0))
+		for i in 6:
+			await process_frame
+		f.drucken(0)
+		while f.druckt:
+			await process_frame
+		if wahl.fernschreiben == "2":
+			f.lesen(spieler)
+		for i in 3:
+			await process_frame
+
+
+## Stellt den Spieler auf den Boden bei ort und lässt ihn auf ziel sehen.
+func _vor(spieler: Spieler, ort: Vector3, ziel: Vector3) -> void:
+	spieler.global_position = Vector3(ort.x, ort.y + 0.05, ort.z)
+	spieler.velocity = Vector3.ZERO
+	spieler.reset_physics_interpolation()
+	var d := ziel - (spieler.global_position + Vector3(0, 1.6, 0))
+	spieler._blick = Vector2(rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())))
 
 
 ## Stationsmaschinen und Markenbrett für das Foto herrichten (siehe Kopf: maschine=, marke=, brett=).

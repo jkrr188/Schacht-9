@@ -1332,3 +1332,73 @@ def wetterkanal_ende():
     for sx in (-1, 1):
         m.kasten((0.03, 0.04, 0.56), (sx * 0.43, -0.02, 0.22), STAHL_DUNKEL, 0.0, boden=True)
     m.fertig(verdeckung=0.6, boden=False, weite=0.5)
+
+
+# --- Verwaltungs-Grusel (grusel/): Wandtelefon und Werkslautsprecher ------------------------------------------------
+
+@modell
+def wandtelefon():
+    """Wandtelefon der Zeche (Ursprung Wand, Unterkante; 0,22 × 0,3 m, Blick −y): schwarzer Bakelitkasten mit
+    Wählscheibe aus Chrom und Emailblatt, oben zwei Weckerglocken mit Klöppel, links die Gabel (den Hörer setzt Godot
+    als eigenes Teil, wandtelefon_hoerer, auf x −0,15, z 0,13). Darunter ein Messingschild für die Nummer."""
+    m = Modell("wandtelefon")
+    m.kasten((0.22, 0.012, 0.32), (0, -0.006, -0.01), EICHE_DUNKEL, 0.004, boden=True)        # Brett an der Wand
+    m.kasten((0.18, 0.1, 0.24), (0, -0.062, 0.02), BAKELIT, 0.02, boden=True)
+    m.kasten((0.16, 0.012, 0.2), (0, -0.115, 0.04), BAKELIT, 0.01, boden=True)
+    # Wählscheibe
+    m.zylinder(0.055, 0.012, (0, -0.118, 0.13), CHROM, 20, dreh=(90, 0, 0))
+    m.zylinder(0.045, 0.004, (0, -0.13, 0.13), EMAIL, 20, dreh=(90, 0, 0), fase=0.0)
+    for k in range(10):
+        w = math.radians(60 + k * 27)
+        m.zylinder(0.007, 0.006, (math.cos(w) * 0.036, -0.135, 0.13 + math.sin(w) * 0.036), SCHWARZ, 8, dreh=(90, 0, 0), fase=0.0)
+    m.zylinder(0.014, 0.008, (0, -0.136, 0.13), SCHWARZ, 12, dreh=(90, 0, 0))
+    m.kasten((0.004, 0.006, 0.02), (0.045, -0.137, 0.1), CHROM, 0.0)                          # Fingeranschlag
+    # Weckerglocken mit Klöppel
+    for sx in (-1, 1):
+        m.drehteil([(0.0, 0.0), (0.04, 0.0), (0.045, 0.012), (0.03, 0.04), (0.0, 0.045)], (sx * 0.048, -0.06, 0.27),
+                   CHROM, 16)
+    m.zylinder(0.006, 0.03, (0, -0.06, 0.26), STAHL_DUNKEL, 6)
+    m.kugel(0.009, (0, -0.06, 0.295), STAHL, 8)
+    # Gabel links
+    m.kasten((0.03, 0.05, 0.03), (-0.1, -0.06, 0.2), BAKELIT, 0.006)
+    for sy in (-0.075, -0.045):
+        m.kasten((0.06, 0.008, 0.012), (-0.135, sy, 0.21), CHROM, 0.002)
+    # Kurbel rechts (Ruf der Vermittlung) und Schnur
+    m.zylinder(0.012, 0.03, (0.09, -0.06, 0.1), CHROM, 8, dreh=(0, 90, 0))
+    m.kasten((0.01, 0.01, 0.06), (0.125, -0.06, 0.08), CHROM, 0.002)
+    m.kugel(0.012, (0.125, -0.06, 0.05), BAKELIT, 8)
+    m.rohr([(-0.08, -0.07, 0.03), (-0.13, -0.08, 0.0), (-0.16, -0.06, 0.05)], 0.005, GUMMI, 5, glatt=2)
+    # Nummernschild
+    m.kasten((0.08, 0.004, 0.025), (0, -0.014, -0.006), MESSING, 0.002, boden=True)
+    m.fertig(verdeckung=0.5, wand=0.0, weite=0.15)
+
+
+@modell
+def wandtelefon_hoerer():
+    """Hörer des Wandtelefons (Ursprung = Mitte, hängt senkrecht in der Gabel): Bakelitgriff, oben die Hörmuschel, unten
+    die Sprechmuschel, beide nach −y; die Schnur führt zum Kasten."""
+    m = Modell("wandtelefon_hoerer")
+    m.kasten((0.03, 0.03, 0.16), (0, -0.02, 0.0), BAKELIT, 0.012)
+    for sz, r in ((0.09, 0.034), (-0.09, 0.03)):
+        m.zylinder(r, 0.035, (0, -0.005, sz), BAKELIT, 16, dreh=(90, 0, 0))
+        m.zylinder(r * 0.6, 0.004, (0, -0.042, sz), SCHWARZ, 12, dreh=(90, 0, 0), fase=0.0)
+    m.rohr([(0, -0.02, -0.08), (0.02, -0.03, -0.14), (0.05, -0.04, -0.15)], 0.004, GUMMI, 5, glatt=2)
+    m.fertig(verdeckung=0.4, boden=False, weite=0.1)
+
+
+@modell
+def lautsprecher():
+    """Trichterlautsprecher der Werksdurchsage (Ursprung Wand, Höhe des Halters; Blick −y, etwas nach unten): Wandarm
+    mit Gelenk, Druckkammer und ein grauer Blechtrichter, innen dunkel, Kabel in die Wand."""
+    m = Modell("lautsprecher")
+    m.kasten((0.12, 0.012, 0.16), (0, -0.006, -0.08), WARTE_DUNKEL, 0.004)
+    m.rohr([(0, -0.01, 0.0), (0, -0.16, 0.0)], 0.014, STAHL_DUNKEL, 8)
+    m.kugel(0.026, (0, -0.18, 0.0), STAHL_DUNKEL, 10)
+    # Druckkammer und Trichter, 15° nach unten geneigt
+    m.zylinder(0.05, 0.1, (0, -0.2, -0.01), WARTE_DUNKEL, 14, dreh=(105, 0, 0))
+    m.drehteil([(0.035, 0.0), (0.06, 0.12), (0.12, 0.26), (0.2, 0.36), (0.19, 0.36), (0.11, 0.26), (0.05, 0.12), (0.025, 0.0)],
+               (0, -0.29, -0.035), WARTE, 18, dreh=(105, 0, 0))
+    m.zylinder(0.18, 0.004, (0, -0.37, -0.06), SCHWARZ, 18, dreh=(105, 0, 0), fase=0.0)
+    m.ring(0.2, 0.01, (0, -0.64, -0.13), STAHL_DUNKEL, 18, 4, dreh=(105, 0, 0))
+    m.rohr([(0, -0.2, -0.06), (0, -0.12, -0.14), (0, -0.01, -0.16)], 0.006, GUMMI, 5, glatt=2)
+    m.fertig(verdeckung=0.5, boden=False, weite=0.25)

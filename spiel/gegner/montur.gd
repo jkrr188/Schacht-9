@@ -25,6 +25,13 @@ const SORTEN := {
 	"schildtraeger": [{"modell": "schottschild", "anker": "brust", "versatz": Vector3(0, -0.12, 0.2), "dreh": Vector3(-8, 0, 0),
 		"ziel": "schild", "haelt": true}],
 	"peiler": [{"modell": "funkgeraet", "anker": "ruecken", "ziel": "funk", "leben": 60.0}],
+	# Zeche: Griff in der Faust, das Stück hängt den Arm entlang weiter (größer, sonst steckt es im Faustklotz)
+	"lohnbuchhalter": [{"modell": "geldkassette", "anker": "hand_l", "dreh": Vector3(180, 0, 0), "groesse": 1.8, "ziel": "kasse", "leben": 45.0},
+		{"modell": "aermelschoner", "anker": "hand_r", "versatz": Vector3(0, -0.2, 0), "groesse": 1.25}],
+	"angestellter": [{"modell": "aktenordner", "anker": "hand_l", "dreh": Vector3(180, 0, 0), "groesse": 1.6}],
+	"betriebsfuehrer": [{"modell": "stempel", "anker": "hand_r", "dreh": Vector3(180, 0, 0), "groesse": 2.0, "ziel": "stempel", "leben": 240.0},
+		{"modell": "aktenkoffer", "anker": "hand_l", "dreh": Vector3(180, 0, 0), "groesse": 1.7},
+		{"modell": "ehrennadel", "anker": "brust", "versatz": Vector3(-0.12, 0.12, 0.0), "groesse": 1.8}],
 	"porzellangast": [{"modell": "porzellanmaske", "anker": "kopf"}],
 	"sommelier": [{"modell": "weinflasche", "anker": "hand_r", "dreh": Vector3(90, 0, 0), "versatz": Vector3(0, 0.02, 0)}],
 	"grubenvogt": [{"modell": "vogthelm", "anker": "kopf", "ziel": "scheinwerfer", "leben": 260.0},

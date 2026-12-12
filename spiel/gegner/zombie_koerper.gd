@@ -58,6 +58,15 @@ const SORTEN := {
 		"haut": Color(0.62, 0.6, 0.56), "haare": Color(0.3, 0.22, 0.14), "augen": Color(0.9, 0.95, 0.4),
 		"oben": "kittel", "stoff": Color(0.36, 0.52, 0.5), "aermel": "kurz", "hose": Color(0.3, 0.44, 0.42),
 		"schuhe": Color(0.7, 0.7, 0.68), "extras": ["mundschutz"]},
+	# Zeche (mittlere Etage): Angestellte der Werksleitung und der Werkschutz
+	"angestellter": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.115, "bein": 0.155, "tiefe": 0.23,
+		"haut": Color(0.6, 0.6, 0.55), "haare": Color(0.22, 0.18, 0.13), "augen": Color(1.0, 0.7, 0.3),
+		"oben": "sakko", "stoff": Color(0.3, 0.27, 0.22), "aermel": "lang", "hose": Color(0.2, 0.18, 0.15),
+		"schuhe": Color(0.1, 0.06, 0.04), "extras": ["krawatte", "brille"]},
+	"werkschuetzer": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.13, "bein": 0.165, "tiefe": 0.26,
+		"haut": Color(0.53, 0.5, 0.5), "haare": Color(0.09, 0.08, 0.07), "augen": Color(1.0, 0.35, 0.15),
+		"oben": "uniform", "stoff": Color(0.14, 0.17, 0.22), "aermel": "lang", "hose": Color(0.1, 0.12, 0.16),
+		"schuhe": Color(0.03, 0.03, 0.03), "kappe": Color(0.12, 0.15, 0.2), "extras": ["muetze", "guertel"]},
 	"kellner": {"skelett": "schlank", "skala": 1.5, "kopf": 0.3, "arm": 0.12, "bein": 0.16, "tiefe": 0.23,
 		"haut": Color(0.6, 0.56, 0.56), "haare": Color(0.06, 0.05, 0.05), "augen": Color(1.0, 0.3, 0.2),
 		"oben": "sakko", "stoff": Color(0.8, 0.78, 0.72), "aermel": "lang", "hose": Color(0.04, 0.04, 0.05),
@@ -115,6 +124,10 @@ const SORTEN := {
 		"haut": Color(0.55, 0.55, 0.5), "haare": Color(0.2, 0.15, 0.1), "augen": Color(1.0, 0.2, 0.15),
 		"oben": "hemd", "stoff": Color(0.26, 0.3, 0.2), "aermel": "kurz", "hose": Color(0.2, 0.22, 0.15),
 		"schuhe": Color(0.04, 0.04, 0.04), "kappe": Color(0.22, 0.25, 0.16), "extras": ["muetze", "guertel"]},
+	"lohnbuchhalter": {"skelett": "schlank", "skala": 1.55, "kopf": 0.29, "arm": 0.105, "bein": 0.145, "tiefe": 0.2,
+		"haut": Color(0.64, 0.63, 0.58), "glatze": true, "augen": Color(1.0, 0.82, 0.35),
+		"oben": "sakko", "stoff": Color(0.42, 0.4, 0.36), "aermel": "lang", "hose": Color(0.16, 0.15, 0.14),
+		"schuhe": Color(0.06, 0.04, 0.03), "extras": ["krawatte", "brille"]},
 	"porzellangast": {"skelett": "schlank", "skala": 1.55, "kopf": 0.3, "arm": 0.11, "bein": 0.15, "tiefe": 0.22,
 		"haut": Color(0.7, 0.68, 0.66), "haare": Color(0.04, 0.03, 0.03), "augen": Color(1.0, 0.1, 0.08),
 		"oben": "sakko", "stoff": Color(0.24, 0.05, 0.06), "aermel": "lang", "hose": Color(0.05, 0.04, 0.04),
@@ -132,6 +145,10 @@ const SORTEN := {
 		"haut": Color(0.4, 0.46, 0.55), "glatze": true, "augen": Color(0.5, 0.85, 1.0), "kern": Color(0.5, 0.85, 1.0),
 		"oben": "uniform", "aermel": "lang", "hose": Color(0.08, 0.1, 0.14), "schuhe": Color(0.03, 0.03, 0.04),
 		"extras": ["guertel", "naht", "kern"]},
+	"betriebsfuehrer": {"skelett": "schwer", "skala": 1.2, "kopf": 0.35, "arm": 0.17, "bein": 0.2, "tiefe": 0.36,
+		"haut": Color(0.55, 0.52, 0.56), "haare": Color(0.55, 0.55, 0.53), "augen": Color(0.75, 0.55, 1.0),
+		"oben": "sakko", "stoff": Color(0.16, 0.14, 0.13), "aermel": "lang", "hose": Color(0.12, 0.11, 0.1),
+		"schuhe": Color(0.05, 0.03, 0.02), "extras": ["krawatte", "brille", "bauch"]},
 	"gastgeber": {"skelett": "schlank", "skala": 1.55, "kopf": 0.3, "arm": 0.12, "bein": 0.155, "tiefe": 0.22,
 		"haut": Color(0.66, 0.64, 0.64), "haare": Color(0.03, 0.03, 0.03), "augen": Color(1.0, 0.15, 0.1),
 		"oben": "sakko", "stoff": Color(0.2, 0.03, 0.045), "aermel": "lang", "hose": Color(0.03, 0.03, 0.035),
@@ -154,11 +171,11 @@ const SORTEN := {
 ## Reihenfolge für Zufallswahl und Schießstand; der Koloss kommt seltener.
 const VARIANTEN := ["laborant", "arbeiter", "wachmann", "techniker", "koloss"]
 const GEWICHTE := [3.0, 3.0, 3.0, 3.0, 1.2]
-## Belegschaft je Etage (BunkerPlan.etage_von): Sorte → Gewicht. Unten wie bisher plus Kumpel, in der Mitte Bunkertruppe
-## und Pfleger, auf der Chefetage das Personal und die Gäste der Leitung.
+## Belegschaft je Etage (BunkerPlan.etage_von): Sorte → Gewicht. Unten wie bisher plus Kumpel, in der Mitte (Zeche)
+## Angestellte der Werksleitung, Werkschutz und Bunkertruppe, auf der Chefetage das Personal und die Gäste der Leitung.
 const ETAGEN := [
 	{"laborant": 3.0, "arbeiter": 3.0, "wachmann": 2.5, "techniker": 3.0, "kumpel": 3.0, "koloss": 1.2},
-	{"soldat": 3.0, "wachmann": 2.5, "techniker": 2.5, "pfleger": 2.5, "laborant": 1.5, "koloss": 1.0},
+	{"angestellter": 3.0, "werkschuetzer": 2.5, "soldat": 2.0, "techniker": 2.0, "wachmann": 1.5, "laborant": 1.0, "koloss": 1.0},
 	{"kellner": 3.0, "gast": 3.0, "koch": 2.0, "laborant": 1.0, "tuersteher": 1.2},
 ]
 

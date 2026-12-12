@@ -42,6 +42,13 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Wetterkanal` (Wetterwarte: Kanal über den Decken, `Werk.KANAL`, Leitern zu Luken; ein `Platz` mit `kopf` und
   `verbirgt`). Der Kanal zeichnet auf `Raumschlaf.EBENE_MELDER` mit eigenen Birnen; wer etwas über die Decken der Zeche
   baut, prüft den Weg (`teste_werk` in `test_logik.gd`). Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5 alarm=3 warte=7`.
+- Verwaltungs-Grusel der Zeche (`grusel/`, Abschnitt in `doku/zeche.md`): Texte und Zahlen in `Verwaltung` (jede Zeile
+  auch in `Englisch.TEXTE`), Regie `Zechengrusel` (`bunker.verwaltung`, nur Etage 1, würfelt nur mit `Grubengrusel.an`):
+  `Telefon`e (je Raum eins, Tabelle `Zeche.VERWALTUNG`, Untertitel über `bunker.quest.untertitel`), Durchsagen an den
+  Lautsprechern (`bunker.anker.lautsprecher`), `Fernschreiber` in der Fernmeldezentrale, Kameraschirme mit dem Programm
+  `wache`. Gegner der Zeche: Belegschaft `angestellter`/`werkschuetzer`, Spezialgegner `Lohnbuchhalter` (zieht Punkte ab),
+  Etagen-Boss `Betriebsfuehrer` (Bescheide über `Bescheid`, Durchwahl aus einem Telefon über `Zechengrusel.telefon_nahe`).
+  Sichtkontrolle: `foto.gd telefon=lohnhalle kamera=0.6 fernschreiben=1 gegner=betriebsfuehrer,lohnbuchhalter`.
 - Glas zum Zerschießen ist `Scheibe` (`maps/baukasten/scheibe.gd`, Ebene von `Schiessding`, Sperre für den Spieler auf Ebene 16):
   `klar`/`milch` springen beim ersten Treffer, `panzer` hält `TREFFER_PANZER`, `Scheibe.druck` (Granaten) sprengt im Umkreis.
   Zombies gehen durch Glas, darum steht jede Scheibe auf einer festen Brüstung (`_glaswand`). Laborscheiben gibt es auch im
