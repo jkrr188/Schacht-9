@@ -743,12 +743,14 @@ func teste_grusel(b: Bunker) -> void:
 	pruefe(liegt.lauert and liegt.liegt and liegt.verwest and liegt.zustand == Zombie.Zustand.AUFTAUCHEN, "ein Zombie liegt wie tot")
 	pruefe(not b.regie.lebend.has(liegt) and g.lauernde().has(liegt), "er zählt nicht zur Welle, solange er lauert")
 	pruefe(liegt._form.disabled and liegt.get_node_or_null("Lauern") == null and liegt.find_children("*", "Lauern", false, false).size() == 1, "über ihn steigt man hinweg, sein Wächter hängt an ihm")
-	var nah := _grusel_daneben(g, q, 6.0)
-	sp.global_position = nah
+	# die Standorte des Spielers jetzt festlegen, solange dort noch nichts steht (später würfe ein Zombie im Weg sie um)
+	var zwei := _grusel_daneben(g, q, 2.0, true)
+	var sieben := _grusel_daneben(g, q, 7.0, true)
+	sp.global_position = q + (sieben - q) * (6.0 / 7.0)
 	sp.reset_physics_interpolation()
 	await warte(0.8)
 	pruefe(liegt.lauert, "aus sechs Metern rührt er sich nicht")
-	sp.global_position = _grusel_daneben(g, q, 2.0)
+	sp.global_position = zwei
 	sp.reset_physics_interpolation()
 	pruefe(await warte_bis(func(): return not liegt.lauert, 2.0), "geht man vorbei, wacht er auf")
 	pruefe(b.regie.lebend.has(liegt), "aufgewacht gehört er zur Welle")
@@ -764,7 +766,6 @@ func teste_grusel(b: Bunker) -> void:
 	sp.reset_physics_interpolation()
 	await warte(0.2)
 	var steht := g.lauerer_stellen(q, 0.0, false)
-	var sieben := _grusel_daneben(g, q, 7.0)
 	sp.global_position = sieben
 	sp.reset_physics_interpolation()
 	var hin := q - sieben
@@ -862,10 +863,9 @@ func teste_grusel(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return not is_instance_id_valid(gas_id), 8.0), "danach ist die Wolke weg")
 	# ein Schuss durch die Wolke zündet sie auch
 	gas = g.ereignis_schicken("grubengas", sp, q)
-	var zehn := _grusel_daneben(g, q, 7.0)
-	sp.global_position = zehn
+	sp.global_position = sieben
 	sp.reset_physics_interpolation()
-	hin = q - zehn
+	hin = q - sieben
 	sp._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)) + 150.0, 0.0)
 	await warte(0.3)
 	gas._schuss(sp)
@@ -888,6 +888,7 @@ func teste_grusel(b: Bunker) -> void:
 	pruefe(singen != null and not singen.kristall.is_empty() and singen.ort.distance_to(sp.global_position) < 24.0, "ein Kristall in der Nähe beginnt zu singen")
 	if singen != null:
 		var hoerer := g.lauerer_stellen(sp.global_position + Vector3(1.5, 0, 0), 0.0, false)
+		hoerer.schaden = 0.0   # er steht die ganze Zeit neben dem Spieler: Hier geht es ums Taumeln, nicht ums Zuschlagen
 		hoerer.aufwachen()
 		var schein: OmniLight3D = singen.kristall.schein
 		pruefe(await warte_bis(func(): return hoerer.bremse < 1.0 or hoerer._festgenietet > 0.0, 3.0), "wer es hört, taumelt benommen oder bleibt gebannt stehen")
@@ -933,6 +934,7 @@ func teste_grusel(b: Bunker) -> void:
 	pruefe(g._strom_verzug(Vector3(0, 0.5, 5.0)) > Grusel.strom_verzug(0), "die Schachthalle kommt später als die Turbinenhalle")
 	g._schuetz(BunkerPlan.TURBINE)
 	# aufräumen
+	pruefe(not sp.tot and not b.regie.vorbei, "der Spieler hat den Grusel überlebt")
 	b.regie.statistik.kills = kills_vorher
 	sp.anzug.schild = schild_vorher
 	sp.gesundheit.wert = sp.gesundheit.maximum
@@ -956,10 +958,18 @@ func teste_grusel_allein() -> void:
 func _grusel_platz(g: Grubengrusel, raum: Dictionary, liegend: bool) -> Dictionary:
 	for versuch in 400:
 		var platz := g._platz_in(raum, liegend)
-		if not platz.is_empty() and not _grusel_daneben(g, platz.ort, 2.0, true).is_equal_approx(Vector3.INF) \
-				and not _grusel_daneben(g, platz.ort, 7.0, true).is_equal_approx(Vector3.INF):
+		# ebenerdig (kein Podest, keine Rampe), und von zwei und von sieben Metern aus frei zu sehen
+		if not platz.is_empty() and _grusel_ebenerdig(g, platz.ort, float(raum.get("y", 0.0))) \
+				and _grusel_daneben(g, platz.ort, 2.0, true) != Vector3.INF and _grusel_daneben(g, platz.ort, 7.0, true) != Vector3.INF:
 			return platz
 	return {}
+
+
+## Liegt unter dem Punkt der Boden des Raums (und kein Podest, keine Rampe, kein Fahrzeug)?
+func _grusel_ebenerdig(g: Grubengrusel, q: Vector3, y: float) -> bool:
+	var raum := g.bunker.get_world_3d().direct_space_state
+	var unten := raum.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, y + 1.2, q.z), Vector3(q.x, y - 1.0, q.z), 1))
+	return not unten.is_empty() and absf(float(unten.position.y) - y) < 0.06
 
 
 ## Freier Punkt in diesem Abstand neben q, von dem aus man q sieht (für den Spieler). streng: INF, wenn keiner passt.
