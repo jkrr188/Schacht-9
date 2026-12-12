@@ -474,3 +474,248 @@ static func hallenboden(grund: Color, feld := 4.0) -> StandardMaterial3D:
 	_dreifach(m, 1.0 / feld)
 	_cache[k] = m
 	return m
+
+
+# --- Werkstoffe der Kristallgrube (unterste Etage) ---------------------------------------------------
+
+## Rauschwert, der sich über die Kachel (n Bildpunkte) nahtlos wiederholt: vier versetzte Proben, zum Rand hin überblendet.
+static func _nahtlos(r: FastNoiseLite, x: float, y: float, n: float) -> float:
+	var u := x / n
+	var v := y / n
+	return (r.get_noise_2d(x, y) * (1.0 - u) * (1.0 - v) + r.get_noise_2d(x - n, y) * u * (1.0 - v)
+		+ r.get_noise_2d(x, y - n) * (1.0 - u) * v + r.get_noise_2d(x - n, y - n) * u * v)
+
+
+## Zufallszahl 0..1 zu zwei ganzen Zahlen (für Ziegel und Steine, die einzeln abweichen).
+static func _wuerfel(a: int, b: int) -> float:
+	var h := (a * 374761393 + b * 668265263) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return float(h % 1000) / 999.0
+
+
+## Bruchflächen für den Fels, einmal gerechnet: je Bildpunkt die Nummer der Scholle, ihr Abstand zum Rand und die
+## Höhe auf ihrer gekippten Fläche. Die Schollen liegen flach (breiter als hoch) und wiederholen sich nahtlos.
+static var _schollen := {}
+
+
+static func _schollen_holen(n: int) -> Dictionary:
+	if not _schollen.is_empty():
+		return _schollen
+	var gx := 7
+	var gy := 12
+	var punkte := PackedVector2Array()
+	punkte.resize(gx * gy)
+	for j in gy:
+		for i in gx:
+			punkte[j * gx + i] = Vector2((i + 0.15 + 0.7 * _wuerfel(i + 11, j + 3)) * n / gx, (j + 0.15 + 0.7 * _wuerfel(i + 5, j + 17)) * n / gy)
+	var nummer := PackedInt32Array()
+	var rand := PackedFloat32Array()
+	var hoehe := PackedFloat32Array()
+	nummer.resize(n * n)
+	rand.resize(n * n)
+	hoehe.resize(n * n)
+	for y in n:
+		var cj := int(y * gy / n)
+		for x in n:
+			var ci := int(x * gx / n)
+			var d1 := 1e9
+			var d2 := 1e9
+			var wer := 0
+			var weg := Vector2.ZERO
+			for dj in [-1, 0, 1]:
+				for di in [-1, 0, 1]:
+					var i := posmod(ci + di, gx)
+					var j := posmod(cj + dj, gy)
+					var p := punkte[j * gx + i]
+					var v := Vector2(x - p.x, y - p.y)
+					# über den Rand der Kachel hinweg messen
+					v.x -= roundf(v.x / n) * n
+					v.y -= roundf(v.y / n) * n
+					var d := v.x * v.x * 0.55 + v.y * v.y * 1.6          # flache Schollen: quer zählt weniger
+					if d < d1:
+						d2 = d1
+						d1 = d
+						wer = j * gx + i
+						weg = v
+					elif d < d2:
+						d2 = d
+			var k := y * n + x
+			nummer[k] = wer
+			rand[k] = sqrt(d2) - sqrt(d1)
+			# jede Scholle ist eine eigene, leicht gekippte Fläche auf eigener Höhe
+			var kipp := Vector2(_wuerfel(wer, 41) - 0.5, _wuerfel(wer, 43) - 0.5)
+			hoehe[k] = clampf(0.35 + 0.5 * _wuerfel(wer, 47) + (weg.x * kipp.x + weg.y * kipp.y) * 0.022, 0.05, 1.0)
+	_schollen = {"nummer": nummer, "rand": rand, "hoehe": hoehe}
+	return _schollen
+
+
+## Gewachsener Fels der Stollen und des Kraters: gebrochene Schollen mit eigenen Flächen, dunkle Klüfte dazwischen,
+## einzelne helle Quarzbänke. feld = Meter je Kachel.
+static func fels(grund := Color(0.25, 0.24, 0.23), feld := 3.2) -> StandardMaterial3D:
+	var k := "fels%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var korn := rauschen(0.3, 2, 303)
+	var wolke := rauschen(0.012, 3, 301)
+	var hoehe := func(x: int, y: int) -> float:
+		var sch := _schollen_holen(n)
+		var i := y * n + x
+		var offen := clampf((_nahtlos(wolke, x + 40.0, y, n) + 0.2) * 2.2, 0.0, 1.0)     # nicht jede Kluft ist offen
+		var kluft := lerpf(1.0, clampf(float(sch.rand[i]) / 2.6, 0.0, 1.0), 0.25 + 0.75 * offen)
+		return float(sch.hoehe[i]) * kluft + _nahtlos(korn, x, y, n) * 0.03
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		var sch := _schollen_holen(n)
+		var i := y * n + x
+		var w := _wuerfel(int(sch.nummer[i]), 53)
+		var c := ton.darkened(0.15 * w)
+		# Schichtung: Bänke, die leicht wellig durch den Fels laufen
+		var bank := sin((y + _nahtlos(wolke, x, y + 70.0, n) * 22.0) * TAU * 5.0 / n)
+		c = c.darkened(0.07 * (bank + 1.0))
+		if w > 0.9:
+			c = c.lerp(Color(0.46, 0.44, 0.4), 0.3)               # Quarzbank
+		elif w < 0.12:
+			c = c.lerp(Color(0.2, 0.12, 0.08), 0.3)               # Eisenschwarte
+		var offen := clampf((_nahtlos(wolke, x + 40.0, y, n) + 0.2) * 2.2, 0.0, 1.0)
+		c = c.darkened(clampf(1.0 - float(sch.rand[i]) / 1.7, 0.0, 1.0) * (0.12 + 0.43 * offen))    # Kluft
+		c = c.darkened((_nahtlos(wolke, x, y, n) + 1.0) * 0.12)
+		return c.darkened((_nahtlos(korn, x + 9.0, y, n) + 1.0) * 0.07)
+	var m := _relief("fels", n, grund, farbe, hoehe, 11.0)
+	m.roughness = 0.93
+	m.metallic_specular = 0.25
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Ziegelmauerwerk im Läuferverband (Stein 25 × 12,5 cm). kalk: gekalkt, der Putz blättert und zeigt die roten Steine.
+static func ziegel(grund := Color(0.42, 0.17, 0.11), kalk := false, feld := 1.0) -> StandardMaterial3D:
+	var k := "ziegel%s%s%s" % [grund, kalk, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var fleck := rauschen(0.02, 3, 311)
+	var korn := rauschen(0.3, 2, 312)
+	var lauf := rauschen(0.09, 2, 313)
+	var fuge := func(x: int, y: int) -> bool:
+		var reihe := int(y / 32)
+		var xx := (x + (reihe % 2) * 32) % 64
+		return y % 32 < 3 or xx < 3
+	var stein := func(x: int, y: int) -> float:
+		var reihe := int(y / 32)
+		return _wuerfel(int((x + (reihe % 2) * 32) % n / 64), reihe)
+	var hoehe := func(x: int, y: int) -> float:
+		if fuge.call(x, y):
+			return 0.0
+		return 0.6 + stein.call(x, y) * 0.25 + _nahtlos(korn, x, y, n) * 0.08
+	var rot := func(x: int, y: int, ton: Color) -> Color:
+		if fuge.call(x, y):
+			return ton.lerp(Color(0.34, 0.33, 0.31), 0.85)
+		var s: float = stein.call(x, y)
+		var c := ton.darkened(0.3 * s).lerp(ton.lightened(0.12), maxf(s - 0.7, 0.0) * 2.0)
+		if s < 0.12:
+			c = c.lerp(Color(0.1, 0.09, 0.09), 0.55)            # verbrannte Steine
+		return c.darkened((_nahtlos(korn, x, y, n) + 1.0) * 0.06)
+	var farbe := rot
+	if kalk:
+		farbe = func(x: int, y: int, ton: Color) -> Color:
+			# dick gekalkt: Die Steine zeichnen sich nur noch ab, in den Fugen sitzt der Staub, dünne Stellen schimmern rötlich
+			var s: float = stein.call(x, y)
+			var c := ton.darkened(0.07 * s)
+			if fuge.call(x, y):
+				c = c.darkened(0.2)
+			var blatt := (_nahtlos(fleck, x, y, n) + 1.0) * 0.5
+			c = c.lerp(Color(0.5, 0.3, 0.22), clampf(blatt - 0.62, 0.0, 0.2) * 0.9)
+			var fahne := (_nahtlos(lauf, x * 2.2, y * 0.1, n) + 1.0) * 0.5
+			c = c.lerp(Color(0.2, 0.19, 0.16), clampf(fahne - 0.6, 0.0, 0.3) * 0.6)
+			return c.darkened((_nahtlos(korn, x, y, n) + 1.0) * 0.03)
+	var m := _relief("kalkziegel" if kalk else "ziegel", n, grund, farbe, hoehe, 5.0)
+	m.roughness = 0.9
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Pflaster aus Klinkern im Fischgrät (Boden der Schachthalle): abgelaufen, die Fugen voller Kohlenstaub.
+static func pflaster(grund := Color(0.3, 0.2, 0.16), feld := 1.6) -> StandardMaterial3D:
+	var k := "pflaster%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var korn := rauschen(0.25, 2, 321)
+	var glanz := rauschen(0.015, 3, 322)
+	# Fischgrät aus Steinen 2 × 1 (Raster 32): liefert Steinnummer und Abstand zur Fuge
+	var stein := func(x: int, y: int) -> Vector3i:
+		var gx := int(x / 32)
+		var gy := int(y / 32)
+		var lage := posmod(gx - gy, 4)
+		var quer := lage < 2                      # Stein liegt längs x
+		var ax := gx - (lage if quer else 0)
+		var ay := gy - (0 if quer else lage - 2)
+		var lx := x - ax * 32
+		var ly := y - ay * 32
+		var rand := mini(mini(lx, (64 if quer else 32) - 1 - lx), mini(ly, (32 if quer else 64) - 1 - ly))
+		return Vector3i(posmod(ax, 8), posmod(ay, 8), rand)
+	var hoehe := func(x: int, y: int) -> float:
+		var s: Vector3i = stein.call(x, y)
+		return clampf(s.z / 5.0, 0.0, 1.0) * (0.7 + _wuerfel(s.x, s.y) * 0.3)
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		var s: Vector3i = stein.call(x, y)
+		if s.z < 2:
+			return ton.lerp(Color(0.05, 0.05, 0.05), 0.85)
+		var w := _wuerfel(s.x + 3, s.y + 5)
+		var c := ton.darkened(0.3 * w).lerp(ton.lightened(0.15), maxf(w - 0.75, 0.0) * 2.5)
+		return c.darkened((_nahtlos(korn, x, y, n) + 1.0) * 0.07)
+	var m := _relief("pflaster", n, grund, farbe, hoehe, 5.0)
+	m.roughness = 0.62
+	m.roughness_texture = textur(glanz, verlauf([Color(0.35, 0.35, 0.35), Color(0.7, 0.7, 0.7), Color.WHITE], [0.0, 0.5, 1.0]))
+	m.metallic_specular = 0.6
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Wellblech (Wände von Brecherhalle und Lokschuppen): senkrechte Wellen, Schraubenreihen, Rostfahnen von oben.
+static func wellblech(grund := Color(0.3, 0.33, 0.32), feld := 2.0) -> StandardMaterial3D:
+	var k := "wellblech%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var rost := rauschen(0.035, 3, 331)
+	var lauf := rauschen(0.12, 2, 332)
+	var hoehe := func(x: int, y: int) -> float:
+		return 0.5 + 0.5 * sin(x * TAU / 32.0)
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		var welle := 0.5 + 0.5 * sin(x * TAU / 32.0)
+		var c := ton.darkened(0.3).lerp(ton.lightened(0.1), welle)
+		if y % 128 < 2:
+			return c.darkened(0.5)                              # Stoß der Tafeln
+		if (y % 128 > 6 and y % 128 < 11) and x % 32 > 5 and x % 32 < 11:
+			return c.lightened(0.25)                            # Schraubenköpfe auf dem Wellenberg
+		var r := (_nahtlos(rost, x, y * 0.5, n) + 1.0) * 0.5
+		var fahne := (_nahtlos(lauf, x * 2.0, y * 0.07, n) + 1.0) * 0.5
+		var anteil := clampf((r - 0.55) * 3.0, 0.0, 1.0) * 0.75 + clampf(fahne - 0.62, 0.0, 0.3) * (1.0 - float(y % 128) / 128.0)
+		return c.lerp(Color(0.3, 0.14, 0.07), clampf(anteil, 0.0, 0.85))
+	var m := _relief("wellblech", n, grund, farbe, hoehe, 7.0)
+	m.roughness = 0.6
+	m.metallic = 0.55
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Resonanzkristall: leuchtet von innen in seiner Farbe, kalte Glanzkanten. energie = Stärke des Leuchtens.
+static func kristall(f: Color, energie := 2.4) -> StandardMaterial3D:
+	var k := "kristall%s%s" % [f, energie]
+	return _hole(k, func() -> Material:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = f.darkened(0.55)
+		m.roughness = 0.12
+		m.metallic_specular = 0.9
+		m.emission_enabled = true
+		m.emission = f
+		m.emission_energy_multiplier = energie
+		m.rim_enabled = true
+		m.rim = 0.7
+		m.rim_tint = 0.4
+		return m) as StandardMaterial3D

@@ -61,7 +61,7 @@ const LISTE := {
 	"praezision": {"titel": "Präzisionsarbeit", "text": "Jeder zweite Kill ein Kopfschuss (Partie ab %d Kills)" % QUOTE_AB,
 		"wert": "wellen_quote", "ziel": 50, "splitter": 5, "lackierung": "knochen"},
 	"akkord": {"titel": "Akkord", "text": "100 Kills in einer Partie", "wert": "wellen_kills", "ziel": 100, "splitter": 5, "lackierung": "bunkertarn"},
-	"probenehmer": {"titel": "Probenehmer", "text": "Im Run das Labor schaffen", "wert": "run_abschnitte", "ziel": 2, "splitter": 4, "lackierung": "lagekarte"},
+	"probenehmer": {"titel": "Probenehmer", "text": "Im Run das Stimmlabor schaffen", "wert": "run_abschnitte", "ziel": 2, "splitter": 4, "lackierung": "lagekarte"},
 	"kern_gerettet": {"titel": "Kern gesichert", "text": "Das Reaktorwesen besiegen", "wert": "run_siege", "ziel": 1, "splitter": 10, "lackierung": "kern"},
 	"eilauftrag": {"titel": "Eilauftrag", "text": "Einen Run in unter 15 Minuten schaffen", "wert": "run_bestzeit", "ziel": 900, "splitter": 8, "lackierung": "spannung"},
 	"grubenkoenig": {"titel": "Grubenkönig", "text": "2000 Punkte in der Zombie-Grube", "wert": "grube_punkte", "ziel": 2000, "splitter": 3, "lackierung": "schaedel"},

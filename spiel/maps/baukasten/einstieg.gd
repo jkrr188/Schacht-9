@@ -1,6 +1,6 @@
 class_name Einstieg
 extends Node3D
-## Stelle, an der Zombies in den Bunker kommen: Lüftungsschacht oder Rohr unten in der Wand
+## Stelle, an der Zombies in den Bunker kommen: Lüftungsschacht, Rohr oder Felsspalt unten in der Wand
 ## (sie kriechen heraus) oder ein Bodengitter (sie steigen von unten herauf).
 
 var bereich := 0
@@ -28,6 +28,8 @@ func bauen(bau: Bau, daten: Dictionary) -> void:
 		ausgang = position + blick * 1.4
 		if art == "rohr":
 			_rohr(bau)
+		elif art == "spalt":
+			_spalt(bau)
 		else:
 			_schacht(bau)
 	_staub = _staub_partikel(ebene)
@@ -94,6 +96,11 @@ func _rohr(bau: Bau) -> void:
 	# Rinnsal aus dem Rohr
 	var pfuetze := bau.block(position + basis * Vector3(0, 0.005, 0.9), Vector3(0.9, 0.01, 1.3), Stoffe.fluessigkeit(Color(0.18, 0.22, 0.08), 0.15), false, rad_to_deg(dreh), false)
 	pfuetze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Riss im Fels (Stollen und Krater der Kristallgrube): Modell aus Blender, dahinter Schwärze.
+func _spalt(bau: Bau) -> void:
+	Requisit.stellen(bau, "felsspalt", position, rad_to_deg(atan2(blick.x, blick.z)), {}, false)
 
 
 func _gitter(bau: Bau) -> void:

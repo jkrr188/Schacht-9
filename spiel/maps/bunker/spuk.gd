@@ -164,6 +164,7 @@ func ausloesen() -> void:
 			_naechstes = _zeit + _zufall.randf_range(200.0, 400.0) * pausen
 			var licht: Beleuchtung = bunker.get("licht")
 			if licht == null or not licht.strom:
+				t.kill()   # ohne Strom passiert nichts: ein leerer Tween wäre ein Fehler
 				return
 			var y := global_position.y
 			_klang(Kleinklang.knack(), 0.0, 0.6)

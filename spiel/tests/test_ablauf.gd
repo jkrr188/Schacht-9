@@ -123,7 +123,7 @@ func teste_grundriss() -> void:
 		pruefe(e & ebenen == 0 and e & Beleuchtung.ALLGEMEIN == 0, "eigene Render-Ebene für %s" % BunkerPlan.NAMEN[i])
 		ebenen |= e
 	pruefe(BunkerPlan.TEILT.values().size() == 8 and not BunkerPlan.TEILT.values().has(BunkerPlan.EINGANG)
-		and not BunkerPlan.TEILT.values().has(BunkerPlan.REAKTOR), "geteilte Ebenen: nicht Schachthalle (Schachtlicht) und Reaktor (hohe Lampen)")
+		and not BunkerPlan.TEILT.values().has(BunkerPlan.KRATER), "geteilte Ebenen: nicht Schachthalle (Schachtlicht) und Krater (reicht bis unter die obere Etage)")
 	# freie Plätze für Upgrade-Maschine und Werkbank liegen in der Werkstatt
 	for name in BunkerPlan.PLAETZE:
 		var platz: Dictionary = BunkerPlan.PLAETZE[name]
@@ -273,6 +273,7 @@ func teste_bunker() -> void:
 	await teste_dichte(b)
 	await teste_spuk(b)
 	await teste_fluegel(b)
+	await teste_kristallgrube(b)
 	await teste_tod(b)
 
 
@@ -284,7 +285,7 @@ func teste_klangregie(b: Bunker) -> void:
 		return
 	await warte(0.4)
 	pruefe(regie.raum.get("bereich", -1) == BunkerPlan.EINGANG, "Spieler steht in der Schachthalle")
-	pruefe(Boden.im_raum == "nass", "Schachthalle: nasser Boden")
+	pruefe(Boden.im_raum == "beton", "Schachthalle: Ziegelpflaster klingt wie Beton (%s)" % Boden.im_raum)
 	var sp := b.spieler
 	var start := sp.global_position
 	var reaktor: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "reaktor")[0]
@@ -307,7 +308,7 @@ func teste_klangregie(b: Bunker) -> void:
 	var auf_blech: Dictionary = strahl.call(ort)
 	pruefe(not auf_blech.is_empty() and Boden.art_bei(welt, auf_blech.position, auf_blech.collider) == "metall", "auf dem Blech klingen Schritte nach Metall")
 	var daneben: Dictionary = strahl.call(ort + Vector3(3, 0, 0))
-	pruefe(not daneben.is_empty() and Boden.art_bei(welt, daneben.position, daneben.collider) == "nass", "daneben nasser Beton")
+	pruefe(not daneben.is_empty() and Boden.art_bei(welt, daneben.position, daneben.collider) == "beton", "daneben das Ziegelpflaster der Schachthalle (klingt wie Beton)")
 	blech.queue_free()
 	koerper.queue_free()
 	b.bau.hindernisse.pop_back()
@@ -326,12 +327,12 @@ func _weg_erreicht(b: Bunker, von: Vector3, nach: Vector3) -> bool:
 func teste_schott(b: Bunker) -> void:
 	var lager := BunkerPlan.strecken(Vector3(-24, 0, 3))
 	await warte(0.3)
-	pruefe(not _weg_erreicht(b, BunkerPlan.START, lager), "geschlossenes Schott versperrt den Weg ins Lager")
+	pruefe(not _weg_erreicht(b, BunkerPlan.START, lager), "geschlossenes Schott versperrt den Weg in die Brecherhalle")
 	var schott: Schott = null
 	for s in b.schotte:
-		if s.von == BunkerPlan.EINGANG and s.nach == BunkerPlan.LAGER:
+		if s.von == BunkerPlan.EINGANG and s.nach == BunkerPlan.BRECHER:
 			schott = s
-	pruefe(schott != null, "Schott zum Lager gefunden")
+	pruefe(schott != null, "Schott zur Brecherhalle gefunden")
 	if schott == null:
 		return
 	pruefe(not schott.kaufpunkt.benutzen(b.spieler), "mit 500 Punkten geht das Schott (750) nicht auf")
@@ -340,9 +341,9 @@ func teste_schott(b: Bunker) -> void:
 	pruefe(b.konto.stand == 250, "750 Punkte abgebucht (%d)" % b.konto.stand)
 	pruefe(not schott.kaufpunkt.benutzen(b.spieler), "offenes Schott kann man nicht nochmal kaufen")
 	Engine.time_scale = 4.0
-	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.LAGER, false), Schott.DAUER + 2.0), "Lager ist danach offen")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.BRECHER, false), Schott.DAUER + 2.0), "Brecherhalle ist danach offen")
 	Engine.time_scale = 1.0
-	pruefe(await warte_bis(func(): return _weg_erreicht(b, BunkerPlan.START, lager), 30.0), "Zombies finden jetzt den Weg ins Lager")
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, BunkerPlan.START, lager), 30.0), "Zombies finden jetzt den Weg in die Brecherhalle")
 
 
 ## Förderkorb in der Mitte der Schachthalle und die Werkstatt hinter dem Nordschott.
@@ -411,11 +412,11 @@ func teste_fluegel(b: Bunker) -> void:
 		and BunkerPlan.WAFFENKAMMER in kisten_orte and BunkerPlan.EMPFANG in kisten_orte and BunkerPlan.DIREKTION in kisten_orte
 		and BunkerPlan.REAKTOR in kisten_orte,
 		"Munitionskisten in Rüstkammer, Leitstand, Waffenkammer, Empfangshalle, Direktion und Kammer K (%s)" % [kisten_orte])
-	# Granatkisten: Handgranaten in Lager und Hängebank, Resonanzkerne an der Resonanzkammer und in der Waffenkammer
+	# Granatkisten: Handgranaten in Brecherhalle und Hängebank, Resonanzkerne an der Resonanzkammer und in der Waffenkammer
 	var granatkisten := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).filter(func(k): return k is Granatkiste)
 	var hand_orte := granatkisten.filter(func(k): return k.art == "hand").map(func(k): return BunkerPlan.bereich_von(k.global_position))
 	var kern_orte := granatkisten.filter(func(k): return k.art == "kern").map(func(k): return BunkerPlan.bereich_von(k.global_position))
-	pruefe(BunkerPlan.LAGER in hand_orte and BunkerPlan.HAENGEBANK in hand_orte and hand_orte.size() == 2, "Handgranaten in Lager und Hängebank (%s)" % [hand_orte])
+	pruefe(BunkerPlan.BRECHER in hand_orte and BunkerPlan.HAENGEBANK in hand_orte and hand_orte.size() == 2, "Handgranaten in Brecherhalle und Hängebank (%s)" % [hand_orte])
 	pruefe(BunkerPlan.WERKSTATT in kern_orte and BunkerPlan.WAFFENKAMMER in kern_orte and BunkerPlan.PRIVATLABOR in kern_orte and kern_orte.size() == 3,
 		"Resonanzkerne an der Resonanzkammer, in der Waffenkammer und im Privatlabor (%s)" % [kern_orte])
 	var koffer_netz := Requisit.netz_von("resonanzkern_koffer")
@@ -446,8 +447,8 @@ func teste_fluegel(b: Bunker) -> void:
 	var orte := {}
 	for k in sicherungen:
 		orte[BunkerPlan.bereich_von(k.global_position)] = true
-	pruefe(sicherungen.size() == BunkerPlan.SICHERUNGEN and orte.has(BunkerPlan.UNTERKUENFTE) and orte.has(BunkerPlan.PUMPWERK)
-		and orte.has(BunkerPlan.FUNK), "je eine Sicherung in Unterkünften, Pumpwerk und Funkzentrale (%s)" % [orte.keys()])
+	pruefe(sicherungen.size() == BunkerPlan.SICHERUNGEN and orte.has(BunkerPlan.STOLLEN) and orte.has(BunkerPlan.KRATER)
+		and orte.has(BunkerPlan.FUNK), "je eine Sicherung im Alten Stollen, im Krater und in der Funkzentrale (%s)" % [orte.keys()])
 	for k in sicherungen:
 		pruefe(k.benutzen(sp), "Sicherung aufgehoben")
 		pruefe(not k.benutzen(sp), "dieselbe Sicherung gibt es nur einmal")
@@ -470,17 +471,117 @@ func teste_fluegel(b: Bunker) -> void:
 		pruefe(kiste.benutzen(sp) and b.konto.stand == stand - preis, "Munitionskiste kostet %d" % preis)
 		pruefe(sp.waffe.munition_voll(), "Waffe ist danach voll")
 	# Aufbauspritze: einmal mehr Leben
-	pruefe(spritze != null and BunkerPlan.bereich_von(spritze.global_position) == BunkerPlan.KRANKENSTATION, "Aufbauspritze in der Krankenstation")
+	pruefe(spritze != null and BunkerPlan.bereich_von(spritze.global_position) == BunkerPlan.LAZARETT, "Aufbauspritze im Lazarett")
 	if spritze:
 		var vorher := sp.gesundheit.maximum
 		pruefe(spritze.benutzen(sp) and is_equal_approx(sp.gesundheit.maximum, vorher + Fluegel.SPRITZE_LEBEN), "Aufbauspritze gibt %d Leben dazu" % int(Fluegel.SPRITZE_LEBEN))
 		pruefe(not spritze.benutzen(sp), "Aufbauspritze gibt es nur einmal")
 		sp.gesundheit.maximum = vorher
 		sp.gesundheit.wert = minf(sp.gesundheit.wert, vorher)
-	# Preise steigen nach außen: kein Schott eines Flügels ist billiger als die des ersten Rings
+	# Preise steigen mit dem Weg: Je weiter ein Bereich von der Schachthalle weg liegt, desto teurer sein Schott
 	for s in b.schotte:
-		if s.nach >= BunkerPlan.KRANKENSTATION:
+		if BunkerPlan.etage_des_bereichs(s.nach) == 0 and BunkerPlan.abstand(BunkerPlan.EINGANG, s.von) >= 2:
 			pruefe(s.kosten >= 1500, "%s kostet mindestens 1500 (%d)" % [BunkerPlan.NAMEN[s.nach], s.kosten])
+		if s.nach in [BunkerPlan.STOLLEN, BunkerPlan.KRATER]:
+			pruefe(s.kosten >= 2000, "%s kostet mindestens 2000 (%d)" % [BunkerPlan.NAMEN[s.nach], s.kosten])
+
+
+## Die Kristallgrube (maps/bunker/kristallgrube/): Stationen im Ring, Krater mit Steg und Förderinsel, und was man dort
+## anfassen kann: Stimmring anschlagen (Zombies erstarren, der Ton lockt), Maschinen laufen mit dem Strom an.
+func teste_kristallgrube(b: Bunker) -> void:
+	var sp := b.spieler
+	var zurueck := sp.global_position
+	b.regie.set_physics_process(false)
+	for k: Zombie in b.regie.lebend.duplicate():
+		k.zurueckziehen()
+	# jede Station hat ihre Wandwaffe und ihren Lichtschalter
+	for paar: Array in [["wachpistole", BunkerPlan.EINGANG], ["pumpgun", BunkerPlan.BRECHER], ["doppelflinte", BunkerPlan.STIMMLABOR],
+			["revolver", BunkerPlan.TURBINE], ["maschinenpistole", BunkerPlan.KAUE]]:
+		var w := _wandkauf(b, paar[0])
+		pruefe(w != null and BunkerPlan.bereich_von(w.global_position + w.global_basis.z * 0.6) == int(paar[1]),
+			"%s hängt in: %s" % [paar[0], BunkerPlan.NAMEN[paar[1]]])
+	var mit_schalter := {}
+	for k in b.find_children("*", "Lichtschalter", true, false):
+		mit_schalter[BunkerPlan.bereich_von((k as Node3D).global_position + (k as Node3D).global_basis.z * 0.5)] = true
+	for bereich: int in [BunkerPlan.BRECHER, BunkerPlan.STIMMLABOR, BunkerPlan.LAZARETT, BunkerPlan.REAKTOR, BunkerPlan.TURBINE, BunkerPlan.KAUE]:
+		pruefe(mit_schalter.has(bereich), "Lichtschalter in: %s" % BunkerPlan.NAMEN[bereich])
+	for name: String in ["draisine", "markentafel", "lampenstube", "theke", "erste_ader", "mutterader", "seilbahn_nord", "seilbahn_sued", "seilbahn_insel",
+			"bruecke_insel", "bruecke_steg", "stimmring", "reaktorkristall", "reaktorfunken", "turbokupplung"]:
+		pruefe(b.anker.has(name), "Anker für spätere Schritte (Bahn, Seilbahn, Maschinen): %s" % name)
+	# Krater: Steg von oben bis zum Grund begehbar (auch für Zombies), die Brücke führt auf die Förderinsel
+	var oben := BunkerPlan.steg_punkt(4.0)
+	var unten := BunkerPlan.steg_punkt(BunkerPlan.STEG_UNTEN - 6.0)
+	var raum := b.get_world_3d().direct_space_state
+	for w: float in [4.0, 60.0, 135.0, 200.0, 270.0, 330.0]:
+		var p := BunkerPlan.steg_punkt(w)
+		var t := raum.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p + Vector3(0, -1.5, 0), 1))
+		pruefe(not t.is_empty() and absf((t.position as Vector3).y - p.y) < 0.45, "der Steg trägt bei %d° (%s)" % [int(w), t.get("position", "nichts")])
+	# kein Geländer am Steg: Wer sich traut, springt als Abkürzung in den Krater (darunter steht Fels bis zum Grund)
+	var kante := BunkerPlan.steg_punkt(135.0, 0.5)
+	var sprung := raum.intersect_ray(PhysicsRayQueryParameters3D.create(kante + Vector3(0, 1.0, 0), BunkerPlan.krater_punkt(135.0, 6.5, kante.y + 1.0), Spieler.EBENE_SPERRE | 1))
+	pruefe(sprung.is_empty(), "vom Steg kann man in den Krater springen")
+	var landung := raum.intersect_ray(PhysicsRayQueryParameters3D.create(BunkerPlan.krater_punkt(135.0, 6.5, 0.0), BunkerPlan.krater_punkt(135.0, 6.5, -30.0), 1))
+	pruefe(not landung.is_empty() and absf((landung.position as Vector3).y + BunkerPlan.KRATER_TIEFE) < 0.3, "… und landet auf dem Grund, nicht im Nichts")
+	pruefe(_weg_erreicht(b, oben, unten), "Zombies finden den Weg den Steg hinab zum Grund")
+	var insel: Vector3 = b.anker.bruecke_insel
+	pruefe(_weg_erreicht(b, oben, insel), "über die Hängebrücke kommt man auf die Förderinsel")
+	var grund := BunkerPlan.krater_punkt(180.0, BunkerPlan.krater_radius() - BunkerPlan.STEG_BREITE - 3.0, -BunkerPlan.KRATER_TIEFE)
+	pruefe(_weg_erreicht(b, unten, grund), "am Grund läuft man um die Felsnadel der Insel herum")
+	pruefe(BunkerPlan.bereich_von(grund + Vector3(0, 0.5, 0)) == BunkerPlan.KRATER, "der Grund gehört zum Krater")
+	for e in b.einstiege:
+		if e.bereich == BunkerPlan.KRATER:
+			pruefe(_weg_erreicht(b, e.ausgang, oben), "aus dem Felsspalt bei %s kommt man zum Zugang" % e.ausgang)
+	# Gleis: liegt im Boden, niemand stolpert, Zombies laufen darüber
+	var gleis := BunkerPlan.gleis_punkte()
+	var quer := gleis[2] + Vector3(0, 0, 3.0)
+	pruefe(_weg_erreicht(b, gleis[2] + Vector3(0, 0, -1.6), quer), "über das Gleis hinweg führt ein Weg")
+	var schiene := raum.intersect_ray(PhysicsRayQueryParameters3D.create(gleis[2] + Vector3(-1.5, 0.3, 0), gleis[2] + Vector3(1.5, 0.3, 0), 1))
+	pruefe(schiene.is_empty(), "die Schienen stehen nicht im Weg (keine Kollision in Kniehöhe)")
+	# Maschinen: laufen mit dem Strom (der ist seit teste_strom an)
+	var kupplung: Dreher = b.anker.turbokupplung
+	var kristall: Dreher = b.anker.reaktorkristall
+	var funken: Funkenstrecke = b.anker.reaktorfunken
+	pruefe(b.licht.strom and kupplung.laeuft, "mit dem Strom läuft der Turbosatz an")
+	pruefe(kristall.laeuft and kristall.schweben > 0.0, "der Reaktorkristall schwebt und dreht sich immer")
+	pruefe(funken.laeuft and funken.strecken.size() == 3, "mit dem Strom springen Funken an den drei Zündlanzen")
+	var halle: Rect2 = BunkerPlan.raum("reaktor").rechteck
+	_spieler_hin(sp, Vector3(halle.position.x + 3.0, 0.05, halle.position.y + 3.0), 1.0, false)
+	await warte(0.3)
+	var winkel := kristall.rotation.y
+	var vorher := funken.gezuendet
+	funken.zuenden(0)
+	await warte(0.4)
+	pruefe(funken.gezuendet > vorher and not is_equal_approx(kristall.rotation.y, winkel), "im wachen Reaktor dreht sich der Kristall, ein Lichtbogen zündet")
+	pruefe(kristall.tempo > 0.12, "mit Strom dreht der Kristall schneller als in Ruhe (%.2f)" % kristall.tempo)
+	# Stimmlabor: schalltot, Stimmring
+	var labor: Rect2 = BunkerPlan.raum("stimmlabor").rechteck
+	var ring: Stimmring = b.anker.stimmring
+	_spieler_hin(sp, ring.punkt.global_position + Vector3(0, -ring.punkt.global_position.y + 0.05, 1.2), 1.0, false)
+	await warte(1.6)
+	pruefe(b.get_node_or_null("Klangregie") == null or Klang.raum_effekt().wet < 0.12, "im Stimmlabor verschluckt der Raum jeden Hall (%.2f)" % Klang.raum_effekt().wet)
+	pruefe(ring.punkt.text == "Kristall anschlagen" and ring.punkt.kosten == 0 and ring.punkt.hindernis(sp) == "", "die Stimmgabel ist frei und kostet nichts")
+	var nah := _sucher(b, sp, ring.global_position + Vector3(-4.0, -ring.global_position.y + 0.05, 2.0))
+	var weit := _sucher(b, sp, Vector3(labor.position.x + 2.0, 0.05, labor.end.y - 2.0))
+	weit.set_physics_process(false)
+	weit.suchen_bei(weit.global_position)
+	pruefe(weit.global_position.distance_to(ring.global_position) > Stimmring.WEITE, "der zweite Zombie steht außerhalb der Welle (%.1f m)" % weit.global_position.distance_to(ring.global_position))
+	await warte(0.2)
+	pruefe(ring.punkt.benutzen(sp), "E schlägt den Kristall an")
+	pruefe(ring.angeschlagen == 1 and ring.erstarrt == 1 and nah._festgenietet > Stimmring.STARRE - 0.2, "die Welle lässt den Zombie daneben erstarren (%d)" % ring.erstarrt)
+	pruefe(weit._festgenietet <= 0.0 and weit.such_grund == Zombie.Grund.GERAEUSCH and weit.spur.distance_to(ring.global_position) < 3.0,
+		"wer weiter weg steht, erstarrt nicht, hört aber den Ton und kommt nachsehen")
+	var stand := nah.global_position
+	await warte(1.0)
+	pruefe(nah.global_position.distance_to(stand) < 0.1, "solange der Ton trägt, rührt er sich nicht (%.2f m)" % nah.global_position.distance_to(stand))
+	pruefe(not ring.punkt.benutzen(sp) and ring.punkt.hindernis(sp) == "Der Kristall schwingt noch aus" and ring.angeschlagen == 1, "danach muss der Kristall erst ausschwingen")
+	ring._zeit = ring.bereit_ab + 0.1
+	pruefe(ring.punkt.hindernis(sp) == "", "nach %d Sekunden ist er wieder bereit" % int(Stimmring.PAUSE))
+	pruefe(await warte_bis(func(): return nah.global_position.distance_to(stand) > 0.3, Stimmring.STARRE + 2.0), "danach läuft der Zombie weiter")
+	nah.queue_free()
+	weit.queue_free()
+	_spieler_hin(sp, zurueck, 1.0, false)
+	await warte(0.2)
+	b.regie.set_physics_process(true)
 
 
 ## Förderkorb: instand setzen (Punkte, Strom), nach oben fahren, obere Etage mit Zombies und Schotten, zurück.
@@ -718,7 +819,7 @@ func teste_chefetage(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher   # die Drohne hat mitgeschossen; die Statistik am Ende zählt nur den Kill aus teste_welle
 
 
-## Kammer K hinter dem Labor: Zahlenpad mit dem Code 187, Wandstück als Tür, Schlagwetter, Ausguck in die Reaktorhalle.
+## Kammer K hinter dem Stollen zwischen Lazarett und Reaktor: Zahlenpad mit dem Code 187, Wandstück als Tür, Schlagwetter, Ausguck in die Reaktorhalle.
 func teste_geheimkammer(b: Bunker) -> void:
 	var sp := b.spieler
 	var schloss := b.zahlenschloss
@@ -727,16 +828,17 @@ func teste_geheimkammer(b: Bunker) -> void:
 		return
 	var tuer: Geheimtuer = b.geheimtueren[1]
 	var kr: Rect2 = BunkerPlan.raum("geheimkammer").rechteck
-	var vor := Vector3(tuer.global_position.x, 0, tuer.global_position.z + 2.5)
+	var vor := Vector3(tuer.global_position.x, 0, tuer.global_position.z - 2.0)
 	var drin := Vector3(kr.position.x + 3.0, 0, kr.get_center().y + 1.0)
 	var oben := Vector3(kr.end.x - 2.0, Geheimkammer.PODEST, kr.get_center().y)
-	pruefe(BunkerPlan.bereich_von(vor) == BunkerPlan.LABOR and BunkerPlan.bereich_von(schloss.global_position + schloss.global_basis.z * 0.5) == BunkerPlan.LABOR,
-		"Tür und Zahlenpad sitzen in der Nordwand des Labors")
-	var schott := BunkerPlan.schott_lage(BunkerPlan.LABOR, BunkerPlan.REAKTOR)
-	pruefe(not schott.is_empty() and absf((schott.mitte as Vector3).x - (BunkerPlan.raum("labor").rechteck as Rect2).end.x) < 3.0, "das Schott Labor → Reaktor sitzt weiter an seinem Platz (Ostwand)")
+	var stollen: Rect2 = BunkerPlan.raum("stollen_sw").rechteck
+	pruefe(stollen.has_point(Vector2(vor.x, vor.z)) and stollen.grow(0.6).has_point(Vector2(schloss.global_position.x, schloss.global_position.z)),
+		"Tür und Zahlenpad sitzen in der Südwand des Stollens zwischen Lazarett und Reaktor")
+	var schott := BunkerPlan.schott_lage(BunkerPlan.LAZARETT, BunkerPlan.REAKTOR)
+	pruefe(not schott.is_empty() and absf((schott.mitte as Vector3).x - (BunkerPlan.raum("lazarett").rechteck as Rect2).end.x) < 3.0, "das Schott Lazarett → Reaktor sitzt in der Ostwand des Lazaretts, vor dem Stollen")
 	pruefe(not _weg_erreicht(b, vor, drin), "zu: kein Weg in die Kammer")
 	var raum := b.get_world_3d().direct_space_state
-	var durch := PhysicsRayQueryParameters3D.create(vor + Vector3(0, 1.2, 0), vor + Vector3(0, 1.2, -5.0), 1)
+	var durch := PhysicsRayQueryParameters3D.create(vor + Vector3(0, 1.2, 0), vor + Vector3(0, 1.2, 5.0), 1)
 	pruefe(not raum.intersect_ray(durch).is_empty(), "zu: das Wandstück ist fest")
 	# E öffnet das Pad auf dem Schirm; Tasten wie am Nummernblock, ← nimmt eine Stelle zurück
 	sp.global_position = schloss.global_position + schloss.global_basis.z * 1.0 - Vector3(0, 1.3, 0)
@@ -756,7 +858,7 @@ func teste_geheimkammer(b: Bunker) -> void:
 	pruefe(Geheimkammer.CODE == "187" and schloss.offen and tuer.offen and not schloss.punkt.aktiv, "187 öffnet die Kammer")
 	pad.schliessen()
 	await warte(0.3)
-	pruefe(raum.intersect_ray(durch).is_empty() or (raum.intersect_ray(durch).position as Vector3).z < tuer.global_position.z - 1.0, "offen: man kann durch die Wand")
+	pruefe(raum.intersect_ray(durch).is_empty() or (raum.intersect_ray(durch).position as Vector3).z > tuer.global_position.z + 1.0, "offen: man kann durch die Wand")
 	pruefe(await warte_bis(func(): return _weg_erreicht(b, vor, drin), 30.0), "offen: der Weg in die Kammer ist frei")
 	pruefe(_weg_erreicht(b, drin, oben), "die Rampe führt aufs Podest des Ausgucks")
 	# vom Podest: freies Schussfeld in die Reaktorhalle, aber kein Sprung hinunter
@@ -884,7 +986,7 @@ func teste_leben(b: Bunker) -> void:
 		"getroffene Dose fliegt weg, die Kugel fliegt weiter")
 	pruefe(Schiessding.melden(b, Vector3.ZERO, Vector3.UP, 30.0) == 0, "eine Wand ist kein Schießding")
 	# Flasche zerspringt
-	var flasche: Schiessding = nach_art.call("flasche", BunkerPlan.KANTINE)[0]
+	var flasche: Schiessding = nach_art.call("flasche", BunkerPlan.KAUE)[0]
 	flasche.beschossen(flasche.global_position, Vector3(0, 0, -1), 30.0)
 	await warte(0.1)
 	pruefe(not is_instance_valid(flasche), "getroffene Flasche zerspringt")
@@ -905,10 +1007,10 @@ func teste_leben(b: Bunker) -> void:
 	(wichtel[0] as Schiessding).beschossen(wichtel[0].global_position, Vector3(1, 0, 0), 30.0)
 	pruefe(s.stand("wichtel") == 1 and (wichtel[0] as Schiessding).kaputt, "getroffener Wichtel zählt")
 	# Gasflasche: geht hoch und trifft den Zombie daneben
-	var gas: Schiessding = nach_art.call("gas", BunkerPlan.PUMPWERK)[0]
+	var gas: Schiessding = nach_art.call("gas", BunkerPlan.BRECHER)[0]
 	pruefe(gas.collision_layer & 1 == 1, "Gasflaschen stehen im Weg")
-	var kantine: Rect2 = BunkerPlan.raum("kantine").rechteck
-	sp.global_position = Vector3(kantine.get_center().x, 0.05, kantine.get_center().y)   # Nachbar des Pumpwerks: wach, weit genug weg
+	var stimmlabor: Rect2 = BunkerPlan.raum("stimmlabor").rechteck
+	sp.global_position = Vector3(stimmlabor.get_center().x, 0.05, stimmlabor.get_center().y)   # Nachbar der Brecherhalle: wach, weit genug weg
 	await warte(0.1)
 	var opfer := _sucher(b, sp, gas.global_position + Vector3(-2.2, 0.05, 0.0))
 	opfer.set_physics_process(false)
@@ -916,7 +1018,7 @@ func teste_leben(b: Bunker) -> void:
 	pruefe(Schiessding.melden(gas, gas.global_position, Vector3(1, 0, 0), 30.0) == 1, "Gasflasche hält die Kugel auf")
 	await warte(0.8)
 	pruefe(not is_instance_valid(gas) and (not is_instance_valid(opfer) or opfer.leben < leben), "Gasflasche explodiert und trifft den Zombie daneben")
-	pruefe(nach_art.call("gas", BunkerPlan.PUMPWERK).is_empty(), "die Nachbarflasche geht mit hoch")
+	pruefe(nach_art.call("gas", BunkerPlan.BRECHER).is_empty(), "die Nachbarflasche geht mit hoch")
 	if is_instance_valid(opfer):
 		opfer.queue_free()
 	# Glocke und Radio locken Zombies an, ohne den Spieler zu verraten
@@ -947,17 +1049,17 @@ func teste_leben(b: Bunker) -> void:
 	# Lichtschalter: nur die Deckenlampen des Bereichs, nur auf dieser Etage
 	var schalter: Lichtschalter = null
 	for k in b.find_children("*", "Lichtschalter", true, false):
-		if BunkerPlan.bereich_von((k as Node3D).global_position + (k as Node3D).global_basis.z * 0.5) == BunkerPlan.KANTINE:
+		if BunkerPlan.bereich_von((k as Node3D).global_position + (k as Node3D).global_basis.z * 0.5) == BunkerPlan.KAUE:
 			schalter = k
-	pruefe(schalter != null and b.licht.strom, "Lichtschalter in der Kantine, Strom ist an")
+	pruefe(schalter != null and b.licht.strom, "Lichtschalter in der Kaue, Strom ist an")
 	if schalter:
-		var ebene := Bunker.ebene_von(BunkerPlan.KANTINE)
+		var ebene := Bunker.ebene_von(BunkerPlan.KAUE)
 		var hier := _lampen_an.bind(b, ebene, true)
 		var sonst := _lampen_an.bind(b, ebene, false)
 		var an_hier: int = hier.call()
 		var an_sonst: int = sonst.call()
 		pruefe(an_hier > 4 and schalter.punkt.benutzen(sp) and hier.call() == 0 and sonst.call() == an_sonst and schalter.punkt.text == "Licht einschalten",
-			"Licht aus: die %d Lampen der Kantine sind dunkel, alle anderen brennen" % an_hier)
+			"Licht aus: die %d Lampen der Kaue sind dunkel, alle anderen brennen" % an_hier)
 		pruefe(schalter.punkt.benutzen(sp) and hier.call() == an_hier, "Licht wieder an")
 	# Spinde: Punkte, und der Wichtel im Spind ist erst nach dem Öffnen zu treffen
 	var spinde := b.find_children("*", "Spind", true, false)
@@ -1070,12 +1172,12 @@ func teste_leben(b: Bunker) -> void:
 		sp.global_position = tuer.global_position + tuer.global_basis.z * 6.0 + Vector3(0, 0.1, 0)
 		await warte(0.6)
 		pruefe(tuer.ausgeloest == 1, "aus ein paar Metern schlägt jemand von innen dagegen")
-	# Hupe des Gabelstaplers
+	# Hupe der Grubenlok im Lokschuppen
 	var hupe: Kaufpunkt = null
 	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
 		if k.text == "Hupen":
 			hupe = k
-	pruefe(hupe != null and BunkerPlan.bereich_von(hupe.global_position) == BunkerPlan.LAGER and hupe.benutzen(sp), "der Gabelstapler im Lager hupt noch")
+	pruefe(hupe != null and BunkerPlan.bereich_von(hupe.global_position) == BunkerPlan.EINGANG and hupe.benutzen(sp), "die Grubenlok im Lokschuppen hupt")
 	sp.global_position = BunkerPlan.START
 	sp.velocity = Vector3.ZERO
 	await warte(0.1)
@@ -1083,7 +1185,7 @@ func teste_leben(b: Bunker) -> void:
 
 
 ## Leitsystem: Linien laufen über freien Boden bis in ihren Bereich, Lagepläne hängen, die Geheimkammer steht nicht drauf.
-## Dazu der gestraffte Südflügel: ein Schlafsaal, ein Schott.
+## Dazu die Sackgassen der Kristallgrube: Alter Stollen und Krater haben je nur einen Zugang.
 func teste_leitsystem(b: Bunker) -> void:
 	var karte := b.get_world_3d().navigation_map
 	for bereich in BunkerPlan.NAMEN.size():
@@ -1114,13 +1216,13 @@ func teste_leitsystem(b: Bunker) -> void:
 	var g := Leitsystem.grenze_der_etage(0)
 	var leer := bild.get_pixel(1, 1)
 	var kammer: Vector2 = ((BunkerPlan.raum("geheimkammer").rechteck as Rect2).get_center() + Vector2(-3.0, -3.0) - g.position) * Leitsystem.PLAN_PIXEL
-	var lager: Vector2 = ((BunkerPlan.raum("lager").rechteck as Rect2).get_center() - g.position) * Leitsystem.PLAN_PIXEL
-	pruefe(bild.get_pixelv(Vector2i(kammer)) == leer and bild.get_pixelv(Vector2i(lager)) != leer, "Lageplan zeigt das Lager, aber nicht die Geheimkammer")
-	# Südflügel: nur noch ein Schlafsaal als Sackgasse hinter dem Lager
-	pruefe(BunkerPlan.raum("schlafsaal_ost").is_empty() and BunkerPlan.raum("flur_sued").is_empty() and not BunkerPlan.raum("schlafsaal_west").is_empty(),
-		"Unterkünfte: ein Schlafsaal, kein Südflur")
-	var zugaenge := BunkerPlan.SCHOTTE.filter(func(s: Dictionary) -> bool: return s.von == BunkerPlan.UNTERKUENFTE or s.nach == BunkerPlan.UNTERKUENFTE)
-	pruefe(zugaenge.size() == 1 and zugaenge[0].von == BunkerPlan.LAGER, "in die Unterkünfte führt nur das Schott vom Lager")
+	var lager: Vector2 = ((BunkerPlan.raum("brecherhalle").rechteck as Rect2).get_center() - g.position) * Leitsystem.PLAN_PIXEL
+	pruefe(bild.get_pixelv(Vector2i(kammer)) == leer and bild.get_pixelv(Vector2i(lager)) != leer, "Lageplan zeigt die Brecherhalle, aber nicht die Geheimkammer")
+	# Sackgassen: In den Alten Stollen kommt man nur durch das Lazarett, in den Krater zu Fuß nur vom Stimmlabor
+	var zugaenge := BunkerPlan.SCHOTTE.filter(func(s: Dictionary) -> bool: return s.von == BunkerPlan.STOLLEN or s.nach == BunkerPlan.STOLLEN)
+	pruefe(zugaenge.size() == 1 and zugaenge[0].von == BunkerPlan.LAZARETT, "in den Alten Stollen führt nur das Schott vom Lazarett")
+	zugaenge = BunkerPlan.SCHOTTE.filter(func(s: Dictionary) -> bool: return s.von == BunkerPlan.KRATER or s.nach == BunkerPlan.KRATER)
+	pruefe(zugaenge.size() == 1 and zugaenge[0].von == BunkerPlan.STIMMLABOR, "in den Krater führt zu Fuß nur das Schott vom Stimmlabor")
 
 
 ## Fundstücke: liegen erreichbar in den Räumen, kosten nichts, geben Aufsatz, Modul oder Kern genau einmal.
@@ -1726,12 +1828,13 @@ func teste_lichtblick(b: Bunker) -> void:
 			fern = l
 	pruefe(fern != null, "Lampenschläger sieht Lampen in abgeschalteten Bereichen")
 	# in Reichweite einer Lampe des Nachbarbereichs geht er an (Waffe und Zombies nehmen dessen Licht an)
-	sp.global_position = BunkerPlan.strecken(Vector3(-6.4, 0.05, 5.0))   # Schachthalle, an der Tür zum Lager
-	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.EINGANG and lb._in_reichweite(BunkerPlan.LAGER, sp.global_position),
-		"an der Tür zum Lager reichen dessen Lampen herein")
-	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.LAGER), 1.0), "Bereich in Lampenreichweite ist an")
+	var west: Rect2 = BunkerPlan.raum("stollen_west").rechteck
+	sp.global_position = Vector3(west.end.x + 0.8, 0.05, west.get_center().y)   # Schachthalle, am Stollen zur Brecherhalle
+	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.EINGANG and lb._in_reichweite(BunkerPlan.BRECHER, sp.global_position),
+		"am Stollen zur Brecherhalle reichen dessen Lampen herein")
+	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.BRECHER), 1.0), "Bereich in Lampenreichweite ist an")
 	lb.alle_an()
-	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.KANTINE), 0.5) and lb.erzwungen(), "alle_an schaltet für die Spiegelungssonden alle wachen Bereiche ein")
+	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.KAUE), 0.5) and lb.erzwungen(), "alle_an schaltet für die Spiegelungssonden alle wachen Bereiche ein")
 	pruefe(not b.raumschlaf.ist_wach(BunkerPlan.REAKTOR) and not lb.an(BunkerPlan.REAKTOR), "schlafende Bereiche (Raumschlaf) bleiben auch dann dunkel")
 	sp.global_position = vorher
 	sp.reset_physics_interpolation()
@@ -1767,7 +1870,7 @@ func teste_raumschlaf(b: Bunker) -> void:
 	var halle := BunkerPlan.strecken(Vector3(0, 0.05, 9.0))
 	_spieler_hin(sp, halle, 1.0, false)
 	await warte(Raumschlaf.EINSCHLAFEN_NACH + 0.5)
-	var soll := [BunkerPlan.EINGANG, BunkerPlan.LAGER, BunkerPlan.KANTINE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK]
+	var soll := [BunkerPlan.EINGANG, BunkerPlan.BRECHER, BunkerPlan.KAUE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK, BunkerPlan.KRATER]
 	var anders: Array[String] = []
 	for bereich in BunkerPlan.NAMEN.size():
 		if rs.ist_wach(bereich) != (bereich in soll):
@@ -1776,7 +1879,8 @@ func teste_raumschlaf(b: Bunker) -> void:
 	var reaktor: Node3D = rs.halter[BunkerPlan.REAKTOR]
 	pruefe(not reaktor.visible and not reaktor.can_process(), "die Reaktorhalle schläft: unsichtbar und angehalten")
 	pruefe(not lb.an(BunkerPlan.REAKTOR) and not lb.an(BunkerPlan.LEITSTAND), "Lampen schlafender Bereiche sind aus")
-	pruefe((rs.halter[BunkerPlan.LAGER] as Node3D).is_visible_in_tree() and (rs.halter[BunkerPlan.LAGER] as Node).can_process(), "das Lager nebenan ist wach")
+	pruefe((rs.halter[BunkerPlan.BRECHER] as Node3D).is_visible_in_tree() and (rs.halter[BunkerPlan.BRECHER] as Node).can_process(), "die Brecherhalle nebenan ist wach")
+	pruefe((rs.halter[BunkerPlan.KRATER] as Node3D).is_visible_in_tree(), "der Krater vor dem Balkon ist wach (man sieht hinein)")
 	# feste Körper schlafender Einrichtung bleiben in der Physik (Zombies laufen dort weiter)
 	var koerper: StaticBody3D = null
 	for k in reaktor.find_children("*", "StaticBody3D", true, false):
@@ -1790,13 +1894,13 @@ func teste_raumschlaf(b: Bunker) -> void:
 		pruefe(not t.is_empty() and koerper.disable_mode == CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE, "fester Körper im schlafenden Bereich bleibt fest")
 	# Zombie im schlafenden Bereich: unsichtbar, ohne Animation, läuft aber weiter
 	var kantine: Rect2 = BunkerPlan.raum("kantine").rechteck
-	var labor: Rect2 = BunkerPlan.raum("labor").rechteck
+	var labor: Rect2 = BunkerPlan.raum("lazarett").rechteck
 	_spieler_hin(sp, Vector3(labor.get_center().x, 0.05, labor.get_center().y), 1.0, false)
 	await warte(0.1)
-	pruefe(rs.ist_wach(BunkerPlan.LABOR) and rs.ist_wach(BunkerPlan.REAKTOR) and rs.ist_wach(BunkerPlan.KRANKENSTATION),
-		"im Labor wachen Labor und Nachbarn sofort auf")
+	pruefe(rs.ist_wach(BunkerPlan.LAZARETT) and rs.ist_wach(BunkerPlan.REAKTOR) and rs.ist_wach(BunkerPlan.STIMMLABOR) and rs.ist_wach(BunkerPlan.STOLLEN),
+		"im Lazarett wachen es selbst und seine Nachbarn sofort auf")
 	pruefe(rs.ist_wach(BunkerPlan.EINGANG), "die Schachthalle schläft nicht sofort ein (kein Hin und Her an der Tür)")
-	pruefe(await warte_bis(func(): return not rs.ist_wach(BunkerPlan.EINGANG) and not rs.ist_wach(BunkerPlan.KANTINE), Raumschlaf.EINSCHLAFEN_NACH + 1.0),
+	pruefe(await warte_bis(func(): return not rs.ist_wach(BunkerPlan.EINGANG) and not rs.ist_wach(BunkerPlan.KAUE), Raumschlaf.EINSCHLAFEN_NACH + 1.0),
 		"… nach einer Weile schläft sie ein")
 	var z := _sucher(b, sp, Vector3(kantine.get_center().x - 3.0, 0.05, kantine.get_center().y))
 	z.suchen_bei(Vector3(kantine.get_center().x + 4.0, 0.0, kantine.get_center().y + 2.0), 0, true)
@@ -1940,16 +2044,16 @@ func teste_verstecken(b: Bunker) -> void:
 	pruefe(b.hud.versteck != null and b.hud.versteck.visible, "HUD zeigt die Tarnung")
 	if b.hud.versteck:
 		pruefe(b.hud.versteck.size == b.hud.versteck.get_viewport_rect().size, "Tarnungsanzeige füllt das Bild (%s)" % b.hud.versteck.size)
-	# Licht im Bunker: unter den Hängelampen der Schachthalle hell, hinten im Lager dunkel
-	sp.global_position = BunkerPlan.strecken(Vector3(-4.4, 0.05, 9.0))
+	# Licht im Bunker: im Schein des Schachts hell, hinten in der Brecherhalle dunkel
+	sp.global_position = BunkerPlan.strecken(Vector3(5.0, 0.05, 6.0))
 	sp.reset_physics_interpolation()
 	await warte(0.4)
 	var hell := sp.tarnung.licht
 	var s_hell := sp.tarnung.sichtbarkeit
-	sp.global_position = BunkerPlan.strecken(Vector3(-31.0, 0.05, -3.0))
+	sp.global_position = BunkerPlan.strecken(Vector3(-30.9, 0.05, 10.9))
 	sp.reset_physics_interpolation()
 	await warte(0.4)
-	pruefe(hell > 0.5 and sp.tarnung.licht < hell * 0.2, "Schachthalle hell, Ecke im Lager dunkel (%.2f / %.2f)" % [hell, sp.tarnung.licht])
+	pruefe(hell > 0.5 and sp.tarnung.licht < hell * 0.2, "Schachthalle hell, Ecke in der Brecherhalle dunkel (%.2f / %.2f)" % [hell, sp.tarnung.licht])
 	pruefe(sp.tarnung.sichtbarkeit < s_hell, "im Dunkeln ist der Spieler schlechter zu sehen")
 	# Lichtmesser: eigene Lampe weit außerhalb des Bunkers, eine Wand wirft Schatten
 	var lampe := OmniLight3D.new()
@@ -2593,13 +2697,17 @@ func teste_lampenschlaeger(b: Bunker) -> void:
 	if lampe == null:
 		b.regie.set_physics_process(true)
 		return
-	# Spieler weit weg im Generatorraum, der Lampenschläger ein paar Meter neben der Lampe
+	# Spieler weit weg in der Turbinenhalle, der Lampenschläger ein paar Meter neben der Lampe
 	var zurueck := sp.global_position
-	sp.global_position = BunkerPlan.strecken(Vector3(24.0, 0.05, -22.0))
+	var fern: Rect2 = BunkerPlan.raum("turbinenhalle").rechteck
+	sp.global_position = Vector3(fern.get_center().x, 0.05, fern.get_center().y)
 	sp.reset_physics_interpolation()
 	var karte := b.get_world_3d().navigation_map
 	var unter := Vector3(lampe.global_position.x, 0.0, lampe.global_position.z)
 	var start := NavigationServer3D.map_get_closest_point(karte, unter + Vector3(4.0, 0, 0))
+	# er nimmt sich die Lampe vor, die ihm am nächsten ist: Die gilt es
+	lampe = b.licht.lampe_bei(start, 30.0)
+	unter = Vector3(lampe.global_position.x, 0.0, lampe.global_position.z)
 	var werte := Spezialgegner.werte("lampenschlaeger", {"leben": 500.0, "tempo": 2.0, "gang": Wellen.Gang.TRABEN,
 		"schaden": 0.0, "ziel": sp, "sorte": "laborant"})
 	var z := Zombie.new().einrichten(werte)
@@ -3727,36 +3835,37 @@ func teste_run() -> void:
 	pruefe(not b.hud._welle.visible and b.hud.find_children("*", "RunAnzeige", true, false).size() == 1, "HUD zeigt Abschnitte statt Welle")
 	# Schotte: der Weg öffnet sich nur durch den Run, Nebenräume kann man kaufen
 	b.konto.gutschrift(5000)
-	var labor := r._schott(BunkerPlan.LAGER, BunkerPlan.LABOR)
-	pruefe(labor != null and not labor.kaufpunkt.benutzen(sp), "Schott ins Labor lässt sich nicht kaufen")
-	pruefe(labor.kaufpunkt.hindernis(sp).contains("Lager"), "Kaufhinweis sagt, wann es aufgeht (%s)" % labor.kaufpunkt.hindernis(sp))
-	pruefe(not r._schott(BunkerPlan.GENERATOR, BunkerPlan.REAKTOR).kaufpunkt.benutzen(sp), "Schott vom Generator zum Reaktor bleibt zu")
-	pruefe(r._schott(BunkerPlan.EINGANG, BunkerPlan.KANTINE).kaufpunkt.hindernis(sp) == "", "Nebenräume kann man weiter kaufen")
+	var labor := r._schott(BunkerPlan.BRECHER, BunkerPlan.STIMMLABOR)
+	pruefe(labor != null and not labor.kaufpunkt.benutzen(sp), "Schott ins Stimmlabor lässt sich nicht kaufen")
+	pruefe(labor.kaufpunkt.hindernis(sp).contains("Brecherhalle"), "Kaufhinweis sagt, wann es aufgeht (%s)" % labor.kaufpunkt.hindernis(sp))
+	pruefe(not r._schott(BunkerPlan.TURBINE, BunkerPlan.REAKTOR).kaufpunkt.benutzen(sp), "Schott von der Turbinenhalle zum Reaktor bleibt zu")
+	pruefe(not r._schott(BunkerPlan.STIMMLABOR, BunkerPlan.LAZARETT).kaufpunkt.benutzen(sp), "auch das Schott ins Lazarett gehört zum Weg des Runs")
+	pruefe(r._schott(BunkerPlan.EINGANG, BunkerPlan.KAUE).kaufpunkt.hindernis(sp) == "", "Nebenräume kann man weiter kaufen")
 	# Kühlschränke im Labor
 	var volle := r.schraenke.filter(func(s: Probenschrank) -> bool: return s.voll)
 	pruefe(r.schraenke.size() == RunRegie.SCHRAENKE_ROH.size() and volle.size() == int(Run.abschnitt(1).menge), "%d Kühlschränke, %d mit Probe" % [r.schraenke.size(), volle.size()])
 	for s in r.schraenke:
-		pruefe(BunkerPlan.bereich_von(s.global_position) == BunkerPlan.LABOR, "Kühlschrank steht im Labor (%s)" % [s.global_position])
+		pruefe(BunkerPlan.bereich_von(s.global_position) == BunkerPlan.STIMMLABOR, "Kühlschrank steht im Stimmlabor (%s)" % [s.global_position])
 	# Start: das Schott zum Lager fährt von selbst hoch, dann Wellen
 	Engine.time_scale = 4.0
-	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.LAGER, false), Run.START_PAUSE + Schott.DAUER + 3.0), "Schott zum Lager öffnet sich von selbst")
-	pruefe(r.phase == RunRegie.Phase.LAGER and r.abschnitt == 0, "Abschnitt 1: Lager")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.BRECHER, false), Run.START_PAUSE + Schott.DAUER + 3.0), "Schott zur Brecherhalle öffnet sich von selbst")
+	pruefe(r.phase == RunRegie.Phase.LAGER and r.abschnitt == 0, "Abschnitt 1: Brecherhalle")
 	r._pause = 0.0
 	r.welle = int(Run.abschnitt(0).menge) - 1   # gleich zur letzten Welle
-	pruefe(await warte_bis(func(): return r.welle == int(Run.abschnitt(0).menge) and r.laeuft, 3.0), "letzte Welle im Lager beginnt")
+	pruefe(await warte_bis(func(): return r.welle == int(Run.abschnitt(0).menge) and r.laeuft, 3.0), "letzte Welle in der Brecherhalle beginnt")
 	pruefe(r.ziel_text().contains("Welle 4 von 4"), "Ziel zeigt die Welle (%s)" % r.ziel_text())
-	pruefe(await warte_bis(func(): return not r.lebend.is_empty(), 10.0), "Zombies kommen im Lager")
+	pruefe(await warte_bis(func(): return not r.lebend.is_empty(), 10.0), "Zombies kommen in der Brecherhalle")
 	await _alle_erledigen(r)
-	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "Lager gehalten: Kartenwahl")
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "Brecherhalle gehalten: Kartenwahl")
 	pruefe(r.abschnitte_geschafft == 1 and r.kartenwahl != null and r.kartenwahl.knoepfe.size() == Run.KARTEN, "drei Karten zur Wahl")
 	pruefe(not r.laeuft and r.lebend.is_empty(), "während der Wahl kommt kein Zombie")
 	sp.waffe.magazin.reserve = 0
 	await _karte_nehmen(b, r, 0)
 	pruefe(sp.waffe.magazin.reserve > 0, "nach der Karte sind alle Waffen voll")
-	pruefe(r.phase == RunRegie.Phase.LABOR and r.abschnitt == 1, "Abschnitt 2: Labor")
-	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.LABOR, false), Schott.DAUER + 2.0), "Schott ins Labor öffnet sich")
+	pruefe(r.phase == RunRegie.Phase.LABOR and r.abschnitt == 1, "Abschnitt 2: Stimmlabor")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.STIMMLABOR, false), Schott.DAUER + 2.0), "Schott ins Stimmlabor öffnet sich")
 	# Labor: im Labor rücken Zombies ohne Pause nach
-	sp.global_position = BunkerPlan.strecken(Vector3(-25, 0.05, -23))
+	sp.global_position = BunkerPlan.strecken(Vector3(-33, 0.05, 24))
 	sp.reset_physics_interpolation()
 	pruefe(await warte_bis(func(): return not r.lebend.is_empty(), 6.0), "im Labor rücken Zombies nach")
 	# Kräfte der Karten wirken bei Treffern und Kills
@@ -3775,10 +3884,17 @@ func teste_run() -> void:
 	await _alle_erledigen(r)
 	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "Labor geschafft: Kartenwahl")
 	await _karte_nehmen(b, r, 1)
-	pruefe(r.phase == RunRegie.Phase.REAKTOR and r.abschnitt == 2 and r.munitionskiste.aktiv, "Abschnitt 3: Reaktorhalle")
-	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.REAKTOR, false), Schott.DAUER + 2.0), "Schott zum Reaktor öffnet sich")
+	pruefe(r.phase == RunRegie.Phase.REAKTOR and r.abschnitt == 2 and r.munitionskiste.aktiv, "Abschnitt 3: Kristallreaktor")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.REAKTOR, false) and b.offen.get(BunkerPlan.LAZARETT, false), Schott.DAUER + 2.0),
+		"die Schotte durchs Lazarett zum Reaktor öffnen sich")
 	await warte(1.0)
 	pruefe(r.boss == null and r.lebend.is_empty(), "vor der Halle ist es ruhig")
+	# im Stollen vor der Halle (gehört schon zum Bereich) bleibt es noch still
+	var vor_halle: Rect2 = BunkerPlan.raum("stollen_sw").rechteck
+	sp.global_position = Vector3(vor_halle.get_center().x, 0.05, vor_halle.get_center().y)
+	sp.reset_physics_interpolation()
+	await warte(0.6)
+	pruefe(r.boss == null and r.phase == RunRegie.Phase.REAKTOR, "im Stollen vor der Halle schläft das Reaktorwesen noch")
 	# Munitionskiste in der Halle
 	sp.waffe.magazin.reserve = 0
 	pruefe(r.munitionskiste.benutzen(sp) and sp.waffe.magazin.reserve > 0, "Munitionskiste füllt auf")
@@ -3900,14 +4016,14 @@ func teste_geisterschicht() -> void:
 	pruefe(await warte_bis(func(): return l.helligkeit() > 0.0, 2.5), "… und kommt wieder")
 	pruefe(g.ruhig(), "niemand jagt: ruhig genug zum Spuken")
 	# Der Schemen: steht weit vorn im Dunkeln, ist weg, wenn man ihm zu nahe kommt
-	sp.global_position = Vector3(-13, 0.05, 7)
+	sp.global_position = Vector3(2.0, 0.05, BunkerPlan.GLEIS_ROH.position.y * BunkerPlan.SKALA)   # auf dem Gleis, Blick nach Westen in den Stollen
 	sp._blick = Vector2(90.0, 0.0)
 	sp.reset_physics_interpolation()
 	await warte(0.3)
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 5
 	var schemen := Schemen.erscheinen(b, sp, l, zufall)
-	pruefe(schemen != null, "der Schemen erscheint im Gang")
+	pruefe(schemen != null, "der Schemen erscheint vorn auf dem Gleis")
 	if schemen:
 		var d := Vector2(schemen.global_position.x - sp.global_position.x, schemen.global_position.z - sp.global_position.z).length()
 		pruefe(d >= Schemen.NAH and d <= Schemen.WEITE.y + 0.5 and absf(schemen.global_position.y - sp.global_position.y) < 0.5,
@@ -3990,7 +4106,7 @@ func teste_run_kraefte(b: Bunker, r: RunRegie) -> void:
 ## Das Reaktorwesen: erwacht beim Betreten der Halle, Stampfer, Ansturm, Helfer, Tod und Sieg.
 func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	var sp := b.spieler
-	sp.global_position = BunkerPlan.strecken(Vector3(-6, 0.05, -30))
+	sp.global_position = BunkerPlan.strecken(Vector3(-8, 0.05, 48))
 	sp.reset_physics_interpolation()
 	pruefe(await warte_bis(func(): return r.boss != null, 3.0), "in der Halle erwacht das Reaktorwesen")
 	if r.boss == null:
@@ -4005,16 +4121,16 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	pruefe(await warte_bis(func(): return boss.zustand in [Zombie.Zustand.JAGEN, Zombie.Zustand.ANGRIFF], 3.0), "Reaktorwesen jagt sofort")
 	pruefe(b.hud.find_children("*", "RunAnzeige", true, false)[0]._boss_name.visible, "HUD zeigt den Balken des Reaktorwesens")
 	# Stampfer trifft im Umkreis, nicht weiter weg
-	sp.global_position = boss.global_position + Vector3(2.0, 0, 0)
+	sp.global_position = boss.global_position + Vector3(-2.0, 0, 0)
 	var vorher := sp.gesundheit.wert
 	rw.stampfen()
 	pruefe(sp.gesundheit.wert < vorher, "Stampfer trifft den Spieler daneben")
-	sp.global_position = boss.global_position + Vector3(Reaktorwesen.STAMPF_WEITE + 2.0, 0, 0)
+	sp.global_position = boss.global_position + Vector3(-Reaktorwesen.STAMPF_WEITE - 2.0, 0, 0)
 	vorher = sp.gesundheit.wert
 	rw.stampfen()
 	pruefe(sp.gesundheit.wert == vorher, "Stampfer reicht nicht weiter als %.1f m" % Reaktorwesen.STAMPF_WEITE)
 	# Ansturm: Spieler weiter weg in freier Sicht
-	sp.global_position = boss.global_position + Vector3(0, 0, 11.0)
+	sp.global_position = boss.global_position + Vector3(-11.0, 0, 0)   # freie Gasse entlang der Südseite der Halle
 	sp.reset_physics_interpolation()
 	rw._bis_ansturm = 0.0
 	rw._bis_stampf = 99.0
@@ -4100,7 +4216,7 @@ func teste_run_akt2(b: Bunker, r: RunRegie) -> void:
 	pruefe(b.hud._ende.visible and b.hud._ende_titel.text == "Run geschafft", "Endbild: Run geschafft")
 	pruefe(b.hud._ende_text.text.contains("Run geschafft in"), "Endbild nennt die Zeit")
 	b.hud._ende_aktualisieren({"run": true, "abschnitt": 1, "proben": 2, "kills": 30})
-	pruefe(b.hud._ende_titel.text == "Du bist gefallen" and b.hud._ende_text.text.contains("Labor (2 von 5 Proben)"), "Endbild nach dem Tod im Labor")
+	pruefe(b.hud._ende_titel.text == "Du bist gefallen" and b.hud._ende_text.text.contains("Stimmlabor (2 von 5 Proben)"), "Endbild nach dem Tod im Stimmlabor")
 
 
 func nahe_genug(a: float, b: float, text: String) -> void:

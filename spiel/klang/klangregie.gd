@@ -103,14 +103,17 @@ static func raum_bei(liste: Array, ort: Vector3) -> Dictionary:
 
 
 ## Hall für einen Raum: Größe und Höhe bestimmen Raumgröße und Vorverzögerung, der Boden die Dämpfung
-## (Fliesen und Pfützen werfen mehr zurück), Gänge flattern mit kurzem Echo.
+## (Fliesen und Pfützen werfen mehr zurück), Gänge flattern mit kurzem Echo. Ein schalltoter Raum (schalltot = true im
+## Plan, das Stimmlabor) hat gar keinen Hall: Dort klingt alles trocken und nah.
 static func hall_fuer(r: Dictionary) -> Dictionary:
+	if r.get("schalltot", false):
+		return {"room_size": 0.05, "damping": 1.0, "wet": 0.0, "predelay_msec": 1.0, "predelay_feedback": 0.0}
 	var flaeche: Rect2 = r.rechteck
 	var groesse := sqrt(flaeche.get_area())
 	var hoehe: float = r.get("hoehe", 4.0)
 	var gang: bool = r.get("gang", false)
 	var raumgroesse := clampf(0.3 + (groesse - 5.0) / 45.0 + (hoehe - 3.6) / 25.0, 0.25, 0.95)
-	var daempfung: float = {"fliesen": 0.15, "kachel": 0.15, "stahl": 0.2, "nass": 0.3}.get(r.get("boden", ""), 0.5)
+	var daempfung: float = {"fliesen": 0.15, "kachel": 0.15, "klinker": 0.15, "stahl": 0.2, "nass": 0.3, "fels": 0.35}.get(r.get("boden", ""), 0.5)
 	return {
 		"room_size": raumgroesse,
 		"damping": daempfung,
@@ -124,6 +127,9 @@ static func hall_fuer(r: Dictionary) -> Dictionary:
 ## Hallen rollt der Knall lange aus, im Gang schlägt er kurz und hart zurück.
 static func schuss_hall_fuer(r: Dictionary) -> Dictionary:
 	var hall := hall_fuer(r)
+	if r.get("schalltot", false):
+		hall["wet"] = 0.02     # selbst ein Schuss verschwindet in den Keilen
+		return hall
 	var gang: bool = r.get("gang", false)
 	hall["room_size"] = minf(float(hall.room_size) + 0.08, 0.97)
 	hall["wet"] = 0.34 if gang else 0.24 + 0.3 * float(hall.room_size)

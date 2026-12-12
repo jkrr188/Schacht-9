@@ -34,7 +34,8 @@ extends SceneTree
 ##            gegnerraum=kantine (vorher in diesen Raum aus BunkerPlan.RAEUME_ROH, Blick nach Norden),
 ##            gegnerdreh=135 (Grad, um die sie sich vom Spieler weg drehen),
 ##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still))
-##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt)
+##            hell=1.5 (Arbeitslicht: Grundlicht in dieser Stärke, um Formen zu prüfen; nicht das Bild im Spiel)
+##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
 func _init() -> void:
@@ -215,6 +216,12 @@ func _init() -> void:
 		await _geister_zeigen(szene as Bunker, wahl)
 	if wahl.has("gegner"):
 		await _gegner_zeigen(szene, spieler, String(wahl.gegner).split(","), wahl)
+	if wahl.has("hell"):
+		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
+		for we in szene.find_children("*", "WorldEnvironment", true, false):
+			var u := (we as WorldEnvironment).environment
+			u.ambient_light_color = Color(0.8, 0.82, 0.85)
+			u.ambient_light_energy = float(wahl.hell)
 	var ansichten: PackedStringArray = String(wahl.get("ansichten", "start")).split(";")
 	for ansicht in ansichten:
 		var t := ansicht.split(":")

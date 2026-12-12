@@ -21,7 +21,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Alle 20 Render-Ebenen sind belegt: Die Bereiche der Chefetage teilen ihre Ebene mit einem Bereich weiter unten (`BunkerPlan.TEILT`),
   ein weiterer Bereich braucht ebenfalls eine geteilte Ebene auf einer anderen Etage. Flügel und Chefetage haben Räume mit `linien = false`.
   Sonderwaffen, die nur an der Wand hängen (Wespe, Schlagwetter), stehen in `Arsenal.SONDER`, aber nicht in `Arsenal.ROHRPOST`. Rückrufe, die länger leben können als die Map (Backen, Timer), nicht als Lambda auf ein Objekt der Map.
-- Kleinkram und Interaktives der Flügel und der mittleren Etage steht in `maps/bunker/leben.gd` (im Ring der unteren Etage beim jeweiligen Raum), Orientierung in `leitsystem.gd`, kostenlose Funde in
+- Kleinkram und Interaktives der Flügel und der mittleren Etage steht in `maps/bunker/leben.gd` (in der Kristallgrube bei der jeweiligen Station), Orientierung in `leitsystem.gd`, kostenlose Funde in
   `fundstuecke.gd` (alle in echten Metern, nicht im Rohmaß). Dinge zum Beschießen sind `Schiessding` (Kollisionsebene 4, Haken in
   `waffe.gd` und `granate.gd`); Lärm, der Zombies nur anlocken soll, über `Tarnung.locken`. Ein Knoten, der erst später laufen soll,
   schaltet `_process` in `_ready()` ab: Ein `set_process(false)` vor `add_child` geht verloren. Wer Möbel in einen Laufweg stellt,
@@ -35,18 +35,28 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   oder vorgegeben). Stoffe gleicher Art teilen sich ein Material, die Farbe steht in den Eckfarben (mit gebackener Verdeckung); eigene
   Stoffe (`eigen=True`, Leuchtendes, Glas) lassen sich je Aufstellung umfärben. Neue Requisiten lieber als Modell als aus `bau.block`.
   Die Modelle stehen nach Etage in Modulen: `moebel.py` (Möbel, Lager, Lampen), `unten.py` und `technik.py` (untere Etage),
+  `grube.py` (Krater, Fels, Kristalle, Gleis, Fahrzeuge) und `stationen.py` (Maschinen und Möbel der Kristallgrube),
   `oben.py` (mittlere Etage, Flügel), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
   neue Module in `requisiten.py` importieren. Bewegliche Teile holt `Requisit.teil` (ohne Kollision, mit Umfärben). Leuchtendes, das am Netz
   hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
 - Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (gezeichnete
-  Kacheln mit Relief über `_relief`). Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
+  Kacheln mit Relief über `_relief`). Für die Kristallgrube dazu `fels`, `ziegel`, `pflaster`, `wellblech`, `kristall`. Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
   Wandpfeiler, Lichtfuge unter der Decke und ein Fülllicht am Netz (Meta `fuell`, gilt nicht als Lampe zum Zerschlagen).
-  Schreckmomente sind `Spuk` (`maps/bunker/spuk.gd`: schatten, fall, lichtaus, blick), gesetzt in `EinrichtungUnten._spukstellen`.
-- Die untere Etage ist ein Ring um den Schacht (Lager, Labor, Reaktor, Generator, Kantine), gebaut in `einrichtung_unten.gd`; im Herzen
-  liegen Rüstkammer und Anzugraum (`ruestkammer.gd`, Bereich `WERKSTATT`, Anzugstation im Raum `anzugraum`). `einrichtung.gd` ist nur
-  noch der gemeinsame Baukasten aller Einrichtungs-Klassen (`_in`, `_ort`, `_wand`, Leuchtkästen, Strahler, Schauwaffen, Bausteine
-  fürs Leben wie `_ding`, `_spind`, `_notiz`). Möbel nie auf Leitlinien, Kaufplätze (`BunkerPlan.PLAETZE`) oder die festen
-  Spielerorte in `test_ablauf.gd` stellen. `BunkerPlan.strecken` rastet nur an Wänden von Räumen mit `linien = true` ein.
+  Schreckmomente sind `Spuk` (`maps/bunker/spuk.gd`: schatten, fall, lichtaus, blick), gesetzt bei der jeweiligen Station (`Grubenbau._spuk`).
+- Die untere Etage ist die **Kristallgrube** (`doku/kristallgrube.md`): acht Stationen im Ring um den Kristallkrater (Schachthalle
+  mit Lokschuppen, Brecherhalle, Stimmlabor, Lazarett, Kristallreaktor, Turbinenhalle, Kaue mit Kantine), dazu Alter Stollen mit
+  Fundort; nördlich der Schachthalle Rüstkammer und Anzugraum (`ruestkammer.gd`, Bereich `WERKSTATT`). Gebaut in
+  `maps/bunker/kristallgrube/`: je Station eine Klasse, alle erben `Grubenbau` (`grubenbau.gd`: MultiMesh über `_viele`/`_viele_req`,
+  `_schein` für Licht ohne Netz, `_dreher`, `_klotz`, `_sperre`, `_lisenen`, `_binder`, `_felswaende`), aufgerufen von
+  `Kristallgrube.alles()`. Jede Station hat ihren eigenen Baustil (`Bunker._stil`): Neues dort im Stil der Station bauen, nicht
+  wieder überall dieselbe Hülle. Räume mit `fels = true` sind rohe Stollen (`Bunker._fels`), `kaverne = true` ist der runde Krater
+  (Boden `boden_y` unter der Etage, Maße `BunkerPlan.KRATER_*`/`STEG_*`, dieselben in `blender/bunker/grube.py`), `schalltot = true`
+  nimmt den Hall weg. Das Gleis der Grubenbahn (`BunkerPlan.gleis_punkte`) und die Leitlinien bleiben frei von Möbeln, ebenso
+  Einstiege (1,5 m davor), Kaufplätze (`BunkerPlan.PLAETZE`) und die Orte des Runs (`RunRegie.SCHRAENKE_ROH`, `BOSS_ROH`,
+  `MUNITION_ROH`). Was spätere Schritte brauchen (Bahn, Seilbahn, Maschinen), hängt als Anker in `bunker.anker`.
+  `einrichtung.gd` ist der gemeinsame Baukasten aller Einrichtungs-Klassen (`_in`, `_ort`, `_wand`, Leuchtkästen, Strahler,
+  Schauwaffen, Bausteine fürs Leben wie `_ding`, `_spind`, `_notiz`); ein Schild (`_schild`) ist je Zeile etwa 96 × `groesse`
+  Meter hoch. `BunkerPlan.strecken` rastet nur an Wänden von Räumen mit `linien = true` ein.
 - Tastenbelegung: Eine neue Aktion bekommt ihre Taste in `Steuerung.BELEGUNG` (bzw. `MAUS`), ihren Gamepad-Knopf in
   `Belegung.PAD_STANDARD` und eine Zeile in `Belegung.GRUPPEN`/`NAMEN` (`kern/belegung.gd`), dann ist sie frei belegbar.
   Sichtbare Hinweise nennen Tasten nie fest: `Steuerung.taste("benutzen")` bzw. `{aktion}` im Text eines Kaufpunkts
@@ -111,4 +121,5 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der
   Resonanz der Waffe in der Hand). Der Knall ist als Schussklang-Art „explosion“ gebacken. Sichtkontrolle: `foto.gd wirkung=granate zeitlupe=0.03`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
-- Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel). Bildrate misst Joni.
+- Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
+  hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

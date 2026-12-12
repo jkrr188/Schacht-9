@@ -53,14 +53,14 @@ static func metallisch(mi: MeshInstance3D) -> bool:
 	return stoff is BaseMaterial3D and (stoff as BaseMaterial3D).metallic >= 0.5
 
 
-## Boden eines Raums aus dem Plan (boden = nass, fliesen, kachel, stahl, werk).
+## Boden eines Raums aus dem Plan (boden = nass, fliesen, kachel, klinker, stahl, werk, ziegel; Fels klingt nass).
 static func aus_plan(boden: String) -> String:
 	match boden:
-		"fliesen", "kachel":
+		"fliesen", "kachel", "klinker":
 			return "fliesen"
 		"stahl":
 			return "metall"
-		"werk":
+		"werk", "ziegel":
 			return "beton"
 	return "nass"
 

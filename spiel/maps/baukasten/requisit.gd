@@ -147,6 +147,10 @@ static func _stoff(art_voll: String, farbe: Color, alt: Material, weiss := false
 			basis = Stoffe.warnstreifen()
 		"gitter":
 			basis = Stoffe.gitter()
+		"fels":       # gewachsener Fels der Grube: Die Kachel läuft über Modell und Wand nahtlos weiter (Weltkoordinaten)
+			basis = Stoffe.fels(Color(0.24, 0.21, 0.18) if art_voll.ends_with("alt") else Color(0.27, 0.26, 0.25))
+		"ziegel":
+			basis = Stoffe.ziegel(Color(0.74, 0.72, 0.66), true) if art_voll.ends_with("kalk") else Stoffe.ziegel()
 		"glas":
 			var a := (alt as BaseMaterial3D).albedo_color.a if alt is BaseMaterial3D else 0.2
 			basis = Stoffe.glas(Color(farbe.r, farbe.g, farbe.b, minf(a, 0.6)))

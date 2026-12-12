@@ -50,6 +50,7 @@ func _alle() -> void:
 	teste_anzug_schild()
 	teste_atlas()
 	teste_raumgraph()
+	teste_kristallgrube()
 	await teste_stoffe()
 	teste_spielgefuehl()
 	teste_einstellungen()
@@ -977,10 +978,10 @@ func teste_geisterschicht() -> void:
 	pruefe(float(ohne.schaden) > Wellen.SCHADEN_GRUND and ohne.has("tempo"), "Zombiewerte auch ohne Vorgaben")
 	pruefe(Geisterschicht.splitter_bonus(10) == 5 and Geisterschicht.splitter_bonus(0) == 0 and Geisterschicht.splitter_bonus(-3) == 0, "Zuschlag an Kernsplittern")
 	pruefe(Geisterschicht.lampen_ebenen(-1) == 0, "außerhalb des Bunkers leuchtet die Lampe nichts aus")
-	var maske := Geisterschicht.lampen_ebenen(BunkerPlan.LAGER)
-	pruefe(maske & Bunker.ebene_von(BunkerPlan.LAGER) != 0, "Lampe leuchtet den eigenen Bereich aus")
-	for n: int in BunkerPlan.NACHBARN.get(BunkerPlan.LAGER, []):
-		if BunkerPlan.etage_des_bereichs(n) == BunkerPlan.etage_des_bereichs(BunkerPlan.LAGER):
+	var maske := Geisterschicht.lampen_ebenen(BunkerPlan.BRECHER)
+	pruefe(maske & Bunker.ebene_von(BunkerPlan.BRECHER) != 0, "Lampe leuchtet den eigenen Bereich aus")
+	for n: int in BunkerPlan.NACHBARN.get(BunkerPlan.BRECHER, []):
+		if BunkerPlan.etage_des_bereichs(n) == BunkerPlan.etage_des_bereichs(BunkerPlan.BRECHER):
 			pruefe(maske & Bunker.ebene_von(n) != 0, "… und den Nachbarn %d" % n)
 	pruefe(Geisterschicht.SPUK_ARTEN.size() >= 6 and Geisterschicht.SPUK_PAUSEN < 1.0, "Spuk: mehrere Arten, Schreckmomente öfter")
 	for text in ["Geisterschicht", "{lampe}: Kopflampe · {lampe} halten: kurbeln", "Akku leer · {lampe} halten: kurbeln", "Kopflampe",
@@ -1426,16 +1427,21 @@ func teste_boden_und_hall() -> void:
 	pruefe(not Boden.metallisch(blech), "nasser Beton nicht")
 	blech.free()
 	var raeume := BunkerPlan.RAEUME
-	var gang: Dictionary = raeume.filter(func(r): return r.name == "gang_lager")[0]
+	var gang: Dictionary = raeume.filter(func(r): return r.name == "stollen_west")[0]
 	var reaktor: Dictionary = raeume.filter(func(r): return r.name == "reaktor")[0]
-	var labor: Dictionary = raeume.filter(func(r): return r.name == "labor")[0]
-	var werkstatt: Dictionary = raeume.filter(func(r): return r.name == "lager")[0]
+	var lazarett: Dictionary = raeume.filter(func(r): return r.name == "lazarett")[0]
+	var brecher: Dictionary = raeume.filter(func(r): return r.name == "brecherhalle")[0]
+	var stimmlabor: Dictionary = raeume.filter(func(r): return r.name == "stimmlabor")[0]
 	var h_gang := Klangregie.hall_fuer(gang)
 	var h_reaktor := Klangregie.hall_fuer(reaktor)
 	pruefe(h_reaktor.room_size > h_gang.room_size + 0.3, "Reaktorhalle hallt viel weiter als ein Gang")
 	pruefe(h_reaktor.predelay_msec > h_gang.predelay_msec, "große Halle: späteres erstes Echo")
 	pruefe(h_gang.predelay_feedback > h_reaktor.predelay_feedback, "Gang flattert")
-	pruefe(Klangregie.hall_fuer(labor).damping < Klangregie.hall_fuer(werkstatt).damping, "Fliesen werfen mehr zurück als der Beton im Lager")
+	pruefe(Klangregie.hall_fuer(lazarett).damping < Klangregie.hall_fuer(brecher).damping, "Fliesen im Lazarett werfen mehr zurück als der Beton der Brecherhalle")
+	var h_still := Klangregie.hall_fuer(stimmlabor)
+	pruefe(stimmlabor.get("schalltot", false) and h_still.wet == 0.0 and h_still.room_size < 0.1 and h_still.damping == 1.0, "das Stimmlabor ist schalltot: kein Hall")
+	pruefe(Klangregie.schuss_hall_fuer(stimmlabor).wet < 0.05 and Klangregie.schuss_hall_fuer(brecher).wet > 0.3, "auch Schüsse verhallen dort nicht")
+	pruefe(Boden.aus_plan("klinker") == Boden.aus_plan("fliesen") and Boden.aus_plan("ziegel") == Boden.aus_plan("werk"), "Schritte: Klinker klingt wie Fliesen, Ziegelpflaster wie Beton")
 	var mitte: Vector2 = (reaktor.rechteck as Rect2).get_center()
 	pruefe(Klangregie.raum_bei(raeume, Vector3(mitte.x, 1.0, mitte.y)).name == "reaktor", "Raum am Ort")
 	pruefe(Klangregie.raum_bei(raeume, Vector3(999, 0, 999)).is_empty(), "außerhalb: kein Raum")
@@ -1446,12 +1452,64 @@ func teste_boden_und_hall() -> void:
 	nahe(Klang.raum_effekt().room_size, 0.7, "Grube und Schießstand bekommen wieder den Grundhall")
 
 
+## Geometrie der Kristallgrube (BunkerPlan.krater_*, steg_*, gleis_punkte): Krater, Steg und Gleis der Grubenbahn.
+func teste_kristallgrube() -> void:
+	var mitte := BunkerPlan.krater_mitte()
+	var radius := BunkerPlan.krater_radius()
+	var raum: Rect2 = BunkerPlan.raum("krater").rechteck
+	pruefe(raum.get_center().distance_to(Vector2(mitte.x, mitte.z)) < 0.01 and absf(raum.size.x - 2.0 * radius) < 0.01, "der Raum „krater“ ist das Quadrat um den Krater")
+	nahe(BunkerPlan.krater_punkt(0.0, radius).x, mitte.x - radius, "Winkel 0 liegt im Westen (Zugang vom Stimmlabor)")
+	nahe(BunkerPlan.krater_punkt(90.0, radius).z, mitte.z + radius, "Winkel 90 liegt im Süden")
+	nahe(BunkerPlan.steg_hoehe(0.0), 0.0, "am Zugang liegt das Podest auf Höhe der Etage")
+	nahe(BunkerPlan.steg_hoehe(BunkerPlan.STEG_UNTEN), -BunkerPlan.KRATER_TIEFE, "der Steg kommt am Grund an")
+	var vorher := 0.0
+	for w in range(0, 345, 15):
+		var h := BunkerPlan.steg_hoehe(float(w))
+		pruefe(h <= vorher + 0.001, "der Steg führt nur abwärts (bei %d°)" % w)
+		pruefe(vorher - h < 1.0, "… und nie steiler als eine Rampe (bei %d°: %.2f m auf 15°)" % [w, vorher - h])
+		vorher = h
+	var innen := BunkerPlan.steg_punkt(120.0, 0.0)
+	var aussen := BunkerPlan.steg_punkt(120.0, 1.0)
+	nahe(innen.distance_to(aussen), BunkerPlan.STEG_BREITE, "Breite des Stegs")
+	nahe(Vector2(aussen.x - mitte.x, aussen.z - mitte.z).length(), radius, "die Außenkante liegt an der Kraterwand")
+	pruefe(BunkerPlan.etage_von(-BunkerPlan.KRATER_TIEFE) == 0 and BunkerPlan.bereich_von(mitte + Vector3(0, -BunkerPlan.KRATER_TIEFE, 0)) == BunkerPlan.KRATER,
+		"auch der Grund des Kraters gehört zur unteren Etage und zum Bereich Krater")
+	pruefe(BunkerPlan.INSEL_RADIUS < radius - BunkerPlan.STEG_BREITE - 3.0, "zwischen Förderinsel und Steg bleibt Luft")
+	# Gleis: geschlossener Ring durch alle Stollen, immer in einem Raum der unteren Etage, nie im Krater
+	var gleis := BunkerPlan.gleis_punkte()
+	pruefe(gleis.size() > 40, "das Gleis hat runde Ecken (%d Punkte)" % gleis.size())
+	var durch := {}
+	var laenge := 0.0
+	for i in gleis.size():
+		var p := gleis[i]
+		var q := gleis[(i + 1) % gleis.size()]
+		laenge += p.distance_to(q)
+		for t: float in [0.0, 0.5]:
+			var b := BunkerPlan.bereich_nahe(p.lerp(q, t) + Vector3(0, 0.5, 0), 1.0)
+			pruefe(b >= 0 and b != BunkerPlan.KRATER, "Gleis bei %s liegt in einer Station oder einem Stollen (%d)" % [p.lerp(q, t), b])
+			durch[b] = true
+	for b: int in [BunkerPlan.EINGANG, BunkerPlan.BRECHER, BunkerPlan.STIMMLABOR, BunkerPlan.LAZARETT, BunkerPlan.REAKTOR, BunkerPlan.TURBINE, BunkerPlan.KAUE]:
+		pruefe(durch.has(b), "die Grubenbahn fährt durch: %s" % BunkerPlan.NAMEN[b])
+	pruefe(laenge > 200.0, "ein Rundweg von über 200 m (%.0f m)" % laenge)
+	# jede Station hat ihre eigene Hülle: kein Boden und kein Stil kommt im Ring zweimal vor
+	var boeden := {}
+	for name: String in ["eingang", "lokschuppen", "brecherhalle", "stimmlabor", "lazarett", "reaktor", "turbinenhalle", "kaue"]:
+		var r := BunkerPlan.raum(name)
+		pruefe(not r.is_empty(), "Station %s steht im Plan" % name)
+		boeden[String(r.get("boden", ""))] = true
+	pruefe(boeden.size() >= 5, "die Stationen haben verschiedene Böden (%s)" % [boeden.keys()])
+	for e in BunkerPlan.EINSTIEGE:
+		if e.bereich == BunkerPlan.KRATER:
+			var o: Vector3 = e.ort
+			pruefe(Vector2(o.x - mitte.x, o.z - mitte.z).length() <= radius + 0.01 and o.y <= 0.01, "Felsspalt im Krater liegt an der Wand (%s)" % o)
+
+
 ## Raum-Graph des Bunkers (BunkerPlan.NACHBARN, abstand): Grundlage für den Raumschlaf.
 func teste_raumgraph() -> void:
 	var n := BunkerPlan.NACHBARN
 	pruefe(n.size() == BunkerPlan.NAMEN.size(), "jeder Bereich hat einen Eintrag im Raum-Graph")
-	pruefe(n[BunkerPlan.EINGANG] == [BunkerPlan.LAGER, BunkerPlan.KANTINE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK],
-		"Schachthalle grenzt an Lager, Kantine, Rüstkammer und (Förderkorb) Hängebank (%s)" % [n[BunkerPlan.EINGANG]])
+	pruefe(n[BunkerPlan.EINGANG] == [BunkerPlan.BRECHER, BunkerPlan.KAUE, BunkerPlan.WERKSTATT, BunkerPlan.HAENGEBANK, BunkerPlan.KRATER],
+		"Schachthalle grenzt an Brecherhalle, Kaue, Rüstkammer, (Förderkorb) Hängebank und über den Balkon an den Krater (%s)" % [n[BunkerPlan.EINGANG]])
 	for s in BunkerPlan.SCHOTTE:
 		pruefe(BunkerPlan.abstand(s.von, s.nach) == 1, "Schott %s – %s verbindet Nachbarn" % [BunkerPlan.NAMEN[s.von], BunkerPlan.NAMEN[s.nach]])
 	for a in BunkerPlan.NAMEN.size():
@@ -1460,11 +1518,14 @@ func teste_raumgraph() -> void:
 		for b in BunkerPlan.NAMEN.size():
 			pruefe(BunkerPlan.abstand(a, b) == BunkerPlan.abstand(b, a), "Abstand %s – %s gilt in beide Richtungen" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
 	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.EMPFANG) == 2, "Chefetage: zwei Fahrten mit dem Korb")
-	pruefe(BunkerPlan.abstand(BunkerPlan.LABOR, BunkerPlan.REAKTOR) == 1, "Labor und Reaktorhalle sind Nachbarn (Schott und Kammer K)")
-	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.REAKTOR) == 3, "Reaktorhalle: drei Schritte von der Schachthalle")
-	var lager: Rect2 = BunkerPlan.raum("lager").rechteck
+	pruefe(BunkerPlan.abstand(BunkerPlan.LAZARETT, BunkerPlan.REAKTOR) == 1, "Lazarett und Kristallreaktor sind Nachbarn (Schott und Kammer K)")
+	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.REAKTOR) == 2, "Kristallreaktor: über den Krater hinweg zwei Schritte von der Schachthalle")
+	pruefe(BunkerPlan.abstand(BunkerPlan.EINGANG, BunkerPlan.STOLLEN) == 4 and BunkerPlan.NACHBARN[BunkerPlan.STOLLEN] == [BunkerPlan.LAZARETT], "der Alte Stollen liegt am weitesten weg, nur hinter dem Lazarett")
+	for b: int in [BunkerPlan.EINGANG, BunkerPlan.KAUE, BunkerPlan.STIMMLABOR, BunkerPlan.REAKTOR]:
+		pruefe(BunkerPlan.abstand(b, BunkerPlan.KRATER) == 1, "%s sieht in den Krater" % BunkerPlan.NAMEN[b])
+	var lager: Rect2 = BunkerPlan.raum("brecherhalle").rechteck
 	var in_der_wand := Vector3(lager.position.x - BunkerPlan.WAND / 2.0, 0.5, lager.get_center().y)
-	pruefe(BunkerPlan.bereich_von(in_der_wand) < 0 and BunkerPlan.bereich_nahe(in_der_wand) == BunkerPlan.LAGER, "in der Wand gilt der nächste Raum")
+	pruefe(BunkerPlan.bereich_von(in_der_wand) < 0 and BunkerPlan.bereich_nahe(in_der_wand) == BunkerPlan.BRECHER, "in der Wand gilt der nächste Raum")
 	pruefe(BunkerPlan.bereich_nahe(Vector3(500, 0, 500)) < 0, "weit draußen: kein Bereich")
 	for b in BunkerPlan.NAMEN.size():
 		var y := BunkerPlan.etage_des_bereichs(b) * BunkerPlan.ETAGE_HOEHE + 1.0
@@ -2072,9 +2133,9 @@ func teste_run() -> void:
 			pruefe(BunkerPlan.etage_des_bereichs(int(a.bereich)) == int(a.etage), "%s liegt auf Etage %d" % [a.name, int(a.etage)])
 		elif i > 0:
 			pruefe(start == int(Run.abschnitt(i - 1).bereich), "%s schließt an den Abschnitt davor an" % a.name)
-	pruefe(namen == ["Lager", "Labor", "Reaktorhalle", "Leitstand", "Privatlabor"], "Akt 1 unten, Akt 2 oben (%s)" % [namen])
+	pruefe(namen == ["Brecherhalle", "Stimmlabor", "Kristallreaktor", "Leitstand", "Privatlabor"], "Akt 1 unten, Akt 2 oben (%s)" % [namen])
 	pruefe(int(Run.abschnitt(0).von) == BunkerPlan.EINGANG, "der Run beginnt in der Schachthalle")
-	pruefe(Run.abschnitt(99).name == "Privatlabor" and Run.abschnitt(-1).name == "Lager", "Abschnitt außerhalb wird begrenzt")
+	pruefe(Run.abschnitt(99).name == "Privatlabor" and Run.abschnitt(-1).name == "Brecherhalle", "Abschnitt außerhalb wird begrenzt")
 	# Kernsplitter: jeder Abschnitt zählt, ein ganzer Run deutlich mehr als eine gute Partie im Wellen-Modus
 	pruefe(Run.splitter_roh(0, false, 0) == 0, "ohne Abschnitt keine Splitter")
 	pruefe(Run.splitter_roh(1, false, 16) == Run.SPLITTER_ABSCHNITT + 2, "ein Abschnitt und 16 Kills")
@@ -2089,12 +2150,12 @@ func teste_run() -> void:
 	# Labor wird mit jeder Probe härter, Texte
 	pruefe(Run.labor_welle(0) == Run.LABOR_WELLE and Run.labor_welle(3) == Run.LABOR_WELLE + 3, "jede Probe macht das Labor härter")
 	pruefe(Run.labor_max(Wellen.Stufe.NORMAL) < Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL), "im Labor weniger gleichzeitig als in einer Welle")
-	pruefe(Run.ziel_text(0, 1) == "Halte das Lager · Welle 2 von 4", "Ziel im Lager (%s)" % Run.ziel_text(0, 1))
+	pruefe(Run.ziel_text(0, 1) == "Halte die Brecherhalle · Welle 2 von 4", "Ziel in der Brecherhalle (%s)" % Run.ziel_text(0, 1))
 	pruefe(Run.ziel_text(1, 2) == "Birg die Proben · 2 von 5", "Ziel im Labor (%s)" % Run.ziel_text(1, 2))
 	pruefe(Run.ziel_text(1, 5).begins_with("Proben geborgen"), "alle Proben: aufräumen")
 	pruefe(Run.ende_zeile({"geschafft": true, "zeit": 1394.0}) == "Run geschafft in 23:14 min", "Endzeile geschafft")
 	var zeile := Run.ende_zeile({"abschnitt": 1, "proben": 3})
-	pruefe(zeile == "Gefallen in Abschnitt 2 von 5: Labor (3 von 5 Proben)", "Endzeile gefallen (%s)" % zeile)
+	pruefe(zeile == "Gefallen in Abschnitt 2 von 5: Stimmlabor (3 von 5 Proben)", "Endzeile gefallen (%s)" % zeile)
 	# Akt 2: Ziele auf Zeit
 	pruefe(Run.prozent(3, 0.0) == 0 and Run.prozent(3, float(Run.abschnitt(3).menge) / 2.0) == 50 and Run.prozent(3, 999.0) == 100, "Notruf in Prozent")
 	pruefe(Run.ziel_text(3, 40) == "Sende den Notruf · 40 %", "Ziel im Leitstand (%s)" % Run.ziel_text(3, 40))
@@ -2203,7 +2264,7 @@ func teste_szene_schussklang(_p: WaffenDaten) -> void:
 	pruefe(laut.bus == Klang.BUS_SCHUSS and leise.bus == &"Master", "Schüsse laufen über den Bus „Schuss“, Klicks nicht")
 	laut.free()
 	leise.free()
-	var gang: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "gang_lager")[0]
+	var gang: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "stollen_west")[0]
 	var reaktor: Dictionary = BunkerPlan.RAEUME.filter(func(r): return r.name == "reaktor")[0]
 	var s_reaktor := Klangregie.schuss_hall_fuer(reaktor)
 	pruefe(s_reaktor.wet > Klangregie.hall_fuer(reaktor).wet and s_reaktor.room_size > Klangregie.schuss_hall_fuer(gang).room_size, "Schüsse regen den Raum stärker an, die Halle am meisten")

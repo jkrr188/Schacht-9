@@ -6,13 +6,19 @@ Nebel, Zombies, Wellen, Punkte, Schotte und HUD. Diese Seite erklärt, wie die T
 ## Grundriss
 
 ```
-  [Labor] ─ Schott ─ [ Reaktorhalle ] ─ Schott ─ [Generatorraum]
-     |                 [Anzugraum]                    |
-   Schott              [Rüstkammer]                 Schott
-     |                   Schott                       |
-  [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine + Küche]
-                        [Schleuse]
+                     [Anzugraum]
+                     [Rüstkammer]
+  [Brecherhalle] ── [Schachthalle] ── [Lokschuppen]
+       |               Balkon               |
+  [Stimmlabor] ─ Stollen ─ ( Krater ) ─ Balkon ─ [Kaue] ─ [Kantine]
+       |                    Balkon              |
+  [Lazarett] ─────── [Kristallreaktor] ─── [Turbinenhalle]
+       |
+  Alter Stollen ── [Fundort]
 ```
+
+Die untere Etage ist seit Dezember 2026 die **Kristallgrube**: ein Ring aus Stationen um den Kristallkrater, verbunden durch
+Felsstollen mit dem Gleis der Grubenbahn. Aufbau, Stile und Werkzeug stehen in [kristallgrube.md](kristallgrube.md).
 
 Die Schachthalle (Start, früher Eingangsschleuse) ist 6 m hoch; in der Mitte steht der Förderkorb, über ihm führt der Schacht durch
 ein Loch in der Decke (`deckenloch` in `RAEUME`, Lage in `BunkerPlan.SCHACHT`) 14 m nach oben. Das Gitter des Korbs ist eine Sperre nur
@@ -33,7 +39,7 @@ kommt sich nicht in die Quere. Der `Lichtblick` ordnet Lampen geteilter Ebenen n
 Der Förderkorb hält dreimal (E hoch, F runter); ganz nach oben fährt er nur mit dem Ausweis (`Foerderkorb.ausweis`, liegt im Leitstand,
 im freien Modus von Anfang an dabei). Die Geheimtür zum Pokerraum (`geheimtuer.gd`) zählt geschlossen als Wand im Navigationsnetz.
 
-**Kammer K:** Zwei Räume ohne Schott hinter dem Labor (`gang_geheim`, `geheimkammer`, gebaut in `geheimkammer.gd`). Die Tür ist ein
+**Kammer K:** Zwei Räume ohne Schott hinter dem Stollen zwischen Lazarett und Kristallreaktor (`gang_geheim`, `geheimkammer`, gebaut in `geheimkammer.gd`). Die Tür ist ein
 Wandstück (`Geheimtuer.bauen_wand`), das der Code am `Zahlenschloss` öffnet (`Geheimkammer.CODE`); geschlossen zählt es als Wand im
 Navigationsnetz. Die Ostseite der Kammer liegt an der Reaktorhalle: Dort steht statt der Raumwand die Brüstung des Ausgucks mit einer
 Sperre nur für den Spieler (`Spieler.EBENE_SPERRE`). Die Rampe aufs Podest ist ein gedrehter Kollisionsquader, das Navigationsnetz nimmt sie mit.
@@ -45,10 +51,10 @@ sind sie eingefroren. Was der Spieler findet oder abschießt, zählt die `Sammlu
 Fundstücke). Lärm, der nicht vom Spieler kommt, läuft über `Tarnung.locken` (Zombies gehen nachsehen, entdecken den Spieler aber nicht).
 Lichtschalter schalten über `Beleuchtung.schalten` nur die Netzlampen einer Render-Ebene auf einer Etage. Leitlinien liegen Stück für
 Stück auf der Render-Ebene des Bereichs, durch den sie laufen; ihre Wege (`Leitsystem.LINIEN`) meiden Möbel, das prüft `test_ablauf`
-am Navigationsnetz. Die Unterkünfte sind seit der Straffung ein einzelner Schlafsaal hinter dem Lager.
+am Navigationsnetz.
 
-**Erweiterung:** Sechs weitere Bereiche (Krankenstation, Unterkünfte, Pumpwerk, Funkzentrale, Lüftungszentrale, Waffenkammer) legen Ringe
-um die alten Räume. Ihre Räume tragen `linien = false`: ihre Wände zählen beim Strecken nicht als Wandlinien, damit sich keine Orte der
+**Erweiterung:** Die Bereiche Funkzentrale, Lüftungszentrale und Waffenkammer legen sich oben um die alten Räume, unten kamen mit der
+Kristallgrube Lazarett, Alter Stollen und Krater dazu. Ihre Räume tragen `linien = false`: ihre Wände zählen beim Strecken nicht als Wandlinien, damit sich keine Orte der
 älteren Räume verschieben; eingerichtet werden sie in `fluegel.gd` über `_ort`. Damit sind alle 20 Render-Ebenen belegt (Bereiche 15 bis 20).
 Die Waffenkammer braucht `BunkerPlan.SICHERUNGEN` (Bunker.sicherungen, `sicherung_auslegen`, Sicherungskasten in der Lüftungszentrale).
 
@@ -80,11 +86,11 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/baukasten/stoffe.gd` | Materialien (Beton, nasser Boden, Fliesen, Metall, Glas, Leuchtflächen), prozedural und zwischengespeichert |
 | `maps/baukasten/beleuchtung.gd` | Neonröhren, Hängelampen, Notlicht, Scheinwerfer, Rundumlicht; Stromnetz mit Einschalt-Folge und Flackern |
 | `maps/bunker/einrichtung.gd` | Gemeinsamer Baukasten der Einrichtung: Orte im Raum (`_in`, `_ort`, `_wand`), Schilder, Leuchtkästen, Strahler, Pfeiler, Schauwaffen, Bausteine fürs Leben |
-| `maps/bunker/einrichtung_unten.gd` | Untere Etage, Ring um den Schacht: Schachthalle mit Förderturm, Lager, Labor, Reaktorhalle, Generatorraum, Kantine mit Küche |
+| `maps/bunker/kristallgrube/` | Untere Etage (Kristallgrube): je Station eine Datei (`fuellort.gd`, `brecherhalle.gd`, `stimmlabor.gd`, …), Krater, Gleis, gemeinsames Werkzeug in `grubenbau.gd`; Einstieg `kristallgrube.gd` |
 | `maps/bunker/ruestkammer.gd` | Rüstkammer (Resonanzkammer, Werkbank, Waffenausgabe, Schießbahn) und Anzugraum mit der Anzugstation |
 | `maps/bunker/einrichtung_oben.gd` | Obere Etage: Hängebank, Leitstand, Archiv (Orte an den Wänden des Raums ausgerichtet, `_ort`) |
 | `maps/bunker/chefetage.gd`, `geheimtuer.gd` | Chefetage: Empfang, Konferenz, Salon, Pokerraum (hinter der Geheimtür), Bibliothek, Speisesaal, Direktion, Gemächer, Bad, Privatlabor |
-| `maps/bunker/geheimkammer.gd`, `zahlenschloss.gd`, `ui/zahlenpad.gd` | Kammer K hinter dem Labor: Zahlenpad mit Code, Wandtür, Schlagwetter, Ausguck in die Reaktorhalle |
+| `maps/bunker/geheimkammer.gd`, `zahlenschloss.gd`, `ui/zahlenpad.gd` | Kammer K am Stollen vor dem Reaktor: Zahlenpad mit Code, Wandtür, Schlagwetter, Ausguck in die Reaktorhalle |
 | `maps/bunker/leben.gd`, `sammlung.gd` | Leben in den unteren Etagen: Schießdinge, Schießbude, Bildschirme, Radios, Lichtschalter, Spinde, Notizen, Dampffallen, Wichtel |
 | `maps/baukasten/schiessding.gd`, `bildschirm.gd` | Dosen, Flaschen, Gläser, Gasflaschen, Glocke, Wichtel zum Beschießen; laufende Bildschirme mit Programmen |
 | `maps/bunker/radio.gd`, `lichtschalter.gd`, `spind.gd`, `notiz.gd`, `dampfventil.gd`, `spuk.gd`, `dosenautomat.gd` | die einzelnen Bausteine dazu (`ui/notizblatt.gd` zeigt einen Zettel) |
@@ -92,10 +98,10 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd` | Kostenlose Aufsätze, Anzugmodule und Resonanzkerne auf Feldkisten |
 | `maps/bunker/dichte.gd` | Füllt die Räume der unteren zwei Etagen mit Gruppen (Regalgassen, Kisten, Maschinen …) je Bereich; hält Durchgänge, Kaufpunkte, Einstiege und Leitlinien frei |
 | `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
-| `maps/bunker/fluegel.gd` | Erweiterung: Krankenstation, Pumpwerk, Unterkünfte, Funkzentrale, Lüftung, Waffenkammer; Sicherungen, Aufbauspritze |
+| `maps/bunker/fluegel.gd` | Erweiterung oben: Funkzentrale, Lüftung, Waffenkammer; Sicherungskasten (die Aufbauspritze steht im Lazarett, `kristallgrube/lazarett.gd`) |
 | `maps/bunker/foerderkorb.gd` | Förderkorb: Schachtgerüst, Tore, fahrende Plattform, Kaufpunkte |
 | `maps/bunker/schott.gd`, `kaufen/kaufpunkt.gd` | Panzerschott und alles, was man mit E benutzt (Schott, Munitionsschrank, Stromhebel) |
-| `kaufen/munitionskiste.gd` | Munitionskiste für jede Waffe (Kantine, Leitstand, Waffenkammer; aufgestellt über `Einrichtung._munitionskiste`) |
+| `kaufen/munitionskiste.gd` | Munitionskiste für jede Waffe (Rüstkammer, Leitstand, Waffenkammer, Kammer K, Chefetage; aufgestellt über `Einrichtung._munitionskiste`) |
 | `maps/baukasten/einstieg.gd` | Schacht, Rohr oder Gitter mit Staubwolke; liefert Startlage und Ausgang für Zombies |
 | `modi/wellen/regie.gd` | Wellen-Modus: schickt Zombies aus offenen Bereichen, verbucht Punkte, holt Nachzügler näher, meldet das Ende |
 | `gegner/zombie.gd` | Zombie: auftauchen, Wegfindung mit Ausweichen, Schlag, Trefferreaktion, Tod |
@@ -112,7 +118,7 @@ Punkte in `kaufen/konto.gd`, das Leben des Spielers in `spieler/gesundheit.gd`.
   Effekte, Waffe und Zombies. Vor dem Bauen `bau.ebene` setzen und Lampen über `Beleuchtung` anlegen.
 - **Fest heißt: über `Bau`.** Nur was über `bau.block(…)`, `bau.modell(…)` oder `bau.kollision(…)` entsteht, kennt die
   Wegfindung. Nach dem Öffnen eines Schotts wird das Netz neu gebacken (`navigation_backen`).
-- **Am Netz oder nicht.** `am_netz = true` (Standard) heißt: dunkel, bis der Hebel im Generatorraum umgelegt ist. Notlampen und
+- **Am Netz oder nicht.** `am_netz = true` (Standard) heißt: dunkel, bis der Hauptschalter in der Turbinenhalle umgelegt ist. Notlampen und
   Scheinwerfer brennen immer.
 - **Kollisionsebenen:** 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körper.
 

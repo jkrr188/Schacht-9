@@ -34,16 +34,7 @@ const KLEIN := ["spinde", "rohre"]
 
 ## Was in welchem Bereich steht (mehrfach genannt = häufiger). Dazu die Hauptfarbe der Maschinen und Tanks.
 const THEMEN := {
-	BunkerPlan.EINGANG: [["rohre"], Color(0.3, 0.3, 0.28)],
 	BunkerPlan.WERKSTATT: [["maschine", "regale2", "schaltschraenke"], Color(0.2, 0.32, 0.36)],
-	BunkerPlan.LAGER: [["regale3", "regale3", "regale2"], Color(0.3, 0.3, 0.28)],
-	BunkerPlan.LABOR: [["trennwand", "schaltschraenke", "tank", "rohre", "server", "pult"], Color(0.62, 0.66, 0.66)],
-	BunkerPlan.REAKTOR: [["maschine", "maschine", "tank", "rohre", "rohre", "schaltschraenke"], Color(0.36, 0.3, 0.14)],
-	BunkerPlan.GENERATOR: [["maschine", "schaltschraenke", "rohre", "tank"], Color(0.42, 0.2, 0.12)],
-	BunkerPlan.KANTINE: [["tische", "tische", "trennwand"], Color(0.4, 0.4, 0.36)],
-	BunkerPlan.KRANKENSTATION: [["betten", "betten", "trennwand", "schaltschraenke", "tank"], Color(0.7, 0.74, 0.72)],
-	BunkerPlan.UNTERKUENFTE: [["trennwand", "tische"], Color(0.3, 0.34, 0.3)],
-	BunkerPlan.PUMPWERK: [["tank", "tank", "rohre", "rohre", "maschine", "schaltschraenke"], Color(0.14, 0.3, 0.4)],
 	BunkerPlan.HAENGEBANK: [["rohre"], Color(0.3, 0.3, 0.28)],
 	BunkerPlan.LEITSTAND: [["pult", "pult", "server", "trennwand", "akten2", "schaltschraenke"], Color(0.2, 0.3, 0.26)],
 	BunkerPlan.ARCHIV: [["akten3", "akten3", "akten2", "trennwand"], Color(0.3, 0.28, 0.24)],
@@ -53,7 +44,7 @@ const THEMEN := {
 }
 
 ## Räume, die bleiben, wie sie sind: von Hand gebaut, zu klein oder (Schachthalle) Startplatz mit Korb und allen Leitlinien
-const OHNE := ["eingang", "schleuse", "geheimkammer", "ruestkammer", "anzugraum", "kueche", "lager", "labor", "reaktor", "generator", "kantine"]
+const OHNE := ["geheimkammer", "ruestkammer", "anzugraum"]
 
 var gruppen := 0            ## so viele Gruppen stehen (für den Test)
 var _wuerfel := RandomNumberGenerator.new()

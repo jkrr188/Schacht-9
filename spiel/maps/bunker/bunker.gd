@@ -91,7 +91,7 @@ func _ready() -> void:
 		_raum(i)
 	var huelle := get_child_count()   # bis hier Raumhülle, danach Einrichtung (schläft mit ihrem Bereich, Raumschlaf)
 	Leben.sammlung_anlegen(self)
-	EinrichtungUnten.new(self).alles()
+	Kristallgrube.new(self).alles()
 	Ruestkammer.new(self).alles()
 	EinrichtungOben.new(self).alles()
 	Fluegel.new(self).alles()
@@ -208,36 +208,37 @@ func _umgebung() -> void:
 func _stil(raum: Dictionary) -> Dictionary:
 	var beton := Stoffe.beton(Color(0.42, 0.41, 0.39), 0.85, 0.35)
 	match raum.name:
-		"eingang":
-			return {"wand": Stoffe.schalbeton(Color(0.37, 0.37, 0.35)), "sockel": Stoffe.paneel(Color(0.2, 0.25, 0.17)), "hoehe": 1.8, "streifen": true,
-				"band": Color(0.85, 0.6, 0.1), "fuge": Color(1.0, 0.74, 0.4), "rippe": Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4), "fuell": 1.8}
-		"schleuse":
-			return {"wand": Stoffe.paneel(Color(0.22, 0.23, 0.22), 1.5), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
-		"gang_lager", "gang_kantine":
-			return {"wand": Stoffe.schalbeton(Color(0.4, 0.4, 0.38)), "sockel": Stoffe.paneel(Color(0.15, 0.25, 0.25)), "hoehe": 1.4, "streifen": true}
+		"eingang":      # Füllort: gekalktes Ziegelgewölbe, unten geteert
+			return {"wand": Stoffe.ziegel(Color(0.74, 0.72, 0.66), true), "sockel": Stoffe.ziegel(Color(0.12, 0.11, 0.1)), "hoehe": 1.3, "streifen": true,
+				"band": Color(0.75, 0.6, 0.12)}
+		"lokschuppen":
+			return {"wand": Stoffe.wellblech(Color(0.2, 0.27, 0.24)), "sockel": Stoffe.schalbeton(Color(0.35, 0.35, 0.33)), "hoehe": 1.5, "streifen": false}
+		"brecherhalle":
+			return {"wand": Stoffe.wellblech(Color(0.36, 0.33, 0.28)), "sockel": Stoffe.schalbeton(Color(0.4, 0.38, 0.33)), "hoehe": 3.2, "streifen": true,
+				"band": Color(0.9, 0.7, 0.1)}
+		"stimmlabor":   # schalltot: die Keile hängt Stimmlabor davor
+			return {"wand": Stoffe.farbe(Color(0.05, 0.055, 0.06), 0.95), "sockel": null, "hoehe": 0.0, "streifen": false}
+		"lazarett":
+			return {"wand": Stoffe.farbe(Color(0.66, 0.67, 0.6), 0.9), "sockel": Stoffe.fliesen(Color(0.36, 0.56, 0.47), 0.2), "hoehe": 2.2, "streifen": true,
+				"band": Color(0.16, 0.3, 0.24)}
+		"reaktor":
+			return {"wand": Stoffe.schalbeton(Color(0.22, 0.25, 0.28), 3.4), "sockel": Stoffe.paneel(Color(0.3, 0.32, 0.34), 1.6, 0.45, 0.7), "hoehe": 3.0, "streifen": true,
+				"band": Color(0.2, 0.9, 0.85)}
+		"turbinenhalle":
+			return {"wand": Stoffe.ziegel(Color(0.36, 0.13, 0.09)), "sockel": Stoffe.fliesen(Color(0.8, 0.74, 0.58), 0.2), "hoehe": 1.8, "streifen": true,
+				"band": Color(0.75, 0.38, 0.16)}
+		"kaue":
+			return {"wand": Stoffe.farbe(Color(0.72, 0.68, 0.5), 0.9), "sockel": Stoffe.fliesen(Color(0.84, 0.82, 0.72), 0.15), "hoehe": 2.6, "streifen": true,
+				"band": Color(0.15, 0.2, 0.3)}
+		"kantine", "gang_kantine":
+			return {"wand": Stoffe.farbe(Color(0.56, 0.5, 0.38), 0.92), "sockel": Stoffe.fliesen(Color(0.26, 0.48, 0.4), 0.25), "hoehe": 1.7, "streifen": true,
+				"band": Color(0.85, 0.8, 0.62)}
 		"ruestkammer", "gang_ruestkammer":
 			return {"wand": Stoffe.paneel(Color(0.2, 0.215, 0.22), 1.8, 0.55, 0.5), "sockel": Stoffe.riffelblech(Color(0.13, 0.14, 0.14)), "hoehe": 1.0, "streifen": true,
 				"band": Color(0.9, 0.36, 0.06), "fuge": Color(1.0, 0.52, 0.18), "rippe": Stoffe.metall(Color(0.12, 0.13, 0.13), 0.5, 0.8)}
 		"anzugraum", "gang_anzugraum":
 			return {"wand": Stoffe.paneel(Color(0.56, 0.59, 0.6), 1.2, 0.4, 0.3), "sockel": Stoffe.paneel(Color(0.78, 0.4, 0.08), 0.9, 0.45, 0.3), "hoehe": 0.9, "streifen": true,
 				"band": Color(0.1, 0.1, 0.1), "fuge": Color(0.6, 0.9, 1.0), "rippe": Stoffe.metall(Color(0.3, 0.32, 0.33), 0.4, 0.7)}
-		"lager":
-			return {"wand": Stoffe.schalbeton(Color(0.42, 0.42, 0.4)), "sockel": Stoffe.paneel(Color(0.12, 0.22, 0.38)), "hoehe": 2.4, "streifen": true,
-				"band": Color(0.95, 0.75, 0.1), "fuge": Color(1.0, 0.86, 0.55), "rippe": Stoffe.metall(Color(0.12, 0.2, 0.34), 0.55, 0.6)}
-		"labor", "gang_labor":
-			return {"wand": Stoffe.paneel(Color(0.58, 0.64, 0.64), 1.2, 0.35, 0.25), "sockel": Stoffe.fliesen(Color(0.78, 0.84, 0.84), 0.25), "hoehe": 2.4, "streifen": true,
-				"band": Color(0.1, 0.6, 0.65), "fuge": Color(0.45, 0.95, 1.0), "rippe": Stoffe.metall(Color(0.5, 0.55, 0.56), 0.35, 0.7)}
-		"reaktor", "gang_reaktor_west", "gang_reaktor_ost":
-			return {"wand": Stoffe.paneel(Color(0.16, 0.2, 0.21), 2.2, 0.5, 0.6), "sockel": Stoffe.warnstreifen(), "hoehe": 0.6, "streifen": false,
-				"fuge": Color(0.2, 0.95, 0.8), "rippe": Stoffe.metall(Color(0.1, 0.12, 0.13), 0.5, 0.8), "fuell": 1.2}
-		"generator", "gang_generator":
-			return {"wand": Stoffe.schalbeton(Color(0.38, 0.34, 0.3)), "sockel": Stoffe.paneel(Color(0.42, 0.14, 0.07)), "hoehe": 2.0, "streifen": true,
-				"band": Color(0.95, 0.7, 0.1), "fuge": Color(1.0, 0.62, 0.22), "rippe": Stoffe.metall(Color(0.3, 0.1, 0.06), 0.55, 0.6)}
-		"kantine":
-			return {"wand": Stoffe.farbe(Color(0.56, 0.5, 0.38), 0.92), "sockel": Stoffe.fliesen(Color(0.26, 0.48, 0.4), 0.25), "hoehe": 1.7, "streifen": true,
-				"band": Color(0.85, 0.8, 0.62), "fuge": Color(1.0, 0.86, 0.62), "rippe": Stoffe.fliesen(Color(0.26, 0.48, 0.4), 0.25)}
-		"kueche":
-			return {"wand": Stoffe.beton(Color(0.5, 0.5, 0.47), 0.8, 0.35), "sockel": Stoffe.fliesen(Color(0.74, 0.76, 0.72), 0.25), "hoehe": 2.6, "streifen": false}
 		"geheimkammer", "gang_geheim":
 			return {"wand": Stoffe.schalbeton(Color(0.27, 0.27, 0.26)), "sockel": Stoffe.paneel(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
 		"haengebank":
@@ -246,14 +247,6 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.schalbeton(Color(0.4, 0.41, 0.4)), "sockel": Stoffe.paneel(Color(0.13, 0.2, 0.17)), "hoehe": 1.5, "streifen": true}
 		"archiv", "gang_archiv", "gang_archiv_nord":
 			return {"wand": Stoffe.schalbeton(Color(0.43, 0.41, 0.37)), "sockel": Stoffe.paneel(Color(0.26, 0.19, 0.13)), "hoehe": 1.4, "streifen": false}
-		"krankenstation", "isolierstation", "gang_isolier":
-			return {"wand": Stoffe.schalbeton(Color(0.56, 0.58, 0.56)), "sockel": Stoffe.fliesen(Color(0.62, 0.74, 0.7), 0.25), "hoehe": 2.0, "streifen": false}
-		"gang_kranken_lager", "gang_kranken_labor":
-			return {"wand": Stoffe.schalbeton(Color(0.42, 0.41, 0.39)), "sockel": Stoffe.paneel(Color(0.18, 0.3, 0.27)), "hoehe": 1.4, "streifen": true}
-		"pumpwerk", "gang_pumpwerk_kantine", "gang_pumpwerk_generator":
-			return {"wand": Stoffe.schalbeton(Color(0.33, 0.34, 0.33)), "sockel": Stoffe.paneel(Color(0.12, 0.22, 0.26)), "hoehe": 1.8, "streifen": true}
-		"schlafsaal_west", "gang_unterkuenfte_west":
-			return {"wand": Stoffe.schalbeton(Color(0.46, 0.44, 0.4)), "sockel": Stoffe.paneel(Color(0.3, 0.28, 0.18)), "hoehe": 1.3, "streifen": true}
 		"funkzentrale", "gang_funk_bank", "gang_funk_leitstand":
 			return {"wand": Stoffe.schalbeton(Color(0.4, 0.41, 0.4)), "sockel": Stoffe.paneel(Color(0.12, 0.17, 0.2)), "hoehe": 1.5, "streifen": true}
 		"lueftung", "gang_lueftung":
@@ -278,21 +271,31 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.beton(Color(0.5, 0.5, 0.48), 0.5, 0.3), "sockel": Stoffe.fliesen(Color(0.8, 0.8, 0.76), 0.3), "hoehe": 2.4, "streifen": false}
 		"privatlabor", "gang_privatlabor":
 			return {"wand": Stoffe.metall(Color(0.2, 0.22, 0.24), 0.4, 0.7), "sockel": Stoffe.farbe(Color(0.05, 0.06, 0.07), 0.5), "hoehe": 1.0, "streifen": false}
+	if raum.get("fels", false):
+		var f := FELS_ALT if raum.bereich == BunkerPlan.STOLLEN else FELS
+		return {"wand": Stoffe.fels(f), "sockel": null, "hoehe": 0.0, "streifen": false, "decke": Stoffe.fels(f.darkened(0.2))}
 	return {"wand": beton, "sockel": null, "hoehe": 0.0, "streifen": false}
 
 
-## Lichtfarbe der Hülle je Bereich, wo der Stil keine eigene nennt (Flügel, mittlere Etage)
-const FUGEN := {BunkerPlan.KRANKENSTATION: Color(0.7, 1.0, 0.9), BunkerPlan.PUMPWERK: Color(0.45, 0.9, 1.0), BunkerPlan.UNTERKUENFTE: Color(1.0, 0.82, 0.55),
-	BunkerPlan.HAENGEBANK: Color(1.0, 0.74, 0.4), BunkerPlan.LEITSTAND: Color(0.5, 1.0, 0.88), BunkerPlan.ARCHIV: Color(1.0, 0.8, 0.5),
+## Fels der Grube (Stollen, Krater) und der dunklere, ältere im Alten Stollen
+const FELS := Color(0.27, 0.26, 0.25)
+const FELS_ALT := Color(0.24, 0.21, 0.18)
+
+## Lichtfarbe der Hülle je Bereich, wo der Stil keine eigene nennt (mittlere Etage)
+const FUGEN := {BunkerPlan.HAENGEBANK: Color(1.0, 0.74, 0.4), BunkerPlan.LEITSTAND: Color(0.5, 1.0, 0.88), BunkerPlan.ARCHIV: Color(1.0, 0.8, 0.5),
 	BunkerPlan.FUNK: Color(0.6, 0.85, 1.0), BunkerPlan.LUEFTUNG: Color(0.75, 0.9, 1.0), BunkerPlan.WAFFENKAMMER: Color(1.0, 0.7, 0.35)}
 
 
-## Boden der Hallen: versiegelter Anstrich in der Farbe des Raums; nur wo Wasser steht (Pumpwerk, Lüftung, Schleuse,
-## Gänge, Kammer K), bleibt der nasse Beton mit Pfützen.
+## Boden der Hallen: versiegelter Anstrich in der Farbe des Raums; nur wo Wasser steht (Lüftung, Gänge, Kammer K),
+## bleibt der nasse Beton mit Pfützen.
 func _hallenboden(raum: Dictionary, anstrich: Dictionary) -> Material:
 	if raum.etage >= BunkerPlan.CHEFETAGE or raum.get("gang", false) or raum.name in ["pumpwerk", "lueftung", "schleuse", "geheimkammer"]:
 		return Stoffe.nasser_boden(Color(0.36, 0.37, 0.36))
 	return Stoffe.hallenboden(anstrich.get(raum.name, Color(0.33, 0.34, 0.33)))
+
+
+## Anstrich der Hallenböden je Raum
+const ANSTRICH := {"lokschuppen": Color(0.2, 0.21, 0.2), "brecherhalle": Color(0.33, 0.3, 0.25), "reaktor": Color(0.15, 0.2, 0.23)}
 
 
 func _raum(i: int) -> void:
@@ -302,16 +305,16 @@ func _raum(i: int) -> void:
 	var w := BunkerPlan.WAND
 	bau.ebene = ebene_von(raum.bereich)
 	_boden_y = raum.y
+	if raum.get("kaverne", false):
+		return   # der Krater baut sich selbst: Fels, Steg, Insel (kristallgrube/krater.gd)
 	var mitte := Vector3(r.get_center().x, _boden_y, r.get_center().y)
 	var boden: Material
 	match raum.boden:
 		"fliesen":
-			var hell := {"kantine": Color(0.5, 0.52, 0.5), "leitstand": Color(0.3, 0.34, 0.32), "isolierstation": Color(0.56, 0.62, 0.6)}
+			var hell := {"leitstand": Color(0.3, 0.34, 0.32), "lazarett": Color(0.6, 0.66, 0.6)}
 			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
 		"werk":
-			var anstrich := {"eingang": Color(0.3, 0.32, 0.29), "lager": Color(0.27, 0.31, 0.34), "generator": Color(0.34, 0.27, 0.23),
-				"reaktor": Color(0.16, 0.23, 0.24)}
-			boden = _hallenboden(raum, anstrich)
+			boden = _hallenboden(raum, ANSTRICH)
 		"marmor":
 			boden = Stoffe.schachbrett(Color(0.74, 0.72, 0.66), Color(0.07, 0.07, 0.08), 1.0)
 		"parkett":
@@ -325,17 +328,24 @@ func _raum(i: int) -> void:
 			boden = Stoffe.riffelblech(Color(0.2, 0.21, 0.22)) if raum.name == "ruestkammer" else Stoffe.hallenboden(Color(0.5, 0.52, 0.53), 2.0)
 		"kachel":
 			boden = Stoffe.schachbrett(Color(0.56, 0.53, 0.43), Color(0.13, 0.2, 0.17), 0.7)
+		"ziegel":
+			boden = Stoffe.pflaster()
+		"klinker":
+			boden = Stoffe.schachbrett(Color(0.5, 0.26, 0.16), Color(0.72, 0.66, 0.52), 0.6)
+		"fels":
+			boden = Stoffe.fels((FELS_ALT if raum.bereich == BunkerPlan.STOLLEN else FELS).darkened(0.25), 2.4)
 		_:
-			boden = _hallenboden(raum, {"eingang": Color(0.3, 0.32, 0.29), "lager": Color(0.27, 0.31, 0.34), "generator": Color(0.34, 0.27, 0.23),
-				"reaktor": Color(0.16, 0.23, 0.24)})
+			boden = _hallenboden(raum, ANSTRICH)
 	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
 		var t: Rect2 = teil
 		var b := bau.block(Vector3(t.get_center().x, _boden_y - 0.25, t.get_center().y), Vector3(t.size.x, 0.5, t.size.y), boden)
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_decke(r.grow(w), _boden_y + h, raum.get("deckenloch", Rect2()))
-	_verdecker(mitte + Vector3(0, h + 0.25, 0), Vector3(r.size.x, 0.5, r.size.y), raum.get("deckenloch", Rect2()))
 	var stil := _stil(raum)
-	if raum.etage < BunkerPlan.CHEFETAGE and not raum.get("gang", false) and not stil.has("fuge") and not raum.name in ["schleuse", "kueche", "geheimkammer"]:
+	_decke(r.grow(w), _boden_y + h, raum.get("deckenloch", Rect2()), stil.get("decke"))
+	_verdecker(mitte + Vector3(0, h + 0.25, 0), Vector3(r.size.x, 0.5, r.size.y), raum.get("deckenloch", Rect2()))
+	# Lichtfuge und Pfetten nur noch in der mittleren Etage und im Herzen der Grube (Rüstkammer, Anzugraum mit eigenem Stil):
+	# Jede Station der Kristallgrube baut ihre eigene Hülle (kristallgrube/).
+	if raum.etage == 1 and not raum.get("gang", false) and not stil.has("fuge"):
 		stil["fuge"] = FUGEN.get(raum.bereich, Color(1.0, 0.86, 0.62))
 		stil["rippe"] = Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4)
 		if raum.name in ["haengebank", "funkzentrale"]:
@@ -343,7 +353,8 @@ func _raum(i: int) -> void:
 	for seite in BunkerPlan.seiten(r):
 		_wand(i, seite, stil)
 	if not raum.get("gang", false):
-		_traeger(r, h, raum.get("deckenloch", Rect2()), raum.get("edel", false))
+		if raum.etage > 0 or stil.has("fuge"):
+			_traeger(r, h, raum.get("deckenloch", Rect2()), raum.get("edel", false))
 		if stil.has("fuge"):
 			_huelle(i, stil)
 		var sonde := ReflectionProbe.new()
@@ -448,10 +459,11 @@ func _huelle(i: int, stil: Dictionary) -> void:
 
 
 ## Decke über dem Rechteck r, mit Loch (z. B. für den Förderschacht der Schachthalle).
-func _decke(r: Rect2, h: float, loch: Rect2) -> void:
+func _decke(r: Rect2, h: float, loch: Rect2, stoff: Variant = null) -> void:
+	var m: Material = stoff if stoff is Material else Stoffe.beton(Color(0.2, 0.2, 0.2), 0.9, 0.4)
 	for teil in _ohne_loch(r, loch):
 		var t: Rect2 = teil
-		bau.block(Vector3(t.get_center().x, h + 0.25, t.get_center().y), Vector3(t.size.x, 0.5, t.size.y), Stoffe.beton(Color(0.2, 0.2, 0.2), 0.9, 0.4))
+		bau.block(Vector3(t.get_center().x, h + 0.25, t.get_center().y), Vector3(t.size.x, 0.5, t.size.y), m)
 
 
 ## Rechteck r ohne das Loch, als bis zu vier Streifen (Nord, Süd, West, Ost).
