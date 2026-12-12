@@ -30,6 +30,7 @@ func _alle() -> void:
 	Sprache.setze("de")   # die Tests prüfen deutsche Texte, egal was Joni eingestellt hat
 	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
+	Grubengrusel.an = false   # Lauernde, Schreckmomente und Ereignisse würfeln: Hier löst sie nur teste_grusel gezielt aus
 	# Nur einen Teil laufen lassen (nach einem roten Lauf): … --script res://tests/test_ablauf.gd -- nur=run_ostweg,geisterschicht
 	# Geht für Teile, die ihre Szene selbst laden (teste_<name> ohne Argument).
 	var nur: PackedStringArray = []
@@ -292,6 +293,7 @@ func teste_bunker() -> void:
 	await teste_kristallgrube(b)
 	await teste_fahrzeuge(b)
 	await teste_schicht(b)
+	await teste_grusel(b)
 	await teste_tod(b)
 
 
@@ -706,6 +708,273 @@ func teste_schicht(b: Bunker) -> void:
 	sp.global_position = zurueck
 	sp.reset_physics_interpolation()
 	await warte(0.2)
+
+
+## Grusel der Kristallgrube (grusel/): Lauernde (liegen wie tot, stehen reglos, wachen durch Nähe, Helmlampe, Lärm und
+## Treffer auf), Schreckmomente, die vier Ereignisse der Grube, Grubenlampe, Strom-Show.
+func teste_grusel(b: Bunker) -> void:
+	var sp := b.spieler
+	var zurueck := sp.global_position
+	var g := b.grusel
+	b.regie.set_physics_process(false)
+	for k: Zombie in b.regie.lebend.duplicate():
+		k.zurueckziehen()
+	var kills_vorher: int = b.regie.statistik.kills   # hier sterben Zombies; die Statistik am Ende zählt nur den Kill aus teste_welle
+	var schild_vorher := sp.anzug.schild
+	sp.anzug.schild = 0                               # hier soll Schaden ankommen
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	pruefe(g != null and not Grubengrusel.an, "die Regie des Grusels steht; in den Tests würfelt sie nicht")
+	if g == null:
+		return
+	sp.global_position = BunkerPlan.START
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	# --- ein Platz im Lokschuppen, weit weg und nicht im Blick ---
+	var schuppen := BunkerPlan.raum("lokschuppen")
+	var platz := _grusel_platz(g, schuppen, true)
+	pruefe(not platz.is_empty(), "die Regie findet einen Platz für einen Liegenden")
+	if platz.is_empty():
+		return
+	var q: Vector3 = platz.ort
+	pruefe(q.distance_to(sp.global_position) >= Grusel.ABSTAND_SPIELER and not g._im_blick(q), "der Platz liegt weit weg und außer Sicht")
+	# --- der Liegende: wie tot, bis jemand vorbeigeht ---
+	var liegt := g.lauerer_stellen(q, 0.4, true)
+	await warte(0.3)
+	pruefe(liegt.lauert and liegt.liegt and liegt.verwest and liegt.zustand == Zombie.Zustand.AUFTAUCHEN, "ein Zombie liegt wie tot")
+	pruefe(not b.regie.lebend.has(liegt) and g.lauernde().has(liegt), "er zählt nicht zur Welle, solange er lauert")
+	pruefe(liegt._form.disabled and liegt.get_node_or_null("Lauern") == null and liegt.find_children("*", "Lauern", false, false).size() == 1, "über ihn steigt man hinweg, sein Wächter hängt an ihm")
+	var nah := _grusel_daneben(g, q, 6.0)
+	sp.global_position = nah
+	sp.reset_physics_interpolation()
+	await warte(0.8)
+	pruefe(liegt.lauert, "aus sechs Metern rührt er sich nicht")
+	sp.global_position = _grusel_daneben(g, q, 2.0)
+	sp.reset_physics_interpolation()
+	pruefe(await warte_bis(func(): return not liegt.lauert, 2.0), "geht man vorbei, wacht er auf")
+	pruefe(b.regie.lebend.has(liegt), "aufgewacht gehört er zur Welle")
+	pruefe(await warte_bis(func(): return liegt.zustand == Zombie.Zustand.JAGEN or liegt.zustand == Zombie.Zustand.ANGRIFF, 3.0), "er rappelt sich auf und jagt")
+	pruefe(not liegt._form.disabled and not liegt.liegt, "jetzt steht er im Weg")
+	var kills: int = b.regie.statistik.kills
+	liegt.treffer(1.0e6, &"kopf", liegt.global_position + Vector3(0, 1.6, 0), Vector3.FORWARD)
+	pruefe(liegt.ist_tot() and b.regie.statistik.kills == kills + 1 and not b.regie.lebend.has(liegt), "sein Tod zählt als Kill")
+	# --- der Stehende: reglos im Dunkeln, die Helmlampe lässt ihn losstürmen ---
+	pruefe(sp.kopflampe != null and is_instance_valid(sp.kopflampe), "der Spieler trägt eine Lampe am Helm")
+	sp.kopflampe.an = false
+	sp.global_position = BunkerPlan.START
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	var steht := g.lauerer_stellen(q, 0.0, false)
+	var sieben := _grusel_daneben(g, q, 7.0)
+	sp.global_position = sieben
+	sp.reset_physics_interpolation()
+	var hin := q - sieben
+	sp._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), 0.0)
+	await warte(1.0)
+	pruefe(steht.lauert and not steht.liegt and not steht._form.disabled, "ein Zombie steht reglos da, die Lampe ist aus")
+	sp.kopflampe.an = true
+	pruefe(await warte_bis(func(): return not steht.lauert, 3.0), "das Licht der Helmlampe weckt ihn")
+	pruefe(steht.tempo >= Zombie.STURM_TEMPO and steht.gang == Wellen.Gang.RENNEN, "und er stürmt los (Tempo %.1f)" % steht.tempo)
+	steht.treffer(1.0e6, &"kopf", steht.global_position + Vector3(0, 1.6, 0), Vector3.FORWARD)
+	# --- Treffer und Lärm wecken auch ---
+	sp.global_position = BunkerPlan.START
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	var dritter := g.lauerer_stellen(q, 1.0, true)
+	await warte(0.2)
+	var leben := dritter.leben
+	dritter.treffer(5.0, &"koerper", dritter.global_position, Vector3.FORWARD)
+	pruefe(not dritter.lauert and dritter.leben < leben, "ein Treffer weckt den Liegenden und tut ihm weh")
+	kills = b.regie.statistik.kills
+	dritter.treffer(1.0e6, &"kopf", dritter.global_position, Vector3.FORWARD)
+	pruefe(dritter.ist_tot() and b.regie.statistik.kills == kills + 1, "wer ihn im Aufstehen erledigt, bekommt den Kill")
+	var vierter := g.lauerer_stellen(q, 2.0, true)
+	await warte(0.2)
+	Tarnung.laerm(b.get_tree(), q + Vector3(30, 0, 0), 20.0)
+	pruefe(vierter.lauert, "ferner Lärm weckt ihn nicht")
+	Tarnung.laerm(b.get_tree(), q + Vector3(3, 0, 0), 20.0)
+	pruefe(not vierter.lauert, "Lärm gleich nebenan weckt ihn")
+	var wartet: int = b.regie.zu_spawnen
+	pruefe(b.regie.lebend.has(vierter), "er gehört jetzt zur Welle")
+	var lebende := b.regie.lebend.size()
+	vierter.zurueckziehen()
+	await warte(0.2)
+	pruefe(b.regie.lebend.size() == lebende - 1 and b.regie.zu_spawnen == wartet, "ein zurückgezogener Lauernder kommt nicht als neuer Zombie wieder")
+	# --- die Regie setzt selbst: nur in offenen Räumen, nie im Blick ---
+	var gesetzt := 0
+	for versuch in 4:
+		gesetzt += g.lauerer_setzen(2 - gesetzt)
+	pruefe(gesetzt >= 1 and g.lauernde().size() == gesetzt, "zu Beginn einer Welle legt die Regie Lauernde aus (%d)" % gesetzt)
+	for z in g.lauernde():
+		pruefe(b.offen.get(BunkerPlan.bereich_nahe(z.global_position), false) and BunkerPlan.etage_von(z.global_position.y) == 0, "Lauernde nur in offenen Räumen der Grube")
+		pruefe(z.global_position.distance_to(sp.global_position) >= Grusel.ABSTAND_SPIELER, "und nie nah am Spieler")
+		z.zurueckziehen()
+	await warte(0.2)
+	pruefe(g.lauernde().is_empty(), "danach lauert niemand mehr")
+	# --- Schreckmomente: nur Klang ---
+	pruefe(g.schreck_waehlen(sp) in ["", "stille", "atem", "fluestern", "klopfen"], "die Regie wählt einen Schreck nach der Lage")
+	var gesund := sp.gesundheit.wert
+	g.schreck("atem")
+	pruefe(sp.kamera.find_children("*", "AudioStreamPlayer3D", false, false).size() >= 1 and g.letzter_schreck == "atem", "Atem im Nacken: dicht hinter dem Ohr")
+	g.schreck("fluestern")
+	g.schreck("klopfen")
+	var raum_bus := AudioServer.get_bus_index(&"Raum")
+	var laut := AudioServer.get_bus_volume_db(raum_bus)
+	g.schreck("stille")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return AudioServer.get_bus_volume_db(raum_bus) < laut - 20.0, 3.0), "Stille vor dem Angriff: Die Welt sinkt weg")
+	pruefe(await warte_bis(func(): return is_equal_approx(AudioServer.get_bus_volume_db(raum_bus), laut), 12.0), "nach dem Sog ist alles wieder da")
+	Engine.time_scale = 1.0
+	pruefe(sp.gesundheit.wert == gesund, "ein Schreckmoment kostet kein Leben")
+	# --- Steinschlag: kündigt sich an, dann trifft er, was darunter steht ---
+	sp.global_position = BunkerPlan.START
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	var opfer := g.lauerer_stellen(q, 0.0, false)
+	var stein := g.ereignis_schicken("steinschlag", sp, q)
+	pruefe(stein != null and stein.art == "steinschlag" and not stein.gefallen, "Steinschlag: erst rieselt es")
+	pruefe(g.ereignis_schicken("grubengas", sp, q) == null, "nur ein Ereignis zur selben Zeit")
+	Engine.time_scale = 4.0
+	kills = b.regie.statistik.kills
+	pruefe(await warte_bis(func(): return stein.gefallen, Grusel.STEINSCHLAG_WARNUNG + 2.0), "dann fallen die Brocken")
+	pruefe(await warte_bis(func(): return opfer.ist_tot(), 3.0) and b.regie.statistik.kills == kills + 1, "wer darunter steht, wird erschlagen")
+	Engine.time_scale = 1.0
+	pruefe(sp.gesundheit.wert == gesund, "der Spieler stand weit genug weg")
+	stein.queue_free()
+	await warte(0.2)
+	# --- Grubengas: zehrt, ein Funke lässt es verpuffen ---
+	var gas := g.ereignis_schicken("grubengas", sp, q)
+	pruefe(gas != null and Grubenereignis.wolken.has(gas), "Grubengas: Eine Wolke steht")
+	sp.global_position = q + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	pruefe(await warte_bis(func(): return sp.gesundheit.wert < gesund, 2.0), "in der Wolke verliert man Leben")
+	sp.global_position = BunkerPlan.START
+	sp.reset_physics_interpolation()
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	var drin := g.lauerer_stellen(q, 0.0, false)
+	await warte(0.2)
+	Grubenereignis.funke(q + Vector3(40, 0, 0), 3.0)
+	pruefe(not gas.gezuendet, "eine ferne Explosion zündet nichts")
+	kills = b.regie.statistik.kills
+	Grubenereignis.funke(q + Vector3(2, 0, 0), 3.0)
+	pruefe(gas.gezuendet and not Grubenereignis.wolken.has(gas), "eine Granate in der Wolke zündet sie")
+	pruefe(await warte_bis(func(): return drin.ist_tot(), 2.0) and b.regie.statistik.kills == kills + 1, "die Verpuffung reißt mit, was darin steht")
+	var gas_id := gas.get_instance_id()   # keine freigegebenen Knoten in Lambdas fangen
+	pruefe(await warte_bis(func(): return not is_instance_id_valid(gas_id), 8.0), "danach ist die Wolke weg")
+	# ein Schuss durch die Wolke zündet sie auch
+	gas = g.ereignis_schicken("grubengas", sp, q)
+	var zehn := _grusel_daneben(g, q, 7.0)
+	sp.global_position = zehn
+	sp.reset_physics_interpolation()
+	hin = q - zehn
+	sp._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)) + 150.0, 0.0)
+	await warte(0.3)
+	gas._schuss(sp)
+	pruefe(not gas.gezuendet, "ein Schuss in die andere Richtung zündet nichts")
+	sp._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), -6.0)
+	await warte(0.3)
+	gas._schuss(sp)
+	pruefe(gas.gezuendet, "ein Schuss durch die Wolke zündet sie")
+	gas_id = gas.get_instance_id()
+	await warte_bis(func(): return not is_instance_id_valid(gas_id), 8.0)
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	# --- Kristallsingen: Zombies taumeln benommen zum Kristall ---
+	var fundort: Rect2 = BunkerPlan.raum("fundort").rechteck
+	sp.global_position = Vector3(fundort.get_center().x, 0.05, fundort.get_center().y)
+	sp.reset_physics_interpolation()
+	await warte(0.4)
+	pruefe((b.anker.get("kristalle", []) as Array).size() >= 10, "die leuchtenden Kristalle der Grube sind bekannt")
+	pruefe(g.ereignis_waehlen(sp) in Grusel.EREIGNISSE, "die Regie wählt ein Ereignis nach dem Ort")
+	var singen := g.ereignis_schicken("kristallsingen", sp)
+	pruefe(singen != null and not singen.kristall.is_empty() and singen.ort.distance_to(sp.global_position) < 24.0, "ein Kristall in der Nähe beginnt zu singen")
+	if singen != null:
+		var hoerer := g.lauerer_stellen(sp.global_position + Vector3(1.5, 0, 0), 0.0, false)
+		hoerer.aufwachen()
+		var schein: OmniLight3D = singen.kristall.schein
+		pruefe(await warte_bis(func(): return hoerer.bremse < 1.0 or hoerer._festgenietet > 0.0, 3.0), "wer es hört, taumelt benommen oder bleibt gebannt stehen")
+		pruefe(await warte_bis(func(): return schein.light_energy > float(singen.kristall.energie) * 1.3, 2.0), "der Kristall pulsiert")
+		Engine.time_scale = 4.0
+		var singen_id := singen.get_instance_id()
+		var ruhe := float(singen.kristall.energie)
+		pruefe(await warte_bis(func(): return not is_instance_id_valid(singen_id), Grusel.SINGEN_DAUER + 8.0), "nach ein paar Sekunden verstummt er")
+		pruefe(is_equal_approx(schein.light_energy, ruhe), "der Kristall leuchtet wieder wie zuvor")
+		Engine.time_scale = 1.0
+		pruefe(hoerer.ist_tot() or hoerer.bremse == 1.0, "danach laufen die Zombies wieder wie zuvor")
+		if not hoerer.ist_tot():
+			hoerer.zurueckziehen()
+	# --- Wasser: steigt am Kratergrund, alle waten langsam ---
+	sp.global_position = BunkerPlan.krater_punkt(200.0, 9.0, -BunkerPlan.KRATER_TIEFE + 0.05)
+	sp.reset_physics_interpolation()
+	await warte(0.4)
+	var wasser := g.ereignis_schicken("wasser", sp)
+	pruefe(wasser != null and wasser.pegel == 0.0 and sp.tempo_faktor == 1.0, "Wasser: Am Kratergrund beginnt es zu steigen")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return wasser.pegel > Grusel.WASSER_HOEHE * 0.8, 12.0), "es steigt auf gut einen halben Meter")
+	pruefe(sp.global_position.y < -BunkerPlan.KRATER_TIEFE + 1.0 and is_equal_approx(sp.tempo_faktor, Grusel.WASSER_TEMPO), "im Wasser watet man langsam (y %.1f, Faktor %.2f)" % [sp.global_position.y, sp.tempo_faktor])
+	var wasser_id := wasser.get_instance_id()
+	pruefe(await warte_bis(func(): return not is_instance_id_valid(wasser_id), Grusel.WASSER_DAUER + 10.0), "nach einer Weile läuft es wieder ab")
+	Engine.time_scale = 1.0
+	pruefe(sp.tempo_faktor == 1.0, "danach läuft man wieder normal")
+	# --- Grubenlampe: die einfache Lampe zur Marke, das Anzugmodul macht sie stärker ---
+	sp.kopflampe.queue_free()
+	sp.kopflampe = null
+	await warte(0.1)
+	pruefe(sp.grubenlampe_nehmen() and sp.kopflampe.einfach and not sp.kopflampe.mit_akku, "zur Marke gibt es eine Grubenlampe ohne Akku")
+	pruefe(is_equal_approx(sp.kopflampe.licht.spot_range, Kopflampe.REICHWEITE * float(Kopflampe.GRUBENLAMPE.reichweite)), "sie leuchtet nicht so weit wie die Kopflampe")
+	pruefe(not sp.grubenlampe_nehmen(), "eine zweite gibt es nicht")
+	sp.kopflampe_anlegen()
+	pruefe(sp.kopflampe.stufe == 1 and sp.kopflampe.licht.spot_range > Kopflampe.REICHWEITE, "das Anzugmodul rüstet sie auf")
+	# --- Strom-Show: Station für Station ---
+	var unten := {}
+	for raum: Dictionary in BunkerPlan.RAEUME:
+		if raum.etage == 0:
+			unten[raum.bereich] = true
+	pruefe(b.licht.verzug_fuer.is_valid() and g._rang.size() == unten.size() and int(g._rang.get(BunkerPlan.TURBINE, -1)) == 0, "die Stationen schalten der Reihe nach, die Turbinenhalle zuerst")
+	pruefe(is_equal_approx(g._strom_verzug(b.licht.generator), Grusel.strom_verzug(0)) and g._strom_verzug(Vector3(0, BunkerPlan.ETAGE_HOEHE + 1.0, 0)) < 0.0, "oben schaltet das Licht wie bisher")
+	pruefe(g._strom_verzug(Vector3(0, 0.5, 5.0)) > Grusel.strom_verzug(0), "die Schachthalle kommt später als die Turbinenhalle")
+	g._schuetz(BunkerPlan.TURBINE)
+	# aufräumen
+	b.regie.statistik.kills = kills_vorher
+	sp.anzug.schild = schild_vorher
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	b.regie.set_physics_process(true)
+	sp.global_position = zurueck
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+
+
+## Nur der Grusel, mit eigenem Bunker (… -- nur=grusel_allein).
+func teste_grusel_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	b.spieler.kopflampe_anlegen()
+	await teste_grusel(b)
+
+
+func _grusel_platz(g: Grubengrusel, raum: Dictionary, liegend: bool) -> Dictionary:
+	for versuch in 400:
+		var platz := g._platz_in(raum, liegend)
+		if not platz.is_empty() and not _grusel_daneben(g, platz.ort, 2.0, true).is_equal_approx(Vector3.INF) \
+				and not _grusel_daneben(g, platz.ort, 7.0, true).is_equal_approx(Vector3.INF):
+			return platz
+	return {}
+
+
+## Freier Punkt in diesem Abstand neben q, von dem aus man q sieht (für den Spieler). streng: INF, wenn keiner passt.
+func _grusel_daneben(g: Grubengrusel, q: Vector3, abstand: float, streng := false) -> Vector3:
+	var raum := g.bunker.get_world_3d().direct_space_state
+	var karte := g.bunker.get_world_3d().navigation_map
+	for i in 16:
+		var w := i * TAU / 16.0
+		var p := q + Vector3(cos(w), 0.0, sin(w)) * abstand
+		var nah := NavigationServer3D.map_get_closest_point(karte, p)
+		if Vector2(nah.x - p.x, nah.z - p.z).length() > 0.3 or absf(nah.y - q.y) > 0.4 or not g._frei(p, false, 0.0):
+			continue
+		if raum.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.6, 0), q + Vector3(0, 1.1, 0), 1)).is_empty():
+			return p + Vector3(0, 0.05, 0)
+	return Vector3.INF if streng else q + Vector3(abstand, 0.05, 0)
 
 
 ## Grubenbahn und Seilbahn (fahrzeuge/): aufsteigen, fahren, rammen, Weiche, Ausbau am Kran, Schott, Deck, Bordgeschütz,

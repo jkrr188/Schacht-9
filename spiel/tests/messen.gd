@@ -25,6 +25,7 @@ const ANSICHTEN := {
 
 
 func _init() -> void:
+	Grubengrusel.an = false   # nichts Gewürfeltes in der Messung (Lauernde, Schreckmomente, Ereignisse der Grube)
 	var wahl := {}
 	for a in OS.get_cmdline_user_args():
 		var teile := a.split("=", true, 1)

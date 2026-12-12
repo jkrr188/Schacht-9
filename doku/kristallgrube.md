@@ -103,6 +103,44 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
 - Alle Zahlen (Preise, Stärken) sind geschätzt und nicht probegespielt.
 - Sichtkontrolle: `foto.gd maschine=eisen:offen maschinenweite=1.2 maschinennick=-38`, `marke=steiger brett=2.4`.
 
+## Grusel (`spiel/grusel/`)
+- **Verwest und zerfetzt**: Die Belegschaft der Kristallgrube ist verwest (`werte.verwest`, die Regie setzt es für Etage 0):
+  graue, fleckige Haut, schwarze Augenhöhlen mit einem Rest Glut, hängender Kiefer, die Kluft verblichen und in Fetzen,
+  Rippen und Knochen in den Rissen. Der kantige Pixel-Stil bleibt: `ZombieKoerper.verwesen` färbt die Sorte um,
+  `Blockmaler._verwest` und `_gesicht_verwest` malen den Rest; der Bau liegt je Sorte unter „sorte+verwest“ im Speicher.
+  Oben im Bunker sehen die Zombies aus wie bisher.
+- **Totstellen und Lauern** (`Zombie.lauern`, `aufwachen`; `Lauern` hängt als Wächter am Zombie): Ab Welle 2 legt die
+  `Grubengrusel`-Regie zu Beginn jeder Welle Zombies in offene Räume der Grube, nie im Blick eines Spielers, nie am Gleis
+  oder vor einem Einstieg (`Grusel.platz_taugt`, höchstens `LAUER_MAX` zugleich). Der **Liegende** liegt wie eine Leiche
+  (man steigt über ihn) und springt auf, wenn jemand vorbeigeht; geduckt kommt man näher heran und kann ihn im Liegen
+  erledigen. Der **Stehende** steht reglos an einer Wand, meist mit dem Rücken zum Raum, und stürmt los, sobald ihn das
+  Licht einer Helmlampe trifft (`Grusel.im_kegel`, freie Sicht) oder jemand ihn fast berührt. Lärm gleich nebenan und
+  Treffer wecken beide. Lauernde zählen erst zur Welle, wenn sie wach sind (`Regie.lauerer_anmelden`); ihr Tod zählt
+  immer als Kill. Im Run kommen sie mit jedem Abschnitt von Akt 1.
+- **Grubenlampe**: Zur ersten Schichtmarke gehört eine einfache Lampe am Helm (`Spieler.grubenlampe_nehmen`, Aktion
+  „lampe“): ohne Akku, schwächer und enger als die Kopflampe (`Kopflampe.GRUBENLAMPE`). Das Anzugmodul „Kopflampe“ rüstet
+  sie auf. Ihr Licht verrät einen wie bisher – und weckt, was im Dunkeln steht.
+- **Schreckmomente** (dosiert: alle 45 bis 95 Sekunden höchstens einer, nur Klang, nie Schaden): `Grusel.schreck_fuer`
+  wählt nach der Lage. Zombies nah, aber ahnungslos: **Stille** (Welt und Musik sinken weg, dann schwillt ein Sog an und
+  reißt ab; wer in der Nähe sucht, kommt nachsehen). Im Dunkeln: **Atem im Nacken** (dicht hinter dem Ohr, die Lampe
+  zuckt) oder **Flüstern** von hinten. Sonst Flüstern oder **Klopfzeichen** aus dem Berg (dreimal, Pause, dreimal). Mitten
+  im Kampf kommt keiner.
+- **Lebendige Grube** (`Grubenereignis`, alle 70 bis 130 Sekunden eines, nie zwei zugleich): **Steinschlag** (es rieselt
+  gut zwei Sekunden von der Firste, dann fallen Brocken: 35 Schaden, Zombies darunter sind erschlagen, weithin zu hören),
+  **Grubengas** (eine gelbgrüne Wolke kriecht am Boden und zehrt; ein Schuss hinein oder eine Granate lässt sie
+  verpuffen und reißt mit, was darin steht), **Kristallsingen** (ein leuchtender Kristall in der Nähe singt neun
+  Sekunden: Zombies taumeln benommen zu ihm hin und bleiben vor ihm gebannt stehen), **Wasser** (am Kratergrund steigt es
+  auf gut einen halben Meter, alle waten langsam). Wo was kommt, wählt `Grusel.ereignis_fuer` (im rohen Fels öfter
+  Steinschlag, Wasser nur am Grund, Singen nur bei Kristallen).
+- **Strom-Show**: Beim Hauptschalter springt das Licht Station für Station an, vom Generator in der Turbinenhalle aus um
+  den Ring (`Beleuchtung.verzug_fuer`, `strom_kommt`); in jeder Station schlägt hörbar ein Schütz ein.
+- Klänge gebacken in `klang/gruselklang.gd` (`backen.gd -- grusel`). Stellschrauben in fremden Ordnern: `Zombie.bremse`,
+  `Spieler.tempo_faktor`, `Beleuchtung.verzug_fuer`, `Grubenereignis.funke` (Granate). Tests schalten das Gewürfelte mit
+  `Grubengrusel.an = false` ab (`foto.gd` ebenso) und lösen gezielt aus: `test_ablauf.gd -- nur=grusel_allein`.
+- Alle Zahlen (Abstände, Pausen, Schaden) sind geschätzt und nicht probegespielt.
+- Sichtkontrolle: `foto.gd gegner=kumpel verwest=1 lauern=mix`, `lauerer=x:z:gier:liegt` oder `lauerer=kaue:3`,
+  `grubenlampe=1`, `ereignis=grubengas ereignisort=x:z ereigniszeit=4`.
+
 ## Was noch kommt
 1. ✓ Neuer Grundriss: Krater, Stollen, Stationen mit eigenen Hüllen, Blender-Modelle; alles Bestehende umgezogen.
 2. ✓ Grubenbahn (selbst fahren: Fahrhebel, Weiche, erst Handdraisine, dann Lok mit Räumer, Scheinwerfer, Bordgeschütz;
@@ -110,8 +148,8 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
 3. ✓ Schichtmarken am Markenbrett (sechs Rollen, die sich im Koop ergänzen), je Station eine Maschine mit eigenem Zweig
    (1 aus 3): siehe „Schicht“. Run-Modus mit Weggabelungen (West über Brecherhalle und Stimmlabor, Ost über Kaue und
    Turbinenhalle): `doku/run-modus.md`.
-4. Grusel: Zombies verwest und zerfetzt, Totstellen und Lauern, dosierte Klänge; lebendige Grube (Steinschlag, Grubengas,
-   singende Kristalle, steigendes Wasser), Strom-Show, Helmlampe.
+4. ✓ Grusel: Zombies verwest und zerfetzt, Totstellen und Lauern, dosierte Klänge; lebendige Grube (Steinschlag, Grubengas,
+   singende Kristalle, steigendes Wasser), Strom-Show, Grubenlampe am Helm: siehe „Grusel“.
 5. Geheimquest „Die letzte Schicht“, Zwischenbosse, Finale an der Förderinsel (Obersteiger, dann Mutterader) mit Sieg.
 
 Alles wird für vier Spieler mitgedacht (Endziel: Koop zu viert).

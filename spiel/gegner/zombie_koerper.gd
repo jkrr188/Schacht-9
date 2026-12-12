@@ -169,7 +169,8 @@ static var _bauten := {}
 
 
 ## Baut einen Blockmann der Sorte unter „eltern“ und gibt ihn zurück.
-static func laden(eltern: Node3D, sorte: String) -> Blockfigur:
+## verwest: die verweste, zerfetzte Fassung der Sorte (Belegschaft der Kristallgrube), mit eigenem Atlas.
+static func laden(eltern: Node3D, sorte: String, verwest := false) -> Blockfigur:
 	if not SORTEN.has(sorte):
 		sorte = VARIANTEN[0]
 	var werte: Dictionary = SORTEN[sorte]
@@ -187,7 +188,7 @@ static func laden(eltern: Node3D, sorte: String) -> Blockfigur:
 		for name in SCHLEIFEN:
 			if anim.has_animation(name):
 				anim.get_animation(name).loop_mode = Animation.LOOP_LINEAR
-	var bau := bau_fuer(sorte, skelett)
+	var bau := bau_fuer(sorte, skelett, verwest)
 	var figur := Blockfigur.new()
 	figur.name = "Blockmann"
 	figur.add_child(modell)
@@ -231,10 +232,13 @@ static func zonen_schalten(liste: Array[Area3D], an: bool) -> void:
 
 
 ## Netze, Haut, Stoff und Teile einer Sorte – einmal gebaut, dann für alle Zombies dieser Sorte geteilt.
-static func bau_fuer(sorte: String, skelett: Skeleton3D) -> Dictionary:
-	if _bauten.has(sorte):
-		return _bauten[sorte]
+static func bau_fuer(sorte: String, skelett: Skeleton3D, verwest := false) -> Dictionary:
+	var schluessel := sorte + ("+verwest" if verwest else "")
+	if _bauten.has(schluessel):
+		return _bauten[schluessel]
 	var werte: Dictionary = SORTEN[sorte]
+	if verwest:
+		werte = verwesen(werte)
 	var liste := teile(skelett, werte)
 	var flaechen: Array[Dictionary] = []
 	var groessen: Array[Vector2i] = []
@@ -255,7 +259,7 @@ static func bau_fuer(sorte: String, skelett: Skeleton3D) -> Dictionary:
 	bild.fill(Color(0.1, 0.1, 0.1))
 	leucht.fill(Color.BLACK)
 	var zufall_maler := RandomNumberGenerator.new()
-	zufall_maler.seed = hash(sorte)
+	zufall_maler.seed = hash(schluessel)
 	for i in flaechen.size():
 		var f: Dictionary = flaechen[i]
 		var r := Rect2i(orte[i], groessen[i])
@@ -298,8 +302,23 @@ static func bau_fuer(sorte: String, skelett: Skeleton3D) -> Dictionary:
 	for netz: ArrayMesh in [bau.koerper, bau.kopf, bau.kopf_frei]:
 		if netz.get_surface_count() > 0:
 			netz.surface_set_material(0, stoff)
-	_bauten[sorte] = bau
+	_bauten[schluessel] = bau
 	return bau
+
+
+## Die verweste Fassung einer Sorte: graue, fleckige Haut, verblichene und verdreckte Kluft; der Blockmaler malt dazu
+## schwarze Augenhöhlen, den hängenden Kiefer und die Fetzen (Blockmaler._verwest).
+static func verwesen(werte: Dictionary) -> Dictionary:
+	var w := werte.duplicate()
+	w["verwest"] = true
+	var haut: Color = werte.haut
+	w["haut"] = haut.lerp(Color(0.4, 0.42, 0.38), 0.72)
+	for k: String in ["stoff", "hose", "schuhe", "kappe"]:
+		if werte.has(k):
+			var c: Color = werte[k]
+			var grau := c.get_luminance()
+			w[k] = c.lerp(Color(grau, grau, grau * 0.92), 0.45) * 0.78
+	return w
 
 
 ## Ein einzelner Kasten als starres Netz um seine eigene Mitte, ohne Skalierung (für lose Brocken). Einmal gebaut, dann geteilt.

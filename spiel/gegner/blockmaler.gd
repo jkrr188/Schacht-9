@@ -7,6 +7,7 @@ extends RefCounted
 
 const BLUT := Color(0.36, 0.035, 0.03)
 const BLUT_ALT := Color(0.2, 0.03, 0.02)
+const FLEISCH := Color(0.3, 0.07, 0.065)   ## offenes, altes Fleisch (Verweste)
 const DRECK := Color(0.2, 0.17, 0.12)
 const DUNKEL := Color(0.05, 0.035, 0.03)
 ## Grundfarbe der Oberteile (beim Overall die Hosenfarbe der Sorte, darunter ein graues T-Shirt)
@@ -80,6 +81,8 @@ static func flaeche(bild: Image, leucht: Image, r: Rect2i, sorte: Dictionary, te
 			_bein(l, sorte, art, seite, seite == aussen, z)
 		"schuh":
 			_schuh(l, sorte, seite, z)
+	if sorte.get("verwest", false):
+		_verwest(l, sorte, art, seite, z)
 	_flecken(l, art, seite, z)
 	if art == "brust" and seite == "vorne" and "kern" in sorte.get("extras", []):
 		_kern(l, sorte)
@@ -142,6 +145,9 @@ static func _kopf(l: Leinwand, s: Dictionary, seite: String, z: RandomNumberGene
 
 
 static func _gesicht(l: Leinwand, s: Dictionary, z: RandomNumberGenerator) -> void:
+	if s.get("verwest", false):
+		_gesicht_verwest(l, s, z)
+		return
 	var haut: Color = s.haut
 	var augen: Color = s.augen
 	var glatze: bool = s.get("glatze", false)
@@ -216,6 +222,117 @@ static func _gesicht(l: Leinwand, s: Dictionary, z: RandomNumberGenerator) -> vo
 		l.rechteck(links_x - 1, ay - 1, rechts_x + bw - links_x + 2, 3, glas)
 		l.setze(links_x, ay - 1, Color(0.4, 0.42, 0.45))   # Glanz
 		l.setze(rechts_x, ay - 1, Color(0.4, 0.42, 0.45))
+
+
+## Gesicht der Verwesten: schwarze Augenhöhlen (in einer glimmt tief drin ein letzter Funke), weggefaulte Nase, der
+## Kiefer hängt schief herab und lässt den Mund bis zum Kinn offen stehen, eine Wange ist bis zum Mundwinkel gerissen.
+static func _gesicht_verwest(l: Leinwand, s: Dictionary, z: RandomNumberGenerator) -> void:
+	var haut: Color = s.haut
+	var zahn := Color(0.66, 0.62, 0.44)
+	if not s.get("glatze", false):
+		var haare: Color = s.get("haare", Color.BLACK)
+		for x in l.w:
+			if z.randf() < 0.45:
+				l.setze(x, 0, _rauschen(haare * 0.8, z, 0.1))   # schüttere Reste
+	for i in 4:   # Leichenflecken
+		l.rechteck(z.randi_range(0, l.w - 2), z.randi_range(1, l.h - 2), 2, z.randi_range(1, 2), haut * Color(0.6, 0.68, 0.62))
+	var ay := int(l.h * 0.34)
+	var bw := maxi(3, int(l.w * 0.27))
+	var links_x := maxi(1, int(l.w * 0.13))
+	var rechts_x := l.w - links_x - bw
+	var glimmt := z.randi_range(0, 1)
+	var hoehle := Color(0.012, 0.01, 0.01)
+	for i in 2:
+		var x0 := links_x if i == 0 else rechts_x
+		l.rechteck(x0 - 1, ay - 1, bw + 2, 1, haut * 0.42)             # eingefallener Rand
+		l.rechteck(x0, ay, bw, 3, hoehle)                               # schwarze Höhle
+		l.setze(x0 - 1, ay + 1, haut * 0.45)
+		l.setze(x0 + bw, ay + 1, haut * 0.45)
+		l.rechteck(x0, ay + 3, bw, 1, haut * Color(0.58, 0.48, 0.6))
+		if i == glimmt:
+			l.leuchte(x0 + bw / 2, ay + 1, (s.augen as Color) * 0.2)     # ein letzter Funke
+	var nx := l.w / 2
+	l.setze(nx - 1, ay + 4, hoehle)
+	l.setze(nx, ay + 4, hoehle)
+	l.setze(nx - 1, ay + 3, haut * 0.55)
+	l.setze(nx, ay + 3, haut * 0.55)
+	# hängender Kiefer
+	var my := int(l.h * 0.62)
+	var mb := maxi(4, int(l.w * 0.6))
+	var mx := (l.w - mb) / 2
+	var schief := z.randf() < 0.5
+	for x in range(mx, mx + mb):
+		var t := float(x - mx) / maxf(mb - 1, 1.0)
+		var tief := maxi(2, l.h - my - 1 - int((t if schief else 1.0 - t) * 2.5))
+		for y in range(my, mini(l.h, my + tief)):
+			l.setze(x, y, Color(0.07, 0.012, 0.012))
+		if (x + my) % 2 == 0:
+			l.setze(x, my, zahn)                                          # obere Zähne
+		if z.randf() < 0.45:
+			l.setze(x, mini(l.h - 1, my + tief - 1), zahn * 0.78)         # Stümpfe im Unterkiefer
+		if my + tief < l.h:
+			l.setze(x, my + tief, haut * 0.5)                             # Kinn im Schatten
+	var wx := clampi(mx - 2 if schief else mx + mb, 0, l.w - 2)
+	l.rechteck(wx, my - 1, 2, 3, FLEISCH)                                 # gerissene Wange
+	l.setze(wx + (1 if schief else 0), my, zahn * 0.9)                    # Backenzahn liegt frei
+	var tropfen := mx + z.randi_range(1, mb - 2)
+	for y in range(my + 1, l.h):
+		if z.randf() < 0.7:
+			l.setze(tropfen, y, BLUT_ALT)
+
+
+## Verwesung und Fetzen auf allem außer dem Gesicht: Risse in der Kluft, durch die Haut oder Fleisch schaut, ausgefranste
+## Säume an Unterarm und Unterschenkel, Dreck, altes Blut; am Kopf Wunden bis auf den Knochen.
+static func _verwest(l: Leinwand, s: Dictionary, art: String, seite: String, z: RandomNumberGenerator) -> void:
+	var haut: Color = s.haut
+	var knochen := Color(0.72, 0.68, 0.55)
+	# alles verblichen und verdreckt: Farbe halb zu Grau, dunkler; Stoff stärker als Haut
+	var kleidung := art != "kopf" and art != "stumpf"
+	for i in l.pixel.size():
+		var c := l.pixel[i]
+		var grau := c.get_luminance()
+		c = c.lerp(Color(grau * 0.98, grau, grau * 0.9, c.a), 0.5 if kleidung else 0.2)
+		l.pixel[i] = Color(c.r * (0.74 if kleidung else 0.86), c.g * (0.76 if kleidung else 0.88), c.b * (0.74 if kleidung else 0.84), c.a)
+	match art:
+		"kopf":
+			if seite == "vorne" or seite == "unten":
+				return
+			for i in 3:
+				l.rechteck(z.randi_range(0, l.w - 2), z.randi_range(0, l.h - 2), 2, 2, haut * Color(0.6, 0.68, 0.62))
+			if seite != "oben" and z.randf() < 0.8:
+				var wx := z.randi_range(1, maxi(1, l.w - 4))
+				var wy := z.randi_range(int(l.h * 0.3), maxi(int(l.h * 0.3), l.h - 4))
+				l.rechteck(wx, wy, 3, 3, FLEISCH)
+				l.setze(wx + 1, wy + 1, knochen)
+				l.abdunkeln(wx + 3, wy + 1, 0.5)
+		"brust", "bauch", "becken", "arm_o", "arm_u", "bein_o", "bein_u":
+			if seite == "oben" or seite == "unten":
+				return
+			for i in z.randi_range(1, 3):   # Risse
+				var x := z.randi_range(0, l.w - 1)
+				var y0 := z.randi_range(0, maxi(0, l.h - 3))
+				var lang := z.randi_range(2, maxi(3, l.h / 2))
+				var darunter := haut * 0.82 if z.randf() < 0.65 else FLEISCH
+				for y in range(y0, mini(l.h, y0 + lang)):
+					var xx := x + (1 if y % 3 == 0 else 0)
+					l.setze(xx, y, _rauschen(darunter, z, 0.05))
+					l.abdunkeln(xx - 1, y, 0.55)
+			if art == "arm_u" or art == "bein_u":   # ausgefranster Saum, darunter die graue Haut
+				for x in l.w:
+					var ab := l.h - z.randi_range(1, maxi(2, l.h / 3))
+					for y in range(ab, l.h):
+						l.setze(x, y, _rauschen(haut, z, 0.07))
+					l.abdunkeln(x, ab - 1, 0.55)
+			if art == "brust" and seite == "vorne" and z.randf() < 0.7:   # Rippen schauen durch
+				var rx := z.randi_range(1, maxi(1, l.w - 6))
+				var ry := z.randi_range(int(l.h * 0.35), maxi(int(l.h * 0.35), l.h - 6))
+				l.rechteck(rx, ry, 5, 5, FLEISCH * 0.8)
+				for y in [ry + 1, ry + 3]:
+					l.rechteck(rx, y, 5, 1, knochen)
+			for i in maxi(2, l.w * l.h / 9):   # Dreck
+				l.abdunkeln(z.randi_range(0, l.w - 1), z.randi_range(0, l.h - 1), 0.62)
+			if z.randf() < 0.5:
+				l.rechteck(z.randi_range(0, maxi(0, l.w - 2)), z.randi_range(0, maxi(0, l.h - 3)), 2, 3, BLUT_ALT)
 
 
 static func _kappe(l: Leinwand, s: Dictionary, art: String, seite: String, z: RandomNumberGenerator) -> void:

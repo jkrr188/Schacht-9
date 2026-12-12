@@ -39,6 +39,7 @@ func _alle() -> void:
 	teste_etagen_gegner()
 	teste_run()
 	teste_schicht()
+	teste_grusel()
 	teste_runkarten()
 	teste_wellen(pistole)
 	teste_konto()
@@ -2219,6 +2220,72 @@ func teste_herausforderungen() -> void:
 
 
 # --- Schicht: Marken und Stationsmaschinen ----------------------------------------------------------
+
+## Grusel der Kristallgrube (grusel/grusel.gd): Lauernde, Schreckmomente, Ereignisse, Strom-Show – nur die Rechenlogik.
+func teste_grusel() -> void:
+	# Lauernde: erst ab Welle LAUER_AB, mit den Wellen mehr, zusammen nie über LAUER_MAX
+	pruefe(Grusel.lauerer_fuer(1, 0) == 0 and Grusel.lauerer_fuer(Grusel.LAUER_AB, 0) == 1, "ab Welle %d lauert der erste Zombie" % Grusel.LAUER_AB)
+	pruefe(Grusel.lauerer_fuer(8, 0) > Grusel.lauerer_fuer(2, 0), "spätere Wellen bringen mehr Lauernde")
+	pruefe(Grusel.lauerer_fuer(30, Grusel.LAUER_MAX - 1) == 1 and Grusel.lauerer_fuer(30, Grusel.LAUER_MAX) == 0, "nie mehr als %d Lauernde zugleich" % Grusel.LAUER_MAX)
+	# Aufwachen: Der Liegende springt auf, wenn man vorbeigeht; geduckt kommt man näher heran
+	var z := Vector3(0, 0, 0)
+	pruefe(Grusel.weckt(true, z, Vector3(2.0, 0, 0), false, false) == "nah", "an einem Liegenden kommt man aufrecht nicht vorbei")
+	pruefe(Grusel.weckt(true, z, Vector3(2.0, 0, 0), true, false) == "", "geduckt schleicht man an ihm vorbei")
+	pruefe(Grusel.weckt(true, z, Vector3(1.2, 0, 0), true, false) == "nah", "ganz nah wacht er trotzdem auf")
+	pruefe(Grusel.weckt(true, z, Vector3(2.0, 0, 0), false, true) == "nah" and Grusel.weckt(true, z, Vector3(6.0, 0, 0), false, true) == "", "Licht weckt einen Liegenden nicht")
+	# der Stehende: reglos im Dunkeln, das Licht der Helmlampe lässt ihn losstürmen
+	pruefe(Grusel.weckt(false, z, Vector3(6.0, 0, 0), false, false) == "", "ohne Licht bleibt der Stehende reglos")
+	pruefe(Grusel.weckt(false, z, Vector3(6.0, 0, 0), false, true) == "licht", "die Helmlampe weckt den Stehenden")
+	pruefe(Grusel.weckt(false, z, Vector3(1.8, 0, 0), false, false) == "nah", "wer ihn fast berührt, weckt ihn auch ohne Licht")
+	pruefe(Grusel.weckt(false, z, Vector3(1.0, 4.0, 0), false, true) == "", "eine Etage höher weckt niemanden")
+	var lampe := Vector3(0, 1.6, 0)
+	pruefe(Grusel.im_kegel(lampe, Vector3.FORWARD, Vector3(0, 1.2, -10.0), 24.0, 27.0), "geradeaus im Kegel der Lampe")
+	pruefe(not Grusel.im_kegel(lampe, Vector3.FORWARD, Vector3(0, 1.2, -16.0), 24.0, 27.0), "am Ende der Reichweite ist das Licht zu schwach")
+	pruefe(not Grusel.im_kegel(lampe, Vector3.FORWARD, Vector3(9.0, 1.2, -8.0), 24.0, 27.0), "neben dem Kegel bleibt er im Dunkeln")
+	pruefe(not Grusel.im_kegel(lampe, Vector3.FORWARD, Vector3(0, 1.2, 6.0), 24.0, 27.0), "hinter der Lampe ist kein Licht")
+	# Schreckmomente: je Lage ein anderer, mitten im Kampf keiner
+	pruefe(Grusel.schreck_fuer(5.0, false, true, 0.5) == "", "mitten in der Jagd kein Schreckmoment")
+	pruefe(Grusel.schreck_fuer(10.0, false, false, 0.5) == "stille", "Zombies nah, aber ahnungslos: Stille vor dem Angriff")
+	pruefe(Grusel.schreck_fuer(INF, true, false, 0.2) == "atem" and Grusel.schreck_fuer(INF, true, false, 0.8) == "fluestern", "im Dunkeln: Atem im Nacken oder Flüstern")
+	pruefe(Grusel.schreck_fuer(INF, false, false, 0.2) == "fluestern" and Grusel.schreck_fuer(INF, false, false, 0.9) == "klopfen", "im Licht: Flüstern oder Klopfzeichen")
+	pruefe(Grusel.SCHRECK_PAUSE.x >= 30.0, "Schreckmomente bleiben selten (dosiert)")
+	# Platz für einen Lauernden
+	var gleis := BunkerPlan.gleis_punkte()
+	var frei := Vector3(3.0, 0, 5.0)
+	while not Grusel.platz_taugt(frei, [], [], [], gleis) and frei.x < 60.0:
+		frei.x += 1.0
+	pruefe(Grusel.platz_taugt(frei, [frei + Vector3(20, 0, 0)], [frei + Vector3(0, 0, 9)], [frei + Vector3(4, 0, 0)], gleis), "ein freier Platz taugt")
+	pruefe(not Grusel.platz_taugt(frei, [frei + Vector3(8, 0, 0)], [], [], gleis), "nicht in der Nähe eines Spielers")
+	pruefe(not Grusel.platz_taugt(frei, [], [frei + Vector3(3, 0, 0)], [], gleis), "nicht neben einem anderen Lauernden")
+	pruefe(not Grusel.platz_taugt(frei, [], [], [frei + Vector3(1, 0, 1)], gleis), "nicht vor einem Einstieg")
+	pruefe(not Grusel.platz_taugt(gleis[3], [], [], [], gleis), "nicht auf dem Gleis")
+	# Ereignisse der Grube
+	var arten := {}
+	for i in 40:
+		var art := Grusel.ereignis_fuer(false, false, false, "", i / 40.0)
+		arten[art] = true
+		pruefe(art in Grusel.EREIGNISSE, "Ereignis %s gibt es" % art)
+	pruefe(arten.has("steinschlag") and arten.has("grubengas") and not arten.has("wasser") and not arten.has("kristallsingen"), "ohne Kristalle und fern vom Grund: nur Steinschlag und Gas (%s)" % [arten.keys()])
+	arten.clear()
+	for i in 40:
+		arten[Grusel.ereignis_fuer(true, true, true, "steinschlag", i / 40.0)] = true
+	pruefe(arten.has("wasser") and arten.has("kristallsingen") and not arten.has("steinschlag"), "am Kratergrund steigt auch das Wasser, und nichts kommt zweimal hintereinander (%s)" % [arten.keys()])
+	pruefe(Grusel.EREIGNIS_PAUSE.x >= 60.0 and Grusel.STEINSCHLAG_WARNUNG >= 1.5, "Ereignisse sind selten und kündigen sich an")
+	# Strom-Show: Station für Station
+	pruefe(Grusel.strom_verzug(0) > 0.0 and Grusel.strom_verzug(3) > Grusel.strom_verzug(2), "die Stationen schalten nacheinander")
+	pruefe(Grusel.strom_verzug(9) < 7.0, "nach wenigen Sekunden brennt die ganze Grube")
+	# Klänge sind gebacken
+	for art: String in Gruselklang.ARTEN:
+		var klang := Klang.grusel(art)
+		pruefe(ResourceLoader.exists(Gruselklang.pfad(art)) and klang != null and absf(klang.get_length() - float(Gruselklang.ARTEN[art])) < 0.1, "Gruselklang „%s“ ist gebacken" % art)
+	# verwest: grauer, fahler, die Sorte selbst bleibt unberührt
+	var frisch: Dictionary = ZombieKoerper.SORTEN["kumpel"]
+	var haut_davor: Color = frisch.haut
+	var alt := ZombieKoerper.verwesen(frisch)
+	pruefe(alt.get("verwest", false) and not frisch.has("verwest") and (frisch.haut as Color) == haut_davor, "verwesen ändert die Sorte nicht")
+	pruefe((alt.haut as Color).s < haut_davor.s + 0.001 and (alt.hose as Color).v < (frisch.hose as Color).v, "verweste Haut ist fahl, die Kluft dunkler")
+	pruefe(float(Kopflampe.GRUBENLAMPE.reichweite) < 1.0 and float(Kopflampe.GRUBENLAMPE.energie) < 1.0, "die Grubenlampe ist schwächer als die Kopflampe der Anzugstation")
+
 
 func teste_schicht() -> void:
 	# Marken: sechs Rollen, jede mit eigenem Fach, eigener Nummer und Farbe

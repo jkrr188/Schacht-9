@@ -74,6 +74,16 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   drehung, seite)` auf (Pult neben der Maschine, Anker `maschine_<zweig>`), das `Markenbrett` hängt in der Schachthalle.
   Shows der Maschinen sind parallele Tweens (`_um`, `_fahrt`), Klänge in `klang/maschinenklang.gd` (`backen.gd -- maschinen`),
   Modelle in `blender/bunker/maschinen.py`. Sichtkontrolle: `foto.gd maschine=eisen:offen marke=steiger brett=2.4`.
+- Grusel (`grusel/`, Abschnitt „Grusel“ in `doku/kristallgrube.md`): Zahlen und Rechenlogik ohne Szene in `Grusel`, die
+  Regie `Grubengrusel` (`bunker.grusel`, außerhalb des Raumschlafs) setzt Lauernde (`Zombie.lauern`/`aufwachen`, Wächter
+  `Lauern` am Zombie, bei der Regie über `lauerer_anmelden`), schickt Schreckmomente (nur Klang) und Ereignisse
+  (`Grubenereignis`: steinschlag, grubengas, kristallsingen, wasser) und macht die Strom-Show (`Beleuchtung.verzug_fuer`).
+  Alles nur auf Etage 0. Zombies der Grube sind verwest (`werte.verwest`, Look in `Blockmaler._verwest`). Fremde Bereiche
+  bekommen nur Stellschrauben (`Zombie.bremse`, `Spieler.tempo_faktor`). Gewürfeltes schalten Tests und `foto.gd` mit
+  `Grubengrusel.an = false` ab; wer in einem Test Zombies braucht, die sicher nicht lauern, muss nichts tun (die Regie
+  spawnt wie bisher). Lambdas in `warte_bis` nie ein Ereignis oder einen Zombie fangen, der frei wird (Instanz-Id nehmen).
+  Klänge in `klang/gruselklang.gd` (`backen.gd -- grusel`). Sichtkontrolle: `foto.gd lauerer=kaue:3 grubenlampe=1
+  ereignis=grubengas ereignisort=-32:4 ereigniszeit=4`, `gegner=kumpel verwest=1 lauern=mix`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur

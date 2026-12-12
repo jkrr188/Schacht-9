@@ -33,7 +33,10 @@ extends SceneTree
 ##            gegnerweite=6 Abstand, gegnerzeit=1.5 Sekunden Bewegung vor dem Foto, gegnerpose=Idle Animation,
 ##            gegnerraum=kantine (vorher in diesen Raum aus BunkerPlan.RAEUME_ROH, Blick nach Norden),
 ##            gegnerdreh=135 (Grad, um die sie sich vom Spieler weg drehen),
-##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still))
+##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still),
+##            verwest=1 (verwest und zerfetzt wie in der Kristallgrube), lauern=liegt|steht|mix (Zombie.lauern))
+##            lauerer=x:z:gier:liegt;… oder lauerer=kaue:3 · ereignis=grubengas ereignisort=x:z ereigniszeit=3 ·
+##            grubenlampe=1 (Grusel der Kristallgrube, _grusel_zeigen)
 ##            hell=1.5 (Arbeitslicht: Grundlicht in dieser Stärke, um Formen zu prüfen; nicht das Bild im Spiel)
 ##            bahn=akku,pflug,licht,geschuetz (Ausbau der Grubenbahn) · bahnort=gleis:s (0 = Ring, 1 = Werkstattgleis)
 ##            sitz=fahrer|schuetze (der Spieler fährt mit; hebel=2 stellt den Fahrhebel, fahrzeit=s lässt sie so lange rollen)
@@ -46,6 +49,7 @@ extends SceneTree
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
 func _init() -> void:
+	Grubengrusel.an = false   # nichts Gewürfeltes im Foto (Lauernde, Schreckmomente, Ereignisse nur auf Wunsch)
 	var argumente := OS.get_cmdline_user_args()
 	var ordner := argumente[0] if argumente.size() > 0 else "/tmp"
 	var wahl := {}
@@ -227,6 +231,8 @@ func _init() -> void:
 		await _fuhrpark_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("maschine") or wahl.has("marke") or wahl.has("brett")):
 		await _schicht_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and (wahl.has("lauerer") or wahl.has("ereignis") or wahl.has("grubenlampe")):
+		await _grusel_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -366,7 +372,8 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 	var abstand := 1.5 if liste.size() > 4 else 2.0
 	for i in liste.size():
 		var art := liste[i]
-		var werte := {"sorte": art, "leben": 1.0e6, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp}
+		var werte := {"sorte": art, "leben": 1.0e6, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp,
+			"verwest": w.has("verwest")}
 		if Bosse.ARTEN.has(art):
 			werte = Bosse.werte(art, Wellen.Stufe.NORMAL, 5, sp)
 			werte.leben = 1.0e6
@@ -390,9 +397,54 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 		z._aufgetaucht()
 		z.festnieten(1.0e6)
 		z._spiele(String(w.get("gegnerpose", "Idle")), 1.0)
+		if w.has("lauern"):   # liegt (wie tot) oder steht (reglos); jeder zweite andersherum bei lauern=mix
+			var art_l := String(w.lauern)
+			z.lauern(ort, z.rotation.y + (0.0 if art_l == "steht" else _zufall_dreh(i)), art_l == "liegt" or (art_l == "mix" and i % 2 == 0))
 	var ende := Time.get_ticks_msec() + int(float(w.get("gegnerzeit", "1.5")) * 1000.0)
 	while Time.get_ticks_msec() < ende:
 		await process_frame
+
+
+## Grusel der Kristallgrube: lauerer=x:z:gier:liegt|steht;… (Lauernde an diesen Orten, gier in Grad) oder
+## lauerer=kaue:3 (die Regie sucht selbst drei Plätze im Raum und nennt sie), ereignis=steinschlag|grubengas|
+## kristallsingen|wasser mit ereignisort=x:z und ereigniszeit=Sekunden, grubenlampe=1 (einfache Lampe am Helm, an).
+func _grusel_zeigen(b: Bunker, sp: Spieler, w: Dictionary) -> void:
+	if w.has("grubenlampe"):
+		sp.grubenlampe_nehmen()
+	for eintrag in String(w.get("lauerer", "")).split(";", false):
+		var t := eintrag.split(":")
+		if t.size() == 2:
+			var raum := BunkerPlan.raum(t[0])
+			for i in int(t[1]):
+				for versuch in 80:
+					var platz := b.grusel._platz_in(raum, i % 2 == 0)
+					if not platz.is_empty():
+						b.grusel.lauerer_stellen(platz.ort, platz.blick, i % 2 == 0)
+						print("Lauerer: %.1f:%.1f:%d:%s" % [platz.ort.x, platz.ort.z, int(rad_to_deg(platz.blick)), "liegt" if i % 2 == 0 else "steht"])
+						break
+		elif t.size() >= 4:
+			b.grusel.lauerer_stellen(Vector3(float(t[0]), 0.0, float(t[1])), deg_to_rad(float(t[2])), t[3] == "liegt")
+	if w.has("ereignis"):
+		var wo := Vector3.INF
+		if w.has("ereignisort"):
+			var t := String(w.ereignisort).split(":")
+			wo = Vector3(float(t[0]), float(t[2]) if t.size() > 2 else 0.0, float(t[1]))
+		if w.has("ereignisraum"):   # der Spieler steht dafür mitten in diesem Raum
+			var raum := BunkerPlan.raum(String(w.ereignisraum))
+			var r: Rect2 = raum.rechteck
+			sp.global_position = Vector3(r.get_center().x, float(raum.get("y", 0.0)) + 0.05, r.get_center().y)
+			sp.reset_physics_interpolation()
+			for i in 6:
+				await process_frame
+		var e := b.grusel.ereignis_schicken(String(w.ereignis), sp, wo)
+		print("Ereignis %s: %s" % [w.ereignis, e.ort if e else "kein Platz"])
+	var ende := Time.get_ticks_msec() + int(float(w.get("ereigniszeit", "1.0")) * 1000.0)
+	while Time.get_ticks_msec() < ende:
+		await process_frame
+
+
+func _zufall_dreh(i: int) -> float:
+	return [0.6, -1.9, 2.4, -0.4, 1.3][i % 5]
 
 
 ## Resonanz-Wirkung fürs Foto: fünf stehende Zombies im Bogen vor dem Spieler, an der mittleren wird ausgelöst.

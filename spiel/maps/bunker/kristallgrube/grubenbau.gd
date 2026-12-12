@@ -85,7 +85,11 @@ static func _seil(a: Vector3, b: Vector3, durchhang: float, teile := 8) -> Array
 func _kristall(name: String, ort: Vector3, drehung := 0.0, masz := 1.0, farbe := KRISTALL, licht_staerke := 0.0, weite := 6.0) -> MeshInstance3D:
 	var mi := _req(name, ort, drehung, {"leucht-kristall": Stoffe.kristall(farbe)}, false, Vector3.ONE * masz)
 	if licht_staerke > 0.0:
-		_schein(ort + Vector3(0, 0.6 * masz, 0), farbe, licht_staerke, weite)
+		var schein := _schein(ort + Vector3(0, 0.6 * masz, 0), farbe, licht_staerke, weite)
+		# die leuchtenden Kristalle können singen (grusel/grubenereignis.gd)
+		if not bunker.anker.has("kristalle"):
+			bunker.anker["kristalle"] = []
+		(bunker.anker["kristalle"] as Array).append({"ort": ort + Vector3(0, 0.6 * masz, 0), "schein": schein, "energie": licht_staerke})
 	return mi
 
 

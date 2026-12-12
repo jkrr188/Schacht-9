@@ -202,6 +202,14 @@ static func maschine(art: String) -> AudioStream:
 	return strom
 
 
+## Grusel der Kristallgrube (Gruselklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet.
+static func grusel(art: String) -> AudioStream:
+	var strom := datei_unter(Gruselklang.pfad(art))
+	if strom == null:
+		strom = _hole(StringName("grusel_" + art), func(): return Gruselklang.rechnen(art))
+	return strom
+
+
 ## Klänge der Resonanzen: sog, blitz, echo, splitter, seele, zeit, implosion und schuss_<art> (Schicht über dem Schuss).
 static func resonanz_klang(art: String) -> AudioStreamWAV:
 	return _hole(StringName("resonanz_" + art), func():
