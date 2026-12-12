@@ -4788,14 +4788,14 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	# Tarnung im Editor: im freien Modus alles wählbar, die Vorschau trägt sie sofort; im normalen Modus gesperrt
 	var lack_vorher := Steuerung.herausforderungen.lackierung
 	pruefe(ed.tarnungen.size() == Herausforderungen.LACKIERUNGEN.size(), "Editor zeigt alle Tarnungen")
-	pruefe(ed.tarnung_setzen("glut") and Steuerung.herausforderungen.lackierung == "glut" and (ed.tarnungen.glut as Button).button_pressed
-		and ed._tarn_text.text == "Glutriss · Realismus · gewählt", "Editor: Tarnung gewählt (%s)" % ed._tarn_text.text)
+	pruefe(ed.tarnung_setzen("glut") and Steuerung.herausforderungen.waffenlack.get(ed.kennung) == "glut" and (ed.tarnungen.glut as Button).button_pressed
+		and ed._tarn_text.text == "Herzstillstand · Illustration · gewählt", "Editor: Tarnung gewählt (%s)" % ed._tarn_text.text)
 	var lack_stoff := (ed.vorschau.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
 	pruefe(lack_stoff != null and lack_stoff.detail_albedo == Tarnmuster.textur("glut"), "Editor: Vorschau trägt die Tarnung")
 	Steuerung.frei = false
 	var erledigt_vorher := Steuerung.herausforderungen.erledigt.duplicate()
 	Steuerung.herausforderungen.erledigt = []
-	pruefe(not ed.tarnung_setzen("schaedel") and Steuerung.herausforderungen.lackierung == "glut"
+	pruefe(not ed.tarnung_setzen("schaedel") and Steuerung.herausforderungen.waffenlack.get(ed.kennung) == "glut"
 		and ed._tarn_text.text.contains("gesperrt"), "Editor: gesperrte Tarnung bleibt gesperrt (%s)" % ed._tarn_text.text)
 	Steuerung.herausforderungen.erledigt = erledigt_vorher
 	Steuerung.frei = true
@@ -4858,7 +4858,7 @@ func teste_grube(g: Grube) -> void:
 	pruefe(Musik.lage_von(g).get("harmlos", false), "Musik weiß: die Zombies der Grube sind harmlos")
 	# Galerie, Steg und Kanzel liegen für die Wegfindung außer Reichweite
 	var karte := g.get_world_3d().navigation_map
-	await warte_bis(func(): return NavigationServer3D.map_get_closest_point(karte, Grube.START) != Vector3.ZERO, 10.0)
+	await warte_bis(func(): return NavigationServer3D.map_get_iteration_id(karte) > 0 and NavigationServer3D.map_get_closest_point(karte, Grube.START) != Vector3.ZERO, 10.0)
 	for ort in [Grube.START, Vector3(0, 0, -10), Vector3(0, 0, -19)]:
 		var nah := NavigationServer3D.map_get_closest_point(karte, ort)
 		pruefe(nah.y < -Grube.TIEFE + 1.0, "Zombies kommen nicht nach oben (%s → %s)" % [ort, nah])
@@ -5199,7 +5199,7 @@ func teste_herausforderungen() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	var splitter := Steuerung.skilltree.splitter
 	var zeilen := Steuerung.partie_melden({"welle": 5, "kills": 20, "kopfschuesse": 4, "punkte": 2000, "zeit": 200.0})
-	pruefe("Neuer Bestwert: Welle 5" in zeilen and "Herausforderung geschafft: Erste Schicht (+3 Kernsplitter, Lackierung Kohlefaser)" in zeilen,
+	pruefe("Neuer Bestwert: Welle 5" in zeilen and "Herausforderung geschafft: Erste Schicht (+3 Kernsplitter, Lackierung Gefahrgut)" in zeilen,
 		"Ende der Partie meldet Bestwert und Herausforderung (%s)" % [zeilen])
 	pruefe(Steuerung.skilltree.splitter == splitter + 3, "Herausforderung zahlt Kernsplitter aus")
 	# Endbild im Bunker zeigt die Zeilen
@@ -5214,7 +5214,7 @@ func teste_herausforderungen() -> void:
 		b.regie.partie_vorbei.emit(b.regie.statistik)
 		pruefe(b.hud._ende_erfolge.visible and b.hud._ende_erfolge.text.contains("Neuer Bestwert: Welle 10")
 			and b.hud._ende_erfolge.text.contains("Nachtschicht"), "Endbild zeigt Bestwert und Herausforderung (%s)" % b.hud._ende_erfolge.text)
-		pruefe(Steuerung.herausforderungen.lackierung_frei("rost"), "Welle 10 schaltet die Lackierung Rostschutz frei")
+		pruefe(Steuerung.herausforderungen.lackierung_frei("rost"), "Welle 10 schaltet die Lackierung Feldgrau frei")
 	# Zombie-Grube meldet laufend
 	zeilen = Steuerung.grube_melden(2500, 3)
 	pruefe(zeilen.size() == 1 and zeilen[0].contains("Grubenkönig") and Steuerung.herausforderungen.wert("grube_punkte") == 2500.0, "Grube meldet Punkte und Herausforderung")
@@ -5234,7 +5234,7 @@ func teste_herausforderungen() -> void:
 		Steuerung.frei = false
 		pruefe(not seite.lack_waehlen("altgold") and Steuerung.herausforderungen.lackierung == Herausforderungen.WERK, "gesperrte Lackierung lässt sich nicht wählen")
 		pruefe(seite.lack_waehlen("rost") and Steuerung.herausforderungen.lackierung == "rost" and (seite.lacke.rost as Button).button_pressed
-			and seite._lack_text.text == "Rostschutz · gewählt", "freie Lackierung wird gewählt")
+			and seite._lack_text.text == "Feldgrau · gewählt", "freie Lackierung wird gewählt")
 		Steuerung.frei = true
 		pruefe(seite.lack_waehlen("asche") and Steuerung.herausforderungen.lackierung == "asche", "im freien Modus ist jedes Tarnmuster wählbar")
 		Steuerung.frei = frei_alt

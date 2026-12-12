@@ -22,6 +22,8 @@ static func bauen(id: String) -> Node3D:
 	var modell := (load(ORDNER + id + ".glb") as PackedScene).instantiate() as Node3D
 	modell.name = id
 	Waffenoptik.farben(modell)
+	if Waffenoptik.lackierung(id) != Herausforderungen.WERK:
+		Waffenoptik.veredeln(modell, id)
 	for knoten in modell.find_children("*", "MeshInstance3D", true, false):
 		var netz := knoten as MeshInstance3D
 		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

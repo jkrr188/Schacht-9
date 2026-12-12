@@ -195,9 +195,9 @@ func stufe_setzen(stufe: int) -> void:
 	_uebernehmen()
 
 
-## Tarnung für alle Waffen wählen (nur freie; im freien Modus sind alle frei). Die Vorschau zeigt sie sofort.
+## Tarnung für die aktuelle Waffe wählen (nur freie; im freien Modus sind alle frei). Die Vorschau zeigt sie sofort.
 func tarnung_setzen(id: String) -> bool:
-	var ok := Steuerung.herausforderungen.setze_lackierung(id)
+	var ok := Steuerung.herausforderungen.setze_lackierung(id, kennung)
 	if ok:
 		Steuerung._speichern()
 		_waffe_laden()
@@ -210,13 +210,13 @@ func _tarnungen_zeigen(zeigen := "") -> void:
 	var h := Steuerung.herausforderungen
 	for id: String in tarnungen:
 		var b: Button = tarnungen[id]
-		b.set_pressed_no_signal(id == h.lackierung)
+		b.set_pressed_no_signal(id == h.lack_fuer(kennung))
 		(b.get_child(0) as CanvasItem).modulate = Color.WHITE if h.lackierung_frei(id) else Color(0.25, 0.25, 0.25)
-	var id := zeigen if zeigen != "" else h.lackierung
+	var id := zeigen if zeigen != "" else h.lack_fuer(kennung)
 	var e: Dictionary = Herausforderungen.LACKIERUNGEN[id]
 	var name := tr(e.name)
-	var stil := tr("Pixel-Art") if e.get("stil", "") == "pixel" else (tr("Realismus") if e.has("stil") else tr("einfarbig"))
-	if id == h.lackierung:
+	var stil := tr("Material") if e.get("stil", "") == "material" else (tr("Illustration") if e.has("stil") else tr("einfarbig"))
+	if id == h.lack_fuer(kennung):
 		_tarn_text.text = tr("%s · %s · gewählt") % [name, stil]
 	elif h.lackierung_frei(id):
 		_tarn_text.text = tr("%s · %s") % [name, stil]
@@ -229,7 +229,7 @@ func _tarnfeld(id: String, gruppe: ButtonGroup) -> Button:
 	var b := Button.new()
 	b.toggle_mode = true
 	b.button_group = gruppe
-	b.custom_minimum_size = Vector2(32, 32)
+	b.custom_minimum_size = Vector2(28, 28)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.tooltip_text = str(Herausforderungen.LACKIERUNGEN[id].name)
 	for zustand: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
@@ -242,7 +242,7 @@ func _tarnfeld(id: String, gruppe: ButtonGroup) -> Button:
 	muster.texture = Tarnmuster.textur(id)
 	muster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	muster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	muster.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	muster.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	muster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	muster.offset_left = 3
 	muster.offset_top = 3
@@ -582,9 +582,9 @@ func _links() -> void:
 	platz.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	platz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spalte.add_child(platz)
-	spalte.add_child(menue._text("Tarnung", 15, Color(Hauptmenue.AKZENT, 0.95).lightened(0.25)))
+	spalte.add_child(menue._text("Tarnung dieser Waffe", 15, Color(Hauptmenue.AKZENT, 0.95).lightened(0.25)))
 	var felder := GridContainer.new()
-	felder.columns = 9
+	felder.columns = 10
 	felder.add_theme_constant_override("h_separation", 3)
 	felder.add_theme_constant_override("v_separation", 3)
 	spalte.add_child(felder)
@@ -593,6 +593,16 @@ func _links() -> void:
 		var feld := _tarnfeld(id, tarn_gruppe)
 		felder.add_child(feld)
 		tarnungen[id] = feld
+	var standard := Button.new()
+	standard.text = "↺"
+	standard.tooltip_text = tr("Standardlackierung übernehmen")
+	standard.custom_minimum_size = Vector2(28, 28)
+	standard.add_theme_font_size_override("font_size", 14)
+	standard.pressed.connect(func():
+		if Steuerung.herausforderungen.waffenlack.erase(kennung):
+			Steuerung._speichern()
+			_waffe_laden())
+	felder.add_child(standard)
 	_tarn_text = menue._text("", 14, Color(Hauptmenue.KNOCHEN, 0.65))
 	_tarn_text.custom_minimum_size.y = 36
 	_tarn_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

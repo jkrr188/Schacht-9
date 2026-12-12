@@ -1,18 +1,12 @@
 class_name Tarnmuster
 extends RefCounted
-## Die Bilder der Tarnungen (Lackierungen) für die Lackflächen der Waffen. Jede Tarnung hat in
-## Herausforderungen.LACKIERUNGEN eine „art“; hier steht, wie diese Art gemalt wird. Zwei Richtungen:
-## Realismus (verwitterter Rostschutz, Grünspan, Beton, Damast, Lavarisse, Tinte, Kohlefaser, Obsidian, Höhenlinien,
-## rissiger Knochen) in voller Auflösung und Pixel-Art (Warnanstrich, Waben, Überspannung, Blockschädel, Störsignal,
-## Schaltkreis) in groben Pixeln. Ohne „art“ bleibt die Lackierung einfarbig mit leichtem Pixelrauschen (Werklack,
-## Reaktorgrün). Alles eigene Entwürfe aus Code, kein Vorbild aus einem anderen Spiel.
-## Reine Rechnung (headless getestet). Damit nichts im Spiel ruckelt, sind die Bilder gebacken (waffen/tarnungen/*.png):
-## `godot --headless --path spiel --script res://waffen/tarnung_backen.gd`, dann `--import`.
+## Die gestalteten Motive werden direkt aus dem Texturordner geladen.
+## Der Generator bleibt für Werklack und ältere prozedurale Muster verfügbar.
 
 const PIXEL := 256          ## Kantenlänge der gebackenen Bilder (liegen über dem 512er Atlas)
 const GROB := 128           ## Pixel-Art wird so grob gemalt und dann ohne Glätten vergrößert
 const EINFARBIG_DUNKEL := 0.42   ## einfarbige Lacke sind matter und dunkler als ihr Farbfeld (düsterer Bunker)
-const KACHELN := 3.0       ## so oft liegt das Bild über dem Atlas einer Waffe (Waffenoptik, zweite UV-Ebene)
+const KACHELN := 1.0       ## ein zusammenhängendes Motiv je Seite
 const ORDNER := "res://waffen/tarnungen/"
 
 const SCHAEDEL := [
@@ -49,6 +43,8 @@ const BLOCKKOPF := [
 static func bild(id: String) -> Image:
 	var eintrag: Dictionary = Herausforderungen.LACKIERUNGEN.get(id, Herausforderungen.LACKIERUNGEN[Herausforderungen.WERK])
 	var art := str(eintrag.get("art", ""))
+	if art == "motiv" and ResourceLoader.exists(ORDNER + id + ".png"):
+		return (load(ORDNER + id + ".png") as Texture2D).get_image()
 	var s := hash(id)
 	var b: Image
 	match art:

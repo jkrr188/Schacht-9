@@ -150,9 +150,9 @@ func _bestwerte_bauen(eltern: Control) -> void:
 
 
 func _lacke_bauen(eltern: Control) -> void:
-	_abschnitt(eltern, "Lackierungen")
+	_abschnitt(eltern, "Standardlackierung")
 	var reihe := GridContainer.new()
-	reihe.columns = 9
+	reihe.columns = 10
 	reihe.add_theme_constant_override("h_separation", int(8 * _k))
 	reihe.add_theme_constant_override("v_separation", int(8 * _k))
 	eltern.add_child(reihe)
@@ -162,7 +162,7 @@ func _lacke_bauen(eltern: Control) -> void:
 		var b := Button.new()
 		b.toggle_mode = true
 		b.button_group = gruppe
-		b.custom_minimum_size = Vector2(44, 44) * _k
+		b.custom_minimum_size = Vector2(38, 38) * _k
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.add_theme_stylebox_override("normal", _feld(farbe, Color(0, 0, 0, 0.6), 2))
 		b.add_theme_stylebox_override("hover", _feld(farbe.lightened(0.15), Color(KNOCHEN, 0.8), 2))
@@ -173,7 +173,7 @@ func _lacke_bauen(eltern: Control) -> void:
 		muster.texture = Tarnmuster.textur(id)
 		muster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		muster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		muster.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		muster.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		muster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var rand := 4.0 * _k
 		muster.offset_left = rand

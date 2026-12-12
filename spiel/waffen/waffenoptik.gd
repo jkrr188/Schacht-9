@@ -22,10 +22,11 @@ static func veredeln(modell: Node3D, kennung: String) -> void:
 		var netz := k as MeshInstance3D
 		if netz.mesh == null:
 			continue
-		var name := "%s#%d#%s" % [kennung, nr, lackierung()]
+		var name := "%s#%d" % [kennung, nr]
 		nr += 1
-		if not _netze.has(name):
+		if not _netze.has(name) or _netze[name].get_meta("lack", "") != lackierung(kennung):
 			_netze[name] = geglaettet(netz.mesh, kennung)
+			_netze[name].set_meta("lack", lackierung(kennung))
 		netz.mesh = _netze[name]
 
 
@@ -35,9 +36,13 @@ static func geglaettet(mesh: Mesh, kennung: String) -> ArrayMesh:
 	neu.resource_name = mesh.resource_name
 	for f in mesh.get_surface_count():
 		var felder := mesh.surface_get_arrays(f)
+		if f > 0:
+			neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder)
+			neu.surface_set_material(f, mesh.surface_get_material(f))
+			continue
 		felder[Mesh.ARRAY_NORMAL] = weiche_normalen(felder[Mesh.ARRAY_VERTEX], felder[Mesh.ARRAY_NORMAL],
 			felder[Mesh.ARRAY_INDEX], KANTE_GRAD)
-		felder[Mesh.ARRAY_TEX_UV2] = felder[Mesh.ARRAY_TEX_UV]   # zweite UV-Ebene: darüber kachelt die Tarnung feiner
+		felder[Mesh.ARRAY_TEX_UV2] = _motiv_uv(felder, kennung, mesh.get_aabb())
 		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder)
 		neu.surface_set_material(f, stoff(mesh.surface_get_material(f), kennung))
 	return neu
@@ -80,9 +85,9 @@ static var _lacke: Dictionary = {}   ## Lackierung → Texture2D
 
 
 ## Die gewählte Lackierung (Kennung aus Herausforderungen.LACKIERUNGEN).
-static func lackierung() -> String:
+static func lackierung(kennung := "") -> String:
 	var h = Steuerung.herausforderungen
-	return h.lackierung if h and h.lackierung_frei(h.lackierung) else Herausforderungen.WERK   # frei: auch nach Moduswechsel
+	return h.lack_fuer(kennung) if h else Herausforderungen.WERK   # frei: auch nach Moduswechsel
 
 
 ## Lackschicht einer Lackierung: liegt über den Lackflächen der Maske (Detail-Ebene). Bilder aus Tarnmuster (gebacken).
@@ -95,7 +100,7 @@ static func _lack_textur(id: String) -> Texture2D:
 ## Stoff der Waffe im Pixel-Look mit Relief, Kantenschimmer und Lackierung; ohne gebackene Atlanten bleibt die Vorlage
 ## (mit Schimmer).
 static func stoff(vorlage: Material, kennung: String) -> Material:
-	var schluessel := "%s#%s" % [kennung, lackierung()]
+	var schluessel := "%s#%s" % [kennung, lackierung(kennung)]
 	if _stoffe.has(schluessel):
 		return _stoffe[schluessel]
 	var s := vorlage
@@ -113,12 +118,15 @@ static func stoff(vorlage: Material, kennung: String) -> Material:
 			b.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 			b.metallic = 1.0
 			b.roughness = 1.0
+			match lackierung(kennung):
+				"spannung", "altgold", "mitternacht": b.roughness = 0.52
+				"splitter", "rosttarn", "platine": b.roughness = 0.74
 			# Lackierung: die Lackflächen (Maske) bekommen die Lackschicht
 			b.detail_enabled = true
 			b.detail_mask = load(pfad + "_lack.png")
-			if lackierung() == Herausforderungen.WERK:
+			if lackierung(kennung) == Herausforderungen.WERK:
 				b.detail_mask = _ohne_lack()
-			b.detail_albedo = _lack_textur(lackierung())
+			b.detail_albedo = _lack_textur(lackierung(kennung))
 			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 			b.uv2_scale = Vector3.ONE * Tarnmuster.KACHELN
@@ -151,3 +159,35 @@ static func farben(m: Node3D) -> void:
 			var material := netz.mesh.surface_get_material(i) as BaseMaterial3D
 			if material:
 				material.vertex_color_use_as_albedo = true
+
+## Ein Motiv pro Seite. Oben bleibt das Muster auch aus der Spielkamera lesbar.
+## Bildausschnitt in Modellkoordinaten, jeweils passend zur größten zusammenhängenden Fläche.
+const AUSSCHNITT := {
+	"dienstpistole": Rect2(-0.31, -0.07, 1.35, 0.44),
+	"wachpistole": Rect2(-0.32, -0.07, 1.56, 0.45),
+	"schnellfeuerpistole": Rect2(-0.31, -0.12, 1.73, 0.51),
+	"revolver": Rect2(-0.22, -0.11, 1.17, 0.56),
+	"maschinenpistole": Rect2(-0.34, -0.14, 1.49, 0.53),
+	"sturmgewehr": Rect2(-0.28, -0.11, 1.36, 0.52),
+	"pumpgun": Rect2(-0.28, -0.11, 1.36, 0.52),
+	"doppelflinte": Rect2(-0.27, -0.11, 1.31, 0.54),
+}
+
+
+static func _motiv_uv(felder: Array, kennung: String, box: AABB) -> PackedVector2Array:
+	var punkte: PackedVector3Array = felder[Mesh.ARRAY_VERTEX]
+	var normalen: PackedVector3Array = felder[Mesh.ARRAY_NORMAL]
+	var rahmen: Rect2 = AUSSCHNITT.get(kennung, Rect2(-0.25, -0.2, box.size.x * 0.8, 0.65))
+	var uv := PackedVector2Array()
+	uv.resize(punkte.size())
+	for i in punkte.size():
+		var p := punkte[i]
+		var n := normalen[i].abs()
+		var u := (p.x - rahmen.position.x) / rahmen.size.x
+		var v := (rahmen.end.y - p.y) / rahmen.size.y
+		if n.y > 0.7:
+			v = 0.5 + p.z / box.size.z
+		elif n.x > 0.7:
+			u = 0.5 + p.z / box.size.z
+		uv[i] = Vector2(pingpong(u, 1.0), pingpong(v, 1.0)) * 0.98 + Vector2.ONE * 0.01
+	return uv

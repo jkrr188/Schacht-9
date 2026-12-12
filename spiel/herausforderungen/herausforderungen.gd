@@ -34,23 +34,24 @@ const GRUPPEN := {"wellen": "Bunker · Wellen", "run": "Bunker · Run", "grube":
 ## (ohne: einfarbig), „stil“ sagt, ob es realistisch oder als Pixel-Art gemalt ist.
 const LACKIERUNGEN := {
 	"werk": {"name": "Werklack", "farbe": Color(0.3, 0.32, 0.33)},
-	"reaktor": {"name": "Reaktorgrün", "farbe": Color(0.35, 0.95, 0.45)},
-	"rost": {"name": "Rostschutz", "farbe": Color(0.42, 0.15, 0.08), "art": "verwittert", "stil": "real"},
-	"bunkertarn": {"name": "Bunkerbeton", "farbe": Color(0.4, 0.4, 0.38), "art": "beton", "stil": "real"},
-	"rosttarn": {"name": "Grünspan", "farbe": Color(0.25, 0.5, 0.42), "art": "gruenspan", "stil": "real"},
-	"knochen": {"name": "Beinhaus", "farbe": Color(0.7, 0.66, 0.54), "art": "beinhaus", "stil": "real"},
-	"asche": {"name": "Tinte", "farbe": Color(0.12, 0.12, 0.14), "art": "tinte", "stil": "real"},
-	"kohlefaser": {"name": "Kohlefaser", "farbe": Color(0.13, 0.14, 0.16), "art": "kohlefaser", "stil": "real"},
-	"splitter": {"name": "Obsidian", "farbe": Color(0.2, 0.14, 0.3), "art": "obsidian", "stil": "real"},
-	"lagekarte": {"name": "Lagekarte", "farbe": Color(0.5, 0.4, 0.2), "art": "hoehenlinien", "stil": "real"},
-	"glut": {"name": "Glutriss", "farbe": Color(0.9, 0.3, 0.05), "art": "lava", "stil": "real"},
-	"altgold": {"name": "Damastgold", "farbe": Color(0.7, 0.52, 0.2), "art": "damast", "stil": "real"},
-	"signal": {"name": "Warnanstrich", "farbe": Color(0.8, 0.6, 0.06), "art": "warnanstrich", "stil": "pixel"},
-	"kern": {"name": "Kernwabe", "farbe": Color(0.2, 0.5, 0.95), "art": "waben", "stil": "pixel"},
-	"spannung": {"name": "Überspannung", "farbe": Color(0.6, 0.35, 0.95), "art": "ueberspannung", "stil": "pixel"},
-	"schaedel": {"name": "Blockschädel", "farbe": Color(0.45, 0.12, 0.1), "art": "schaedel", "stil": "pixel"},
-	"platine": {"name": "Platine", "farbe": Color(0.08, 0.4, 0.2), "art": "schaltkreis", "stil": "pixel"},
-	"stoersignal": {"name": "Störsignal", "farbe": Color(0.75, 0.15, 0.6), "art": "stoersignal", "stil": "pixel"},
+	"mitternacht": {"name": "Mitternacht", "farbe": Color("354862"), "art": "motiv", "stil": "material"},
+	"splitter": {"name": "Forged Carbon", "farbe": Color("414142"), "art": "motiv", "stil": "material"},
+	"spannung": {"name": "Bordeaux", "farbe": Color("8b141d"), "art": "motiv", "stil": "material"},
+	"rost": {"name": "Feldgrau", "farbe": Color("696840"), "art": "motiv", "stil": "material"},
+	"lagekarte": {"name": "Topographie", "farbe": Color("746961"), "art": "motiv", "stil": "material"},
+	"platine": {"name": "Kupferader", "farbe": Color("a75b35"), "art": "motiv", "stil": "material"},
+	"signal": {"name": "Letzte Einfahrt", "farbe": Color("db9528"), "art": "motiv", "stil": "illustration"},
+	"schaedel": {"name": "Totenschicht", "farbe": Color("a63726"), "art": "motiv", "stil": "illustration"},
+	"reaktor": {"name": "Kristallabgrund", "farbe": Color("13c4cc"), "art": "motiv", "stil": "illustration"},
+	"kohlefaser": {"name": "Gefahrgut", "farbe": Color("d95712"), "art": "motiv", "stil": "illustration"},
+	"bunkertarn": {"name": "Rudelführer", "farbe": Color("e3cd96"), "art": "motiv", "stil": "illustration"},
+	"glut": {"name": "Herzstillstand", "farbe": Color("ff7405"), "art": "motiv", "stil": "illustration"},
+	"rosttarn": {"name": "Damast", "farbe": Color("824228"), "art": "motiv", "stil": "illustration"},
+	"altgold": {"name": "Direktor", "farbe": Color("e4ad55"), "art": "motiv", "stil": "illustration"},
+	"stoersignal": {"name": "Knochenschlange", "farbe": Color("a43124"), "art": "motiv", "stil": "illustration"},
+	"asche": {"name": "Dienstmarke", "farbe": Color("485061"), "art": "motiv", "stil": "illustration"},
+	"knochen": {"name": "Totenvogel", "farbe": Color("427272"), "art": "motiv", "stil": "illustration"},
+	"kern": {"name": "Das Erwachen", "farbe": Color("e26c14"), "art": "motiv", "stil": "illustration"},
 }
 const LISTE := {
 	"erste_schicht": {"titel": "Erste Schicht", "text": "Im Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3, "lackierung": "kohlefaser"},
@@ -71,12 +72,13 @@ const LISTE := {
 	"altgedient": {"titel": "Altgedient", "text": "Insgesamt 2000 Kills im Bunker", "wert": "gesamt_kills", "ziel": 2000, "splitter": 12, "lackierung": "altgold"},
 	"grossverdiener": {"titel": "Großverdiener", "text": "20000 Punkte in einer Partie", "wert": "wellen_punkte", "ziel": 20000, "splitter": 6, "lackierung": "platine"},
 	"scharfrichter": {"titel": "Scharfrichter", "text": "Insgesamt 300 Kopfschüsse", "wert": "gesamt_kopf", "ziel": 300, "splitter": 6, "lackierung": "stoersignal"},
-	"vorgesetzte": {"titel": "Vorgesetzte", "text": "Einen Etagen-Boss besiegen", "wert": "gesamt_bosse", "ziel": 1, "splitter": 5},
+	"vorgesetzte": {"titel": "Vorgesetzte", "text": "Einen Etagen-Boss besiegen", "wert": "gesamt_bosse", "ziel": 1, "splitter": 5, "lackierung": "mitternacht"},
 	"betriebsrat": {"titel": "Betriebsrat", "text": "Insgesamt 10 Etagen-Bosse besiegen", "wert": "gesamt_bosse", "ziel": 10, "splitter": 12},
 }
 
 var werte := {}                 ## Schlüssel aus WERTE → Zahl (fehlt = noch nichts)
 var erledigt: Array[String] = []   ## Herausforderungen, deren Belohnung schon ausgezahlt ist
+var waffenlack := {}
 var lackierung := WERK          ## gewählte Lackierung der Waffen
 
 
@@ -221,10 +223,23 @@ func lackierung_frei(id: String) -> bool:
 	return false
 
 
-func setze_lackierung(id: String) -> bool:
+## Ein eigener Werklack ist ebenfalls eine bewusste Abweichung vom Standard.
+func lack_fuer(kennung: String) -> String:
+	var id := str(waffenlack.get(kennung, lackierung))
+	if lackierung_frei(id):
+		return id
+	return lackierung if lackierung_frei(lackierung) else WERK
+
+
+func setze_lackierung(id: String, kennung := "") -> bool:
 	if not LACKIERUNGEN.has(id) or not lackierung_frei(id):
 		return false
-	lackierung = id
+	if kennung.is_empty():
+		lackierung = id
+	elif kennung in Arsenal.ALLE or kennung in Arsenal.SONDER:
+		waffenlack[kennung] = id
+	else:
+		return false
 	return true
 
 
@@ -256,6 +271,12 @@ func laden(cfg: ConfigFile) -> void:
 		for id: Variant in ids:
 			if id is String and LISTE.has(id) and id not in erledigt:
 				erledigt.append(id)
+	waffenlack.clear()
+	var auswahl: Variant = cfg.get_value(ABSCHNITT, "waffenlack", {})
+	if auswahl is Dictionary:
+		for k in Arsenal.ALLE + Arsenal.SONDER:
+			if auswahl.has(k) and LACKIERUNGEN.has(auswahl[k]):
+				waffenlack[k] = auswahl[k]
 	lackierung = WERK
 	setze_lackierung(str(cfg.get_value(ABSCHNITT, "lackierung", WERK)))
 
@@ -264,3 +285,4 @@ func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT, "werte", werte.duplicate())
 	cfg.set_value(ABSCHNITT, "erledigt", Array(erledigt))
 	cfg.set_value(ABSCHNITT, "lackierung", lackierung)
+	cfg.set_value(ABSCHNITT, "waffenlack", waffenlack.duplicate())

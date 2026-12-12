@@ -238,6 +238,9 @@ static func _teile_waehlen(netz: Mesh, rechtecke: Array[Rect2], nur: bool) -> Me
 		arrays[Mesh.ARRAY_INDEX] = bleibt
 		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		neu.surface_set_material(f, netz.surface_get_material(f))
+	# Viele Lackwechsel im Editor dürfen nicht unbegrenzt Teilnetze festhalten.
+	if _ohne_cache.size() >= 48:
+		_ohne_cache.erase(_ohne_cache.keys()[0])
 	_ohne_cache[schluessel] = neu
 	return neu
 
