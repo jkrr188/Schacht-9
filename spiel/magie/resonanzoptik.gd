@@ -12,6 +12,7 @@ var stufe := 0
 var _a := 2                             ## Ausbau der Bauteile: 2 = Stufe I, 3 = Stufe II (voll mit Licht und Teilchen)
 var farbe := Color.WHITE
 var _waffe: Waffe
+var _aufsatz: Node3D
 var _zeit := 0.0
 var _stoss := 0.0                       ## nach einem Schuss kurz 1: Bauteil und Licht flackern auf
 var _schuesse := 0
@@ -86,19 +87,36 @@ func einrichten(w: Waffe, quer: float) -> void:
 	var z := RandomNumberGenerator.new()
 	z.seed = hash(w.daten.name + art)     # jede Waffe sieht mit derselben Resonanz immer gleich aus
 	var mitte := Vector3(-(quer + 0.02 * g), w._muendung_y, -w._vorn * 0.55)
-	match art:
-		"singularitaet":
-			mitte = _kern(w, quer, g)
-		"ueberspannung":
-			mitte = _spulen(w, quer, g, z)
-		"echo":
+	# Nur die aktive Resonanz laden. Der Grundkörper bleibt einschließlich Lackierung erhalten.
+	var pfad := Waffenoptik.BUNKERSTAHL + "%s_%s_%d.glb" % [Arsenal.kennung(w.daten), art, stufe]
+	if ResourceLoader.exists(pfad):
+		_aufsatz = (load(pfad) as PackedScene).instantiate() as Node3D
+		_aufsatz.rotation.y = PI / 2
+		_aufsatz.scale = Vector3.ONE * w.daten.skala
+		add_child(_aufsatz)
+		for netz: MeshInstance3D in _aufsatz.find_children("*", "MeshInstance3D", true, false):
+			# Godot stellt den Dateinamen vor den Bauteilnamen aus Blender.
+			netz.mesh.resource_name = netz.mesh.resource_name.trim_prefix(pfad.get_file().get_basename() + "_")
+			var stoff := netz.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+			stoff.vertex_color_use_as_albedo = true
+			netz.material_override = stoff
+			_puls.append(stoff)
+		if art == "echo":
 			mitte = _echo(w, g)
-		"kristallsaat":
-			mitte = _kristalle(w, quer, g, z)
-		"seelenfaden":
-			mitte = _adern(w, quer, g, z)
-		"zeitriss":
-			mitte = _uhrringe(w, quer, g)
+	else:
+		match art:
+			"singularitaet":
+				mitte = _kern(w, quer, g)
+			"ueberspannung":
+				mitte = _spulen(w, quer, g, z)
+			"echo":
+				mitte = _echo(w, g)
+			"kristallsaat":
+				mitte = _kristalle(w, quer, g, z)
+			"seelenfaden":
+				mitte = _adern(w, quer, g, z)
+			"zeitriss":
+				mitte = _uhrringe(w, quer, g)
 	if _a >= 3:
 		_licht = OmniLight3D.new()
 		_licht.light_color = farbe
@@ -117,6 +135,10 @@ func einrichten(w: Waffe, quer: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _aufsatz:
+		var t_visier := ease(_waffe.zielen, -2.0)
+		_aufsatz.scale = Vector3.ONE.lerp(Vector3(0.73, 0.49, 0.69), t_visier) * _waffe.daten.skala
+		_aufsatz.position = Vector3(0, 0.026 * _waffe.daten.skala, -0.27 * _waffe._vorn) * t_visier
 	_zeit += delta
 	_stoss = move_toward(_stoss, 0.0, delta * 5.0)
 	var schub := 1.0 + _stoss * 2.5

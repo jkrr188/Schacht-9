@@ -8,9 +8,10 @@ extends RefCounted
 
 const KANTE_GRAD := 50.0       ## Flächen, die flacher aufeinandertreffen, gehen weich ineinander über
 const RELIEF := 0.5           ## Stärke der Normal-Map
-const WERKSTOFF := "res://assets/waffen/werkstoff/%s"
+const BUNKERSTAHL := "res://assets/waffen/bunkerstahl/"
 
 static var _netze: Dictionary = {}    ## Kennung → ArrayMesh
+static var _leer: ImageTexture
 static var _stoffe: Dictionary = {}   ## Kennung → Material
 
 
@@ -100,7 +101,8 @@ static func stoff(vorlage: Material, kennung: String) -> Material:
 	var s := vorlage
 	if vorlage is BaseMaterial3D:
 		var b := vorlage.duplicate() as BaseMaterial3D
-		var pfad := WERKSTOFF % kennung
+		var pfad := BUNKERSTAHL + "stahl"
+		b.vertex_color_use_as_albedo = true
 		if ResourceLoader.exists(pfad + "_pixel.png"):
 			b.albedo_texture = load(pfad + "_pixel.png")
 			b.albedo_color = Color.WHITE
@@ -114,6 +116,8 @@ static func stoff(vorlage: Material, kennung: String) -> Material:
 			# Lackierung: die Lackflächen (Maske) bekommen die Lackschicht
 			b.detail_enabled = true
 			b.detail_mask = load(pfad + "_lack.png")
+			if lackierung() == Herausforderungen.WERK:
+				b.detail_mask = _ohne_lack()
 			b.detail_albedo = _lack_textur(lackierung())
 			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
@@ -125,8 +129,25 @@ static func stoff(vorlage: Material, kennung: String) -> Material:
 		b.rim_enabled = true
 		b.rim = 0.15
 		b.rim_tint = 0.6
-		b.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+		b.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		s = b
 	_stoffe[schluessel] = s
 	return s
 
+
+## Werkzustand lässt die Patina und die in Blender gemalten Farben unverändert.
+static func _ohne_lack() -> ImageTexture:
+	if not _leer:
+		var bild := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		bild.fill(Color.BLACK)
+		_leer = ImageTexture.create_from_image(bild)
+	return _leer
+
+
+## GLB-Import kann die Vertexfarben der ersten Fläche deaktivieren.
+static func farben(m: Node3D) -> void:
+	for netz: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		for i in netz.mesh.get_surface_count():
+			var material := netz.mesh.surface_get_material(i) as BaseMaterial3D
+			if material:
+				material.vertex_color_use_as_albedo = true
