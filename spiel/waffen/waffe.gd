@@ -703,20 +703,20 @@ func _anbau_zeigen() -> void:
 		if orte.is_empty():
 			orte = [Vector3.INF]
 		for ort in orte:
-			var m := Aufsaetze.modell(id, EBENE_WAFFE, Halterungen.form(kennung, id, s) if halterung else {})
+			var form := Halterungen.form(kennung, id, s)
+			form["skala"] = s
+			var m := Aufsaetze.modell(id, EBENE_WAFFE, form)
 			for netz in m.find_children("*", "MeshInstance3D", true, false):
 				(netz as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var hier := am_modell * ort if ort != Vector3.INF else Vector3.INF
 			match platz:
 				"optik":
-					var klein := 0.75 if pistole else 1.0   # Pistolen bekommen kleinere Visiere
-					m.scale = Vector3.ONE * klein
 					m.position = hier if hier != Vector3.INF else Vector3(0, _oben - 0.002, -_vorn * (0.3 if pistole else 0.42))
-					var mitte: float = 0.03 if id == "zielfernrohr" else (0.024 if id == "holo" else 0.021)
-					_pos_visier = _visier_ohne - Vector3(0, (m.position.y - _oben) + mitte * klein - 0.002, 0)
+					var mitte := 0.258 if id == "zielfernrohr" else 0.239
+					_pos_visier.y = -m.position.y - mitte * s
 				"lauf":
 					m.position = hier + Vector3(0, 0, 0.004) if hier != Vector3.INF else Vector3(0, _muendung_y, -_vorn + 0.004)
-					muendung_z = minf(muendung_z, m.position.z - 0.004 - float(Aufsaetze.LAUF_LAENGE.get(id, 0.0)))
+					muendung_z = minf(muendung_z, m.position.z + Bau.umriss(m).position.z)
 				"unterlauf":
 					var unter := _muendung_y - (0.03 if pistole else 0.035)
 					m.position = hier if hier != Vector3.INF else Vector3(0, unter, -_vorn * (0.8 if pistole else 0.68))

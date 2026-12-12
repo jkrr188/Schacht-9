@@ -3,7 +3,7 @@ extends RefCounted
 ## Aufsätze von der Werkbank: welche es gibt, an welche Waffe sie passen und wie sie die Werte ändern.
 ## Standardwaffen haben sechs Plätze mit höchstens einem Aufsatz je Platz.
 ## Die Werte einer Waffe mit Aufsätzen sind eine Kopie ihrer WaffenDaten (werte()); die Daten selbst bleiben unverändert.
-## Wie die Aufsätze aussehen, baut modell() aus Kästen und Zylindern (in Metern, Lauf zeigt nach -Z).
+## modell() lädt die Bunkerstahl-Modelle und skaliert sie passend zum Trägermodell.
 
 const PLAETZE := ["optik", "lauf", "unterlauf", "magazin", "schaft", "abzug"]
 const PLATZ_NAMEN := {"optik": "Optik", "lauf": "Lauf", "unterlauf": "Unterlauf", "magazin": "Magazin", "schaft": "Schaft",
@@ -32,9 +32,6 @@ const ALLE := {
 	"schnellabzug": {"name": "Schnellabzug", "platz": "abzug", "preis": 1000, "info": "schießt deutlich schneller"},
 	"feinabzug": {"name": "Feinabzug", "platz": "abzug", "preis": 1000, "info": "Einzelfeuer, viel mehr Schaden"},
 }
-
-## Wie weit ein Lauf-Aufsatz über die Mündung ragt (Meter in der Hand); die Mündung wandert mit.
-const LAUF_LAENGE := {"schalldaempfer": 0.13, "langer_lauf": 0.075, "kurzlauf": 0.0, "praezisionslauf": 0.1, "schwerer_lauf": 0.09}
 
 const FOV_ZIELFERNROHR := 15.0
 const FOV_ROTPUNKT := 42.0
@@ -182,190 +179,56 @@ static func hoerweite(liste: Array) -> float:
 ## Modell eines Aufsatzes in Metern, Ursprung am Befestigungspunkt, Lauf nach -Z.
 ## Optiken sitzen mit der Unterkante auf y = 0, Lauf-Aufsätze beginnen bei z = 0 und reichen nach vorn,
 ## Unterlauf und Magazin hängen nach unten. ebene = Render-Ebene der Netze.
-## form (aus Halterungen.form) passt den Aufsatz an eine Waffe an: Magazine in Form und Größe des Originals,
-## Läufe in der Dicke des Laufs, Schäfte in der Länge des Originalschafts. Ohne form: allgemeine Form (Werkbank).
+## Die Werkbank zeigt die allgemeine Form, die Handansicht berücksichtigt die Modellskala und Magazinart.
 static func modell(id: String, ebene := 1, form := {}) -> Node3D:
 	var n := Node3D.new()
 	n.name = id
-	var schwarz := _stoff(Color(0.06, 0.06, 0.065), 0.55, 0.5)
-	var stahl := _stoff(Color(0.2, 0.21, 0.22), 0.4, 0.85)
-	if form.has("art") and platz_von(id) == "magazin":
+	if not ALLE.has(id):
+		return n
+	# Seitliche Halter und Röhren haben eine eigene Silhouette am Modell.
+	if form.get("art", "") in ["halter", "rohr"]:
 		_magazin_an_waffe(n, id, form, ebene)
 		return n
-	match id:
-		"rotpunkt", "holo":
-			var breit := 0.034 if id == "rotpunkt" else 0.044
-			var hoch := 0.03 if id == "rotpunkt" else 0.036
-			var tief := 0.03 if id == "rotpunkt" else 0.05
-			_kasten(n, Vector3(breit * 0.8, 0.008, tief), Vector3(0, 0.004, 0), schwarz, ebene)
-			for x in [-1.0, 1.0]:
-				_kasten(n, Vector3(0.005, hoch, tief * 0.6), Vector3(x * (breit / 2.0 - 0.0025), hoch / 2.0 + 0.004, 0), schwarz, ebene)
-			_kasten(n, Vector3(breit, 0.006, tief * 0.6), Vector3(0, hoch + 0.004, 0), schwarz, ebene)
-			var glas := StandardMaterial3D.new()
-			glas.albedo_color = Color(0.4, 0.8, 0.6, 0.12)
-			glas.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			glas.metallic_specular = 1.0
-			glas.roughness = 0.05
-			_kasten(n, Vector3(breit - 0.01, hoch - 0.004, 0.001), Vector3(0, hoch / 2.0 + 0.006, -tief * 0.25), glas, ebene, false)
-			var punkt := MeshInstance3D.new()
-			var quad := QuadMesh.new()
-			quad.size = Vector2.ONE * (0.0016 if id == "rotpunkt" else 0.006)
-			var leucht := StandardMaterial3D.new()
-			leucht.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			leucht.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			leucht.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			leucht.albedo_color = ROT
-			leucht.albedo_texture = _ring_textur() if id == "holo" else _punkt_textur()
-			leucht.no_depth_test = true
-			leucht.render_priority = 2
-			quad.material = leucht
-			punkt.mesh = quad
-			punkt.position = Vector3(0, hoch / 2.0 + 0.006, -tief * 0.25 - 0.001)
-			punkt.layers = ebene
-			punkt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			punkt.name = "Punkt"
-			n.add_child(punkt)
-		"zielfernrohr":
-			_rohr(n, 0.017, 0.17, Vector3(0, 0.03, 0), schwarz, ebene)
-			_rohr(n, 0.022, 0.04, Vector3(0, 0.03, -0.075), schwarz, ebene)
-			_rohr(n, 0.02, 0.03, Vector3(0, 0.03, 0.07), schwarz, ebene)
-			for z in [-0.035, 0.035]:
-				_kasten(n, Vector3(0.016, 0.016, 0.012), Vector3(0, 0.008, z), stahl, ebene)
-			var linse := _stoff(Color(0.15, 0.3, 0.45), 0.05, 0.6)
-			_kasten(n, Vector3(0.03, 0.03, 0.002), Vector3(0, 0.03, -0.096), linse, ebene)
-		"schalldaempfer":
-			_rohr(n, 0.016, 0.13, Vector3(0, 0, -0.065), schwarz, ebene)
-			_rohr(n, 0.017, 0.012, Vector3(0, 0, -0.128), stahl, ebene)
-		"langer_lauf":
-			_rohr(n, 0.008, 0.075, Vector3(0, 0, -0.0375), stahl, ebene)
-			_rohr(n, 0.011, 0.016, Vector3(0, 0, -0.07), stahl, ebene)
-		"griff":
-			_kasten(n, Vector3(0.016, 0.008, 0.04), Vector3(0, -0.004, 0), stahl, ebene)
-			_rohr(n, 0.011, 0.06, Vector3(0, -0.035, 0), schwarz, ebene, Vector3.UP)
-		"laser":
-			_kasten(n, Vector3(0.018, 0.02, 0.045), Vector3(0, -0.01, 0), schwarz, ebene)
-			var lampe := StandardMaterial3D.new()
-			lampe.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			lampe.albedo_color = ROT * 2.0
-			_kasten(n, Vector3(0.008, 0.008, 0.002), Vector3(0, -0.01, -0.023), lampe, ebene, false)
-		"kurzlauf":
-			_rohr(n, 0.016, 0.02, Vector3(0, 0, -0.01), schwarz, ebene)
-			_rohr(n, 0.019, 0.006, Vector3(0, 0, -0.02), stahl, ebene)
-		"praezisionslauf":
-			_rohr(n, 0.007, 0.1, Vector3(0, 0, -0.05), stahl, ebene)
-			for z in [-0.03, -0.055, -0.08]:
-				_rohr(n, 0.009, 0.006, Vector3(0, 0, z), schwarz, ebene)
-		"schwerer_lauf":
-			_rohr(n, 0.013, 0.09, Vector3(0, 0, -0.045), stahl, ebene)
-			_kasten(n, Vector3(0.03, 0.012, 0.03), Vector3(0, 0.004, -0.08), schwarz, ebene)
-		"magazin_gross":
-			_kasten(n, Vector3(0.022, 0.075, 0.034), Vector3(0, -0.0375, 0), stahl, ebene)
-			_kasten(n, Vector3(0.026, 0.01, 0.038), Vector3(0, -0.075, 0), schwarz, ebene)
-		"trommel":
-			_kasten(n, Vector3(0.02, 0.03, 0.03), Vector3(0, -0.015, 0), stahl, ebene)
-			_rohr(n, 0.045, 0.035, Vector3(0, -0.06, 0), schwarz, ebene, Vector3.RIGHT)
-		"schnellwechsel":
-			for x in [-0.013, 0.013]:
-				_kasten(n, Vector3(0.022, 0.06, 0.032), Vector3(x, -0.03, 0), stahl, ebene)
-			_kasten(n, Vector3(0.05, 0.012, 0.036), Vector3(0, -0.03, 0), _stoff(Color(0.5, 0.42, 0.1), 0.7, 0.0), ebene)
-		"gurt":
-			_kasten(n, Vector3(0.05, 0.06, 0.07), Vector3(0.012, -0.035, 0), _stoff(Color(0.2, 0.24, 0.14), 0.7, 0.2), ebene)
-			for i in 5:
-				_rohr(n, 0.004, 0.03, Vector3(-0.02, -0.01 - i * 0.012, 0), _stoff(Color(0.75, 0.55, 0.2), 0.3, 0.9), ebene, Vector3.RIGHT)
-		"klappschaft":
-			for y in [0.0, -0.035]:
-				_kasten(n, Vector3(0.008, 0.008, 0.12), Vector3(0, y, 0.06), stahl, ebene)
-			_kasten(n, Vector3(0.012, 0.05, 0.012), Vector3(0, -0.0175, 0.12), schwarz, ebene)
-		"praezisionsschaft":
-			_kasten(n, Vector3(0.024, 0.045, 0.13), Vector3(0, -0.012, 0.065), schwarz, ebene)
-			_kasten(n, Vector3(0.026, 0.06, 0.02), Vector3(0, -0.02, 0.13), stahl, ebene)
-			_kasten(n, Vector3(0.018, 0.012, 0.06), Vector3(0, 0.016, 0.06), stahl, ebene)
-		"schnellabzug", "feinabzug":
-			var farbe := Color(0.8, 0.2, 0.08) if id == "schnellabzug" else Color(0.75, 0.6, 0.15)
-			_kasten(n, Vector3(0.006, 0.022, 0.008), Vector3(0, -0.011, 0), _stoff(farbe, 0.4, 0.8), ebene)
-			if form.is_empty():
-				_kasten(n, Vector3(0.012, 0.004, 0.04), Vector3(0, -0.024, 0.005), stahl, ebene)
-			else:
-				_kasten(n, Vector3(0.009, 0.005, 0.006), Vector3(0, 0.0, 0.001), stahl, ebene)   # Lager oben im Gehäuse
-	# an der Waffe: in Dicke, Länge oder Größe des Originals
-	if form.has("dicke"):
-		n.scale = Vector3(form.dicke, form.dicke, 1.0)
-	elif form.has("groesse"):
-		n.scale = Vector3.ONE * float(form.groesse)
-	elif form.has("laenge") and platz_von(id) == "schaft":
-		var schaft := Node3D.new()
-		schaft.name = "Schaft"
-		for k in n.get_children():
-			n.remove_child(k)
-			schaft.add_child(k)
-		schaft.scale = Vector3(0.8, 0.95, float(form.laenge) / 0.13)   # so lang wie der Originalschaft, kaum dicker
-		n.add_child(schaft)
-		if form.get("griff", false):
-			# Pistolengriff, weil der Originalschaft samt Griffstück wegfällt
-			var g := _kasten(n, Vector3(0.017, 0.055, 0.024), Vector3(0, -0.045, -0.012), schwarz, ebene)
-			g.rotation.x = -0.3
+	var szene := load(Waffenoptik.BUNKERSTAHL + id + ".glb") as PackedScene
+	var teil := szene.instantiate() as Node3D
+	Waffenoptik.farben(teil)
+	var skala := float(form.get("skala", 0.112))
+	teil.rotation.y = PI / 2
+	teil.scale = Vector3.ONE * skala
+	if form.get("art", "") == "griff":
+		teil.scale *= Vector3(0.63, 0.34, 0.72)
+	if id == "gurt":
+		teil.position.y = -0.40 * skala
+	for netz: MeshInstance3D in teil.find_children("*", "MeshInstance3D", true, false):
+		netz.layers = ebene
+	n.add_child(teil)
+	if id in ["rotpunkt", "holo"]:
+		var punkt := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2.ONE * (0.0016 if id == "rotpunkt" else 0.006)
+		var leucht := StandardMaterial3D.new()
+		leucht.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		leucht.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		leucht.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		leucht.albedo_color = ROT
+		leucht.albedo_texture = _ring_textur() if id == "holo" else _punkt_textur()
+		leucht.no_depth_test = true
+		leucht.render_priority = 2
+		quad.material = leucht
+		punkt.mesh = quad
+		punkt.position = Vector3(0, 0.239 * skala, -0.002)
+		punkt.layers = ebene
+		punkt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		punkt.name = "Punkt"
+		n.add_child(punkt)
 	return n
 
 
-# --- Magazine an einer bestimmten Waffe ----------------------------------------------------------
-
-## Magazin-Aufsätze in der Form des Originals (Halterungen.form): Stangenmagazin, Griffverlängerung,
-## Röhrenverlängerung oder Patronenhalter an der Seite.
 static func _magazin_an_waffe(n: Node3D, id: String, form: Dictionary, ebene: int) -> void:
 	var schwarz := _stoff(Color(0.06, 0.06, 0.065), 0.55, 0.5)
 	var stahl := _stoff(Color(0.2, 0.21, 0.22), 0.4, 0.85)
 	var messing := _stoff(Color(0.75, 0.55, 0.2), 0.3, 0.9)
-	var gelb := _stoff(Color(0.62, 0.5, 0.12), 0.6, 0.2)
 	match String(form.art):
-		"kasten":
-			var l: float = form.laenge
-			var t: float = form.tiefe
-			var d: float = form.dicke
-			match id:
-				"magazin_gross":
-					var ende := _stange(n, Vector3.ZERO, l * 1.5, t, d, form.winkel, form.kruemmung * 1.5, stahl, ebene)
-					var boden := _kasten(n, Vector3(d * 1.25, d * 0.45, t * 1.12), ende.ort, schwarz, ebene)
-					boden.rotation.x = ende.winkel
-				"schnellwechsel":
-					# zwei Magazine nebeneinander, mit einer gelben Klammer verbunden: eins steckt, eins wartet
-					_stange(n, Vector3.ZERO, l, t, d, form.winkel, form.kruemmung, stahl, ebene)
-					_stange(n, Vector3(-d * 1.08, -l * 0.08, 0), l, t, d, form.winkel, form.kruemmung, stahl, ebene)
-					var klammer_ort := _entlang(l * 0.45, form.winkel, form.kruemmung, l)
-					var klammer := _kasten(n, Vector3(d * 2.4, l * 0.12, t * 1.08), klammer_ort.ort + Vector3(-d * 0.54, 0, 0), gelb, ebene)
-					klammer.rotation.x = klammer_ort.winkel
-				"trommel":
-					var hals := _stange(n, Vector3.ZERO, l * 0.3, t * 0.9, d, form.winkel, 0.0, stahl, ebene)
-					var r := l * 0.42
-					var a := deg_to_rad(float(form.winkel))
-					var mitte: Vector3 = hals.ort + Vector3(0, -cos(a), -sin(a)) * r * 0.85
-					_rohr(n, r, d * 2.6, mitte, schwarz, ebene, Vector3.RIGHT)
-					_rohr(n, r * 0.45, d * 2.9, mitte, stahl, ebene, Vector3.RIGHT)
-				"gurt":
-					var hals := _stange(n, Vector3.ZERO, l * 0.18, t * 0.9, d, form.winkel, 0.0, stahl, ebene)
-					var kiste := Vector3(d * 3.0, l * 0.62, t * 1.7)
-					_kasten(n, kiste, hals.ort + Vector3(0, -kiste.y / 2.0, 0), _stoff(Color(0.2, 0.24, 0.14), 0.7, 0.2), ebene)
-					_kasten(n, Vector3(kiste.x * 1.04, l * 0.05, kiste.z * 1.04), hals.ort + Vector3(0, -l * 0.02, 0), schwarz, ebene)
-					# Gurt: Patronen von der Kiste seitlich hoch in die Waffe
-					for i in 5:
-						var ort := Vector3(-kiste.x / 2.0 - 0.004, hals.ort.y + 0.004 + i * l * 0.06, -t * 0.1)
-						_rohr(n, 0.004, t * 0.9, ort, messing, ebene)
-		"griff":
-			var t: float = form.tiefe
-			var d: float = form.dicke
-			var a := deg_to_rad(float(form.winkel))
-			var runter := Vector3(0, -cos(a), -sin(a))
-			match id:
-				"magazin_gross":
-					# verlängertes Magazin: ragt unten aus dem Griff
-					var lang := t * 0.9
-					var stueck := _kasten(n, Vector3(d * 0.92, lang, t * 0.92), runter * lang * 0.5, stahl, ebene)
-					stueck.rotation.x = a
-					var boden := _kasten(n, Vector3(d * 1.05, lang * 0.18, t * 1.02), runter * lang, schwarz, ebene)
-					boden.rotation.x = a
-				"schnellwechsel":
-					# Ladetrichter: breiter Rahmen unten um den Griff
-					var rahmen := _kasten(n, Vector3(d * 1.3, t * 0.35, t * 1.18), runter * t * 0.05, gelb, ebene)
-					rahmen.rotation.x = a
 		"rohr":
 			var r: float = form.radius
 			match id:
@@ -388,39 +251,6 @@ static func _magazin_an_waffe(n: Node3D, id: String, form: Dictionary, ebene: in
 				_kasten(n, Vector3(0.003, 0.009, 0.05), Vector3(-0.0015, 0, 0), schwarz, ebene)
 				for i in 6:
 					_rohr(n, 0.0028, 0.008, Vector3(-0.005, 0.0, (i - 2.5) * 0.008), messing, ebene, Vector3.UP)
-
-
-## Ort und Neigung (Bogenmaß um X) nach Strecke s entlang eines gebogenen Magazins.
-static func _entlang(s: float, winkel: float, kruemmung: float, laenge: float) -> Dictionary:
-	var stuecke := 6
-	var ort := Vector3.ZERO
-	var a := deg_to_rad(winkel)
-	var schritt := laenge / stuecke
-	var rest := s
-	for i in stuecke:
-		a = deg_to_rad(winkel + kruemmung * (i + 0.5) / stuecke)
-		var weg := minf(rest, schritt)
-		ort += Vector3(0, -cos(a), -sin(a)) * weg
-		rest -= weg
-		if rest <= 0.0:
-			break
-	return {"ort": ort, "winkel": a}
-
-
-## Stangenmagazin aus kurzen Stücken, das sich nach vorn biegt; gibt Ende und Neigung am Ende zurück.
-static func _stange(n: Node3D, start: Vector3, laenge: float, tiefe: float, dicke: float, winkel: float, kruemmung: float,
-		stoff: Material, ebene: int) -> Dictionary:
-	var stuecke := 1 if absf(kruemmung) < 0.5 else 6
-	var schritt := laenge / stuecke
-	var ort := start
-	var a := deg_to_rad(winkel)
-	for i in stuecke:
-		a = deg_to_rad(winkel + kruemmung * (i + 0.5) / stuecke)
-		var runter := Vector3(0, -cos(a), -sin(a))
-		var k := _kasten(n, Vector3(dicke, schritt * 1.04, tiefe), ort + runter * schritt / 2.0, stoff, ebene)
-		k.rotation.x = a
-		ort += runter * schritt
-	return {"ort": ort, "winkel": a}
 
 
 ## Stoff der Aufsätze: dieselbe Pixel-Kachel wie die Waffen und Hände (Werkstoffe), nur Glas bleibt glatt.
