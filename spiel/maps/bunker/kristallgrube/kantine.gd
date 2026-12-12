@@ -56,9 +56,9 @@ func _ausgabe() -> void:
 	# Kühlraumtür in der Ostwand hinter der Theke: Von innen schlägt etwas dagegen
 	var tuer := _wand("o", -1.4)
 	_schreck("tuer", tuer, -90.0)
-	_schild("KÜHLRAUM", tuer + Vector3(-0.17, 1.9, 0), Vector3(-1, 0, 0), 0.004, Color(0.2, 0.3, 0.4, 0.9))
+	_schild("KÜHLRAUM", tuer + Vector3(-0.17, 1.9, 0), Vector3(-1, 0, 0), 0.004, Color(0.2, 0.3, 0.4, 0.9), "email")
 	_fleck(tuer + Vector3(-0.9, 0, 0.1), Vector2(1.6, 0.9), 0.0, Color(0.22, 0.03, 0.02))
-	_schild("KÜCHE · NUR PERSONAL", _wand("s", -2.4, 2.6) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0045, SCHRIFT)
+	_schild("KÜCHE · NUR PERSONAL", _wand("s", -2.4, 2.6) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0045, SCHRIFT, "email")
 
 
 ## Tische: zwei Reihen, der Geburtstagstisch in der Mitte, zwei umgestürzte Tische als Barrikade zur Tür.
@@ -99,7 +99,7 @@ func _geburtstag(tisch: Vector3) -> void:
 		bau.block(ende + Vector3(0, (h - 2.95) / 2.0, 0), Vector3(0.01, h - 2.95, 0.01), _dunkel, false, 0.0, false)
 	for i in 13:
 		bau.block(a.lerp(e, (i + 0.5) / 13.0) + Vector3(0, -0.1, 0), Vector3(0.16, 0.19, 0.008), Stoffe.farbe(bunt[i % 4], 0.8), false, 0.0, false)
-	_schild("1000. SCHICHT · ALLES GUTE, KOWALKE", tisch + Vector3(0, 2.55, 0), Vector3(0, 0, -1), 0.0036, Color(0.92, 0.88, 0.75, 0.9))
+	_schild("1000. SCHICHT · ALLES GUTE, KOWALKE", tisch + Vector3(0, 2.55, 0), Vector3(0, 0, -1), 0.0036, Color(0.92, 0.88, 0.75, 0.9), "hand")
 
 
 ## Nordwand: Getränkeautomaten (der rote wirft noch Dosen aus) und der Fernseher; Ostwand: die Schießbude; Licht.

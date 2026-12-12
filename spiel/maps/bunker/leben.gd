@@ -64,7 +64,7 @@ func _leitstand_leben() -> void:
 	# Überwachung an der Südwand: zwei Schirme, einer zeigt noch das Lager
 	_schirm(_p(4.2, 1.9, _r.end.y), Vector3(0, 0, -1), 1.3, "kamera")
 	_schirm(_p(5.75, 1.9, _r.end.y), Vector3(0, 0, -1), 1.3, "testbild")
-	_schild("ÜBERWACHUNG", _p(4.95, 2.65, _r.end.y - 0.03), Vector3(0, 0, -1), 0.0045, Color(0.8, 0.88, 0.85, 0.8))
+	_schild("ÜBERWACHUNG", _p(4.95, 2.65, _r.end.y - 0.03), Vector3(0, 0, -1), 0.0045, Color(0.8, 0.88, 0.85, 0.8), "email")
 	# Kofferradio auf dem Pult in der zweiten Reihe
 	_radio(_ort(7.0, 0.965, 10.2) + Vector3(-0.8, 0, 0.2), 0.0)
 	_ding("glas", _ort(12.2, 0, 4.6).x - 0.9, 0.965, _ort(12.2, 0, 4.6).z + 0.25)
@@ -84,7 +84,7 @@ func _funk_leben() -> void:
 			sch.versatz = (reihe * 4 + i) * 1.7
 			schirme.append(sch)
 	_schild("NACHRICHTENZENTRALE", _p(_r.position.x + 0.03, 3.5, mitte_z), Vector3(1, 0, 0), 0.007, Color(0.8, 0.88, 0.85, 0.85))
-	_schild("ALLE KANÄLE · ALLE SOHLEN", _p(_r.position.x + 0.03, 3.2, mitte_z), Vector3(1, 0, 0), 0.003, Color(0.8, 0.88, 0.85, 0.6))
+	_schild("ALLE KANÄLE · ALLE SOHLEN", _p(_r.position.x + 0.03, 3.2, mitte_z), Vector3(1, 0, 0), 0.003, Color(0.8, 0.88, 0.85, 0.6), "schablone")
 	var pult := _p(_r.position.x + 2.3, 0, mitte_z)
 	bau.block(pult + Vector3(0, 0.42, 0), Vector3(0.7, 0.84, 2.6), Stoffe.metall(Color(0.2, 0.24, 0.23), 0.5, 0.6))
 	bau.block(pult + Vector3(-0.03, 0.87, 0), Vector3(0.8, 0.05, 2.7), Stoffe.metall(Color(0.12, 0.13, 0.13), 0.5, 0.6), false, 0.0, false)

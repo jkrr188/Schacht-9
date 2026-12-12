@@ -58,14 +58,14 @@ func _funkzentrale() -> void:
 		bau.block(karte + Vector3(-0.01, -0.9 + i * 0.36, 0), Vector3(0.02, 0.015, 5.0), Stoffe.leucht(Color(0.3, 0.8, 0.7), 1.2), false, 0.0, false)
 	for i in 8:
 		bau.block(karte + Vector3(-0.02, _zufall.randf_range(-0.7, 0.7), _zufall.randf_range(-2.2, 2.2)), Vector3(0.04, 0.06, 0.06), Stoffe.leucht(Color(1.0, 0.25, 0.1), 2.5), false, 0.0, false)
-	_schild("FUNKZENTRALE · SCHACHT 9", _ort(-0.03, 3.6, 6.0), Vector3(-1, 0, 0), 0.008, Color(0.8, 0.88, 0.85, 0.8))
-	_schild("LETZTER KONTAKT: OBERFLÄCHE, VOR 41 TAGEN", _ort(-0.03, 3.2, 6.0), Vector3(-1, 0, 0), 0.0036, Color(0.95, 0.4, 0.2, 0.85))
+	_schild("FUNKZENTRALE · SCHACHT 9", _ort(-0.03, 3.6, 6.0), Vector3(-1, 0, 0), 0.008, Color(0.8, 0.88, 0.85, 0.8), "schablone")
+	_schild("LETZTER KONTAKT: OBERFLÄCHE, VOR 41 TAGEN", _ort(-0.03, 3.2, 6.0), Vector3(-1, 0, 0), 0.0036, Color(0.95, 0.4, 0.2, 0.85), "hand")
 	# Sicherungskasten an der Südwand: die Sicherung steckt noch
 	var kasten := _ort(b / 2.0, 0, -0.001)
 	bau.block(kasten + Vector3(0, 1.5, -0.12), Vector3(1.2, 1.4, 0.24), Stoffe.metall(Color(0.3, 0.33, 0.31), 0.55, 0.6), true)
 	bau.block(kasten + Vector3(0.75, 1.5, -0.3), Vector3(0.04, 1.3, 0.6), Stoffe.metall(Color(0.3, 0.33, 0.31), 0.55, 0.6), false, 0.0, false)
 	bunker.sicherung_auslegen(kasten + Vector3(0, 1.3, -0.3), 0.0)
-	_schild("HAUPTVERTEILUNG F", kasten + Vector3(0, 2.4, -0.25), Vector3(0, 0, -1), 0.0045, Color(0.95, 0.85, 0.3, 0.85))
+	_schild("HAUPTVERTEILUNG F", kasten + Vector3(0, 2.4, -0.25), Vector3(0, 0, -1), 0.0045, Color(0.95, 0.85, 0.3, 0.85), "email")
 	# Akkuregale und Deckung im Süden, Munitionsschrank an der Ostwand
 	for z in [-8.0, -5.5]:
 		_akkuregal(_ort(9.5, 0, z))   # westlich davon das Bodengitter
@@ -90,7 +90,7 @@ func _funkzentrale() -> void:
 		bau.zylinder(fuss + Vector3(0, 0.95, 0), 0.09, 1.5, Stoffe.leucht(Color(1.0, 0.5, 0.15), 2.6))
 		bau.zylinder(fuss + Vector3(0, 0.95, 0), 0.18, 1.1, Stoffe.gitter(), Vector3.UP, false, 10)
 	_rohr(sender + Vector3(0, 2.7, 0), sender + Vector3(0, h, 0), 0.22, _dunkel)
-	_schild("SENDER 9 · 40 kW", sender + Vector3(0, 0.4, 1.02), Vector3(0, 0, 1), 0.0045, Color(0.95, 0.75, 0.3, 0.9))
+	_schild("SENDER 9 · 40 kW", sender + Vector3(0, 0.4, 1.02), Vector3(0, 0, 1), 0.0045, Color(0.95, 0.75, 0.3, 0.9), "email")
 	_glimmen(sender + Vector3(0, 1.8, 1.2), Color(1.0, 0.55, 0.2), 3.0, 10.0)
 	_glimmen(sender + Vector3(0, 1.8, -1.2), Color(1.0, 0.55, 0.2), 2.2, 9.0)
 	_leuchtkasten("AUF SENDUNG", _wand("w", 16.5, 3.6), Vector3(1, 0, 0), 2.4, Color(1.0, 0.2, 0.12), 0.5, 1.4)
@@ -131,7 +131,7 @@ func _lueftung() -> void:
 	# Sicherungskasten der Waffenkammer an der Ostwand neben dem Gang
 	bunker.sicherungskasten_aufhaengen(_ort(-0.001, 0, 4.2), Vector3(-1, 0, 0))
 	_schild("WAFFENKAMMER →", _ort(-0.03, 4.0, 9.1), Vector3(-1, 0, 0), 0.007, Color(0.95, 0.85, 0.3, 0.85))
-	_schild("ZUTRITT NUR MIT DREI SICHERUNGEN", _ort(-0.03, 3.55, 9.1), Vector3(-1, 0, 0), 0.0042, Color(0.95, 0.4, 0.2, 0.85))
+	_schild("ZUTRITT NUR MIT DREI SICHERUNGEN", _ort(-0.03, 3.4, 9.1), Vector3(-1, 0, 0), 0.0042, Color(0.95, 0.4, 0.2, 0.85), "email")
 	_schild("LÜFTUNGSZENTRALE", _ort(b / 2.0, 5.2, -0.03), Vector3(0, 0, -1), 0.014, Color(0.85, 0.82, 0.72, 0.75))
 	_kabeltrommel(_ort(22.0, 0, 14.0), 60.0)
 	_fleck(_ort(10.0, 0, 6.0), Vector2(3.0, 2.0), 30.0)
@@ -192,7 +192,7 @@ func _waffenkammer() -> void:
 	_munitionskiste(_ort(-0.001, 0, 13.4), Vector3(-1, 0, 0))
 	_granatkiste(_ort(-0.001, 0, 9.4), Vector3(-1, 0, 0), "kern")
 	_schild("WAFFENKAMMER", _ort(b / 2.0, 3.8, -0.03), Vector3(0, 0, -1), 0.01, Color(0.85, 0.82, 0.72, 0.8))
-	_schild("AUSGABE NUR AN BEFUGTE", _ort(b / 2.0, 3.4, -0.03), Vector3(0, 0, -1), 0.0042, Color(0.9, 0.86, 0.7, 0.7))
+	_schild("AUSGABE NUR AN BEFUGTE", _ort(b / 2.0, 3.2, -0.03), Vector3(0, 0, -1), 0.0042, Color(0.9, 0.86, 0.7, 0.7), "email")
 	_kabelbahn(_ort(0, 4.05, 0.5), _ort(-0.001, 4.05, 0.5))
 	# Licht: warmes Neon, eine Rundumleuchte über der Tür
 	for p: Vector3 in [Vector3(4.2, 0, 5.0), Vector3(12.6, 0, 5.0), Vector3(4.2, 0, 12.5), Vector3(12.6, 0, 12.5)]:

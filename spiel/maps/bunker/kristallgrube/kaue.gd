@@ -88,7 +88,7 @@ func _brausen() -> void:
 	_rinne(_ort(8.4, 0, -1.25), _ort(19.4, 0, -1.25))
 	for p: Array in [[10.6, 2.6, 1.6], [15.0, 3.4, 1.2], [17.8, 2.2, 1.5]]:
 		_fleck(_ort(p[0], 0, -1.0), Vector2(p[1], p[2]), 0.0, Color(0.1, 0.12, 0.12))
-	_schild("BRAUSEN · WASSER SPAREN", _wand("s", 15.0, 2.95) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005, SCHRIFT)
+	_schild("BRAUSEN · WASSER SPAREN", _wand("s", 15.0, 2.95) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005, SCHRIFT, "email")
 	bau.modell(PROPS + "blood_2.gltf", _ort(12.8, 0.0, -1.4), 30.0, 0.9, false)
 	var tropfen := []
 	for n: String in ["drip1", "drip2", "drip3", "drip4"]:
@@ -96,7 +96,7 @@ func _brausen() -> void:
 	bunker.umgebungsgeraeusch(tropfen, [_ort(11.1, 2.0, -0.4), _ort(16.6, 2.0, -0.4), _ort(4.0, 6.0, 4.0)], Vector2(1.5, 4.5), -9.0)
 	# Steigerbad hinter Milchglas an der Ostwand: Dort duscht noch jemand
 	_spuk("schatten", _wand("o", 15.7), -90.0, 3.4)
-	_schild("STEIGERBAD · BESETZT", _wand("o", 15.7, 2.95) + Vector3(-0.04, 0, 0), Vector3(-1, 0, 0), 0.0032, SCHRIFT)
+	_schild("STEIGERBAD · BESETZT", _wand("o", 15.7, 2.95) + Vector3(-0.04, 0, 0), Vector3(-1, 0, 0), 0.0032, SCHRIFT, "email")
 
 
 ## Lampenstube an der Nordwand: drei Regale voller Grubenlampen hinter dem Ausgabetresen. Wer einfuhr, nahm seine
@@ -114,7 +114,7 @@ func _lampenstube() -> void:
 		bau.block(tresen + Vector3(x, 0.5, -1.0), Vector3(0.12, 1.0, 1.5), holz)
 	bunker.anker["lampenstube"] = tresen + Vector3(0, 1.06, 0)
 	_leuchtkasten("LAMPENSTUBE", _wand("n", 12.1, 3.1), Vector3(0, 0, 1), 3.0, Color(1.0, 0.8, 0.45), 0.5, 1.0)
-	_schild("OHNE LAMPE KEINE SEILFAHRT", _wand("n", 12.1, 2.5) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0042, SCHRIFT)
+	_schild("OHNE LAMPE KEINE SEILFAHRT", _wand("n", 12.1, 2.5) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0042, SCHRIFT, "email")
 	_schild("AUSGEGEBEN: 212 · ZURÜCK: 0", tresen + Vector3(0, 0.62, 0.26), Vector3(0, 0, 1), 0.0026, Color(0.9, 0.86, 0.7, 0.8))
 	_req("kaefiglampe", tresen + Vector3(-2.4, 1.06, 0.0), 0.0, {}, false, Vector3.ONE * 0.6)
 	_dingo("dose", tresen + Vector3(2.6, 1.07, 0.05), 3)
@@ -140,7 +140,7 @@ func _licht_und_leben() -> void:
 	licht.notlampe(_wand("o", 4.4, 3.0) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0), true)
 	licht.notlampe(_wand("s", 6.6, 3.0) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))
 	_schild("KAUE", _wand("o", 9.8, 6.4) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.024, SCHRIFT)
-	_schild("SAUBER EINFAHREN · SAUBER HEIMGEHEN", _wand("o", 9.8, 4.95) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0055, SCHRIFT)
+	_schild("SAUBER EINFAHREN · SAUBER HEIMGEHEN", _wand("o", 9.8, 4.95) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0055, SCHRIFT, "schablone")
 	_leuchtkasten("KANTINE →", _wand("o", 9.8, 4.2), Vector3(-1, 0, 0), 2.4, Color(1.0, 0.85, 0.55), 0.46, 0.9)
 	# Kaufbares und Leben
 	bunker.wandkauf("maschinenpistole", _wand("w", 6.0), Vector3(1, 0, 0))
@@ -151,5 +151,5 @@ func _licht_und_leben() -> void:
 		var spind := _spind(_wand("o", 2.0 + i * 0.66), Vector3(-1, 0, 0), inhalt[i][0], inhalt[i][1])
 		if inhalt[i][0] == "notiz":
 			spind.notiz_einlegen(_notiz_knoten("brief"))
-	_schild("STEIGER", _wand("o", 3.3, 2.2) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0055, SCHRIFT)
+	_schild("STEIGER", _wand("o", 3.3, 2.2) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0055, SCHRIFT, "email")
 	_bodenlinie(_ort(4.5, 0, 0.3), _ort(4.5, 0, 13.6))

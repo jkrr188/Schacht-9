@@ -104,6 +104,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Belegung.PAD_STANDARD` und eine Zeile in `Belegung.GRUPPEN`/`NAMEN` (`kern/belegung.gd`), dann ist sie frei belegbar.
   Sichtbare Hinweise nennen Tasten nie fest: `Steuerung.taste("benutzen")` bzw. `{aktion}` im Text eines Kaufpunkts
   (`Steuerung.tasten_einsetzen`). Menüs brauchen einen Fokus (Gamepad: Steuerkreuz, A, B = `ui_cancel`).
+- Beschriftung: Schrift an Wänden über `Einrichtung._schild(…, art)`, jede Art sagt, wie sie dorthin kam (`Schilder.ARTEN`:
+  schablone, druck, email, messing, edel, hand, ritz, kreide; `maps/baukasten/schilder.gd`). Emailschilder setzen ein Blender-Schild
+  hinter die Schrift: Unter- oder übereinander gestapelte Schilder brauchen Abstand, sonst überlappen die Platten. Andere Label3D
+  bekommen wenigstens `Schilder.schrift("druck")` bzw. `Schilder.gestalten`; nie die Standardschrift für Beschriftung im Bunker.
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

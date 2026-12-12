@@ -49,9 +49,9 @@ func _haengebank() -> void:
 	bau.modell(PROPS + "blood_2.gltf", _ort(5.2, 0, -5.0), 110.0, 1.0, false)
 	# Schilder
 	_schild("HÄNGEBANK", _ort(_r.size.x / 2.0, 4.0, 0.03), Vector3(0, 0, 1), 0.011, Color(0.85, 0.82, 0.72, 0.8))
-	_schild("EBENE -2 · LEITSTAND ↑", _ort(_r.size.x / 2.0, 3.45, 0.03), Vector3(0, 0, 1), 0.005, Color(0.8, 0.78, 0.7, 0.7))
-	_schild("← ARCHIV", _ort(0.03, 3.75, 7.7), Vector3(1, 0, 0), 0.006)
-	_schild("FÖRDERMASCHINE 2", _ort(-0.03, 3.3, -2.0), Vector3(-1, 0, 0), 0.005, Color(0.95, 0.75, 0.15, 0.85))
+	_schild("EBENE -2 · LEITSTAND ↑", _ort(_r.size.x / 2.0, 3.45, 0.03), Vector3(0, 0, 1), 0.005, Color(0.8, 0.78, 0.7, 0.7), "schablone")
+	_schild("← ARCHIV", _ort(0.03, 3.75, 7.7), Vector3(1, 0, 0), 0.006, Color(0.9, 0.86, 0.7, 0.85), "email")
+	_schild("FÖRDERMASCHINE 2", _ort(-0.03, 3.3, -2.0), Vector3(-1, 0, 0), 0.005, Color(0.95, 0.75, 0.15, 0.85), "email")
 	# Licht: zwei Hängelampen (am Netz), Notlicht. Die Ecken bleiben dunkel.
 	licht.haengelampe(_ort(4.4, 5.6, -4.2), true, false, 11.0, 62.0)
 	licht.haengelampe(_ort(-4.4, 5.6, 3.8), false, true, 10.0, 62.0)
@@ -82,7 +82,7 @@ func _leitstand() -> void:
 	# Anzeigewand im Norden: Bildschirme und Schalttafeln nebeneinander (leuchten selbst, sobald Strom da ist)
 	_anzeigewand(6.0, b - 7.2)
 	_schild("LEITSTAND · SCHACHT 9", _ort(b / 2.0, 3.65, 0.03), Vector3(0, 0, 1), 0.009, Color(0.8, 0.88, 0.85, 0.8))
-	_schild("LAGE: KONTAKT ZU EBENE -3 ABGERISSEN", _ort(b / 2.0, 3.2, 0.03), Vector3(0, 0, 1), 0.0042, Color(0.95, 0.4, 0.2, 0.85))
+	_schild("LAGE: KONTAKT ZU EBENE -3 ABGERISSEN", _ort(b / 2.0, 2.45, 0.03), Vector3(0, 0, 1), 0.0042, Color(0.95, 0.4, 0.2, 0.85), "hand")
 	# Pulte: zwei Reihen, Lücken zum Durchlaufen
 	for reihe in [4.6, 10.2]:
 		for px in [7.0, 12.2, 20.0, 25.2, 30.4]:
@@ -104,8 +104,8 @@ func _leitstand() -> void:
 	_req("rechnerschrank", _ort(-4.0, 0, 0.6), 0.0)
 	_tisch(_ort(-3.4, 0, 8.4), -90.0, ["monitor", "rechner"])   # vor der Rohrpost bleibt Platz
 	_req("stuhl", _ort(-4.2, 0, 8.6), 90.0, {}, false)
-	_schild("→ FUNKZENTRALE", _ort(-0.03, 3.9, 13.3), Vector3(-1, 0, 0), 0.005)
-	_schild("FUNK", _ort(glas_x + 0.08, 2.6, 3.2), Vector3(1, 0, 0), 0.006, Color(0.8, 0.88, 0.85, 0.7))
+	_schild("→ FUNKZENTRALE", _ort(-0.03, 3.9, 13.3), Vector3(-1, 0, 0), 0.005, Color(0.9, 0.86, 0.7, 0.85), "email")
+	_schild("FUNK", _ort(glas_x + 0.08, 2.6, 3.2), Vector3(1, 0, 0), 0.006, Color(0.8, 0.88, 0.85, 0.7), "druck")
 	# Pfeiler, Aktenschränke und Deckung im Westteil
 	for px in [10.0, 21.0]:
 		bau.block(_ort(px, _raum.hoehe / 2.0, 12.6), Vector3(0.7, _raum.hoehe, 0.7), Stoffe.beton(Color(0.42, 0.42, 0.4), 0.85, 0.4))
@@ -208,9 +208,9 @@ func _archiv() -> void:
 	bau.modell(PROPS + "blood_2.gltf", _ort(9.2, 0, 8.6), 200.0, 1.0, false)
 	_brett(_ort(b / 2.0, 1.7, 0.001), Vector3(0, 0, 1))
 	_schild("ARCHIV", _ort(-0.03, 3.3, 4.0), Vector3(-1, 0, 0), 0.01, Color(0.85, 0.8, 0.68, 0.75))
-	_schild("AKTEN NUR GEGEN UNTERSCHRIFT", _ort(-0.03, 2.8, 4.0), Vector3(-1, 0, 0), 0.004, Color(0.9, 0.86, 0.7, 0.7))
+	_schild("AKTEN NUR GEGEN UNTERSCHRIFT", _ort(-0.03, 2.7, 4.0), Vector3(-1, 0, 0), 0.004, Color(0.9, 0.86, 0.7, 0.7), "email")
 	for gi in 4:
-		_schild(["A", "B", "C", "D"][gi], _ort(3.6 + gi * 3.2, 2.05, 2.26), Vector3(0, 0, -1), 0.005, Color(0.9, 0.82, 0.55, 0.85))
+		_schild(["A", "B", "C", "D"][gi], _ort(3.6 + gi * 3.2, 2.05, 2.26), Vector3(0, 0, -1), 0.005, Color(0.9, 0.82, 0.55, 0.85), "email")
 	# Licht: drei Hängelampen über den Quergängen, sonst Schatten zwischen den Regalen
 	licht.haengelampe(_ort(8.4, 3.5, 8.5), true, false, 10.0, 66.0)
 	licht.haengelampe(_ort(-4.0, 3.5, -3.6), false, false, 9.0, 62.0)
@@ -335,7 +335,7 @@ func _tresor() -> void:
 		bau.zylinder(tuer + r + Vector3(0, 0, -0.2), 0.07, 0.14, _stahl, Vector3.BACK, false, 8)
 	bau.block(mitte + Vector3(0.5, 1.6, -1.55), Vector3(0.3, 1.8, 0.14), _stahl, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, tuer + Vector3(0, -0.2, 0)), Vector3(2.7, 2.8, 0.4))
-	_schild("VERSCHLUSSSACHEN", mitte + Vector3(0.43, 3.2, 0), Vector3(1, 0, 0), 0.006, Color(0.95, 0.4, 0.2, 0.9))
+	_schild("VERSCHLUSSSACHEN", mitte + Vector3(0.43, 3.2, 0), Vector3(1, 0, 0), 0.006, Color(0.95, 0.4, 0.2, 0.9), "email")
 	_glimmen(mitte + Vector3(1.4, 1.7, 0.6), Color(1.0, 0.3, 0.12), 2.6, 8.0, null, 0.5)
 	_strahler(mitte + Vector3(3.6, 3.6, 1.4), tuer, 5.0, 36.0, Color(1.0, 0.85, 0.65))
 	# Leseecke: grüne Tischlampe

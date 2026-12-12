@@ -164,6 +164,7 @@ func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1
 	add_child(pult)
 	pult.bauen(bau, ort, grad, self, konto, ebene)
 	var schild := Label3D.new()
+	schild.font = Schilder.schrift("druck")
 	schild.text = "RESONANZKAMMER"
 	schild.font_size = 72
 	schild.pixel_size = 0.0027

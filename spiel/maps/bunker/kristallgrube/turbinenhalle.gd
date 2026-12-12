@@ -55,7 +55,7 @@ func _huelle() -> void:
 	_req("laufkatze", katze, 0.0, {}, false)
 	_rohr(katze + Vector3(0, -0.2, 0), katze + Vector3(0, -3.4, 0), 0.018, _dunkel)
 	bau.block(katze + Vector3(0, -3.55, 0), Vector3(0.16, 0.3, 0.1), Stoffe.metall(Color(0.75, 0.6, 0.1), 0.5, 0.6), false, 0.0, false)
-	_schild("TRAGKRAFT 12 t", _ort(_r.size.x / 2.0, h - 1.25, 3.9) + Vector3(0, 0, 0.14), Vector3(0, 0, 1), 0.006, Color(0.9, 0.8, 0.3, 0.8))
+	_schild("TRAGKRAFT 12 t", _ort(_r.size.x / 2.0, h - 1.25, 3.9) + Vector3(0, 0, 0.14), Vector3(0, 0, 1), 0.006, Color(0.9, 0.8, 0.3, 0.8), "schablone")
 
 
 ## Zwei Turbosätze längs der Halle (Regler im Süden). Satz I läuft mit dem Strom an, Satz II ist abgeklemmt.
@@ -73,9 +73,9 @@ func _maschinen() -> void:
 	var kupplung := _dreher("turbokupplung", Transform3D(Basis.IDENTITY, satz_1 + Vector3(0, 2.3, -1.25)), Vector3.FORWARD, 11.0, {}, true, 14.0)
 	bunker.anker["turbokupplung"] = kupplung
 	_req("turbokupplung", satz_2 + Vector3(0, 2.3, -1.25), 0.0, {}, false)
-	_schild("TURBOSATZ I", satz_1 + Vector3(-1.52, 0.6, 0), Vector3(-1, 0, 0), 0.0046, SCHRIFT)
-	_schild("TURBOSATZ II", satz_2 + Vector3(-1.52, 0.6, 0), Vector3(-1, 0, 0), 0.0046, SCHRIFT)
-	_schild("AUSSER BETRIEB\nLAGERSCHADEN · ERSATZ BESTELLT 03/61", satz_2 + Vector3(-1.52, 0.55, 3.2), Vector3(-1, 0, 0), 0.0019, Color(0.8, 0.14, 0.1, 0.9))
+	_schild("TURBOSATZ I", satz_1 + Vector3(-1.52, 0.6, 0), Vector3(-1, 0, 0), 0.0046, SCHRIFT, "email")
+	_schild("TURBOSATZ II", satz_2 + Vector3(-1.52, 0.6, 0), Vector3(-1, 0, 0), 0.0046, SCHRIFT, "email")
+	_schild("AUSSER BETRIEB\nLAGERSCHADEN · ERSATZ BESTELLT 03/61", satz_2 + Vector3(-1.52, 0.55, 3.2), Vector3(-1, 0, 0), 0.0019, Color(0.8, 0.14, 0.1, 0.9), "email")
 	_brummen(satz_1 + Vector3(0, 2.0, 0), "spaceEngineLow_000.ogg", -6.0, 40.0, 1.25)
 	_fleck(satz_2 + Vector3(-2.6, 0, 3.4), Vector2(2.4, 1.5), 25.0)
 	# Kondensatkessel in den Ostecken: Deckung und Auge
@@ -95,7 +95,7 @@ func _schaltwand() -> void:
 	_glimmen(wand + Vector3(0, 1.8, -0.9), Color(1.0, 0.85, 0.5), 0.6, 4.0, anzeige, 0.0)
 	_leuchtkasten("HAUPTSTROM", wand + Vector3(0, 4.5, 0), Vector3(0, 0, -1), 2.6, Color(1.0, 0.8, 0.3), 0.5, 1.2)
 	_schild("ZENTRALE", wand + Vector3(0, 6.5, -0.03), Vector3(0, 0, -1), 0.018, SCHRIFT)
-	_schild("KRAFT FÜR DIE GANZE GRUBE", wand + Vector3(0, 5.25, -0.03), Vector3(0, 0, -1), 0.0055, SCHRIFT)
+	_schild("KRAFT FÜR DIE GANZE GRUBE", wand + Vector3(0, 5.25, -0.03), Vector3(0, 0, -1), 0.0055, SCHRIFT, "schablone")
 	licht.generator = _ort(14.4, 1.5, -1.6)
 	var pult := _ort(14.4, 0, -1.55)
 	_req("hauptschalter", pult, 180.0, {}, true, Vector3.ONE, AABB(Vector3(-0.9, 0, -0.4), Vector3(1.8, 1.3, 0.8)))
@@ -130,7 +130,7 @@ func _licht_und_leben() -> void:
 	licht.notlampe(_wand("o", 11.2, 3.3) + Vector3(-0.32, 0, 0), Vector3(-1, 0, 0), true)
 	licht.notlampe(_wand("n", 12.6, 3.3) + Vector3(0, 0, 0.32), Vector3(0, 0, 1))
 	_schild("TURBINENHALLE", _wand("n", 15.75, 6.4) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.016, SCHRIFT)
-	_schild("ERBAUT 1958 · 2 × 6 MW", _wand("n", 15.75, 5.2) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0055, SCHRIFT)
+	_schild("ERBAUT 1958 · 2 × 6 MW", _wand("n", 15.75, 5.2) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0055, SCHRIFT, "schablone")
 	# Kaufbares und Leben an der Nordwand zwischen den Pfeilern
 	bunker.wandkauf("revolver", _wand("n", 15.4), Vector3(0, 0, 1))
 	_schalter(_wand("n", 17.6, 1.35), Vector3(0, 0, 1), BunkerPlan.TURBINE)
@@ -139,7 +139,7 @@ func _licht_und_leben() -> void:
 	_dingo("gas", _ort(-0.75, 0, 12.25))
 	bau.modell(PROPS + "blood_3.gltf", _ort(14.2, 0.0, 17.6), 150.0, 1.0, false)
 	# Merkspruch der Maschinisten am Ostpfeiler
-	_schild("ÖLSTAND TÄGLICH · LAGER STÜNDLICH · OHR IMMER", _wand("o", 11.2, 2.2) + Vector3(-0.29, 0, 0), Vector3(-1, 0, 0), 0.0024, SCHRIFT)
+	_schild("ÖLSTAND TÄGLICH · LAGER STÜNDLICH · OHR IMMER", _wand("o", 11.2, 2.2) + Vector3(-0.29, 0, 0), Vector3(-1, 0, 0), 0.0024, SCHRIFT, "email")
 
 
 ## Dampfventil in einem Stollen: Handrad an der Wand seite, der Dampf strömt quer durch den Stollen.
@@ -152,4 +152,4 @@ func _dampf(gang: String, seite: String) -> void:
 	var b := _ort(-0.3, 0, s) if laengs_z else _ort(s, 0, -0.3)
 	var rad := _wand(seite, s - 1.6, 1.3)
 	Dampfventil.new().bauen(bunker, bau.ebene, rad, _normale(seite), a, b)
-	_schild("DAMPF · HANDRAD NUR IM NOTFALL", _wand(seite, s - 1.6, 1.85) + _normale(seite) * 0.03, _normale(seite), 0.0028, Color(0.95, 0.85, 0.3, 0.85))
+	_schild("DAMPF · HANDRAD NUR IM NOTFALL", _wand(seite, s - 1.6, 1.85) + _normale(seite) * 0.03, _normale(seite), 0.0028, Color(0.95, 0.85, 0.3, 0.85), "email")

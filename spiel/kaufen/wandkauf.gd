@@ -115,6 +115,7 @@ func aufhaengen(boden: Vector3, normale: Vector3, ebene := 1, maske := 0xFFFFF) 
 		for netz in modell.find_children("*", "MeshInstance3D", true, false):
 			(netz as MeshInstance3D).layers = ebene
 	var schrift := Label3D.new()
+	schrift.font = Schilder.schrift("druck")
 	schrift.text = tr(waffe.name).to_upper() + ("  ·  %d" % waffe.preis if konto else "")
 	schrift.font_size = 64
 	schrift.pixel_size = 0.0011

@@ -197,6 +197,7 @@ func _ausgabe_bauen() -> void:
 
 func _schrift(ort: Vector3, groesse: int, pixel: float, farbe: Color) -> Label3D:
 	var s := Label3D.new()
+	s.font = Schilder.schrift("druck")
 	s.font_size = groesse
 	s.pixel_size = pixel
 	s.modulate = farbe

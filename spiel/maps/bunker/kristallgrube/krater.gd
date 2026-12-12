@@ -335,9 +335,9 @@ func _kleinkram() -> void:
 	_req("kiste_stahl", kiste, 24.0)
 	bunker.sicherung_auslegen(kiste + Vector3(0, 0.62, 0), 20.0)
 	_req("fass", _m + Vector3(3.1, oben, -2.7), 0.0)
-	_schild("FÖRDERINSEL", _m + Vector3(0, oben + 2.2, 0.27), Vector3(0, 0, 1), 0.006, Color(0.9, 0.82, 0.5, 0.85))
+	_schild("FÖRDERINSEL", _m + Vector3(0, oben + 2.2, 0.27), Vector3(0, 0, 1), 0.006, Color(0.9, 0.82, 0.5, 0.85), "schablone")
 	_schild("MUTTERADER ↓ 13 m", _m + Vector3(0, oben + 1.85, 0.27), Vector3(0, 0, 1), 0.0034, Color(0.5, 0.9, 1.0, 0.85))
 	# Am Podest: Warnung und ein Wegweiser
 	var podest := BunkerPlan.krater_punkt(0.0, _radius - 0.05, 0)
 	_schild("KRISTALLKRATER", podest + Vector3(0.03, 3.0, -3.6), Vector3(1, 0, 0), 0.008, Color(0.5, 0.9, 1.0, 0.8))
-	_schild("STEG NUR EINZELN BETRETEN.\nNICHT IN DIE ADER SEHEN.", podest + Vector3(0.03, 2.2, -3.6), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.3, 0.2, 0.85))
+	_schild("STEG NUR EINZELN BETRETEN.\nNICHT IN DIE ADER SEHEN.", podest + Vector3(0.03, 2.2, -3.6), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.3, 0.2, 0.85), "email")

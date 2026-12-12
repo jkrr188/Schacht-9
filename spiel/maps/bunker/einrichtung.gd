@@ -24,6 +24,8 @@ var _dunkel: Material
 var _raum: Dictionary
 var _r: Rect2
 var _y := 0.0
+## Art der Beschriftung, wenn _schild keine nennt (Schilder.ARTEN; leer: nach Größe)
+var schriftart := ""
 
 
 func _init(b: Bunker) -> void:
@@ -208,8 +210,10 @@ func _rohr(a: Vector3, b: Vector3, radius: float, stoff: Material = null) -> voi
 	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if radius > 0.09 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Schrift an der Wand; normale zeigt aus der Wand in den Raum.
-func _schild(text: String, ort: Vector3, normale: Vector3, groesse := 0.006, farbe := Color(0.9, 0.86, 0.7, 0.85)) -> Label3D:
+## Schrift an der Wand; normale zeigt aus der Wand in den Raum. art: wie die Schrift dorthin kam (Schilder.ARTEN);
+## ohne Angabe gilt schriftart der Einrichtung, sonst große Schrift als Schablone auf der Wand, kleine als Druck.
+func _schild(text: String, ort: Vector3, normale: Vector3, groesse := 0.006, farbe := Color(0.9, 0.86, 0.7, 0.85),
+		art := "") -> Label3D:
 	var s := Label3D.new()
 	s.text = text
 	s.font_size = 96
@@ -221,6 +225,9 @@ func _schild(text: String, ort: Vector3, normale: Vector3, groesse := 0.006, far
 	s.layers = bau.ebene
 	s.shaded = true
 	s.double_sided = false
+	if art.is_empty():
+		art = schriftart if not schriftart.is_empty() else ("schablone" if groesse >= 0.0065 else "druck")
+	Schilder.gestalten(s, art, farbe)
 	bau.wurzel.add_child(s)
 	return s
 
@@ -314,7 +321,7 @@ func _werkzeugtafel(ort: Vector3, normale: Vector3) -> void:
 		bau.block(ort + b * Vector3(x, 0.25 - laenge - 0.07, 0.07), Vector3(0.07, 0.16, 0.04), griff if i % 2 == 0 else _dunkel, false, dreh, false)
 	bau.block(ort + b * Vector3(0.75, 0.42, 0.07), Vector3(0.5, 0.08, 0.03), stahl, false, dreh, false)
 	bau.block(ort + b * Vector3(-0.5, 0.45, 0.07), Vector3(0.36, 0.12, 0.04), _dunkel, false, dreh, false)
-	_schild("WERKZEUG ZURÜCKHÄNGEN", ort + b * Vector3(0, 0.82, 0.03), normale, 0.0035, Color(0.9, 0.86, 0.7, 0.7))
+	_schild("WERKZEUG ZURÜCKHÄNGEN", ort + b * Vector3(0, 0.82, 0.03), normale, 0.0035, Color(0.9, 0.86, 0.7, 0.7), "email")
 
 
 ## Abzug: Laborkasten an der Wand mit Glasfront, innen dunkel, oben ein Abluftrohr.
@@ -459,7 +466,7 @@ func _rolltor(wand: Vector3, normale: Vector3, breite := 3.6, hoehe := 3.4, schr
 	bau.block(kasten, Vector3(0.3, 0.42, 0.14), Stoffe.metall(Color(0.7, 0.55, 0.1), 0.5, 0.5), false, dreh, false)
 	bau.block(kasten + b * Vector3(0, 0.08, 0.075), Vector3(0.07, 0.07, 0.02), Stoffe.leucht(Color(0.3, 1.0, 0.4), 1.5), false, dreh, false)
 	bau.block(kasten + b * Vector3(0, -0.06, 0.075), Vector3(0.07, 0.07, 0.02), Stoffe.leucht(Color(1.0, 0.2, 0.1), 1.5), false, dreh, false)
-	_schild(schrift, wand + b * Vector3(0, hoehe + 0.25, 0.41), normale, 0.005, Color(0.95, 0.85, 0.3, 0.85))
+	_schild(schrift, wand + b * Vector3(0, hoehe + 0.25, 0.41), normale, 0.005, Color(0.95, 0.85, 0.3, 0.85), "schablone")
 
 
 ## Gabelstapler aus Kästen; Gabeln zeigen nach lokal +Z und tragen eine Palette mit Kisten.
@@ -623,7 +630,7 @@ func _granatkiste(wand: Vector3, normale: Vector3, art: String) -> Granatkiste:
 # --- Bühne: Strahler, Pfeiler, Leuchtkästen, Geländer, Glasröhren, Schauwaffen ------------------------------
 
 
-## Schrift ohne Schattierung (für Leuchtkästen und kleine Nummern).
+## Schrift ohne Schattierung (für Leuchtkästen und kleine Nummern), gedruckt.
 func _fertig_schild(text: String, ort: Vector3, normale: Vector3, groesse: float, farbe: Color) -> Label3D:
 	var s := Label3D.new()
 	s.text = text
@@ -635,6 +642,7 @@ func _fertig_schild(text: String, ort: Vector3, normale: Vector3, groesse: float
 	s.rotation.y = atan2(normale.x, normale.z)
 	s.layers = bau.ebene
 	s.double_sided = false
+	Schilder.gestalten(s, "druck", farbe)
 	bau.wurzel.add_child(s)
 	return s
 
