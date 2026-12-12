@@ -21,17 +21,21 @@ extends RefCounted
 ## Stollen vom Stimmlabor (oben auf den Steg), sonst die Seilbahn. Hinter dem Lazarett liegt der Alte Stollen, wo man die
 ## Kristalle zuerst fand; zwischen Lazarett und Reaktor die Kammer K (Geheimtür mit Zahlenschloss, Ausguck in die Halle).
 ##
-## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
+## Mittlere Etage („Ebene -2“, die Zeche, ETAGE_HOEHE über der unteren): die alte Zechenverwaltung über dem Füllort,
+## die später zum Bunker ausgebaut wurde. Jeder Raum hat seinen eigenen Stil (maps/bunker/zeche/). Erreichbar mit dem
+## Förderkorb; die Zahnradrampe der Grubenbahn von der Brecherhalle herauf mündet in die Wagenhalle (Platz frei gehalten).
 ##
-##   [        Leitstand        ]
-##        |                |
-##      Schott           Schott
-##        |                |
-##   [Archiv] ── Schott ─ [Hängebank]   (Hängebank = Ankunft des Förderkorbs, liegt über der Schachthalle)
+##   [      Wagenhalle      ]─[Grubenwehr]   [  Werkschutz  ]─[Waffenkammer]
+##             |                   |           |          |
+##   [Archiv]─Gang─────── [ Lohnhalle ] ─────── Gang      |
+##      |    \                  |                  [ Grubenwarte ]   (Bereich LEITSTAND)
+##      |     \──────── [  Hängebank  ] ──────────[             ]
+##   [Wetterwarte]          (Korb, Gleis)                 |
+##   (LUEFTUNG)                                     [Fernmelde] (FUNK)
 ##
-## Oben kommen dazu: [Funkzentrale] östlich (von Hängebank und Leitstand), [Lüftungszentrale] nördlich des Leitstands
-## und dahinter die [Waffenkammer], die erst mit drei Sicherungen aus den Flügeln aufgeht (Bunker.sicherungen).
-##
+## Das Gleis kommt die Rampe herauf in die Wagenhalle, wendet in einer Kehrschleife und läuft durch die Lohnhalle bis
+## neben den Förderkorb (zeche_gleis_punkte). Die Waffenkammer hinter dem Werkschutz geht erst mit drei Sicherungen auf.
+
 ## Chefetage („Ebene -1“, noch eine ETAGE_HOEHE höher, nur mit dem Ausweis der Bunkerleitung): die Räume der Leitung,
 ## edel und anders geschnitten. Der Korb kommt im Norden der Empfangshalle an, alles Weitere liegt südlich davon:
 ##
@@ -45,22 +49,26 @@ extends RefCounted
 ##                              [Privatlabor]
 ##
 ## Räume der oberen Etagen haben etage = 1 bzw. 2; ihr Boden liegt auf y = etage · ETAGE_HOEHE (Feld y). Was auf
-## welcher Etage liegt, entscheidet die Höhe eines Orts (etage_von). Die Bereiche der Chefetage teilen sich ihre
-## Render-Ebene mit einem Bereich ganz unten (TEILT): Dazwischen liegt eine ganze Etage, kein Licht reicht so weit.
+## welcher Etage liegt, entscheidet die Höhe eines Orts (etage_von). Die Bereiche der Chefetage und die neuen der Zeche
+## teilen sich ihre Render-Ebene mit einem Bereich ganz unten (TEILT): Dazwischen liegt mindestens eine Etage und viel
+## Weg, kein Licht reicht so weit.
 
 enum { EINGANG, BRECHER, KAUE, STIMMLABOR, TURBINE, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV,
 	LAZARETT, STOLLEN, KRATER, FUNK, LUEFTUNG, WAFFENKAMMER,
-	EMPFANG, KONFERENZ, SALON, BIBLIOTHEK, SPEISESAAL, DIREKTION, GEMAECHER, PRIVATLABOR }
+	EMPFANG, KONFERENZ, SALON, BIBLIOTHEK, SPEISESAAL, DIREKTION, GEMAECHER, PRIVATLABOR,
+	LOHNHALLE, WAGENHALLE, WERKSCHUTZ, GRUBENWEHR }
 
 const NAMEN := ["Schachthalle", "Brecherhalle", "Kaue", "Stimmlabor", "Turbinenhalle", "Kristallreaktor", "Rüstkammer",
-	"Hängebank", "Leitstand", "Archiv", "Lazarett", "Alter Stollen", "Kristallkrater", "Funkzentrale", "Lüftungszentrale",
+	"Hängebank", "Grubenwarte", "Markscheiderei", "Lazarett", "Alter Stollen", "Kristallkrater", "Fernmeldezentrale", "Wetterwarte",
 	"Waffenkammer", "Empfangshalle", "Konferenzsaal", "Salon", "Bibliothek", "Speisesaal", "Direktion", "Privatgemächer",
-	"Privatlabor"]
-## Bereiche der Chefetage und der Bereich der unteren Etage, mit dem sie die Render-Ebene teilen (alle 20 sind vergeben).
-## Die Paare liegen waagrecht weit auseinander, damit kein Licht der Grube oben ankommt. Schachthalle (Schachtlicht) und
-## Krater (bis 10 m über dem Boden, Lampen weit oben) teilen nicht.
+	"Privatlabor", "Lohnhalle", "Wagenhalle", "Werkschutz", "Grubenwehr"]
+## Bereiche der oberen Etagen und der Bereich der unteren Etage, mit dem sie die Render-Ebene teilen (alle 20 sind
+## vergeben). Die Paare liegen waagrecht weit auseinander, damit kein Licht der Grube oben ankommt: Die neuen Bereiche der
+## Zeche liegen im Norden, ihre Partner im Süden und Osten der Grube, die Partner der Chefetage wieder woanders. Schachthalle
+## (Schachtlicht) und Krater (bis 10 m über dem Boden, Lampen weit oben) teilen nicht.
 const TEILT := {EMPFANG: STOLLEN, KONFERENZ: REAKTOR, SALON: LAZARETT, BIBLIOTHEK: TURBINE, SPEISESAAL: STIMMLABOR,
-	DIREKTION: KAUE, GEMAECHER: BRECHER, PRIVATLABOR: WERKSTATT}
+	DIREKTION: KAUE, GEMAECHER: BRECHER, PRIVATLABOR: WERKSTATT,
+	LOHNHALLE: KAUE, WAGENHALLE: STOLLEN, WERKSCHUTZ: STIMMLABOR, GRUBENWEHR: TURBINE}
 const WAND := 0.4
 ## Der Grundriss ist in einem Raster entworfen (RAEUME_ROH usw.) und wird für das Spiel um SKALA gestreckt:
 ## Räume, Gänge und Abstände wachsen, Möbel, Türen und Höhen bleiben gleich groß. Alles, was im Rohmaß nah an
@@ -76,7 +84,7 @@ const SCHACHT_ROH := Vector3(0, 0, 6.0)
 const SCHACHT_GROESSE := 3.5
 ## Boden einer Etage über dem der Etage darunter. Der Förderkorb fährt im Schacht dazwischen.
 const ETAGE_HOEHE := 12.0
-## Etagen: 0 = unten (Ebene -3), 1 = obere Etage (Ebene -2), 2 = Chefetage (Ebene -1)
+## Etagen: 0 = unten (Ebene -3, Kristallgrube), 1 = mittlere Etage (Ebene -2, Zeche), 2 = Chefetage (Ebene -1)
 const ETAGEN := 3
 const CHEFETAGE := 2
 ## Loch im Boden der Hängebank: knapp so groß wie der Korb, damit man ohne Spalt aussteigt
@@ -104,6 +112,12 @@ const BRUECKE_WINKEL := 48.0
 const GLEIS_ROH := Rect2(-26, 2, 52, 45.5)
 const GLEIS_BOGEN_ROH := 4.0
 const WERKSTATTGLEIS := 14.4       ## Länge des Abzweigs im Lokschuppen (m): von der Weiche nach Norden bis zum Prellbock
+## Zahnradrampe (Rohmaß): Sie steigt von der Brecherhalle unter der Zeche nach Norden und mündet bei x = RAMPE_X_ROH in
+## die Südwand der Wagenhalle. Über ihrem Weg (x ± 2,5, z -28 bis -6) liegt oben kein Raum.
+const RAMPE_X_ROH := -26.0
+const ZECHE_GLEIS_OST_ROH := -4.5   ## dieser Strang führt nach Süden durch Lohnhalle und Hängebank
+const ZECHE_KEHRE_ROH := -36.0      ## bis hier laufen beide Stränge gerade nach Norden, dann wenden sie
+const ZECHE_PRELLBOCK_ROH := 10.6   ## Gleisende in der Hängebank, westlich neben dem Förderkorb
 
 ## Freie Plätze für das, was in späteren Schritten dazukommt: ort auf dem Boden, blick zeigt zum Spieler hin.
 ## Die Werkstatt hält sie frei (Sockel mit Anschlüssen bzw. Lochwand), dort wird das Gerät aufgestellt.
@@ -116,7 +130,7 @@ const PLAETZE_ROH := {
 ## deckenloch: Mitte (x, z) eines quadratischen Lochs der Größe SCHACHT_GROESSE (wird nicht gestreckt).
 ## bodenloch: dasselbe im Boden (Größe BODENLOCH_GROESSE). etage = 1: Raum der oberen Etage, 2: Chefetage.
 ## edel: Raum der Chefetage (Holzbalken statt Stahlträgern). boden: nass, werk, fliesen, marmor, parkett, teppich, labor,
-## ziegel, klinker, fels. fels: roher Stollen ohne Betonwände (Bunker._fels). kaverne: der runde Krater (eigener Bau in
+## ziegel, klinker, fels, terrazzo, linoleum, dielen, riffel. fels: roher Stollen ohne Betonwände (Bunker._fels). kaverne: der runde Krater (eigener Bau in
 ## kristallgrube/krater.gd). boden_y: Boden so weit über (unter) dem Boden der Etage. schalltot: Raum ohne Hall (Klangregie).
 const RAEUME_ROH := [
 	# Füllort: Schachthalle mit Förderkorb, Balkon zum Krater (Seilbahn Nord), östlich der Lokschuppen
@@ -161,22 +175,34 @@ const RAEUME_ROH := [
 	{"name": "stollen_alt_1", "bereich": STOLLEN, "rechteck": Rect2(-52, 41.5, 12, 3), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
 	{"name": "stollen_alt_2", "bereich": STOLLEN, "rechteck": Rect2(-55, 30, 3, 14.5), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
 	{"name": "fundort", "bereich": STOLLEN, "rechteck": Rect2(-62, 20, 14, 10), "hoehe": 5.0, "boden": "fels", "fels": true, "linien": false},
-	# obere Etage
-	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6, 1, 12, 11), "hoehe": 7.0, "boden": "werk",
+	# mittlere Etage, die Zeche (maps/bunker/zeche/): Hängebank um den Schacht, nördlich die Lohnhalle, dahinter Wagenhalle
+	# und Grubenwehr; im Westen Markscheiderei/Archiv und die Wetterwarte, im Osten Grubenwarte, Fernmelde, Werkschutz
+	# und Waffenkammer. Das Gleis läuft von der Wagenhalle durch gang_wagen, Lohnhalle und gang_umlauf in die Hängebank.
+	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-10, -2, 20, 15), "hoehe": 9.0, "boden": "riffel",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z), "bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
-	{"name": "gang_leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-1.5, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	{"name": "leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(-18, -14, 28, 12), "hoehe": 5.4, "boden": "fliesen"},
-	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
-	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	# Erweiterung oben: Funkzentrale im Osten, Lüftungszentrale im Norden, dahinter die Waffenkammer
-	{"name": "gang_funk_bank", "bereich": FUNK, "etage": 1, "rechteck": Rect2(6, 6, 6, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
-	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, -14, 14, 24), "hoehe": 4.6, "boden": "werk", "linien": false},
-	{"name": "gang_funk_leitstand", "bereich": FUNK, "etage": 1, "rechteck": Rect2(10, -6, 2, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
-	{"name": "gang_lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-17, -18, 3, 4), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
-	{"name": "lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-24, -32, 20, 14), "hoehe": 8.0, "boden": "werk", "linien": false},
-	{"name": "gang_waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(-4, -27, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
-	{"name": "waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(0, -32, 12, 12), "hoehe": 4.4, "boden": "werk", "linien": false},
+	{"name": "gang_umlauf", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6.5, -6, 4, 4), "hoehe": 4.6, "boden": "riffel", "gang": true, "linien": false},
+	{"name": "lohnhalle", "bereich": LOHNHALLE, "etage": 1, "rechteck": Rect2(-10, -26, 20, 20), "hoehe": 8.0, "boden": "terrazzo"},
+	{"name": "gang_wagen", "bereich": LOHNHALLE, "etage": 1, "rechteck": Rect2(-6.5, -28, 4, 2), "hoehe": 4.6, "boden": "ziegel", "gang": true, "linien": false},
+	{"name": "wagenhalle", "bereich": WAGENHALLE, "etage": 1, "rechteck": Rect2(-32, -44, 30, 16), "hoehe": 9.0, "boden": "ziegel"},
+	{"name": "gang_wehr_wagen", "bereich": GRUBENWEHR, "etage": 1, "rechteck": Rect2(-2, -42, 1, 3), "hoehe": 3.4, "boden": "fliesen", "gang": true, "linien": false},
+	{"name": "grubenwehr", "bereich": GRUBENWEHR, "etage": 1, "rechteck": Rect2(-1, -44, 12, 14), "hoehe": 5.0, "boden": "fliesen"},
+	{"name": "gang_grubenwehr", "bereich": GRUBENWEHR, "etage": 1, "rechteck": Rect2(4, -30, 3, 4), "hoehe": 3.4, "boden": "fliesen", "gang": true, "linien": false},
+	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, -4, 14, 16), "hoehe": 4.6, "boden": "linoleum"},
+	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-12, 4, 2, 3), "hoehe": 3.4, "boden": "linoleum", "gang": true, "linien": false},
+	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -10, 3, 6), "hoehe": 3.4, "boden": "linoleum", "gang": true, "linien": false},
+	{"name": "gang_archiv_ost", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-13, -10, 3, 3), "hoehe": 3.4, "boden": "linoleum", "gang": true, "linien": false},
+	{"name": "gang_lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-20, 12, 3, 2), "hoehe": 3.4, "boden": "riffel", "gang": true, "linien": false},
+	{"name": "lueftung", "bereich": LUEFTUNG, "etage": 1, "rechteck": Rect2(-28, 14, 18, 14), "hoehe": 10.0, "boden": "riffel"},
+	{"name": "gang_leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(10, 2, 2, 3), "hoehe": 3.6, "boden": "linoleum", "gang": true, "linien": false},
+	{"name": "leitstand", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(12, -14, 20, 22), "hoehe": 6.0, "boden": "linoleum"},
+	{"name": "gang_warte_nord", "bereich": LEITSTAND, "etage": 1, "rechteck": Rect2(10, -12, 2, 3), "hoehe": 3.6, "boden": "linoleum", "gang": true, "linien": false},
+	{"name": "gang_funk", "bereich": FUNK, "etage": 1, "rechteck": Rect2(18, 8, 3, 2), "hoehe": 3.4, "boden": "dielen", "gang": true, "linien": false},
+	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, 10, 16, 12), "hoehe": 4.6, "boden": "dielen"},
+	{"name": "gang_werkschutz", "bereich": WERKSCHUTZ, "etage": 1, "rechteck": Rect2(10, -24, 2, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "werkschutz", "bereich": WERKSCHUTZ, "etage": 1, "rechteck": Rect2(12, -34, 18, 18), "hoehe": 4.6, "boden": "werk"},
+	{"name": "gang_werkschutz_sued", "bereich": WERKSCHUTZ, "etage": 1, "rechteck": Rect2(24, -16, 3, 2), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "gang_waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(30, -30, 2, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
+	{"name": "waffenkammer", "bereich": WAFFENKAMMER, "etage": 1, "rechteck": Rect2(32, -34, 12, 12), "hoehe": 4.4, "boden": "werk"},
 	# Chefetage: Empfangshalle um den Schacht, Flügel nach Westen und Osten, Direktion und Privates im Süden
 	{"name": "empfang", "bereich": EMPFANG, "etage": 2, "rechteck": Rect2(-7, 1, 14, 20), "hoehe": 7.0, "boden": "marmor", "edel": true, "linien": false,
 		"bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
@@ -219,13 +245,20 @@ const SCHOTTE := [
 	{"von": LAZARETT, "nach": REAKTOR, "kosten": 1500},
 	{"von": LAZARETT, "nach": STOLLEN, "kosten": 2000},
 	{"von": STIMMLABOR, "nach": KRATER, "kosten": 2500},
+	# Zeche: von der Hängebank aus strahlenförmig, Werkschutz und Waffenkammer am teuersten
 	{"von": HAENGEBANK, "nach": LEITSTAND, "kosten": 1750},
+	{"von": HAENGEBANK, "nach": LOHNHALLE, "kosten": 1500},
 	{"von": HAENGEBANK, "nach": ARCHIV, "kosten": 1750},
-	{"von": LEITSTAND, "nach": ARCHIV, "kosten": 2000},
-	{"von": HAENGEBANK, "nach": FUNK, "kosten": 2250},
+	{"von": LOHNHALLE, "nach": ARCHIV, "kosten": 1750},
+	{"von": LOHNHALLE, "nach": LEITSTAND, "kosten": 2000},
+	{"von": LOHNHALLE, "nach": WAGENHALLE, "kosten": 2250},
+	{"von": LOHNHALLE, "nach": GRUBENWEHR, "kosten": 2000},
+	{"von": LOHNHALLE, "nach": WERKSCHUTZ, "kosten": 2500},
+	{"von": LEITSTAND, "nach": WERKSCHUTZ, "kosten": 2500},
 	{"von": LEITSTAND, "nach": FUNK, "kosten": 2250},
-	{"von": LEITSTAND, "nach": LUEFTUNG, "kosten": 2500},
-	{"von": LUEFTUNG, "nach": WAFFENKAMMER, "kosten": 5000},
+	{"von": ARCHIV, "nach": LUEFTUNG, "kosten": 2500},
+	{"von": WAGENHALLE, "nach": GRUBENWEHR, "kosten": 2000},
+	{"von": WERKSCHUTZ, "nach": WAFFENKAMMER, "kosten": 5000},
 	# Chefetage: teuer, das Privatlabor hinter der Direktion am teuersten
 	{"von": EMPFANG, "nach": KONFERENZ, "kosten": 2500},
 	{"von": EMPFANG, "nach": SALON, "kosten": 2500},
@@ -240,7 +273,8 @@ const SCHOTTE := [
 	{"von": DIREKTION, "nach": PRIVATLABOR, "kosten": 6000},
 ]
 
-## Sicherungen, die im Alten Stollen, im Krater und in der Funkzentrale liegen; ohne alle drei bleibt die Waffenkammer zu.
+## Sicherungen, die im Alten Stollen, im Krater und in der Fernmeldezentrale (FUNK) liegen; ohne alle drei bleibt die
+## Waffenkammer zu.
 const SICHERUNGEN := 3
 
 ## Förderkorb: was die Instandsetzung kostet (danach fährt er kostenlos zwischen den Etagen)
@@ -290,26 +324,31 @@ const EINSTIEGE_ROH := [
 	{"bereich": KRATER, "art": "spalt", "krater": 318.0},
 	{"bereich": KRATER, "art": "spalt", "grund": 75.0},
 	{"bereich": KRATER, "art": "spalt", "grund": 205.0},
-	# obere Etage (y = ETAGE_HOEHE)
-	{"bereich": HAENGEBANK, "art": "schacht", "ort": Vector3(6, ETAGE_HOEHE, 3.0), "blick": Vector3(-1, 0, 0)},
-	{"bereich": HAENGEBANK, "art": "rohr", "ort": Vector3(2.2, ETAGE_HOEHE, 12), "blick": Vector3(0, 0, -1)},
-	{"bereich": HAENGEBANK, "art": "gitter", "ort": Vector3(-3.8, ETAGE_HOEHE, 10.2)},
-	{"bereich": LEITSTAND, "art": "schacht", "ort": Vector3(10, ETAGE_HOEHE, -8), "blick": Vector3(-1, 0, 0)},
-	{"bereich": LEITSTAND, "art": "schacht", "ort": Vector3(-18, ETAGE_HOEHE, -9), "blick": Vector3(1, 0, 0)},
-	{"bereich": LEITSTAND, "art": "rohr", "ort": Vector3(-4, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},
-	{"bereich": LEITSTAND, "art": "gitter", "ort": Vector3(4, ETAGE_HOEHE, -4.2)},
-	{"bereich": ARCHIV, "art": "schacht", "ort": Vector3(-26, ETAGE_HOEHE, 7), "blick": Vector3(1, 0, 0)},
-	{"bereich": ARCHIV, "art": "rohr", "ort": Vector3(-20, ETAGE_HOEHE, 13), "blick": Vector3(0, 0, -1)},
-	{"bereich": ARCHIV, "art": "gitter", "ort": Vector3(-18, ETAGE_HOEHE, 7)},
-	# Erweiterung oben
-	{"bereich": FUNK, "art": "schacht", "ort": Vector3(26, ETAGE_HOEHE, -2), "blick": Vector3(-1, 0, 0)},
-	{"bereich": FUNK, "art": "rohr", "ort": Vector3(20, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},
-	{"bereich": FUNK, "art": "gitter", "ort": Vector3(15, ETAGE_HOEHE, 4)},
-	{"bereich": LUEFTUNG, "art": "schacht", "ort": Vector3(-24, ETAGE_HOEHE, -25), "blick": Vector3(1, 0, 0)},
-	{"bereich": LUEFTUNG, "art": "rohr", "ort": Vector3(-8, ETAGE_HOEHE, -32), "blick": Vector3(0, 0, 1)},
-	{"bereich": LUEFTUNG, "art": "gitter", "ort": Vector3(-7, ETAGE_HOEHE, -21)},
-	{"bereich": WAFFENKAMMER, "art": "schacht", "ort": Vector3(12, ETAGE_HOEHE, -26), "blick": Vector3(-1, 0, 0)},
-	{"bereich": WAFFENKAMMER, "art": "rohr", "ort": Vector3(8, ETAGE_HOEHE, -32), "blick": Vector3(0, 0, 1)},
+	# mittlere Etage, die Zeche (y = ETAGE_HOEHE)
+	{"bereich": HAENGEBANK, "art": "schacht", "ort": Vector3(-10, ETAGE_HOEHE, 11), "blick": Vector3(1, 0, 0)},
+	{"bereich": HAENGEBANK, "art": "rohr", "ort": Vector3(6, ETAGE_HOEHE, 13), "blick": Vector3(0, 0, -1)},
+	{"bereich": HAENGEBANK, "art": "gitter", "ort": Vector3(6.5, ETAGE_HOEHE, -0.2)},
+	{"bereich": LOHNHALLE, "art": "schacht", "ort": Vector3(1, ETAGE_HOEHE, -26), "blick": Vector3(0, 0, 1)},
+	{"bereich": LOHNHALLE, "art": "schacht", "ort": Vector3(-10, ETAGE_HOEHE, -20), "blick": Vector3(1, 0, 0)},
+	{"bereich": LOHNHALLE, "art": "gitter", "ort": Vector3(7.5, ETAGE_HOEHE, -8.0)},
+	{"bereich": WAGENHALLE, "art": "schacht", "ort": Vector3(-14, ETAGE_HOEHE, -44), "blick": Vector3(0, 0, 1)},
+	{"bereich": WAGENHALLE, "art": "rohr", "ort": Vector3(-32, ETAGE_HOEHE, -36), "blick": Vector3(1, 0, 0)},
+	{"bereich": WAGENHALLE, "art": "gitter", "ort": Vector3(-12, ETAGE_HOEHE, -36)},
+	{"bereich": GRUBENWEHR, "art": "schacht", "ort": Vector3(11, ETAGE_HOEHE, -38), "blick": Vector3(-1, 0, 0)},
+	{"bereich": GRUBENWEHR, "art": "rohr", "ort": Vector3(5, ETAGE_HOEHE, -44), "blick": Vector3(0, 0, 1)},
+	{"bereich": ARCHIV, "art": "schacht", "ort": Vector3(-26, ETAGE_HOEHE, 6), "blick": Vector3(1, 0, 0)},
+	{"bereich": ARCHIV, "art": "rohr", "ort": Vector3(-24, ETAGE_HOEHE, 12), "blick": Vector3(0, 0, -1)},
+	{"bereich": LEITSTAND, "art": "schacht", "ort": Vector3(32, ETAGE_HOEHE, -6), "blick": Vector3(-1, 0, 0)},
+	{"bereich": LEITSTAND, "art": "schacht", "ort": Vector3(28, ETAGE_HOEHE, 8), "blick": Vector3(0, 0, -1)},
+	{"bereich": LEITSTAND, "art": "rohr", "ort": Vector3(16, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},
+	{"bereich": FUNK, "art": "schacht", "ort": Vector3(28, ETAGE_HOEHE, 16), "blick": Vector3(-1, 0, 0)},
+	{"bereich": FUNK, "art": "rohr", "ort": Vector3(16, ETAGE_HOEHE, 22), "blick": Vector3(0, 0, -1)},
+	{"bereich": LUEFTUNG, "art": "schacht", "ort": Vector3(-28, ETAGE_HOEHE, 20), "blick": Vector3(1, 0, 0)},
+	{"bereich": LUEFTUNG, "art": "rohr", "ort": Vector3(-14, ETAGE_HOEHE, 28), "blick": Vector3(0, 0, -1)},
+	{"bereich": WERKSCHUTZ, "art": "schacht", "ort": Vector3(20, ETAGE_HOEHE, -34), "blick": Vector3(0, 0, 1)},
+	{"bereich": WERKSCHUTZ, "art": "schacht", "ort": Vector3(30, ETAGE_HOEHE, -20), "blick": Vector3(-1, 0, 0)},
+	{"bereich": WAFFENKAMMER, "art": "schacht", "ort": Vector3(44, ETAGE_HOEHE, -28), "blick": Vector3(-1, 0, 0)},
+	{"bereich": WAFFENKAMMER, "art": "rohr", "ort": Vector3(38, ETAGE_HOEHE, -22), "blick": Vector3(0, 0, -1)},
 	# Chefetage (y = 2 · ETAGE_HOEHE)
 	{"bereich": EMPFANG, "art": "schacht", "ort": Vector3(-7, CHEF_Y, 3), "blick": Vector3(1, 0, 0)},
 	{"bereich": EMPFANG, "art": "rohr", "ort": Vector3(5, CHEF_Y, 21), "blick": Vector3(0, 0, -1)},
@@ -470,6 +509,26 @@ static func werkstattgleis() -> PackedVector3Array:
 	var r := Rect2(GLEIS_ROH.position * SKALA, GLEIS_ROH.size * SKALA)
 	var spitze := Vector3(r.end.x, 0, r.position.y + GLEIS_BOGEN_ROH * SKALA)
 	return PackedVector3Array([spitze, spitze + Vector3(0, 0, -WERKSTATTGLEIS)])
+
+
+## Gleis der Zeche (mittlere Etage): kommt die Zahnradrampe herauf in die Wagenhalle (RAMPE_X_ROH, Südwand), wendet
+## in einer Kehrschleife (zwei Bögen mit GLEIS_BOGEN_ROH) und läuft durch die Lohnhalle bis vor den Prellbock neben dem
+## Förderkorb. Punkte in Metern (y = ETAGE_HOEHE) von der Rampe zum Prellbock; schritt = Abstand in den Bögen (Grad).
+static func zeche_gleis_punkte(schritt := 7.5) -> PackedVector3Array:
+	var y := ETAGE_HOEHE
+	var b := GLEIS_BOGEN_ROH * SKALA
+	var west := RAMPE_X_ROH * SKALA
+	var ost := ZECHE_GLEIS_OST_ROH * SKALA
+	var kehre := ZECHE_KEHRE_ROH * SKALA
+	var punkte := PackedVector3Array([Vector3(west, y, -28.0 * SKALA)])
+	var n := int(ceil(90.0 / schritt))
+	for bogen: Array in [[Vector2(west + b, kehre), 180.0], [Vector2(ost - b, kehre), 270.0]]:
+		var m: Vector2 = bogen[0]
+		for i in n + 1:
+			var w := deg_to_rad(float(bogen[1]) + 90.0 * i / n)
+			punkte.append(Vector3(m.x + cos(w) * b, y, m.y + sin(w) * b))
+	punkte.append(Vector3(ost, y, ZECHE_PRELLBOCK_ROH * SKALA))
+	return punkte
 
 
 static func _plaetze() -> Dictionary:

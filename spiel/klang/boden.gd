@@ -56,11 +56,11 @@ static func metallisch(mi: MeshInstance3D) -> bool:
 ## Boden eines Raums aus dem Plan (boden = nass, fliesen, kachel, klinker, stahl, werk, ziegel; Fels klingt nass).
 static func aus_plan(boden: String) -> String:
 	match boden:
-		"fliesen", "kachel", "klinker":
+		"fliesen", "kachel", "klinker", "terrazzo":
 			return "fliesen"
-		"stahl":
+		"stahl", "riffel":
 			return "metall"
-		"werk", "ziegel":
+		"werk", "ziegel", "linoleum", "dielen":
 			return "beton"
 	return "nass"
 

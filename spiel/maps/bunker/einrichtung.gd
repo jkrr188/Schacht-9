@@ -2,8 +2,8 @@ class_name Einrichtung
 extends RefCounted
 ## Baukasten der Einrichtung: was alle Etagen des Bunkers gemeinsam haben. Orte im aktuellen Raum (_in, _ort, _wand),
 ## Lampen, Rohre, Schilder, Regale, Maschinen, Kisten für Munition und Granaten. Die Räume selbst stehen in
-## kristallgrube/ (untere Etage, je Station eine Klasse), ruestkammer.gd (Rüstkammer und Anzugraum), einrichtung_oben.gd (mittlere Etage),
-## fluegel.gd (Flügel beider Etagen) und chefetage.gd.
+## kristallgrube/ (untere Etage, je Station eine Klasse), ruestkammer.gd (Rüstkammer und Anzugraum), zeche/ (mittlere Etage,
+## je Bereich eine Klasse) und chefetage.gd.
 ## Orte über _ort: Meter ab West- und Nordwand des Raums, negativ ab Ost- und Südwand.
 
 const FABRIK := "res://assets/fabrik/"
@@ -153,7 +153,7 @@ func _schacht_oben(mitte: Vector3) -> void:
 			bau.block(mitte + Vector3(seite * (s + 0.2), unten + hoehe / 2.0, 0), Vector3(0.4, hoehe, 2 * s), wand, false)
 	for x in [-1.0, 1.0]:
 		bau.block(mitte + Vector3(x * (s - 0.07), oben / 2.0, 0), Vector3(0.1, oben, 0.22), _stahl, false)
-	for y in [8.5, 10.5, 17.6, 19.0, 21.5]:
+	for y in [8.5, 10.5, decke_oben + 0.8, decke_oben + 2.2]:
 		bau.block(mitte + Vector3(0, y, -(s - 0.07)), Vector3(2 * s, 0.18, 0.14), _stahl, false)
 		bau.block(mitte + Vector3(0, y + 0.5, s - 0.07), Vector3(2 * s, 0.18, 0.14), _stahl, false)
 	# Arbeitslicht an der Nordwand des Schachts (der Korb fährt daran vorbei), strahlt nach unten in die Halle

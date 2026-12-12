@@ -1,8 +1,9 @@
 class_name Leben
 extends Einrichtung
-## Leben in den Flügeln und auf der mittleren Etage: alles, was man anfassen, anschalten, zerschießen oder finden kann.
-## (Die Stationen der Kristallgrube stellen ihr Leben selbst auf: kristallgrube/*.gd, ruestkammer.gd. Die
-## Bausteine dafür – _dingo, _wichtel, _notiz, _spind, _radio, _schalter, _schirm, _schreck – stehen in einrichtung.gd.)
+## Leben im Bunker: alles, was man anfassen, anschalten, zerschießen oder finden kann. Hier stehen die Sammlung
+## (Wichtel, Notizen, Schießbude) und die Zettel; aufgestellt wird alles bei seinem Raum (kristallgrube/*.gd,
+## ruestkammer.gd, zeche/*.gd, chefetage.gd). Die Bausteine dafür – _dingo, _wichtel, _notiz, _spind, _radio,
+## _schalter, _schirm, _schreck – stehen in einrichtung.gd.
 ## Dosen, Flaschen und Gläser (Schiessding), die Schießbude in der Kantine, Gasflaschen, die Schichtglocke,
 ## laufende Bildschirme (Bildschirm), Kofferradios, Lichtschalter, Spinde zum Öffnen, die Dampffallen in den Gängen,
 ## die Zettel der letzten Schicht, Kowalkes Grubenwichtel und ein paar Dinge, die sich von selbst rühren (Spuk).
@@ -30,6 +31,14 @@ const NOTIZEN := {
 		"Liebe Marta, in zwei Wochen dürfen wir hoch, sagen sie. Das sagen sie seit vierzig Tagen. Oben beim Direktor brennt jede Nacht Licht, und man hört Karten klatschen. Wenn er spielen geht, zieht er am Leuchter. Wir hier unten ziehen an gar nichts."],
 	"akte": ["Aktennotiz, vertraulich",
 		"Betrifft Einzelstücke: Die Wespe bleibt in der Direktion. Das zweite Stück, Arbeitsname Schlagwetter, geht an den Messtrupp in Kammer K, im Stollen vor dem Reaktor. Zugang nur mit Zahlencode. Der Code wird nicht aufgeschrieben. (Daneben mit Bleistift: Dann malt ihn halt an die Wand.)"],
+	"befehl": ["Befehl Nr. 41 der Direktion",
+		"Seilfahrt zur 3. Sohle ab sofort eingestellt. Der Korb bleibt oben. Wer von unten Signal gibt, wird nicht geholt. Wer ihn trotzdem holt, fährt mit hinunter und bleibt dort. Die Lohnhalle bleibt bis auf Weiteres geschlossen. gez. W."],
+	"lohnliste": ["Lohnliste 3. Sohle, nicht ausgezahlt",
+		"Kowalke, Brandt, Irma Hess, Marek, die zwei Neuen aus dem Stimmlabor ... 118 Namen, alle mit rotem Strich. Daneben: Lohn einbehalten bis zur Klärung. Die Klärung kam nie. Das Geld liegt noch im Tresor, wo jetzt die Waffenkammer ist."],
+	"einsatz": ["Einsatzbefehl Grubenwehr, versiegelt",
+		"Offiziell: Rettung der letzten Schicht. Tatsächlich: Proben aus dem Krater bergen, alle Unterlagen der 3. Sohle vernichten. Überlebende nicht an die Oberfläche bringen. Der Trupp meldet sich bei der Direktion, nicht beim Werkschutz. Diesen Zettel nach dem Lesen verbrennen."],
+	"fernschreiben": ["Fernschreiben an die Direktion",
+		"+++ 3. SOHLE MELDET: KRATER SINGT WIEDER +++ 40 MANN NOCH UNTEN +++ BITTE UM SEILFAHRT +++ ANTWORT DIREKTION: ABGELEHNT +++ LEITUNGEN ZUR 3. SOHLE KAPPEN +++ NOTRUFE NICHT DURCHSTELLEN +++"],
 	"glocke": ["Zettel am Lüfter",
 		"Wenn die Lüfter stehen, hört man sie in den Schächten kratzen. Wenn sie laufen, hört man gar nichts mehr. Ich weiß nicht, was schlimmer ist. Die Glocke in der Schachthalle läute ich nie wieder. Sie sind alle gekommen."],
 }
@@ -46,72 +55,3 @@ static func sammlung_anlegen(bunker: Bunker) -> void:
 	s.satz("wichtel", "Grubenwichtel", WICHTEL_LOHN)
 	s.satz("notizen", "Notizen", NOTIZEN_LOHN)
 	s.satz("bude", "Schießbude", BUDE_LOHN)
-
-
-func alles() -> void:
-	_leitstand_leben()
-	_funk_leben()
-	_archiv_leben()
-	_lueftung_leben()
-
-
-# --- Mittlere Etage ------------------------------------------------------------------------------
-
-func _leitstand_leben() -> void:
-	_bereich(BunkerPlan.LEITSTAND)
-	_in("leitstand")
-	_schalter(_p(-2.85, 1.35, _r.end.y), Vector3(0, 0, -1), BunkerPlan.LEITSTAND)
-	# Überwachung an der Südwand: zwei Schirme, einer zeigt noch das Lager
-	_schirm(_p(4.2, 1.9, _r.end.y), Vector3(0, 0, -1), 1.3, "kamera")
-	_schirm(_p(5.75, 1.9, _r.end.y), Vector3(0, 0, -1), 1.3, "testbild")
-	_schild("ÜBERWACHUNG", _p(4.95, 2.65, _r.end.y - 0.03), Vector3(0, 0, -1), 0.0045, Color(0.8, 0.88, 0.85, 0.8), "email")
-	# Kofferradio auf dem Pult in der zweiten Reihe
-	_radio(_ort(7.0, 0.965, 10.2) + Vector3(-0.8, 0, 0.2), 0.0)
-	_ding("glas", _ort(12.2, 0, 4.6).x - 0.9, 0.965, _ort(12.2, 0, 4.6).z + 0.25)
-	_ding("dose", _ort(20.0, 0, 4.6).x - 0.95, 0.965, _ort(20.0, 0, 4.6).z + 0.28, 1)
-
-
-func _funk_leben() -> void:
-	_bereich(BunkerPlan.FUNK)
-	_in("funkzentrale")
-	# Nachrichtenzentrale: Bildschirmwand an der Westwand, zwei Reihen zu vier Schirmen, davor das Regiepult
-	var mitte_z := _r.position.y + 21.1
-	var programme := ["zahlen", "tanz", "wetter", "pong", "kamera", "katze", "laden", "testbild"]
-	var schirme := []
-	for reihe in 2:
-		for i in 4:
-			var sch := _schirm(_p(_r.position.x, 1.5 + reihe * 1.08, mitte_z + (i - 1.5) * 1.5), Vector3(1, 0, 0), 1.3, programme[reihe * 4 + i])
-			sch.versatz = (reihe * 4 + i) * 1.7
-			schirme.append(sch)
-	_schild("NACHRICHTENZENTRALE", _p(_r.position.x + 0.03, 3.5, mitte_z), Vector3(1, 0, 0), 0.007, Color(0.8, 0.88, 0.85, 0.85))
-	_schild("ALLE KANÄLE · ALLE SOHLEN", _p(_r.position.x + 0.03, 3.2, mitte_z), Vector3(1, 0, 0), 0.003, Color(0.8, 0.88, 0.85, 0.6), "schablone")
-	var pult := _p(_r.position.x + 2.3, 0, mitte_z)
-	bau.block(pult + Vector3(0, 0.42, 0), Vector3(0.7, 0.84, 2.6), Stoffe.metall(Color(0.2, 0.24, 0.23), 0.5, 0.6))
-	bau.block(pult + Vector3(-0.03, 0.87, 0), Vector3(0.8, 0.05, 2.7), Stoffe.metall(Color(0.12, 0.13, 0.13), 0.5, 0.6), false, 0.0, false)
-	for i in 8:   # Tastenfeld: acht Leuchttasten
-		bau.block(pult + Vector3(-0.1, 0.905, -0.9 + i * 0.26), Vector3(0.12, 0.02, 0.12), Stoffe.leucht([Color(0.9, 0.55, 0.15), Color(0.3, 0.9, 0.5)][i % 2], 1.2), false, 0.0, false)
-	_umschalter(pult + Vector3(-0.1, 0.95, 0), Vector3(1, 0, 0), schirme, "Sender wechseln", false)
-	for z in [-0.7, 0.7]:
-		_req("stuhl", pult + Vector3(0.9, 0, z), 90.0, {}, false)
-	_ding("dose", pult.x + 0.1, 0.9, pult.z + 1.1, 2)
-	_ding("glas", pult.x + 0.12, 0.9, pult.z - 1.15)
-
-
-func _archiv_leben() -> void:
-	_bereich(BunkerPlan.ARCHIV)
-	_in("archiv")
-	_notiz("akte", _p(_r.end.x, 1.5, 14.5), Vector3(-1, 0, 0))
-	_schreck("kiste", _p(-23.5, 0, 17.3), -6.0)
-	_wichtel(_p(-35.75, 0, 9.0), 90.0)
-
-
-func _lueftung_leben() -> void:
-	_bereich(BunkerPlan.LUEFTUNG)
-	_in("lueftung")
-	_gas(-6.45, -44.5)
-	_gas(-6.4, -43.85)
-	_notiz("glocke", _p(_r.position.x, 1.5, -36.0), Vector3(1, 0, 0))
-	# Schnapsversteck in der Südwestecke
-	for i in 4:
-		_ding("flasche", _r.position.x + 0.5 + 0.2 * (i % 2), 0, _r.end.y - 0.4 - i * 0.16, i)
-	_schalter(_p(-27.2, 1.35, _r.end.y), Vector3(0, 0, -1), BunkerPlan.LUEFTUNG)

@@ -51,6 +51,8 @@ static func melden(ziel: Object, punkt: Vector3, richtung: Vector3, wucht: float
 	if ding == null or not is_instance_valid(ding) or not ding.has_method(&"beschossen"):
 		return 0
 	ding.call(&"beschossen", punkt, richtung, wucht)
+	if ding.has_method(&"laesst_durch"):   # Scheiben: Glas springt und lässt die Kugel durch, Panzerglas erst zuletzt
+		return 2 if ding.call(&"laesst_durch") else 1
 	return 2 if ding is Schiessding and (ding as Schiessding).art != "gas" else 1
 
 

@@ -19,14 +19,34 @@ static func kurve() -> Curve3D:
 	return k
 
 
+## Gleis der Zeche (mittlere Etage): von der Zahnradrampe durch die Wagenhalle (Kehrschleife) und die Lohnhalle bis
+## neben den Förderkorb (BunkerPlan.zeche_gleis_punkte), offen, auf der Höhe der Etage.
+static func zeche_kurve() -> Curve3D:
+	var k := Curve3D.new()
+	for p in BunkerPlan.zeche_gleis_punkte(5.0):
+		k.add_point(p)
+	return k
+
+
 ## Abstand eines Orts von der Gleismitte (waagrecht).
 static func abstand(ort: Vector3) -> float:
 	var k := kurve()
 	return (k.get_closest_point(Vector3(ort.x, 0, ort.z)) - Vector3(ort.x, 0, ort.z)).length()
 
 
+## Abstand eines Orts der Zeche von der Gleismitte dort (waagrecht).
+static func abstand_zeche(ort: Vector3) -> float:
+	var k := zeche_kurve()
+	var p := Vector3(ort.x, BunkerPlan.ETAGE_HOEHE, ort.z)
+	return (k.get_closest_point(p) - p).length()
+
+
 func alles() -> void:
-	var k := kurve()
+	legen(kurve())
+
+
+## Schienen, Schwellen und Schotterbett entlang einer Kurve, je Bereich ein Stück.
+func legen(k: Curve3D) -> void:
 	var laenge := k.get_baked_length()
 	var schritte := int(laenge / 0.4)
 	# Stücke je Bereich: aufeinander folgende Punkte im selben Bereich
@@ -53,6 +73,9 @@ func alles() -> void:
 		if punkte.size() < 2 or int(st.bereich) < 0:
 			continue
 		_bereich(st.bereich)
+		# Netz relativ zur Höhe des Stücks (der Raumschlaf ordnet geteilte Render-Ebenen nach der Höhe zu)
+		var hoch := Vector3(0, (punkte[0] as Vector3).y, 0)
+		punkte = punkte.map(func(p: Vector3) -> Vector3: return p - hoch)
 		var sf := SurfaceTool.new()
 		sf.begin(Mesh.PRIMITIVE_TRIANGLES)
 		sf.set_material(schiene)
@@ -73,6 +96,7 @@ func alles() -> void:
 		for netz in [sf.commit(), bett.commit()]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = netz
+			mi.position = hoch
 			mi.layers = bau.ebene
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			bau.wurzel.add_child(mi)

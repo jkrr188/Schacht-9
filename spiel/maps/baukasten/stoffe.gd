@@ -719,3 +719,197 @@ static func kristall(f: Color, energie := 2.4) -> StandardMaterial3D:
 		m.rim = 0.7
 		m.rim_tint = 0.4
 		return m) as StandardMaterial3D
+
+
+# --- Werkstoffe der Zeche (mittlere Etage) -----------------------------------------------------------
+
+## Terrazzo (Lohnhalle): geschliffener Kunststein mit Splitt in drei Tönen, in Felder geteilt von Messingschienen.
+## feld = Kantenlänge eines Felds in Metern. Poliert, aber an den Laufwegen stumpf.
+static func terrazzo(grund: Color, feld := 1.6) -> StandardMaterial3D:
+	var k := "terrazzo%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var splitt := rauschen(0.22, 1, 341)
+	var grob := rauschen(0.09, 1, 342)
+	var wolke := rauschen(0.012, 3, 343)
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		if x < 3 or y < 3:
+			return Color(0.62, 0.48, 0.24)                       # Messingschiene
+		var c := ton.darkened(0.06).lerp(ton.lightened(0.05), (_nahtlos(wolke, x, y, n) + 1.0) * 0.5)
+		var s := _nahtlos(splitt, x, y, n)
+		var g := _nahtlos(grob, x, y, n)
+		if g > 0.55:
+			c = c.lerp(Color(0.86, 0.84, 0.78), 0.8)              # weißer Marmorsplitt
+		elif g < -0.6:
+			c = c.lerp(Color(0.1, 0.09, 0.09), 0.75)              # schwarzer Basalt
+		elif s > 0.6:
+			c = c.lerp(Color(0.5, 0.2, 0.12), 0.6)                # roter Ziegelsplitt
+		elif s < -0.62:
+			c = c.darkened(0.3)
+		return c
+	var hoehe := func(x: int, y: int) -> float:
+		return 0.6 if x < 3 or y < 3 else 0.5
+	var m := _relief("terrazzo", n, grund, farbe, hoehe, 2.0)
+	m.roughness = 0.2
+	m.roughness_texture = textur(rauschen(0.01, 3, 344), verlauf([Color(0.25, 0.25, 0.25), Color(0.45, 0.45, 0.45), Color(0.9, 0.9, 0.9)], [0.0, 0.55, 1.0]))
+	m.metallic_specular = 0.75
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Linoleum (Grubenwarte, Markscheiderei): Bahnen mit feiner Marmorierung (Jaspé), Stöße alle zwei Meter, schwarze
+## Striemen von Stuhlrollen und Schuhsohlen.
+static func linoleum(grund: Color, feld := 2.0) -> StandardMaterial3D:
+	var k := "linoleum%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var adern := rauschen(0.05, 3, 351)
+	var striemen := rauschen(0.2, 1, 352)
+	var wolke := rauschen(0.015, 3, 353)
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		if x < 2:
+			return ton.darkened(0.45)                              # Stoß der Bahnen
+		var jaspe := _nahtlos(adern, x * 0.25, y * 2.5, n)       # in Laufrichtung gezogene Maserung
+		var c := ton.darkened(0.1).lerp(ton.lightened(0.1), (jaspe + 1.0) * 0.5)
+		c = c.darkened(clampf((_nahtlos(wolke, x, y, n) + 0.2) * 0.3, 0.0, 0.2))
+		if _nahtlos(striemen, x * 3.0, y * 0.4, n) > 0.68:
+			c = c.lerp(Color(0.06, 0.06, 0.06), 0.45)
+		return c
+	var hoehe := func(x: int, y: int) -> float:
+		return 0.2 if x < 2 else 0.5
+	var m := _relief("linoleum", n, grund, farbe, hoehe, 2.5)
+	m.roughness = 0.48
+	m.metallic_specular = 0.55
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Holzdielen (Fernmeldezentrale): lange Bretter mit Fugen, versetzten Stößen, Nagelköpfen und Maserung, in der Mitte
+## abgelaufen. feld = Länge der Kachel in Metern (vier Bretter breit).
+static func dielen(grund: Color, feld := 2.4) -> StandardMaterial3D:
+	var k := "dielen%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var maser := rauschen(0.04, 3, 361)
+	maser.domain_warp_enabled = true
+	maser.domain_warp_amplitude = 18.0
+	var brett := func(x: int, y: int) -> Vector3i:
+		var reihe := int(x / 64)
+		var versatz := [0, 96, 40, 160][reihe % 4] as int
+		var yy := (y + versatz) % n
+		return Vector3i(reihe, int(yy / 128), mini(mini(x % 64, 63 - x % 64), mini(yy % 128, 127 - yy % 128)))
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		var b: Vector3i = brett.call(x, y)
+		if b.z < 2:
+			return ton.darkened(0.7)
+		var w := _wuerfel(b.x, b.y + 11)
+		var c := ton.darkened(0.25 * w).lerp(ton.lightened(0.1), maxf(w - 0.8, 0.0) * 3.0)
+		var m := (_nahtlos(maser, x * 2.0, y * 0.3, n) + 1.0) * 0.5
+		c = c.darkened(absf(sin(m * 18.0)) * 0.18)
+		if b.z >= 3 and b.z < 6 and (x % 64 == 8 or x % 64 == 55):
+			c = c.lerp(Color(0.08, 0.08, 0.08), 0.6)                  # Nagelköpfe am Stoß
+		return c
+	var hoehe := func(x: int, y: int) -> float:
+		var b: Vector3i = brett.call(x, y)
+		return clampf(b.z / 3.0, 0.0, 1.0) * (0.8 + _wuerfel(b.x, b.y) * 0.2)
+	var m := _relief("dielen", n, grund, farbe, hoehe, 4.0)
+	m.roughness = 0.7
+	m.metallic_specular = 0.4
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Putz (Wände der Verwaltung): rauer Kalkputz mit Flecken, feinen Rissen und Wasserfahnen von der Decke.
+static func putz(grund: Color, feld := 3.0) -> StandardMaterial3D:
+	var k := "putz%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var korn := rauschen(0.35, 2, 371)
+	var fleck := rauschen(0.02, 3, 372)
+	var riss := rauschen(0.03, 2, 373)
+	var lauf := rauschen(0.1, 2, 374)
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		var c := ton.darkened(clampf((_nahtlos(fleck, x, y, n) + 0.3) * 0.25, 0.0, 0.25))
+		if absf(_nahtlos(riss, x, y, n)) < 0.012:
+			c = c.darkened(0.45)
+		var fahne := (_nahtlos(lauf, x * 2.0, y * 0.08, n) + 1.0) * 0.5
+		c = c.lerp(Color(0.32, 0.27, 0.18), clampf(fahne - 0.64, 0.0, 0.3) * (1.0 - float(y) / n) * 1.6)
+		return c.darkened((_nahtlos(korn, x, y, n) + 1.0) * 0.04)
+	var hoehe := func(x: int, y: int) -> float:
+		var h := 0.5 + _nahtlos(korn, x, y, n) * 0.15
+		return h - (0.3 if absf(_nahtlos(riss, x, y, n)) < 0.012 else 0.0)
+	var m := _relief("putz", n, grund, farbe, hoehe, 2.0)
+	m.roughness = 0.92
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Holztäfelung (Grubenwarte, Werksleitung): senkrechte Paneele mit Nut, Rahmenleisten, Maserung.
+## feld = Breite von vier Paneelen in Metern.
+static func taefelung(grund: Color, feld := 1.6) -> StandardMaterial3D:
+	var k := "taefelung%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var maser := rauschen(0.05, 3, 381)
+	maser.domain_warp_enabled = true
+	maser.domain_warp_amplitude = 25.0
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		var px := x % 64
+		if px < 3:
+			return ton.darkened(0.6)                                    # Nut
+		var w := _wuerfel(int(x / 64), 3)
+		var c := ton.darkened(0.15 * w)
+		var m := (_nahtlos(maser, x * 0.4, y * 2.0, n) + 1.0) * 0.5
+		c = c.darkened(absf(sin(m * 14.0)) * 0.2)
+		if px < 8 or px > 59:
+			c = c.lightened(0.06)                                       # Fase an der Kante
+		return c
+	var hoehe := func(x: int, y: int) -> float:
+		var px := x % 64
+		return 0.0 if px < 3 else (0.6 if px < 8 or px > 59 else 0.8)
+	var m := _relief("taefelung", n, grund, farbe, hoehe, 4.0)
+	m.roughness = 0.42
+	m.metallic_specular = 0.5
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m
+
+
+## Akustikdecke (Grubenwarte): gelochte Platten im Raster, dunkle Fugen, einzelne vergilbte Platten.
+static func lochplatte(grund: Color, feld := 1.25) -> StandardMaterial3D:
+	var k := "lochplatte%s%s" % [grund, feld]
+	if _cache.has(k):
+		return _cache[k]
+	var n := 256
+	var farbe := func(x: int, y: int, ton: Color) -> Color:
+		if x % 128 < 3 or y % 128 < 3:
+			return ton.darkened(0.55)
+		var c := ton
+		var w := _wuerfel(int(x / 128), int(y / 128))
+		if w > 0.75:
+			c = c.lerp(Color(0.5, 0.42, 0.26), 0.35)                  # Wasserfleck, vergilbt
+		var lx := (x % 128 - 3) % 10
+		var ly := (y % 128 - 3) % 10
+		if lx > 3 and lx < 7 and ly > 3 and ly < 7:
+			c = c.darkened(0.5)                                         # Loch
+		return c
+	var hoehe := func(x: int, y: int) -> float:
+		if x % 128 < 3 or y % 128 < 3:
+			return 0.1
+		var lx := (x % 128 - 3) % 10
+		var ly := (y % 128 - 3) % 10
+		return 0.3 if lx > 3 and lx < 7 and ly > 3 and ly < 7 else 0.7
+	var m := _relief("lochplatte", n, grund, farbe, hoehe, 3.0)
+	m.roughness = 0.95
+	_dreifach(m, 1.0 / feld)
+	_cache[k] = m
+	return m

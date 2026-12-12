@@ -100,17 +100,14 @@ func _ready() -> void:
 	Leben.sammlung_anlegen(self)
 	Kristallgrube.new(self).alles()
 	Ruestkammer.new(self).alles()
-	EinrichtungOben.new(self).alles()
-	Fluegel.new(self).alles()
+	Zeche.new(self).alles()   # mittlere Etage (zeche/)
 	Chefetage.new(self).alles()
 	Geheimkammer.new(self).alles()
-	Leben.new(self).alles()
 	Leitsystem.new(self).alles()
 	Fundstuecke.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
-	Dichte.new(self).alles()   # als Letztes: weicht allem aus, was schon steht
 	var einrichtung: Array[Node] = get_children().slice(huelle)
 	_schotte()
 	_einstiege()
@@ -257,18 +254,37 @@ func _stil(raum: Dictionary) -> Dictionary:
 				"band": Color(0.1, 0.1, 0.1), "fuge": Color(0.6, 0.9, 1.0), "rippe": Stoffe.metall(Color(0.3, 0.32, 0.33), 0.4, 0.7)}
 		"geheimkammer", "gang_geheim":
 			return {"wand": Stoffe.schalbeton(Color(0.27, 0.27, 0.26)), "sockel": Stoffe.paneel(Color(0.2, 0.22, 0.16)), "hoehe": 1.1, "streifen": false}
-		"haengebank":
-			return {"wand": Stoffe.schalbeton(Color(0.33, 0.33, 0.32)), "sockel": Stoffe.paneel(Color(0.2, 0.21, 0.17)), "hoehe": 1.2, "streifen": true}
-		"leitstand", "gang_leitstand":
-			return {"wand": Stoffe.schalbeton(Color(0.4, 0.41, 0.4)), "sockel": Stoffe.paneel(Color(0.13, 0.2, 0.17)), "hoehe": 1.5, "streifen": true}
-		"archiv", "gang_archiv", "gang_archiv_nord":
-			return {"wand": Stoffe.schalbeton(Color(0.43, 0.41, 0.37)), "sockel": Stoffe.paneel(Color(0.26, 0.19, 0.13)), "hoehe": 1.4, "streifen": false}
-		"funkzentrale", "gang_funk_bank", "gang_funk_leitstand":
-			return {"wand": Stoffe.schalbeton(Color(0.4, 0.41, 0.4)), "sockel": Stoffe.paneel(Color(0.12, 0.17, 0.2)), "hoehe": 1.5, "streifen": true}
-		"lueftung", "gang_lueftung":
-			return {"wand": Stoffe.schalbeton(Color(0.36, 0.36, 0.35)), "sockel": Stoffe.warnstreifen(), "hoehe": 0.5, "streifen": false}
-		"waffenkammer", "gang_waffenkammer":
-			return {"wand": Stoffe.schalbeton(Color(0.32, 0.32, 0.31)), "sockel": Stoffe.paneel(Color(0.22, 0.24, 0.16)), "hoehe": 1.6, "streifen": true}
+		# Zeche (mittlere Etage): Zechenverwaltung, die zum Bunker wurde. Jeder Raum hat seinen eigenen Stil (zeche/).
+		"haengebank", "gang_umlauf":   # rote Ziegel der alten Zeche, unten Beton des Bunkers
+			return {"wand": Stoffe.ziegel(Color(0.44, 0.2, 0.13)), "sockel": Stoffe.schalbeton(Color(0.38, 0.37, 0.35)), "hoehe": 1.3, "streifen": true,
+				"band": Color(0.9, 0.7, 0.12), "decke": Stoffe.metall(Color(0.12, 0.12, 0.12), 0.7, 0.6)}
+		"lohnhalle":                   # Jugendstil: grün gekachelt bis Schulterhöhe, darüber Kalkputz
+			return {"wand": Stoffe.putz(Color(0.74, 0.7, 0.58)), "sockel": Stoffe.fliesen(Color(0.2, 0.42, 0.35), 0.3), "hoehe": 2.1, "streifen": true,
+				"band": Color(0.12, 0.2, 0.17), "decke": Stoffe.putz(Color(0.62, 0.6, 0.52))}
+		"wagenhalle", "gang_wagen":    # dunkler Klinker, Betonsockel mit weißem Band
+			return {"wand": Stoffe.ziegel(Color(0.3, 0.13, 0.09)), "sockel": Stoffe.schalbeton(Color(0.34, 0.34, 0.32)), "hoehe": 1.1, "streifen": true,
+				"band": Color(0.86, 0.82, 0.68)}
+		"grubenwehr", "gang_grubenwehr", "gang_wehr_wagen":   # Wache: weiß gekachelt, rote Fliesen unten
+			return {"wand": Stoffe.fliesen(Color(0.8, 0.8, 0.76), 0.3), "sockel": Stoffe.fliesen(Color(0.5, 0.11, 0.07), 0.3), "hoehe": 1.3, "streifen": true,
+				"band": Color(0.1, 0.1, 0.1)}
+		"archiv", "gang_archiv", "gang_archiv_nord", "gang_archiv_ost":   # Amtsstube: Putz über dunkler Täfelung
+			return {"wand": Stoffe.putz(Color(0.6, 0.58, 0.5)), "sockel": Stoffe.taefelung(Color(0.24, 0.15, 0.09)), "hoehe": 1.5, "streifen": false,
+				"decke": Stoffe.putz(Color(0.5, 0.49, 0.44))}
+		"leitstand", "gang_leitstand", "gang_warte_nord":   # Grubenwarte der Sechziger: Teak, Akustikdecke
+			return {"wand": Stoffe.taefelung(Color(0.38, 0.24, 0.13)), "sockel": Stoffe.farbe(Color(0.07, 0.08, 0.08), 0.6), "hoehe": 0.25, "streifen": false,
+				"decke": Stoffe.lochplatte(Color(0.68, 0.66, 0.6))}
+		"funkzentrale", "gang_funk":   # Fernmeldezentrale: grünlicher Putz, Täfelung, Messingleiste
+			return {"wand": Stoffe.putz(Color(0.5, 0.54, 0.46)), "sockel": Stoffe.taefelung(Color(0.2, 0.13, 0.08)), "hoehe": 1.3, "streifen": true,
+				"band": Color(0.62, 0.46, 0.2), "decke": Stoffe.putz(Color(0.44, 0.46, 0.4))}
+		"lueftung", "gang_lueftung":   # Wetterwarte: Bunkerbeton, kaltes Blech
+			return {"wand": Stoffe.schalbeton(Color(0.34, 0.36, 0.37)), "sockel": Stoffe.paneel(Color(0.2, 0.29, 0.31)), "hoehe": 1.0, "streifen": true,
+				"band": Color(0.06, 0.72, 0.74)}
+		"werkschutz", "gang_werkschutz", "gang_werkschutz_sued":   # Werkschutz: feldgrauer Bunker
+			return {"wand": Stoffe.schalbeton(Color(0.3, 0.33, 0.28)), "sockel": Stoffe.paneel(Color(0.22, 0.27, 0.2)), "hoehe": 1.6, "streifen": true,
+				"band": Color(0.88, 0.84, 0.74)}
+		"waffenkammer", "gang_waffenkammer":   # Tresorraum aus Stahl
+			return {"wand": Stoffe.paneel(Color(0.25, 0.26, 0.25), 1.2, 0.45, 0.7), "sockel": Stoffe.riffelblech(Color(0.16, 0.17, 0.17)), "hoehe": 0.9,
+				"streifen": true, "band": Color(0.85, 0.15, 0.1), "decke": Stoffe.paneel(Color(0.16, 0.17, 0.17), 1.2, 0.5, 0.6)}
 		"empfang":
 			return {"wand": Stoffe.beton(Color(0.5, 0.46, 0.38), 0.6, 0.3), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.7, "streifen": true}
 		"konferenz", "gang_konferenz":
@@ -297,11 +313,6 @@ func _stil(raum: Dictionary) -> Dictionary:
 const FELS := Color(0.27, 0.26, 0.25)
 const FELS_ALT := Color(0.24, 0.21, 0.18)
 
-## Lichtfarbe der Hülle je Bereich, wo der Stil keine eigene nennt (mittlere Etage)
-const FUGEN := {BunkerPlan.HAENGEBANK: Color(1.0, 0.74, 0.4), BunkerPlan.LEITSTAND: Color(0.5, 1.0, 0.88), BunkerPlan.ARCHIV: Color(1.0, 0.8, 0.5),
-	BunkerPlan.FUNK: Color(0.6, 0.85, 1.0), BunkerPlan.LUEFTUNG: Color(0.75, 0.9, 1.0), BunkerPlan.WAFFENKAMMER: Color(1.0, 0.7, 0.35)}
-
-
 ## Boden der Hallen: versiegelter Anstrich in der Farbe des Raums; nur wo Wasser steht (Lüftung, Gänge, Kammer K),
 ## bleibt der nasse Beton mit Pfützen.
 func _hallenboden(raum: Dictionary, anstrich: Dictionary) -> Material:
@@ -311,7 +322,10 @@ func _hallenboden(raum: Dictionary, anstrich: Dictionary) -> Material:
 
 
 ## Anstrich der Hallenböden je Raum
-const ANSTRICH := {"lokschuppen": Color(0.2, 0.21, 0.2), "brecherhalle": Color(0.33, 0.3, 0.25), "reaktor": Color(0.15, 0.2, 0.23)}
+const ANSTRICH := {"lokschuppen": Color(0.2, 0.21, 0.2), "brecherhalle": Color(0.33, 0.3, 0.25), "reaktor": Color(0.15, 0.2, 0.23),
+	"werkschutz": Color(0.25, 0.29, 0.24), "waffenkammer": Color(0.19, 0.19, 0.19)}
+## Grundton von Linoleum und Fliesen der Zeche je Bereich
+const LINOLEUM := {BunkerPlan.LEITSTAND: Color(0.2, 0.3, 0.26), BunkerPlan.ARCHIV: Color(0.42, 0.26, 0.17)}
 
 
 func _raum(i: int) -> void:
@@ -327,7 +341,8 @@ func _raum(i: int) -> void:
 	var boden: Material
 	match raum.boden:
 		"fliesen":
-			var hell := {"leitstand": Color(0.3, 0.34, 0.32), "lazarett": Color(0.6, 0.66, 0.6)}
+			var hell := {"lazarett": Color(0.6, 0.66, 0.6), "grubenwehr": Color(0.46, 0.22, 0.16), "gang_grubenwehr": Color(0.46, 0.22, 0.16),
+				"gang_wehr_wagen": Color(0.46, 0.22, 0.16)}
 			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
 		"werk":
 			boden = _hallenboden(raum, ANSTRICH)
@@ -350,6 +365,14 @@ func _raum(i: int) -> void:
 			boden = Stoffe.schachbrett(Color(0.5, 0.26, 0.16), Color(0.72, 0.66, 0.52), 0.6)
 		"fels":
 			boden = Stoffe.fels((FELS_ALT if raum.bereich == BunkerPlan.STOLLEN else FELS).darkened(0.25), 2.4)
+		"terrazzo":
+			boden = Stoffe.terrazzo(Color(0.6, 0.56, 0.48))
+		"linoleum":
+			boden = Stoffe.linoleum(LINOLEUM.get(raum.bereich, Color(0.3, 0.3, 0.28)))
+		"dielen":
+			boden = Stoffe.dielen(Color(0.36, 0.24, 0.14))
+		"riffel":
+			boden = Stoffe.riffelblech(Color(0.2, 0.21, 0.21))
 		_:
 			boden = _hallenboden(raum, ANSTRICH)
 	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
@@ -359,17 +382,12 @@ func _raum(i: int) -> void:
 	var stil := _stil(raum)
 	_decke(r.grow(w), _boden_y + h, raum.get("deckenloch", Rect2()), stil.get("decke"))
 	_verdecker(mitte + Vector3(0, h + 0.25, 0), Vector3(r.size.x, 0.5, r.size.y), raum.get("deckenloch", Rect2()))
-	# Lichtfuge und Pfetten nur noch in der mittleren Etage und im Herzen der Grube (Rüstkammer, Anzugraum mit eigenem Stil):
-	# Jede Station der Kristallgrube baut ihre eigene Hülle (kristallgrube/).
-	if raum.etage == 1 and not raum.get("gang", false) and not stil.has("fuge"):
-		stil["fuge"] = FUGEN.get(raum.bereich, Color(1.0, 0.86, 0.62))
-		stil["rippe"] = Stoffe.beton(Color(0.3, 0.3, 0.29), 0.9, 0.4)
-		if raum.name in ["haengebank", "funkzentrale"]:
-			stil["fuell"] = 1.8
+	# Lichtfuge und Pfetten nur noch im Herzen der Grube (Rüstkammer, Anzugraum mit eigenem Stil): Jede Station der
+	# Kristallgrube (kristallgrube/) und jeder Raum der Zeche (zeche/) baut seine eigene Hülle.
 	for seite in BunkerPlan.seiten(r):
 		_wand(i, seite, stil)
 	if not raum.get("gang", false):
-		if raum.etage > 0 or stil.has("fuge"):
+		if raum.etage == BunkerPlan.CHEFETAGE or stil.has("fuge"):
 			_traeger(r, h, raum.get("deckenloch", Rect2()), raum.get("edel", false))
 		if stil.has("fuge"):
 			_huelle(i, stil)
