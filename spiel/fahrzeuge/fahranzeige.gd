@@ -13,12 +13,14 @@ var _kasten: Control
 var _titel: Label
 var _hebel: Control
 var _tempo: Label
+var _stufe: Label
 var _tasten: Label
 var _grund: Label
 var _hitze := -1.0
 var _raste := 0
 var _text_stand := -1
 var _platz_art := -1
+var _fern := false
 
 
 func verbinden_bahn(b: Grubenbahn) -> void:
@@ -38,14 +40,17 @@ func _ready() -> void:
 	add_child(_kasten)
 	_titel = _label(22, 0.0)
 	_hebel = Control.new()
-	_hebel.position = Vector2(420 - 150, 34)
-	_hebel.size = Vector2(300, 30)
+	_hebel.position = Vector2(420 - 175, 34)
+	_hebel.size = Vector2(350, 30)
 	_hebel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hebel.draw.connect(_zeichne_hebel)
 	_kasten.add_child(_hebel)
 	_tempo = _label(20, 30.0)
 	_tempo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_tempo.offset_right = -120
+	_tempo.offset_right = -96
+	_stufe = _label(20, 30.0)
+	_stufe.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stufe.offset_right = -(840 - 233)   # links neben dem Hebel
 	_tasten = _label(18, 76.0)
 	_tasten.modulate = Color(1, 1, 1, 0.8)
 	_grund = _label(20, -32.0)
@@ -79,17 +84,25 @@ func _process(_delta: float) -> void:
 		return
 	var art := 0 if platz == bahn.fahrer else 1
 	var am_geschuetz := art == 1 and bahn.geschuetz != null
-	if art != _platz_art or _text_stand != Steuerung.tasten_stand:
+	var fern := art == 1 and bahn.fernhebel()
+	if art != _platz_art or fern != _fern or _text_stand != Steuerung.tasten_stand:
 		_platz_art = art
+		_fern = fern
 		_text_stand = Steuerung.tasten_stand
 		_titel.text = "%s · %s" % [tr("GRUBENBAHN"), tr(platz.titel)]
 		var teile: Array[String] = []
 		if art == 0:
-			teile.append("%s / %s  %s" % [Steuerung.taste("vor"), Steuerung.taste("zurueck"), tr("Fahrhebel")])
+			teile.append("%s / %s  %s" % [Steuerung.taste("vor"), Steuerung.taste("zurueck"), tr("Fahrstufe")])
+		elif fern:
+			teile.append("%s / %s  %s" % [Steuerung.taste("vor"), Steuerung.taste("zurueck"), tr("Fernhebel")])
 		teile.append("%s / %s  %s" % [Steuerung.taste("links"), Steuerung.taste("rechts"), tr("Platz wechseln")])
 		teile.append("%s  %s" % [Steuerung.taste("springen"), tr("absteigen")])
 		_tasten.text = "   ·   ".join(teile)
 	_tempo.text = "%d km/h" % int(roundf(absf(bahn.tempo) * 3.6))
+	var stufe := tr(Bahnwerte.stufe_name(bahn.hebel))
+	if bahn.netz != null and bahn.netz.zahnstange(bahn.gleis, bahn.s):
+		stufe += " · " + tr("Zahnrad")
+	_stufe.text = stufe
 	_grund.text = tr(bahn.halt_grund) if bahn.halt_grund != "" else ""
 	var hitze := bahn.geschuetz.hitze if am_geschuetz else -1.0
 	if bahn.hebel != _raste or not is_equal_approx(hitze, _hitze):
@@ -98,12 +111,13 @@ func _process(_delta: float) -> void:
 		_hebel.queue_redraw()
 
 
-## Fahrhebel als Leiste mit fünf Rasten (links zurück, Mitte Halt, rechts vor); am Geschütz darunter die Hitze.
+## Fahrhebel als Leiste mit seinen Rasten (links zurück, Mitte Halt, rechts vor; je Fahrstufe ein Pfeil mehr); am
+## Geschütz darunter die Hitze.
 func _zeichne_hebel() -> void:
-	var breite := 44.0
+	var breite := 32.0
 	var mitte := _hebel.size.x / 2.0
 	for i in range(-Bahnwerte.RASTEN, Bahnwerte.RASTEN + 1):
-		var x := mitte + i * (breite + 8.0) - breite / 2.0
+		var x := mitte + i * (breite + 6.0) - breite / 2.0
 		var an := i == _raste
 		var farbe := FARBE_AN if an else Color(FARBE, 0.28)
 		if an:
@@ -113,10 +127,10 @@ func _zeichne_hebel() -> void:
 		if i == 0:
 			_hebel.draw_rect(Rect2(x + breite / 2.0 - 3, 7, 6, 6), farbe, true)
 		else:
-			# Pfeilspitzen: eine für Rangierfahrt, zwei für volle Fahrt
+			# Pfeilspitzen: eine je Fahrstufe (eine = Schritt, vier = volle Fahrt)
 			for k in absi(i):
-				var px := x + breite / 2.0 + (k - (absi(i) - 1) / 2.0) * 9.0
-				var r := 4.0 * signf(i)
+				var px := x + breite / 2.0 + (k - (absi(i) - 1) / 2.0) * 7.0
+				var r := 3.0 * signf(i)
 				_hebel.draw_colored_polygon(PackedVector2Array([Vector2(px - r, 6), Vector2(px + r, 10), Vector2(px - r, 14)]),
 					Color(0, 0, 0, 0.75) if an else farbe)
 	if _hitze >= 0.0:

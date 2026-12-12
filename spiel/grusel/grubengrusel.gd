@@ -41,7 +41,7 @@ func einrichten(b: Bunker) -> Grubengrusel:
 		var flaeche := r.get_area()
 		if not _mitten.has(raum.bereich) or flaeche > float(_mitten[raum.bereich].flaeche):
 			_mitten[raum.bereich] = {"flaeche": flaeche, "ort": Vector3(r.get_center().x, float(raum.get("y", 0.0)) + 2.2, r.get_center().y)}
-		if not raum.get("kaverne", false) and minf(r.size.x, r.size.y) >= 3.0 and not String(raum.name).contains("geheim"):
+		if not raum.get("kaverne", false) and not raum.get("rampe", false) and minf(r.size.x, r.size.y) >= 3.0 and not String(raum.name).contains("geheim"):
 			_raeume.append(raum)
 	b.regie.welle_beginnt.connect(_welle)
 	if b.regie.has_signal(&"abschnitt_beginnt"):

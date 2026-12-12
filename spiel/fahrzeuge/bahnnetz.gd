@@ -11,11 +11,13 @@ const RING := 0
 var ring: Curve3D
 var laenge := 0.0
 ## {name, s (Ort der Weichenspitze auf dem Ring), sinn (+1/−1: in dieser Fahrtrichtung zweigt er ab), kurve (ab der
-## Spitze), laenge, gestellt (true = die Weiche führt in den Abzweig)}
+## Spitze), laenge, gestellt (true = die Weiche führt in den Abzweig), zahn (Vector2: von–bis auf dem Abzweig liegt
+## eine Zahnstange, sonst Vector2(-1, -1))}
 var abzweige: Array[Dictionary] = []
 
 
-## Das Netz der Kristallgrube: Ring durch alle Stationen, Werkstattgleis im Lokschuppen.
+## Das Netz der Kristallgrube: Ring durch alle Stationen, Werkstattgleis im Lokschuppen und das Gleis zur Zeche (es
+## zweigt in der Brecherhalle ab, steigt die Zahnradrampe hinauf und endet in der Hängebank neben dem Förderkorb).
 static func kristallgrube() -> Bahnnetz:
 	var n := Bahnnetz.new()
 	var k := Curve3D.new()
@@ -24,6 +26,8 @@ static func kristallgrube() -> Bahnnetz:
 		k.add_point(p)
 	n.ring_setzen(k)
 	n.abzweig_dazu("werkstatt", BunkerPlan.werkstattgleis(), -1)
+	var zeche := n.abzweig_dazu("zeche", BunkerPlan.rampengleis(5.0), 1)
+	n.zahnstange_legen(zeche, BunkerPlan.rampe_zahn_unten(), BunkerPlan.rampe_zahn_oben())
 	return n
 
 
@@ -40,8 +44,24 @@ func abzweig_dazu(name: String, punkte: PackedVector3Array, sinn: int) -> int:
 		k.add_point(p)
 	k.bake_interval = 0.1
 	abzweige.append({"name": name, "s": ring.get_closest_offset(punkte[0]), "sinn": signi(sinn), "kurve": k,
-		"laenge": k.get_baked_length(), "gestellt": false})
+		"laenge": k.get_baked_length(), "gestellt": false, "zahn": Vector2(-1, -1)})
 	return abzweige.size()
+
+
+## Zahnstange auf einem Abzweig zwischen den Punkten von und bis (im Raum, z. B. Fuß und Kopf der Zahnradrampe).
+func zahnstange_legen(gleis: int, von: Vector3, bis: Vector3) -> void:
+	var k: Curve3D = abzweige[gleis - 1].kurve
+	var a := k.get_closest_offset(von)
+	var b := k.get_closest_offset(bis)
+	abzweige[gleis - 1].zahn = Vector2(minf(a, b), maxf(a, b))
+
+
+## Liegt bei (gleis, s) eine Zahnstange (dort greift das Zahnrad der Bahn)?
+func zahnstange(gleis: int, s: float) -> bool:
+	if gleis == RING:
+		return false
+	var z: Vector2 = abzweige[gleis - 1].zahn
+	return s >= z.x and s <= z.y and z.y > 0.0
 
 
 func abzweig(name: String) -> int:
@@ -79,7 +99,7 @@ func weiter(gleis: int, s: float, d: float) -> Dictionary:
 	return {"gleis": gleis, "s": minf(u, float(a.laenge)), "ende": u >= float(a.laenge)}
 
 
-## Punkt im Raum (auf Höhe der Gleismitte, y = 0).
+## Punkt im Raum (Gleismitte auf Höhe des Bodens: im Ring y = 0, auf der Rampe steigt er).
 func punkt(gleis: int, s: float) -> Vector3:
 	if gleis == RING:
 		return ring.sample_baked(fposmod(s, laenge))
@@ -94,15 +114,16 @@ func versetzt(gleis: int, s: float, d: float) -> Vector3:
 
 
 ## Lage eines Fahrzeugs mit zwei Achsen im Abstand ±achse um (gleis, s): Mitte zwischen den Achsen, +z nach „vor“.
+## Auf der Rampe neigt es sich mit dem Gleis (x bleibt waagrecht).
 func lage(gleis: int, s: float, achse: float) -> Transform3D:
 	var vorn := versetzt(gleis, s, achse)
 	var hinten := versetzt(gleis, s, -achse)
 	var z := vorn - hinten
-	z.y = 0.0
-	if z.length() < 0.001:
+	if Vector2(z.x, z.z).length() < 0.001:
 		z = Vector3(0, 0, 1)
 	z = z.normalized()
-	return Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), (vorn + hinten) / 2.0)
+	var x := Vector3.UP.cross(z).normalized()
+	return Transform3D(Basis(x, z.cross(x), z), (vorn + hinten) / 2.0)
 
 
 ## Weg von (gleis, s) bis zur Weiche des Abzweigs (immer ≥ 0; auf dem Abzweig selbst der Weg zur Spitze,

@@ -42,7 +42,8 @@ extends SceneTree
 ##            ader:1:offen = Knoten zerschlagen, das Herz liegt frei; ader:2:puls / ader:2:saat = Angriff läuft) ·
 ##            quest=sieg (Endbild) · questzeit=2.0 Sekunden bis zum Foto (Geheimquest, _quest_zeigen)
 ##            hell=1.5 (Arbeitslicht: Grundlicht in dieser Stärke, um Formen zu prüfen; nicht das Bild im Spiel)
-##            bahn=akku,pflug,licht,geschuetz (Ausbau der Grubenbahn) · bahnort=gleis:s (0 = Ring, 1 = Werkstattgleis)
+##            bahn=akku,pflug,licht,geschuetz (Ausbau der Grubenbahn) · bahnort=gleis:s (0 = Ring, 1 = Werkstattgleis,
+##            2 = Gleis zur Zeche über die Zahnradrampe) · weiche=1|zeche (Werkstatt- bzw. Zechenweiche gestellt)
 ##            sitz=fahrer|schuetze (der Spieler fährt mit; hebel=2 stellt den Fahrhebel, fahrzeit=s lässt sie so lange rollen)
 ##            kran=pflug:4.5 (Bahn unter den Kran, Teil bestellen, nach so vielen Sekunden anhalten) · weiche=1 (Abzweig)
 ##            gondel=nord|insel|sued (Gondel dorthin; gondelfahrt=insel:3 fährt mit dem Spieler so viele Sekunden dorthin)
@@ -677,7 +678,8 @@ func _fuhrpark_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> voi
 	for kennung in String(wahl.get("bahn", "")).split(",", false):
 		bahn.ausbauen(kennung)
 	if wahl.has("weiche"):
-		(bunker.anker.weiche_werkstatt as Weiche).stellen(true)
+		var welche := "zeche" if String(wahl.weiche) == "zeche" else "werkstatt"
+		(bunker.anker["weiche_" + welche] as Weiche).stellen(true)
 	if wahl.has("bahnort"):
 		var t := String(wahl.bahnort).split(":")
 		bahn.versetzen(int(t[0]), float(t[1]))

@@ -22,7 +22,7 @@ Der Schacht bleibt, alles andere ist neu (`BunkerPlan.RAEUME` mit `etage = 1`, M
 |---|---|---|---|
 | Hängebank | `HAENGEBANK` | `Haengebank` | Ziegelhalle, Schachtgerüst über dem Korb, Kreiselwipper, Bude des Anschlägers, Prellbock |
 | Lohnhalle | `LOHNHALLE` | `Lohnhalle` | Terrazzo, Kacheln, Gusssäulen, Kronleuchter, vier Schalter mit Glas, Markenschrank, Bahnsteig |
-| Wagenhalle | `WAGENHALLE` | `Wagenhalle` | dunkler Ziegel, Brückenkran, Kehrschleife mit Drehscheibe, Rampentor zur (noch verschlossenen) Zahnradrampe |
+| Wagenhalle | `WAGENHALLE` | `Wagenhalle` | dunkler Ziegel, Brückenkran, Kehrschleife mit Drehscheibe, Schott und Rampensignal oben an der Zahnradrampe |
 | Grubenwehr | `GRUBENWEHR` | `Grubenwehr` | weiße Kacheln, Geräteregale, Prüfstände, Einsatztafel, Glasbüro des Wehrführers |
 | Markscheiderei | `ARCHIV` | `Markscheiderei` | Täfelung, Bankierslampen, Rollregale, Leuchttisch, Grubenriss, Aktenvernichter |
 | Grubenwarte | `LEITSTAND` | `Grubenwarte` | Teak, Lochdecke, Grubenbild, Steuerpult, Lagebild, Glasbüro mit dem Ausweis der Direktion |
@@ -36,9 +36,10 @@ Wagenhalle/Stollen, Werkschutz/Stimmlabor, Grubenwehr/Turbine). Der Raumschlaf o
 zu: Netze in Weltkoordinaten (SurfaceTool, MultiMesh) müssen darum auf ihrer echten Höhe hängen (`Grubenbau._viele`,
 `Gleis.legen` machen das), sonst schlafen sie mit dem Bereich unten.
 
-Das Zechengleis (`BunkerPlan.zeche_gleis_punkte`, gelegt mit `Gleis.zeche_kurve()`) kommt aus dem Rampentor der Wagenhalle,
-wendet in der Kehrschleife und läuft durch die Lohnhalle bis zum Prellbock neben dem Förderkorb. Befahren wird es erst
-mit Schritt 2 (Zahnradrampe von der Brecherhalle herauf).
+Das Zechengleis (`BunkerPlan.zeche_gleis_punkte`) kommt die Zahnradrampe aus der Brecherhalle herauf (Schott in der
+Südwand der Wagenhalle), wendet in der Kehrschleife und läuft durch die Lohnhalle bis zum Prellbock neben dem
+Förderkorb. Gelegt wird es mit der Rampe (`Gleis.rampen_kurve()`, ganzes Gleis 2 ab der Weiche), die Grubenbahn fährt
+bis in die Hängebank (Abschnitt „Fahrzeuge“ in `doku/kristallgrube.md`).
 
 ## Code
 
@@ -71,7 +72,7 @@ der Zeche liegt erreichbar am Navigationsnetz.
 
 ## Nächste Schritte
 
-2. Bahn: Fahrstufen, allein ans Bordgeschütz, Zahnradrampe von der Brecherhalle in die Wagenhalle.
+2. ✓ Bahn: Fahrstufen, allein ans Bordgeschütz (Fernhebel), Zahnradrampe von der Brecherhalle in die Wagenhalle.
 3. Maschinen neu: „Kristall rein, Ding raus“ und je Maschine zwei große Meisterstücke.
 4. Mechaniken der Mitte: Grubenwarte steuert die Grube, Werkschutz als Festung, Wetterkanäle zum Schleichen.
 5. Verwaltungs-Grusel (Telefone, Durchsagen, Fernschreiber, Kameras), Gegner und Boss der Zeche.

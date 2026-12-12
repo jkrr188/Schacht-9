@@ -112,9 +112,15 @@ const BRUECKE_WINKEL := 48.0
 const GLEIS_ROH := Rect2(-26, 2, 52, 45.5)
 const GLEIS_BOGEN_ROH := 4.0
 const WERKSTATTGLEIS := 14.4       ## Länge des Abzweigs im Lokschuppen (m): von der Weiche nach Norden bis zum Prellbock
-## Zahnradrampe (Rohmaß): Sie steigt von der Brecherhalle unter der Zeche nach Norden und mündet bei x = RAMPE_X_ROH in
-## die Südwand der Wagenhalle. Über ihrem Weg (x ± 2,5, z -28 bis -6) liegt oben kein Raum.
+## Zahnradrampe (Rohmaß): Sie steigt von der Nordwand der Brecherhalle (z = -6) unter der Zeche nach Norden und mündet bei
+## x = RAMPE_X_ROH in die Südwand der Wagenhalle (z = -28). Über ihrem Weg (x ± 2,5) liegt oben kein Raum. Die Räume
+## „rampe“ (unten) und „rampe_oben“ gehören zur Brecherhalle; das Schott sitzt oben in der Wand der Wagenhalle.
 const RAMPE_X_ROH := -26.0
+const RAMPE_UNTEN_ROH := -6.0
+const RAMPE_OBEN_ROH := -28.0
+const RAMPE_BREITE_ROH := 4.0
+const RAMPE_HOEHE := 4.6            ## lichte Höhe des Rampenstollens über dem Boden
+const RAMPE_UEBERGANG := 3.0        ## m: so lang rundet die Rampe unten und oben in die Ebene aus
 const ZECHE_GLEIS_OST_ROH := -4.5   ## dieser Strang führt nach Süden durch Lohnhalle und Hängebank
 const ZECHE_KEHRE_ROH := -36.0      ## bis hier laufen beide Stränge gerade nach Norden, dann wenden sie
 const ZECHE_PRELLBOCK_ROH := 10.6   ## Gleisende in der Hängebank, westlich neben dem Förderkorb
@@ -147,6 +153,9 @@ const RAEUME_ROH := [
 	# Westseite des Rings: Brecherhalle, Stimmlabor, Lazarett (die Stollen dazwischen sind roher Fels, darin das Gleis)
 	{"name": "stollen_west", "bereich": BRECHER, "rechteck": Rect2(-14, 0.25, 4, 3.5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
 	{"name": "brecherhalle", "bereich": BRECHER, "rechteck": Rect2(-32, -6, 18, 18), "hoehe": 10.0, "boden": "werk", "linien": false},
+	# Zahnradrampe hinauf zur Zeche (kristallgrube/rampe.gd baut sie, schräg): unten ein Raum der Etage 0, oben rampe_oben
+	{"name": "rampe", "bereich": BRECHER, "rechteck": Rect2(RAMPE_X_ROH - RAMPE_BREITE_ROH / 2.0, RAMPE_OBEN_ROH, RAMPE_BREITE_ROH, RAMPE_UNTEN_ROH - RAMPE_OBEN_ROH),
+		"hoehe": RAMPE_HOEHE, "boden": "fels", "gang": true, "rampe": true, "linien": false},
 	{"name": "stollen_stimmlabor", "bereich": STIMMLABOR, "rechteck": Rect2(-27.75, 12, 3.5, 5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
 	{"name": "stimmlabor", "bereich": STIMMLABOR, "rechteck": Rect2(-42, 17, 18, 14), "hoehe": 6.0, "boden": "labor", "linien": false, "schalltot": true},
 	{"name": "stollen_lazarett", "bereich": LAZARETT, "rechteck": Rect2(-27.75, 31, 3.5, 5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
@@ -184,6 +193,8 @@ const RAEUME_ROH := [
 	{"name": "lohnhalle", "bereich": LOHNHALLE, "etage": 1, "rechteck": Rect2(-10, -26, 20, 20), "hoehe": 8.0, "boden": "terrazzo"},
 	{"name": "gang_wagen", "bereich": LOHNHALLE, "etage": 1, "rechteck": Rect2(-6.5, -28, 4, 2), "hoehe": 4.6, "boden": "ziegel", "gang": true, "linien": false},
 	{"name": "wagenhalle", "bereich": WAGENHALLE, "etage": 1, "rechteck": Rect2(-32, -44, 30, 16), "hoehe": 9.0, "boden": "ziegel"},
+	{"name": "rampe_oben", "bereich": BRECHER, "etage": 1, "rechteck": Rect2(RAMPE_X_ROH - RAMPE_BREITE_ROH / 2.0, RAMPE_OBEN_ROH, RAMPE_BREITE_ROH, 6),
+		"hoehe": RAMPE_HOEHE, "boden": "fels", "gang": true, "rampe": true, "linien": false},
 	{"name": "gang_wehr_wagen", "bereich": GRUBENWEHR, "etage": 1, "rechteck": Rect2(-2, -42, 1, 3), "hoehe": 3.4, "boden": "fliesen", "gang": true, "linien": false},
 	{"name": "grubenwehr", "bereich": GRUBENWEHR, "etage": 1, "rechteck": Rect2(-1, -44, 12, 14), "hoehe": 5.0, "boden": "fliesen"},
 	{"name": "gang_grubenwehr", "bereich": GRUBENWEHR, "etage": 1, "rechteck": Rect2(4, -30, 3, 4), "hoehe": 3.4, "boden": "fliesen", "gang": true, "linien": false},
@@ -259,6 +270,8 @@ const SCHOTTE := [
 	{"von": ARCHIV, "nach": LUEFTUNG, "kosten": 2500},
 	{"von": WAGENHALLE, "nach": GRUBENWEHR, "kosten": 2000},
 	{"von": WERKSCHUTZ, "nach": WAFFENKAMMER, "kosten": 5000},
+	# Zahnradrampe: der zweite Weg zwischen Grube und Zeche (das Schott sitzt oben in der Wagenhalle)
+	{"von": BRECHER, "nach": WAGENHALLE, "kosten": 2500},
 	# Chefetage: teuer, das Privatlabor hinter der Direktion am teuersten
 	{"von": EMPFANG, "nach": KONFERENZ, "kosten": 2500},
 	{"von": EMPFANG, "nach": SALON, "kosten": 2500},
@@ -528,6 +541,57 @@ static func zeche_gleis_punkte(schritt := 7.5) -> PackedVector3Array:
 			var w := deg_to_rad(float(bogen[1]) + 90.0 * i / n)
 			punkte.append(Vector3(m.x + cos(w) * b, y, m.y + sin(w) * b))
 	punkte.append(Vector3(ost, y, ZECHE_PRELLBOCK_ROH * SKALA))
+	return punkte
+
+
+## Höhe des Rampenbodens an der Stelle z (Meter): unten (Nordwand der Brecherhalle) 0, oben (Südwand der Wagenhalle)
+## ETAGE_HOEHE, dazwischen gleichmäßig steil, an beiden Enden über RAMPE_UEBERGANG ausgerundet.
+static func rampe_y(z: float) -> float:
+	var unten := RAMPE_UNTEN_ROH * SKALA
+	var lang := (RAMPE_UNTEN_ROH - RAMPE_OBEN_ROH) * SKALA
+	var u := clampf(unten - z, 0.0, lang)
+	var l := RAMPE_UEBERGANG
+	var steig := ETAGE_HOEHE / (lang - l)   # Steigung im geraden Stück (die Rundungen tragen je l/2 bei)
+	if u < l:
+		return steig * u * u / (2.0 * l)
+	if u > lang - l:
+		var r := lang - u
+		return ETAGE_HOEHE - steig * r * r / (2.0 * l)
+	return steig * (u - l / 2.0)
+
+
+## Steigung des geraden Stücks der Rampe (Höhe je Meter).
+static func rampe_steigung() -> float:
+	return ETAGE_HOEHE / ((RAMPE_UNTEN_ROH - RAMPE_OBEN_ROH) * SKALA - RAMPE_UEBERGANG)
+
+
+## Fuß und Kopf der Zahnstange: unten beginnt sie 1 m vor dem Portal in der Brecherhalle, oben endet sie 1 m vor dem
+## Schott der Wagenhalle (das Schott schließt über dem glatten Gleis).
+static func rampe_zahn_unten() -> Vector3:
+	return Vector3(RAMPE_X_ROH * SKALA, 0, RAMPE_UNTEN_ROH * SKALA + 1.0)
+
+
+static func rampe_zahn_oben() -> Vector3:
+	var z := RAMPE_OBEN_ROH * SKALA + 1.0
+	return Vector3(RAMPE_X_ROH * SKALA, rampe_y(z), z)
+
+
+## Gleis zur Zeche: zweigt im Nordwesten der Brecherhalle vom Ring ab (dort, wo der Ring nach Osten biegt, läuft es
+## gerade nach Norden weiter), steigt die Zahnradrampe hinauf und läuft durch die Zeche bis zum Prellbock in der
+## Hängebank. Punkte von der Weichenspitze zum Gleisende.
+static func rampengleis(schritt := 7.5) -> PackedVector3Array:
+	var r := Rect2(GLEIS_ROH.position * SKALA, GLEIS_ROH.size * SKALA)
+	var x := RAMPE_X_ROH * SKALA
+	var punkte := PackedVector3Array([Vector3(x, 0, r.position.y + GLEIS_BOGEN_ROH * SKALA)])
+	var unten := RAMPE_UNTEN_ROH * SKALA
+	var oben := RAMPE_OBEN_ROH * SKALA
+	var z := unten
+	while z > oben + 0.01:
+		punkte.append(Vector3(x, rampe_y(z), z))
+		z -= 1.0
+	var zeche := zeche_gleis_punkte(schritt)
+	for i in zeche.size():
+		punkte.append(zeche[i])
 	return punkte
 
 

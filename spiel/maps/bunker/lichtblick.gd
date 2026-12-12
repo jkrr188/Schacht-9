@@ -60,7 +60,8 @@ func einrichten(bunker: Node3D, spieler: Node3D) -> void:
 		var m := VisibleOnScreenNotifier3D.new()
 		# Raum samt Wanddicke, damit schon ein Blick durch die Türöffnung zählt
 		var rand := BunkerPlan.WAND
-		m.aabb = AABB(Vector3(r.position.x - rand, raum.y, r.position.y - rand), Vector3(r.size.x + 2.0 * rand, raum.hoehe, r.size.y + 2.0 * rand))
+		var hoch: float = raum.hoehe + (BunkerPlan.ETAGE_HOEHE if raum.get("rampe", false) else 0.0)   # die Zahnradrampe steigt eine Etage
+		m.aabb = AABB(Vector3(r.position.x - rand, raum.y, r.position.y - rand), Vector3(r.size.x + 2.0 * rand, hoch, r.size.y + 2.0 * rand))
 		bunker.add_child(m)
 		_melder.append({"melder": m, "bereich": raum.bereich})
 	alle_an()

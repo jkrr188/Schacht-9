@@ -61,13 +61,19 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
 ## Fahrzeuge (`spiel/fahrzeuge/`)
 - **Gleisnetz** (`bahnnetz.gd`, ohne Szene): der Ring (`BunkerPlan.gleis_punkte`) und Abzweige, die an einer Weiche abgehen
   und am Prellbock enden. Ein Ort ist (gleis, s). „Vor“ ist der Umlaufsinn des Rings (im Uhrzeigersinn von oben); das
-  Werkstattgleis im Lokschuppen (`BunkerPlan.werkstattgleis`) erreicht man rückwärts fahrend.
+  Werkstattgleis im Lokschuppen (`BunkerPlan.werkstattgleis`) erreicht man rückwärts fahrend, das Gleis zur Zeche
+  (`BunkerPlan.rampengleis`, Gleis 2) vorwärts: Es zweigt im Nordwesten der Brecherhalle ab, steigt die Zahnradrampe
+  hinauf und endet in der Hängebank neben dem Förderkorb. Auf der Rampe liegt eine Zahnstange (`Bahnnetz.zahnstange`,
+  `zahn` am Abzweig); `lage` neigt die Bahn mit dem Gleis.
 - **Grubenbahn** (`grubenbahn.gd`, Zahlen in `bahnwerte.gd`): Baukasten aus `blender/bunker/bahn.py` (Fahrwerk, Radsätze,
   Wippe, Fahrhebel, dazu die Ausbauteile). Bewegt sich im Physikschritt entlang des Netzes; das Deck ist ein bewegter Körper
   (wer frei darauf steht, fährt mit). Plätze sind `Platz`-Knoten: Der Spieler hängt fest daran (`Spieler.platz`,
-  `Spieler._mitfahren`), sein Blick dreht mit der Kurve. Eingaben am Platz: vor/zurück = Fahrhebel (nur Fahrer),
-  links/rechts = Platz wechseln, springen = absteigen. Anzeige unten in der Mitte: `fahranzeige.gd`.
-  Hindernisse: Schotte quer zum Ring (`sperren`, frei erst, wenn die Platte oben ist: `Schott.durchfahrt_frei`), Prellbock,
+  `Spieler._mitfahren`), sein Blick dreht mit der Kurve. Eingaben am Platz: vor/zurück = Fahrhebel (Fahrer; der Schütze
+  nur, wenn der Fahrerplatz leer ist: `fernhebel()`, so fährt man allein und schießt dabei), links/rechts = Platz
+  wechseln, springen = absteigen. Fahrstufen: `Bahnwerte.RASTEN` = 4 je Richtung (`STUFEN`: Schritt, halbe, Dreiviertel,
+  volle Fahrt), der Hebel bleibt stehen. Anzeige unten in der Mitte: `fahranzeige.gd` (Stufe, Tempo, Tasten).
+  Auf der Zahnstange greift das Treibzahnrad (`bahn_zahnrad`): höchstens `ZAHN_TEMPO`, ohne Antrieb hält es die Bahn fest.
+  Hindernisse: Schotte quer zum Gleis, auch auf Abzweigen (`sperren` mit gleis, frei erst, wenn die Platte oben ist: `Schott.durchfahrt_frei`), Prellbock,
   Zombies und Spieler vor der Spitze (`Bahnwerte.rammen`). Steht sie trotz Fahrhebel, nennt `halt_grund` den Grund und die
   Anzeige zeigt ihn („Schott geschlossen“). Lärm über `Tarnung.laerm` (besetzt) bzw. `locken` (leer).
 - **Ausbau** (`lokwerkstatt.gd`): vier Teile (`Bahnwerte.AUSBAU`) unter der Kranbahn, je ein Kaufpunkt am Teil. Die Bahn muss
@@ -75,16 +81,25 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
   Kran setzt das Teil auf (`Grubenbahn.ausbauen`). Akku: fährt ohne Fahrer, schneller, leiser. Räumer: rammt ohne
   Fahrtverlust. Scheinwerfer: Spot in Fahrtrichtung. Bordgeschütz (`bordgeschuetz.gd`): folgt dem Blick des Schützen, die
   eigene Waffe ruht (`Waffe.ruht`), Hitze statt Munition.
-- **Weiche** (`weiche.gd`): Hebel (E) oder Schuss auf die Laterne; verriegelt, solange die Bahn darauf steht.
+- **Weiche** (`weiche.gd`): Hebel (E) oder Schuss auf die Laterne; verriegelt, solange die Bahn darauf steht. Zwei
+  Weichen: Werkstatt (Lokschuppen) und Zeche (Brecherhalle, Anker `weiche_zeche`).
+- **Zahnradrampe** (`maps/bunker/kristallgrube/rampe.gd`, Klasse `Rampe`): Schrägstollen von der Nordwand der Brecherhalle
+  in die Südwand der Wagenhalle, 12 m Höhe auf 30,8 m (`BunkerPlan.rampe_y`, 43 %, unten und oben ausgerundet). Räume
+  `rampe` (Etage 0) und `rampe_oben` (Etage 1) gehören zur Brecherhalle und haben `rampe = true` (keine Hülle aus
+  `Bunker._raum`). Boden, Wände und Firste als Netze, Kollision als geneigte Platten (Navigation: Zombies kommen hinauf),
+  Treppe mit Handlauf an der Westwand, Stahlbögen, Zahnstange (Blender `zahnstange`), Lampen, Rohre. Oben das Schott
+  Brecherhalle–Wagenhalle (im Run gesperrt), die Rampensignale (`rampensignal`, unten und neben dem Schott) zeigen rot,
+  bis es offen ist (`Rampe.signal_stellen`, verbunden in `Fuhrpark`).
 - **Seilbahn** (`seilbahn.gd`): Gondel auf dem östlichen Tragseil (`Seilbahn.seil`, der Krater zieht seine Seile nach
   denselben Zahlen), Halte Nord, Insel, Süd. Hebel am Fahrstand: einsteigen und abfahren, sonst rufen. Vier Plätze, am Ziel
   steigen alle aus. Mit Strom 3,4 m/s, ohne an der Handwinde 1,3 m/s.
 - `fuhrpark.gd` stellt beides nach den Schotten auf (außerhalb der Einrichtung: Fahrzeuge schlafen nicht mit einem Raum,
   sie blenden sich selbst aus). Im Bunker: `bunker.bahn`, `bunker.seilbahn`; Anker `bahnnetz`, `lokwerkstatt`,
-  `weiche_werkstatt`, `seilbahn_pulte`.
+  `weiche_werkstatt`, `weiche_zeche`, `rampe`, `seilbahn_pulte`.
 - Koop: Die Plätze (2 auf der Bahn, 4 in der Gondel) tragen je einen Spieler; die Eingabe am Platz liest bisher nur den
   einen lokalen Spieler.
-- Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz bahnort=1:9.8 sitz=schuetze kran=pflug:6 gondel=nord gondelfahrt=insel:3`.
+- Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz bahnort=1:9.8 sitz=schuetze kran=pflug:6 gondel=nord gondelfahrt=insel:3`,
+  Rampe: `weiche=zeche bahnort=2:30 ansichten=rampe:-38.3:-11:0:14:2.0`.
 
 ## Schicht: Marken und Stationsmaschinen (`spiel/schicht/`)
 - **Marken** (`Grubenmarken`, `Markenbrett` an der Südwand der Schachthalle, Anker `markenbrett`): sechs Rollen, jede mit

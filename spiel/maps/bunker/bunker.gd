@@ -337,6 +337,8 @@ func _raum(i: int) -> void:
 	_boden_y = raum.y
 	if raum.get("kaverne", false):
 		return   # der Krater baut sich selbst: Fels, Steg, Insel (kristallgrube/krater.gd)
+	if raum.get("rampe", false):
+		return   # die Zahnradrampe ist schräg und baut sich selbst (kristallgrube/rampe.gd)
 	var mitte := Vector3(r.get_center().x, _boden_y, r.get_center().y)
 	var boden: Material
 	match raum.boden:

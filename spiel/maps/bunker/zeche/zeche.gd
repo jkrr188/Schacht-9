@@ -3,11 +3,10 @@ extends Zechenbau
 ## Die mittlere Etage: die Zeche Schacht 9, alte Zechenverwaltung über der Kristallgrube, später zum Bunker ausgebaut
 ## (doku/zeche.md). Zehn Bereiche um die Hängebank, jeder mit eigener Klasse in diesem Ordner und eigenem Stil
 ## (Bunker._stil). Das Gleis der Zeche kommt von der Zahnradrampe in der Wagenhalle, wendet dort in der Kehrschleife
-## und läuft durch die Lohnhalle bis neben den Förderkorb. Aufgerufen von Bunker._ready nach der Kristallgrube.
+## und läuft durch die Lohnhalle bis neben den Förderkorb (gelegt mit der Rampe: Gleis.rampen_kurve). Aufgerufen von Bunker._ready nach der Kristallgrube.
 
 
 func alles() -> void:
-	Gleis.new(bunker).legen(Gleis.zeche_kurve())
 	Haengebank.new(bunker).alles()
 	Lohnhalle.new(bunker).alles()
 	Wagenhalle.new(bunker).alles()

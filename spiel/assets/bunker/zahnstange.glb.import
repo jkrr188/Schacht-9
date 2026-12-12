@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dlfcvlm34226w"
-path="res://.godot/imported/rampentor.glb-a16c6a6c68b6f0a8c1fc32d2145214a3.scn"
+uid="uid://dmob4nrjbe2qw"
+path="res://.godot/imported/zahnstange.glb-d2ce4fbd4976c8dc6711e5b7f5be53e7.scn"
 
 [deps]
 
-source_file="res://assets/bunker/rampentor.glb"
-dest_files=["res://.godot/imported/rampentor.glb-a16c6a6c68b6f0a8c1fc32d2145214a3.scn"]
+source_file="res://assets/bunker/zahnstange.glb"
+dest_files=["res://.godot/imported/zahnstange.glb-d2ce4fbd4976c8dc6711e5b7f5be53e7.scn"]
 
 [params]
 

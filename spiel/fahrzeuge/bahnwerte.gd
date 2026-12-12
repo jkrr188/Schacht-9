@@ -4,9 +4,11 @@ extends RefCounted
 ## Handdraisine und wird am Kran im Lokschuppen ausgebaut; jeder Ausbau ist einzeln zu haben.
 ## Alle Werte sind geschätzt und warten aufs Probespielen.
 
-## Rasten des Fahrhebels: −2 volle Fahrt zurück, −1 Rangierfahrt zurück, 0 Halt, +1 Rangierfahrt vor, +2 volle Fahrt vor.
-const RASTEN := 2
-const RANGIEREN := 0.4            ## Anteil der Höchstfahrt auf den Rasten ±1
+## Fahrstufen: Der Fahrhebel hat je Richtung RASTEN Rasten (0 = Halt) und bleibt stehen, wo man ihn hinstellt.
+## STUFEN[n] ist der Anteil der Höchstfahrt auf Raste ±n (Schrittfahrt, halbe, Dreiviertel-, volle Fahrt).
+const RASTEN := 4
+const STUFEN := [0.0, 0.25, 0.5, 0.75, 1.0]
+const STUFEN_NAMEN := ["Halt", "Schritt", "Halbe Fahrt", "Dreiviertel", "Volle Fahrt"]
 
 const TEMPO_HAND := 4.6           ## m/s, Handdraisine (etwa Gehtempo, aber man kann dabei schießen)
 const TEMPO_AKKU := 8.6           ## m/s, mit Akkuantrieb (schneller als der Sprint)
@@ -21,6 +23,10 @@ const LAERM_TAKT := 0.6           ## s zwischen zwei Lärmmeldungen
 const RAMM_AB := 1.2              ## m/s: Darunter rammt die Bahn nicht, sie bleibt vor jedem Hindernis stehen
 const RAMM_PAUSE := 0.8           ## s, bis derselbe Gegner wieder gerammt werden kann
 const SPIELER_SCHADEN_MAX := 30.0
+
+## Zahnradrampe: Auf der Zahnstange greift ein Zahnrad, die Bahn fährt dort langsamer und rollt nie von selbst.
+const ZAHN_TEMPO := 3.4           ## m/s, Höchstfahrt mit Akku auf der Zahnstange
+const ZAHN_HAND := 0.6            ## Anteil von ZAHN_TEMPO, wenn man die Handdraisine die Rampe hinaufpumpt
 
 ## Ausbau am Kran: Kennung → Name, Preis und was er bringt (Reihenfolge der Anzeige).
 const AUSBAU := {
@@ -51,16 +57,30 @@ static func zieltempo(raste: int, akku: bool) -> float:
 	raste = clampi(raste, -RASTEN, RASTEN)
 	if raste == 0:
 		return 0.0
-	return signf(raste) * hoechstfahrt(akku) * (1.0 if absi(raste) == RASTEN else RANGIEREN)
+	return signf(raste) * hoechstfahrt(akku) * float(STUFEN[absi(raste)])
+
+
+## Name der Fahrstufe (für die Anzeige), ohne Richtung.
+static func stufe_name(raste: int) -> String:
+	return STUFEN_NAMEN[clampi(absi(raste), 0, RASTEN)]
+
+
+## Höchstfahrt auf der Zahnstange (der Betrag, auf den die Fahrt dort begrenzt wird).
+static func zahn_tempo(akku: bool) -> float:
+	return ZAHN_TEMPO * (1.0 if akku else ZAHN_HAND)
 
 
 ## Tempo nach dt Sekunden. angetrieben: Der Antrieb arbeitet (Akku, oder jemand steht am Fahrerplatz und pumpt);
 ## sonst rollt die Bahn aus, wohin auch immer der Hebel zeigt.
 ## faktor: mal der Höchstfahrt (Schicht: Schnellgang).
-static func tempo_neu(tempo: float, raste: int, akku: bool, angetrieben: bool, dt: float, faktor := 1.0) -> float:
+## zahn: Die Bahn steht auf der Zahnstange (Zahnradrampe): Fahrt höchstens zahn_tempo, ohne Antrieb hält das Zahnrad
+## sie fest, statt sie ausrollen zu lassen.
+static func tempo_neu(tempo: float, raste: int, akku: bool, angetrieben: bool, dt: float, faktor := 1.0, zahn := false) -> float:
 	if not angetrieben:
-		return move_toward(tempo, 0.0, (BREMSE if raste == 0 else ROLLEN) * dt)
+		return move_toward(tempo, 0.0, (BREMSE if raste == 0 or zahn else ROLLEN) * dt)
 	var ziel := zieltempo(raste, akku) * faktor
+	if zahn:
+		ziel = clampf(ziel, -zahn_tempo(akku), zahn_tempo(akku))
 	var bremst := ziel == 0.0 or (tempo != 0.0 and signf(ziel) != signf(tempo)) or absf(ziel) < absf(tempo)
 	var rate := BREMSE if bremst else (ANZUG_AKKU if akku else ANZUG_HAND)
 	return move_toward(tempo, ziel, rate * dt)
