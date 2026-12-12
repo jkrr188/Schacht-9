@@ -51,6 +51,7 @@ func _alle() -> void:
 	teste_atlas()
 	teste_raumgraph()
 	teste_kristallgrube()
+	teste_fahrzeuge()
 	await teste_stoffe()
 	teste_spielgefuehl()
 	teste_einstellungen()
@@ -1502,6 +1503,109 @@ func teste_kristallgrube() -> void:
 		if e.bereich == BunkerPlan.KRATER:
 			var o: Vector3 = e.ort
 			pruefe(Vector2(o.x - mitte.x, o.z - mitte.z).length() <= radius + 0.01 and o.y <= 0.01, "Felsspalt im Krater liegt an der Wand (%s)" % o)
+
+
+## Grubenbahn und Seilbahn ohne Szene: Fahrwerte, Gleisnetz mit Weiche und Prellbock, Seilverlauf, Klänge (fahrzeuge/).
+func teste_fahrzeuge() -> void:
+	var dt := 1.0 / 60.0
+	# Fahrhebel und Tempo
+	nahe(Bahnwerte.zieltempo(2, false), Bahnwerte.TEMPO_HAND, "volle Fahrt der Handdraisine")
+	nahe(Bahnwerte.zieltempo(-1, true), -Bahnwerte.TEMPO_AKKU * Bahnwerte.RANGIEREN, "Rangierfahrt zurück mit Akku")
+	nahe(Bahnwerte.zieltempo(0, true), 0.0, "Raste 0 heißt Halt")
+	nahe(Bahnwerte.zieltempo(7, false), Bahnwerte.TEMPO_HAND, "mehr als zwei Rasten gibt es nicht")
+	pruefe(Bahnwerte.TEMPO_AKKU > Bahnwerte.TEMPO_HAND * 1.5, "der Akkuantrieb ist deutlich schneller als die Wippe")
+	var v := 0.0
+	for i in 600:
+		v = Bahnwerte.tempo_neu(v, 2, false, true, dt)
+	nahe(v, Bahnwerte.TEMPO_HAND, "nach zehn Sekunden fährt die Draisine ihre Höchstfahrt")
+	var aus := v
+	for i in 60:
+		aus = Bahnwerte.tempo_neu(aus, 2, false, false, dt)
+	pruefe(absf(aus - (v - Bahnwerte.ROLLEN)) < 0.01, "pumpt niemand, rollt sie langsam aus (%.2f)" % aus)
+	pruefe(Bahnwerte.tempo_neu(4.0, 0, false, true, 0.1) < Bahnwerte.tempo_neu(4.0, 2, false, false, 0.1), "Hebel auf Halt bremst stärker als Ausrollen")
+	nahe(Bahnwerte.tempo_neu(4.0, -2, true, true, 0.1), 4.0 - Bahnwerte.BREMSE * 0.1, "Gegenhebel bremst erst, bevor es rückwärts geht")
+	nahe(Bahnwerte.tempo_neu(0.0, -2, true, true, 0.1), -Bahnwerte.ANZUG_AKKU * 0.1, "… und zieht dann rückwärts an")
+	pruefe(Bahnwerte.laerm(0.1, false) == 0.0 and is_equal_approx(Bahnwerte.laerm(Bahnwerte.TEMPO_HAND, false), Bahnwerte.LAERM_HAND),
+		"die stehende Bahn ist still, bei voller Fahrt hört man die Draisine am weitesten")
+	pruefe(Bahnwerte.laerm(Bahnwerte.TEMPO_AKKU, true) < Bahnwerte.laerm(Bahnwerte.TEMPO_HAND, false), "mit Akku ist sie leiser, obwohl sie schneller fährt")
+	# Rammen
+	var ohne := Bahnwerte.rammen(4.0, false, false)
+	var mit := Bahnwerte.rammen(4.0, true, false)
+	pruefe(float(mit.schaden) > float(ohne.schaden) * 2.0, "der Schienenräumer trifft viel härter (%d gegen %d)" % [mit.schaden, ohne.schaden])
+	pruefe(float(mit.faktor) > 0.9 and float(ohne.faktor) < 0.5 and not mit.halt and not ohne.halt, "ohne Räumer kostet jeder Treffer mehr als die halbe Fahrt")
+	pruefe(Bahnwerte.rammen(8.0, true, true).halt and float(Bahnwerte.rammen(8.0, true, true).schaden) > 500.0, "ein Boss hält die Bahn auf, nimmt aber Schaden")
+	var schritt := Bahnwerte.rammen(0.5, false, false)
+	pruefe(schritt.halt and float(schritt.schaden) == 0.0, "in Schrittfahrt rammt sie nicht, sie bleibt stehen")
+	pruefe(not Bahnwerte.rammen(0.5, true, false).halt, "… mit Räumer schiebt sie beiseite")
+	pruefe(Bahnwerte.spieler_schaden(0.5) == 0.0 and Bahnwerte.spieler_schaden(100.0) == Bahnwerte.SPIELER_SCHADEN_MAX, "Mitspieler stößt sie nur an (höchstens %d)" % int(Bahnwerte.SPIELER_SCHADEN_MAX))
+	# Bordgeschütz
+	var salve := ceili(1.0 / Bahnwerte.GESCHUETZ_HITZE)
+	pruefe(salve >= 20 and salve <= 45, "das Bordgeschütz hält eine Salve von %d Schuss, dann ist es heiß" % salve)
+	nahe(Bahnwerte.hitze_neu(0.8, 0.1, 1.0), 0.8, "im Feuer kühlt es nicht")
+	nahe(Bahnwerte.hitze_neu(0.8, 1.0, 1.0), 0.8 - Bahnwerte.GESCHUETZ_KUEHLEN, "in der Feuerpause kühlt es ab")
+	# Ausbau
+	pruefe(Bahnwerte.preis("akku") == 2500 and Bahnwerte.preis("akku", 0.2) == 2000 and Bahnwerte.preis("gibtsnicht") == 0, "Preise mit und ohne Nachlass")
+	for kennung: String in Bahnwerte.REIHENFOLGE:
+		pruefe(Bahnwerte.AUSBAU.has(kennung) and Lokwerkstatt.TEILE.has(kennung), "Ausbau %s hat Werte und einen Platz in der Werkstatt" % kennung)
+	pruefe(Bahnwerte.REIHENFOLGE.size() == Bahnwerte.AUSBAU.size(), "jeder Ausbau steht in der Reihenfolge")
+	# Gleisnetz: Ring und Werkstattgleis
+	var netz := Bahnnetz.kristallgrube()
+	var ring := Bahnnetz.RING
+	pruefe(netz.laenge > 200.0, "der Ring ist über 200 m lang (%.0f m)" % netz.laenge)
+	var w := netz.weiter(ring, netz.laenge - 1.0, 3.0)
+	pruefe(int(w.gleis) == ring and absf(float(w.s) - 2.0) < 0.001 and not w.ende, "der Ring schließt sich (vorwärts über den Anfang)")
+	w = netz.weiter(ring, 1.0, -3.0)
+	pruefe(absf(float(w.s) - (netz.laenge - 2.0)) < 0.001, "… und rückwärts")
+	var gleis := netz.abzweig("werkstatt")
+	pruefe(gleis == 1 and netz.abzweig("nirgends") == -1, "das Werkstattgleis ist Gleis 1")
+	var a: Dictionary = netz.abzweige[gleis - 1]
+	var spitze: float = a.s
+	nahe(a.laenge, BunkerPlan.WERKSTATTGLEIS, "Länge des Werkstattgleises")
+	pruefe(netz.punkt(gleis, 0.0).distance_to(netz.punkt(ring, spitze)) < 0.05, "die Weichenspitze liegt auf dem Ring")
+	w = netz.weiter(ring, spitze + 2.0, -5.0)
+	pruefe(int(w.gleis) == ring and absf(float(w.s) - (spitze - 3.0)) < 0.001, "Weiche auf Ring: rückwärts über die Weiche bleibt man auf dem Ring")
+	netz.stellen(gleis, true)
+	pruefe(netz.gestellt(gleis), "die Weiche lässt sich stellen")
+	w = netz.weiter(ring, spitze + 2.0, -5.0)
+	pruefe(int(w.gleis) == gleis and absf(float(w.s) - 3.0) < 0.001 and not w.ende, "Weiche auf Abzweig: rückwärts fährt man ins Werkstattgleis")
+	w = netz.weiter(ring, spitze - 2.0, 5.0)
+	pruefe(int(w.gleis) == ring and absf(float(w.s) - (spitze + 3.0)) < 0.001, "vorwärts über die gestellte Weiche bleibt man auf dem Ring")
+	w = netz.weiter(gleis, 3.0, 5.0)
+	pruefe(int(w.gleis) == ring and absf(float(w.s) - (spitze + 2.0)) < 0.001, "„vor“ führt aus dem Werkstattgleis zurück auf den Ring")
+	w = netz.weiter(gleis, 3.0, -100.0)
+	pruefe(w.ende and absf(float(w.s) - float(a.laenge)) < 0.001, "am Gleisende ist Schluss (Prellbock)")
+	nahe(netz.weg_zur_weiche(gleis, 4.0, gleis), 4.0, "Weg zur Weiche vom Werkstattgleis")
+	pruefe(absf(netz.weg_zur_weiche(ring, spitze + 3.0, gleis) - 3.0) < 0.001 and absf(netz.weg_zur_weiche(ring, spitze - 3.0, gleis) - 3.0) < 0.001, "… und vom Ring, von beiden Seiten")
+	nahe(netz.ringweg(10.0, 5.0, -1.0), 5.0, "Weg auf dem Ring rückwärts")
+	nahe(netz.ringweg(10.0, 5.0, 1.0), netz.laenge - 5.0, "… vorwärts einmal fast herum")
+	var nah := netz.ring_naechster(netz.punkt(ring, 50.0) + Vector3(0, 2.0, 0))
+	pruefe(absf(float(nah.s) - 50.0) < 0.2 and float(nah.abstand) < 0.05, "nächster Ort auf dem Ring (%.1f)" % nah.s)
+	var lage := netz.lage(ring, 10.0, Grubenbahn.ACHSE)
+	pruefe(lage.basis.z.dot((netz.punkt(ring, 11.0) - netz.punkt(ring, 9.0)).normalized()) > 0.99, "die Bahn zeigt mit +z in Fahrtrichtung")
+	pruefe(netz.lage(gleis, 8.0, Grubenbahn.ACHSE).basis.z.dot(Vector3(0, 0, 1)) > 0.99, "im Werkstattgleis zeigt „vor“ zur Weiche zurück (Süden)")
+	var schuppen: Rect2 = BunkerPlan.raum("lokschuppen").rechteck
+	for u in range(1, 15):
+		var p := netz.punkt(gleis, float(u))
+		pruefe(schuppen.grow(-1.5).has_point(Vector2(p.x, p.z)), "das Werkstattgleis liegt im Lokschuppen (bei %d m)" % u)
+	var halt := Lokschuppen.WEICHE_Z - Lokschuppen.KRAN_Z
+	pruefe(float(netz.ring_naechster(netz.punkt(gleis, halt - Grubenbahn.HALB_PFLUG)).abstand) > 2.7, "unter dem Kran steht die Bahn frei vom Ring")
+	pruefe(halt + 1.0 + Grubenbahn.HALB_PFLUG < float(a.laenge) - 0.4, "auch fürs Bordgeschütz (Bahn 1 m weiter hinten) reicht das Gleis")
+	# Seilbahn: Seilverlauf
+	var n := Vector3(0, 0, -14)
+	var insel := Vector3(0, -1.2, 0)
+	var s := Vector3(0, 0, 14)
+	nahe(Seilbahn.seil(n, insel, s, 0.0).y, Seilbahn.SEIL_RAND, "Seilhöhe am Nordmast")
+	nahe(Seilbahn.seil(n, insel, s, 14.0).y, -1.2 + Seilbahn.SEIL_INSEL, "Seilhöhe am Inselmast")
+	nahe(Seilbahn.seil(n, insel, s, 28.0).y, Seilbahn.SEIL_RAND, "Seilhöhe am Südmast")
+	nahe(Seilbahn.seil(n, insel, s, 7.0).y, (Seilbahn.SEIL_RAND - 1.2 + Seilbahn.SEIL_INSEL) / 2.0 - Seilbahn.DURCHHANG, "in der Mitte hängt das Seil durch")
+	nahe(Seilbahn.seil(n, insel, s, 21.0).z, 7.0, "Weg auf dem Seil ist waagrecht gemessen")
+	nahe(Seilbahn.seil(n, insel, s, 3.0).x, Seilbahn.SEIL_X, "die Gondel hängt am östlichen Seil")
+	# Klänge: alle gebacken, Schleifen laufen rund
+	for art: String in Bahnklang.ARTEN:
+		var strom := Klang.bahn(art) as AudioStreamWAV
+		pruefe(FileAccess.file_exists(Bahnklang.pfad(art)) or ResourceLoader.exists(Bahnklang.pfad(art)), "Bahnklang %s ist gebacken" % art)
+		pruefe(strom != null and absf(strom.get_length() - float(Bahnklang.ARTEN[art])) < 0.05, "Bahnklang %s hat seine Länge" % art)
+		pruefe(strom != null and (strom.loop_mode == AudioStreamWAV.LOOP_FORWARD) == (art in Bahnklang.SCHLEIFEN), "Bahnklang %s: Schleife nur, wo sie hingehört" % art)
 
 
 ## Raum-Graph des Bunkers (BunkerPlan.NACHBARN, abstand): Grundlage für den Raumschlaf.

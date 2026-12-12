@@ -730,37 +730,6 @@ def seilbahnmast():
     m.fertig(verdeckung=0.7, weite=0.5)
 
 
-@modell
-def gondel():
-    """Gondel der Kraterseilbahn: offener Korb aus Winkelstahl mit Bohlenboden für zwei, Brüstung, Gehänge mit Laufwerk
-    (zwei Rollen in 3,3 m Höhe über dem Gondelboden). 1,5 × 1,2 m. Ursprung = Mitte des Bodens."""
-    m = Modell("gondel")
-    b, t, h = 0.75, 0.6, 1.1
-    for i in range(6):
-        m.kasten((0.24, 2 * t, 0.04), (-b + 0.13 + i * 0.25, 0, 0), BOHLE, 0.006, boden=True)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            m.kasten((0.05, 0.05, h), (sx * b, sy * t, 0), LACK_GRUBE, 0.006, boden=True)
-    for zz in (0.02, 0.55, h):
-        for sy in (-1, 1):
-            m.kasten((2 * b + 0.05, 0.04, 0.04), (0, sy * t, zz), LACK_GRUBE, 0.005)
-        m.kasten((0.04, 2 * t, 0.04), (-b, 0, zz), LACK_GRUBE, 0.005)
-        if zz < 0.3:
-            m.kasten((0.04, 2 * t, 0.04), (b, 0, zz), LACK_GRUBE, 0.005)
-    for sy in (-1, 1):
-        m.kasten((2 * b, 0.012, 0.5), (0, sy * (t - 0.01), 0.28), GITTER, 0.0)
-    m.kasten((0.012, 2 * t, 0.5), (-b + 0.01, 0, 0.28), GITTER, 0.0)
-    # Gehänge: Bügel von den Stirnseiten zum Laufwerk
-    for sx in (-1, 1):
-        m.rohr([(sx * b, 0, h), (sx * 0.3, 0, 2.6), (sx * 0.22, 0, 3.1)], 0.028, ROST, 6, glatt=2)
-    m.kasten((0.7, 0.1, 0.16), (0, 0, 3.12), ROST, 0.01)
-    for sx in (-1, 1):
-        _rad(m, 0.13, 0.05, (sx * 0.24, 0, 3.3), STAHL_DUNKEL, achse="y")
-    m.kasten((0.16, 0.12, 0.12), (0, -t - 0.02, h + 0.14), STAHL_DUNKEL, 0.01)
-    m.kugel(0.05, (0, -t - 0.09, h + 0.14), LAMPE_WARM, 8)
-    m.fertig(verdeckung=0.65, boden=False, weite=0.4)
-
-
 def _fahrgestell(m: Modell, lang: float, spur: float = 0.9, r: float = 0.2, s: Stoff = None) -> None:
     """Rahmen und vier Räder mit Achsen für alles, was auf dem Gleis steht (längs y)."""
     s = s or STAHL_DUNKEL

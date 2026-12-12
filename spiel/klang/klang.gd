@@ -46,6 +46,8 @@ static func vorbereiten() -> void:
 		atmo(art)
 	for art in Kammerklang.ARTEN:
 		datei_unter(Kammerklang.pfad(art))
+	for art in Bahnklang.ARTEN:
+		bahn(art)
 	schuss_bus()
 	schuss_hall_setzen(SCHUSS_GRUNDHALL)
 	# Wer einen Schussklang spielt (Waffe), kommt auf den Bus „Schuss“ – ohne dass die Waffe davon wissen muss.
@@ -171,6 +173,25 @@ static func kammer(art: String) -> AudioStream:
 	if strom == null:
 		strom = _hole(StringName("kammer_" + art), func(): return Kammerklang.rechnen(art))
 	return strom
+
+
+## Grubenbahn und Seilbahn (Bahnklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet.
+## Die Schleifen (Bahnklang.SCHLEIFEN) laufen rund: eigene Kopie mit Schleifenmarken.
+static func bahn(art: String) -> AudioStream:
+	var schluessel := StringName("bahn_" + art)
+	if not _cache.has(schluessel):
+		var strom: AudioStreamWAV = null
+		var datei := datei_unter(Bahnklang.pfad(art)) as AudioStreamWAV
+		if datei != null:
+			strom = datei.duplicate() if art in Bahnklang.SCHLEIFEN else datei
+			if art in Bahnklang.SCHLEIFEN:
+				strom.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				strom.loop_begin = 0
+				strom.loop_end = int(float(Bahnklang.ARTEN[art]) * strom.mix_rate)
+		else:
+			strom = Bahnklang.rechnen(art)
+		_cache[schluessel] = strom
+	return _cache[schluessel]
 
 
 ## Klänge der Resonanzen: sog, blitz, echo, splitter, seele, zeit, implosion und schuss_<art> (Schicht über dem Schuss).

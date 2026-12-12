@@ -35,6 +35,10 @@ extends SceneTree
 ##            gegnerdreh=135 (Grad, um die sie sich vom Spieler weg drehen),
 ##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still))
 ##            hell=1.5 (Arbeitslicht: Grundlicht in dieser Stärke, um Formen zu prüfen; nicht das Bild im Spiel)
+##            bahn=akku,pflug,licht,geschuetz (Ausbau der Grubenbahn) · bahnort=gleis:s (0 = Ring, 1 = Werkstattgleis)
+##            sitz=fahrer|schuetze (der Spieler fährt mit; hebel=2 stellt den Fahrhebel, fahrzeit=s lässt sie so lange rollen)
+##            kran=pflug:4.5 (Bahn unter den Kran, Teil bestellen, nach so vielen Sekunden anhalten) · weiche=1 (Abzweig)
+##            gondel=nord|insel|sued (Gondel dorthin; gondelfahrt=insel:3 fährt mit dem Spieler so viele Sekunden dorthin)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -216,6 +220,8 @@ func _init() -> void:
 		await _geister_zeigen(szene as Bunker, wahl)
 	if wahl.has("gegner"):
 		await _gegner_zeigen(szene, spieler, String(wahl.gegner).split(","), wahl)
+	if szene is Bunker and (wahl.has("bahn") or wahl.has("bahnort") or wahl.has("sitz") or wahl.has("kran") or wahl.has("gondel") or wahl.has("weiche")):
+		await _fuhrpark_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -268,7 +274,8 @@ func _init() -> void:
 				await process_frame
 				if h.is_empty() or (h[0] as Haende)._griff >= 0.24 or (h[0] as Haende)._griff < 0.0:
 					break
-		for i in 4:
+		# Fahrzeuge blenden sich im Takt selbst ein und aus: nach dem Ortswechsel etwas länger warten
+		for i in (14 if wahl.has("gondel") or wahl.has("bahn") or wahl.has("bahnort") else 4):
 			await process_frame
 		var ziel := "%s/%s.png" % [ordner, t[0]]
 		get_root().get_texture().get_image().save_png(ziel)
@@ -517,3 +524,51 @@ func _geister_zeigen(b: Bunker, wahl: Dictionary) -> void:
 
 var geister_schemen := false   ## schemen=1: vor jedem Foto steht der Schemen vor dem Spieler
 
+
+
+## Grubenbahn und Seilbahn für das Foto herrichten (siehe Kopf: bahn=, bahnort=, sitz=, kran=, weiche=, gondel=).
+func _fuhrpark_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
+	var bahn := bunker.bahn
+	for kennung in String(wahl.get("bahn", "")).split(",", false):
+		bahn.ausbauen(kennung)
+	if wahl.has("weiche"):
+		(bunker.anker.weiche_werkstatt as Weiche).stellen(true)
+	if wahl.has("bahnort"):
+		var t := String(wahl.bahnort).split(":")
+		bahn.versetzen(int(t[0]), float(t[1]))
+	if wahl.has("kran"):
+		var t := String(wahl.kran).split(":")
+		var werkstatt: Lokwerkstatt = bunker.anker.lokwerkstatt
+		spieler.global_position = werkstatt.mitte + Vector3(-2.2, 0.05, 3.2)
+		bahn.versetzen(werkstatt.gleis, werkstatt.halt)
+		for i in 6:
+			await process_frame
+		werkstatt.bestellen(t[0])
+		var bis := Time.get_ticks_msec() + int(float(t[1]) * 1000.0)
+		while Time.get_ticks_msec() < bis:
+			await process_frame
+		werkstatt._lauf.pause()
+		werkstatt._motor.stop()
+	if wahl.has("sitz"):
+		spieler.global_position = bahn.global_position + Vector3(0, 0.7, 0)
+		(bahn.schuetze if String(wahl.sitz) == "schuetze" else bahn.fahrer).besetzen(spieler)
+		for i in int(wahl.get("hebel", "0")):
+			bahn.hebel_stellen(1)
+		var bis := Time.get_ticks_msec() + int(float(wahl.get("fahrzeit", "0.5")) * 1000.0)
+		while Time.get_ticks_msec() < bis:
+			await process_frame
+	if wahl.has("gondel"):
+		var stationen := {"nord": Seilbahn.NORD, "insel": Seilbahn.INSEL, "sued": Seilbahn.SUED}
+		bunker.seilbahn.versetzen(stationen[String(wahl.gondel)])
+		if wahl.has("gondelfahrt"):
+			var t := String(wahl.gondelfahrt).split(":")
+			spieler.global_position = bunker.seilbahn.masten[bunker.seilbahn.stand] + Vector3(1.4, 0.05, 0.0)
+			for i in 4:
+				await process_frame
+			bunker.seilbahn.hebel_ziehen(spieler, bunker.seilbahn.stand, stationen[t[0]])
+			var bis := Time.get_ticks_msec() + int(float(t[1]) * 1000.0)
+			while Time.get_ticks_msec() < bis:
+				await process_frame
+			bunker.seilbahn.set_physics_process(false)
+	for i in 4:
+		await process_frame

@@ -239,27 +239,38 @@ func _balkone() -> void:
 	_gelaender(k0, k1, true)
 
 
-## Die Seilbahn steht still (die Fahrt kommt mit der Grubenbahn): Masten auf dem Nord- und Südbalkon und auf der Insel,
-## Tragseile dazwischen, die Gondel hängt an der Nordstation.
+## Feste Teile der Seilbahn (die Gondel und ihre Fahrt: fahrzeuge/seilbahn.gd): Masten auf dem Nord- und Südbalkon
+## und auf der Insel, Tragseile dazwischen, an jeder Station ein Fahrstand mit Hebel, Meldelampe und Glocke.
 func _seilbahn() -> void:
 	var nord := _m + Vector3(0, 0, -(_radius - BALKON_TIEFE + 0.9))
 	var sued := _m + Vector3(0, 0, _radius - BALKON_TIEFE + 0.9)
 	var insel := _m + Vector3(0, BunkerPlan.INSEL_Y, 0)
 	_req("seilbahnmast", nord, 0.0, {}, false)
 	_req("seilbahnmast", sued, 180.0, {}, false)
-	_req("seilbahnmast", insel, 0.0, {}, false, Vector3(1, 1.1, 1))
+	_req("seilbahnmast", insel, 0.0, {}, false, Vector3(1, Seilbahn.SEIL_INSEL / Seilbahn.SEIL_RAND, 1))
 	for fuss: Vector3 in [nord, sued, insel]:
 		bau.kollision(Transform3D(Basis.IDENTITY, fuss + Vector3(0, 1.8, 0)), Vector3(0.5, 3.6, 0.5))
 	var seil := Stoffe.metall(Color(0.12, 0.12, 0.12), 0.5, 0.8)
 	var paare := []
-	for x: float in [-0.55, 0.55]:
-		paare.append_array(_seil(nord + Vector3(x, 3.55, 0), insel + Vector3(x, 3.9, 0), 0.5, 12))
-		paare.append_array(_seil(insel + Vector3(x, 3.9, 0), sued + Vector3(x, 3.55, 0), 0.5, 12))
+	var laenge := nord.distance_to(Vector3(insel.x, nord.y, insel.z)) + sued.distance_to(Vector3(insel.x, sued.y, insel.z))
+	var teile := 28
+	for x: float in [-Seilbahn.SEIL_X, Seilbahn.SEIL_X]:
+		var vor := Seilbahn.seil(nord, insel, sued, 0.0, x)
+		for i in range(1, teile + 1):
+			var p := Seilbahn.seil(nord, insel, sued, laenge * i / teile, x)
+			paare.append([vor, p])
+			vor = p
 	_staebe(paare, 0.022, seil, 5)
-	_req("gondel", nord + Vector3(0.55, 0.2, 2.3), 0.0, {}, false)
+	# Fahrstände: auf den Balkonen neben dem Platz der Gondel, auf der Insel östlich von ihr
+	var signal_licht := Stoffe.leucht(Color(1.0, 0.75, 0.2), 1.6)
+	var pulte: Array[Vector3] = [nord + Vector3(2.35, 0, 0.3), insel + Vector3(2.35, 0, -1.5), sued + Vector3(2.35, 0, -0.3)]
+	for i in pulte.size():
+		_req("seilbahnpult", pulte[i], 0.0, {"leucht-signal": signal_licht})
+		_schild("SEILBAHN\n" + ["NORD", "INSEL", "SÜD"][i], pulte[i] + Vector3(0.115, 0.3, 0), Vector3(1, 0, 0), 0.0016, Color(0.1, 0.08, 0.05, 0.9))
 	bunker.anker["seilbahn_nord"] = nord
 	bunker.anker["seilbahn_sued"] = sued
 	bunker.anker["seilbahn_insel"] = insel
+	bunker.anker["seilbahn_pulte"] = pulte
 
 
 # --- Licht ---------------------------------------------------------------------------------------------------------
@@ -320,7 +331,7 @@ func _kleinkram() -> void:
 	var kiste := _m + Vector3(-2.2, oben, 1.6)
 	_req("kiste_stahl", kiste, 24.0)
 	bunker.sicherung_auslegen(kiste + Vector3(0, 0.62, 0), 20.0)
-	_req("fass", _m + Vector3(2.4, oben, -1.9), 0.0)
+	_req("fass", _m + Vector3(3.1, oben, -2.7), 0.0)
 	_schild("FÖRDERINSEL", _m + Vector3(0, oben + 2.2, 0.27), Vector3(0, 0, 1), 0.006, Color(0.9, 0.82, 0.5, 0.85))
 	_schild("MUTTERADER ↓ 13 m", _m + Vector3(0, oben + 1.85, 0.27), Vector3(0, 0, 1), 0.0034, Color(0.5, 0.9, 1.0, 0.85))
 	# Am Podest: Warnung und ein Wegweiser

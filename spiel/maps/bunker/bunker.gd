@@ -25,6 +25,8 @@ var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
 
+var bahn: Grubenbahn           ## Grubenbahn der Kristallgrube (fahrzeuge/grubenbahn.gd), fährt den Gleisring
+var seilbahn: Seilbahn         ## Gondel über den Kristallkrater (fahrzeuge/seilbahn.gd)
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
 var ausweis_punkt: Kaufpunkt   ## Ausweis der Bunkerleitung im Leitstand (im Run gibt ihn erst der Notruf frei)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
@@ -108,6 +110,7 @@ func _ready() -> void:
 	_schotte()
 	_einstiege()
 	einrichtung.append_array(einstiege)
+	Fuhrpark.aufstellen(self)   # nach den Schotten und außerhalb der Einrichtung: Fahrzeuge schlafen nicht mit einem Raum
 	_navigation_anlegen()
 	Grafik.anwenden(get_tree(), Steuerung.grafik_stufe)
 	Klang.vorbereiten()
