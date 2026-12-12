@@ -435,6 +435,21 @@ Ohne entpackte Zip geht es auch direkt aus dem Repo: `python3 installieren.py` s
 Godot muss dafür nicht installiert sein (es gibt kein `apt`-Paket): `bauen.py` lädt Godot 4.7.2 nach
 `~/.cache/schacht-9/` und holt aus dem Vorlagenpaket nur die Linux-Vorlage (rund 75 MB statt 1,3 GB).
 
+### Windows-Fassung für Freunde (nicht für Ubuntu)
+
+```bash
+python3 bauen.py --windows        # → build/WINDOWS-Schacht9-fuer-Freunde.zip
+```
+
+Nur diese Zip verschicken: Sie enthält `Schacht9.exe`, `Schacht9.pck` (das eigentliche Spiel, muss neben der exe
+bleiben), `CREDITS.md` und eine `LIESMICH.txt` (Deutsch und Englisch): entpacken, `Schacht9.exe` doppelklicken, bei
+„Der Computer wurde durch Windows geschützt“ auf „Weitere Informationen“ → „Trotzdem ausführen“ (das Spiel ist nicht
+signiert). Nötig sind eine Grafikkarte mit Vulkan oder DirectX 12 und ein aktueller Treiber; Spielstände landen dort in
+`%APPDATA%\schacht-9`. Die Windows-Vorlage holt `bauen.py` beim ersten Mal selbst (wie die Linux-Vorlage nur diesen Teil
+des Pakets). Die Zip heißt absichtlich nicht `schacht-9…`: `installieren.py` nimmt sie also nie, und `python3 bauen.py`
+ohne `--windows` baut wie immer die Linux-App. Im Godot-Editor heißen die Profile unter Projekt → Exportieren
+„Linux (Ubuntu, eigenes)“ (oben, Standard) und „WINDOWS (für Freunde) – nicht für Ubuntu“.
+
 Steuerung: WASD laufen · Shift sprinten · Strg ducken (im Sprint: rutschen) · Leertaste springen · Linksklick schießen · Rechtsklick zielen ·
 R nachladen · V Nahkampf · G Handgranate · Q Resonanzkern · Mausrad oder 1–3 Waffe wechseln · E benutzen (Schott, Wandkauf, Werkbank, Munition, Hebel) · F im Förderkorb eine Etage runter · +/− Mausempfindlichkeit · F2 Grafikstufe · F3 Hauptmenü ·
 F4 Messwerte · Esc Pause und Einstellungen · F11 Vollbild. Alles außer Esc und den F-Tasten lässt sich in den Einstellungen
@@ -448,6 +463,7 @@ $GODOT --path spiel                                                # im Editor �
 python3 pruefen.py                                                 # alle Tests, streng: jeder Skriptfehler zählt als rot
 python3 messen.py                                                  # Leistung im Bunker: fps und GPU-Zeit je Grafikstufe und Arbeitsschritt
 python3 bauen.py                                                   # App exportieren → build/schacht-9.zip
+python3 bauen.py --windows                                         # nur für Freunde mit Windows → build/WINDOWS-Schacht9-fuer-Freunde.zip
 ```
 
 Eigene Modelle entstehen in Blender aus Python-Skripten unter `blender/` (Ausgabe als glb nach `spiel/assets/…`). Blender muss

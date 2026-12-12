@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Schacht 9 als Linux-App exportieren und als Zip packen (nur Standardbibliothek).
 
-    python3 bauen.py            exportiert nach build/schacht-9/ und packt build/schacht-9.zip
+    python3 bauen.py            exportiert nach build/schacht-9/ und packt build/schacht-9.zip (Linux, Standard)
+    python3 bauen.py --windows  NUR für Freunde mit Windows: build/WINDOWS-fuer-Freunde/ und
+                                build/WINDOWS-Schacht9-fuer-Freunde.zip (läuft nicht auf Ubuntu)
 
 Gebraucht wird Godot 4.7.2 mit der Linux-Exportvorlage. Gesucht wird über $GODOT, dann `godot`/`godot4`
 im Suchpfad (nur wenn die Version passt). Fehlt Godot, lädt das Skript es einmalig von den offiziellen
 Godot-Releases auf GitHub nach ~/.cache/schacht-9/ (ca. 78 MB). Aus dem 1,3 GB großen Vorlagen-Paket
-holt es per HTTP-Bereichsanfragen nur die Linux-Vorlage (ca. 30 MB) nach ~/.local/share/godot/export_templates/.
+holt es per HTTP-Bereichsanfragen nur die Linux-Vorlage (ca. 30 MB) nach ~/.local/share/godot/export_templates/,
+mit --windows nur die Windows-Vorlage.
 """
 
 from __future__ import annotations
 
+import argparse
 import io
 import os
 import shutil
@@ -34,6 +38,14 @@ GODOT_DATEI = f"Godot_v{VERSION}-stable_linux.x86_64"
 VORLAGEN_TPZ = f"{RELEASE}/Godot_v{VERSION}-stable_export_templates.tpz"
 VORLAGE = "linux_release.x86_64"
 
+# Exportprofile in spiel/export_presets.cfg. Linux ist das eigene (Standard), Windows nur zum Verschicken.
+PROFIL_LINUX = "Linux (Ubuntu, eigenes)"
+PROFIL_WINDOWS = "WINDOWS (für Freunde) – nicht für Ubuntu"
+VORLAGE_WINDOWS = "windows_release_x86_64.exe"
+# Bewusst nicht „schacht-9…“: installieren.py sucht schacht-9*.zip und soll die Windows-Zip nie nehmen.
+AUSGABE_WINDOWS = HIER / "build" / "WINDOWS-fuer-Freunde"
+ZIP_WINDOWS = HIER / "build" / "WINDOWS-Schacht9-fuer-Freunde.zip"
+
 LIESMICH = """Schacht 9 – Installation
 
 1. Diesen Ordner irgendwo entpacken.
@@ -42,6 +54,30 @@ LIESMICH = """Schacht 9 – Installation
 
 Entfernen:  python3 installieren.py --entfernen   (Spielstände bleiben erhalten)
 Direkt starten ohne Installation:  ./Schacht9.x86_64
+"""
+
+LIESMICH_WINDOWS = """Schacht 9 – für Windows
+
+1. Die Zip-Datei entpacken (Rechtsklick, „Alle extrahieren“), nicht direkt aus der Zip starten.
+2. Schacht9.exe doppelklicken. Schacht9.pck muss im selben Ordner bleiben, sie enthält das Spiel.
+3. Meldet Windows „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann
+   „Trotzdem ausführen“ klicken. Das Spiel ist nicht signiert, darum fragt Windows nach.
+
+Gebraucht wird eine Grafikkarte mit Vulkan oder DirectX 12 und ein aktueller Grafiktreiber.
+Spielstände und Einstellungen liegen in %APPDATA%\\schacht-9.
+Sprache: im Hauptmenü unter Einstellungen auch Englisch.
+
+---
+
+Schacht 9 – for Windows
+
+1. Extract the zip first (right click, "Extract All"), do not run it from inside the zip.
+2. Double-click Schacht9.exe. Keep Schacht9.pck in the same folder, it holds the game.
+3. If Windows says "Windows protected your PC": click "More info", then "Run anyway"
+   (the game is not signed).
+
+Needs a graphics card with Vulkan or DirectX 12 and an up-to-date driver.
+Saves and settings live in %APPDATA%\\schacht-9. English can be chosen in the settings.
 """
 
 
@@ -173,15 +209,16 @@ def godot() -> str:
     return str(godot_laden())
 
 
-def vorlage_holen(url: str = VORLAGEN_TPZ) -> Path:
-    """Holt nur die Linux-Exportvorlage aus dem großen Vorlagen-Paket (falls sie fehlt)."""
-    ziel = vorlagen_ordner() / VORLAGE
+def vorlage_holen(url: str = VORLAGEN_TPZ, vorlage: str = VORLAGE) -> Path:
+    """Holt nur eine Exportvorlage (Standard: Linux) aus dem großen Vorlagen-Paket (falls sie fehlt)."""
+    ziel = vorlagen_ordner() / vorlage
     if ziel.is_file():
         return ziel
-    print(f"Lade die Linux-Exportvorlage für Godot {VERSION} (nur dieser Teil des Pakets) …")
+    art = "Windows" if vorlage == VORLAGE_WINDOWS else "Linux"
+    print(f"Lade die {art}-Exportvorlage für Godot {VERSION} (nur dieser Teil des Pakets) …")
     ziel.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(FernDatei(url)) as z:
-        name = next(n for n in z.namelist() if n.endswith("/" + VORLAGE))
+        name = next(n for n in z.namelist() if n.endswith("/" + vorlage))
         teil = ziel.with_suffix(".teil")
         with z.open(name) as quelle, open(teil, "wb") as datei:
             shutil.copyfileobj(quelle, datei, 1024 * 1024)
@@ -193,37 +230,68 @@ def vorlage_holen(url: str = VORLAGEN_TPZ) -> Path:
     return ziel
 
 
-def main() -> int:
-    try:
-        g = godot()
-        vorlage_holen()
-    except (OSError, urllib.error.URLError) as fehler:
-        raise SystemExit(f"Godot konnte nicht geladen werden ({fehler}). Internet prüfen oder GODOT=/pfad/zu/godot setzen.")
-    if AUSGABE.exists():
-        shutil.rmtree(AUSGABE)
-    AUSGABE.mkdir(parents=True)
+def packen(ordner: Path, ziel: Path, wurzel: str) -> None:
+    """Packt alle Dateien von ordner in die Zip ziel, im Archiv unter wurzel/."""
+    with zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for datei in sorted(ordner.iterdir()):
+            info = zipfile.ZipInfo.from_file(datei, f"{wurzel}/{datei.name}")
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(datei, "rb") as f:
+                z.writestr(info, f.read())
+
+
+def exportieren(g: str, profil: str, ausgabe: Path, programm: str) -> Path:
+    """Importiert die Assets und exportiert ein Profil aus export_presets.cfg in einen leeren Ordner."""
+    if ausgabe.exists():
+        shutil.rmtree(ausgabe)
+    ausgabe.mkdir(parents=True)
     print("Importiere Modelle und Texturen …")
     subprocess.run([g, "--headless", "--path", str(SPIEL), "--import"], check=False,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("Exportiere die App …")
-    subprocess.run([g, "--headless", "--path", str(SPIEL), "--export-release", "Linux"], check=True,
+    print(f"Exportiere „{profil}“ …")
+    subprocess.run([g, "--headless", "--path", str(SPIEL), "--export-release", profil], check=True,
                    stdout=subprocess.DEVNULL)
-    programm = AUSGABE / "Schacht9.x86_64"
-    if not programm.is_file():
+    datei = ausgabe / programm
+    if not datei.is_file():
         raise SystemExit("Export fehlgeschlagen: keine Programmdatei erzeugt.")
+    return datei
+
+
+def windows(g: str) -> None:
+    """Windows-Fassung zum Verschicken: Schacht9.exe + Schacht9.pck in einer Zip (läuft nicht auf Ubuntu)."""
+    exportieren(g, PROFIL_WINDOWS, AUSGABE_WINDOWS, "Schacht9.exe")
+    if not (AUSGABE_WINDOWS / "Schacht9.pck").is_file():
+        raise SystemExit("Export fehlgeschlagen: Schacht9.pck fehlt.")
+    shutil.copy2(SPIEL / "CREDITS.md", AUSGABE_WINDOWS / "CREDITS.md")
+    (AUSGABE_WINDOWS / "LIESMICH.txt").write_text(LIESMICH_WINDOWS.replace("\n", "\r\n"), encoding="utf-8-sig")
+    packen(AUSGABE_WINDOWS, ZIP_WINDOWS, "Schacht9-Windows")
+    print(f"Fertig (WINDOWS, für Freunde – nicht für Ubuntu): {ZIP_WINDOWS} ({ZIP_WINDOWS.stat().st_size // 1_000_000} MB)")
+    print("Diese Zip verschicken. Für dich selbst: python3 bauen.py (ohne --windows).")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """argv None = Standard (Linux), so ruft installieren.py --bauen das ohne eigene Argumente auf."""
+    teiler = argparse.ArgumentParser(description="Schacht 9 exportieren (Standard: Linux-App für dich).")
+    teiler.add_argument("--windows", action="store_true",
+                        help="Windows-Fassung zum Verschicken an Freunde bauen (läuft nicht auf Ubuntu)")
+    wahl = teiler.parse_args(argv or [])
+    try:
+        g = godot()
+        vorlage_holen(vorlage=VORLAGE_WINDOWS if wahl.windows else VORLAGE)
+    except (OSError, urllib.error.URLError) as fehler:
+        raise SystemExit(f"Godot konnte nicht geladen werden ({fehler}). Internet prüfen oder GODOT=/pfad/zu/godot setzen.")
+    if wahl.windows:
+        windows(g)
+        return 0
+    exportieren(g, PROFIL_LINUX, AUSGABE, "Schacht9.x86_64")
     shutil.copy2(SPIEL / "icon.svg", AUSGABE / "symbol.svg")
     shutil.copy2(HIER / "installieren.py", AUSGABE / "installieren.py")
     shutil.copy2(SPIEL / "CREDITS.md", AUSGABE / "CREDITS.md")
     (AUSGABE / "LIESMICH.txt").write_text(LIESMICH, encoding="utf-8")
-    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for datei in sorted(AUSGABE.iterdir()):
-            info = zipfile.ZipInfo.from_file(datei, f"schacht-9/{datei.name}")
-            info.compress_type = zipfile.ZIP_DEFLATED
-            with open(datei, "rb") as f:
-                z.writestr(info, f.read())
+    packen(AUSGABE, ZIP, "schacht-9")
     print(f"Fertig: {ZIP} ({ZIP.stat().st_size // 1_000_000} MB)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
