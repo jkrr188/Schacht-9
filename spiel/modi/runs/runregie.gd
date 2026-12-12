@@ -1,13 +1,13 @@
 class_name RunRegie
 extends Regie
-## Regie im Run-Modus: führt auf fester Strecke durch Lager, Labor und Reaktorhalle (Akt 1), dann mit dem Förderkorb
+## Regie im Run-Modus: führt auf fester Strecke durch Brecherhalle, Stimmlabor und Kristallreaktor (Akt 1), dann mit dem Förderkorb
 ## hinauf in den Leitstand und ins Privatlabor der Chefetage (Akt 2, Run.ABSCHNITTE). Die Zombies
 ## schickt sie wie im Wellen-Modus (Regie: Einstiege der offenen Bereiche, Spezialgegner, Nachzügler), nur das Tempo
 ## bestimmt der Abschnitt:
-##   Lager: Wellen wie im Wellen-Modus halten.
-##   Labor: Zombies rücken ohne Pause nach, bis alle Proben aus den Kühlschränken (Probenschrank) geborgen sind; jede
+##   Brecherhalle: Wellen wie im Wellen-Modus halten.
+##   Stimmlabor: Zombies rücken ohne Pause nach, bis alle Proben aus den Kühlschränken (Probenschrank) geborgen sind; jede
 ##          Probe löst Alarm aus und lockt mehr an. Danach die letzten erledigen.
-##   Reaktorhalle: ruhig, bis man hineingeht, dann erwacht das Reaktorwesen (gegner/boss/) mit Begleitern und Helfern.
+##   Kristallreaktor: ruhig, bis man in die Halle geht, dann erwacht das Reaktorwesen (gegner/boss/) mit Begleitern und Helfern.
 ##   Leitstand: Der Förderkorb fährt (Notstrom), oben läuft der Notruf nur, solange man im Leitstand steht; Zombies
 ##          rücken ohne Pause nach. Ist er gesendet, gibt es den Ausweis der Bunkerleitung für die Chefetage.
 ##   Privatlabor: Am Holotisch startet man die Versiegelung von Schacht 9; sie läuft nur, solange man im Labor bleibt,
@@ -15,7 +15,7 @@ extends Regie
 ## Ist ein Ziel erfüllt und kein Zombie mehr übrig, kommt die Kartenwahl (ui/kartenwahl.gd, Runkarten), danach sind alle
 ## Waffen voll und das Schott zum nächsten Abschnitt fährt hoch. Die Schotte auf dem Weg kann man nicht kaufen.
 
-signal abschnitt_beginnt(nummer: int)      ## 0 = Lager, 1 = Labor, 2 = Reaktorhalle, 3 = Leitstand, 4 = Privatlabor
+signal abschnitt_beginnt(nummer: int)      ## 0 = Brecherhalle, 1 = Stimmlabor, 2 = Kristallreaktor, 3 = Leitstand, 4 = Privatlabor
 signal ziel_geaendert(text: String)
 signal ansage(text: String, farbe: Color)
 signal karten_gezogen(karten: Array)
@@ -25,16 +25,16 @@ enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, SENDEN, SIE
 const FARBE := Color(1.0, 0.82, 0.35)
 ## Kühlschränke im Labor (Rohmaß, Ort an der Wand, blick in den Raum); zufällig Run.ABSCHNITTE[1].menge davon mit Probe.
 const SCHRAENKE_ROH := [
-	{"ort": Vector3(-33.64, 0, -19.57), "blick": Vector3(1, 0, 0)},
-	{"ort": Vector3(-27.0, 0, -29.64), "blick": Vector3(0, 0, 1)},
-	{"ort": Vector3(-22.29, 0, -29.64), "blick": Vector3(0, 0, 1)},
-	{"ort": Vector3(-16.36, 0, -21.0), "blick": Vector3(-1, 0, 0)},
-	{"ort": Vector3(-16.36, 0, -17.43), "blick": Vector3(-1, 0, 0)},
-	{"ort": Vector3(-32.29, 0, -12.36), "blick": Vector3(0, 0, -1)},
-	{"ort": Vector3(-18.29, 0, -12.36), "blick": Vector3(0, 0, -1)},
+	{"ort": Vector3(-41.6, 0, 24.0), "blick": Vector3(1, 0, 0)},
+	{"ort": Vector3(-41.6, 0, 27.6), "blick": Vector3(1, 0, 0)},
+	{"ort": Vector3(-39.0, 0, 17.4), "blick": Vector3(0, 0, 1)},
+	{"ort": Vector3(-35.0, 0, 17.4), "blick": Vector3(0, 0, 1)},
+	{"ort": Vector3(-29.0, 0, 17.4), "blick": Vector3(0, 0, 1)},
+	{"ort": Vector3(-35.5, 0, 30.6), "blick": Vector3(0, 0, -1)},
+	{"ort": Vector3(-30.0, 0, 30.6), "blick": Vector3(0, 0, -1)},
 ]
-const BOSS_ROH := Vector3(0, 0.05, -44.5)                                         ## hinter dem Reaktorkern
-const MUNITION_ROH := {"ort": Vector3(-11.6, 0, -32.0), "blick": Vector3(1, 0, 0)}   ## Munitionskiste neben dem Eingang
+const BOSS_ROH := Vector3(0, 0.05, 59.5)                                          ## hinter dem Reaktorkern
+const MUNITION_ROH := {"ort": Vector3(10.6, 0, 53.0), "blick": Vector3(-1, 0, 0)}   ## Munitionskiste an der Ostwand
 const MUNITION_PAUSE := 30.0
 const SIEGEL_TISCH := 6.2   ## Holotisch im Privatlabor: so weit von der Nordwand, mittig (chefetage.gd)
 
@@ -98,7 +98,7 @@ func _physics_process(delta: float) -> void:
 			if _start <= 0.0:
 				abschnitt_starten(0)
 		Phase.LABOR:
-			if proben == 0 and _ruhe > 0.0 and _bereich_spieler() != BunkerPlan.LABOR:
+			if proben == 0 and _ruhe > 0.0 and _bereich_spieler() != BunkerPlan.STIMMLABOR:
 				_ruhe -= delta   # erst Luft holen, im Labor geht es sofort los
 			else:
 				_nachschub(delta, Run.labor_max(stufe), Wellen.abstand(welle) * Run.LABOR_ABSTAND)
@@ -106,7 +106,9 @@ func _physics_process(delta: float) -> void:
 			if lebend.is_empty():
 				ziel_erfuellt()
 		Phase.REAKTOR:
-			if _bereich_spieler() == BunkerPlan.REAKTOR:
+			# erst in der Halle selbst: Der Stollen davor gehört auch zum Bereich, dort bleibt es noch still
+			var o := bunker.spieler.global_position
+			if _bereich_spieler() == BunkerPlan.REAKTOR and (BunkerPlan.raum("reaktor").rechteck as Rect2).has_point(Vector2(o.x, o.z)):
 				boss_wecken()
 		Phase.BOSS:
 			_nachschub(delta, Run.BOSS_BEGLEITER, Run.BOSS_ABSTAND)
@@ -264,7 +266,7 @@ func karte_anwenden(k: Dictionary) -> void:
 func _schraenke_aufstellen() -> void:
 	var bau := bunker.bau
 	var ebene_vorher := bau.ebene
-	bau.ebene = Bunker.ebene_von(BunkerPlan.LABOR)
+	bau.ebene = Bunker.ebene_von(BunkerPlan.STIMMLABOR)
 	var mit_probe: Array[int] = []
 	for i in SCHRAENKE_ROH.size():
 		mit_probe.append(i)
@@ -589,11 +591,11 @@ func _platzen(ort: Vector3, schaden: float) -> void:
 func ziel_text() -> String:
 	match phase:
 		Phase.START:
-			return "Gleich öffnet sich das Schott zum Lager"
+			return "Gleich öffnet sich das Schott zur Brecherhalle"
 		Phase.KARTEN:
 			return "Wähle eine Karte"
 		Phase.REAKTOR:
-			return "Geh in die Reaktorhalle · Munitionskiste am Eingang"
+			return "Geh in die Reaktorhalle · Munitionskiste an der Ostwand"
 		Phase.BOSS:
 			return Run.abschnitt(abschnitt).auftrag
 		Phase.AUFRAEUMEN:

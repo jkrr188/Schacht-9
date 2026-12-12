@@ -13,12 +13,12 @@ enum Ziel { HALTEN, BERGEN, BOSS, SENDEN, SIEGEL }
 ## ziel und menge: Wellen halten, Proben bergen bzw. Sekunden senden oder versiegeln · auftrag: Ansage zu Beginn
 ## korb: man erreicht den Abschnitt mit dem Förderkorb (Etage etage) · weg: weitere Schotte, die der Run dazu öffnet
 const ABSCHNITTE := [
-	{"name": "Lager", "bereich": BunkerPlan.LAGER, "von": BunkerPlan.EINGANG, "ziel": Ziel.HALTEN, "menge": 4,
-		"auftrag": "Halte das Lager"},
-	{"name": "Labor", "bereich": BunkerPlan.LABOR, "von": BunkerPlan.LAGER, "ziel": Ziel.BERGEN, "menge": 5,
+	{"name": "Brecherhalle", "bereich": BunkerPlan.BRECHER, "von": BunkerPlan.EINGANG, "ziel": Ziel.HALTEN, "menge": 4,
+		"auftrag": "Halte die Brecherhalle"},
+	{"name": "Stimmlabor", "bereich": BunkerPlan.STIMMLABOR, "von": BunkerPlan.BRECHER, "ziel": Ziel.BERGEN, "menge": 5,
 		"auftrag": "Birg die Proben aus den Kühlschränken"},
-	{"name": "Reaktorhalle", "bereich": BunkerPlan.REAKTOR, "von": BunkerPlan.LABOR, "ziel": Ziel.BOSS, "menge": 1,
-		"auftrag": "Besiege das Reaktorwesen"},
+	{"name": "Kristallreaktor", "bereich": BunkerPlan.REAKTOR, "von": BunkerPlan.LAZARETT, "ziel": Ziel.BOSS, "menge": 1,
+		"auftrag": "Besiege das Reaktorwesen", "weg": [[BunkerPlan.STIMMLABOR, BunkerPlan.LAZARETT]]},
 	{"name": "Leitstand", "bereich": BunkerPlan.LEITSTAND, "von": BunkerPlan.HAENGEBANK, "ziel": Ziel.SENDEN, "menge": 60,
 		"auftrag": "Sende den Notruf aus dem Leitstand", "korb": true, "etage": 1},
 	{"name": "Privatlabor", "bereich": BunkerPlan.PRIVATLABOR, "von": BunkerPlan.DIREKTION, "ziel": Ziel.SIEGEL, "menge": 90,
@@ -26,9 +26,9 @@ const ABSCHNITTE := [
 		"weg": [[BunkerPlan.EMPFANG, BunkerPlan.DIREKTION]]},
 ]
 const AKT_2 := 3                  ## ab diesem Abschnitt fährt man nach oben
-## Schotte, die im ganzen Run zu bleiben (der Reaktor ist nur über das Labor zu erreichen). Kantine, Werkstatt und
-## Generatorraum bleiben Nebenräume, die man wie im Wellen-Modus mit Punkten öffnet.
-const ZU := [[BunkerPlan.GENERATOR, BunkerPlan.REAKTOR]]
+## Schotte, die im ganzen Run zu bleiben (der Reaktor ist nur über Stimmlabor und Lazarett zu erreichen). Kaue, Rüstkammer
+## und Turbinenhalle bleiben Nebenräume, die man wie im Wellen-Modus mit Punkten öffnet.
+const ZU := [[BunkerPlan.TURBINE, BunkerPlan.REAKTOR]]
 
 const START_PAUSE := 3.0          ## Sekunden bis zum ersten Schott
 const LABOR_WELLE := 5            ## Zombies im Labor sind so zäh wie in Welle 5, mit jeder Probe eine Welle mehr

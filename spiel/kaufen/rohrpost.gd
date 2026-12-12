@@ -29,12 +29,12 @@ func aufstellen(b: Bunker) -> void:
 	# Bereich, Raum, Wand (n/s/w/o), Meter entlang der Wand (ab West bzw. Nord): Die Station steht 0,3 m vor der Wand.
 	for eintrag: Array in [
 		[BunkerPlan.EINGANG, "eingang", "w", 11.6],
-		[BunkerPlan.LAGER, "lager", "n", 15.9],
-		[BunkerPlan.LABOR, "labor", "w", 16.6],
-		[BunkerPlan.GENERATOR, "generator", "n", 5.8],
+		[BunkerPlan.BRECHER, "brecherhalle", "n", 15.9],
+		[BunkerPlan.STIMMLABOR, "stimmlabor", "s", 12.6],
+		[BunkerPlan.TURBINE, "turbinenhalle", "o", 15.4],
 		[BunkerPlan.WERKSTATT, "ruestkammer", "w", 12.0],
 		[BunkerPlan.LEITSTAND, "leitstand", "o", 4.2],   # mittlere Etage
-		[BunkerPlan.PUMPWERK, "pumpwerk", "n", 14.0],
+		[BunkerPlan.KAUE, "kaue", "n", 20.6],
 	]:
 		var raum := BunkerPlan.raum(eintrag[1])
 		var r: Rect2 = raum.rechteck

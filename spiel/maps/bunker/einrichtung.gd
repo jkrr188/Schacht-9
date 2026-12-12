@@ -2,7 +2,7 @@ class_name Einrichtung
 extends RefCounted
 ## Baukasten der Einrichtung: was alle Etagen des Bunkers gemeinsam haben. Orte im aktuellen Raum (_in, _ort, _wand),
 ## Lampen, Rohre, Schilder, Regale, Maschinen, Kisten für Munition und Granaten. Die Räume selbst stehen in
-## einrichtung_unten.gd (untere Etage), ruestkammer.gd (Rüstkammer und Anzugraum), einrichtung_oben.gd (mittlere Etage),
+## kristallgrube/ (untere Etage, je Station eine Klasse), ruestkammer.gd (Rüstkammer und Anzugraum), einrichtung_oben.gd (mittlere Etage),
 ## fluegel.gd (Flügel beider Etagen) und chefetage.gd.
 ## Orte über _ort: Meter ab West- und Nordwand des Raums, negativ ab Ost- und Südwand.
 
@@ -443,7 +443,7 @@ func _gassenschild(name: String, ort: Vector3, normale: Vector3) -> void:
 
 
 ## Rolltor in der Wand: geripptes Torblatt, Führungsschienen mit Warnstreifen, Kasten oben, Bedienkasten daneben.
-func _rolltor(wand: Vector3, normale: Vector3, breite := 3.6, hoehe := 3.4) -> void:
+func _rolltor(wand: Vector3, normale: Vector3, breite := 3.6, hoehe := 3.4, schrift := "LADERAMPE 2") -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
 	var blech := Stoffe.metall(Color(0.42, 0.44, 0.43), 0.55, 0.7)
@@ -459,7 +459,7 @@ func _rolltor(wand: Vector3, normale: Vector3, breite := 3.6, hoehe := 3.4) -> v
 	bau.block(kasten, Vector3(0.3, 0.42, 0.14), Stoffe.metall(Color(0.7, 0.55, 0.1), 0.5, 0.5), false, dreh, false)
 	bau.block(kasten + b * Vector3(0, 0.08, 0.075), Vector3(0.07, 0.07, 0.02), Stoffe.leucht(Color(0.3, 1.0, 0.4), 1.5), false, dreh, false)
 	bau.block(kasten + b * Vector3(0, -0.06, 0.075), Vector3(0.07, 0.07, 0.02), Stoffe.leucht(Color(1.0, 0.2, 0.1), 1.5), false, dreh, false)
-	_schild("LADERAMPE 2", wand + b * Vector3(0, hoehe + 0.25, 0.41), normale, 0.005, Color(0.95, 0.85, 0.3, 0.85))
+	_schild(schrift, wand + b * Vector3(0, hoehe + 0.25, 0.41), normale, 0.005, Color(0.95, 0.85, 0.3, 0.85))
 
 
 ## Gabelstapler aus Kästen; Gabeln zeigen nach lokal +Z und tragen eine Palette mit Kisten.

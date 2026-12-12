@@ -25,6 +25,8 @@ import oben  # noqa: E402,F401
 import chef  # noqa: E402,F401
 import anzug  # noqa: E402,F401
 import stimmwerk  # noqa: E402,F401
+import grube  # noqa: E402,F401
+import stationen  # noqa: E402,F401
 from stoffe import MODELLE  # noqa: E402
 
 # --- Ausgabe ---------------------------------------------------------------------------------------------------------

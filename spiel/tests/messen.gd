@@ -2,7 +2,7 @@ extends SceneTree
 ## Leistungsmessung im Bunker: misst an festen Blickpunkten, wie lange ein Bild auf Grafikkarte und Prozessor dauert.
 ## Strom ist an, vor dem Spieler laufen Zombies. Ausgabe je Grafikstufe und Blickpunkt, am Ende als Tabelle.
 ##   python3 messen.py                      (Fenster 2560 × 1440, alle Stufen; ruft dieses Skript auf)
-##   godot --path spiel --script res://tests/messen.gd -- [stufen=0,1] [bilder=240] [zombies=12] [ansichten=halle,lager]
+##   godot --path spiel --script res://tests/messen.gd -- [stufen=0,1] [bilder=240] [zombies=12] [ansichten=halle,krater]
 ##         [lichtblick=aus]   (alle Lampen an lassen, zum Vergleich mit dem Lichtblick)
 ##         [raumschlaf=aus]   (alle Räume wach lassen, zum Vergleich mit dem Raumschlaf: sonst ruhen Räume, die mehr als
 ##                             einen Raum vom Spieler entfernt sind, und alles auf anderen Etagen)
@@ -15,11 +15,12 @@ extends SceneTree
 ## Blickpunkte im Rohmaß des Grundrisses (x, z, Blickrichtung: 0 = Norden, 90 = Westen, -90 = Osten, 180 = Süden)
 const ANSICHTEN := {
 	"halle": [0.0, 9.0, 0.0],
-	"lager": [-16.0, 5.0, 90.0],
-	"kantine": [16.0, 5.0, -90.0],
-	"labor": [-24.5, -14.0, 180.0],
-	"generator": [24.5, -13.5, 180.0],
-	"reaktor": [0.0, -31.0, 0.0],
+	"brecher": [-16.0, 5.0, 90.0],
+	"kaue": [25.0, 24.0, -90.0],
+	"stimmlabor": [-25.0, 24.0, 90.0],
+	"turbine": [33.0, 37.5, 180.0],
+	"reaktor": [0.0, 46.5, 180.0],
+	"krater": [0.0, 15.2, 180.0],       # vom Balkon der Schachthalle: der ganze Krater im Bild
 }
 
 

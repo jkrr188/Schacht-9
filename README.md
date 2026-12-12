@@ -26,8 +26,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   an den Werten ändert. Dazu eine Resonanz mit Stufe I–II und unten die Werte als Balken im Vergleich zur nackten Waffe.
   Der Schalter oben rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
 - **Wandkauf**: Jede Standardwaffe außer der Dienstpistole hängt im Bunker als beleuchtete Tafel an einer Wand (Preis 500 bis
-  1400): Wachpistole in der Schachthalle, Pumpgun und Doppelflinte im Lager, Maschinenpistole in der Kantine,
-  Schnellfeuerpistole in der Rüstkammer, Sturmgewehr in der Waffenkammer, Revolver im Generatorraum. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
+  1400): Wachpistole in der Schachthalle, Pumpgun in der Brecherhalle, Doppelflinte im Stimmlabor, Maschinenpistole in der Kaue,
+  Schnellfeuerpistole in der Rüstkammer, Sturmgewehr in der Waffenkammer, Revolver in der Turbinenhalle. Mit E kaufen; sind beide Plätze voll, ersetzt die neue Waffe
   die in der Hand. Eine Waffe, die man schon trägt, bekommt an ihrer Tafel Munition zum halben Preis.
   In Zombie-Grube und Schießstand gibt es eine **Waffenwand** mit den Standardwaffen zum freien Nehmen.
 
@@ -35,10 +35,10 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   18 % Chance eine Sonderwaffe. Nach drei bis fünf Zügen ist die Leitung gestört, sobald ein anderer Bereich mit Station
   offen ist: Dampf statt Waffe, die Punkte kommen zurück, und die Kapsel zieht dorthin um. Zerleger,
   Nietkanone und Bohrkopf gibt es regulär über die Rohrpost. Im Freien Modus kannst du sie auch als Startwaffe wählen
-  und mit einer Resonanz ausrüsten. Stationen: Schachthalle, Lager, Labor, Generatorraum, Rüstkammer, Pumpwerk und oben im Leitstand.
+  und mit einer Resonanz ausrüsten. Stationen: Schachthalle, Brecherhalle, Stimmlabor, Turbinenhalle, Kaue, Rüstkammer und oben im Leitstand.
 - **Freier Modus**: Start mit 20000 Punkten und allen Aufsätzen zum Ausprobieren. Im normalen Modus startet man mit
   500 Punkten und nackter Dienstpistole.
-- **Anzugmodule**: An der Anzugstation im Generatorraum hängt ein Schutzanzug, daneben stehen die sechs Module in Vitrinen
+- **Anzugmodule**: An der Anzugstation im Anzugraum (hinter der Rüstkammer) hängt ein Schutzanzug, daneben stehen die sechs Module in Vitrinen
   (Blick auf eine Vitrine, E kauft). Beim Kauf geht die Vitrine auf, ein Greifer an einer Laufschiene trägt das Modul zum
   Anzug und setzt es mit Funken an. Was eingebaut ist, sitzt danach sichtbar am Anzug (Brustpanzer mit Schulterstücken,
   Handschuhe, dicke Sohlen, Lampe am Helm mit Lichtkegel, Ampulle am Gürtel, Gurt mit Waffe über der Schulter), die Vitrine ist
@@ -162,30 +162,51 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   mit Herz, tickende Uhrringe; Stufe II größer, mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
   eingesaugt, verkohlt, Nachbilder, Kristall zerspringt, Seele fliegt zum Spieler, Gold rieselt weg.
-- **Map** mit vierundzwanzig Bereichen auf drei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt, Deckenträger in den Hallen). Unten: Schachthalle (Start), Lager, Kantine und Quartiere, Labor, Generatorraum, Reaktorhalle im Kreis,
-  im Herzen des Rings nördlich der Schachthalle die Rüstkammer (Resonanzkammer auf einer Bühne, Werkbank, Waffenausgabe, Schießbahn) und dahinter der Anzugraum (Anzugstation, Glasröhren mit Schutzanzügen, Prüfstand). Oben („Ebene -2“, 12 m höher): Hängebank, Leitstand und Archiv als zweiter Rundweg
-- **Erweiterung fürs späte Spiel** (`maps/bunker/fluegel.gd`): Krankenstation mit Isolierstation (West, zwischen Lager und Labor), Pumpwerk
-  (Ost, zwischen Kantine und Generator), Unterkünfte (ein Schlafsaal mit Wache als Sackgasse südlich des Lagers); oben Funkzentrale,
-  Lüftungszentrale und dahinter die Waffenkammer. Schotte werden nach außen teurer (750 bis 2500). In Unterkünften, Pumpwerk und Funkzentrale
-  liegt je eine Sicherung; erst mit allen drei lässt sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste.
-  In der Krankenstation gibt es einmal die Aufbauspritze (+50 Leben, 2500)
+- **Map** mit vierundzwanzig Bereichen auf drei Etagen, geräumig gebaut (Grundriss um 1,4 gestreckt). Unten liegt die
+  **Kristallgrube** (siehe unten), nördlich der Schachthalle die Rüstkammer (Resonanzkammer auf einer Bühne, Werkbank, Waffenausgabe,
+  Schießbahn) und dahinter der Anzugraum (Anzugstation, Glasröhren mit Schutzanzügen, Prüfstand). Oben („Ebene -2“, 12 m höher):
+  Hängebank, Leitstand und Archiv als zweiter Rundweg
+- **Kristallgrube** (untere Etage, `maps/bunker/kristallgrube/`, Plan in `doku/kristallgrube.md`): Aus Schacht 9 wurden
+  Resonanzkristalle gefördert. Acht Stationen liegen im Ring um einen 14 m tiefen **Kristallkrater**, verbunden durch rohe
+  Felsstollen, durch die das Gleis der Grubenbahn einmal im Kreis läuft. Jede Station hat ihren eigenen Baustil, Boden, Licht
+  und Klang: **Schachthalle** (Füllort: Ziegelgewölbe, Fördergerüst, Schichtuhr, Markentafel, Anschlägerbude) mit
+  **Lokschuppen** (Grubenlok über der Arbeitsgrube, Akkuladung, verschütteter Tagesstollen), **Brecherhalle** (Backenbrecher
+  mit Schwungrädern, Steigband, Siebtrommel, Verladebunker; läuft mit dem Strom an), **Stimmlabor** (schalltoter Raum mit
+  Schaumkeilen: kein Hall, auch Schüsse klingen trocken; in der Mitte der Stimmring, in der dunklen Ecke Probe 7 in ihrer
+  Glasröhre), **Lazarett** (Bettenreihen hinter Vorhängen, OP-Tisch, Grubenwehr, Aufbauspritze), **Kristallreaktor**
+  (schwebender Kristall zwischen drei Zündlanzen, Lichtbögen, Leitstand, Galerie), **Turbinenhalle** (Klinker, Bogenfenster,
+  zwei Turbosätze, Schalttafel mit dem Hauptschalter für den Strom), **Kaue** (Kleider an Ketten unter der Decke, Brausen,
+  Lampenstube) mit **Kantine** (Theke, Automaten, Schießbude). Hinter dem Lazarett führt der **Alte Stollen** (Holzausbau,
+  Geröll) zum **Fundort**, wo man die erste Ader fand (Barbaraschrein, der tote Hauer). In den **Krater** führt zu Fuß nur das
+  Schott im Stimmlabor: Ein Steg schraubt sich an der Wand einmal herum bis zur Mutterader am Grund, eine Hängebrücke führt auf
+  die Förderinsel in der Mitte; wer sich traut, springt als Abkürzung hinunter. Von Schachthalle, Kaue und Reaktor schaut man
+  über Balkone hinein (dort halten später die Seilbahnen). Schotte kosten 750 bis 2500, Alter Stollen und Krater am meisten.
+  Im Alten Stollen, im Krater (auf der Förderinsel) und in der Funkzentrale liegt je eine Sicherung; erst mit allen drei lässt
+  sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste. Im Lazarett gibt es einmal die Aufbauspritze
+  (+50 Leben, 2500)
+- **Stimmring** (`maps/bunker/kristallgrube/stimmring.gd`): An der Stimmgabel im Stimmlabor schlägt man den Kristall an (E,
+  kostenlos). Eine Welle läuft durch den Raum, alle Zombies im Umkreis von 11 m stehen 2,6 Sekunden wie angenagelt. Der Ton
+  trägt aber 32 m weit durch die Stollen und lockt alles an, was ihn hört; danach schwingt der Kristall 40 Sekunden aus
+- **Erweiterung oben** (`maps/bunker/fluegel.gd`): Funkzentrale, Lüftungszentrale und dahinter die Waffenkammer
 - **Leben in den unteren Etagen** (`maps/bunker/leben.gd`): Dosen, Flaschen und Gläser fliegen und zerspringen unter Beschuss
-  (`maps/baukasten/schiessding.gd`), in der Kantine steht eine Schießbude (zehn Büchsen, 300 Punkte), rote Gasflaschen explodieren
+  (`maps/baukasten/schiessding.gd`), in der Kantine hinter der Kaue steht eine Schießbude (zehn Büchsen, 300 Punkte), rote Gasflaschen explodieren
   wie eine Handgranate, die Schichtglocke in der Schachthalle ruft alles herbei. Kofferradios (E) und zerspringendes Glas locken
   Zombies an, ohne den Spieler zu verraten (`Tarnung.locken`). Bildschirme laufen (`maps/baukasten/bildschirm.gd`): Kantinen-TV mit
   tanzenden Blockmännern, Bildschirmwand in der Funkzentrale mit acht Programmen und Senderwechsel, Überwachung im Leitstand.
-  Lichtschalter machen einen Raum dunkel (gut zum Schleichen), Spinde lassen sich öffnen (Punkte, Munition, Schreck), in den Gängen
-  zu Labor und Generator hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Gang). Neun Zettel der
+  Lichtschalter machen einen Raum dunkel (gut zum Schleichen), Spinde lassen sich öffnen (Punkte, Munition, Schreck), in den Stollen
+  von der Turbinenhalle zur Kaue und zum Reaktor hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Stollen). Neun Zettel der
   letzten Schicht erzählen, was passiert ist (alle gelesen: 1000 Punkte), sechs versteckte Grubenwichtel wollen abgeschossen werden
-  (1500 Punkte). Leichensack, Zelle 4 und eine Kiste im Lager rühren sich von selbst
+  (1500 Punkte). Der Leichensack im Lazarett und eine Kiste in der Brecherhalle rühren sich von selbst
 - **Blickfänge der mittleren Etage und der Flügel**: Förderturm auf der Hängebank, im Leitstand dreht sich das Lagebild (der Bunker
   als leuchtendes Modell aus drei Ebenen), Tresor mit runder Panzertür im Archiv, Röhrensender in der Funkzentrale, Waffenwand in
-  der Waffenkammer; unten OP-Leuchte, Probe 8 in ihrer Röhre, leuchtendes Pumpenbecken und die Lichterkette im Schlafsaal
+  der Waffenkammer
 - **Werkstoffe, Raumhülle und Schreckmomente**: Die unteren zwei Etagen haben eigene Materialien (genietete Stahlpaneele, Schalbeton,
-  Riffelblech, versiegelte Hallenböden in `maps/baukasten/stoffe.gd`), jede Halle Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
-  des Raums, die mit dem Strom angeht (`Bunker._huelle`). Die Räume sind aufgeräumt: keine Müllsäcke, losen Kisten und Fässer mehr.
-  Fünf Schreckmomente (`maps/bunker/spuk.gd`): Schatten hinter Milchglas, ein Körper fällt aus dem Schacht, Lichtausfall im Lager,
-  Probe 7 folgt dem Spieler mit dem Kopf, etwas schlägt gegen die Kühlraumtür
+  Riffelblech, versiegelte Hallenböden, dazu für die Kristallgrube Fels, Ziegel, Pflaster, Wellblech und Kristall in
+  `maps/baukasten/stoffe.gd`). Die Hallen der mittleren Etage haben Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
+  des Raums, die mit dem Strom angeht (`Bunker._huelle`); die Stationen der Kristallgrube bauen ihre Hülle selbst (Gewölbebögen,
+  Lisenen, Binder, Schaumkeile), Stollen und Kavernen sind roher Fels (`Bunker._fels`). Die Räume sind aufgeräumt: keine Müllsäcke, losen Kisten und Fässer mehr.
+  Schreckmomente (`maps/bunker/spuk.gd`): Schatten hinter Milchglas (Steigerbad, Isolierzimmer), ein Körper fällt aus dem Schacht,
+  Lichtausfall im Stimmlabor, Probe 7 folgt dem Spieler mit dem Kopf und schlägt an ihr Glas, etwas schlägt gegen die Kühlraumtür
 - **Leitsystem** (`maps/bunker/leitsystem.gd`): Jeder Bereich der unteren zwei Etagen hat eine Farbe. In dieser Farbe läuft eine
   Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
   weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
@@ -206,24 +227,21 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   24 Schuss je Sekunde, 75er Magazin, 4500; gibt es nicht in der Rohrpost). Im Privatlabor startet man für 6000 die **Wächterdrohne W-9**
   (`spieler/waechterdrohne.gd`): Sie folgt dem Spieler über der Schulter und sticht alle 1,15 s den nächsten Zombie in Sicht (13 m),
   ihr Schaden wächst mit der Welle
-- **Kammer K** (`maps/bunker/geheimkammer.gd`): Hinter der Nordwand des Labors liegt eine Geheimkammer. Am Zahlenpad neben dem
+- **Kammer K** (`maps/bunker/geheimkammer.gd`): Hinter der Südwand des Stollens zwischen Lazarett und Kristallreaktor liegt eine Geheimkammer. Am Zahlenpad neben dem
   Wandstück (E öffnet die Eingabe, Tasten 0 bis 9 oder Nummernblock, `zahlenschloss.gd` und `ui/zahlenpad.gd`) öffnet der dreistellige
-  Code die Wand; die drei Ziffern stehen in drei Gängen an der Wand (so viele Punkte wie die Stelle). Ein falscher Code schnarrt, das
+  Code die Wand; die drei Ziffern stehen in drei Stollen an der Wand (so viele Punkte wie die Stelle). Ein falscher Code schnarrt, das
   hören Zombies. Drinnen hängt das Einzelstück **Schlagwetter** (Schrotflinte mit Kastenmagazin, Einzelschuss, schnell und eng,
   Glut-Tarnung aus `waffen/glut.gdshader`, 5000; nicht in der Rohrpost), dazu eine Munitionskiste. Eine Rampe führt aufs Podest des
-  Ausgucks: von dort schießt man durch einen Schlitz in die Reaktorhalle hinunter, Zombies müssen außen herum durchs Labor
-- **Schachthalle**: In der Mitte steckt ein Förderkorb im Schacht fest, oben im Schacht hängt ein Arbeitslicht (Lichtsäule im
-  Nebel). Durch das Gitter des Korbs schießt man hindurch, hinein kommt man nicht; man umkreist ihn. Deckung: Betonleitwände,
-  Kabeltrommel, Kisten und Spinde mit dunklen Ecken dahinter. Im Süden die fast dunkle Schleusenkammer vor dem verriegelten
-  Außentor (Versteck mit nur einem Ausweg).
+  Ausgucks: von dort schießt man durch einen Schlitz in die Reaktorhalle hinunter, Zombies müssen außen herum durch den Stollen
+- **Schachthalle** (Füllort): In der Mitte steht der Förderkorb im Schacht unter dem Fördergerüst, oben im Schacht hängt ein
+  Arbeitslicht (Lichtsäule im Nebel). Durch das Gitter des Korbs schießt man hindurch. Ziegelgewölbe, Schichtuhr, Markentafel
+  (hier wählt man später seine Rolle), Anschlägerbude, Schichtglocke; nach Süden der Balkon über dem Krater.
 - **Rüstkammer** (Schott 1000): Resonanzkammer auf einer Bühne in der Raummitte unter dem Laufkran, Werkbank an der Westwand
   (`BunkerPlan.PLAETZE`), Waffenausgabe hinter Gitter im Osten, Schießbahn mit Pappkameraden; dahinter durch die Dekon-Schleuse
   der **Anzugraum** mit Anzugstation, sechs Glasröhren voller Schutzanzüge und Prüfstand
-- **Kantine**: Tische in lockeren Gruppen, vor dem Gang zum Generatorraum eine Barrikade aus umgekippten Tischen,
-  Getränkeautomaten mit Leuchtfront, schwarzes Brett; eine Spindwand trennt die Quartiere ab (Durchgang im Osten).
-- **Lager**: Hochregal-Gassen A bis C mit Quergang und gelben Bodenlinien, im Südosten eine Ladezone mit Rolltor
-  („Laderampe 2“), Gabelstapler mit Palette und Palettenstapeln.
-- **Schotte** zwischen den Bereichen kosten Punkte (750 bis 1250) und fahren rumpelnd hoch; Zombies kommen nur aus offenen Bereichen
+- **Kantine** (hinter der Kaue): Theke mit Küchenzeile, Tische in lockeren Gruppen, eine Barrikade aus umgekippten Tischen,
+  Getränkeautomaten mit Leuchtfront, Kantinen-TV und die Schießbude.
+- **Schotte** zwischen den Bereichen kosten Punkte (unten 750 bis 2500) und fahren rumpelnd hoch; Zombies kommen nur aus offenen Bereichen
 - **Wellen**: jede bringt mehr, zähere und schnellere Zombies; Punkte für Treffer (10) und Kills (60, Kopfschuss 100)
 - **Spezialgegner** ab Welle 3 (bis ein Viertel der Zombies, auf Schwer häufiger, angekündigt beim ersten Auftauchen):
   Lampenschläger macht Lampen kaputt, solange er einen nicht jagt; Horcher ist blind und hört 2,4-mal so weit; die
@@ -259,12 +277,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   geradeaus fliegen – wer rechtzeitig zur Seite geht, bleibt heil, danach stehen sie einen Moment offen. Zielt man auf
   sie, schlagen sie Haken. Treffer werfen einen Zombie erst zurück, wenn genug Wucht zusammenkommt (Anteil am Leben,
   Kopf doppelt, die Schrotflinte also fast immer); danach ist er kurz standfest. Hängt einer fest, tritt er seitlich weg.
-- **Strom**: Bis der Hebel im Generatorraum umgelegt ist, brennen nur Notlicht und Akku-Scheinwerfer. Danach springen
-  die Lampen vom Generator aus nacheinander an, der Reaktor leuchtet.
+- **Strom**: Bis der Hauptschalter in der Turbinenhalle umgelegt ist, brennen nur Notlicht, Akku-Scheinwerfer und die Kristalle. Danach springen
+  die Lampen von der Turbinenhalle aus nacheinander an, Brecher, Siebtrommel und Turbosatz laufen an, am Reaktor springen Lichtbögen.
 - **Munitionsschrank** in der Schachthalle (250 Punkte, nur für Pistolen), Benutzen mit E
 - **Granaten** (`waffen/granaten.gd`, `waffen/granate.gd`): **G** wirft eine Handgranate (prallt ab, zündet nach 2 s, 6,5 m Radius,
   nah reißt sie Glieder ab; wer zu nah steht, bekommt selbst etwas ab). Man startet mit 2 (höchstens 4), jede neue Welle legt eine nach,
-  Granatkisten in Lager und Hängebank füllen auf (200 je fehlende). **Q** wirft einen Resonanzkern: Er zündet beim Aufprall die Resonanz
+  Granatkisten in Brecherhalle und Hängebank füllen auf (200 je fehlende). **Q** wirft einen Resonanzkern: Er zündet beim Aufprall die Resonanz
   der Waffe in der Hand im Großen (Loch, Kettenblitz, Nachhall, Kristalle, Seelenlichter, Zeitblase); ohne Resonanz ist es ein Schockkern,
   der lähmt. Kerne (2500, höchstens 2) gibt es neben der Resonanzkammer und in der Waffenkammer. Im freien Modus ist der Gürtel voll.
 - **Nahkampf** (`waffen/nahkampf.gd`): **V** zieht die Nahkampfwaffe, die Schusswaffe geht kurz aus dem Bild. Weitere V setzen die
@@ -275,7 +293,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   ahnungsloser Zombie, der nicht herschaut, stirbt lautlos an einem Schlag (Meucheln, 100 Punkte extra), V aus dem Sprint ist
   ein Sturmschlag. Gewählt wird im Hauptmenü; im Bunker liefert die Rohrpost manchmal eine, in Grube und Schießstand hängen
   alle an der Wand.
-- **Munitionskiste** (`kaufen/munitionskiste.gd`) in Kantine, Leitstand und Waffenkammer: füllt jede Waffe in der Hand auf,
+- **Munitionskiste** (`kaufen/munitionskiste.gd`) in Rüstkammer, Leitstand, Waffenkammer, Kammer K und auf der Chefetage: füllt jede Waffe in der Hand auf,
   auch Sonderwaffen aus der Rohrpost. Preis: halber Waffenpreis + 250, Sonderwaffen 1500.
 - **Verstecken im Dunkeln**: Zombies jagen nur, wen sie bemerkt haben. Wie weit sie einen sehen, hängt vom Licht am
   eigenen Platz, vom Ducken und vom Tempo ab: unter hellen Lampen rund 18 m, geduckt in einer dunklen Ecke knapp 2 m,
@@ -285,8 +303,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   dass ein Zombie etwas bemerkt, Gelb „Gehört“ oder „Gesucht“, was sie gerade tun, Rot heißt „Entdeckt“.
 - **HUD**: Punkte, Welle, Munition, Kaufhinweis, roter Rand und Richtungsanzeige bei Schlägen; das Leben heilt nach
   kurzer Ruhe von selbst. Nach dem Tod: Statistik, Schwierigkeit mit 1/2/3 wählen, Enter startet neu.
-- **Run** (im Hauptmenü): fester Weg durch alle drei Etagen in fünf Abschnitten, etwa 35 bis 45 Minuten. Akt 1 unten: im
-  Lager vier Wellen halten, im Labor fünf Proben aus Kühlschränken bergen (jede löst Alarm aus), in der Reaktorhalle das
+- **Run** (im Hauptmenü): fester Weg durch alle drei Etagen in fünf Abschnitten, etwa 35 bis 45 Minuten. Akt 1 unten: in der
+  Brecherhalle vier Wellen halten, im Stimmlabor fünf Proben aus Kühlschränken bergen (jede löst Alarm aus), durchs Lazarett zum Kristallreaktor und dort das
   **Reaktorwesen** besiegen: ein riesiger Blockmann mit glühendem Kern, der anstürmt, aufstampft und Helfer ruft. Akt 2
   oben: mit dem Förderkorb zur Hängebank, im Leitstand den Notruf senden (läuft nur, solange man dort steht) und damit den
   Ausweis der Bunkerleitung bekommen, dann auf der Chefetage am Holotisch im Privatlabor **Schacht 9 versiegeln**: 90
@@ -445,7 +463,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 
 | Neu | Ordner |
 |---|---|
-| Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell als Funktion in `blender/schusswaffen.py` (glb nach `assets/waffen/`), Plätze der Aufsätze in `waffen/halterungen.gd`, im Bunker eine Tafel in `einrichtung_unten.gd` bzw. `ruestkammer.gd` |
+| Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell als Funktion in `blender/schusswaffen.py` (glb nach `assets/waffen/`), Plätze der Aufsätze in `waffen/halterungen.gd`, im Bunker eine Tafel bei der Station in `maps/bunker/kristallgrube/` bzw. in `ruestkammer.gd` |
 | Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Funktion in `blender/nahkampf.py` (glb nach `assets/nahkampf/`, Stoffnamen wie in `Nahkampfmodell._stoffe`), neue Bewegung in `Schwung.ARTEN` |
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
@@ -454,7 +472,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
-| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
+| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
 | Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |
 | Menüs, Anzeigen | `ui/` |

@@ -1,22 +1,25 @@
 class_name BunkerPlan
 extends RefCounted
-## Grundriss des Forschungsbunkers: zehn Bereiche aus Räumen und Gängen auf zwei Etagen, Schotte zwischen den
-## Bereichen und die Einstiege, aus denen Zombies kriechen. Meter, Boden der unteren Etage auf y = 0, Norden ist -z.
+## Grundriss des Forschungsbunkers: Bereiche aus Räumen und Gängen auf drei Etagen, Schotte zwischen den Bereichen und
+## die Einstiege, aus denen Zombies kriechen. Meter, Boden der unteren Etage auf y = 0, Norden ist -z.
 ##
-##        [Labor] ─ Schott ─ [ Reaktorhalle ] ─ Schott ─ [Generatorraum]
-##           |                 [Anzugraum]                    |
-##         Schott              [Rüstkammer]                 Schott
-##           |                   Schott                       |
-##        [Lager] ── Schott ─ [Schachthalle] ─ Schott ── [Kantine + Küche]
-##                              [Schleuse]
+## Untere Etage („Ebene -3“, die Kristallgrube): ein Ring aus Stationen um den Kristallkrater, verbunden durch
+## Felsstollen, durch die alle die Grubenbahn fährt (GLEIS_ROH). Im Krater schraubt sich ein Steg die Wand hinab bis zur
+## Mutterader am Grund, in der Mitte steht die Förderinsel (Seilbahn von Norden und Süden, Hängebrücke zum Steg).
 ##
-## Wer alle Schotte öffnet, läuft einmal im Kreis um den Schacht. Im Herzen des Rings liegt nördlich der Schachthalle die
-## Rüstkammer (Resonanzkammer, Werkbank, Waffenausgabe, Schießbahn) und dahinter als Sackgasse der Anzugraum mit der
-## Anzugstation. Weitere Ringe liegen außen herum:
-##   Westflügel  [Krankenstation]/[Isolierstation] zwischen Lager und Labor,
-##   Ostflügel   [Pumpwerk] zwischen Kantine und Generatorraum,
-##   Südflügel   [Unterkünfte]: ein Schlafsaal als Sackgasse südlich des Lagers.
-## Hinter dem Labor liegt die Kammer K (Geheimtür mit Zahlencode) mit Ausguck in die Reaktorhalle.
+##                      [Anzugraum]
+##                      [Rüstkammer]
+##   [Brecherhalle] ── [Schachthalle] ── [Lokschuppen]     (Schachthalle und Lokschuppen: Bereich EINGANG)
+##        |               Balkon               |
+##   [Stimmlabor] ─ Stollen ─ ( Krater ) ─ Balkon ─ [Kaue] ─ [Kantine]
+##        |                    Balkon              |
+##   [Lazarett] ─────── [Kristallreaktor] ─── [Turbinenhalle]
+##        |
+##   Alter Stollen ── [Fundort]
+##
+## Wer alle Schotte des Rings öffnet, fährt mit der Bahn einmal im Kreis um den Krater. In den Krater führt zu Fuß nur der
+## Stollen vom Stimmlabor (oben auf den Steg), sonst die Seilbahn. Hinter dem Lazarett liegt der Alte Stollen, wo man die
+## Kristalle zuerst fand; zwischen Lazarett und Reaktor die Kammer K (Geheimtür mit Zahlenschloss, Ausguck in die Halle).
 ##
 ## Obere Etage („Ebene -2“, ETAGE_HOEHE über der unteren, nur mit dem Förderkorb zu erreichen):
 ##
@@ -45,17 +48,19 @@ extends RefCounted
 ## welcher Etage liegt, entscheidet die Höhe eines Orts (etage_von). Die Bereiche der Chefetage teilen sich ihre
 ## Render-Ebene mit einem Bereich ganz unten (TEILT): Dazwischen liegt eine ganze Etage, kein Licht reicht so weit.
 
-enum { EINGANG, LAGER, KANTINE, LABOR, GENERATOR, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV,
-	KRANKENSTATION, UNTERKUENFTE, PUMPWERK, FUNK, LUEFTUNG, WAFFENKAMMER,
+enum { EINGANG, BRECHER, KAUE, STIMMLABOR, TURBINE, REAKTOR, WERKSTATT, HAENGEBANK, LEITSTAND, ARCHIV,
+	LAZARETT, STOLLEN, KRATER, FUNK, LUEFTUNG, WAFFENKAMMER,
 	EMPFANG, KONFERENZ, SALON, BIBLIOTHEK, SPEISESAAL, DIREKTION, GEMAECHER, PRIVATLABOR }
 
-const NAMEN := ["Schachthalle", "Lager", "Kantine", "Labor", "Generatorraum", "Reaktorhalle", "Rüstkammer",
-	"Hängebank", "Leitstand", "Archiv", "Krankenstation", "Unterkünfte", "Pumpwerk", "Funkzentrale", "Lüftungszentrale",
+const NAMEN := ["Schachthalle", "Brecherhalle", "Kaue", "Stimmlabor", "Turbinenhalle", "Kristallreaktor", "Rüstkammer",
+	"Hängebank", "Leitstand", "Archiv", "Lazarett", "Alter Stollen", "Kristallkrater", "Funkzentrale", "Lüftungszentrale",
 	"Waffenkammer", "Empfangshalle", "Konferenzsaal", "Salon", "Bibliothek", "Speisesaal", "Direktion", "Privatgemächer",
 	"Privatlabor"]
 ## Bereiche der Chefetage und der Bereich der unteren Etage, mit dem sie die Render-Ebene teilen (alle 20 sind vergeben).
-const TEILT := {EMPFANG: PUMPWERK, KONFERENZ: LAGER, SALON: KANTINE, BIBLIOTHEK: LABOR, SPEISESAAL: GENERATOR,
-	DIREKTION: KRANKENSTATION, GEMAECHER: UNTERKUENFTE, PRIVATLABOR: WERKSTATT}
+## Die Paare liegen waagrecht weit auseinander, damit kein Licht der Grube oben ankommt. Schachthalle (Schachtlicht) und
+## Krater (bis 10 m über dem Boden, Lampen weit oben) teilen nicht.
+const TEILT := {EMPFANG: STOLLEN, KONFERENZ: REAKTOR, SALON: LAZARETT, BIBLIOTHEK: TURBINE, SPEISESAAL: STIMMLABOR,
+	DIREKTION: KAUE, GEMAECHER: BRECHER, PRIVATLABOR: WERKSTATT}
 const WAND := 0.4
 ## Der Grundriss ist in einem Raster entworfen (RAEUME_ROH usw.) und wird für das Spiel um SKALA gestreckt:
 ## Räume, Gänge und Abstände wachsen, Möbel, Türen und Höhen bleiben gleich groß. Alles, was im Rohmaß nah an
@@ -79,6 +84,26 @@ const BODENLOCH_GROESSE := 3.1
 ## Boden der Chefetage
 const CHEF_Y := 2 * ETAGE_HOEHE
 
+## Der Kristallkrater: Mitte und Radius im Rohmaß (der Raum „krater“ ist das Quadrat darum). Die Wand ist ein Zylinder;
+## an ihr schraubt sich der Steg (STEG_BREITE) vom Podest am Zugang im Westen (Winkel 0, y = 0) über Süden, Osten und
+## Norden einmal herum bis auf den Grund (KRATER_TIEFE tiefer). Unter dem Steg steht Fels: Der Grund ist die Scheibe
+## innerhalb des Stegs. In der Mitte die Förderinsel (Felsnadel mit Plattform), von dort die Hängebrücke zum Steg bei
+## BRUECKE_WINKEL. Dieselben Maße stehen in blender/bunker/grube.py (das Modell des Kraters).
+const KRATER_MITTE_ROH := Vector2(0, 29)
+const KRATER_RADIUS_ROH := 13.0
+const KRATER_TIEFE := 14.0
+const STEG_BREITE := 3.2
+const STEG_OBEN := 9.0              ## Grad: bis hier (und ab KLIPPE davor) liegt das Podest am Zugang auf y = 0
+const STEG_UNTEN := 340.0           ## Grad, nach denen der Steg unten ankommt
+const KLIPPE := -9.0                ## hier bricht das Podest zum Grund ab (Winkel laufen von KLIPPE bis KLIPPE + 360)
+const INSEL_RADIUS := 4.6
+const INSEL_Y := -1.2               ## Plattform der Förderinsel
+const BRUECKE_WINKEL := 48.0
+## Gleis der Grubenbahn: ein Rechteck mit runden Ecken (Rohmaß, links, oben, Breite, Tiefe), läuft mittig durch alle
+## Stollen des Rings. GLEIS_BOGEN = Radius der Ecken.
+const GLEIS_ROH := Rect2(-26, 2, 52, 45.5)
+const GLEIS_BOGEN_ROH := 4.0
+
 ## Freie Plätze für das, was in späteren Schritten dazukommt: ort auf dem Boden, blick zeigt zum Spieler hin.
 ## Die Werkstatt hält sie frei (Sockel mit Anschlüssen bzw. Lochwand), dort wird das Gerät aufgestellt.
 const PLAETZE_ROH := {
@@ -89,28 +114,52 @@ const PLAETZE_ROH := {
 ## rechteck = (x, z, Breite, Tiefe). Gänge haben gang = true (keine Eckverlängerung der Wände).
 ## deckenloch: Mitte (x, z) eines quadratischen Lochs der Größe SCHACHT_GROESSE (wird nicht gestreckt).
 ## bodenloch: dasselbe im Boden (Größe BODENLOCH_GROESSE). etage = 1: Raum der oberen Etage, 2: Chefetage.
-## edel: Raum der Chefetage (Holzbalken statt Stahlträgern). boden: nass, werk, fliesen, marmor, parkett, teppich, labor.
+## edel: Raum der Chefetage (Holzbalken statt Stahlträgern). boden: nass, werk, fliesen, marmor, parkett, teppich, labor,
+## ziegel, klinker, fels. fels: roher Stollen ohne Betonwände (Bunker._fels). kaverne: der runde Krater (eigener Bau in
+## kristallgrube/krater.gd). boden_y: Boden so weit über (unter) dem Boden der Etage. schalltot: Raum ohne Hall (Klangregie).
 const RAEUME_ROH := [
-	{"name": "eingang", "bereich": EINGANG, "rechteck": Rect2(-8, 0, 16, 12), "hoehe": 8.0, "boden": "nass",
+	# Füllort: Schachthalle mit Förderkorb, Balkon zum Krater (Seilbahn Nord), östlich der Lokschuppen
+	{"name": "eingang", "bereich": EINGANG, "rechteck": Rect2(-10, 0, 20, 12), "hoehe": 8.0, "boden": "ziegel",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
-	{"name": "schleuse", "bereich": EINGANG, "rechteck": Rect2(-3, 12, 6, 4.5), "hoehe": 3.6, "boden": "nass"},
+	{"name": "balkon", "bereich": EINGANG, "rechteck": Rect2(-2, 12, 4, 4), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "stollen_ost", "bereich": EINGANG, "rechteck": Rect2(10, 0.25, 4, 3.5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "lokschuppen", "bereich": EINGANG, "rechteck": Rect2(14, -6, 18, 18), "hoehe": 7.0, "boden": "werk", "linien": false},
 	# Rüstkammer nördlich der Schachthalle, dahinter (durch die Dekon-Schleuse) der Anzugraum
 	{"name": "gang_ruestkammer", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -3, 3, 3), "hoehe": 3.6, "boden": "stahl", "gang": true, "linien": false},
 	{"name": "ruestkammer", "bereich": WERKSTATT, "rechteck": Rect2(-11, -15, 22, 12), "hoehe": 6.0, "boden": "stahl", "linien": false},
 	{"name": "gang_anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -17, 3, 2), "hoehe": 3.2, "boden": "labor", "gang": true, "linien": false},
 	{"name": "anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-6, -25, 12, 8), "hoehe": 6.5, "boden": "labor", "linien": false},
-	{"name": "gang_lager", "bereich": LAGER, "rechteck": Rect2(-14, 3.5, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
-	{"name": "lager", "bereich": LAGER, "rechteck": Rect2(-32, -4, 18, 16), "hoehe": 7.0, "boden": "nass", "linien": false},
-	{"name": "gang_labor", "bereich": LABOR, "rechteck": Rect2(-26, -12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "labor", "bereich": LABOR, "rechteck": Rect2(-34, -30, 18, 18), "hoehe": 4.8, "boden": "fliesen", "linien": false},
-	{"name": "gang_reaktor_west", "bereich": REAKTOR, "rechteck": Rect2(-16, -30, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "reaktor", "bereich": REAKTOR, "rechteck": Rect2(-12, -48, 24, 21), "hoehe": 11.0, "boden": "nass", "linien": false},
-	{"name": "gang_reaktor_ost", "bereich": REAKTOR, "rechteck": Rect2(12, -30, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "generator", "bereich": GENERATOR, "rechteck": Rect2(16, -30, 16, 18), "hoehe": 7.0, "boden": "nass", "linien": false},
-	{"name": "gang_generator", "bereich": GENERATOR, "rechteck": Rect2(23, -12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "kantine", "bereich": KANTINE, "rechteck": Rect2(14, -4, 18, 16), "hoehe": 4.2, "boden": "kachel", "linien": false},
-	{"name": "kueche", "bereich": KANTINE, "rechteck": Rect2(19, 12, 10, 5), "hoehe": 3.4, "boden": "fliesen", "linien": false},
-	{"name": "gang_kantine", "bereich": KANTINE, "rechteck": Rect2(8, 3.5, 6, 3), "hoehe": 3.6, "boden": "nass", "gang": true},
+	# Westseite des Rings: Brecherhalle, Stimmlabor, Lazarett (die Stollen dazwischen sind roher Fels, darin das Gleis)
+	{"name": "stollen_west", "bereich": BRECHER, "rechteck": Rect2(-14, 0.25, 4, 3.5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "brecherhalle", "bereich": BRECHER, "rechteck": Rect2(-32, -6, 18, 18), "hoehe": 10.0, "boden": "werk", "linien": false},
+	{"name": "stollen_stimmlabor", "bereich": STIMMLABOR, "rechteck": Rect2(-27.75, 12, 3.5, 5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "stimmlabor", "bereich": STIMMLABOR, "rechteck": Rect2(-42, 17, 18, 14), "hoehe": 6.0, "boden": "labor", "linien": false, "schalltot": true},
+	{"name": "stollen_lazarett", "bereich": LAZARETT, "rechteck": Rect2(-27.75, 31, 3.5, 5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "lazarett", "bereich": LAZARETT, "rechteck": Rect2(-40, 36, 18, 14), "hoehe": 4.5, "boden": "fliesen", "linien": false},
+	# Südseite: Kristallreaktor mit Balkon zum Krater (Seilbahn Süd), daneben die Kammer K
+	{"name": "stollen_sw", "bereich": REAKTOR, "rechteck": Rect2(-22, 45.75, 11, 3.5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "reaktor", "bereich": REAKTOR, "rechteck": Rect2(-11, 45, 22, 18), "hoehe": 12.0, "boden": "werk", "linien": false},
+	{"name": "balkon_sued", "bereich": REAKTOR, "rechteck": Rect2(-2, 42, 4, 3), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	# Geheimkammer südlich des Stollens zum Lazarett (Zahlenschloss): Der Stichgang liegt hinter einer Felsplatte, die
+	# Kammer offen an der Westwand der Reaktorhalle (Ausguck). Kein Schott, die Tür ist die Wand.
+	{"name": "gang_geheim", "bereich": REAKTOR, "rechteck": Rect2(-17, 49.25, 3, 1.75), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
+	{"name": "geheimkammer", "bereich": REAKTOR, "rechteck": Rect2(-19, 51, 8, 8), "hoehe": 6.0, "boden": "werk", "linien": false},
+	# Ostseite: Turbinenhalle, Kaue mit Kantine, Aussichtsstollen zum Krater
+	{"name": "stollen_so", "bereich": TURBINE, "rechteck": Rect2(11, 45.75, 13, 3.5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "turbinenhalle", "bereich": TURBINE, "rechteck": Rect2(24, 36, 18, 16), "hoehe": 9.0, "boden": "klinker", "linien": false},
+	{"name": "stollen_kaue", "bereich": TURBINE, "rechteck": Rect2(24.25, 31, 3.5, 5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "kaue", "bereich": KAUE, "rechteck": Rect2(24, 17, 18, 14), "hoehe": 8.0, "boden": "kachel", "linien": false},
+	{"name": "stollen_nord", "bereich": KAUE, "rechteck": Rect2(24.25, 12, 3.5, 5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "balkon_ost", "bereich": KAUE, "rechteck": Rect2(13, 27.5, 11, 3), "hoehe": 3.6, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "gang_kantine", "bereich": KAUE, "rechteck": Rect2(42, 22.5, 2, 3), "hoehe": 3.2, "boden": "kachel", "gang": true, "linien": false},
+	{"name": "kantine", "bereich": KAUE, "rechteck": Rect2(44, 18, 12, 11), "hoehe": 4.2, "boden": "kachel", "linien": false},
+	# Der Krater: runde Kaverne (KRATER_*), Boden KRATER_TIEFE unter der Etage, Kuppel bis unter die obere Etage
+	{"name": "stollen_krater", "bereich": KRATER, "rechteck": Rect2(-24, 27.5, 11, 3), "hoehe": 3.6, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "krater", "bereich": KRATER, "rechteck": Rect2(-13, 16, 26, 26), "hoehe": 24.0, "boden": "fels", "boden_y": -14.0, "kaverne": true, "linien": false},
+	# Alter Stollen hinter dem Lazarett: verlassener Abbau, am Ende der Fundort der ersten Kristalle
+	{"name": "stollen_alt_1", "bereich": STOLLEN, "rechteck": Rect2(-52, 41.5, 12, 3), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "stollen_alt_2", "bereich": STOLLEN, "rechteck": Rect2(-55, 30, 3, 14.5), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "fundort", "bereich": STOLLEN, "rechteck": Rect2(-62, 20, 14, 10), "hoehe": 5.0, "boden": "fels", "fels": true, "linien": false},
 	# obere Etage
 	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6, 1, 12, 11), "hoehe": 7.0, "boden": "werk",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z), "bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
@@ -119,21 +168,6 @@ const RAEUME_ROH := [
 	{"name": "gang_archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-10, 5, 4, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
 	{"name": "archiv", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-26, 1, 16, 12), "hoehe": 4.0, "boden": "werk"},
 	{"name": "gang_archiv_nord", "bereich": ARCHIV, "etage": 1, "rechteck": Rect2(-16, -2, 3, 3), "hoehe": 3.6, "boden": "werk", "gang": true},
-	# Flügel unten: Krankenstation im Westen, Pumpwerk im Osten, der Schlafsaal im Südwesten
-	{"name": "gang_kranken_lager", "bereich": KRANKENSTATION, "rechteck": Rect2(-36, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "krankenstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-48, -16, 12, 18), "hoehe": 4.2, "boden": "fliesen", "linien": false},
-	{"name": "gang_isolier", "bereich": KRANKENSTATION, "rechteck": Rect2(-44, -18, 3, 2), "hoehe": 3.6, "boden": "fliesen", "gang": true, "linien": false},
-	{"name": "isolierstation", "bereich": KRANKENSTATION, "rechteck": Rect2(-48, -32, 12, 14), "hoehe": 4.0, "boden": "fliesen", "linien": false},
-	{"name": "gang_kranken_labor", "bereich": KRANKENSTATION, "rechteck": Rect2(-36, -23.5, 2, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "gang_pumpwerk_kantine", "bereich": PUMPWERK, "rechteck": Rect2(32, -3, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "pumpwerk", "bereich": PUMPWERK, "rechteck": Rect2(36, -30, 14, 32), "hoehe": 8.0, "boden": "nass", "linien": false},
-	{"name": "gang_pumpwerk_generator", "bereich": PUMPWERK, "rechteck": Rect2(32, -23, 4, 3), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "gang_unterkuenfte_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-19, 12, 3, 8), "hoehe": 3.6, "boden": "nass", "gang": true, "linien": false},
-	{"name": "schlafsaal_west", "bereich": UNTERKUENFTE, "rechteck": Rect2(-32, 20, 18, 12), "hoehe": 3.8, "boden": "werk", "linien": false},
-	# Geheimkammer hinter der Nordwand des Labors (Code am Zahlenpad): Der Stichgang gehört noch zum Labor, die Kammer
-	# liegt offen an der Westwand der Reaktorhalle (Ausguck) und zählt zu deren Bereich. Kein Schott, die Tür ist die Wand.
-	{"name": "gang_geheim", "bereich": LABOR, "rechteck": Rect2(-20, -34, 3, 4), "hoehe": 2.8, "boden": "nass", "gang": true, "linien": false},
-	{"name": "geheimkammer", "bereich": REAKTOR, "rechteck": Rect2(-20, -42, 8, 8), "hoehe": 6.0, "boden": "werk", "linien": false},
 	# Erweiterung oben: Funkzentrale im Osten, Lüftungszentrale im Norden, dahinter die Waffenkammer
 	{"name": "gang_funk_bank", "bereich": FUNK, "etage": 1, "rechteck": Rect2(6, 6, 6, 3), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
 	{"name": "funkzentrale", "bereich": FUNK, "etage": 1, "rechteck": Rect2(12, -14, 14, 24), "hoehe": 4.6, "boden": "werk", "linien": false},
@@ -169,21 +203,21 @@ const RAEUME_ROH := [
 	{"name": "privatlabor", "bereich": PRIVATLABOR, "etage": 2, "rechteck": Rect2(-8, 42, 16, 11), "hoehe": 5.0, "boden": "labor", "edel": true, "linien": false},
 ]
 
-## Preise steigen nach außen: der erste Ring um die Schachthalle ist billig, die Flügel und die obere Etage kosten
-## deutlich mehr, die Waffenkammer am meisten (und braucht dazu SICHERUNGEN).
+## Preise steigen mit dem Weg um den Ring: die ersten Stationen neben der Schachthalle sind billig, Alter Stollen, Krater
+## und die obere Etage kosten deutlich mehr, die Waffenkammer am meisten (und braucht dazu SICHERUNGEN).
+## Die Balkone zum Krater (Schachthalle, Kaue, Reaktor) haben kein Schott: Man sieht hinein, kommt aber nur mit der
+## Seilbahn hinüber. Der Krater gilt erst als offen, wenn das Schott im Stimmlabor auf ist.
 const SCHOTTE := [
-	{"von": EINGANG, "nach": LAGER, "kosten": 750},
-	{"von": EINGANG, "nach": KANTINE, "kosten": 750},
+	{"von": EINGANG, "nach": BRECHER, "kosten": 750},
+	{"von": EINGANG, "nach": KAUE, "kosten": 750},
 	{"von": EINGANG, "nach": WERKSTATT, "kosten": 1000},
-	{"von": LAGER, "nach": LABOR, "kosten": 1250},
-	{"von": KANTINE, "nach": GENERATOR, "kosten": 1250},
-	{"von": LABOR, "nach": REAKTOR, "kosten": 1500},
-	{"von": GENERATOR, "nach": REAKTOR, "kosten": 1500},
-	{"von": LAGER, "nach": UNTERKUENFTE, "kosten": 1500},
-	{"von": LAGER, "nach": KRANKENSTATION, "kosten": 2000},
-	{"von": LABOR, "nach": KRANKENSTATION, "kosten": 2000},
-	{"von": KANTINE, "nach": PUMPWERK, "kosten": 2000},
-	{"von": GENERATOR, "nach": PUMPWERK, "kosten": 2000},
+	{"von": BRECHER, "nach": STIMMLABOR, "kosten": 1250},
+	{"von": KAUE, "nach": TURBINE, "kosten": 1250},
+	{"von": STIMMLABOR, "nach": LAZARETT, "kosten": 1500},
+	{"von": TURBINE, "nach": REAKTOR, "kosten": 1500},
+	{"von": LAZARETT, "nach": REAKTOR, "kosten": 1500},
+	{"von": LAZARETT, "nach": STOLLEN, "kosten": 2000},
+	{"von": STIMMLABOR, "nach": KRATER, "kosten": 2500},
 	{"von": HAENGEBANK, "nach": LEITSTAND, "kosten": 1750},
 	{"von": HAENGEBANK, "nach": ARCHIV, "kosten": 1750},
 	{"von": LEITSTAND, "nach": ARCHIV, "kosten": 2000},
@@ -205,7 +239,7 @@ const SCHOTTE := [
 	{"von": DIREKTION, "nach": PRIVATLABOR, "kosten": 6000},
 ]
 
-## Sicherungen, die in Unterkünften, Pumpwerk und Funkzentrale liegen; ohne alle drei bleibt die Waffenkammer zu.
+## Sicherungen, die im Alten Stollen, im Krater und in der Funkzentrale liegen; ohne alle drei bleibt die Waffenkammer zu.
 const SICHERUNGEN := 3
 
 ## Förderkorb: was die Instandsetzung kostet (danach fährt er kostenlos zwischen den Etagen)
@@ -213,35 +247,48 @@ const FOERDERKORB_KOSTEN := 3000
 ## Bereiche, in denen der Förderkorb hält, von unten nach oben (der Schacht verbindet je zwei übereinander)
 const KORB_HALTE := [EINGANG, HAENGEBANK, EMPFANG]
 
-## art: schacht = Lüftungsschacht unten in der Wand, rohr = großes Rohr, gitter = Bodengitter.
+## art: schacht = Lüftungsschacht unten in der Wand, rohr = großes Rohr, gitter = Bodengitter, spalt = Riss im Fels.
 ## ort liegt auf der Wandlinie (bzw. im Boden), blick zeigt in den Raum.
 const EINSTIEGE_ROH := [
-	{"bereich": EINGANG, "art": "schacht", "ort": Vector3(-5.2, 0, 0), "blick": Vector3(0, 0, 1)},
-	{"bereich": EINGANG, "art": "rohr", "ort": Vector3(8, 0, 1.6), "blick": Vector3(-1, 0, 0)},
-	{"bereich": EINGANG, "art": "gitter", "ort": Vector3(-5.6, 0, 9.6)},
+	{"bereich": EINGANG, "art": "schacht", "ort": Vector3(-10, 0, 10.3), "blick": Vector3(1, 0, 0)},
+	{"bereich": EINGANG, "art": "rohr", "ort": Vector3(3.5, 0, 12), "blick": Vector3(0, 0, -1)},
+	{"bereich": EINGANG, "art": "gitter", "ort": Vector3(-6, 0, 9)},
+	{"bereich": EINGANG, "art": "schacht", "ort": Vector3(32, 0, 7), "blick": Vector3(-1, 0, 0)},
+	{"bereich": EINGANG, "art": "gitter", "ort": Vector3(19, 0, -3)},
 	{"bereich": WERKSTATT, "art": "schacht", "ort": Vector3(-11, 0, -13.6), "blick": Vector3(1, 0, 0)},
 	{"bereich": WERKSTATT, "art": "rohr", "ort": Vector3(8.6, 0, -15), "blick": Vector3(0, 0, 1)},
 	{"bereich": WERKSTATT, "art": "gitter", "ort": Vector3(7.4, 0, -4.6)},
-	{"bereich": LAGER, "art": "schacht", "ort": Vector3(-32, 0, 6.5), "blick": Vector3(1, 0, 0)},
-	{"bereich": LAGER, "art": "schacht", "ort": Vector3(-29.5, 0, 12), "blick": Vector3(0, 0, -1)},
-	{"bereich": LAGER, "art": "rohr", "ort": Vector3(-17.5, 0, -4), "blick": Vector3(0, 0, 1)},
-	{"bereich": LAGER, "art": "gitter", "ort": Vector3(-18.5, 0, 9.5)},
-	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(32, 0, 7), "blick": Vector3(-1, 0, 0)},
-	{"bereich": KANTINE, "art": "schacht", "ort": Vector3(16, 0, 12), "blick": Vector3(0, 0, -1)},
-	{"bereich": KANTINE, "art": "rohr", "ort": Vector3(17, 0, -4), "blick": Vector3(0, 0, 1)},
-	{"bereich": KANTINE, "art": "gitter", "ort": Vector3(27.6, 0, 15.2)},
-	{"bereich": LABOR, "art": "schacht", "ort": Vector3(-34, 0, -15.5), "blick": Vector3(1, 0, 0)},
-	{"bereich": LABOR, "art": "rohr", "ort": Vector3(-29, 0, -30), "blick": Vector3(0, 0, 1)},
-	{"bereich": LABOR, "art": "gitter", "ort": Vector3(-18.5, 0, -19.5)},
-	{"bereich": GENERATOR, "art": "schacht", "ort": Vector3(32, 0, -28), "blick": Vector3(-1, 0, 0)},
-	{"bereich": GENERATOR, "art": "rohr", "ort": Vector3(29, 0, -30), "blick": Vector3(0, 0, 1)},
-	{"bereich": GENERATOR, "art": "gitter", "ort": Vector3(18.5, 0, -15.5)},
-	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(-12, 0, -45.5), "blick": Vector3(1, 0, 0)},
-	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(12, 0, -38), "blick": Vector3(-1, 0, 0)},
-	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(-6, 0, -48), "blick": Vector3(0, 0, 1)},
-	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(6, 0, -48), "blick": Vector3(0, 0, 1)},
-	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(-8, 0, -29.5)},
-	{"bereich": REAKTOR, "art": "gitter", "ort": Vector3(8, 0, -29.5)},
+	{"bereich": BRECHER, "art": "schacht", "ort": Vector3(-18.5, 0, -6), "blick": Vector3(0, 0, 1)},
+	{"bereich": BRECHER, "art": "rohr", "ort": Vector3(-32, 0, 8), "blick": Vector3(1, 0, 0)},
+	{"bereich": BRECHER, "art": "gitter", "ort": Vector3(-18, 0, 9)},
+	{"bereich": STIMMLABOR, "art": "schacht", "ort": Vector3(-42, 0, 29.3), "blick": Vector3(1, 0, 0)},
+	{"bereich": STIMMLABOR, "art": "rohr", "ort": Vector3(-37, 0, 31), "blick": Vector3(0, 0, -1)},
+	{"bereich": STIMMLABOR, "art": "gitter", "ort": Vector3(-31, 0, 19.5)},
+	{"bereich": LAZARETT, "art": "schacht", "ort": Vector3(-40, 0, 38), "blick": Vector3(1, 0, 0)},
+	{"bereich": LAZARETT, "art": "rohr", "ort": Vector3(-31.5, 0, 50), "blick": Vector3(0, 0, -1)},
+	{"bereich": LAZARETT, "art": "gitter", "ort": Vector3(-31, 0, 40)},
+	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(-11, 0, 61), "blick": Vector3(1, 0, 0)},
+	{"bereich": REAKTOR, "art": "schacht", "ort": Vector3(11, 0, 57), "blick": Vector3(-1, 0, 0)},
+	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(-6, 0, 63), "blick": Vector3(0, 0, -1)},
+	{"bereich": REAKTOR, "art": "rohr", "ort": Vector3(6, 0, 63), "blick": Vector3(0, 0, -1)},
+	{"bereich": TURBINE, "art": "schacht", "ort": Vector3(42, 0, 46), "blick": Vector3(-1, 0, 0)},
+	{"bereich": TURBINE, "art": "rohr", "ort": Vector3(39, 0, 52), "blick": Vector3(0, 0, -1)},
+	{"bereich": TURBINE, "art": "gitter", "ort": Vector3(34.3, 0, 38.4)},
+	{"bereich": KAUE, "art": "schacht", "ort": Vector3(37, 0, 17), "blick": Vector3(0, 0, 1)},
+	{"bereich": KAUE, "art": "rohr", "ort": Vector3(39, 0, 31), "blick": Vector3(0, 0, -1)},
+	{"bereich": KAUE, "art": "schacht", "ort": Vector3(56, 0, 24), "blick": Vector3(-1, 0, 0)},
+	{"bereich": KAUE, "art": "gitter", "ort": Vector3(49, 0, 24.5)},
+	# Alter Stollen und Krater: Felsspalten. Im Krater steht statt ort der Winkel am Steg (krater, Grad ab dem Zugang im
+	# Westen über Süden) oder am Grund (grund): Den Ort rechnet _einstiege aus.
+	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-62, 0, 25), "blick": Vector3(1, 0, 0)},
+	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-55, 0, 36), "blick": Vector3(1, 0, 0)},
+	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-46, 0, 41.5), "blick": Vector3(0, 0, 1)},
+	{"bereich": KRATER, "art": "spalt", "krater": 28.0},
+	{"bereich": KRATER, "art": "spalt", "krater": 128.0},
+	{"bereich": KRATER, "art": "spalt", "krater": 222.0},
+	{"bereich": KRATER, "art": "spalt", "krater": 318.0},
+	{"bereich": KRATER, "art": "spalt", "grund": 75.0},
+	{"bereich": KRATER, "art": "spalt", "grund": 205.0},
 	# obere Etage (y = ETAGE_HOEHE)
 	{"bereich": HAENGEBANK, "art": "schacht", "ort": Vector3(6, ETAGE_HOEHE, 3.0), "blick": Vector3(-1, 0, 0)},
 	{"bereich": HAENGEBANK, "art": "rohr", "ort": Vector3(2.2, ETAGE_HOEHE, 12), "blick": Vector3(0, 0, -1)},
@@ -253,17 +300,6 @@ const EINSTIEGE_ROH := [
 	{"bereich": ARCHIV, "art": "schacht", "ort": Vector3(-26, ETAGE_HOEHE, 7), "blick": Vector3(1, 0, 0)},
 	{"bereich": ARCHIV, "art": "rohr", "ort": Vector3(-20, ETAGE_HOEHE, 13), "blick": Vector3(0, 0, -1)},
 	{"bereich": ARCHIV, "art": "gitter", "ort": Vector3(-18, ETAGE_HOEHE, 7)},
-	# Flügel unten
-	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-48, 0, -8), "blick": Vector3(1, 0, 0)},
-	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-40, 0, 2), "blick": Vector3(0, 0, -1)},
-	{"bereich": KRANKENSTATION, "art": "schacht", "ort": Vector3(-48, 0, -25), "blick": Vector3(1, 0, 0)},
-	{"bereich": KRANKENSTATION, "art": "rohr", "ort": Vector3(-42, 0, -32), "blick": Vector3(0, 0, 1)},
-	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(50, 0, -6), "blick": Vector3(-1, 0, 0)},
-	{"bereich": PUMPWERK, "art": "schacht", "ort": Vector3(50, 0, -22), "blick": Vector3(-1, 0, 0)},
-	{"bereich": PUMPWERK, "art": "rohr", "ort": Vector3(43, 0, -30), "blick": Vector3(0, 0, 1)},
-	{"bereich": PUMPWERK, "art": "gitter", "ort": Vector3(40, 0, -12)},
-	{"bereich": UNTERKUENFTE, "art": "schacht", "ort": Vector3(-32, 0, 26), "blick": Vector3(1, 0, 0)},
-	{"bereich": UNTERKUENFTE, "art": "rohr", "ort": Vector3(-21, 0, 32), "blick": Vector3(0, 0, -1)},
 	# Erweiterung oben
 	{"bereich": FUNK, "art": "schacht", "ort": Vector3(26, ETAGE_HOEHE, -2), "blick": Vector3(-1, 0, 0)},
 	{"bereich": FUNK, "art": "rohr", "ort": Vector3(20, ETAGE_HOEHE, -14), "blick": Vector3(0, 0, 1)},
@@ -348,7 +384,7 @@ static func _raeume() -> Array[Dictionary]:
 		var r: Rect2 = roh.rechteck
 		raum.rechteck = Rect2(r.position * SKALA, r.size * SKALA)
 		raum.etage = int(roh.get("etage", 0))
-		raum.y = raum.etage * ETAGE_HOEHE
+		raum.y = raum.etage * ETAGE_HOEHE + float(roh.get("boden_y", 0.0))
 		if roh.has("deckenloch"):
 			var m := _loch_mitte(roh.deckenloch)
 			raum.deckenloch = Rect2(m - Vector2.ONE * SCHACHT_GROESSE / 2.0, Vector2.ONE * SCHACHT_GROESSE)
@@ -369,9 +405,62 @@ static func _einstiege() -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
 	for roh in EINSTIEGE_ROH:
 		var e: Dictionary = roh.duplicate()
-		e.ort = strecken(roh.ort, etage_von(roh.ort.y))
+		if roh.has("krater"):
+			e.ort = steg_punkt(roh.krater, 1.0)
+			e.blick = (krater_mitte() - e.ort) * Vector3(1, 0, 1)
+			e.blick = e.blick.normalized()
+		elif roh.has("grund"):
+			e.ort = krater_punkt(roh.grund, krater_radius() - STEG_BREITE, -KRATER_TIEFE)
+			e.blick = ((krater_mitte() - e.ort) * Vector3(1, 0, 1)).normalized()
+		else:
+			e.ort = strecken(roh.ort, etage_von(roh.ort.y))
 		liste.append(e)
 	return liste
+
+
+## Mitte des Kraters auf Höhe der Etage (y = 0) und sein Radius in Metern.
+static func krater_mitte() -> Vector3:
+	return Vector3(KRATER_MITTE_ROH.x * SKALA, 0, KRATER_MITTE_ROH.y * SKALA)
+
+
+static func krater_radius() -> float:
+	return KRATER_RADIUS_ROH * SKALA
+
+
+## Punkt im Krater: Winkel in Grad ab Westen über Süden (0 = Zugang vom Stimmlabor, 90 = Süden, 180 = Osten, 270 = Norden).
+static func krater_punkt(winkel: float, radius: float, y := 0.0) -> Vector3:
+	var w := deg_to_rad(winkel)
+	return krater_mitte() + Vector3(-cos(w) * radius, y, sin(w) * radius)
+
+
+## Höhe des Stegs bei einem Winkel: am Podest 0, dann gleichmäßig hinab auf den Grund.
+static func steg_hoehe(winkel: float) -> float:
+	var w := fposmod(winkel - KLIPPE, 360.0) + KLIPPE
+	return -KRATER_TIEFE * clampf((w - STEG_OBEN) / (STEG_UNTEN - STEG_OBEN), 0.0, 1.0)
+
+
+## Punkt auf dem Steg: lage 0 = Innenkante, 0.5 = Mitte, 1 = an der Kraterwand.
+static func steg_punkt(winkel: float, lage := 0.5) -> Vector3:
+	return krater_punkt(winkel, krater_radius() - STEG_BREITE * (1.0 - lage), steg_hoehe(winkel))
+
+
+## Mittellinie des Gleises als geschlossener Linienzug in Metern (y = 0), im Uhrzeigersinn von oben gesehen ab der
+## Schachthalle nach Osten. schritt = Abstand der Punkte in den Bögen (Grad).
+static func gleis_punkte(schritt := 7.5) -> PackedVector3Array:
+	var r := Rect2(GLEIS_ROH.position * SKALA, GLEIS_ROH.size * SKALA)
+	var b := GLEIS_BOGEN_ROH * SKALA
+	var punkte := PackedVector3Array()
+	# Ecken: Nordost, Südost, Südwest, Nordwest; Bogenmitte und Startwinkel (0 = +x, 90 = +z)
+	var ecken := [[Vector2(r.end.x - b, r.position.y + b), -90.0], [Vector2(r.end.x - b, r.end.y - b), 0.0],
+		[Vector2(r.position.x + b, r.end.y - b), 90.0], [Vector2(r.position.x + b, r.position.y + b), 180.0]]
+	punkte.append(Vector3(0, 0, r.position.y))
+	for ecke in ecken:
+		var m: Vector2 = ecke[0]
+		var n := int(ceil(90.0 / schritt))
+		for i in n + 1:
+			var w := deg_to_rad(float(ecke[1]) + 90.0 * i / n)
+			punkte.append(Vector3(m.x + cos(w) * b, 0, m.y + sin(w) * b))
+	return punkte
 
 
 static func _plaetze() -> Dictionary:

@@ -12,14 +12,14 @@ const LOHN := 1000
 const ORTE := [
 	# untere Etage
 	[0, "aufsatz", "griff", 9.0, -20.3, 0.0],             # Rüstkammer, Nordwand
-	[0, "aufsatz", "trommel", -31.0, 16.0, 8.0],          # Lager, Südwand
-	[0, "aufsatz", "laser", -46.6, -33.4, 90.0],         # Labor, neben der Tankreihe
-	[0, "aufsatz", "praezisionslauf", 29.6, -17.5, 4.0],  # Generatorraum, Südwand
-	[0, "aufsatz", "schalldaempfer", -59.2, -26.0, 0.0],  # Isolierstation: Ruhe bitte
-	[0, "aufsatz", "zielfernrohr", -21.3, 44.0, -10.0],   # Schlafsaal, bei der Wache
-	[0, "modul", "kopflampe", -57.2, 2.0, 5.0],           # Krankenstation, Südwand
-	[0, "modul", "leisesohlen", 69.1, -41.0, 90.0],       # Pumpwerk, hinterste Ecke
-	[0, "kern", "", 15.6, -66.2, 30.0],                   # Reaktorhalle, Nordostecke
+	[0, "aufsatz", "trommel", -27.8, 16.1, 180.0],        # Brecherhalle, Südwand
+	[0, "aufsatz", "schalldaempfer", -58.0, 32.1, 0.0],   # Stimmlabor, Westwand neben den gestimmten Proben: Ruhe bitte
+	[0, "aufsatz", "laser", -31.6, 60.0, -90.0],          # Lazarett, im Bogen des Gleises
+	[0, "aufsatz", "praezisionslauf", 57.2, 51.3, 0.0],   # Turbinenhalle, Nordostecke
+	[0, "aufsatz", "zielfernrohr", -68.2, 33.4, -90.0],   # Fundort am Ende des Alten Stollens
+	[0, "modul", "kopflampe", 40.6, 24.8, 0.0],           # Kaue, vor der Lampenstube
+	[0, "modul", "leisesohlen", 77.4, 26.2, 0.0],         # Kantine, hinter den Automaten
+	[0, "kern", "", 14.6, 70.2, -90.0],                   # Kristallreaktor, Ostwand
 	# mittlere Etage
 	[1, "aufsatz", "rotpunkt", -7.5, 5.5, 90.0],          # Hängebank, Westwand
 	[1, "aufsatz", "holo", 12.3, -3.6, 0.0],              # Leitstand, Südostecke

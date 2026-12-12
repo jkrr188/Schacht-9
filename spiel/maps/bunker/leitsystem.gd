@@ -7,15 +7,15 @@ extends Einrichtung
 
 const FARBEN := {
 	BunkerPlan.EINGANG: Color(0.8, 0.8, 0.74),
-	BunkerPlan.LAGER: Color(0.92, 0.7, 0.1),
-	BunkerPlan.KANTINE: Color(0.2, 0.46, 0.92),
+	BunkerPlan.BRECHER: Color(0.92, 0.7, 0.1),
+	BunkerPlan.KAUE: Color(0.2, 0.46, 0.92),
 	BunkerPlan.WERKSTATT: Color(0.95, 0.42, 0.06),
-	BunkerPlan.LABOR: Color(0.28, 0.76, 0.3),
-	BunkerPlan.GENERATOR: Color(0.85, 0.15, 0.1),
-	BunkerPlan.REAKTOR: Color(0.68, 0.3, 0.88),
-	BunkerPlan.KRANKENSTATION: Color(0.82, 0.93, 0.9),
-	BunkerPlan.PUMPWERK: Color(0.06, 0.72, 0.74),
-	BunkerPlan.UNTERKUENFTE: Color(0.64, 0.46, 0.24),
+	BunkerPlan.STIMMLABOR: Color(0.62, 0.4, 0.95),
+	BunkerPlan.TURBINE: Color(0.9, 0.42, 0.14),
+	BunkerPlan.REAKTOR: Color(0.2, 0.9, 0.85),
+	BunkerPlan.LAZARETT: Color(0.3, 0.8, 0.45),
+	BunkerPlan.KRATER: Color(0.45, 0.75, 1.0),
+	BunkerPlan.STOLLEN: Color(0.64, 0.46, 0.24),
 	BunkerPlan.HAENGEBANK: Color(0.8, 0.8, 0.74),
 	BunkerPlan.LEITSTAND: Color(0.2, 0.46, 0.92),
 	BunkerPlan.ARCHIV: Color(0.64, 0.46, 0.24),
@@ -24,7 +24,7 @@ const FARBEN := {
 	BunkerPlan.WAFFENKAMMER: Color(0.85, 0.15, 0.1),
 }
 ## Kurze Namen für Schilder (sonst BunkerPlan.NAMEN)
-const KURZ := {BunkerPlan.KANTINE: "Kantine", BunkerPlan.GENERATOR: "Generator", BunkerPlan.REAKTOR: "Reaktor",
+const KURZ := {BunkerPlan.BRECHER: "Brecher", BunkerPlan.TURBINE: "Turbinen", BunkerPlan.REAKTOR: "Reaktor", BunkerPlan.KRATER: "Krater",
 	BunkerPlan.LUEFTUNG: "Lüftung", BunkerPlan.FUNK: "Funk", BunkerPlan.EINGANG: "Schacht", BunkerPlan.HAENGEBANK: "Schacht"}
 
 ## Schotte ohne Tafel: Dort steht der Name schon groß an der Wand über dem Durchgang.
@@ -40,25 +40,8 @@ const PLAN_PIXEL := 3.0     ## Bildpunkte je Meter im Lageplan
 ## „schrift“: Stellen, an denen der Name auf dem Boden steht: x, z und wohin die Oberkante der Buchstaben zeigt
 ## (N, S, W, O). Am Schacht zeigen alle nach Norden: Wer aus der Schleuse kommt, liest sie im Stehen.
 const LINIEN := [
-	# untere Etage, nach Westen durchs Lager (Hauptgasse zwischen den Hochregalen)
-	{"etage": 0, "bereich": BunkerPlan.LAGER, "weg": [-2.6, 6.61, -24.0, 6.61], "schrift": [[-4.0, 6.2, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.LABOR, "weg": [-2.6, 6.87, -34.3, 6.87, -34.3, -19.0],
-		"schrift": [[-7.2, 6.2, "N"], [-34.75, -4.0, "W"]]},
-	{"etage": 0, "bereich": BunkerPlan.KRANKENSTATION, "weg": [-2.6, 7.13, -34.56, 7.13, -34.56, -2.1, -52.0, -2.1],
-		"schrift": [[-7.4, 7.85, "N"], [-41.0, -1.65, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.UNTERKUENFTE, "weg": [-2.6, 7.39, -24.5, 7.39, -24.5, 30.0],
-		"schrift": [[-4.3, 7.85, "N"], [-24.95, 13.0, "O"]]},
-	# nach Osten durch die Kantine
-	{"etage": 0, "bereich": BunkerPlan.KANTINE, "weg": [2.6, 6.74, 24.0, 6.74], "schrift": [[4.2, 6.3, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.GENERATOR, "weg": [2.6, 7.0, 34.3, 7.0, 34.3, -19.0],
-		"schrift": [[4.4, 7.75, "N"], [33.85, 2.6, "W"]]},
-	{"etage": 0, "bereich": BunkerPlan.PUMPWERK, "weg": [2.6, 7.26, 34.56, 7.26, 34.56, -2.1, 52.0, -2.1],
-		"schrift": [[7.6, 7.75, "N"], [40.5, -1.65, "N"]]},
-	# nach Norden in die Rüstkammer
-	{"etage": 0, "bereich": BunkerPlan.WERKSTATT, "weg": [0.0, 5.6, 0.0, -6.4], "schrift": [[0.45, 3.4, "O"]]},
-	# Reaktor: aus dem Labor (um den Tank herum) und durch die Gasse zwischen den Aggregaten
-	{"etage": 0, "bereich": BunkerPlan.REAKTOR, "weg": [-34.3, -19.0, -34.3, -21.0, -29.4, -21.0, -29.4, -39.9, -18.0, -39.9], "schrift": [[-27.0, -39.45, "N"]]},
-	{"etage": 0, "bereich": BunkerPlan.REAKTOR, "weg": [34.3, -19.0, 34.3, -39.9, 18.0, -39.9], "schrift": [[28.5, -39.45, "N"]]},
+	# untere Etage: In der Grube führen Schilder und das Gleis, am Boden nur der kurze Weg vom Korb in die Rüstkammer
+	{"etage": 0, "bereich": BunkerPlan.WERKSTATT, "weg": [0.0, 5.6, 0.0, -6.4], "schrift": [[0.45, 4.6, "O"]]},
 	# mittlere Etage ab der Hängebank
 	{"etage": 1, "bereich": BunkerPlan.LEITSTAND, "weg": [0.0, 5.6, 0.0, -4.6], "schrift": [[0.45, 3.6, "O"]]},
 	{"etage": 1, "bereich": BunkerPlan.ARCHIV, "weg": [-2.6, 9.1, -15.6, 9.1], "schrift": [[-5.0, 8.65, "N"]]},
@@ -69,7 +52,7 @@ const OBEN := {"N": Vector3(0, 0, -1), "S": Vector3(0, 0, 1), "W": Vector3(-1, 0
 ## Lagepläne: Etage, Ort an der Wand (x, Höhe über dem Boden, z), Normale der Wand.
 const PLAENE := [
 	{"etage": 0, "ort": Vector3(4.4, 1.75, 0.0), "normale": Vector3(0, 0, 1)},
-	{"etage": 0, "ort": Vector3(-19.6, 1.75, 0.2), "normale": Vector3(-1, 0, 0)},
+	{"etage": 0, "ort": Vector3(-19.6, 1.75, 8.6), "normale": Vector3(-1, 0, 0)},
 	{"etage": 0, "ort": Vector3(19.6, 1.75, -3.6), "normale": Vector3(1, 0, 0)},
 	{"etage": 1, "ort": Vector3(-4.7, 1.75, 1.4), "normale": Vector3(0, 0, 1)},
 ]
