@@ -106,17 +106,32 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
   Startausrüstung (nur einmal), einer Gabe (geht beim Tausch wieder weg) und einem Fach, dessen Maschine für sie ein Viertel
   billiger läuft. Erste Marke frei, Tausch 1500. Im Koop soll jede Marke nur einmal vergeben sein
   (`Grubenmarken.hindernis(..., vergeben)` ist dafür vorbereitet, heute ist die Liste leer).
-- **Zweige** (`Zweige`): sechs Zweige mit je fünf Ausbauten, je Station eine `Stationsmaschine` (Anker `maschine_<zweig>`,
-  aufgestellt mit `Grubenbau._maschine`). Anwerfen kostet `Zweige.PREIS` + `PREIS_SCHRITT` je schon genommenem Ausbau des
-  Zweigs. Nach der Show (je Maschine eine eigene, als paralleler Tween; `eile` beschleunigt sie für Tests) zieht sie drei
-  Ausbauten, die Klappen der Ausgabe springen auf, man nimmt einen. Die Maschinen brauchen keinen Strom (beide Wege des Runs
-  sollen sie nutzen können).
-- **Schichtwerk** (`bunker.schicht`): hält Marke und Ausbauten des Spielers und wendet sie an. Sofortwirkungen in
-  `ausbau_anwenden`, der Rest hängt an Kills, Treffern, Wellen und am Takt (`_kill`, `_verletzt`, `_welle_beginnt`,
-  `_physics_process`). Die Haken in fremden Ordnern sind kleine Stellschrauben (z. B. `Granaten.radius_faktor`,
-  `Gesundheit.verzoegerung`, `Spieler.nahkampf_faktor`, `Stimmring.pause_faktor`, `Grubenbahn.tempo_faktor`, `Schott.nachlass`).
-- Alle Zahlen (Preise, Stärken) sind geschätzt und nicht probegespielt.
-- Sichtkontrolle: `foto.gd maschine=eisen:offen maschinenweite=1.2 maschinennick=-38`, `marke=steiger brett=2.4`.
+- **Zweige** (`Zweige`): je Station eine `Stationsmaschine` (Anker `maschine_<zweig>`, aufgestellt mit
+  `Grubenbau._maschine`). Jede kann zweierlei („Kristall rein, Ding raus“ und Meisterstücke, Jonis Wahl vom 12.12.):
+  - **Meisterstück**: Anwerfen kostet Punkte (`Zweige.PREIS`, das zweite `+ PREIS_SCHRITT`, Nachlass der Marke) und
+    Rohkristalle (`Zweige.KRISTALLE`: 3, dann 5). Nach der Show springen die äußeren Klappen auf: links das erste, rechts das
+    zweite Meisterstück des Zweigs (`Zweige.angebot`, Gefertigtes bleibt zu). Zwölf Meisterstücke (`Zweige.AUSBAUTEN`), jedes
+    bündelt zwei bis drei Wirkungen (`wirkungen`, die früheren Einzelausbauten); das Schichtwerk fragt `hat(wirkung)`.
+    Gefertigte sitzen als glühende Kristalle auf einer Ledermanschette am rechten Ärmel (`Anzug.zeichen`, `Haende._meisterzeichen`).
+  - **Fertigen**: Am Trichter neben dem Pult (`maschine_trichter`, Kaufpunkt `trichter`) wirft man Rohkristalle ein, nach der
+    Show liegt unter der mittleren Klappe ein Ding (`Zweige.DINGE`, Modelle `ding_*`): Kristallpatronen (Munition voll, 40 s
+    mehr Schaden), Resonanzkern, Blutampulle (heil + Notfallinjektor bereit), Sprengladung (Gürtel voll), Kondensator
+    (Prallschild-Ladung), Rußbeutel (60 s halb so sichtbar). Was voll ist, fertigt der Trichter nicht (`Schichtwerk.ding_unnoetig`).
+  Die Maschinen brauchen keinen Strom (beide Wege des Runs sollen sie nutzen können).
+- **Rohkristalle** (`Schichtwerk.kristalle`, im Schichtzettel): brechen aus den **Drusen** (`Druse`, Gruppe `drusen`; die
+  leuchtenden Wanddrusen am Steg und drei im Alten Stollen, gesetzt mit `Grubenbau._druse`): drei Schüsse oder Schläge
+  (Ebene 4), dann bleibt ein Stumpf, ein Kristall springt heraus (`Rohkristall`, zieht zum Spieler), das Splittern lockt
+  Zombies; zur nächsten Welle wachsen sie nach. Dazu fallen sie von Zombies der Grube (`Zweige.FUND_*`: selten, Spezialgegner
+  oft, Bosse drei). Tests und Fotos schalten die Funde mit `Schichtwerk.funde_an = false` ab.
+- **Schichtwerk** (`bunker.schicht`): hält Marke, Meisterstücke, Rohkristalle und Dinge auf Zeit und wendet sie an.
+  Sofortwirkungen in `_wirkung_anwenden`, der Rest hängt an Kills, Treffern, Wellen und am Takt (`_kill`, `_verletzt`,
+  `_welle_beginnt`, `_physics_process`). Die Haken in fremden Ordnern sind kleine Stellschrauben (z. B.
+  `Granaten.radius_faktor`, `Gesundheit.verzoegerung`, `Spieler.nahkampf_faktor`, `Stimmring.pause_faktor`,
+  `Grubenbahn.tempo_faktor`, `Anzug.zeichen`). Klänge `druse`, `bruch`, `trichter`, `kristall` in `Maschinenklang`.
+- Alle Zahlen (Preise, Stärken, Fundraten) sind geschätzt und nicht probegespielt.
+- Sichtkontrolle: `foto.gd maschine=eisen:offen maschinenweite=1.5 maschinenblick=1 maschinennick=-32` (Meisterstücke),
+  `maschine=eisen:ding` (Ding aus dem Trichter), `meister=kristallmantel,kammerton` (Ärmel), `druse=1` (Drusen gebrochen),
+  `marke=steiger brett=2.4`.
 
 ## Grusel (`spiel/grusel/`)
 - **Verwest und zerfetzt**: Die Belegschaft der Kristallgrube ist verwest (`werte.verwest`, die Regie setzt es für Etage 0):

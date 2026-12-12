@@ -297,7 +297,8 @@ func _licht() -> void:
 		if i % 2 == 0:
 			var p := BunkerPlan.steg_punkt(w, 1.0) + Vector3(0, 1.1 + (i % 3) * 0.5, 0)
 			# Vorderseite (+z) zur Kratermitte
-			_kristall("kristall_wand", p, rad_to_deg(atan2(cos(a), -sin(a))), 1.0 + (i % 3) * 0.3, KRISTALL, 1.1, 6.5)
+			# aus diesen Drusen bricht man Rohkristalle (schicht/druse.gd)
+			_druse(p, rad_to_deg(atan2(cos(a), -sin(a))), 1.0 + (i % 3) * 0.3, 1.1, 6.5)
 		else:
 			_kristall("kristall_1" if i % 4 == 1 else "kristall_2", BunkerPlan.steg_punkt(w, 0.92), w * 3.0, 0.9, KRISTALL, 1.0, 6.0)
 	# Grund: Drusen zwischen den Adern

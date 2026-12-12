@@ -255,7 +255,7 @@ func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene:
 func _module_pruefen(delta: float) -> void:
 	if anzug == null or _module_l == null:
 		return
-	var stand := "%s|%d" % [",".join(anzug.belegt), anzug.schild]
+	var stand := "%s|%d|%s" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen]
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
@@ -300,6 +300,8 @@ func _module_anbauen() -> void:
 		return
 	if anzug.schild > 0:
 		_schildgeber()
+	if not anzug.zeichen.is_empty():
+		_meisterzeichen()
 	if anzug.belegt.is_empty():
 		return
 	var stahl := Werkstoffe.stoff("platte", Color(0.2, 0.21, 0.22), DICHTE, 0.6, 0.6)
@@ -376,6 +378,31 @@ func _schildgeber() -> void:
 		var m := Stoffe.leucht(Anzug.SCHILD_FARBE if voll else Color(0.05, 0.08, 0.1), 2.6 if voll else 0.0)
 		_zellen.append(m)
 		_kasten(teil, Vector3(0.036, 0.008, 0.022), Vector3(0, 0.079, 0.08 + i * 0.03), m, _ebene)
+
+
+## Meisterstücke der Schicht: eine Ledermanschette um den linken Ärmel (hinter den Modulen, zum Ellbogen hin), darauf je Stück ein Kristall in Messing
+## gefasst, der in der Farbe seines Zweigs glüht (zwei Reihen zu sechs).
+func _meisterzeichen() -> void:
+	var teil := _teil(_module_l, "meister")
+	var leder := Stoffe.farbe(Color(0.16, 0.09, 0.05), 0.7)
+	var messing := Stoffe.farbe(Color(0.72, 0.54, 0.24), 0.45)
+	_kasten(teil, Vector3(0.096, 0.1, 0.1), Vector3(0, 0, 0.19), leder, _ebene)
+	for z in [0.138, 0.242]:
+		_kasten(teil, Vector3(0.1, 0.104, 0.008), Vector3(0, 0, z), messing, _ebene)
+	# oben auf der Manschette: vier Reihen zu drei; liegen dort schon Module, sitzen sie auf einer Messingplatte darüber
+	var oben := 0.051
+	for id in ["panzerplatte", "injektor"]:
+		if anzug.belegt.has(id):
+			oben = 0.074
+	if anzug.schild > 0:
+		oben = maxf(oben, 0.08)
+	if oben > 0.06:
+		_kasten(teil, Vector3(0.09, 0.006, 0.1), Vector3(0, oben, 0.19), messing, _ebene)
+	for i in mini(anzug.zeichen.size(), 12):
+		var x := -0.028 + (i % 3) * 0.028
+		var z := 0.156 + int(i / 3.0) * 0.023
+		_kasten(teil, Vector3(0.02, 0.006, 0.018), Vector3(x, oben + 0.004, z), messing, _ebene)
+		_kasten(teil, Vector3(0.011, 0.01, 0.011), Vector3(x, oben + 0.009, z), Stoffe.leucht(anzug.zeichen[i], 2.4), _ebene)
 
 
 func _teil(halter: Node3D, id: String) -> Node3D:

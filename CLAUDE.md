@@ -80,14 +80,17 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   mit `rampe = true` bauen keine Hülle, Boden `BunkerPlan.rampe_y`) hinauf bis in die Hängebank; auf der Zahnstange
   (`Bahnnetz.zahnstange`) fährt sie langsam und rollt nicht. Schotte auf Abzweigen hält die Bahn auch auf (`sperren` mit gleis).
   Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz sitz=fahrer kran=pflug:6 gondel=insel`, Rampe `weiche=zeche bahnort=2:30`.
-- Schicht (`schicht/`, Abschnitt „Schicht“ in `doku/kristallgrube.md`): Marken (Rollen) in `Grubenmarken`, Zweige und
-  Ausbauten in `Zweige` (beide ohne Szene), angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`).
-  Ein neuer Ausbau bekommt eine Zeile in `Zweige.AUSBAUTEN`, seine Zahl dort als Konstante und seine Wirkung im Schichtwerk
-  (sofort in `ausbau_anwenden`, sonst an `_kill`/`_verletzt`/`_welle_beginnt`); fremde Bereiche bekommen dafür nur eine
-  Stellschraube (Faktor), keine Schicht-Logik. Die `Stationsmaschine` einer Station stellt `Grubenbau._maschine(zweig, ort,
+- Schicht (`schicht/`, Abschnitt „Schicht“ in `doku/kristallgrube.md`): Marken (Rollen) in `Grubenmarken`, Zweige,
+  Meisterstücke (`Zweige.AUSBAUTEN`, zwei je Maschine, jedes mit einer Liste `wirkungen`) und Dinge aus dem Trichter
+  (`Zweige.DINGE`) ohne Szene, angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`; `hat()` fragt
+  nach einer Wirkung). Meisterstücke kosten Punkte und Rohkristalle, Dinge nur Rohkristalle; Rohkristalle kommen aus
+  `Druse`n (Ebene 4, wachsen jede Welle nach) und von Zombies der Grube (`Rohkristall`, `Schichtwerk.funde_an`).
+  Eine neue Wirkung bekommt ihre Zahl in `Zweige` als Konstante, ihren Platz in den `wirkungen` eines Meisterstücks und ihre
+  Wirkung im Schichtwerk (sofort in `_wirkung_anwenden`, sonst an `_kill`/`_verletzt`/`_welle_beginnt`); fremde Bereiche
+  bekommen dafür nur eine Stellschraube (Faktor, `Anzug.zeichen`), keine Schicht-Logik. Die `Stationsmaschine` einer Station stellt `Grubenbau._maschine(zweig, ort,
   drehung, seite)` auf (Pult neben der Maschine, Anker `maschine_<zweig>`), das `Markenbrett` hängt in der Schachthalle.
   Shows der Maschinen sind parallele Tweens (`_um`, `_fahrt`), Klänge in `klang/maschinenklang.gd` (`backen.gd -- maschinen`),
-  Modelle in `blender/bunker/maschinen.py`. Sichtkontrolle: `foto.gd maschine=eisen:offen marke=steiger brett=2.4`.
+  Modelle in `blender/bunker/maschinen.py`. Sichtkontrolle: `foto.gd maschine=eisen:offen|ding marke=steiger brett=2.4 meister=kristallmantel druse=1`.
 - Grusel (`grusel/`, Abschnitt „Grusel“ in `doku/kristallgrube.md`): Zahlen und Rechenlogik ohne Szene in `Grusel`, die
   Regie `Grubengrusel` (`bunker.grusel`, außerhalb des Raumschlafs) setzt Lauernde (`Zombie.lauern`/`aufwachen`, Wächter
   `Lauern` am Zombie, bei der Regie über `lauerer_anmelden`), schickt Schreckmomente (nur Klang) und Ereignisse
