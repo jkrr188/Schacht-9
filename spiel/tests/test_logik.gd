@@ -40,6 +40,7 @@ func _alle() -> void:
 	teste_run()
 	teste_schicht()
 	teste_grusel()
+	teste_quest()
 	teste_runkarten()
 	teste_wellen(pistole)
 	teste_konto()
@@ -2285,6 +2286,155 @@ func teste_grusel() -> void:
 	pruefe(alt.get("verwest", false) and not frisch.has("verwest") and (frisch.haut as Color) == haut_davor, "verwesen ändert die Sorte nicht")
 	pruefe((alt.haut as Color).s < haut_davor.s + 0.001 and (alt.hose as Color).v < (frisch.hose as Color).v, "verweste Haut ist fahl, die Kluft dunkler")
 	pruefe(float(Kopflampe.GRUBENLAMPE.reichweite) < 1.0 and float(Kopflampe.GRUBENLAMPE.energie) < 1.0, "die Grubenlampe ist schwächer als die Kopflampe der Anzugstation")
+
+
+func teste_quest() -> void:
+	# Geheimquest „Die letzte Schicht“: Zahlen je Partie gewürfelt, kein Schieber steht schon richtig
+	var zufall := RandomNumberGenerator.new()
+	for saat in 30:
+		zufall.seed = saat
+		var w := LetzteSchicht.new()
+		w.wuerfeln(zufall)
+		var gut := w.folge_soll.size() == LetzteSchicht.STAEBE and w.folge_soll != [1, 2, 3, 4]
+		for name: String in LetzteSchicht.SCHIEBER:
+			var soll: int = w.schieber_soll[name]
+			var ist: int = w.schieber_ist[name]
+			gut = gut and soll >= 1 and soll <= LetzteSchicht.STUFEN and ist >= 1 and ist <= LetzteSchicht.STUFEN and ist != soll
+		for n in range(1, LetzteSchicht.STAEBE + 1):
+			gut = gut and w.folge_soll.count(n) == 1
+		if not gut:
+			pruefe(false, "Würfel %d: Schieber %s/%s, Folge %s" % [saat, w.schieber_soll, w.schieber_ist, w.folge_soll])
+	zufall.seed = 4
+	var q := LetzteSchicht.new()
+	q.wuerfeln(zufall)
+	pruefe(q.schritt == LetzteSchicht.Schritt.VERBORGEN and q.zettel().is_empty(), "die Quest ist am Anfang verborgen (kein Eintrag im Schichtzettel)")
+	pruefe(q.haspel_hindernis() == "Verriegelt" and not q.haspel_anwerfen(), "die Haspel ist verriegelt")
+	# Tonbänder: sechs Stück, jedes in einer anderen Station, alle Zahlen der Partie stehen auf den Bändern
+	var raeume := {}
+	var alles := ""
+	for i in LetzteSchicht.BAENDER.size():
+		var band: Dictionary = LetzteSchicht.BAENDER[i]
+		raeume[band.raum] = true
+		pruefe(BunkerPlan.raum(String(band.raum)).get("etage", 0) == 0, "Band %d liegt in der Kristallgrube (%s)" % [i + 1, band.raum])
+		pruefe(Englisch.TEXTE.has(String(band.titel)), "Band %d: Titel ist übersetzt" % (i + 1))
+		for zeile: String in band.zeilen:
+			pruefe(Englisch.TEXTE.has(zeile), "Band %d: Zeile ist übersetzt (%s)" % [i + 1, zeile.left(30)])
+			if Englisch.TEXTE.has(zeile):
+				for platz in ["{brecher}", "{turbine}", "{reaktor}", "{f1}", "{f2}", "{f3}", "{f4}"]:
+					pruefe(zeile.count(platz) == String(Englisch.TEXTE[zeile]).count(platz), "Band %d: %s auch im englischen Text" % [i + 1, platz])
+		for zeile in q.band_zeilen(i):
+			pruefe(not zeile.contains("{"), "Band %d: alle Platzhalter gefüllt (%s)" % [i + 1, zeile.left(30)])
+			alles += zeile + "\n"
+	pruefe(raeume.size() == LetzteSchicht.BAENDER.size(), "jedes Tonband liegt in einer anderen Station")
+	for platz in ["{brecher}", "{turbine}", "{reaktor}", "{f1}", "{f2}", "{f3}", "{f4}"]:
+		var n := 0
+		for band: Dictionary in LetzteSchicht.BAENDER:
+			for zeile: String in band.zeilen:
+				n += zeile.count(platz)
+		pruefe(n >= 1, "die Bänder nennen %s" % platz)
+	pruefe(LetzteSchicht.zeilen_dauer("Kurz.") >= 2.5 and LetzteSchicht.zeilen_dauer("x".repeat(300)) <= 8.5, "eine Zeile steht lang genug zum Lesen, aber nicht ewig")
+	pruefe(q.band_hoeren(2) and q.schritt == LetzteSchicht.Schritt.SUCHEN and not q.band_hoeren(2), "das erste Band deckt die Quest auf, zweimal Hören zählt einmal")
+	pruefe(q.zettel().size() == 4 and q.zettel()[1].contains("1/6"), "Schichtzettel zählt die Bänder (%s)" % [q.zettel()])
+	# Schieber: weiterdrehen bis zur Stellung vom Band, dann rasten sie ein
+	var drehungen := 0
+	for name: String in LetzteSchicht.SCHIEBER:
+		var vorher: int = q.schieber_ist[name]
+		pruefe(q.rad_drehen(name) == vorher % LetzteSchicht.STUFEN + 1, "Schieber %s dreht eine Stellung weiter, nach 5 kommt 1" % name)
+		while q.schieber_ist[name] != q.schieber_soll[name] and drehungen < 40:
+			q.rad_drehen(name)
+			drehungen += 1
+	pruefe(q.schieber_stehen() and q.schieber_fertig, "alle drei Schieber richtig: eingerastet")
+	var stand: int = q.schieber_ist.brecher
+	pruefe(q.rad_drehen("brecher") == stand and q.schieber_fertig, "eingerastete Schieber drehen nicht mehr")
+	pruefe(q.haspel_hindernis() == "Die Ader hält das Seil fest" and q.schritt == LetzteSchicht.Schritt.SUCHEN, "ohne Tonfolge hält die Ader das Seil")
+	# Tonfolge: falscher Stab = Misston und von vorn
+	var falsch := q.folge_soll[1] if q.folge_soll[1] != q.folge_soll[0] else q.folge_soll[2]
+	pruefe(q.stab_schlagen(falsch) == "falsch" and q.folge_ist.is_empty(), "falscher erster Stab: Misston")
+	pruefe(q.stab_schlagen(q.folge_soll[0]) == "weiter" and q.stab_schlagen(q.folge_soll[0]) == "falsch" and q.folge_ist.is_empty(), "mittendrin falsch: die Folge beginnt von vorn")
+	for i in LetzteSchicht.STAEBE:
+		var antwort := q.stab_schlagen(q.folge_soll[i])
+		pruefe(antwort == ("richtig" if i == LetzteSchicht.STAEBE - 1 else "weiter"), "Stab %d der Folge: %s" % [i + 1, antwort])
+	pruefe(q.folge_fertig and q.stab_schlagen(1) == "stumm", "nach der Folge bleiben die Stäbe stumm")
+	pruefe(q.haspel_frei() and q.schritt == LetzteSchicht.Schritt.HASPEL and q.haspel_hindernis() == "", "Schieber und Folge: die Haspel ist frei")
+	# andere Reihenfolge: erst die Folge, dann die Schieber
+	var q2 := LetzteSchicht.new()
+	zufall.seed = 11
+	q2.wuerfeln(zufall)
+	for n: int in q2.folge_soll.duplicate():
+		q2.stab_schlagen(n)
+	pruefe(q2.folge_fertig and q2.haspel_hindernis() == "Kein Druck: Die Schieber stehen falsch", "nur die Folge: kein Druck auf der Leitung")
+	for text in ["Verriegelt", "Kein Druck: Die Schieber stehen falsch", "Die Ader hält das Seil fest"]:
+		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)
+	# Haspel: läuft nur unter Aufsicht, sonst läuft das Seil zurück
+	pruefe(q.haspel_anwerfen() and q.schritt == LetzteSchicht.Schritt.VERTEIDIGEN and q.haspel_hindernis() == "-", "die Haspel läuft an, zweimal anwerfen geht nicht")
+	pruefe(is_equal_approx(LetzteSchicht.haspel_schritt(10.0, 1.0, true), 11.0), "mit jemandem daneben läuft das Seil")
+	pruefe(is_equal_approx(LetzteSchicht.haspel_schritt(10.0, 1.0, false), 10.0 - LetzteSchicht.HASPEL_RUECKLAUF), "ohne Aufsicht läuft es zurück, aber langsamer")
+	pruefe(LetzteSchicht.haspel_schritt(0.1, 1.0, false) == 0.0 and LetzteSchicht.haspel_schritt(LetzteSchicht.HASPEL_DAUER - 0.1, 1.0, true) == LetzteSchicht.HASPEL_DAUER, "… zwischen null und der vollen Dauer")
+	q.haspel_oben()
+	pruefe(q.schritt == LetzteSchicht.Schritt.OBERSTEIGER, "Seil oben: der Obersteiger")
+	q.ader_zerschlagen()
+	pruefe(q.schritt == LetzteSchicht.Schritt.OBERSTEIGER, "die Ader fällt nicht vor dem Obersteiger")
+	q.obersteiger_gefallen()
+	pruefe(q.schritt == LetzteSchicht.Schritt.MUTTERADER, "Obersteiger gefallen: die Mutterader")
+	q.ader_zerschlagen()
+	pruefe(q.schritt == LetzteSchicht.Schritt.SIEG and q.zettel() == PackedStringArray(["Die Grube schweigt"]), "Mutterader zerschlagen: Sieg")
+	for s in [LetzteSchicht.Schritt.SUCHEN, LetzteSchicht.Schritt.HASPEL, LetzteSchicht.Schritt.VERTEIDIGEN, LetzteSchicht.Schritt.OBERSTEIGER, LetzteSchicht.Schritt.MUTTERADER, LetzteSchicht.Schritt.SIEG]:
+		var z := LetzteSchicht.new()
+		z.schritt = s
+		for zeile in z.zettel():
+			var roh := zeile
+			pruefe(z.zettel(func(t: String) -> String: return "#" + t)[0].begins_with("#"), "Schichtzettel wird übersetzt (%s)" % roh)
+			break
+	for text in ["Die letzte Schicht", "· Tonbänder %d/%d", "· Schieber: stehen", "· Schieber: %d von %d richtig", "· Tonfolge: geschlagen", "· Tonfolge: offen",
+			"· Die Haspel auf der Förderinsel ist frei", "· Bleib bei der Haspel", "· Bleib bei der Haspel: %d %%", "· Der Obersteiger", "· Die Mutterader", "Die Grube schweigt",
+			"Tonband abspielen", "Das Band läuft", "Klangstab %d anschlagen", "Schieber stellen (steht auf %d)", "Misston. Die Grube hat es gehört.", "Die Ader schweigt.",
+			"Die Schieber stehen. Druck auf der Leitung.", "Die Haspel auf der Förderinsel ist frei.", "Die Haspel läuft. Bleib bei ihr.",
+			"Der Pfropfen ist gezogen. Etwas kommt mit herauf.", "Unter dir regt sich die Ader.", "Die Mutterader erwacht", "Das Herz liegt frei",
+			"Die Ader bäumt sich auf", Questwerk.SIEG_TEXT, Mutterader.NAME, Mutterader.TITEL, Mutterader.HINWEIS]:
+		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)
+	# Mutterader: drei Phasen, das Herz fällt je Phase nie unter die Schwelle
+	pruefe(LetzteSchicht.ader_phase(1.0) == 0 and LetzteSchicht.ader_phase(0.66) == 1 and LetzteSchicht.ader_phase(0.5) == 1 and LetzteSchicht.ader_phase(0.2) == 2, "Phasen der Ader nach ihrem Leben")
+	pruefe(is_equal_approx(LetzteSchicht.ader_treffer(1000.0, 1000.0, 5000.0, 0), 660.0), "Phase 1: ein Riesentreffer endet an der Schwelle")
+	pruefe(is_equal_approx(LetzteSchicht.ader_treffer(660.0, 1000.0, 5000.0, 1), 330.0) and LetzteSchicht.ader_treffer(330.0, 1000.0, 5000.0, 2) == 0.0, "Phase 2 bis zur nächsten Schwelle, Phase 3 bis null")
+	pruefe(is_equal_approx(LetzteSchicht.ader_treffer(900.0, 1000.0, 100.0, 0), 800.0), "ein gewöhnlicher Treffer zählt voll")
+	pruefe(LetzteSchicht.KNOTEN_LEBEN.size() == 3 and LetzteSchicht.SAAT_PAUSE.size() == 3 and LetzteSchicht.SAAT_ANZAHL.size() == 3 and LetzteSchicht.PULS_PAUSE.size() == 3
+		and LetzteSchicht.ADER_BRUT.size() == 3 and LetzteSchicht.ADER_BRUT_PAUSE.size() == 3 and Mutterader.FARBEN.size() == 3, "jede Phase hat ihre Zahlen")
+	pruefe(LetzteSchicht.SAAT_ANZAHL[2] > LetzteSchicht.SAAT_ANZAHL[0] and LetzteSchicht.PULS_PAUSE[2] < LetzteSchicht.PULS_PAUSE[0] and LetzteSchicht.KNOTEN_LEBEN[2] > LetzteSchicht.KNOTEN_LEBEN[0],
+		"spätere Phasen sind härter")
+	pruefe(Mutterader.KNOTEN_ORTE.size() >= LetzteSchicht.KNOTEN + 2, "mehr Plätze für Knoten als Knoten")
+	# Pulswelle: ein Ring, über den man springt
+	pruefe(LetzteSchicht.puls_trifft(10.0, 10.2, 0.0) and not LetzteSchicht.puls_trifft(10.0, 13.0, 0.0), "die Pulswelle trifft nur an ihrem Ring")
+	pruefe(not LetzteSchicht.puls_trifft(10.0, 10.0, LetzteSchicht.PULS_SPRUNG + 0.1), "wer springt, den trifft sie nicht")
+	pruefe(LetzteSchicht.PULS_WEITE / LetzteSchicht.PULS_TEMPO < LetzteSchicht.PULS_PAUSE[2], "eine Welle ist ausgelaufen, bevor die nächste kommt")
+	# Kristallsaat: zielt voraus, weitere Sporne in einer Reihe
+	zufall.seed = 3
+	var orte := LetzteSchicht.saat_orte(Vector3(0, 0, 0), Vector3(4.0, 0, 0), 5, zufall)
+	pruefe(orte.size() == 5 and orte[0].x > 2.0 and absf(orte[0].z) < 0.01, "die Saat zielt dorthin, wo der Läufer gleich ist (%s)" % orte[0])
+	var abstand := 99.0
+	for i in orte.size():
+		for k in range(i + 1, orte.size()):
+			abstand = minf(abstand, orte[i].distance_to(orte[k]))
+	pruefe(abstand > 1.0, "die Sporne stehen nicht aufeinander (%.1f m)" % abstand)
+	pruefe(LetzteSchicht.saat_orte(Vector3(5, 0, 5), Vector3.ZERO, 1, zufall)[0].is_equal_approx(Vector3(5, 0, 5)), "wer steht, bekommt sie unter die Füße")
+	pruefe(LetzteSchicht.SAAT_WARNUNG >= 1.0, "die Saat kündigt sich mindestens eine Sekunde an")
+	# Zwischenbosse: Schichtführer zwei Wellen vor jeder Bosswelle; Obersteiger nur über die Quest
+	pruefe(Wellen.ist_zwischenwelle(Wellen.BOSS_AB - Wellen.ZWISCHEN_VOR) and Wellen.ist_zwischenwelle(Wellen.BOSS_AB - Wellen.ZWISCHEN_VOR + Wellen.BOSS_ALLE), "Zwischenwellen: Welle 3, 8, …")
+	var gemischt := false
+	for w in range(1, 40):
+		gemischt = gemischt or (Wellen.ist_zwischenwelle(w) and Wellen.ist_bosswelle(w))
+	pruefe(not gemischt and not Wellen.ist_zwischenwelle(1) and not Wellen.ist_zwischenwelle(Wellen.BOSS_AB), "nie Zwischenboss und Boss in derselben Welle")
+	for art: String in ["schichtfuehrer", "obersteiger"]:
+		var d: Dictionary = Bosse.ARTEN[art]
+		pruefe(not Bosse.ETAGEN.has(art), "%s kommt nicht als Etagen-Boss" % art)
+		pruefe(ZombieKoerper.SORTEN.has(art) and Montur.SORTEN.has(art), "%s hat Aussehen und Ausrüstung" % art)
+		pruefe(Englisch.TEXTE.has(String(d.name)) and Englisch.TEXTE.has(String(d.titel)) and Englisch.TEXTE.has(String(d.text)) and Englisch.TEXTE.has(Bosse.ansage(art)),
+			"%s: Name, Titel, Hinweis und Ansage auf Englisch" % art)
+	pruefe(Bosse.punkte_fuer("schichtfuehrer") < Bosse.punkte_fuer("grubenvogt") and Bosse.splitter_fuer("schichtfuehrer") < Bosse.splitter_fuer("grubenvogt"), "der Zwischenboss bringt weniger als ein Etagen-Boss")
+	pruefe(float(Bosse.ARTEN.schichtfuehrer.leben) < float(Bosse.ARTEN.grubenvogt.leben) * 0.5 and float(Bosse.ARTEN.obersteiger.leben) > float(Bosse.ARTEN.grubenvogt.leben), "Schichtführer klein, Obersteiger größer als der Grubenvogt")
+	pruefe(Bosse.ansage("grubenvogt").contains("%s") and Bosse.ansage("gibtsnicht").contains("%s"), "Etagen-Bosse behalten die Ansage „Bosswelle: …“")
+	# Klänge der Quest sind gebacken
+	for art: String in Questklang.ARTEN:
+		pruefe(ResourceLoader.exists("res://klang/gebacken/quest_%s.wav" % art), "Questklang gebacken: %s" % art)
 
 
 func teste_schicht() -> void:

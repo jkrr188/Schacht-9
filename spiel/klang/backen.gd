@@ -7,6 +7,7 @@ extends SceneTree
 ##   godot --headless --path spiel --script res://klang/backen.gd -- bahn    nur Grubenbahn und Seilbahn
 ##   godot --headless --path spiel --script res://klang/backen.gd -- maschinen   nur die Stationsmaschinen
 ##   godot --headless --path spiel --script res://klang/backen.gd -- grusel      nur die Gruselklänge
+##   godot --headless --path spiel --script res://klang/backen.gd -- quest       nur die Klänge der Geheimquest
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
@@ -23,6 +24,12 @@ func _init() -> void:
 		for art in Gruselklang.ARTEN:
 			Gruselklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Gruselklang.pfad(art)))
 		print("Gruselklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
+	if "quest" in OS.get_cmdline_user_args():
+		for art in Questklang.ARTEN:
+			Questklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Questklang.pfad(art)))
+		print("Questklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 		quit()
 		return
 	if "maschinen" in OS.get_cmdline_user_args():
@@ -56,6 +63,9 @@ func _init() -> void:
 	for art in Gruselklang.ARTEN:
 		Gruselklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Gruselklang.pfad(art)))
 		print("grusel_%s gebacken" % art)
+	for art in Questklang.ARTEN:
+		Questklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Questklang.pfad(art)))
+		print("quest_%s gebacken" % art)
 	for art in Schussklang.ARTEN:
 		for v in Schussklang.VARIANTEN:
 			var wav := Schussklang.rechnen(art, v)

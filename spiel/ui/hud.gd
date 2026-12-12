@@ -74,6 +74,7 @@ var _schlaege: Array[Dictionary] = []   ## {von: Vector3, zeit: float}
 var _blitz := 0.0                      ## kurzes Aufflackern des roten Rands nach einem Schlag
 var _ende: Control
 var _ende_titel: Label
+var bossbalken: Bossbalken        ## nur im Wellen-Modus (Run: RunAnzeige)
 var _ende_text: Label
 var _ende_erfolge: Label
 var _ende_statistik := {}         ## fürs Neuschreiben, wenn Gerät oder Belegung wechseln
@@ -149,13 +150,14 @@ func verbinden_partie(b: Bunker) -> void:
 func _boss_verbinden(r: Regie) -> void:
 	r.boss_erscheint.connect(func(z: Zombie):
 		if Bosse.ist_boss(z.spezial):
-			ansage(tr("Bosswelle: %s") % tr(Bosse.name_von(z.spezial)), Bosse.farbe_von(z.spezial)))
+			var satz := tr(Bosse.ansage(z.spezial))
+			ansage(satz % tr(Bosse.name_von(z.spezial)) if satz.contains("%s") else satz, Bosse.farbe_von(z.spezial)))
 	r.boss_besiegt.connect(func(z: Zombie):
 		ansage(tr("%s ist besiegt") % tr(Bosse.name_von(z.spezial)), Color(0.5, 1.0, 0.55)))
-	var balken := Bossbalken.new()
-	balken.verbinden(r)
-	add_child(balken)
-	move_child(balken, 0)
+	bossbalken = Bossbalken.new()
+	bossbalken.verbinden(r)
+	add_child(bossbalken)
+	move_child(bossbalken, 0)
 
 
 ## Run: statt der Wellenzahl oben die Abschnitte, das Ziel und der Balken des Reaktorwesens (RunAnzeige).
@@ -625,6 +627,15 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		_ende_text.text = tr("%s\n%d Kills · %d Kopfschüsse · %d Punkte verdient\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\n%s") % [
 			Run.ende_zeile(statistik), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),
 			splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(), _ende_tasten(true, " · ".join(stufen))]
+		return
+	if statistik.get("sieg", false):
+		# Geheimquest geschafft: Die Partie endet mit dem Sieg über die Mutterader
+		_ende_titel.text = "Die Grube schweigt"
+		_ende_titel.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
+		_ende_text.text = tr("%s\nWelle %d · %d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\n%s") % [
+			tr(String(statistik.get("sieg_text", ""))), statistik.get("welle", 0), statistik.get("kills", 0), statistik.get("kopfschuesse", 0),
+			statistik.get("punkte", 0), zeit / 60, zeit % 60, splitter, Steuerung.skilltree.splitter, Steuerung.skilltree.ziel_text(),
+			_ende_tasten(false, " · ".join(stufen))]
 		return
 	_ende_text.text = tr("Welle %d erreicht\n%d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\n%s") % [
 		statistik.get("welle", 0), statistik.get("kills", 0), statistik.get("kopfschuesse", 0), statistik.get("punkte", 0),

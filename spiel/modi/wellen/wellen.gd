@@ -22,6 +22,7 @@ const TEMPO := [Vector2(1.0, 1.45), Vector2(2.3, 2.8), Vector2(3.9, 4.5)]
 const BOSS_AB := 5
 const BOSS_ALLE := 5
 const BOSS_ANTEIL := 0.5
+const ZWISCHEN_VOR := 2       ## so viele Wellen vor der Bosswelle kommt der kleine Boss der Kristallgrube
 
 
 static func anzahl(welle: int) -> int:
@@ -34,6 +35,11 @@ static func anzahl(welle: int) -> int:
 
 static func ist_bosswelle(welle: int) -> bool:
 	return welle >= BOSS_AB and (welle - BOSS_AB) % BOSS_ALLE == 0
+
+
+## Zwischenwelle: zwei Wellen vor jeder Bosswelle (3, 8, 13 …) führt in der Kristallgrube ein Schichtführer die Welle an.
+static func ist_zwischenwelle(welle: int) -> bool:
+	return welle >= BOSS_AB - ZWISCHEN_VOR and (welle - (BOSS_AB - ZWISCHEN_VOR)) % BOSS_ALLE == 0
 
 
 ## Die wievielte Bosswelle das ist (1, 2, …); 0 vor der ersten.

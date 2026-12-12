@@ -31,6 +31,7 @@ var zu_spawnen := 0
 var lebend: Array[Zombie] = []
 var statistik := {"welle": 0, "kills": 0, "kopfschuesse": 0, "punkte": 0, "zeit": 0.0, "bosse": 0}
 var boss: Zombie               ## der Boss der laufenden (oder letzten) Bosswelle
+var endkampf := false          ## die Mutterader kämpft (quest/questwerk.gd): keine neuen Wellen, Musik in der Boss-Schicht
 var bosswellen_an := true      ## der Run hat seine eigenen Bosse (RunRegie)
 
 var _pause := Wellen.PAUSE_ERSTE
@@ -40,6 +41,7 @@ var _pruef_zeit := 1.0
 var _zufall := RandomNumberGenerator.new()
 var _gesehen := {}             ## Arten von Spezialgegnern, die schon angekündigt wurden
 var _boss_in := -1.0           ## Sekunden, bis der Boss der laufenden Welle kommt; < 0: kommt keiner (mehr)
+var _boss_art := ""            ## welcher Boss dann kommt ("" = der Boss der Etage)
 var _helferliste: Array[String] = []   ## Helfer, die der Boss gerufen hat und die noch kommen (Art der Spezialgegner)
 var _bis_helfer := 0.0
 
@@ -57,6 +59,8 @@ func _physics_process(delta: float) -> void:
 	if vorbei:
 		return
 	statistik.zeit += delta
+	if endkampf:
+		return   # das Finale der Geheimquest gehört der Mutterader und ihrer Brut
 	if not laeuft:
 		_pause -= delta
 		if _pause <= 0.0:
@@ -65,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	_bis_naechster -= delta
 	if _boss_in >= 0.0:
 		_boss_in -= delta
-		if _boss_in < 0.0 and not boss_rufen():
+		if _boss_in < 0.0 and not boss_rufen(_boss_art):
 			_boss_in = 0.5   # gerade kein Einstieg frei: gleich noch mal
 	_helfer_schicken(delta)
 	if zu_spawnen > 0 and _bis_naechster <= 0.0 and lebend.size() < Wellen.max_gleichzeitig(stufe):
@@ -90,8 +94,13 @@ func _naechste_welle() -> void:
 	statistik.welle = welle
 	zu_spawnen = Wellen.anzahl(welle)
 	_boss_in = -1.0
+	_boss_art = ""
 	if bosswellen_an and Wellen.ist_bosswelle(welle):
 		zu_spawnen = Wellen.anzahl_mit_boss(welle)
+		_boss_in = BOSS_NACH
+	elif bosswellen_an and Wellen.ist_zwischenwelle(welle) and BunkerPlan.etage_von(bunker.spieler.global_position.y) == 0:
+		# Kristallgrube: Zwei Wellen vor dem Boss führt ein Schichtführer die Welle an
+		_boss_art = "schichtfuehrer"
 		_boss_in = BOSS_NACH
 	_bis_naechster = 1.5
 	bunker.spieler.tarnung.neu_wittern()   # neue Zombies streifen erst wieder weit herum
@@ -237,17 +246,23 @@ func _nachzuegler_pruefen() -> void:
 
 ## Der Boss der Etage, auf der der Spieler steht, bricht aus einem Einstieg herein (eher weit weg) und ist sofort auf
 ## der Jagd. Gibt false zurück, wenn gerade kein Einstieg passt.
-func boss_rufen() -> bool:
+## art: "" = der Boss der Etage des Spielers. ort: dort erscheint er (sonst aus einem Einstieg in der Nähe).
+func boss_rufen(art := "", ort := Vector3.INF) -> bool:
 	var sp := bunker.spieler
-	var e := _boss_einstieg(sp.global_position, BOSS_ABSTAND)
-	if e == null:
-		return false
-	var art := Bosse.fuer_etage(BunkerPlan.etage_von(sp.global_position.y))
+	var e: Einstieg = null
+	if ort == Vector3.INF:
+		e = _boss_einstieg(sp.global_position, BOSS_ABSTAND)
+		if e == null:
+			return false
+		ort = e.ausgang
+	if art == "":
+		art = Bosse.fuer_etage(BunkerPlan.etage_von(sp.global_position.y))
 	var z := Zombie.new().einrichten(zombie_werte(Bosse.werte(art, stufe, welle, sp)))
 	var verhalten := Bosse.ausstatten(z, art, stufe)
 	bunker.add_child(z)
-	z.sofort_da(e.ausgang)
-	e.frei_ab = Time.get_ticks_msec() / 1000.0 + EINSTIEG_PAUSE
+	z.sofort_da(ort)
+	if e != null:
+		e.frei_ab = Time.get_ticks_msec() / 1000.0 + EINSTIEG_PAUSE
 	anmelden(z)
 	z.gestorben.connect(_boss_tot)
 	verhalten.helfer_rufen.connect(_helfer_rufen)
@@ -326,12 +341,28 @@ func _helfer_schicken(delta: float) -> void:
 ## Der Boss ist besiegt: Punkte, Kernsplitter zum Einsammeln, Statistik.
 func _boss_tot(z: Zombie, _zone: StringName) -> void:
 	statistik["bosse"] = int(statistik.get("bosse", 0)) + 1
-	bunker.konto.gutschrift(Bosse.PUNKTE)
+	bunker.konto.gutschrift(Bosse.punkte_fuer(z.spezial))
 	if bunker.talente:
-		for i in Bosse.SPLITTER:
+		for i in Bosse.splitter_fuer(z.spezial):
 			bunker.talente._fund_bei(z.global_position)
 	Effekte.lichtblitz(bunker, z.global_position + Vector3(0, 1.5, 0), Bosse.farbe_von(z.spezial), 5.0, 9.0, 1.2)
 	boss_besiegt.emit(z)
+
+
+## Sieg: Die Geheimquest der Kristallgrube ist geschafft (quest/questwerk.gd). Die Partie endet wie beim Tod, nur
+## steht im Endbild der Sieg; text = die Zeile darunter.
+func sieg(text := "") -> void:
+	if vorbei:
+		return
+	vorbei = true
+	laeuft = false
+	statistik.punkte = bunker.konto.verdient
+	statistik["sieg"] = true
+	statistik["sieg_text"] = text
+	for z: Zombie in lebend.duplicate():
+		if is_instance_valid(z) and not z.ist_tot():
+			z.treffer(1.0e6, &"koerper", z.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	partie_vorbei.emit(statistik)
 
 
 func spieler_gestorben() -> void:

@@ -72,6 +72,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_geisterschicht()
 	Engine.time_scale = 1.0
+	await teste_quest_allein()
+	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_spezialgegner_im_testraum()
@@ -942,6 +944,334 @@ func teste_grusel(b: Bunker) -> void:
 	sp.global_position = zurueck
 	sp.reset_physics_interpolation()
 	await warte(0.2)
+
+
+## Die Geheimquest der Kristallgrube von den Tonbändern bis zum Sieg, mit eigenem Bunker (… -- nur=quest_allein).
+func teste_quest_allein() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	await warte(0.5)   # das Netz ist gebacken, der Server gleicht es erst im nächsten Schritt ab
+	await teste_quest(b)
+	Engine.time_scale = 1.0
+	# der lange Todesklang der Ader läuft noch: anhalten, sonst meldet Godot beim Beenden eine belegte Ressource
+	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
+		(k as AudioStreamPlayer3D).stop()
+	await warte(0.2)
+
+
+func teste_quest(b: Bunker) -> void:
+	var sp := b.spieler
+	var q := b.quest
+	pruefe(q != null and q.aktiv and q.logik.schritt == LetzteSchicht.Schritt.VERBORGEN, "die Geheimquest ist da und verborgen")
+	if q == null:
+		return
+	b.regie.set_physics_process(false)
+	for k: Zombie in b.regie.lebend.duplicate():
+		k.zurueckziehen()
+	sp.gesundheit.maximum = 1.0e9   # hier wird viel ausgeteilt; gemessen wird nur, ob etwas ankommt
+	sp.gesundheit.wert = 1.0e9
+	sp.gesundheit.rate = 0.0        # ohne Heilung, sonst verfälscht sie die Messung
+	sp.anzug.schild = 0
+	var karte := b.get_world_3d().navigation_map
+	var gleis := BunkerPlan.gleis_punkte()
+	# --- die Geräte stehen in ihren Stationen, frei zugänglich ---
+	pruefe(q.baender.size() == LetzteSchicht.BAENDER.size() and q.raeder.size() == LetzteSchicht.SCHIEBER.size() and q.staebe.size() == LetzteSchicht.STAEBE
+		and q.haspel != null and q.ader != null, "sechs Tonbänder, drei Schieber, vier Klangstäbe, Haspel und Mutterader")
+	if q.baender.size() != LetzteSchicht.BAENDER.size() or q.haspel == null or q.ader == null:
+		return
+	pruefe(q._zettel != null and not q._zettel.visible, "der Schichtzettel zeigt noch nichts von der Quest")
+	var geraete: Array[Node3D] = [q.haspel]
+	for i in q.baender.size():
+		var band := q.baender[i]
+		geraete.append(band)
+		var raum := BunkerPlan.raum(String(LetzteSchicht.BAENDER[i].raum))
+		pruefe((raum.rechteck as Rect2).grow(0.1).has_point(Vector2(band.global_position.x, band.global_position.z)) and BunkerPlan.etage_von(band.global_position.y) == 0,
+			"Band %d hängt in: %s" % [i + 1, raum.name])
+	for eintrag: Array in Questbau.RAEDER:
+		var rad: Stellrad = q.raeder.get(eintrag[0])
+		pruefe(rad != null and (BunkerPlan.raum(String(eintrag[1])).rechteck as Rect2).grow(0.1).has_point(Vector2(rad.global_position.x, rad.global_position.z)),
+			"Schieber %s steht in: %s" % [eintrag[0], eintrag[1]])
+		geraete.append(rad)
+	for stab in q.staebe:
+		geraete.append(stab)
+	for g in geraete:
+		var vor := g.global_position + g.global_basis.z * 1.3
+		var nah := NavigationServer3D.map_get_closest_point(karte, vor)
+		var einstieg := INF
+		for e in b.einstiege:
+			einstieg = minf(einstieg, (e.ausgang as Vector3).distance_to(g.global_position))
+		var schiene := INF
+		for p in gleis:
+			schiene = minf(schiene, Vector2(p.x - g.global_position.x, p.z - g.global_position.z).length())
+		pruefe(Vector2(nah.x - vor.x, nah.z - vor.z).length() < 0.6 and einstieg > 2.5 and schiene > 1.6,
+			"%s bei %s: davor ist Platz, kein Einstieg (%.1f m) und kein Gleis (%.1f m) daneben" % [g.get_script().get_global_name(), g.global_position.snapped(Vector3.ONE * 0.1), einstieg, schiene])
+	pruefe(BunkerPlan.bereich_von(q.haspel.global_position + Vector3(0, 0.5, 0)) == BunkerPlan.KRATER
+		and Vector2(q.haspel.global_position.x - BunkerPlan.krater_mitte().x, q.haspel.global_position.z - BunkerPlan.krater_mitte().z).length() < BunkerPlan.INSEL_RADIUS - 0.8,
+		"die Haspel steht auf der Förderinsel")
+	pruefe(q._pfropfen.global_position.distance_to(q._unten) < 0.6 and q._unten.distance_to(b.anker.mutterader) < 6.0, "der Pfropfen steckt in der Mutterader")
+	pruefe(q.haspel.punkt.hindernis(sp) == "Verriegelt" and not q.ader.wach and Mutterader.aktive == null, "die Haspel ist verriegelt, die Ader schläft")
+	# --- Tonbänder ---
+	var band0 := q.baender[0]
+	_spieler_hin(sp, band0.global_position + band0.global_basis.z * 1.5 + Vector3(0, 0.05, 0), 1.0, false)
+	await warte(0.6)
+	var stand: int = b.konto.stand
+	pruefe(band0.punkt.kosten == 0 and band0.punkt.hindernis(sp) == "", "das Tonband kostet nichts")
+	pruefe(band0.punkt.benutzen(sp) and band0.laeuft, "E wirft das Band an")
+	pruefe(q.logik.schritt == LetzteSchicht.Schritt.SUCHEN and b.konto.stand == stand + LetzteSchicht.BAND_PUNKTE, "das erste Band deckt die Quest auf und bringt Punkte")
+	pruefe(band0.punkt.hindernis(sp) == "Das Band läuft", "solange es läuft, startet es nicht neu")
+	pruefe(await warte_bis(func(): return q.untertitel.text() != "", 3.0), "nach dem Anlauf steht die erste Zeile als Untertitel da")
+	pruefe(q.untertitel.text().contains(q.logik.band_zeilen(0)[0]), "… mit dem Text des Bands (%s)" % q.untertitel.text().left(40))
+	pruefe(q._zettel.visible and q._zettel.zeilen().size() == 4 and String(q._zettel.zeilen()[1][0]).contains("1/6"), "der Schichtzettel führt jetzt die Quest (%s)" % [q._zettel.zeilen()])
+	q.band_anwerfen(1)
+	pruefe(not band0.laeuft and q.baender[1].laeuft and q.logik.gehoert.size() == 2, "ein zweites Band hält das erste an")
+	q.baender[1].anhalten()
+	stand = b.konto.stand
+	pruefe(band0.punkt.benutzen(sp) and band0.laeuft and b.konto.stand == stand, "noch einmal hören geht, bringt aber keine Punkte mehr")
+	Engine.time_scale = 8.0
+	pruefe(await warte_bis(func(): return not band0.laeuft, 120.0), "das Band läuft bis zum Ende und hält dann an")
+	Engine.time_scale = 1.0
+	# --- Schieber ---
+	stand = b.konto.stand
+	for kennung: String in LetzteSchicht.SCHIEBER:
+		var rad: Stellrad = q.raeder[kennung]
+		_spieler_hin(sp, rad.global_position + rad.global_basis.z * 1.4 + Vector3(0, 0.05, 0), 1.0, false)
+		await warte(0.3)
+		var vorher := rad.wert
+		pruefe(vorher == int(q.logik.schieber_ist[kennung]) and vorher != int(q.logik.schieber_soll[kennung]) and rad.punkt.kosten == 0, "Schieber %s steht am Anfang falsch (auf %d)" % [kennung, vorher])
+		pruefe(rad.punkt.benutzen(sp) and rad.wert == vorher % LetzteSchicht.STUFEN + 1 and rad.punkt.text.contains(str(rad.wert)), "E dreht ihn eine Stellung weiter (%s)" % rad.punkt.text)
+		for i in LetzteSchicht.STUFEN:
+			if rad.wert == int(q.logik.schieber_soll[kennung]):
+				break
+			rad.punkt.benutzen(sp)
+		pruefe(rad.wert == int(q.logik.schieber_soll[kennung]), "… bis zur Stellung vom Tonband (%d)" % rad.wert)
+		if kennung != LetzteSchicht.SCHIEBER[-1]:
+			pruefe(not q.logik.schieber_fertig and not rad.eingerastet and q.haspel_hindernis() == "Verriegelt", "solange einer fehlt, rastet nichts ein")
+	pruefe(q.logik.schieber_fertig and b.konto.stand == stand + LetzteSchicht.SCHRITT_PUNKTE, "alle drei stehen: Druck auf der Leitung, Punkte")
+	for rad: Stellrad in q.raeder.values():
+		pruefe(rad.eingerastet and not rad.punkt.aktiv, "Schieber %s ist eingerastet" % rad.kennung)
+	pruefe(q.haspel.punkt.hindernis(sp) == "Die Ader hält das Seil fest" and q.logik.schritt == LetzteSchicht.Schritt.SUCHEN, "ohne die Tonfolge hält die Ader das Seil")
+	# --- Tonfolge an den Klangstäben ---
+	var folge: Array[int] = q.logik.folge_soll.duplicate()
+	var stab_a := q.staebe[folge[0] - 1]
+	_spieler_hin(sp, stab_a.global_position + stab_a.global_basis.z * 2.0 + Vector3(0, 0.05, 0), 1.0, false)
+	await warte(0.5)
+	var treffbar := 0
+	for stab in q.staebe:
+		for fl in stab.find_children("*", "Area3D", true, false):
+			if (fl as Area3D).collision_layer == Schiessding.EBENE and (fl as Area3D).has_meta(&"ziel"):
+				treffbar += 1
+	pruefe(treffbar == LetzteSchicht.STAEBE, "jeden Stab kann man auch anschießen (%d)" % treffbar)
+	var hoerer := _sucher(b, sp, stab_a.global_position + stab_a.global_basis.z * 6.0 + Vector3(0, 0.05, 0))
+	hoerer.set_physics_process(false)
+	hoerer.suchen_bei(hoerer.global_position)
+	pruefe(hoerer.zustand == Zombie.Zustand.SUCHEN and hoerer.such_grund == Zombie.Grund.WITTERUNG, "ein Zombie im Labor sucht noch ahnungslos")
+	stand = b.konto.stand
+	pruefe(q.staebe[folge[1] - 1].punkt.benutzen(sp) and q.logik.folge_ist.is_empty() and not q.logik.folge_fertig, "falscher Stab zuerst: Misston, die Folge beginnt von vorn")
+	pruefe(hoerer.zustand == Zombie.Zustand.JAGEN or hoerer.such_grund == Zombie.Grund.GERAEUSCH, "den Misston hört die Grube: Wer nah steht, weiß jetzt, wo man ist")
+	hoerer.queue_free()
+	await warte(0.5)
+	stab_a.beschossen(stab_a.global_position, Vector3.FORWARD, 30.0)
+	pruefe(q.logik.folge_ist == [folge[0]], "ein Schuss schlägt den ersten Stab an")
+	for i in range(1, folge.size()):
+		pruefe(q.staebe[folge[i] - 1].punkt.benutzen(sp), "Stab %d angeschlagen" % folge[i])
+	pruefe(q.logik.folge_fertig and b.konto.stand == stand + LetzteSchicht.SCHRITT_PUNKTE, "die Folge vom Tonband stimmt: Die Ader schweigt, Punkte")
+	pruefe(q.staebe.all(func(st: Klangstab) -> bool: return not st.punkt.aktiv), "danach bleiben die Stäbe stumm")
+	pruefe(q.logik.schritt == LetzteSchicht.Schritt.HASPEL and String(q._zettel.zeilen()[-1][0]).contains("Haspel"), "die Haspel ist frei (%s)" % [q._zettel.zeilen()])
+	# --- Haspel: läuft nur unter Aufsicht, die Grube schickt ihre Toten ---
+	var haspel := q.haspel
+	var bei := haspel.global_position + haspel.global_basis.z * 2.0 + Vector3(0, 0.05, 0)
+	_spieler_hin(sp, bei, 1.0, false)
+	await warte(0.6)
+	pruefe(haspel.punkt.hindernis(sp) == "" and haspel.punkt.benutzen(sp), "E wirft die Haspel an")
+	pruefe(q.logik.schritt == LetzteSchicht.Schritt.VERTEIDIGEN and not haspel.punkt.aktiv and q.is_processing(), "jetzt heißt es: bei ihr bleiben")
+	q._bis_brut = 1.0e9   # die Brut hier von Hand, damit der Test nicht würfelt
+	await warte(1.0)
+	pruefe(q.haspel_stand > 0.5 and haspel.soll > 0.5, "mit jemandem daneben läuft das Seil (%.1f s)" % q.haspel_stand)
+	pruefe(q._pfropfen.global_position.y > q._unten.y - 0.01 and String(q._zettel.zeilen()[-1][0]).contains("%"), "der Schichtzettel zählt mit (%s)" % q._zettel.zeilen()[-1][0])
+	var einer := q.brut_schicken()
+	pruefe(einer != null and einer.verwest and einer.global_position.distance_to(haspel.global_position) < 40.0 and q.brut.has(einer), "ein Toter steht auf dem Steg auf")
+	if einer != null:
+		var kennung := einer.get_instance_id()
+		pruefe(await warte_bis(func(): return instance_from_id(kennung) != null and not (instance_from_id(kennung) as Zombie).lauert, 2.0), "… und stürmt los")
+		einer.treffer(1.0e6, &"kopf", einer.global_position + Vector3(0, 1.6, 0), Vector3.FORWARD)
+	q.haspel_stand = 20.0
+	_spieler_hin(sp, BunkerPlan.START, 1.0, false)
+	await warte(1.2)
+	pruefe(q.haspel_stand < 20.0 and q.haspel_stand > 18.5 and haspel.soll < 0.5, "geht man weg, steht sie und das Seil läuft langsam zurück (%.1f s)" % q.haspel_stand)
+	_spieler_hin(sp, bei, 1.0, false)
+	q.haspel_stand = LetzteSchicht.HASPEL_DAUER * LetzteSchicht.FUEHRER_BEI - 0.5
+	pruefe(await warte_bis(func(): return q.fuehrer_gerufen and is_instance_valid(b.regie.boss), 4.0), "bei der Hälfte kommt der Schichtführer dazu")
+	var fuehrer := b.regie.boss
+	if is_instance_valid(fuehrer):
+		fuehrer.set_physics_process(false)
+		for i in 4:
+			await physics_frame
+		var sf := Bosse.verhalten(fuehrer) as Schichtfuehrer
+		pruefe(fuehrer.spezial == "schichtfuehrer" and fuehrer.boss and sf != null and b.hud.bossbalken.boss == fuehrer, "er hat seinen Balken im HUD")
+		pruefe(fuehrer._figur.ausruestung.size() == Montur.SORTEN.schichtfuehrer.size(), "er trägt Helm und Lampe")
+		var laeufer := _sucher(b, sp, fuehrer.global_position + Vector3(1.5, 0, 0))
+		laeufer.set_physics_process(false)
+		var fern := _sucher(b, sp, bei + Vector3(0.5, 0, 0.5))
+		fern.set_physics_process(false)
+		if sf != null:
+			pruefe(fern.global_position.distance_to(fuehrer.global_position) > Schichtfuehrer.TREIBEN_WEITE, "der zweite Zombie steht weit vom Schichtführer (%.1f m)" % fern.global_position.distance_to(fuehrer.global_position))
+			pruefe(sf.antreiben() >= 1 and is_equal_approx(laeufer.bremse, Schichtfuehrer.TREIBEN_TEMPO) and is_equal_approx(fern.bremse, 1.0), "er treibt an: Wer bei ihm steht, rennt schneller")
+			fuehrer.treffer(1.0e6, &"kopf", fuehrer.global_position + Vector3(0, 1.8, 0), Vector3.FORWARD)
+			pruefe(is_equal_approx(laeufer.bremse, Schichtfuehrer.STOCKEN), "fällt er, stockt seine Schicht")
+			Engine.time_scale = 4.0
+			await warte(Schichtfuehrer.STOCKEN_DAUER + 0.6)
+			Engine.time_scale = 1.0
+			pruefe(is_equal_approx(laeufer.bremse, 1.0), "… und läuft nach ein paar Sekunden wie zuvor")
+		laeufer.queue_free()
+		fern.queue_free()
+	stand = b.konto.stand
+	q.haspel_stand = LetzteSchicht.HASPEL_DAUER - 0.8
+	pruefe(await warte_bis(func(): return q.logik.schritt == LetzteSchicht.Schritt.OBERSTEIGER, 4.0), "nach einer Minute ist das Seil oben")
+	pruefe(q._pfropfen.global_position.distance_to(q._oben) < 0.6 and haspel.soll < 0.5 and b.konto.stand == stand + LetzteSchicht.SCHRITT_PUNKTE, "der Pfropfen hängt unter dem Ausleger, die Haspel steht")
+	# --- der Obersteiger ---
+	pruefe(await warte_bis(func(): return is_instance_valid(q.obersteiger), 6.0), "kurz darauf steigt der Obersteiger aus")
+	var ober := q.obersteiger
+	if not is_instance_valid(ober):
+		return
+	ober.set_physics_process(false)
+	for i in 4:
+		await physics_frame
+	var ov := Bosse.verhalten(ober) as Obersteiger
+	pruefe(ober.spezial == "obersteiger" and ober.boss and ov != null and b.hud.bossbalken.boss == ober, "er ist ein Boss mit Balken")
+	pruefe(ober.global_position.distance_to(haspel.global_position) < 9.0 and absf(ober.global_position.y - haspel.global_position.y) < 1.0, "er steht auf der Förderinsel (%s)" % ober.global_position)
+	pruefe(ober._figur.ausruestung.size() == Montur.SORTEN.obersteiger.size(), "Emaillehelm, Schulterkristall und Häckel")
+	if ov == null:
+		return
+	var wert: float = sp.gesundheit.wert
+	var saat := ov.kristallsaat(sp)
+	pruefe(saat.size() == Obersteiger.SAAT_SPORNE and ov.saaten == 1, "Kristallsaat: drei Sporne kündigen sich an")
+	pruefe(saat[0].global_position.distance_to(sp.global_position) < 0.8 and not saat[0].auf, "der erste unter den Füßen dessen, der stehen bleibt")
+	await warte(LetzteSchicht.SAAT_WARNUNG + 0.5)
+	pruefe(sp.gesundheit.wert < wert, "wer stehen bleibt, den trifft der Sporn (%.0f)" % (wert - sp.gesundheit.wert))
+	var gerufen := ov.schichtruf()
+	pruefe(gerufen >= 1 and ov.gerufene.size() == gerufen and ov.rufe == 1, "Schichtruf: Tote stehen um ihn auf (%d)" % gerufen)
+	var gerufene: Array[Zombie] = ov.gerufene.duplicate()
+	var kristall: Schwachstelle = null
+	for st in ober.find_children("*", "Schwachstelle", true, false):
+		if (st as Schwachstelle).art == "schulterkristall":
+			kristall = st
+	pruefe(kristall != null and not ov.kristall_ab, "der Kristall in seinem Rücken ist eine Schwachstelle")
+	if kristall != null:
+		var vorher_leben := ober.leben
+		kristall.beschossen(kristall.global_position, Vector3.FORWARD, kristall.leben + 10.0)
+		pruefe(ov.kristall_ab and kristall.kaputt and ov.ist_betaeubt(), "zerschossen bricht er ab, der Obersteiger taumelt")
+		pruefe(ober.leben < vorher_leben and not ober.ist_tot(), "Treffer auf den Kristall tun ihm besonders weh (%.0f)" % (vorher_leben - ober.leben))
+	ober.set_physics_process(true)
+	ober.treffer(ober.leben - ober.max_leben * 0.62, &"koerper", ober.global_position + Vector3(0, 1.2, 0), Vector3.FORWARD)
+	pruefe(await warte_bis(func(): return ov.einfahrten == 1, 3.0), "bei zwei Dritteln fährt er in den Fels")
+	pruefe(ov.zug_jetzt == Obersteiger.Zug.IM_FELS and ober.collision_layer == 0, "im Fels ist er nicht zu treffen")
+	pruefe(await warte_bis(func(): return ov.zug_jetzt != Obersteiger.Zug.IM_FELS, Obersteiger.EINFAHREN_DAUER + 3.0), "… und bricht woanders wieder heraus")
+	pruefe(ober.collision_layer != 0 and ober._figur.visible, "dann steht er wieder da")
+	ober.treffer(1.0e6, &"kopf", ober.global_position + Vector3(0, 2.0, 0), Vector3.FORWARD)
+	pruefe(q.logik.schritt == LetzteSchicht.Schritt.MUTTERADER and gerufene.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()), "er fällt, seine Schicht fällt mit ihm")
+	for z: Zombie in b.regie.lebend.duplicate():
+		if is_instance_valid(z) and not z.ist_tot():
+			z.treffer(1.0e6, &"koerper", z.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	# --- die Mutterader ---
+	var ader := q.ader
+	var hin := ((BunkerPlan.krater_mitte() - ader.global_position) * Vector3(1, 0, 1)).normalized()
+	var grund := -BunkerPlan.KRATER_TIEFE
+	var platz := ader.global_position + hin.rotated(Vector3.UP, deg_to_rad(-75.0)) * 10.0
+	platz.y = grund + 0.05
+	_spieler_hin(sp, platz, 1.0, false)
+	pruefe(await warte_bis(func(): return ader.wach, 7.0), "wenige Sekunden später erwacht die Mutterader")
+	pruefe(b.regie.endkampf and b.hud.bossbalken.boss == ader and Mutterader.aktive == ader, "das Finale gehört ihr: keine Wellen, ihr Balken im HUD")
+	pruefe(ader.knoten.size() == LetzteSchicht.KNOTEN and not ader.offen and ader.phase == 0, "drei Knoten brechen aus dem Grund, das Herz ist zu")
+	ader._bis_saat = 1.0e9   # Angriffe hier von Hand, damit der Test nicht würfelt
+	ader._bis_puls = 1.0e9
+	ader._bis_brut = 1.0e9
+	await warte(2.6)
+	var leben := ader.leben
+	pruefe(not ader.treffer(500.0, &"koerper", ader.herz_ort(), Vector3.UP) and is_equal_approx(ader.leben, leben), "die Schale hält jeden Schuss ab")
+	wert = sp.gesundheit.wert
+	var sporne := ader.saat(sp)
+	pruefe(sporne.size() == int(LetzteSchicht.SAAT_ANZAHL[0]), "Kristallsaat der Ader: in Phase 1 ein Sporn")
+	await warte(LetzteSchicht.SAAT_WARNUNG + 0.5)
+	pruefe(absf(wert - sp.gesundheit.wert - LetzteSchicht.SAAT_SCHADEN) < 0.5, "wer stehen bleibt, verliert %d Leben (%.0f)" % [int(LetzteSchicht.SAAT_SCHADEN), wert - sp.gesundheit.wert])
+	wert = sp.gesundheit.wert
+	ader.saat(sp)
+	_spieler_hin(sp, platz + hin * 4.0, 1.0, false)
+	await warte(LetzteSchicht.SAAT_WARNUNG + 0.5)
+	pruefe(absf(sp.gesundheit.wert - wert) < 0.5, "wer ausweicht, den trifft sie nicht")
+	_spieler_hin(sp, platz, 1.0, false)
+	await warte(0.3)
+	wert = sp.gesundheit.wert
+	ader.puls()
+	pruefe(ader.pulse == 1 and ader._wellen.size() == 1, "Pulswelle: ein Ring läuft über den Grund")
+	await warte(Vector2(platz.x - ader.global_position.x, platz.z - ader.global_position.z).length() / LetzteSchicht.PULS_TEMPO + 0.6)
+	pruefe(absf(wert - sp.gesundheit.wert - LetzteSchicht.PULS_SCHADEN) < 0.5, "wer am Boden steht, den trifft sie einmal (%.0f)" % (wert - sp.gesundheit.wert))
+	wert = sp.gesundheit.wert
+	_spieler_hin(sp, platz + Vector3(0, 6.0, 0), 1.0, false)   # so hoch wie auf dem Steg: dort erreicht ihn die Welle nicht
+	sp.set_physics_process(false)
+	ader.puls()
+	await warte(Vector2(platz.x - ader.global_position.x, platz.z - ader.global_position.z).length() / LetzteSchicht.PULS_TEMPO + 0.6)
+	sp.set_physics_process(true)
+	_spieler_hin(sp, platz, 1.0, false)
+	pruefe(absf(sp.gesundheit.wert - wert) < 0.5, "wer über ihr ist, den trifft sie nicht")
+	var brut := ader.brueten()
+	pruefe(brut >= 1 and ader.brut.size() == brut and brut <= int(LetzteSchicht.ADER_BRUT[0]), "die Ader hebt Tote aus dem Grund (%d)" % brut)
+	for z: Zombie in ader.brut:
+		z.schaden = 0.0
+	# Knoten: Schüsse und Granaten zählen, alle zerschlagen legt das Herz frei
+	var k0: Adernknoten = ader.knoten[0]
+	var k_leben := k0.leben
+	k0.beschossen(k0.spitze(), Vector3.FORWARD, 60.0)
+	pruefe(is_equal_approx(k0.leben, k_leben - 60.0), "ein Schuss zählt am Knoten")
+	Mutterader.druck(k0.global_position + Vector3(0, 1.0, 0), 4.0, func(_abstand: float) -> float: return 50.0)
+	pruefe(is_equal_approx(k0.leben, k_leben - 110.0), "die Druckwelle einer Granate auch")
+	stand = b.konto.stand
+	for k: Adernknoten in ader.knoten.duplicate():
+		k.treffer(1.0e5, k.spitze())
+	pruefe(ader.knoten.is_empty() and ader.offen and b.konto.stand == stand + 50 * LetzteSchicht.KNOTEN, "alle Knoten zerschlagen: Das Herz liegt frei")
+	pruefe(not ader.treffer(300.0, &"koerper", ader.herz_ort(), Vector3.UP) and is_equal_approx(ader.leben, leben - 300.0), "jetzt zählt jeder Treffer")
+	ader._offen_rest = 0.05
+	await warte(0.4)
+	pruefe(not ader.offen and ader.knoten.size() == LetzteSchicht.KNOTEN and ader.phase == 0, "wer trödelt, dem schließt es sich wieder, die Knoten wachsen nach")
+	for phase in [1, 2]:
+		for k: Adernknoten in ader.knoten.duplicate():
+			k.treffer(1.0e5, k.spitze())
+		pruefe(ader.offen, "Phase %d: Herz wieder frei" % phase)
+		ader.treffer(1.0e6, &"koerper", ader.herz_ort(), Vector3.UP)
+		pruefe(not ader.tot and is_equal_approx(ader.leben, ader.max_leben * float(LetzteSchicht.ADER_PHASEN[phase - 1])) and ader.phase == phase and not ader.offen,
+			"an der Schwelle schließt sich das Herz, Phase %d beginnt (%.0f Leben)" % [phase + 1, ader.leben])
+		pruefe(ader.farbe() == Mutterader.FARBEN[phase] and ader.knoten.size() == LetzteSchicht.KNOTEN and is_equal_approx(ader.knoten[0].max_leben, float(LetzteSchicht.KNOTEN_LEBEN[phase])),
+			"neue Farbe, härtere Knoten")
+		ader._bis_saat = 1.0e9
+		ader._bis_puls = 1.0e9
+		ader._bis_brut = 1.0e9
+		await warte(0.2)
+	pruefe(ader._wasser_geschickt, "in der letzten Phase steigt das Wasser")
+	pruefe(ader.saat(sp).size() == int(LetzteSchicht.SAAT_ANZAHL[2]), "jetzt fünf Sporne auf einmal")
+	_spieler_hin(sp, platz + hin * 6.0 + Vector3(0, 8.0, 0), 1.0, false)
+	sp.set_physics_process(false)
+	await warte(0.1)
+	# --- Sieg ---
+	var ende := [{}]
+	b.regie.partie_vorbei.connect(func(s): ende[0] = s)
+	for k: Adernknoten in ader.knoten.duplicate():
+		k.treffer(1.0e5, k.spitze())
+	pruefe(ader.treffer(1.0e6, &"koerper", ader.herz_ort(), Vector3.UP) and ader.tot and Mutterader.aktive == null, "der letzte Treffer zerschlägt das Herz")
+	pruefe(ader.brut.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()), "ihre Brut fällt mit ihr")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return q.logik.schritt == LetzteSchicht.Schritt.SIEG, 12.0), "nach ihrem Ende: Die Grube schweigt")
+	pruefe(not b.regie.endkampf, "die Regie der Wellen ist wieder frei")
+	pruefe(await warte_bis(func(): return b.regie.vorbei, 10.0), "ein paar Sekunden später endet die Partie")
+	Engine.time_scale = 1.0
+	sp.set_physics_process(true)
+	pruefe(not sp.tot and ende[0].get("sieg", false) and ende[0].get("sieg_text", "") == Questwerk.SIEG_TEXT, "… mit dem Sieg, nicht mit dem Tod (%s)" % [ende[0]])
+	pruefe(int(ende[0].get("splitter", 0)) >= LetzteSchicht.SIEG_SPLITTER, "der Sieg bringt Kernsplitter (%d)" % int(ende[0].get("splitter", 0)))
+	pruefe(b.hud._ende.visible and b.hud._ende_titel.text == "Die Grube schweigt" and b.hud._ende_text.text.contains(Questwerk.SIEG_TEXT), "das Endbild zeigt den Sieg")
+	var stoff: StandardMaterial3D = b.anker.get("mutterader_stoff")
+	pruefe(stoff != null and stoff.emission_energy_multiplier < 1.0, "die Mutterader ist erloschen (%.2f)" % (stoff.emission_energy_multiplier if stoff else -1.0))
 
 
 ## Nur der Grusel, mit eigenem Bunker (… -- nur=grusel_allein).
@@ -4497,6 +4827,8 @@ func teste_run() -> void:
 	sp.gesundheit.wert = 1.0e9
 	pruefe(await warte_bis(b.navigation_bereit, 60.0), "Navigationsnetz im Run")
 	pruefe(not b.hud._welle.visible and b.hud.find_children("*", "RunAnzeige", true, false).size() == 1, "HUD zeigt Abschnitte statt Welle")
+	pruefe(b.quest != null and not b.quest.aktiv and not b.quest.baender[0].punkt.aktiv and not b.quest.haspel.punkt.aktiv and b.quest.haspel_hindernis() == "-",
+		"im Run bleibt die Geheimquest stumm (der Run hat sein eigenes Ziel)")
 	# Schotte: der Weg öffnet sich nur durch den Run, Nebenräume kann man kaufen
 	b.konto.gutschrift(5000)
 	var labor := r._schott(BunkerPlan.BRECHER, BunkerPlan.STIMMLABOR)
