@@ -98,6 +98,7 @@ static func verteilen(ids: Array) -> Array:
 
 func _schrift(text: String, ort: Vector3, groesse: float, farbe: Color, ebene: int) -> void:
 	var s := Label3D.new()
+	s.font = Schilder.schrift("druck")
 	s.text = text
 	s.font_size = 48
 	s.pixel_size = groesse

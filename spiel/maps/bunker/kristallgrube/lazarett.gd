@@ -41,7 +41,7 @@ func _betten() -> void:
 	bau.block(vorn + Vector3(0, 1.25, 0), Vector3(3.2, 2.0, 0.03), _vorhang, false, 0.0, false)
 	bau.block(vorn + Vector3(0, 2.3, 0), Vector3(3.2, 0.03, 0.05), _blech, false, 0.0, false)
 	_schein(_ort(5.4, 1.5, 1.0), Color(1.0, 0.86, 0.6), 0.8, 3.2)
-	_schild("NICHT WECKEN", vorn + Vector3(0, 1.75, 0.02), Vector3(0, 0, 1), 0.0034, Color(0.6, 0.08, 0.06, 0.9))
+	_schild("NICHT WECKEN", vorn + Vector3(0, 1.75, 0.02), Vector3(0, 0, 1), 0.0034, Color(0.6, 0.08, 0.06, 0.9), "hand")
 	# Krankenblätter an den Fußenden, Nachttische
 	for x: float in [2.2, 8.6, 11.8]:
 		bau.block(_ort(x + 0.75, 0.3, 0.45), Vector3(0.45, 0.6, 0.45), Stoffe.farbe(Color(0.7, 0.72, 0.66), 0.7), true, 0.0, false)
@@ -84,8 +84,8 @@ func _aufnahme() -> void:
 	bau.block(tafel, Vector3(0.05, 0.9, 2.4), Stoffe.farbe(Color(0.08, 0.1, 0.09), 0.8), false, 0.0, false)
 	for z: float in [-1.0, 1.0]:
 		bau.block(tafel + Vector3(0, (h - 2.75 + 0.45) / 2.0, z), Vector3(0.02, h - 2.75 - 0.45, 0.02), _dunkel, false, 0.0, false)
-	_schild("BELEGUNG", tafel + Vector3(0.03, 0.31, 0), Vector3(1, 0, 0), 0.0022, Color(0.9, 0.9, 0.86, 0.8))
-	_schild("BETT 1–7: BELEGT\nBETT 2: NICHT WECKEN\nENTLASSEN: 0", tafel + Vector3(0.03, -0.13, 0), Vector3(1, 0, 0), 0.0017, Color(0.9, 0.9, 0.86, 0.75))
+	_schild("BELEGUNG", tafel + Vector3(0.03, 0.31, 0), Vector3(1, 0, 0), 0.0022, Color(0.9, 0.9, 0.86, 0.8), "kreide")
+	_schild("BETT 1–7: BELEGT\nBETT 2: NICHT WECKEN\nENTLASSEN: 0", tafel + Vector3(0.03, -0.13, 0), Vector3(1, 0, 0), 0.0017, Color(0.9, 0.9, 0.86, 0.75), "kreide")
 
 
 ## Behandlungsplatz im Süden unter der großen Leuchte, daneben der umgestoßene Rollwagen. Von hier führt die
@@ -113,7 +113,7 @@ func _behandlung() -> void:
 	_sanitaetsschrank(_wand("n", 15.2), Vector3(0, 0, 1))
 	# Röntgenschirm an der Westwand: Milchglas, hinter dem manchmal jemand vorbeigeht
 	_spuk("schatten", _wand("w", 14.6), 90.0, 3.6)
-	_schild("ISOLIERZIMMER · KEIN ZUTRITT", _wand("w", 14.6, 2.95) + Vector3(0.04, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.7, 0.12, 0.08, 0.9))
+	_schild("ISOLIERZIMMER · KEIN ZUTRITT", _wand("w", 14.6, 2.95) + Vector3(0.04, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.7, 0.12, 0.08, 0.9), "email")
 	for z: float in [4.2, 5.3]:
 		_schrank(_wand("w", z), Vector3(1, 0, 0), Color(0.78, 0.8, 0.78))
 	_wichtel(_wand("w", 5.3, 1.92) + Vector3(0.25, 0, 0), 90.0)
@@ -130,7 +130,7 @@ func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 	bau.block(wand + b * Vector3(0, 2.45, 0.05), Vector3(0.14, 0.5, 0.06), kreuz, false, dreh, false)
 	for i in 4:
 		bau.zylinder(wand + b * Vector3(-0.45 + i * 0.3, 0.96, 0.22), 0.05, 0.22, Stoffe.fluessigkeit(Color(0.25, 0.95, 0.5), 1.2), Vector3.UP, false, 8)
-	_schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(Fluegel.SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.1, 0.45, 0.25, 0.95))
+	_schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(Fluegel.SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.1, 0.45, 0.25, 0.95), "email")
 	var l := OmniLight3D.new()
 	l.position = wand + b * Vector3(0, 2.0, 0.8)
 	l.light_color = Color(0.6, 1.0, 0.75)
@@ -149,8 +149,8 @@ func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 func _grubenwehr() -> void:
 	for z: float in [1.2, 2.3, 3.4]:
 		_schrank(_wand("o", z), Vector3(-1, 0, 0), Color(0.6, 0.16, 0.1))
-	_schild("GRUBENWEHR · GERÄT", _wand("o", 2.3, 2.5) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0052, Color(0.5, 0.1, 0.07, 0.9))
-	_schild("ERST DAS GERÄT. DANN DER KAMERAD.", _wand("o", 2.3, 2.15) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0026, SCHRIFT)
+	_schild("GRUBENWEHR · GERÄT", _wand("o", 2.3, 2.5) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0052, Color(0.5, 0.1, 0.07, 0.9), "schablone")
+	_schild("ERST DAS GERÄT. DANN DER KAMERAD.", _wand("o", 2.3, 2.15) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0026, SCHRIFT, "schablone")
 	_leuchtkasten("+", _wand("o", 6.4, 2.7), Vector3(-1, 0, 0), 0.9, Color(0.3, 1.0, 0.5), 0.9, 1.5)
 	_glimmen(_wand("o", 6.4, 2.7) + Vector3(-1.2, 0, 0), Color(0.4, 1.0, 0.6), 1.6, 7.0)
 	var korb := _ort(-1.9, 0, 6.2)
@@ -174,8 +174,8 @@ func _licht_und_leben() -> void:
 	# Blutwäsche (Zweig Blut) an der Südwand, östlich der Schrift
 	_maschine("blut", _wand("s", 18.2), _dreh(_normale("s")))
 	_schild("LAZARETT", _wand("s", 13.6, 3.72) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.009, SCHRIFT)
-	_schild("RUHE · DIE SCHICHT SCHLÄFT", _wand("s", 13.6, 2.92) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0034, SCHRIFT)
-	_schild("← ALTER STOLLEN · GESPERRT SEIT 1961", _wand("w", 9.8, 4.1) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.004, Color(0.7, 0.12, 0.08, 0.9))
+	_schild("RUHE · DIE SCHICHT SCHLÄFT", _wand("s", 13.6, 2.92) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0034, SCHRIFT, "email")
+	_schild("← ALTER STOLLEN · GESPERRT SEIT 1961", _wand("w", 9.8, 4.1) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.004, Color(0.7, 0.12, 0.08, 0.9), "email")
 	_schirm(_wand("n", 10.2, 2.0), Vector3(0, 0, 1), 0.9, "ekg")
 	_schalter(_wand("n", 16.5, 1.35), Vector3(0, 0, 1), BunkerPlan.LAZARETT)
 	_kanal(_ort(0.5, h - 0.35, 3.4), _ort(17.0, h - 0.35, 3.4), 0.6, 0.4)

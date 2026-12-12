@@ -814,6 +814,7 @@ func sicherungskasten_aufhaengen(wand: Vector3, normale: Vector3) -> void:
 	s.position = wand + b * Vector3(0, 1.95, 0.22)
 	s.rotation.y = atan2(normale.x, normale.z)
 	s.layers = bau.ebene
+	Schilder.gestalten(s, "druck", s.modulate)
 	add_child(s)
 
 

@@ -39,7 +39,7 @@ func _schacht() -> void:
 	for seite: float in [-1.0, 1.0]:
 		bau.block(m + Vector3(0, 0.012, seite * s0), Vector3(2.0 * s0 + 0.5, 0.02, 0.5), Stoffe.warnstreifen(), false, 0.0, false)
 		bau.block(m + Vector3(seite * s0, 0.012, 0), Vector3(0.5, 0.02, 2.0 * s0 - 0.5), Stoffe.warnstreifen(), false, 0.0, false)
-	_schild("SEILFAHRT", m + Vector3(0, 4.55, s0 + 1.62), Vector3(0, 0, 1), 0.0055, Color(0.95, 0.82, 0.5, 0.9))
+	_schild("SEILFAHRT", m + Vector3(0, 4.55, s0 + 1.62), Vector3(0, 0, 1), 0.0055, Color(0.95, 0.82, 0.5, 0.9), "email")
 	bau.modell(PROPS + "blood_2.gltf", m + Vector3(-3.4, 0.0, 4.9), 30.0, 1.0, false)
 
 
@@ -74,15 +74,15 @@ func _gewoelbe() -> void:
 	for z: float in [-1.9, 1.9]:
 		_rohr(tafel + Vector3(0, 0.45, z), tafel + Vector3(0, 1.9, z), 0.014, _dunkel)
 	for seite: float in [-1.0, 1.0]:
-		_schild("FÜLLORT", tafel + Vector3(seite * 0.05, 0.1, 0), Vector3(seite, 0, 0), 0.0125, Color(0.92, 0.9, 0.82, 0.95))
+		_schild("FÜLLORT", tafel + Vector3(seite * 0.05, 0.1, 0), Vector3(seite, 0, 0), 0.0125, Color(0.92, 0.9, 0.82, 0.95), "druck")
 		_schild("SCHACHT 9 · 3. SOHLE · 612 m", tafel + Vector3(seite * 0.05, -0.3, 0), Vector3(seite, 0, 0), 0.0036, Color(0.92, 0.9, 0.82, 0.8))
 	# Schablonenschrift an der Nordwand, die Sohle riesig
 	_schild("SCHACHT 9", _wand("n", 7.2, 6.4) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.017, SCHRIFT)
-	_schild("KRISTALLGRUBE · ANGEFAHREN 1961", _wand("n", 7.2, 5.5) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0046, SCHRIFT)
+	_schild("KRISTALLGRUBE · ANGEFAHREN 1961", _wand("n", 7.2, 5.5) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0046, SCHRIFT, "schablone")
 	_schild("3", _wand("n", 21.0, 5.6) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.03, Color(0.62, 0.1, 0.07, 0.75))
-	_schild("SOHLE", _wand("n", 21.0, 7.2) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.006, Color(0.62, 0.1, 0.07, 0.8))
+	_schild("SOHLE", _wand("n", 21.0, 7.2) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.006, Color(0.62, 0.1, 0.07, 0.8), "schablone")
 	_schild("GLÜCK AUF", _wand("s", 21.0, 6.3) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.013, SCHRIFT)
-	_schild("SIE HÖREN DICH RENNEN", _wand("s", 21.0, 1.7) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0046, ROT)
+	_schild("SIE HÖREN DICH RENNEN", _wand("s", 21.0, 1.7) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0046, ROT, "hand")
 
 
 ## Der Bahnsteig am Gleis im Norden: Kante, Wegweiser zu den Stationen, Fahrplan, die Draisine wartet.
@@ -99,7 +99,7 @@ func _bahnsteig() -> void:
 	bau.block(plan + Vector3(0, 0, 0.025), Vector3(1.5, 1.1, 0.05), Stoffe.farbe(Color(0.1, 0.13, 0.2), 0.6), false, 0.0, false)
 	_schild("SEILFAHRT", plan + Vector3(0, 0.38, 0.055), Vector3(0, 0, 1), 0.0045, Color(0.92, 0.9, 0.82, 0.95))
 	_schild("FRÜH  6:00\nMITTAG  14:00\nNACHT  22:00", plan + Vector3(0, -0.02, 0.055), Vector3(0, 0, 1), 0.0032, Color(0.92, 0.9, 0.82, 0.9))
-	_schild("letzte Ausfahrt: —", plan + Vector3(0, -0.42, 0.055), Vector3(0, 0, 1), 0.0026, Color(0.9, 0.35, 0.25, 0.9))
+	_schild("letzte Ausfahrt: —", plan + Vector3(0, -0.42, 0.055), Vector3(0, 0, 1), 0.0026, Color(0.9, 0.35, 0.25, 0.9), "hand")
 	# Die Draisine steht am Bahnsteig (fahren kann man sie mit der Grubenbahn)
 	var wagen := Vector3(6.6, 0.0, 2.8)
 	bunker.anker["draisine"] = wagen
@@ -112,7 +112,7 @@ func _markentafel() -> void:
 	var tafel := _wand("w", 8.6)
 	_req("markentafel", tafel, 90.0, {}, false)
 	_schild("MARKENKONTROLLE", tafel + Vector3(0.09, 2.56, 0), Vector3(1, 0, 0), 0.0036, Color(0.12, 0.08, 0.03, 0.95))
-	_schild("EINGEFAHREN: 212 · AUSGEFAHREN: 0", tafel + Vector3(0.06, 0.5, 0.4), Vector3(1, 0, 0), 0.003, ROT)
+	_schild("EINGEFAHREN: 212 · AUSGEFAHREN: 0", tafel + Vector3(0.06, 0.5, 0.4), Vector3(1, 0, 0), 0.003, ROT, "hand")
 	licht.kaefiglampe(tafel + Vector3(0.35, 3.2, 0), 1.2, 4.5, false, true, WARM)
 	bunker.anker["markentafel"] = tafel
 	# Markenbrett mit den sechs Schichtmarken im Wandfeld der Südwand (zwischen Gurtbogen und Wandvorlage)
@@ -140,7 +140,7 @@ func _bude() -> void:
 	blatt.rotation.y = 0.3
 	_req("monitor", _bei(mitte, dreh, Vector3(0.1, 0.885, -1.25)), dreh, {}, false)
 	licht.kaefiglampe(mitte + Vector3(0, 2.3, 0), 1.5, 6.5, false, false, Color(1.0, 0.82, 0.55))
-	_schild("SIGNALE\n1 × HALT\n2 × AUF\n3 × HÄNGEN\n4 × LANGSAM", _bei(mitte, dreh, Vector3(-1.1, 1.9, -1.44)), Vector3(-1, 0, 0), 0.0022, Color(0.9, 0.86, 0.7, 0.85))
+	_schild("SIGNALE\n1 × HALT\n2 × AUF\n3 × HÄNGEN\n4 × LANGSAM", _bei(mitte, dreh, Vector3(-1.1, 1.9, -1.44)), Vector3(-1, 0, 0), 0.0022, Color(0.9, 0.86, 0.7, 0.85), "email")
 
 
 func _licht() -> void:
@@ -170,7 +170,7 @@ func _kaufbares_und_leben() -> void:
 	var glocke := _wand("n", -4.4)
 	bau.block(glocke + Vector3(0, 2.96, 0.22), Vector3(0.08, 0.08, 0.44), _dunkel, false, 0.0, false)
 	_dingo("glocke", glocke + Vector3(0, 2.42, 0.36))
-	_schild("SCHICHTGLOCKE", glocke + Vector3(0, 3.3, 0.03), Vector3(0, 0, 1), 0.0045, SCHRIFT)
-	_schild("NICHT LÄUTEN.\nSIE HÖREN ES.", glocke + Vector3(0, 1.75, 0.03), Vector3(0, 0, 1), 0.0034, ROT)
+	_schild("SCHICHTGLOCKE", glocke + Vector3(0, 3.3, 0.03), Vector3(0, 0, 1), 0.0045, SCHRIFT, "email")
+	_schild("NICHT LÄUTEN.\nSIE HÖREN ES.", glocke + Vector3(0, 1.75, 0.03), Vector3(0, 0, 1), 0.0034, ROT, "hand")
 	for d: Array in [[3.1, -0.5], [3.4, -0.9], [2.8, -1.2]]:
 		_dingo("dose", _ort(d[0], 0, d[1]), int(d[0] * 10.0))

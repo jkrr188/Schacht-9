@@ -29,6 +29,7 @@ import grube  # noqa: E402,F401
 import stationen  # noqa: E402,F401
 import bahn  # noqa: E402,F401
 import maschinen  # noqa: E402,F401
+import schilder  # noqa: E402,F401
 import quest  # noqa: E402,F401
 from stoffe import MODELLE  # noqa: E402
 

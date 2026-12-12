@@ -49,7 +49,7 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 		for x in [-1.0, 1.0]:
 			_teil(self, Vector3(x * (breite / 2.0 + 0.12), hoehe / 2.0, rahmen_z), Vector3(0.24, hoehe, 0.14), dunkel, ebenen)
 		_teil(self, Vector3(0, hoehe + 0.12, rahmen_z), Vector3(breite + 0.48, 0.24, 0.14), dunkel, ebenen)
-	# Lampe über dem Schott: rot = zu, grün = offen. Das Schild nennt den Bereich hinter dem Schott.
+	# Lampe über dem Schott: rot = zu, grün = offen. Die Schablonenschrift nennt den Bereich hinter dem Schott.
 	var vorne := BunkerPlan.bereich_von(lage.mitte + n * 1.5)
 	var hinten := BunkerPlan.bereich_von(lage.mitte - n * 1.5)
 	_lampe = Stoffe.leucht(Color(1.0, 0.12, 0.05), 4.0)
@@ -64,6 +64,7 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 		schild.position = Vector3(0, 1.75, seite * (DICKE / 2.0 + 0.02))
 		schild.rotation.y = 0.0 if seite > 0 else PI
 		schild.layers = ebenen
+		Schilder.gestalten(schild, "schablone", schild.modulate)   # auf das Schott gesprüht
 		_platte.add_child(schild)
 		_schilder.append(schild)
 	_koerper = StaticBody3D.new()

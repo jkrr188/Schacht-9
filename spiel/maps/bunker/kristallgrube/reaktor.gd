@@ -63,7 +63,7 @@ func _kern(mitte: Vector3) -> void:
 	for i in 12:
 		var a := i * TAU / 12.0
 		bau.block(mitte + Vector3(cos(a), 0, sin(a)) * 7.6 + Vector3(0, 0.012, 0), Vector3(4.05, 0.02, 0.22), warn, false, -rad_to_deg(a) + 90.0, false)
-	_schild("ZÜNDKREIS · BEI BETRIEB NICHT BETRETEN", _wand("o", 20.0, 2.3) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0042, WARNUNG)
+	_schild("ZÜNDKREIS · BEI BETRIEB NICHT BETRETEN", _wand("o", 20.0, 2.3) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0042, WARNUNG, "email")
 
 
 ## Leitstand in der Südostecke mit Blick auf den Kern: Pult, zwei Schirme, die Zündschlüssel stecken noch.
@@ -72,12 +72,12 @@ func _leitstand() -> void:
 	_req("reaktorpult", pult, 180.0)
 	_schirm(pult + Vector3(-1.2, 1.75, 0.3), Vector3(0, 0, -1), 1.5, "ekg")
 	_schirm(pult + Vector3(1.2, 1.75, 0.3), Vector3(0, 0, -1), 1.5, "zahlen")
-	_schild("REAKTORLEITSTAND", pult + Vector3(0, 2.2, 0.41), Vector3(0, 0, 1), 0.005, SCHRIFT)
+	_schild("REAKTORLEITSTAND", pult + Vector3(0, 2.2, 0.41), Vector3(0, 0, 1), 0.005, SCHRIFT, "email")
 	_req("stuhl", pult + Vector3(0.4, 0, -1.3), 160.0, {}, false)
 	for s: float in [-1.0, 1.0]:
 		bau.block(pult + Vector3(s * 2.3, 0.012, -1.6), Vector3(0.16, 0.02, 4.0), Stoffe.warnstreifen(), false, 0.0, false)
-	_schild("ZÜNDUNG NUR MIT ZWEI SCHLÜSSELN", _wand("s", -6.4, 3.4) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0046, WARNUNG)
-	_schild("SCHLÜSSEL 2: OBERSTEIGER", _wand("s", -6.4, 3.0) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.003, SCHRIFT)
+	_schild("ZÜNDUNG NUR MIT ZWEI SCHLÜSSELN", _wand("s", -6.4, 3.4) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0046, WARNUNG, "email")
+	_schild("SCHLÜSSEL 2: OBERSTEIGER", _wand("s", -6.4, 2.8) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.003, SCHRIFT, "email")
 
 
 ## Galerie an Süd- und Ostwand: unerreichbar, seit die Leiter fehlt.
@@ -106,8 +106,8 @@ func _halle(mitte: Vector3) -> void:
 	for p: Array in [[5.6, 9.0, 20.0], [-5.8, 9.4, -30.0], [3.4, -9.6, 80.0], [-10.5, -4.6, 12.0]]:
 		_req("abschirmblock", _ort(p[0], 0, p[1]), p[2], {}, true, Vector3.ONE, AABB(Vector3(-1.2, 0, -0.55), Vector3(2.4, 1.2, 1.1)))
 	_schild("KRISTALLREAKTOR", _wand("s", b / 2.0, 8.8) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.022, SCHRIFT)
-	_schild("BLOCK 1 · ZÜNDUNG 1961", _wand("s", b / 2.0, 7.2) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.008, SCHRIFT)
-	_schild("ER BRENNT NICHT. ER SINGT.", _wand("o", 20.0, 1.6) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0042, Color(0.75, 0.12, 0.08, 0.9))
+	_schild("BLOCK 1 · ZÜNDUNG 1961", _wand("s", b / 2.0, 7.2) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.008, SCHRIFT, "schablone")
+	_schild("ER BRENNT NICHT. ER SINGT.", _wand("o", 20.0, 1.6) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0042, Color(0.75, 0.12, 0.08, 0.9), "hand")
 	bau.modell(PROPS + "blood_2.gltf", _ort(9.0, 0.0, -6.0), 40.0, 1.1, false)
 	# Flutlichter oben in den Ecken auf den Kern, kalte Strahler von der Decke, Notlicht
 	for p: Array in [[0.6, 6.4], [-0.6, 6.4], [0.6, -0.6], [-0.6, -0.6]]:

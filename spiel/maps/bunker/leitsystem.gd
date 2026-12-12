@@ -128,7 +128,7 @@ func _bereich_bei(ort: Vector3) -> int:
 	return BunkerPlan.bereich_von(ort + Vector3(0, 0.5, 0))
 
 
-## Schablonenschrift flach auf dem Boden; oben: wohin die Oberkante der Buchstaben zeigt.
+## Schablonenschrift flach auf dem Boden (abgenutzt, Schilder); oben: wohin die Oberkante der Buchstaben zeigt.
 func _bodenschrift(text: String, ort: Vector3, oben: Vector3, farbe: Color, groesse := 0.0028) -> void:
 	var bereich := _bereich_bei(ort)
 	if bereich < 0:
@@ -145,6 +145,7 @@ func _bodenschrift(text: String, ort: Vector3, oben: Vector3, farbe: Color, groe
 	s.layers = Bunker.ebene_von(bereich)
 	s.shaded = true
 	s.double_sided = false
+	Schilder.gestalten(s, "schablone", s.modulate)
 	bau.wurzel.add_child(s)
 
 
@@ -220,6 +221,7 @@ func _fertig(text: String, ort: Vector3, normale: Vector3, groesse: float, farbe
 	s.layers = bau.ebene
 	s.shaded = true
 	s.double_sided = false
+	Schilder.gestalten(s, "druck", farbe)
 	bau.wurzel.add_child(s)
 	return s
 
@@ -331,6 +333,7 @@ func _planschrift(halter: Node3D, text: String, ort: Vector3, groesse: float, fa
 	s.font_size = 96
 	s.pixel_size = groesse
 	s.modulate = farbe
+	s.font = Schilder.schrift("druck")
 	s.outline_size = 12
 	s.outline_modulate = Color(0, 0, 0, 0.8)
 	s.position = ort

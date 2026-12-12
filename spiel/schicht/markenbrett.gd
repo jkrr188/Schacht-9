@@ -78,6 +78,7 @@ func bauen(b: Bunker, ebene: int) -> Markenbrett:
 
 func _schrift(text: String, ort: Vector3, pixel: float, farbe: Color, ebene: int, schattiert: bool) -> Label3D:
 	var s := Label3D.new()
+	s.font = Schilder.schrift("druck")
 	s.text = text
 	s.font_size = 96
 	s.pixel_size = pixel

@@ -97,7 +97,7 @@ func _werkbank() -> void:
 	_regal(_ort(7.0, 0, 1.45))
 	_regal(_ort(11.4, 0, 1.45))
 	_req("werkzeugschrank", _ort(0.3, 0, 5.4), 90.0)
-	_schild("AUFSATZ MONTIERT? ZWEIMAL PRÜFEN.", _wand("w", 5.8, 3.0) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.86, 0.7, 0.75))
+	_schild("AUFSATZ MONTIERT? ZWEIMAL PRÜFEN.", _wand("w", 5.8, 3.0) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.86, 0.7, 0.75), "email")
 
 
 ## Schießbahn an der Südwand: Brüstung, Kugelfang aus Sandsäcken, Dosen und Flaschen auf dem Brett, zwei Pappkameraden.
@@ -107,7 +107,7 @@ func _schiessbahn() -> void:
 	bau.block(_ort(6.9, 0.48, -3.0), Vector3(8.6, 0.96, 0.3), beton)
 	bau.block(_ort(6.9, 0.98, -3.0), Vector3(8.7, 0.05, 0.42), Stoffe.holz(Color(0.33, 0.24, 0.14), 0.7), false, 0.0, false)
 	bau.block(_ort(11.6, 0.012, -1.5), Vector3(0.14, 0.02, 2.6), Stoffe.farbe(Color(0.8, 0.14, 0.1)), false, 0.0, false)
-	_schild("FEUERLINIE", _ort(11.9, 0.02, -1.5), Vector3(0, 1, 0), 0.004, Color(0.8, 0.14, 0.1, 0.8)).rotation = Vector3(-PI / 2.0, PI / 2.0, 0)
+	_schild("FEUERLINIE", _ort(11.9, 0.02, -1.5), Vector3(0, 1, 0), 0.004, Color(0.8, 0.14, 0.1, 0.8), "schablone").rotation = Vector3(-PI / 2.0, PI / 2.0, 0)
 	# Kugelfang an der Westwand: Stahlplatte, davor Sandsäcke
 	bau.block(_ort(0.08, 1.5, -1.5), Vector3(0.12, 3.0, 2.8), Stoffe.metall(Color(0.2, 0.19, 0.17), 0.7, 0.6), false)
 	var sack := Stoffe.farbe(Color(0.42, 0.37, 0.26), 0.95)
@@ -131,7 +131,7 @@ func _schiessbahn() -> void:
 	_pappkamerad(_ort(3.6, 0, -2.0))
 	_pappkamerad(_ort(6.2, 0, -1.0))
 	_leuchtkasten("SCHIESSBAHN", _wand("s", 6.9, 3.6), Vector3(0, 0, -1), 2.6, Color(1.0, 0.35, 0.2), 0.42)
-	_schild("NUR EIGENE WAFFE · GEHÖRSCHUTZ WAR MAL PFLICHT", _wand("s", 6.9, 3.15) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0026, Color(0.9, 0.86, 0.7, 0.7))
+	_schild("NUR EIGENE WAFFE · GEHÖRSCHUTZ WAR MAL PFLICHT", _wand("s", 6.9, 3.15) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0026, Color(0.9, 0.86, 0.7, 0.7), "email")
 	licht.neonroehre(_ort(3.0, 5.6, -1.5), false, false, true)
 
 
@@ -164,7 +164,7 @@ func _ausgabe() -> void:
 		bau.block(mitte + Vector3(0, 2.28, -tief / 2.0 + (i + 0.5) * tief / 5.0), Vector3(0.03, 2.4, tief / 5.0 - 0.1), gitter, false, 0.0, false)
 	bau.block(mitte + Vector3(0, 3.0, 0), Vector3(0.03, 0.96, tief / 5.0 - 0.1), gitter, false, 0.0, false)
 	_leuchtkasten("AUSGABE", mitte + Vector3(-0.08, 3.86, 0), Vector3(-1, 0, 0), 2.2, BERNSTEIN, 0.46)
-	_schild("WAFFE NUR GEGEN MARKE", mitte + Vector3(-0.32, 0.72, 0), Vector3(-1, 0, 0), 0.003, Color(0.9, 0.86, 0.7, 0.7))
+	_schild("WAFFE NUR GEGEN MARKE", mitte + Vector3(-0.32, 0.72, 0), Vector3(-1, 0, 0), 0.003, Color(0.9, 0.86, 0.7, 0.7), "email")
 	# Waffenwand dahinter: Lochblech, zwei Reihen, Leuchtleiste darüber
 	var wand := _wand("o", z0 + tief / 2.0)
 	var leiste := Stoffe.leucht(BERNSTEIN, 1.4)
@@ -198,9 +198,9 @@ func _halle() -> void:
 		for z in [4.4, 12.0]:
 			_pfeiler(_ort(x, 0, z), 0.8, float(_raum.hoehe))
 	_schild("RÜSTKAMMER", _wand("n", 6.6, 4.6) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.016, Color(0.85, 0.82, 0.72, 0.75))
-	_schild("WAFFE · WERKZEUG · ANZUG", _wand("n", 6.6, 3.75) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0048, Color(0.85, 0.82, 0.72, 0.6))
+	_schild("WAFFE · WERKZEUG · ANZUG", _wand("n", 6.6, 3.75) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0048, Color(0.85, 0.82, 0.72, 0.6), "schablone")
 	_leuchtkasten("ANZUGRAUM ↑", _wand("n", _r.size.x / 2.0, 4.0), Vector3(0, 0, 1), 3.0, Color(1.0, 0.55, 0.2), 0.5)
-	_schild("SCHACHTHALLE ↓", _wand("s", _r.size.x / 2.0, 4.0) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005)
+	_schild("SCHACHTHALLE ↓", _wand("s", _r.size.x / 2.0, 4.0) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005, Color(0.9, 0.86, 0.7, 0.85), "email")
 	for p: Array in [[5.0, 6.0, false], [12.0, 11.6, true], [19.6, 3.4, false], [20.4, 13.0, false], [26.0, 14.4, false]]:
 		licht.haengelampe(_ort(p[0], 4.7, p[1]), false, p[2], 6.5)
 	for x in [5.2, 15.4, 25.6]:
@@ -249,7 +249,7 @@ func _dekon() -> void:
 		bau.block(_ort(b / 2.0, 2.86, z), Vector3(b - 0.24, 0.2, 0.2), gelb, false)
 		for i in 5:
 			bau.block(_ort(0.9 + i * (b - 1.8) / 4.0, 2.73, z), Vector3(0.08, 0.08, 0.08), _dunkel, false, 0.0, false)
-	_schild("DEKONTAMINATION", _wand("w", _r.size.y / 2.0, 2.2) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0034, Color(0.95, 0.85, 0.3, 0.85))
+	_schild("DEKONTAMINATION", _wand("w", _r.size.y / 2.0, 2.2) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0034, Color(0.95, 0.85, 0.3, 0.85), "email")
 	licht.neonroehre(_ort(b / 2.0, 3.0, _r.size.y / 2.0), true, false, false, true, Color(0.8, 0.92, 1.0), 1.8, 7.0)
 
 
@@ -325,7 +325,7 @@ func _pruefstand() -> void:
 	bau.block(m + Vector3(0.8, 1.4, 0.2), Vector3(0.9, 0.6, 0.08), _dunkel, false, 0.0, false)
 	bau.block(m + Vector3(0.8, 1.4, 0.155), Vector3(0.8, 0.5, 0.01), Stoffe.leucht(Color(0.25, 0.9, 0.5), 1.2), false, 0.0, false)
 	_werkzeugtafel(_wand("s", 3.2, 2.3) + Vector3(0, 0, -0.02), Vector3(0, 0, -1))
-	_schild("PRÜFSTAND", _wand("s", 3.2, 3.2) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005)
+	_schild("PRÜFSTAND", _wand("s", 3.2, 3.2) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005, Color(0.9, 0.86, 0.7, 0.85), "email")
 
 
 ## Sauerstoffflaschen im Gestell an der Südwand im Osten, darüber ein Brett mit Helmen.
@@ -348,7 +348,7 @@ func _sauerstoff() -> void:
 		bau.block(h, Vector3(0.34, 0.34, 0.32), Stoffe.farbe(Color(0.82, 0.8, 0.74), 0.6), false, (i - 1.5) * 9.0, false)
 		bau.block(h + Vector3(0, 0.02, -0.165), Vector3(0.26, 0.16, 0.01), Stoffe.metall(Color(0.05, 0.07, 0.09), 0.15, 0.9), false, 0.0, false)
 	bau.kollision(Transform3D(Basis.IDENTITY, m + Vector3(0, 0.9, 0)), Vector3(3.3, 1.8, 0.6))
-	_schild("O₂", m + Vector3(0, 2.9, 0.29), Vector3(0, 0, -1), 0.012, Color(0.6, 0.75, 0.95, 0.8))
+	_schild("O₂", m + Vector3(0, 2.9, 0.29), Vector3(0, 0, -1), 0.012, Color(0.6, 0.75, 0.95, 0.8), "druck")
 
 
 ## Bank mit Stiefeln und Helm; daneben einer, der es nicht mehr in den Anzug geschafft hat.
@@ -388,4 +388,4 @@ func _licht_anzugraum() -> void:
 	licht.neonroehre(_ort(4.6, h - 0.3, 8.4), false, false, true, true, Color(0.82, 0.92, 1.0), 4.5, 15.0)
 	licht.neonroehre(_ort(-4.6, h - 0.3, 8.4), false, false, false, true, Color(0.82, 0.92, 1.0), 4.5, 15.0)
 	licht.notlampe(_wand("s", 6.0, 3.2) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))
-	_schild("ANZUG ZU? VISIER ZU? DANN ERST DIE TÜR.", _wand("s", _r.size.x / 2.0, 3.4) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0036, Color(0.9, 0.86, 0.7, 0.75))
+	_schild("ANZUG ZU? VISIER ZU? DANN ERST DIE TÜR.", _wand("s", _r.size.x / 2.0, 3.4) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0036, Color(0.9, 0.86, 0.7, 0.75), "email")

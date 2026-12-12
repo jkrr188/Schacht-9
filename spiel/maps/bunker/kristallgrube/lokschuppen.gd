@@ -62,7 +62,7 @@ func alles() -> void:
 	var lade := _wand("o", 11.0) + Vector3(-0.55, 0, 0)
 	_req("ladegestell", lade, -90.0, {}, true, Vector3.ONE, AABB(Vector3(-1.3, 0, -0.45), Vector3(2.6, 2.0, 0.9)))
 	_leuchtkasten("AKKULADUNG", _wand("o", 11.0, 3.0), Vector3(-1, 0, 0), 2.2, Color(0.6, 1.0, 0.7), 0.4, 0.7)
-	_schild("LOK 9 · LADEN 6 STD · NICHT KURZSCHLIESSEN", _wand("o", 11.0, 2.45) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0026, Color(0.95, 0.85, 0.3, 0.85))
+	_schild("LOK 9 · LADEN 6 STD · NICHT KURZSCHLIESSEN", _wand("o", 11.0, 2.45) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0026, Color(0.95, 0.85, 0.3, 0.85), "email")
 	# Werkstatt im Norden: Drehbank, Werkzeugschränke, Öl
 	_req("drehbank", _ort(6.0, 0, 1.0), 0.0)
 	_req("werkzeugschrank", _ort(9.4, 0, 0.35), 0.0)
@@ -117,7 +117,7 @@ func _werkstatt(h: float, stahl: Material, schiene: Material, holz: Material) ->
 	weiche.global_position = bock
 	weiche.einrichten(bunker, netz, gleis, BunkerPlan.werkstattgleis()[0], Vector3(0, 0, -1), bau.ebene)
 	bunker.anker["weiche_werkstatt"] = weiche
-	_schild("WERKSTATT ↑", bock + Vector3(-0.3, 0.02, 1.0), Vector3(0, 1, 0), 0.0045, Color(0.75, 0.6, 0.12, 0.8)).rotation = Vector3(-PI / 2.0, 0, 0)
+	_schild("WERKSTATT ↑", bock + Vector3(-0.3, 0.02, 1.0), Vector3(0, 1, 0), 0.0045, Color(0.75, 0.6, 0.12, 0.8), "schablone").rotation = Vector3(-PI / 2.0, 0, 0)
 	# Kranbahn quer über beide Gleise: zwei Träger, darauf die Laufkatze (fährt in der Lokwerkstatt)
 	for kz: float in [KRAN_Z - 0.9, KRAN_Z + 0.9]:
 		bau.block(_ort(_r.size.x / 2.0, h - 0.6, kz), Vector3(_r.size.x, 0.4, 0.26), stahl, false)
@@ -140,7 +140,7 @@ func _werkstatt(h: float, stahl: Material, schiene: Material, holz: Material) ->
 		var text := _schild(eintrag.text, vorn + Vector3(0, 0.4, 0.013), Vector3(0, 0, 1), 0.00042, SCHRIFT)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.width = 0.9 / text.pixel_size
-	_schild("NICHT UNTER SCHWEBENDER LAST", werkstatt.ruheplatz("akku") + Vector3(0, 0.02, -1.0), Vector3(0, 1, 0), 0.0045, Color(0.75, 0.6, 0.12, 0.8)).rotation = Vector3(-PI / 2.0, 0, 0)
+	_schild("NICHT UNTER SCHWEBENDER LAST", werkstatt.ruheplatz("akku") + Vector3(0, 0.02, -1.0), Vector3(0, 1, 0), 0.0045, Color(0.75, 0.6, 0.12, 0.8), "schablone").rotation = Vector3(-PI / 2.0, 0, 0)
 	# Hängetaster der Kranbahn, Leuchtkasten über dem Gleisende
 	var taster := _ort(gx - 1.25, 1.2, KRAN_Z + 0.9)
 	_req("haengetaster", taster, 90.0, {}, false)

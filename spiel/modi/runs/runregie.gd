@@ -458,6 +458,7 @@ func _munitionskiste_aufstellen() -> void:
 	schild.position = ort + Vector3(0, 0.35, 0) + blick * 0.36
 	schild.rotation.y = deg_to_rad(drehung)
 	schild.layers = bau.ebene
+	Schilder.gestalten(schild, "schablone", schild.modulate)   # auf die Kiste gesprüht
 	bunker.add_child(schild)
 	bau.ebene = ebene_vorher
 	munitionskiste = Kaufpunkt.new().einrichten("Munition auffüllen", 0, null, 2.2)

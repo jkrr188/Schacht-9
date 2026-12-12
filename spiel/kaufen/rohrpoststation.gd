@@ -28,6 +28,7 @@ func aufstellen(netz: Rohrpost, bereich_id: int, normale: Vector3) -> void:
 	var kapsel_stoff := Stoffe.metall(Color(0.65, 0.29, 0.09), 0.37, 0.65).duplicate() as StandardMaterial3D
 	_kapsel = _block(Vector3(0.38, 0.11, 0.1), Vector3(0, 0.06, 0.16), kapsel_stoff)
 	var titel := Label3D.new()
+	titel.font = Schilder.schrift("druck")
 	titel.text = "ROHRPOST"
 	titel.font_size = 44
 	titel.pixel_size = 0.003

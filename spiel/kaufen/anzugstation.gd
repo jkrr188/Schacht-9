@@ -718,6 +718,7 @@ func _ebene_setzen(wurzel: Node) -> void:
 
 func _schrift(text: String, ort: Vector3, groesse: int, pixel: float, farbe: Color) -> Label3D:
 	var s := Label3D.new()
+	s.font = Schilder.schrift("druck")
 	s.text = text
 	s.font_size = groesse
 	s.pixel_size = pixel

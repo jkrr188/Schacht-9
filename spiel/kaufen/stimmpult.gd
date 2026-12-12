@@ -81,6 +81,7 @@ func bauen(bau: Bau, ort_kammer: Vector3, grad: float, k: Resonanzkammer, konto:
 		# Name auf dem dunklen Feld vorn am Pult
 		var w := deg_to_rad(-90.0 + (i - (arten.size() - 1) / 2.0) * SCHRITT)
 		var schrift := Label3D.new()
+		schrift.font = Schilder.schrift("druck")
 		schrift.text = Resonanz.name_von(art)
 		schrift.font_size = 40
 		schrift.pixel_size = 0.00072

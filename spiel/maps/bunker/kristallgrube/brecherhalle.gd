@@ -26,7 +26,7 @@ func alles() -> void:
 	for sx: float in [-1.0, 1.0]:
 		_dreher("brecherrad", Transform3D(Basis.IDENTITY, brecher + Vector3(sx * 1.62, 2.5, -0.5)), Vector3.RIGHT, 2.4, {}, true, 7.0)
 	_schild("BRECHER 2", brecher + Vector3(0, 2.6, 1.61), Vector3(0, 0, 1), 0.0034, Color(0.12, 0.08, 0.03, 0.95))
-	_schild("NICHT IN DEN TRICHTER STEIGEN", brecher + Vector3(1.4, 1.6, 1.3), Vector3(1, 0, 0), 0.0036, WARNUNG)
+	_schild("NICHT IN DEN TRICHTER STEIGEN", brecher + Vector3(1.4, 1.6, 1.3), Vector3(1, 0, 0), 0.0036, WARNUNG, "email")
 	# Steigband von der Aufgabe im Norden hinauf zum Trichter
 	var band := _ort(3.7, 0, 4.0)
 	_req("foerderband", band, 180.0, glut, false, Vector3(1.0, 1.16, 1.0))
@@ -59,11 +59,11 @@ func alles() -> void:
 	var pult := _ort(12.0, 0, 0.75)
 	_req("wartenpult", pult, 0.0)
 	_schirm(_wand("n", 12.0, 2.3), Vector3(0, 0, 1), 1.5, "zahlen")
-	_schild("STEUERSTAND BRECHER", _wand("n", 12.0, 3.2) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.004, SCHRIFT)
+	_schild("STEUERSTAND BRECHER", _wand("n", 12.0, 3.2) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.004, SCHRIFT, "email")
 	# Fertiges Gut im Nordosten: ein Container Rohkristall, Haufwerk
 	var kasten := _ort(-3.6, 0, 3.2)
 	_req("container", kasten, 90.0)
-	_schild("ROHKRISTALL · GÜTE III", kasten + Vector3(-1.24, 1.7, 0), Vector3(-1, 0, 0), 0.0055, SCHRIFT)
+	_schild("ROHKRISTALL · GÜTE III", kasten + Vector3(-1.24, 1.7, 0), Vector3(-1, 0, 0), 0.0055, SCHRIFT, "schablone")
 	_req("kristallhaufen", _ort(-3.0, 0, 1.5), 80.0, glut, true, Vector3.ONE, AABB(Vector3(-1.1, 0, -1.1), Vector3(2.2, 0.8, 2.2)))
 	_schein(_ort(-3.0, 1.2, 1.5), KRISTALL, 0.9, 5.5)
 	# Im Bogen des Gleises: Deckung aus Abschirmblöcken und einem Haufen
@@ -73,7 +73,7 @@ func alles() -> void:
 	_schein(_ort(-9.4, 1.3, -2.4), KRISTALL, 0.9, 5.5)
 	# Schrift
 	_schild("BRECHERHALLE", _wand("o", 19.4, 7.2) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.02, SCHRIFT)
-	_schild("GEHÖRSCHUTZ TRAGEN", _wand("o", 19.4, 5.9) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0065, WARNUNG)
+	_schild("GEHÖRSCHUTZ TRAGEN", _wand("o", 19.4, 5.7) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0065, WARNUNG, "email")
 	_schild("TAGESLEISTUNG 400 t\nHEUTE: 0", _wand("n", 19.0, 5.0) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.007, SCHRIFT)
 	bau.modell(PROPS + "blood_3.gltf", _ort(-5.0, 0.0, 12.0), 80.0, 1.0, false)
 	# Licht: Hängelampen hoch über der Halle, ein Akku-Scheinwerfer auf den Brecher
@@ -95,10 +95,10 @@ func alles() -> void:
 	bunker.wandkauf("pumpgun", _wand("n", 6.4), Vector3(0, 0, 1))
 	_granatkiste(_wand("o", 2.8), Vector3(-1, 0, 0), "hand")
 	_schalter(_wand("o", 7.6, 1.35), Vector3(-1, 0, 0), BunkerPlan.BRECHER)
-	_schild("LICHT AUS = LEBEN", _wand("o", 6.7, 1.9) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.004, Color(0.8, 0.14, 0.1, 0.85))
+	_schild("LICHT AUS = LEBEN", _wand("o", 6.7, 1.9) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.004, Color(0.8, 0.14, 0.1, 0.85), "hand")
 	_dingo("gas", _ort(-0.6, 0, 16.4))
 	_dingo("gas", _ort(-0.6, 0, 17.05))
-	_schild("PROPAN · FEUER UND FUNKEN VERBOTEN", _wand("o", 16.7, 1.9) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.003, WARNUNG)
+	_schild("PROPAN · FEUER UND FUNKEN VERBOTEN", _wand("o", 16.7, 1.9) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.003, WARNUNG, "email")
 	_notiz("gas", _wand("o", 15.2, 1.5), Vector3(-1, 0, 0))
 	_wichtel(brecher + Vector3(-2.3, 3.33, -1.2), 90.0)
 	var rappel := _ort(15.8, 0, 0.7)

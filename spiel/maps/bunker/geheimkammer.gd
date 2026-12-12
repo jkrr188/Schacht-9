@@ -44,10 +44,10 @@ func _tuer_und_pad() -> void:
 	schloss.bauen(bunker, Vector3(g.end.x + 0.5, 0, linie), Vector3(0, 0, -1), CODE, bau.ebene)
 	schloss.geknackt.connect(bunker.kammer_oeffnen.bind(tuer))
 	bunker.zahlenschloss = schloss
-	_schild("KAMMER K · NUR MESSTRUPP", Vector3(g.end.x + 0.5, 1.86, linie - 0.03), Vector3(0, 0, -1), 0.0022, Color(0.95, 0.85, 0.3, 0.8))
+	_schild("KAMMER K · NUR MESSTRUPP", Vector3(g.end.x + 0.5, 1.86, linie - 0.03), Vector3(0, 0, -1), 0.0022, Color(0.95, 0.85, 0.3, 0.8), "email")
 	# Zettel unter dem Pad und Schleifspuren am Boden: Hinweise für Aufmerksame
 	bau.block(Vector3(g.end.x + 0.5, 0.98, linie - 0.012), Vector3(0.2, 0.16, 0.01), Stoffe.farbe(Color(0.85, 0.8, 0.55), 0.9), false, 0.0, false)
-	_schild("Code vergessen?\nZähl die Punkte in den Stollen.", Vector3(g.end.x + 0.5, 0.98, linie - 0.02), Vector3(0, 0, -1), 0.0009, Color(0.1, 0.1, 0.12, 0.95))
+	_schild("Code vergessen?\nZähl die Punkte in den Stollen.", Vector3(g.end.x + 0.5, 0.98, linie - 0.02), Vector3(0, 0, -1), 0.0009, Color(0.1, 0.1, 0.12, 0.95), "hand")
 	for x in [g.position.x + 0.5, g.end.x - 0.5]:
 		_fleck(Vector3(x, 0, linie - 0.5), Vector2(0.25, 0.9), 0.0, Color(0.03, 0.03, 0.03))
 
@@ -58,7 +58,7 @@ func _stichgang() -> void:
 	var l := _r.size.y
 	licht.notlampe(_ort(0.07, 2.2, l / 2.0), Vector3(1, 0, 0), true)
 	_kabelbahn(_ort(-0.35, 2.6, 0), _ort(-0.35, 2.6, -0.001))
-	_schild("BETRETEN AUF EIGENE GEFAHR", _ort(-0.03, 1.9, l / 2.0), Vector3(-1, 0, 0), 0.003, Color(0.95, 0.4, 0.2, 0.8))
+	_schild("BETRETEN AUF EIGENE GEFAHR", _ort(-0.03, 1.9, l / 2.0), Vector3(-1, 0, 0), 0.003, Color(0.95, 0.4, 0.2, 0.8), "email")
 
 
 ## Kammer K (Eingang in der Nordwand): rechts die Waffe an der Westwand, an der Südwand die Rampe, links das Podest des Ausgucks.
@@ -86,7 +86,7 @@ func _kammer() -> void:
 	# Schlagwetter an der Westwand im roten Licht
 	bunker.wandkauf("schlagwetter", _ort(0, 0, -6.4), Vector3(1, 0, 0))
 	_schild("SCHLAGWETTER", _ort(0.03, 2.75, -6.4), Vector3(1, 0, 0), 0.006, Color(1.0, 0.5, 0.15, 0.9))
-	_schild("EINZELSTÜCK · NICHT FÜR DIE TRUPPE", _ort(0.03, 2.45, -6.4), Vector3(1, 0, 0), 0.0026, Color(0.9, 0.8, 0.6, 0.7))
+	_schild("EINZELSTÜCK · NICHT FÜR DIE TRUPPE", _ort(0.03, 2.45, -6.4), Vector3(1, 0, 0), 0.0026, Color(0.9, 0.8, 0.6, 0.7), "druck")
 	bau.block(_ort(0.03, 1.35, -6.4), Vector3(0.02, 1.9, 2.4), Stoffe.farbe(Color(0.16, 0.03, 0.02), 0.9), false, 0.0, false)
 	var glut := OmniLight3D.new()
 	glut.position = _ort(1.1, 2.3, -6.4)
@@ -112,8 +112,8 @@ func _kammer() -> void:
 	var striche := ""
 	for i in 5:
 		striche += "IIII  IIII  IIII  IIII  IIII  IIII\n"
-	_schild(striche + "IIII  IIII  II", _ort(1.4, 2.0, 0.03), Vector3(0, 0, 1), 0.0022, Color(0.85, 0.82, 0.75, 0.75))
-	_schild("187. Dann kamen sie von hinten.", _ort(1.4, 1.2, 0.03), Vector3(0, 0, 1), 0.0022, Color(0.75, 0.12, 0.08, 0.9))
+	_schild(striche + "IIII  IIII  II", _ort(1.4, 2.0, 0.03), Vector3(0, 0, 1), 0.0022, Color(0.85, 0.82, 0.75, 0.75), "ritz")
+	_schild("187. Dann kamen sie von hinten.", _ort(1.4, 1.2, 0.03), Vector3(0, 0, 1), 0.0022, Color(0.75, 0.12, 0.08, 0.9), "hand")
 	# Licht: eine Hängelampe über dem Lager, auf dem Podest nur rotes Glimmen (wer oben steht, bleibt im Dunkeln)
 	licht.haengelampe(_ort(3.6, 5.3, -6.6), true, false, 5.0, 50.0)
 	licht.kaefiglampe(_ort(kante + 2.2, 5.0, t / 2.0), 0.7, 5.5, false, false, Beleuchtung.NOTROT)
@@ -200,6 +200,6 @@ func _hinweise() -> void:
 		var text := "%s %s" % ["·".repeat(i + 1), CODE[i]]
 		var farbe := Color(0.8, 0.14, 0.1, 0.85)
 		if _r.size.y > _r.size.x:
-			_schild(text, _ort(0.03, 1.45, _r.size.y * 0.45), Vector3(1, 0, 0), 0.0042, farbe)
+			_schild(text, _ort(0.03, 1.45, _r.size.y * 0.45), Vector3(1, 0, 0), 0.0042, farbe, "hand")
 		else:
-			_schild(text, _ort(_r.size.x * 0.45, 1.45, 0.03), Vector3(0, 0, 1), 0.0042, farbe)
+			_schild(text, _ort(_r.size.x * 0.45, 1.45, 0.03), Vector3(0, 0, 1), 0.0042, farbe, "hand")

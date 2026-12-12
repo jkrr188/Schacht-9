@@ -27,6 +27,7 @@ var _anzug: Material
 
 
 func alles() -> void:
+	schriftart = "edel"   # Lettern aus Messing auf der Wand; Schilder und Gekritzel nennen ihre Art selbst
 	_holz = Stoffe.holz(Color(0.22, 0.12, 0.06))
 	_holz_dunkel = Stoffe.holz(Color(0.12, 0.065, 0.04))
 	_messing = Stoffe.metall(Color(0.72, 0.55, 0.22), 0.3, 1.0)
@@ -320,10 +321,10 @@ func _konferenz() -> void:
 	bau.modell(PROPS + "blood_1.gltf", mitte + Vector3(3.2, 0.79, 0.3), 30.0, 0.5, false)
 	# Leinwand an der Nordwand: das letzte Protokoll
 	_teile(_wand("n", 9.0, 2.6), 0.0, [[Vector3(0, 0, 0.04), Vector3(5.4, 2.6, 0.06), _schwarz], [Vector3(0, 0, 0.075), Vector3(5.1, 2.3, 0.02), Stoffe.leucht(Color(0.55, 0.6, 0.55), 0.35)]])
-	_schild("SITZUNG 114 · TAGESORDNUNGSPUNKT 1", _ort(9.0, 3.35, 0.1), Vector3(0, 0, 1), 0.0034, Color(0.05, 0.05, 0.05, 1.0))
-	_schild("ÖFFNUNG DER UNTEREN EBENEN", _ort(9.0, 2.85, 0.1), Vector3(0, 0, 1), 0.0052, Color(0.05, 0.05, 0.05, 1.0))
-	_schild("ABGELEHNT · 12 : 0", _ort(9.0, 2.2, 0.1), Vector3(0, 0, 1), 0.007, Color(0.5, 0.03, 0.02, 1.0))
-	_schild("„Sie bleiben unten. Wir bleiben oben.“", _ort(9.0, 1.7, 0.1), Vector3(0, 0, 1), 0.003, Color(0.05, 0.05, 0.05, 1.0))
+	_schild("SITZUNG 114 · TAGESORDNUNGSPUNKT 1", _ort(9.0, 3.35, 0.1), Vector3(0, 0, 1), 0.0034, Color(0.05, 0.05, 0.05, 1.0), "druck")
+	_schild("ÖFFNUNG DER UNTEREN EBENEN", _ort(9.0, 2.85, 0.1), Vector3(0, 0, 1), 0.0052, Color(0.05, 0.05, 0.05, 1.0), "druck")
+	_schild("ABGELEHNT · 12 : 0", _ort(9.0, 2.2, 0.1), Vector3(0, 0, 1), 0.007, Color(0.5, 0.03, 0.02, 1.0), "druck")
+	_schild("„Sie bleiben unten. Wir bleiben oben.“", _ort(9.0, 1.7, 0.1), Vector3(0, 0, 1), 0.003, Color(0.05, 0.05, 0.05, 1.0), "druck")
 	# Anrichte an der Südwand, Karte des Bunkers an der Westwand, Porträts
 	_teile(_wand("s", 17.5), 180.0, [[Vector3(0, 0.5, 0.35), Vector3(3.6, 1.0, 0.6), _holz, true], [Vector3(0, 1.02, 0.35), Vector3(3.7, 0.04, 0.66), _holz_dunkel],
 		[Vector3(-1.0, 1.16, 0.35), Vector3(0.14, 0.26, 0.14), Stoffe.glas(Color(0.6, 0.3, 0.1, 0.5))], [Vector3(-0.7, 1.09, 0.4), Vector3(0.07, 0.1, 0.07), Stoffe.glas()],
@@ -332,7 +333,7 @@ func _konferenz() -> void:
 	_portraet(_wand("n", 3.0, 2.4), Vector3(0, 0, 1))
 	_portraet(_wand("n", 15.0, 2.4), Vector3(0, 0, 1), 1.1, 1.5, false, true)
 	_teile(_wand("w", 14.5, 2.3), 90.0, [[Vector3(0, 0, 0.03), Vector3(3.4, 2.2, 0.05), _holz_dunkel], [Vector3(0, 0, 0.06), Vector3(3.2, 2.0, 0.02), Stoffe.farbe(Color(0.5, 0.45, 0.32), 0.8)]])
-	_schild("SCHACHT 9 · DREI EBENEN", _ort(0.1, 3.05, 14.5), Vector3(1, 0, 0), 0.003, Color(0.1, 0.08, 0.05, 1.0))
+	_schild("SCHACHT 9 · DREI EBENEN", _ort(0.1, 3.05, 14.5), Vector3(1, 0, 0), 0.003, Color(0.1, 0.08, 0.05, 1.0), "druck")
 	# Licht: zwei Kronleuchter über dem Tisch, der hintere flackert
 	_kronleuchter(mitte + Vector3(-3.0, 3.6, 0), 3.0, 12.0, false, true)
 	_kronleuchter(mitte + Vector3(3.6, 3.6, 0), 2.6, 11.0, true)
@@ -715,8 +716,8 @@ func _galerie() -> void:
 		var z := 1.5 + i * 2.7
 		_portraet(_wand("w", z, 2.3), Vector3(1, 0, 0), 1.1, 1.5, i == 1)
 		_portraet(_wand("o", z, 2.3), Vector3(-1, 0, 0), 1.1, 1.5, false, i == 2)
-		_schild(namen[i], _ort(0.05, 1.35, z), Vector3(1, 0, 0), 0.0022, Color(0.9, 0.78, 0.45, 0.9))
-		_schild(namen[i + 3], _ort(-0.05, 1.35, z), Vector3(-1, 0, 0), 0.0022, Color(0.9, 0.78, 0.45, 0.9))
+		_schild(namen[i], _ort(0.05, 1.22, z), Vector3(1, 0, 0), 0.0022, Color(0.9, 0.78, 0.45, 0.9), "messing")
+		_schild(namen[i + 3], _ort(-0.05, 1.22, z), Vector3(-1, 0, 0), 0.0022, Color(0.9, 0.78, 0.45, 0.9), "messing")
 	_lampe(_ort(_r.size.x / 2.0, 3.9, l / 2.0), 1.3, 8.0, true)
 	bau.block(_ort(_r.size.x / 2.0, 4.3, l / 2.0), Vector3(0.4, 0.14, 0.4), _messing, false, 0.0, false)
 	bau.modell(PROPS + "blood_1.gltf", _ort(_r.size.x / 2.0 + 0.5, 0.03, 5.6), 170.0, 1.0, false)
@@ -736,13 +737,13 @@ func _direktion() -> void:
 	_teile(mitte, 0.0, [[Vector3(-1.5, 0.89, 0.1), Vector3(0.5, 0.03, 0.7), _leder], [Vector3(-1.5, 0.91, 0.1), Vector3(0.42, 0.01, 0.6), _weiss],
 		[Vector3(0.5, 0.92, -0.3), Vector3(0.24, 0.1, 0.2), _schwarz], [Vector3(1.7, 0.95, 0.2), Vector3(0.3, 0.16, 0.3), _gold],
 		[Vector3(-0.3, 0.9, -0.5), Vector3(0.5, 0.06, 0.1), _messing]])
-	_schild("DER DIREKTOR", mitte + Vector3(0, 0.45, -0.78), Vector3(0, 0, -1), 0.003, Color(0.9, 0.78, 0.45, 0.9))
+	_schild("DER DIREKTOR", mitte + Vector3(0, 0.45, -0.78), Vector3(0, 0, -1), 0.003, Color(0.9, 0.78, 0.45, 0.9), "messing")
 	_leselampe(mitte + Vector3(-0.6, 0.865, 0.2))
 	# Sein Sessel: Er sitzt noch darin, die Stirn auf dem Tisch
 	_sessel(mitte + Vector3(0.2, 0, 1.4), 180.0)
 	_toter(mitte + Vector3(0.2, 0.3, 1.35), 180.0, false, Stoffe.farbe(Color(0.2, 0.02, 0.04), 0.7))
 	bau.modell(PROPS + "blood_1.gltf", mitte + Vector3(0.5, 0.87, 0.3), 0.0, 0.5, false)
-	_schild("ICH HABE NUR DIE TÜR GESCHLOSSEN.", mitte + Vector3(-1.5, 0.92, 0.1), Vector3(0, 1, 0), 0.0006, Color(0.1, 0.05, 0.05, 1.0))
+	_schild("ICH HABE NUR DIE TÜR GESCHLOSSEN.", mitte + Vector3(-1.5, 0.92, 0.1), Vector3(0, 1, 0), 0.0006, Color(0.1, 0.05, 0.05, 1.0), "hand")
 	for x in [-1.3, 1.3]:
 		_sessel(mitte + Vector3(x, 0, -2.6), 0.0, _samt)
 	# Fahnen links und rechts des Schotts zum Labor
@@ -771,7 +772,7 @@ func _direktion() -> void:
 	_globus(_ort(-3.2, 0, 6.2))
 	_bueste(_ort(-2.2, 0, -1.4), "ER SELBST")
 	_munitionskiste(_ort(-0.001, 0, 16.2), Vector3(-1, 0, 0))
-	_schild("PRIVATLABOR · KEIN ZUTRITT", _ort(b / 2.0, 3.7, -0.03), Vector3(0, 0, -1), 0.0045, Color(0.5, 0.9, 1.0, 0.8))
+	_schild("PRIVATLABOR · KEIN ZUTRITT", _ort(b / 2.0, 3.7, -0.03), Vector3(0, 0, -1), 0.0045, Color(0.5, 0.9, 1.0, 0.8), "email")
 	_portraet(_wand("n", 4.5, 2.8), Vector3(0, 0, 1), 1.6, 2.0)
 	_portraet(_wand("n", 20.6, 2.8), Vector3(0, 0, 1), 1.6, 2.0, false, true)
 	# Licht: Kronleuchter über dem Schreibtisch, Wandleuchten; die Ecken dunkel
@@ -834,8 +835,8 @@ func _bad() -> void:
 	_teile(_wand("n", 4.2), 0.0, [[Vector3(0, 0.45, 0.3), Vector3(2.4, 0.9, 0.6), stein, true], [Vector3(0, 0.92, 0.3), Vector3(0.6, 0.04, 0.4), _weiss],
 		[Vector3(0, 1.05, 0.1), Vector3(0.05, 0.2, 0.05), _gold], [Vector3(0, 1.9, 0.04), Vector3(2.2, 1.4, 0.05), _gold],
 		[Vector3(0, 1.9, 0.07), Vector3(2.05, 1.25, 0.01), Stoffe.metall(Color(0.6, 0.65, 0.68), 0.05, 1.0)]])
-	_schild("ER HAT UNS", _ort(4.2, 2.15, 0.09), Vector3(0, 0, 1), 0.0042, Color(0.45, 0.02, 0.02, 1.0))
-	_schild("EINGESCHLOSSEN", _ort(4.2, 1.72, 0.09), Vector3(0, 0, 1), 0.0042, Color(0.45, 0.02, 0.02, 1.0))
+	_schild("ER HAT UNS", _ort(4.2, 2.15, 0.09), Vector3(0, 0, 1), 0.0042, Color(0.45, 0.02, 0.02, 1.0), "hand")
+	_schild("EINGESCHLOSSEN", _ort(4.2, 1.72, 0.09), Vector3(0, 0, 1), 0.0042, Color(0.45, 0.02, 0.02, 1.0), "hand")
 	# Kerzen am Wannenrand, Marmorbank, ein zweites Becken, nasse rote Spuren zur Tür
 	for z in [-0.9, -0.3, 0.6]:
 		_kerze(wanne + Vector3(0.58, 0.68, z), 0.1 + absf(z) * 0.06)
@@ -893,8 +894,8 @@ func _privatlabor() -> void:
 	var wippen := schau.create_tween().set_loops()
 	wippen.tween_property(schau, "position:y", schau.position.y + 0.12, 1.6).set_trans(Tween.TRANS_SINE)
 	wippen.tween_property(schau, "position:y", schau.position.y, 1.6).set_trans(Tween.TRANS_SINE)
-	_schild("PROTOTYP W-9", _ort(b / 2.0, 3.55, -0.03), Vector3(0, 0, -1), 0.008, Color(0.5, 0.95, 1.0, 0.9))
-	_schild("WÄCHTERDROHNE · FOLGT IHREM TRÄGER · STICHT, WAS SICH NÄHERT", _ort(b / 2.0, 3.1, -0.03), Vector3(0, 0, -1), 0.0026, Color(0.5, 0.95, 1.0, 0.7))
+	_schild("PROTOTYP W-9", _ort(b / 2.0, 3.55, -0.03), Vector3(0, 0, -1), 0.008, Color(0.5, 0.95, 1.0, 0.9), "druck")
+	_schild("WÄCHTERDROHNE · FOLGT IHREM TRÄGER · STICHT, WAS SICH NÄHERT", _ort(b / 2.0, 3.1, -0.03), Vector3(0, 0, -1), 0.0026, Color(0.5, 0.95, 1.0, 0.7), "druck")
 	_lampe(dock + Vector3(0, 2.4, -0.6), 1.6, 5.0, false, false, Color(0.8, 0.95, 1.0))
 	var kauf := Kaufpunkt.new()
 	kauf.einrichten("Wächterdrohne W-9 starten", DROHNE_PREIS, bunker.konto, 3.0)
@@ -907,7 +908,7 @@ func _privatlabor() -> void:
 		var innen := _ort(-1.6, 0.9, 2.6 + i * 2.6)
 		bau.block(innen + Vector3(0, 0.5, 0), Vector3(0.36, 0.6, 0.2), Stoffe.farbe(GRAUEN.darkened(0.3), 0.8), false, 30.0 * i, false)
 		bau.block(innen + Vector3(0, 0.98, 0), Vector3(0.24, 0.24, 0.24), Stoffe.farbe(GRAUEN.darkened(0.2), 0.8), false, 30.0 * i + 15.0, false)
-	_schild("PROBE 7 · PROBE 12 · PROBE 31", _ort(-0.03, 3.8, 5.2), Vector3(-1, 0, 0), 0.003, Color(0.5, 0.95, 1.0, 0.7))
+	_schild("PROBE 7 · PROBE 12 · PROBE 31", _ort(-0.03, 3.8, 5.2), Vector3(-1, 0, 0), 0.003, Color(0.5, 0.95, 1.0, 0.7), "druck")
 	# Rechnerwand im Norden beiderseits des Schotts, Bildschirme
 	for x in [1.2, 3.0, 4.8, 6.6, b - 6.6, b - 4.8, b - 3.0, b - 1.2]:
 		_req("rechnerschrank", _ort(x, 0, 0.6), 0.0, {}, true, Vector3(1.1, 1.0, 1.0))
@@ -922,9 +923,9 @@ func _privatlabor() -> void:
 	Waechterdrohne.modell(teile, bau.ebene)
 	bau.block(_ort(5.3, 0.97, 11.7), Vector3(0.3, 0.05, 0.2), Stoffe.leucht(cyan, 1.0), false, 20.0, false)
 	_teile(_wand("w", 11.4, 2.2), 90.0, [[Vector3(0, 0, 0.03), Vector3(3.0, 1.6, 0.05), blech], [Vector3(0, 0, 0.06), Vector3(2.8, 1.4, 0.01), Stoffe.farbe(Color(0.85, 0.87, 0.88), 0.4)]])
-	_schild("PROJEKT WÄCHTER", _ort(0.08, 2.65, 11.4), Vector3(1, 0, 0), 0.0034, Color(0.05, 0.1, 0.2, 1.0))
-	_schild("W-1 bis W-8: greifen den Träger an", _ort(0.08, 2.3, 11.4), Vector3(1, 0, 0), 0.0022, Color(0.05, 0.1, 0.2, 1.0))
-	_schild("W-9: gehorcht. Noch.", _ort(0.08, 1.95, 11.4), Vector3(1, 0, 0), 0.0028, Color(0.5, 0.03, 0.02, 1.0))
+	_schild("PROJEKT WÄCHTER", _ort(0.08, 2.65, 11.4), Vector3(1, 0, 0), 0.0034, Color(0.05, 0.1, 0.2, 1.0), "hand")
+	_schild("W-1 bis W-8: greifen den Träger an", _ort(0.08, 2.3, 11.4), Vector3(1, 0, 0), 0.0022, Color(0.05, 0.1, 0.2, 1.0), "hand")
+	_schild("W-9: gehorcht. Noch.", _ort(0.08, 1.95, 11.4), Vector3(1, 0, 0), 0.0028, Color(0.5, 0.03, 0.02, 1.0), "hand")
 	# Resonanzkerne gibt es hier auch, dazu ein Liegestuhl aus dem Untersuchungsraum
 	_granatkiste(_ort(4.4, 0, -0.001), Vector3(0, 0, -1), "kern")
 	_teile(_ort(-5.2, 0, 11.6), -20.0, [[Vector3(0, 0.4, 0), Vector3(0.9, 0.2, 2.2), blech, true], [Vector3(0, 0.2, 0), Vector3(0.3, 0.4, 0.5), dunkel],

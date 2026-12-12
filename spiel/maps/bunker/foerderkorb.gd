@@ -450,6 +450,7 @@ func _schild(text: String, ort: Vector3, groesse: float, farbe: Color, weg: bool
 	s.layers = Bunker.ebene_von(BunkerPlan.EINGANG)
 	s.shaded = true
 	s.double_sided = false
+	Schilder.gestalten(s, "druck" if weg else "email", farbe)
 	add_child(s)
 	if weg:
 		_schilder.append(s)

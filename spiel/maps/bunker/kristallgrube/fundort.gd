@@ -23,7 +23,7 @@ func _alter_stollen() -> void:
 	var fels := {"fels": Stoffe.fels(Bunker.FELS_ALT)}
 	_in("stollen_alt_1")
 	_req("geroell_1", _ort(5.2, 0, 0.9), 20.0, fels, true, Vector3.ONE, AABB(Vector3(-1.1, 0, -0.8), Vector3(2.2, 0.6, 1.6)))
-	_schild("ALTER MANN · BETRETEN VERBOTEN", _ort(-2.4, 2.1, 0.06), Vector3(0, 0, 1), 0.0042, Color(0.8, 0.14, 0.1, 0.9))
+	_schild("ALTER MANN · BETRETEN VERBOTEN", _ort(-2.4, 2.1, 0.06), Vector3(0, 0, 1), 0.0042, Color(0.8, 0.14, 0.1, 0.9), "email")
 	bau.block(_ort(-2.4, 2.1, 0.035), Vector3(2.6, 0.5, 0.04), Stoffe.holz(Color(0.3, 0.22, 0.14), 0.8), false, 0.0, false)
 	_kristall("kristall_wand", _wand("s", 9.6, 1.1), 180.0, 0.7, KRISTALL, 0.5, 4.5)
 	_kristall("kristall_1", _ort(1.2, 0, -0.7), 40.0, 0.8, KRISTALL, 0.5, 4.5)
@@ -33,7 +33,7 @@ func _alter_stollen() -> void:
 	_kristall("kristall_wand", _wand("o", 8.6, 0.8), -90.0, 1.1, KRISTALL, 0.7, 5.0)
 	_kristall("kristall_2", _ort(0.8, 0, 3.4), 10.0, 0.7, KRISTALL, 0.8, 5.5)
 	_kristall("kristall_wand", _wand("w", 4.2, 1.8), 90.0, 1.2, KRISTALL, 0.8, 5.5)
-	_schild("ES WIRD HELLER, JE TIEFER MAN GEHT", _wand("o", 14.8, 1.5) + Vector3(-0.05, 0, 0), Vector3(-1, 0, 0), 0.003, RITZ)
+	_schild("ES WIRD HELLER, JE TIEFER MAN GEHT", _wand("o", 14.8, 1.5) + Vector3(-0.05, 0, 0), Vector3(-1, 0, 0), 0.003, RITZ, "ritz")
 	_req("felsspalt", _wand("o", 4.6), -90.0, fels, false)
 	var tropfen := []
 	for n: String in ["drip1", "drip2", "drip3", "drip4"]:
@@ -82,7 +82,7 @@ func _kaverne() -> void:
 	singen.bus = &"Raum"
 	singen.autoplay = true
 	bunker.add_child(singen)
-	_schild("3. 3. 1961 · HIER SANG ES ZUERST", _wand("n", 11.2, 4.1) + Vector3(0, 0, 0.5), Vector3(0, 0, 1), 0.005, RITZ)
+	_schild("3. 3. 1961 · HIER SANG ES ZUERST", _wand("n", 11.2, 4.1) + Vector3(0, 0, 0.5), Vector3(0, 0, 1), 0.005, RITZ, "ritz")
 
 
 ## Schrein der heiligen Barbara an der Ostwand: Kerzen, die nie ausgingen, Marken derer, die blieben.
@@ -96,7 +96,7 @@ func _schrein() -> void:
 	_req("kerzen", wand + Vector3(-0.42, 0.9, 0.52), -70.0, flamme, false)
 	_req("kerzen", wand + Vector3(-1.1, 0.0, 0.1), -100.0, flamme, false)
 	_schein(wand + Vector3(-0.8, 1.3, 0), KERZE, 1.3, 6.0)
-	_schild("GLÜCK AUF, UND KOMMT WIEDER", wand + Vector3(-0.05, 2.5, 0), Vector3(-1, 0, 0), 0.0036, RITZ)
+	_schild("GLÜCK AUF, UND KOMMT WIEDER", wand + Vector3(-0.05, 2.5, 0), Vector3(-1, 0, 0), 0.0036, RITZ, "ritz")
 	# Alter Tisch mit der Sicherung, die der Elektriker hier zurückließ
 	var tisch := _ort(-4.0, 0, 4.4)
 	bau.block(tisch + Vector3(0, 0.72, 0), Vector3(1.3, 0.06, 0.7), Stoffe.holz(Color(0.3, 0.21, 0.13), 0.8), true, 12.0)
@@ -112,4 +112,4 @@ func _hauer() -> void:
 	_blockmann(platz + Vector3(0, -0.42, 0), 180.0, Color(0.3, 0.27, 0.22))
 	_req("kerzen", platz + Vector3(0.9, 0, -0.3), 160.0, {"leucht-flamme": Stoffe.leucht(KERZE, 3.0)}, false)
 	_schein(platz + Vector3(0.9, 0.5, -0.5), KERZE, 0.7, 3.5)
-	_schild("WIR HABEN ES GEWECKT", _wand("s", 5.2, 2.4) + Vector3(0, 0, -0.5), Vector3(0, 0, -1), 0.0045, Color(0.75, 0.12, 0.08, 0.85))
+	_schild("WIR HABEN ES GEWECKT", _wand("s", 5.2, 2.4) + Vector3(0, 0, -0.5), Vector3(0, 0, -1), 0.0045, Color(0.75, 0.12, 0.08, 0.85), "hand")

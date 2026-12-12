@@ -90,6 +90,7 @@ func aufhaengen(boden: Vector3, normale: Vector3, ebene := 1, maske := 0xFFFFF) 
 	for y in [-0.18, 0.12]:
 		_kasten(Vector3(0.1, 0.022, 0.07), Vector3(0, y, 0.04), stahl, ebene)
 	var schrift := Label3D.new()
+	schrift.font = Schilder.schrift("druck")
 	schrift.text = tr(Nahkampf.laden(kennung).name).to_upper() + ("  ·  %d" % kosten if konto else "")
 	schrift.font_size = 56
 	schrift.pixel_size = 0.0011 * minf(1.0, 11.0 / maxf(schrift.text.length(), 1.0))   # lange Namen passen auf die Tafel

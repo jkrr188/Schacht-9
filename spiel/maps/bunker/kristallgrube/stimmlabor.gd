@@ -194,8 +194,8 @@ func _proben() -> void:
 	var tafel := _wand("n", 14.0, 1.35)
 	bau.block(tafel + Vector3(0, 0, 0.02), Vector3(3.0, 1.5, 0.04), Stoffe.farbe(Color(0.05, 0.08, 0.07), 0.9), false, 0.0, false)
 	bau.block(tafel + Vector3(0, -0.78, 0.05), Vector3(3.1, 0.05, 0.1), Stoffe.holz(Color(0.2, 0.13, 0.08), 0.7), false, 0.0, false)
-	_schild("STIMMPLAN · SCHICHT C", tafel + Vector3(0, 0.56, 0.045), Vector3(0, 0, 1), 0.0026, KREIDE)
-	_schild("ROH AUS DEM BRECHER:  431 Hz ± 9\nNACH DEM STIMMEN:  440,0 Hz\nMUTTERADER:  singt von selbst.\nSeit Dienstag antwortet sie.", tafel + Vector3(0, -0.12, 0.045), Vector3(0, 0, 1), 0.002, KREIDE)
+	_schild("STIMMPLAN · SCHICHT C", tafel + Vector3(0, 0.56, 0.045), Vector3(0, 0, 1), 0.0026, KREIDE, "kreide")
+	_schild("ROH AUS DEM BRECHER:  431 Hz ± 9\nNACH DEM STIMMEN:  440,0 Hz\nMUTTERADER:  singt von selbst.\nSeit Dienstag antwortet sie.", tafel + Vector3(0, -0.12, 0.045), Vector3(0, 0, 1), 0.002, KREIDE, "kreide")
 	_schirm(_wand("n", 6.9, 1.5), Vector3(0, 0, 1), 1.5, "laden")
 
 
@@ -210,7 +210,7 @@ func _licht_und_leben(ring: Vector3) -> void:
 	licht.notlampe(_wand("w", 12.3, 2.0) + Vector3(0.07, 0, 0), Vector3(1, 0, 0))
 	licht.notlampe(_wand("o", 9.8, 2.0) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0), true)
 	_schild("STIMMLABOR", _wand("o", 9.8, 1.72) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.008, SCHRIFT)
-	_schild("JEDES WORT KOSTET EINE MESSUNG", _wand("o", 9.8, 1.08) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0032, SCHRIFT)
+	_schild("JEDES WORT KOSTET EINE MESSUNG", _wand("o", 9.8, 1.08) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0032, SCHRIFT, "email")
 	_bodenlinie(_ort(-4.45, 0, 0.3), _ort(-4.45, 0, -0.3))
 	# Kaufbares und Leben
 	bunker.wandkauf("doppelflinte", _wand("s", 18.6), Vector3(0, 0, -1))
