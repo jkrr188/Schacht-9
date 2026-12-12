@@ -24,6 +24,7 @@ var rohrpost: Rohrpost
 var talente: Talente         ## Skilltree-Knoten, die während der Partie wirken (skilltree/talente.gd)
 var strom_abfangen := false  ## der Stromhebel schaltet nicht selbst, sondern meldet nur (stromhebel_gezogen)
 var schicht: Schichtwerk     ## Marke und Ausbauten der Schicht in der Kristallgrube (schicht/schichtwerk.gd)
+var grusel: Grubengrusel     ## Lauernde, Schreckmomente, Ereignisse der Grube, Strom-Show (grusel/grubengrusel.gd)
 var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
@@ -155,6 +156,8 @@ func _ready() -> void:
 	hud.verbinden(spieler.waffe)
 	hud.verbinden_partie(self)
 	hud.add_child(Schichtzettel.new().verbinden(schicht))
+	grusel = Grubengrusel.new().einrichten(self)
+	add_child(grusel)
 	licht.strom_ist_an.connect(_strom_ist_an)
 
 

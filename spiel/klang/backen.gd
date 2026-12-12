@@ -1,11 +1,12 @@
 extends SceneTree
 ## Backt Zombie-Stimmen (Stimme), Geräusche der Ferne (Atmo), das Stimmwerk der Resonanzkammer (Kammerklang),
-## Grubenbahn und Seilbahn (Bahnklang), Stationsmaschinen (Maschinenklang),
+## Grubenbahn und Seilbahn (Bahnklang), Stationsmaschinen (Maschinenklang), Grusel der Kristallgrube (Gruselklang),
 ## Schüsse (Schussklang) und den Soundtrack (Musikstueck) als WAV nach klang/gebacken/.
 ##   godot --headless --path spiel --script res://klang/backen.gd            alles
 ##   godot --headless --path spiel --script res://klang/backen.gd -- musik   nur die Musik (gut eine halbe Minute)
 ##   godot --headless --path spiel --script res://klang/backen.gd -- bahn    nur Grubenbahn und Seilbahn
 ##   godot --headless --path spiel --script res://klang/backen.gd -- maschinen   nur die Stationsmaschinen
+##   godot --headless --path spiel --script res://klang/backen.gd -- grusel      nur die Gruselklänge
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
@@ -16,6 +17,12 @@ func _init() -> void:
 		for art in Bahnklang.ARTEN:
 			Bahnklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Bahnklang.pfad(art)))
 		print("Bahnklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
+	if "grusel" in OS.get_cmdline_user_args():
+		for art in Gruselklang.ARTEN:
+			Gruselklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Gruselklang.pfad(art)))
+		print("Gruselklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 		quit()
 		return
 	if "maschinen" in OS.get_cmdline_user_args():
@@ -46,6 +53,9 @@ func _init() -> void:
 	for art in Maschinenklang.ARTEN:
 		Maschinenklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Maschinenklang.pfad(art)))
 		print("maschine_%s gebacken" % art)
+	for art in Gruselklang.ARTEN:
+		Gruselklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Gruselklang.pfad(art)))
+		print("grusel_%s gebacken" % art)
 	for art in Schussklang.ARTEN:
 		for v in Schussklang.VARIANTEN:
 			var wav := Schussklang.rechnen(art, v)

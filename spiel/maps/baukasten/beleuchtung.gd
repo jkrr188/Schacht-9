@@ -7,6 +7,7 @@ extends Node
 ## (spannung, für die Stromausfälle der Geisterschicht); Notlicht und Akku-Lampen lassen sich herunterregeln.
 
 signal strom_ist_an
+signal strom_kommt                 ## der Hauptschalter liegt um, die Lampen springen gleich nacheinander an
 
 const WEISS := Color(0.85, 0.92, 1.0)
 const WARM := Color(1.0, 0.86, 0.66)
@@ -18,6 +19,9 @@ var bau: Bau
 var strom := false
 var generator := Vector3.ZERO   ## von hier breitet sich der Strom beim Einschalten aus
 var netz_faktor := 1.0          ## Spannung im Netz: 1 = voll, 0 = Ausfall (Geisterschicht)
+## Stellschraube fürs Einschalten: Callable(ort: Vector3) -> float, Sekunden bis die Lampe dort anspringt (-1 = wie
+## sonst nach dem Abstand vom Generator). Die Kristallgrube schaltet so Station für Station (grusel/grubengrusel.gd).
+var verzug_fuer := Callable()
 
 var _netz: Array[Dictionary] = []        ## {licht, stoff, energie, stoff_energie, ort}
 var _notlicht: Array[Dictionary] = []    ## {licht, stoff, energie}
@@ -385,11 +389,16 @@ func strom_an() -> void:
 	if strom:
 		return
 	strom = true
+	strom_kommt.emit()
 	var maximal := 0.0
 	for e in _netz:
 		if e.get("aus", false):
 			continue   # am Lichtschalter ausgeschaltet
 		var verzug: float = generator.distance_to(e.ort) * 0.035 + _zufall.randf_range(0.0, 0.35)
+		if verzug_fuer.is_valid():
+			var eigen: float = verzug_fuer.call(e.ort)
+			if eigen >= 0.0:
+				verzug = eigen + _zufall.randf_range(0.0, 0.3)
 		maximal = maxf(maximal, verzug)
 		_einschalten(e, verzug)
 	for n in _notlicht:

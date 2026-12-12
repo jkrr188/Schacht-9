@@ -138,6 +138,7 @@ func _spawne(art := "") -> bool:
 	var gangart := Wellen.gang(welle, stufe, _zufall.randf())
 	var werte := {
 		"sorte": ZombieKoerper.zufall_etage(_zufall, etage),
+		"verwest": etage == 0,   # die Belegschaft der Kristallgrube ist verwest und zerfetzt
 		"leben": Wellen.leben(welle, stufe),
 		"tempo": Wellen.tempo(gangart, _zufall.randf()),
 		"gang": gangart,
@@ -171,6 +172,27 @@ func anmelden(z: Zombie) -> void:
 	z.nachwuchs.connect(anmelden)
 	z.tree_exiting.connect(_weg.bind(z))
 	lebend.append(z)
+
+
+## Ein Lauernder (grusel/): Treffer und Kill zählen, aber er hält die Welle nicht auf und wird nicht nachgeholt,
+## solange er lauert. Wacht er auf, gehört er zur Welle.
+func lauerer_anmelden(z: Zombie) -> void:
+	z.verletzt.connect(_verletzt)
+	z.gestorben.connect(_gestorben)
+	z.aufgewacht.connect(_lauerer_wach)
+
+
+func _lauerer_wach(z: Zombie) -> void:
+	if vorbei or lebend.has(z) or z.ist_tot():
+		return
+	z.nachwuchs.connect(anmelden)
+	z.tree_exiting.connect(_lauerer_weg.bind(z))
+	lebend.append(z)
+
+
+func _lauerer_weg(z: Zombie) -> void:
+	lebend.erase(z)   # zurückgezogen: kommt nicht als neuer Zombie wieder
+	_weit_weg.erase(z)
 
 
 func _verletzt(_z: Zombie, zone: StringName, _menge: float, toedlich: bool) -> void:

@@ -23,12 +23,15 @@ const FARBE := Color(1.0, 0.92, 0.78)
 const TAKT := 0.25                 ## so oft werden Bereich und nächster Zombie neu bestimmt
 ## Anzugmodul: so viel stärker brennt die Lampe (Energie, Reichweite, Winkel in Grad) und so viel weniger zehrt sie
 const AUFGERUESTET := {"energie": 1.35, "reichweite": 1.3, "winkel": 7.0, "verbrauch": 0.5}
+## Grubenlampe zur Schichtmarke (Spieler.grubenlampe_nehmen): die einfache Lampe, schwächer und enger
+const GRUBENLAMPE := {"energie": 0.8, "reichweite": 0.75, "winkel": -3.0}
 
 var spieler: Spieler
 var akku := Geisterschicht.AKKU_VOLL
 var an := true
 var mit_akku := true               ## Geisterschicht: Akku und Kurbel; als Anzugmodul im normalen Spiel ohne
 var stufe := 0                     ## 1 = mit Anzugmodul (aufruesten)
+var einfach := false               ## Grubenlampe zur Schichtmarke: schwächer, bis das Anzugmodul sie aufrüstet
 var energie := ENERGIE
 var kurbelt := false
 var stoerung := 0.0                ## Sekunden, die die Lampe noch aussetzt (Spuk)
@@ -88,7 +91,7 @@ func _ready() -> void:
 	_klick.stream = Kleinklang.knack()
 	_klick.volume_db = -12.0
 	add_child(_klick)
-	if stufe > 0:
+	if stufe > 0 or einfach:
 		_staerke_setzen()
 	if spieler:
 		_bereich_pruefen()
@@ -184,7 +187,7 @@ func aufruesten() -> void:
 
 
 func _staerke_setzen() -> void:
-	var a := AUFGERUESTET if stufe > 0 else {"energie": 1.0, "reichweite": 1.0, "winkel": 0.0}
+	var a := AUFGERUESTET if stufe > 0 else (GRUBENLAMPE if einfach else {"energie": 1.0, "reichweite": 1.0, "winkel": 0.0})
 	energie = ENERGIE * float(a["energie"])
 	licht.spot_range = REICHWEITE * float(a["reichweite"])
 	licht.spot_angle = WINKEL + float(a["winkel"])

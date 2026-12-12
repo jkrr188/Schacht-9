@@ -18,6 +18,7 @@ extends CharacterBody3D
 
 signal verletzt(zombie: Zombie, zone: StringName, menge: float, toedlich: bool)
 signal gestorben(zombie: Zombie, zone: StringName)
+signal aufgewacht(zombie: Zombie)   ## ein Lauernder (lauern) ist aufgewacht
 signal nachwuchs(kind: Zombie)     ## ein Zerfaller ist in kleine Zombies zerfallen (gegner/spezial/)
 
 enum Zustand { AUFTAUCHEN, JAGEN, ANGRIFF, TOT, SUCHEN }
@@ -68,6 +69,11 @@ const KRIECH_TEMPO := 0.45        ## ohne Bein: Anteil des Tempos (zwischen KRIE
 const KRIECH_GRENZEN := Vector2(0.5, 1.5)
 const ARM_SCHADEN := 0.7          ## je fehlendem Arm schlägt er nur noch so stark zu
 # --- Festhängen ----------------------------------------------------------------------------------
+const LAUER_HOEREN := 6.5        ## so nah muss Lärm sein, damit ein Lauernder davon aufwacht
+const AUFSTEHEN_TEMPO := 2.6      ## so schnell rappelt sich ein Liegender auf (Death rückwärts)
+const STURM_TEMPO := 4.6          ## ein Stehender, den das Licht trifft, stürmt mit mindestens diesem Tempo los …
+const STURM_DAUER := 5.0          ## … so lange, dann läuft er wieder wie zuvor
+
 const KLEMMT_NACH := 1.0          ## so lange will er laufen und kommt nicht voran, dann tritt er seitlich weg
 const WEGTRETEN := 0.6
 
@@ -151,6 +157,12 @@ var _tod_richtung := Vector3.FORWARD
 var _ziel_pruefen := 0.0
 ## Läuft in einem schlafenden Bereich (Raumschlaf, maps/bunker/raumschlaf.gd): unsichtbar, Animation steht
 var schlaeft := false
+var verwest := false               ## Belegschaft der Kristallgrube: verwest und zerfetzt (ZombieKoerper.laden)
+var lauert := false                ## liegt wie tot oder steht reglos, bis aufwachen() ihn weckt (grusel/lauern.gd)
+var liegt := false                 ## der Lauernde liegt am Boden
+var bremse := 1.0                  ## Stellschraube von außen: so viel langsamer läuft er gerade (Wasser der Grube)
+var _sturm_bis := 0.0
+var _sturm_davor := {}
 
 
 func einrichten(werte: Dictionary) -> Zombie:
@@ -168,6 +180,7 @@ func einrichten(werte: Dictionary) -> Zombie:
 	stimme = werte.get("stimme", stimme)
 	groesse = werte.get("groesse", groesse)
 	boss = werte.get("boss", boss)
+	verwest = werte.get("verwest", verwest)
 	ziel = werte.get("ziel")
 	ziele.assign(werte.get("ziele", []))
 	return self
@@ -186,7 +199,7 @@ func _ready() -> void:
 	_form.shape = kapsel
 	_form.position.y = 0.875 * groesse
 	add_child(_form)
-	_figur = ZombieKoerper.laden(self, sorte)
+	_figur = ZombieKoerper.laden(self, sorte, verwest)
 	if groesse != 1.0:
 		_figur.scale *= groesse
 	for v in _figur.find_children("*", "VisualInstance3D", true, false):
@@ -266,6 +279,8 @@ func _aufgetaucht() -> void:
 func _physics_process(delta: float) -> void:
 	_uhr += delta
 	_wucht = maxf(_wucht - WUCHT_ABBAU * delta, 0.0)
+	if _sturm_bis > 0.0 and _uhr >= _sturm_bis:
+		_sturm_ende()
 	if _festgenietet > 0.0 and zustand != Zustand.TOT:
 		_festgenietet = maxf(0.0, _festgenietet - delta)
 		if _festgenietet <= 0.0 and zustand == Zustand.JAGEN:
@@ -449,6 +464,7 @@ func _haken_pruefen(delta: float, zum_spieler: Vector3) -> void:
 ## Dem Weg des Agenten folgen (Ausweichen übernimmt _bewegen) und merken, ob er vorankommt.
 ## Haken schlagen und Wegtreten (wenn er festhängt) lenken seitlich ab.
 func _laufen(delta: float, wie_schnell: float) -> void:
+	wie_schnell *= bremse
 	if _ruht:
 		_gehen()
 	var naechster := agent.get_next_path_position()
@@ -653,6 +669,8 @@ func alarm(ort: Vector3) -> void:
 
 ## Lärm gehört. genau: so nah, dass er weiß, wo der Spieler steht; sonst läuft er zur Stelle und sucht.
 func hoeren(ort: Vector3, genau: bool) -> void:
+	if lauert and global_position.distance_to(ort) < LAUER_HOEREN:
+		aufwachen()
 	if harmlos or zustand == Zustand.TOT or zustand == Zustand.AUFTAUCHEN:
 		return
 	if zustand == Zustand.JAGEN or zustand == Zustand.ANGRIFF:
@@ -837,6 +855,8 @@ func treffer(menge: float, zone: StringName, punkt: Vector3, richtung: Vector3) 
 		return true
 	if zustand == Zustand.AUFTAUCHEN:
 		_angeschossen = true
+		if lauert:
+			aufwachen()
 		return false
 	if zustand == Zustand.SUCHEN:
 		var wer := schuetze()
@@ -981,9 +1001,13 @@ func _sterben(zone: StringName, richtung: Vector3) -> void:
 	ZombieKoerper.zonen_schalten(_zonen, false)
 	if zone == &"kopf" and _figur.visible:   # verborgen: Trugbild, das zu Rauch zerfällt
 		_figur.kopf_ab(get_parent(), richtung)
-	_spiele("Death", 1.0)
-	var weg := Vector3(richtung.x, 0, richtung.z).normalized() * 0.35
-	create_tween().tween_property(self, "global_position", global_position + weg, 0.35).set_ease(Tween.EASE_OUT)
+	if liegt and _anim and _anim.has_animation("Death"):
+		_anim.play("Death", 0.05, 1.6)   # lag schon (oder rappelte sich gerade auf): sackt nur zurück
+	else:
+		_spiele("Death", 1.0)
+		var weg := Vector3(richtung.x, 0, richtung.z).normalized() * 0.35
+		create_tween().tween_property(self, "global_position", global_position + weg, 0.35).set_ease(Tween.EASE_OUT)
+	lauert = false
 	_rufen(Klang.zombie_tod(), -1.0)
 	gestorben.emit(self, zone)
 	_tod_richtung = richtung
@@ -1004,6 +1028,71 @@ func sofort_da(ort: Vector3) -> void:
 	reset_physics_interpolation()
 	_aufgetaucht()
 	entdecken(false)
+
+
+# --- Lauern (Grusel der Kristallgrube) -----------------------------------------------------------------
+
+## Liegt wie tot am Boden (liegend) oder steht reglos da, bis aufwachen() ihn weckt: keine KI, keine Stimme. Wann er
+## aufwacht, entscheidet grusel/lauern.gd (Nähe, Licht der Helmlampe); Lärm ganz in der Nähe und Treffer wecken ihn auch.
+func lauern(ort: Vector3, blick: float, liegend: bool) -> void:
+	zustand = Zustand.AUFTAUCHEN
+	lauert = true
+	liegt = liegend
+	global_position = ort
+	rotation.y = blick
+	reset_physics_interpolation()
+	_form.disabled = liegend   # über einen Liegenden steigt man hinweg
+	agent.avoidance_enabled = false
+	var name := "Death" if liegend else "Idle"
+	if _anim and _anim.has_animation(name):
+		var laenge := _anim.get_animation(name).length
+		_anim.play(name, 0.0, 1.0)
+		_anim.seek(maxf(laenge - 0.03, 0.0) if liegend else _zufall.randf() * laenge, true)
+		_anim.pause()
+
+
+## Weckt einen Lauernden: Der Liegende rappelt sich auf, der Stehende stürmt sofort los (sturm: mit vollem Tempo).
+func aufwachen(sturm := false) -> void:
+	if not lauert or zustand == Zustand.TOT:
+		return
+	lauert = false
+	schlafen(false)
+	aufgewacht.emit(self)
+	_rufen(Klang.zombie_stimme(), 3.0)
+	if sturm and not kriecht:
+		_sturm_davor = {"tempo": tempo, "gang": gang}
+		tempo = maxf(tempo, STURM_TEMPO)
+		gang = Wellen.Gang.RENNEN
+		agent.max_speed = tempo * 1.3
+		_sturm_bis = _uhr + STURM_DAUER
+	if liegt and _anim and _anim.has_animation("Death"):
+		_anim.play("Death", 0.05, -AUFSTEHEN_TEMPO, true)   # rückwärts: Er steht auf
+		var t := create_tween()
+		t.tween_interval(_anim.get_animation("Death").length / AUFSTEHEN_TEMPO)
+		t.tween_callback(_losstuermen)
+	else:
+		_losstuermen()
+
+
+func _losstuermen() -> void:
+	if zustand == Zustand.TOT:
+		return
+	liegt = false
+	zustand = Zustand.AUFTAUCHEN
+	_aufgetaucht()
+	entdecken(false)
+
+
+func _sturm_ende() -> void:
+	_sturm_bis = 0.0
+	if _sturm_davor.is_empty() or zustand == Zustand.TOT:
+		return
+	tempo = _sturm_davor.tempo
+	gang = _sturm_davor.gang
+	agent.max_speed = tempo * 1.3
+	_sturm_davor = {}
+	if zustand == Zustand.JAGEN and not _ruht:
+		_gehen()
 
 
 ## Aus der Partie nehmen, ohne dass es als Kill zählt (z. B. zu weit weg oder festgesteckt).

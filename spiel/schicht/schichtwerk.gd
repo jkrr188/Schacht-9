@@ -71,6 +71,9 @@ func marke_nehmen(kennung: String) -> bool:
 	spieler.marke = kennung
 	_gabe(kennung, true)
 	if kennung not in marken_gehabt:
+		if marken_gehabt.is_empty() and spieler.grubenlampe_nehmen():
+			# zur ersten Marke gehört die Grubenlampe: Ohne Licht fährt niemand ein
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Grubenlampe am Helm · {lampe}: an/aus")))
 		marken_gehabt.append(kennung)
 		_startausruestung(kennung)
 	marke_genommen.emit(kennung)

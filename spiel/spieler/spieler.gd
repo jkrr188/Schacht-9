@@ -52,6 +52,7 @@ var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
+var tempo_faktor := 1.0          ## Stellschraube von außen: mal jedem Tempo (Wasser der Grube)
 var nahkampf_faktor := 1.0       ## Schicht (Hauer, Scharfer Schliff): mal jedem Schlag
 var durchschlag_bonus := 0       ## Schicht (Stahlmantel): so viele Zombies mehr durchschlägt jede Kugel
 var sicht_faktor := 1.0          ## Schicht (Rußgesicht): mal der Sichtbarkeit …
@@ -224,7 +225,7 @@ func _physics_process(delta: float) -> void:
 		ziel_tempo = TEMPO_SPRINT * sprint_faktor * (Anzug.SCHUB if tarnung.uhr < schub_bis else 1.0)
 	elif waffe and waffe.zielen > 0.5:
 		ziel_tempo = TEMPO_ZIELEN
-	var ziel := richtung * ziel_tempo
+	var ziel := richtung * ziel_tempo * tempo_faktor
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
 	var rutsch := rutschen.tick(delta, richtung)
 	if rutschen.aktiv:
@@ -390,6 +391,18 @@ func _abgeprallt(von: Vector3) -> void:
 			bester = zombie
 	if bester:
 		bester.stossen(bester.global_position - global_position, Anzug.SCHILD_STOSS)
+
+
+## Grubenlampe zur Schichtmarke (schicht/schichtwerk.gd): die einfache Lampe am Helm, ohne Akku. Wer schon eine trägt
+## (Geisterschicht, Anzugmodul), behält seine. Das Anzugmodul „Kopflampe“ macht sie stärker.
+func grubenlampe_nehmen() -> bool:
+	if kopflampe != null and is_instance_valid(kopflampe):
+		return false
+	kopflampe = Kopflampe.new().einrichten(self)
+	kopflampe.mit_akku = false
+	kopflampe.einfach = true
+	add_child(kopflampe)
+	return true
 
 
 ## Kopflampe am Helm anlegen (Anzugmodul): Gibt es schon eine (Geisterschicht), wird sie stärker.

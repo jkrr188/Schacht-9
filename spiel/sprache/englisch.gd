@@ -1569,4 +1569,10 @@ const TEXTE := {
 	"Zurück in die Turbinenhalle · Turbine %d %%": "Back to the turbine hall · turbine %d %%",
 	"öffnet nur der Run": "only the run opens this",
 	"%s\nWEG WÄHLEN": "%s\nCHOOSE PATH",
+	# Grusel der Kristallgrube (grusel/)
+	"Grubenlampe am Helm · {lampe}: an/aus": "Miner's lamp on your helmet · {lampe}: on/off",
+	"Es rieselt von der Firste": "Grit is trickling from the roof",
+	"Grubengas · ein Funke genügt": "Firedamp · one spark is enough",
+	"Die Kristalle singen": "The crystals are singing",
+	"Das Wasser steigt": "The water is rising",
 }

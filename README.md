@@ -206,6 +206,13 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Nahkampf, Tempo, Tarnung). Am Pult daneben wirft man sie an (1500, jeder weitere Ausbau desselben Zweigs 750 mehr): Die
   Maschine läuft ihre Show, dann springen drei Klappen auf und man nimmt **einen von drei** Ausbauten des Zweigs (30
   Ausbauten insgesamt, etwa Stahlmantel, Widerhall, Stehauf, Glutnest, Stromschiene, Rutschpartie). Sie laufen auch ohne Strom
+- **Grusel in der Kristallgrube** (`grusel/`): Die Zombies der unteren Etage sind verwest und zerfetzt. Ab Welle 2 stellen
+  sich manche tot: Sie liegen wie Leichen in den Räumen und springen auf, wenn man vorbeigeht (geduckt kommt man näher), oder
+  stehen reglos an einer Wand und stürmen los, sobald das Licht der Helmlampe sie trifft. Zur ersten Schichtmarke gibt es
+  eine Grubenlampe am Helm (T). Dazu selten und dosiert Schreckmomente (Stille vor dem Angriff, Atem im Nacken, Flüstern,
+  Klopfzeichen aus dem Berg) und die lebendige Grube: Steinschlag (rieselt erst), Grubengas (ein Schuss hinein lässt es
+  verpuffen), singende Kristalle (bannen Zombies), steigendes Wasser am Kratergrund. Beim Hauptschalter springt das Licht
+  Station für Station an
 - **Seilbahn** über den Krater: Eine Gondel für vier pendelt zwischen Nordbalkon, Förderinsel und Südbalkon. Hebel am
   Fahrstand (E) heißt einsteigen und abfahren, steht die Gondel woanders, ruft er sie. Am Ziel steigen alle aus. Ohne Strom
   läuft sie langsam an der Handwinde
@@ -461,6 +468,7 @@ spiel/
 │                         grubenvogt.gd, schaltwaerter.gd, gastgeber.gd (Trugbilder: trugbild.gd)
 ├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd)
 ├── schicht/              Schicht in der Kristallgrube: Marken/Rollen (grubenmarken.gd), Zweige und Ausbauten (zweige.gd), Wirkung (schichtwerk.gd), Stationsmaschine mit Show und Ausgabe (stationsmaschine.gd), Markenbrett (markenbrett.gd)
+├── grusel/               Grusel der Kristallgrube: Zahlen und Logik (grusel.gd), Regie für Lauernde, Schreckmomente, Ereignisse und Strom-Show (grubengrusel.gd), Wächter am lauernden Zombie (lauern.gd), Steinschlag, Grubengas, Kristallsingen, Wasser (grubenereignis.gd)
 ├── modi/
 │   ├── wellen/           Wellen-Modus: Regie (regie.gd) und Zahlen je Welle und Schwierigkeit (wellen.gd)
 │   ├── runs/             Run-Modus: Abschnitte, Weggabelungen und Splitter (run.gd), Regie (runregie.gd), Karten (karten.gd), Kühlschrank mit Probe
@@ -503,6 +511,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Schichtmarken (Rollen) und Stationsmaschinen mit Zweigen | `schicht/`: Marken in `Grubenmarken`, Zweige und Ausbauten in `Zweige` (beide ohne Szene), Wirkung in `Schichtwerk` (`bunker.schicht`), `Stationsmaschine` und `Markenbrett`; Modelle in `blender/bunker/maschinen.py`, Klänge in `klang/maschinenklang.gd` (backen mit `backen.gd -- maschinen`) |
+| Grusel der Kristallgrube (Lauernde, Schreckmomente, Ereignisse der Grube) | `grusel/`: Zahlen und Rechenlogik in `Grusel` (ohne Szene), Regie in `Grubengrusel` (`bunker.grusel`), ein neues Ereignis als Art in `Grubenereignis` + Gewicht in `Grusel.ereignis_fuer`, Klänge in `klang/gruselklang.gd` (backen mit `backen.gd -- grusel`); der verweste Look in `gegner/blockmaler.gd` (`_verwest`) |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
 | Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `bahn`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Fahrzeuge (Grubenbahn, Seilbahn, Weichen, Lokwerkstatt) | `fahrzeuge/`: Zahlen in `Bahnwerte`, Gleise in `Bahnnetz` (Ring und Abzweige, neue Abzweige in `Bahnnetz.kristallgrube()` mit einer `Weiche` bei der Station), Mitfahren über `Platz`, Aufstellen in `Fuhrpark`; Modelle in `blender/bunker/bahn.py`, Klänge in `klang/bahnklang.gd` (backen mit `backen.gd -- bahn`) |
