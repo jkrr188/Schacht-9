@@ -171,6 +171,8 @@ func _licht_und_leben() -> void:
 	licht.notlampe(_wand("w", 6.6, 2.9) + Vector3(0.07, 0, 0), Vector3(1, 0, 0))
 	licht.notlampe(_wand("s", 14.0, 2.9) + Vector3(0, 0, -0.07), Vector3(0, 0, -1), true)
 	licht.notlampe(_wand("o", 11.0, 2.9) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0))
+	# Blutwäsche (Zweig Blut) an der Südwand, östlich der Schrift
+	_maschine("blut", _wand("s", 18.2), _dreh(_normale("s")))
 	_schild("LAZARETT", _wand("s", 13.6, 3.72) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.009, SCHRIFT)
 	_schild("RUHE · DIE SCHICHT SCHLÄFT", _wand("s", 13.6, 2.92) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0034, SCHRIFT)
 	_schild("← ALTER STOLLEN · GESPERRT SEIT 1961", _wand("w", 9.8, 4.1) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.004, Color(0.7, 0.12, 0.08, 0.9))

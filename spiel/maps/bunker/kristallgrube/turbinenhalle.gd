@@ -104,6 +104,8 @@ func _schaltwand() -> void:
 	bunker.add_child(hebel)
 	bunker.stromhebel(hebel)
 	licht.rundumlicht(wand + Vector3(0, 3.9, -0.6), 7.0)
+	# Umformer (Zweig Strom) an der Südwand westlich des Fensters, hinter dem Gleisbogen
+	_maschine("strom", _wand("s", 3.4), _dreh(_normale("s")), -1.0)
 	for s: float in [-1.0, 1.0]:
 		bau.block(pult + Vector3(s * 1.6, 0.012, -2.0), Vector3(0.16, 0.02, 4.4), Stoffe.warnstreifen(), false, 0.0, false)
 	# Mit dem Strom springen ab und zu Funken über die Sammelschienen

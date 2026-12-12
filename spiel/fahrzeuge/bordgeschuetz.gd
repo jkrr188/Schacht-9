@@ -13,6 +13,8 @@ var bahn: Grubenbahn
 var platz: Platz
 var hitze := 0.0
 var ueberhitzt := false
+var hitze_faktor := 1.0         ## Stellschrauben der Schicht (Umformer: Kühlrippen)
+var schaden_faktor := 1.0
 var schuesse := 0
 
 var _schlitten: Node3D
@@ -150,7 +152,7 @@ func _schuss(sp: Spieler) -> void:
 	_pause = 1.0 / Bahnwerte.GESCHUETZ_RATE
 	_seit = 0.0
 	schuesse += 1
-	hitze = minf(hitze + Bahnwerte.GESCHUETZ_HITZE, 1.0)
+	hitze = minf(hitze + Bahnwerte.GESCHUETZ_HITZE * hitze_faktor, 1.0)
 	if hitze >= 1.0:
 		ueberhitzt = true
 		Effekte.klang_bei(bahn.bunker, Klang.bahn("bremse"), _wiege.global_position, -14.0, 1.6)
@@ -196,7 +198,7 @@ func _schuss(sp: Spieler) -> void:
 		if getroffen.has(id):
 			continue
 		var zone: StringName = ziel.get_meta("zone")
-		var menge := Bahnwerte.GESCHUETZ_SCHADEN * (2.0 if zone == &"kopf" else 1.0) * (0.6 if getroffen.size() > 0 else 1.0) * sp.schaden_faktor
+		var menge := Bahnwerte.GESCHUETZ_SCHADEN * schaden_faktor * (2.0 if zone == &"kopf" else 1.0) * (0.6 if getroffen.size() > 0 else 1.0) * sp.schaden_faktor
 		getroffen[id] = true
 		if is_instance_valid(gegner) and not gegner.ist_tot():
 			gegner.treffer(menge, zone, punkt, richtung)

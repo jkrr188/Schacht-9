@@ -412,7 +412,7 @@ func _schuss_strahlen() -> void:
 			if zone == &"kopf":
 				e.zone = zone
 				e.punkt = punkt
-			if durch.size() > werte.durchschlag:
+			if durch.size() > werte.durchschlag + (spieler.durchschlag_bonus if spieler else 0):
 				break
 	if is_instance_valid(_optik):
 		_optik.schuss(spur_ende)

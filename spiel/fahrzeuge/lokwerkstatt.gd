@@ -35,6 +35,7 @@ var mitte := Vector3.ZERO       ## Punkt auf dem Gleis unter der Kranbahn (Boden
 var arbeitet := ""              ## Kennung des Teils, das der Kran gerade einbaut
 var eile := 1.0                 ## Tempo der Kran-Show (Tests)
 var punkte := {}                ## Kennung → Kaufpunkt
+var nachlass := 0.0             ## Schicht (Elektriker): so viel billiger ist jeder Ausbau
 
 var _ebene := 1
 var _katze: Node3D
@@ -343,3 +344,10 @@ func _fertig() -> void:
 func _klang(art: String, laut := 0.0, hoehe := 1.0) -> void:
 	if is_inside_tree():
 		Effekte.klang_bei(bunker, Klang.bahn(art), _haken.global_position, laut, hoehe)
+
+
+## Nachlass für alle Ausbauten setzen (Schicht: die Marke des Elektrikers).
+func nachlass_setzen(anteil: float) -> void:
+	nachlass = anteil
+	for kennung: String in punkte:
+		(punkte[kennung] as Kaufpunkt).kosten = Bahnwerte.preis(kennung, nachlass)

@@ -20,6 +20,7 @@ func alles() -> void:
 	_brausen()
 	_lampenstube()
 	_licht_und_leben()
+	_karussell()
 	Kantine.new(bunker).alles()
 
 
@@ -117,6 +118,16 @@ func _lampenstube() -> void:
 	_schild("AUSGEGEBEN: 212 · ZURÜCK: 0", tresen + Vector3(0, 0.62, 0.26), Vector3(0, 0, 1), 0.0026, Color(0.9, 0.86, 0.7, 0.8))
 	_req("kaefiglampe", tresen + Vector3(-2.4, 1.06, 0.0), 0.0, {}, false, Vector3.ONE * 0.6)
 	_dingo("dose", tresen + Vector3(2.6, 1.07, 0.05), 3)
+
+
+## Lampenkarussell (Zweig Schatten): steht frei am Kopf des Mittelgangs und schaut nach Westen zum Gleis. Auf der
+## Rückwand der Füllbank ein Emailleschild für alle, die aus der Kantine kommen.
+func _karussell() -> void:
+	var ort := _ort(8.4, 0, 9.8)
+	_maschine("schatten", ort, -90.0)
+	bau.block(ort + Vector3(0.012, 1.55, 0), Vector3(0.02, 0.5, 1.7), Stoffe.farbe(Color(0.82, 0.8, 0.7), 0.4), false, 0.0, false)
+	_schild("LAMPENSTUBE · FÜLLBANK 2", ort + Vector3(0.026, 1.64, 0), Vector3(1, 0, 0), 0.0032, SCHRIFT)
+	_schild("LAMPE VOLL · KOPF KLAR", ort + Vector3(0.026, 1.42, 0), Vector3(1, 0, 0), 0.002, SCHRIFT)
 
 
 func _licht_und_leben() -> void:

@@ -7,6 +7,8 @@ const VERZOEGERUNG := 3.5   ## Sekunden ohne Treffer, bis die Heilung beginnt
 const RATE := 45.0          ## Leben pro Sekunde während der Heilung
 
 var maximum := MAX
+var verzoegerung := VERZOEGERUNG   ## Stellschrauben der Schicht (Sanitäter, Schnelle Naht)
+var rate := RATE
 var wert := MAX
 var tot := false
 var _ruhe := 0.0
@@ -28,8 +30,8 @@ func tick(delta: float) -> void:
 	if tot:
 		return
 	_ruhe += delta
-	if _ruhe >= VERZOEGERUNG and wert < maximum:
-		wert = minf(wert + RATE * delta, maximum)
+	if _ruhe >= verzoegerung and wert < maximum:
+		wert = minf(wert + rate * delta, maximum)
 
 
 ## Heilt sofort (Seelenfaden der Resonanzen), höchstens bis MAX.

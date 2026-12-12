@@ -38,6 +38,7 @@ func _alle() -> void:
 	teste_spezialgegner()
 	teste_etagen_gegner()
 	teste_run()
+	teste_schicht()
 	teste_runkarten()
 	teste_wellen(pistole)
 	teste_konto()
@@ -2217,6 +2218,68 @@ func teste_herausforderungen() -> void:
 	Steuerung.frei = frei_vorher
 
 
+# --- Schicht: Marken und Stationsmaschinen ----------------------------------------------------------
+
+func teste_schicht() -> void:
+	# Marken: sechs Rollen, jede mit eigenem Fach, eigener Nummer und Farbe
+	pruefe(Grubenmarken.REIHENFOLGE.size() == 6 and Grubenmarken.MARKEN.size() == 6, "sechs Schichtmarken")
+	var faecher := {}
+	var nummern := {}
+	for k: String in Grubenmarken.REIHENFOLGE:
+		var m: Dictionary = Grubenmarken.MARKEN[k]
+		faecher[m.fach] = true
+		nummern[m.nummer] = true
+		pruefe(Zweige.gibt_es(String(m.fach)) and Grubenmarken.marke_fuer(String(m.fach)) == k, "Marke %s gehört zu einem Zweig" % m.name)
+		pruefe(Grubenmarken.zeilen(k).size() >= 2, "Marke %s erklärt sich auf der Tafel" % m.name)
+		pruefe(Englisch.TEXTE.has(m.name) and Englisch.TEXTE.has(m.text) and Englisch.TEXTE.has(m.gabe) and Englisch.TEXTE.has(m.start), "Marke %s ist übersetzt" % m.name)
+	pruefe(faecher.size() == 6 and nummern.size() == 6, "jede Marke hat ihr eigenes Fach und ihre eigene Nummer")
+	pruefe(Grubenmarken.preis("") == 0 and Grubenmarken.preis("steiger") == Grubenmarken.TAUSCH, "die erste Marke ist frei, tauschen kostet")
+	pruefe(Grubenmarken.hindernis("steiger", "", []) == "" and Grubenmarken.hindernis("steiger", "steiger", []) == "Das ist deine Marke", "eigene Marke nimmt man nicht noch einmal")
+	pruefe(Grubenmarken.hindernis("hauer", "steiger", ["hauer"]) == "Diese Marke trägt schon jemand", "im Koop gibt es jede Marke nur einmal")
+	pruefe(Grubenmarken.hindernis("gibtsnicht", "", []) == "-" and not Grubenmarken.gibt_es("gibtsnicht") and Grubenmarken.fach("") == "", "unbekannte Marke")
+	nahe(Grubenmarken.nachlass("steiger", "eisen"), Grubenmarken.NACHLASS, "Nachlass im eigenen Fach")
+	nahe(Grubenmarken.nachlass("steiger", "klang"), 0.0, "kein Nachlass im fremden Fach")
+	nahe(Grubenmarken.nachlass("", "eisen"), 0.0, "ohne Marke kein Nachlass")
+	# Zweige: sechs Maschinen mit je fünf Ausbauten
+	pruefe(Zweige.REIHENFOLGE.size() == 6 and Zweige.ZWEIGE.size() == 6 and Zweige.AUSBAUTEN.size() == 30, "sechs Zweige, dreißig Ausbauten")
+	var bereiche := {}
+	for z: String in Zweige.REIHENFOLGE:
+		var zw: Dictionary = Zweige.ZWEIGE[z]
+		bereiche[zw.bereich] = true
+		pruefe(Zweige.vorrat(z).size() == 5, "Zweig %s hat fünf Ausbauten" % zw.name)
+		pruefe(Englisch.TEXTE.has(zw.name) and Englisch.TEXTE.has(zw.maschine) and Englisch.TEXTE.has(zw.thema) and Englisch.TEXTE.has("%s anwerfen" % zw.maschine),
+			"Zweig %s ist übersetzt" % zw.name)
+		for k in Zweige.vorrat(z):
+			var a: Dictionary = Zweige.AUSBAUTEN[k]
+			pruefe(Zweige.zweig_von(k) == z and Englisch.TEXTE.has(a.name) and Englisch.TEXTE.has(a.text), "Ausbau %s ist übersetzt" % a.name)
+			pruefe(Stationsmaschine._umbrechen(String(a.text), 30).split("\n").size() <= 3, "Text von %s passt ins Fach" % a.name)
+	pruefe(bereiche.size() == 6, "jede Maschine steht in einer anderen Station")
+	pruefe(Zweige.zweig_von("gibtsnicht") == "" and not Zweige.gibt_es(""), "unbekannter Ausbau und Zweig")
+	pruefe(Zweige.preis("eisen", []) == Zweige.PREIS and Zweige.preis("eisen", ["hartkern", "widerhall"]) == Zweige.PREIS + Zweige.PREIS_SCHRITT,
+		"jeder Ausbau desselben Zweigs macht den nächsten teurer, fremde nicht")
+	pruefe(Zweige.preis("eisen", [], Grubenmarken.NACHLASS) < Zweige.PREIS and Zweige.preis("eisen", [], Grubenmarken.NACHLASS) % 50 == 0, "Nachlass der Marke, auf 50 gerundet")
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 9
+	for lauf in 20:
+		var wahl := Zweige.ziehen(zufall, "klang", ["nachhall"])
+		var verschieden := {}
+		for k in wahl:
+			verschieden[k] = true
+		pruefe(wahl.size() == 3 and verschieden.size() == 3 and "nachhall" not in wahl and wahl.all(func(k: String) -> bool: return Zweige.zweig_von(k) == "klang"),
+			"drei verschiedene aus dem Zweig, nichts Gekauftes (%s)" % [wahl])
+	var fast_alle := Zweige.vorrat("blut").slice(0, 4)
+	pruefe(Zweige.ziehen(zufall, "blut", fast_alle) == [Zweige.vorrat("blut")[4]], "am Ende bleibt nur der letzte")
+	pruefe(Zweige.hindernis("blut", [], false, false) == "" and Zweige.hindernis("blut", [], true, false) == "Die Maschine läuft", "läuft die Maschine, wartet man")
+	pruefe(Zweige.hindernis("blut", [], false, true) == "Nimm erst einen der drei Ausbauten", "erst nehmen")
+	pruefe(Zweige.hindernis("blut", Zweige.vorrat("blut"), false, false) == "Dieser Zweig ist ausgeschöpft" and Zweige.hindernis("x", [], false, false) == "-", "ausgeschöpft")
+	pruefe(Stationsmaschine._umbrechen("eins zwei drei vier", 9) == "eins zwei\ndrei vier", "Umbruch an Wortgrenzen")
+	for z: String in Zweige.REIHENFOLGE:
+		pruefe(Stationsmaschine.MODELL.has(z) and Stationsmaschine.PULT.has(z), "Maschine %s hat Modell und Pultplatz" % z)
+	# Klänge der Maschinen sind gebacken
+	for art: String in Maschinenklang.ARTEN:
+		pruefe(ResourceLoader.exists(Maschinenklang.pfad(art)), "Maschinenklang %s ist gebacken" % art)
+
+
 # --- Run-Modus -------------------------------------------------------------------------------------
 
 func teste_run() -> void:
@@ -2265,6 +2328,35 @@ func teste_run() -> void:
 	pruefe(Run.ziel_text(3, 40) == "Sende den Notruf · 40 %", "Ziel im Leitstand (%s)" % Run.ziel_text(3, 40))
 	pruefe(Run.ziel_text(3, 100).begins_with("Notruf gesendet"), "Notruf gesendet: aufräumen")
 	pruefe(Run.ziel_text(4, 66).begins_with("Versiegelung · 66 %"), "Ziel im Privatlabor (%s)" % Run.ziel_text(4, 66))
+	# Weggabelungen: zwei Wege durch Akt 1, kreuzen geht, jedes Schott der Wahl ist ein anderes
+	pruefe(Run.wahl(0).size() == 2 and Run.wahl(1).size() == 2 and Run.wahl(2).size() == 1 and Run.wahl(3).size() == 1, "Gabelungen vor Abschnitt 1 und 2")
+	pruefe(Run.wahl(0)[1].name == "Kaue" and Run.wahl(1)[1].name == "Turbinenhalle", "der Ostweg führt durch Kaue und Turbinenhalle")
+	for i: int in Run.ABZWEIGE:
+		var a: Dictionary = Run.ABZWEIGE[i]
+		pruefe(Zweige.gibt_es(String(a.maschine)) and int(Zweige.ZWEIGE[a.maschine].bereich) == int(a.bereich), "im Abzweig %s steht die Maschine ihres Zweigs" % a.name)
+	for i in 3:
+		for a: Dictionary in Run.wahl(i):
+			pruefe(Zweige.gibt_es(String(a.get("maschine", ""))), "%s nennt seine Maschine" % a.name)
+			var herkuenfte := [BunkerPlan.EINGANG] if i == 0 else Run.wahl(i - 1).map(func(v: Dictionary) -> int: return int(v.bereich))
+			for herkunft: int in herkuenfte:
+				var weg := Run.wege(a, herkunft)
+				pruefe(not weg.is_empty() and int(weg[-1][1]) == int(a.bereich), "Weg nach %s endet dort (von %s)" % [a.name, BunkerPlan.NAMEN[herkunft]])
+				var ort := herkunft
+				var haengt := true
+				for paar: Array in weg:
+					haengt = haengt and not BunkerPlan.schott_lage(paar[0], paar[1]).is_empty() and (int(paar[0]) == ort or int(paar[0]) == BunkerPlan.EINGANG)
+					ort = int(paar[1])
+				pruefe(haengt, "Schotte nach %s hängen zusammen (von %s: %s)" % [a.name, BunkerPlan.NAMEN[herkunft], weg])
+	for herkunft: int in [BunkerPlan.BRECHER, BunkerPlan.KAUE]:
+		var tore := Run.wahl(1).map(func(v: Dictionary) -> Array: return Run.wege(v, herkunft)[0])
+		pruefe(tore[0] != tore[1], "zweite Gabelung von %s: zwei verschiedene Schotte" % BunkerPlan.NAMEN[herkunft])
+	pruefe(Run.wege(Run.abschnitt(2), BunkerPlan.TURBINE) == [[BunkerPlan.TURBINE, BunkerPlan.REAKTOR]], "von der Turbinenhalle geht es direkt zum Reaktor")
+	pruefe(Run.wege(Run.abschnitt(3), BunkerPlan.REAKTOR) == [[BunkerPlan.HAENGEBANK, BunkerPlan.LEITSTAND]], "Akt 2 hat feste Wege")
+	pruefe(Run.alle_schotte().size() == 10, "zehn Schotte öffnet nur der Run (%d)" % Run.alle_schotte().size())
+	pruefe(Run.ziel_text_von(Run.ABZWEIGE[0], 40) == "Lade die Grubenlampen · 40 % · bleib in der Kaue", "Ziel in der Kaue")
+	pruefe(Run.ziel_text_von(Run.ABZWEIGE[1], 100).begins_with("Die Turbine läuft ·"), "Turbine läuft: aufräumen")
+	pruefe(Run.prozent_von(Run.ABZWEIGE[0], float(Run.ABZWEIGE[0].menge) / 2.0) == 50, "Laden in Prozent")
+	pruefe(Run.ende_zeile({"abschnitt": 1, "ort": "Turbinenhalle", "proben": 0}) == "Gefallen in Abschnitt 2 von 5: Turbinenhalle", "Endzeile auf dem Ostweg")
 	pruefe(Run.BOSSWELLEN.size() == 2 and Run.BOSSWELLE_ARTEN.all(func(art): return Spezialgegner.ARTEN.has(art)), "Bosswellen aus echten Spezialgegnern")
 	pruefe(Run.oben_max(Wellen.Stufe.NORMAL) > Run.labor_max(Wellen.Stufe.NORMAL), "oben ist mehr los als im Labor")
 	# Endboss

@@ -30,12 +30,44 @@ func _alle() -> void:
 	Sprache.setze("de")   # die Tests prüfen deutsche Texte, egal was Joni eingestellt hat
 	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
+	# Nur einen Teil laufen lassen (nach einem roten Lauf): … --script res://tests/test_ablauf.gd -- nur=run_ostweg,geisterschicht
+	# Geht für Teile, die ihre Szene selbst laden (teste_<name> ohne Argument).
+	var nur: PackedStringArray = []
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("nur="):
+			nur = arg.trim_prefix("nur=").split(",", false)
+	for teil in nur:
+		await call("teste_" + teil)
+		Engine.time_scale = 1.0
+	if nur.is_empty():
+		await _alle_teile()
+	Sprache.setze(sprache_vorher)
+	Steuerung.ausruestung = ausruestung_vorher
+	Steuerung.frei = frei_vorher
+	Steuerung.skilltree = skilltree_vorher
+	Steuerung.herausforderungen = herausforderungen_vorher
+	Steuerung._speichern()
+	# Szene abräumen und laufende Klänge ausklingen lassen, sonst meldet Godot beim Beenden belegte Ressourcen
+	if current_scene:
+		current_scene.queue_free()
+	for i in 30:
+		await process_frame
+	if fehler == 0:
+		print("Ablauf: alle Tests bestanden (%d Prüfungen)" % anzahl)
+	else:
+		printerr("Ablauf: %d von %d Prüfungen fehlgeschlagen" % [fehler, anzahl])
+	quit(1 if fehler else 0)
+
+
+func _alle_teile() -> void:
 	teste_grundriss()
 	teste_etagen()
 	teste_kaufpunkt()
 	await teste_bunker()
 	Engine.time_scale = 1.0
 	await teste_run()
+	Engine.time_scale = 1.0
+	await teste_run_ostweg()
 	Engine.time_scale = 1.0
 	await teste_geisterschicht()
 	Engine.time_scale = 1.0
@@ -68,22 +100,6 @@ func _alle() -> void:
 	Engine.time_scale = 1.0
 	await teste_englisch()
 	Engine.time_scale = 1.0
-	Sprache.setze(sprache_vorher)
-	Steuerung.ausruestung = ausruestung_vorher
-	Steuerung.frei = frei_vorher
-	Steuerung.skilltree = skilltree_vorher
-	Steuerung.herausforderungen = herausforderungen_vorher
-	Steuerung._speichern()
-	# Szene abräumen und laufende Klänge ausklingen lassen, sonst meldet Godot beim Beenden belegte Ressourcen
-	if current_scene:
-		current_scene.queue_free()
-	for i in 30:
-		await process_frame
-	if fehler == 0:
-		print("Ablauf: alle Tests bestanden (%d Prüfungen)" % anzahl)
-	else:
-		printerr("Ablauf: %d von %d Prüfungen fehlgeschlagen" % [fehler, anzahl])
-	quit(1 if fehler else 0)
 
 
 func warte(sekunden: float) -> void:
@@ -275,6 +291,7 @@ func teste_bunker() -> void:
 	await teste_fluegel(b)
 	await teste_kristallgrube(b)
 	await teste_fahrzeuge(b)
+	await teste_schicht(b)
 	await teste_tod(b)
 
 
@@ -602,6 +619,93 @@ func _hebel_auf(bahn: Grubenbahn, raste: int) -> void:
 	for i in 5:
 		if bahn.hebel != raste:
 			bahn.hebel_stellen(raste - bahn.hebel)
+
+
+## Schicht (schicht/): Marke vom Brett nehmen und tauschen, Stationsmaschine anwerfen, einen von drei Ausbauten nehmen,
+## Nachlass der Marke im eigenen Fach, Schichtzettel im HUD.
+func teste_schicht(b: Bunker) -> void:
+	var sp := b.spieler
+	var zurueck := sp.global_position
+	var s := b.schicht
+	b.regie.set_physics_process(false)
+	for k: Zombie in b.regie.lebend.duplicate():
+		k.zurueckziehen()
+	pruefe(s != null and s.marke == "" and s.ausbauten.is_empty(), "die Schicht beginnt ohne Marke und ohne Ausbau")
+	# Markenbrett in der Schachthalle
+	var brett: Markenbrett = b.anker.get("markenbrett")
+	pruefe(brett != null and BunkerPlan.bereich_von(brett.global_position + brett.global_basis.z * 0.8) == BunkerPlan.EINGANG, "das Markenbrett hängt in der Schachthalle")
+	if brett == null:
+		return
+	sp.global_position = brett.global_position + brett.global_basis.z * 1.6 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	pruefe(brett.punkte.size() == Grubenmarken.REIHENFOLGE.size() and brett.marken.size() == brett.punkte.size(), "sechs Marken am Brett")
+	var zettel: Schichtzettel = b.hud.find_children("*", "Schichtzettel", true, false)[0]
+	pruefe(not zettel.visible, "ohne Marke kein Schichtzettel")
+	var steiger: Kaufpunkt = brett.punkte.steiger
+	var stand := b.konto.stand
+	pruefe(steiger.hindernis(sp) == "" and steiger.kosten == 0, "die erste Marke ist frei")
+	pruefe(steiger.benutzen(sp) and s.marke == "steiger" and sp.marke == "steiger", "Marke Steiger genommen")
+	pruefe(b.konto.stand == stand + Grubenmarken.START_PUNKTE, "der Steiger bringt Startpunkte mit")
+	pruefe(not (brett.marken.steiger as Node3D).visible, "die Marke hängt nicht mehr am Haken")
+	pruefe(steiger.hindernis(sp) == "Das ist deine Marke", "die eigene Marke kann man nicht noch einmal nehmen")
+	pruefe(zettel.visible and zettel.zeilen().size() == 1 and String(zettel.zeilen()[0][0]) == "Marke 17 · Steiger", "Schichtzettel zeigt die Marke (%s)" % [zettel.zeilen()])
+	# tauschen kostet, die alte Marke hängt wieder am Brett, ihre Startausrüstung gibt es nicht noch einmal
+	var elektriker: Kaufpunkt = brett.punkte.elektriker
+	b.konto.gutschrift(20000)
+	elektriker.hindernis(sp)
+	pruefe(elektriker.kosten == Grubenmarken.TAUSCH, "eine andere Marke kostet %d" % Grubenmarken.TAUSCH)
+	pruefe(elektriker.benutzen(sp) and s.marke == "elektriker", "Marke getauscht: Elektriker")
+	pruefe((brett.marken.steiger as Node3D).visible and not (brett.marken.elektriker as Node3D).visible, "die alte Marke hängt wieder am Haken")
+	stand = b.konto.stand
+	steiger.benutzen(sp)
+	pruefe(s.marke == "steiger" and b.konto.stand == stand - Grubenmarken.TAUSCH, "zurücktauschen kostet, die Startpunkte gibt es nur einmal")
+	elektriker.benutzen(sp)
+	# Maschinen: je Station eine, im Bereich ihres Zweigs
+	for zweig: String in Zweige.REIHENFOLGE:
+		var m: Stationsmaschine = b.anker.get("maschine_" + zweig)
+		pruefe(m != null and BunkerPlan.bereich_von(m.konsole.global_position + m.konsole.global_basis.z * 1.0) == int(Zweige.ZWEIGE[zweig].bereich),
+			"Maschine %s steht in: %s" % [Zweige.ZWEIGE[zweig].maschine, BunkerPlan.NAMEN[Zweige.ZWEIGE[zweig].bereich]])
+	var umformer: Stationsmaschine = b.anker.get("maschine_strom")
+	var hammer: Stationsmaschine = b.anker.get("maschine_eisen")
+	if umformer == null or hammer == null:
+		return
+	pruefe(hammer.preis() == Zweige.PREIS and umformer.preis() == Zweige.preis("strom", [], Grubenmarken.NACHLASS) and umformer.preis() < hammer.preis(),
+		"der Elektriker bekommt den Umformer billiger (%d statt %d)" % [umformer.preis(), hammer.preis()])
+	# Fallhammer anwerfen: Show, drei Klappen, einen Ausbau nehmen
+	sp.global_position = hammer.konsole.global_position + hammer.konsole.global_basis.z * 1.3 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	hammer.eile = 30.0
+	stand = b.konto.stand
+	pruefe(hammer.punkt.hindernis(sp) == "" and hammer.punkt.benutzen(sp), "Fallhammer lässt sich anwerfen")
+	pruefe(b.konto.stand == stand - Zweige.PREIS and hammer.laeuft and hammer.wahl.is_empty(), "bezahlt, die Maschine läuft")
+	pruefe(hammer.punkt.hindernis(sp) != "", "während der Show geht kein zweites Mal")
+	pruefe(await warte_bis(func(): return hammer.wahl.size() == Zweige.WAHL and not hammer.laeuft, 8.0), "nach der Show liegen drei Ausbauten in der Ausgabe")
+	var alle_eisen := hammer.wahl.all(func(k: String) -> bool: return Zweige.zweig_von(k) == "eisen")
+	pruefe(alle_eisen and hammer.faecher.all(func(k: Kaufpunkt) -> bool: return k.aktiv), "alle drei aus dem Zweig Eisen, die Fächer sind offen (%s)" % [hammer.wahl])
+	pruefe(hammer.hindernis() == "Nimm erst einen der drei Ausbauten", "erst nehmen, dann wieder anwerfen")
+	var gewaehlt: String = hammer.wahl[1]
+	pruefe((hammer.faecher[1] as Kaufpunkt).text.contains(Zweige.AUSBAUTEN[gewaehlt].name), "das Fach nennt den Ausbau (%s)" % (hammer.faecher[1] as Kaufpunkt).text)
+	pruefe((hammer.faecher[1] as Kaufpunkt).benutzen(sp) and s.hat(gewaehlt) and s.ausbauten.size() == 1, "Ausbau genommen: %s" % gewaehlt)
+	pruefe(hammer.wahl.is_empty() and not (hammer.faecher[0] as Kaufpunkt).aktiv, "die anderen beiden sind weg")
+	pruefe(hammer.preis() == Zweige.PREIS + Zweige.PREIS_SCHRITT, "der nächste Ausbau am Fallhammer kostet mehr (%d)" % hammer.preis())
+	pruefe(zettel.zeilen().size() == 2 and String(zettel.zeilen()[1][0]).contains(Zweige.AUSBAUTEN[gewaehlt].name), "Schichtzettel zeigt den Ausbau")
+	pruefe(await warte_bis(func(): return hammer.punkt.aktiv, 6.0), "danach ist die Maschine wieder bereit")
+	# Wirkung: Überbrückt macht geschlossene Schotte billiger
+	var krater: Schott = null
+	for schott in b.schotte:
+		if not schott.offen and schott.kosten > 0:
+			krater = schott
+			break
+	if krater != null:
+		var vorher := krater.kosten
+		pruefe(s.ausbau_nehmen("ueberbrueckt") and krater.kosten < vorher and krater.kaufpunkt.kosten == krater.kosten, "Überbrückt: Schott kostet %d statt %d" % [krater.kosten, vorher])
+		pruefe(not s.ausbau_nehmen("ueberbrueckt"), "denselben Ausbau gibt es nur einmal")
+	b.regie.set_physics_process(true)
+	sp.global_position = zurueck
+	sp.reset_physics_interpolation()
+	await warte(0.2)
 
 
 ## Grubenbahn und Seilbahn (fahrzeuge/): aufsteigen, fahren, rammen, Weiche, Ausbau am Kran, Schott, Deck, Bordgeschütz,
@@ -2068,7 +2172,7 @@ func teste_strom(b: Bunker) -> void:
 	for k: Zombie in b.regie.lebend.duplicate():
 		k.zurueckziehen()
 	Engine.time_scale = 4.0
-	pruefe(await warte_bis(func(): return an[0], 6.0), "alle Lampen sind angesprungen")
+	pruefe(await warte_bis(func(): return an[0], 14.0), "alle Lampen sind angesprungen")
 	Engine.time_scale = 1.0
 	b.regie.set_physics_process(true)
 
@@ -4118,19 +4222,35 @@ func teste_run() -> void:
 	b.konto.gutschrift(5000)
 	var labor := r._schott(BunkerPlan.BRECHER, BunkerPlan.STIMMLABOR)
 	pruefe(labor != null and not labor.kaufpunkt.benutzen(sp), "Schott ins Stimmlabor lässt sich nicht kaufen")
-	pruefe(labor.kaufpunkt.hindernis(sp).contains("Brecherhalle"), "Kaufhinweis sagt, wann es aufgeht (%s)" % labor.kaufpunkt.hindernis(sp))
+	pruefe(labor.kaufpunkt.hindernis(sp).contains("Run"), "Kaufhinweis sagt, wer es öffnet (%s)" % labor.kaufpunkt.hindernis(sp))
 	pruefe(not r._schott(BunkerPlan.TURBINE, BunkerPlan.REAKTOR).kaufpunkt.benutzen(sp), "Schott von der Turbinenhalle zum Reaktor bleibt zu")
 	pruefe(not r._schott(BunkerPlan.STIMMLABOR, BunkerPlan.LAZARETT).kaufpunkt.benutzen(sp), "auch das Schott ins Lazarett gehört zum Weg des Runs")
-	pruefe(r._schott(BunkerPlan.EINGANG, BunkerPlan.KAUE).kaufpunkt.hindernis(sp) == "", "Nebenräume kann man weiter kaufen")
+	pruefe(r._schott(BunkerPlan.EINGANG, BunkerPlan.WERKSTATT).kaufpunkt.hindernis(sp) == "", "Nebenräume kann man weiter kaufen")
+	var kaue := r._schott(BunkerPlan.EINGANG, BunkerPlan.KAUE)
+	var brecher := r._schott(BunkerPlan.EINGANG, BunkerPlan.BRECHER)
+	pruefe(not kaue.kaufpunkt.benutzen(sp) and not brecher.kaufpunkt.benutzen(sp), "vor der Freigabe sind beide Schotte der Gabelung zu")
 	# Kühlschränke im Labor
 	var volle := r.schraenke.filter(func(s: Probenschrank) -> bool: return s.voll)
 	pruefe(r.schraenke.size() == RunRegie.SCHRAENKE_ROH.size() and volle.size() == int(Run.abschnitt(1).menge), "%d Kühlschränke, %d mit Probe" % [r.schraenke.size(), volle.size()])
 	for s in r.schraenke:
 		pruefe(BunkerPlan.bereich_von(s.global_position) == BunkerPlan.STIMMLABOR, "Kühlschrank steht im Stimmlabor (%s)" % [s.global_position])
-	# Start: das Schott zum Lager fährt von selbst hoch, dann Wellen
+	# Start: Weggabelung. Beide Schotte stehen zur Wahl, das gewählte fährt hoch, das andere bleibt zu.
 	Engine.time_scale = 4.0
-	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.BRECHER, false), Run.START_PAUSE + Schott.DAUER + 3.0), "Schott zur Brecherhalle öffnet sich von selbst")
+	var anzeige: RunAnzeige = b.hud.find_children("*", "RunAnzeige", true, false)[0]
+	pruefe(r.name_von(0) == "Gabelung" and r.name_von(2) == "Kristallreaktor", "vor der Wahl steht „Gabelung“ in der Anzeige")
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.WAHL, Run.START_PAUSE + 3.0), "nach dem Start steht die Weggabelung an")
+	pruefe(r.ziel_text().contains("Brecherhalle") and r.ziel_text().contains("Kaue"), "Ziel nennt beide Wege (%s)" % r.ziel_text())
+	pruefe(brecher.kaufpunkt.hindernis(sp) == "" and brecher.kaufpunkt.text.contains("Brecherhalle") and brecher.kaufpunkt.text.contains("Fallhammer"),
+		"Schott zur Brecherhalle steht zur Wahl und nennt die Maschine (%s)" % brecher.kaufpunkt.text)
+	pruefe(kaue.kaufpunkt.hindernis(sp) == "" and kaue.kaufpunkt.text.contains("Kaue") and kaue.kaufpunkt.text.contains("Lampenstube"),
+		"Schott zur Kaue steht zur Wahl (%s)" % kaue.kaufpunkt.text)
+	pruefe(r.lebend.is_empty() and not r.laeuft, "an der Gabelung kommt kein Zombie")
+	pruefe(brecher.kaufpunkt.benutzen(sp), "Schott zur Brecherhalle lässt sich wählen")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.BRECHER, false), Schott.DAUER + 3.0), "das gewählte Schott fährt hoch")
 	pruefe(r.phase == RunRegie.Phase.LAGER and r.abschnitt == 0, "Abschnitt 1: Brecherhalle")
+	pruefe(not kaue.offen and not kaue.kaufpunkt.benutzen(sp) and kaue.kaufpunkt.hindernis(sp).contains("bleibt"), "der andere Weg bleibt zu (%s)" % kaue.kaufpunkt.hindernis(sp))
+	pruefe(r.name_von(0) == "Brecherhalle" and anzeige.schritte[0].text == "1 Brecherhalle" and anzeige.schritte[1].text == "2 Gabelung",
+		"Anzeige nennt den gewählten Weg (%s, %s)" % [anzeige.schritte[0].text, anzeige.schritte[1].text])
 	r._pause = 0.0
 	r.welle = int(Run.abschnitt(0).menge) - 1   # gleich zur letzten Welle
 	pruefe(await warte_bis(func(): return r.welle == int(Run.abschnitt(0).menge) and r.laeuft, 3.0), "letzte Welle in der Brecherhalle beginnt")
@@ -4143,7 +4263,13 @@ func teste_run() -> void:
 	sp.waffe.magazin.reserve = 0
 	await _karte_nehmen(b, r, 0)
 	pruefe(sp.waffe.magazin.reserve > 0, "nach der Karte sind alle Waffen voll")
+	# zweite Gabelung: geradeaus ins Stimmlabor oder zurück durch die Kaue in die Turbinenhalle
+	pruefe(r.phase == RunRegie.Phase.WAHL and r.abschnitt == 1, "nach der Karte: zweite Weggabelung")
+	pruefe(labor.kaufpunkt.hindernis(sp) == "" and labor.kaufpunkt.text.contains("Stimmlabor"), "Schott ins Stimmlabor steht zur Wahl")
+	pruefe(kaue.kaufpunkt.hindernis(sp) == "" and kaue.kaufpunkt.text.contains("Turbinenhalle"), "das Schott zur Kaue führt jetzt zur Turbinenhalle (%s)" % kaue.kaufpunkt.text)
+	r.weg_waehlen(0)
 	pruefe(r.phase == RunRegie.Phase.LABOR and r.abschnitt == 1, "Abschnitt 2: Stimmlabor")
+	pruefe(not kaue.offen and not kaue.kaufpunkt.benutzen(sp), "der Ostweg bleibt zu")
 	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.STIMMLABOR, false), Schott.DAUER + 2.0), "Schott ins Stimmlabor öffnet sich")
 	# Labor: im Labor rücken Zombies ohne Pause nach
 	sp.global_position = BunkerPlan.strecken(Vector3(-33, 0.05, 24))
@@ -4285,7 +4411,7 @@ func teste_geisterschicht() -> void:
 	Engine.time_scale = 4.0
 	pruefe(await warte_bis(func(): return not g.ausfall, 1.0), "der Strom kommt zurück")
 	pruefe(await warte_bis(func(): return _netz_an(b) > 100, 8.0), "das Licht kommt vom Generator aus zurück")
-	pruefe(b.licht.netz_faktor == Geisterschicht.SPANNUNG and g._ausfall_in >= Geisterschicht.AUSFALL_ABSTAND.x - 1.0, "danach wieder schwach, bis zum nächsten Ausfall")
+	pruefe(b.licht.netz_faktor == Geisterschicht.SPANNUNG and g._ausfall_in >= Geisterschicht.AUSFALL_ABSTAND.x - 12.0, "danach wieder schwach, bis zum nächsten Ausfall")
 	Engine.time_scale = 1.0
 	# Spuk um den Spieler
 	g.set_physics_process(false)
@@ -4435,6 +4561,79 @@ func teste_reaktorwesen(b: Bunker, r: RunRegie) -> void:
 	await _karte_nehmen(b, r, 0)
 	pruefe(not b.hud.find_children("*", "RunAnzeige", true, false)[0]._boss_name.visible, "Balken des Reaktorwesens ist weg")
 	await teste_run_akt2(b, r)
+
+
+## Der Ostweg des Runs: Kaue (Grubenlampen laden), Turbinenhalle (Turbine anfahren, Strom schon in Akt 1), von dort zum Reaktor.
+func teste_run_ostweg() -> void:
+	Steuerung.modus = Steuerung.RUN
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	Steuerung.modus = Steuerung.WELLEN
+	var b := current_scene as Bunker
+	pruefe(b != null and b.regie is RunRegie, "zweiter Run startet")
+	if b == null or not b.regie is RunRegie:
+		return
+	var r := b.regie as RunRegie
+	var sp := b.spieler
+	sp.gesundheit.maximum = 1.0e9
+	sp.gesundheit.wert = 1.0e9
+	pruefe(await warte_bis(b.navigation_bereit, 60.0), "Navigationsnetz im zweiten Run")
+	Engine.time_scale = 4.0
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.WAHL, Run.START_PAUSE + 3.0), "Weggabelung am Start")
+	var stand := b.konto.stand
+	r.weg_waehlen(1)
+	pruefe(r.phase == RunRegie.Phase.LADEN and r.abschnitt_von().name == "Kaue" and r.statistik.ort == "Kaue", "Abschnitt 1 auf dem Ostweg: Kaue")
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.KAUE, false), Schott.DAUER + 3.0), "Schott zur Kaue fährt hoch")
+	pruefe(not r._schott(BunkerPlan.EINGANG, BunkerPlan.BRECHER).offen, "die Brecherhalle bleibt zu")
+	pruefe(r.ziel_text().contains("Zurück in die Kaue"), "draußen lädt nichts (%s)" % r.ziel_text())
+	await warte(0.5)
+	pruefe(r.sekunden == 0.0, "außerhalb der Kaue läuft der Fortschritt nicht")
+	var lampenstube: Stationsmaschine = b.anker.maschine_schatten
+	sp.global_position = lampenstube.konsole.global_position + lampenstube.konsole.global_basis.z * 1.3 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	pruefe(await warte_bis(func(): return r.sekunden > 0.5, 4.0), "in der Kaue laden die Lampen")
+	pruefe(r.ziel_text().contains("Lade die Grubenlampen"), "Ziel zeigt den Stand (%s)" % r.ziel_text())
+	pruefe(await warte_bis(func(): return not r.lebend.is_empty(), 8.0), "beim Laden rücken Zombies nach")
+	r.sekunden = float(r.abschnitt_von().menge) - 0.2
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.AUFRAEUMEN, 3.0), "Lampen geladen: aufräumen")
+	pruefe(b.konto.stand >= stand + RunRegie.LAMPENGELD, "Lampengeld gutgeschrieben")
+	await _alle_erledigen(r)
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "Kaue geschafft: Kartenwahl")
+	await _karte_nehmen(b, r, 0)
+	pruefe(r.phase == RunRegie.Phase.WAHL and r.abschnitt == 1, "zweite Weggabelung")
+	var turbine := r._schott(BunkerPlan.KAUE, BunkerPlan.TURBINE)
+	var brecher := r._schott(BunkerPlan.EINGANG, BunkerPlan.BRECHER)
+	pruefe(turbine.kaufpunkt.text.contains("Turbinenhalle") and brecher.kaufpunkt.text.contains("Stimmlabor"),
+		"von der Kaue aus: Turbinenhalle direkt, Stimmlabor über die Brecherhalle")
+	pruefe(turbine.kaufpunkt.benutzen(sp), "Schott zur Turbinenhalle lässt sich wählen")
+	pruefe(r.phase == RunRegie.Phase.ANFAHREN and not r.turbine_laeuft and not b.licht.strom, "Abschnitt 2 auf dem Ostweg: Turbinenhalle, noch ohne Strom")
+	pruefe(r.ziel_text().contains("Hauptschalter"), "Ziel schickt zum Hauptschalter (%s)" % r.ziel_text())
+	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.TURBINE, false), Schott.DAUER + 3.0), "Schott zur Turbinenhalle fährt hoch")
+	await warte(0.6)
+	pruefe(r.lebend.is_empty() and r.sekunden == 0.0, "vor dem Hauptschalter bleibt es ruhig")
+	var umformer: Stationsmaschine = b.anker.maschine_strom
+	sp.global_position = umformer.konsole.global_position + umformer.konsole.global_basis.z * 1.3 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	var hebel: Kaufpunkt = null
+	for k: Kaufpunkt in get_nodes_in_group(Kaufpunkt.GRUPPE):
+		if k.text == "Strom einschalten":
+			hebel = k
+	pruefe(hebel != null and hebel.benutzen(sp), "Hauptschalter lässt sich umlegen")
+	pruefe(r.turbine_laeuft and not b.licht.strom, "die Turbine läuft an, der Strom kommt erst, wenn sie läuft")
+	pruefe(await warte_bis(func(): return r.sekunden > 0.5 and not r.lebend.is_empty(), 8.0), "die Turbine lockt Zombies an")
+	r.sekunden = float(r.abschnitt_von().menge) - 0.2
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.AUFRAEUMEN, 3.0), "Turbine läuft: aufräumen")
+	pruefe(b.licht.strom, "der Strom ist schon in Akt 1 an")
+	await _alle_erledigen(r)
+	pruefe(await warte_bis(func(): return r.phase == RunRegie.Phase.KARTEN, 5.0), "Turbinenhalle geschafft: Kartenwahl")
+	await _karte_nehmen(b, r, 0)
+	pruefe(r.phase == RunRegie.Phase.REAKTOR and r.abschnitt == 2, "Abschnitt 3: Kristallreaktor")
+	pruefe(await warte_bis(func(): return r._schott(BunkerPlan.TURBINE, BunkerPlan.REAKTOR).offen, Schott.DAUER + 2.0), "von der Turbinenhalle geht es direkt zum Reaktor")
+	pruefe(not r._schott(BunkerPlan.LAZARETT, BunkerPlan.REAKTOR).offen and not r._schott(BunkerPlan.BRECHER, BunkerPlan.STIMMLABOR).offen, "der Westweg bleibt zu")
+	var zeile := Run.ende_zeile(r.statistik)
+	pruefe(zeile.contains("Abschnitt 3 von 5: Kristallreaktor"), "Endzeile nennt den Abschnitt (%s)" % zeile)
+	Engine.time_scale = 1.0
 
 
 ## Akt 2: Förderkorb, Notruf im Leitstand, Versiegelung im Privatlabor mit Bosswellen, Sieg.

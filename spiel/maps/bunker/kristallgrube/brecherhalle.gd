@@ -89,6 +89,8 @@ func alles() -> void:
 	_rohr(_ort(0, h - 0.7, 0.6), _ort(-0.001, h - 0.7, 0.6), 0.2)
 	_rohr(_ort(-0.6, h - 0.9, 0), _ort(-0.6, h - 0.9, -0.001), 0.16)
 	_brummen(brecher + Vector3(0, 2.0, 0), "spaceEngineLow_000.ogg", -7.0, 38.0, 0.8)
+	# Fallhammer (Zweig Eisen) an der Ostwand südlich des Bahnstollens, vor der Wandvorlage
+	_maschine("eisen", _wand("o", 23.5) + Vector3(-0.26, 0, 0), _dreh(_normale("o")), -1.0)
 	# Kaufbares und Leben
 	bunker.wandkauf("pumpgun", _wand("n", 6.4), Vector3(0, 0, 1))
 	_granatkiste(_wand("o", 2.8), Vector3(-1, 0, 0), "hand")

@@ -52,6 +52,11 @@ var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
+var nahkampf_faktor := 1.0       ## Schicht (Hauer, Scharfer Schliff): mal jedem Schlag
+var durchschlag_bonus := 0       ## Schicht (Stahlmantel): so viele Zombies mehr durchschlägt jede Kugel
+var sicht_faktor := 1.0          ## Schicht (Rußgesicht): mal der Sichtbarkeit …
+var sicht_geduckt := 1.0         ## … und geduckt noch einmal
+var marke := ""                  ## Marke von der Markentafel (schicht/marken.gd), "" = keine
 var schub_bis := -1.0            ## Notfallinjektor: bis zu dieser Spielzeit (tarnung.uhr) schneller
 var _letzter_treffer := -100.0   ## Spielzeit des letzten Schlags (Panzerplatte)
 var gesundheit := Gesundheit.new()
@@ -318,6 +323,7 @@ func tarnung_messen() -> void:
 	var huefte := global_position + Vector3(0, 0.5, 0)
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
 	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]) + eigenlicht, _duckt and not rutschen.aktiv, horizontal_tempo())
+	tarnung.sichtbarkeit *= sicht_faktor * (sicht_geduckt if tarnung.duckt else 1.0)
 
 
 ## Wirft eine Handgranate ("hand") oder einen Resonanzkern ("kern"); null, wenn keine da ist oder gerade geworfen wurde.

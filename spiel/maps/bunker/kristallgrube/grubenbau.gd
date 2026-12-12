@@ -215,6 +215,28 @@ func _dreher(name: String, lage: Transform3D, achse: Vector3, tempo: float, farb
 	return d
 
 
+## Stationsmaschine eines Zweigs (schicht/stationsmaschine.gd): ort = Mitte der Rückseite am Boden, drehung in Grad
+## (0 = Vorderseite nach +z), seite = auf welcher Seite das Pult steht (+1 rechts, −1 links, von vorn gesehen).
+## Baut Kollision und das Schild am Pult mit, der Anker heißt „maschine_<zweig>“.
+func _maschine(zweig: String, ort: Vector3, drehung: float, seite := 1.0) -> Stationsmaschine:
+	var m := Stationsmaschine.new()
+	m.position = ort
+	m.rotation.y = deg_to_rad(drehung)
+	bau.wurzel.add_child(m)
+	m.bauen(bunker, zweig, bau.ebene, seite)
+	for k: Array in m.kloetze():
+		_klotz(_bei(ort, drehung, k[0]), k[1], drehung + float(k[2]))
+	var z: Dictionary = Zweige.ZWEIGE[zweig]
+	var pult := m.konsole.global_transform
+	var vorn := pult.basis.z
+	var farbe: Color = z.farbe
+	_fertig_schild(Sprache.t(z.maschine).to_upper(), pult * Vector3(0, 0.74, 0.212), vorn, 0.0009, farbe.lightened(0.25)).shaded = false
+	_fertig_schild(Sprache.t("%s · %s") % [Sprache.t(z.name), Sprache.t(z.thema)], pult * Vector3(0, 0.57, 0.212), vorn, 0.00038,
+		Color(0.85, 0.83, 0.76)).shaded = false
+	bunker.anker["maschine_" + zweig] = m
+	return m
+
+
 ## Dauerklang einer Maschine (Schleife), der mit dem Strom einsetzt.
 func _brummen(ort: Vector3, datei: String, pegel: float, weite: float, tonhoehe := 1.0) -> AudioStreamPlayer3D:
 	var k := AudioStreamPlayer3D.new()

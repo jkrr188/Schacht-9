@@ -15,6 +15,8 @@ var punkt: Kaufpunkt
 var bereit_ab := 0.0
 var angeschlagen := 0
 var erstarrt := 0            ## beim letzten Anschlag
+var pause_faktor := 1.0      ## Stellschrauben der Schicht (Stimmer, Nachhall)
+var starre_faktor := 1.0
 
 var _zeit := 0.0
 var _stoff: StandardMaterial3D
@@ -57,7 +59,7 @@ func _process(delta: float) -> void:
 
 ## Der Anschlag: Klang, Aufleuchten, Welle, Starre. Gibt zurück, wie viele Zombies erstarrt sind.
 func anschlagen(_sp: Spieler = null) -> int:
-	bereit_ab = _zeit + PAUSE
+	bereit_ab = _zeit + PAUSE * pause_faktor
 	angeschlagen += 1
 	Effekte.klang_bei(bunker, load(Kammerklang.pfad("anschlag")), _mitte, -1.0, 1.26)
 	Effekte.klang_bei(bunker, load(Kammerklang.pfad("einschwingen")), _mitte, -5.0, 1.5)
@@ -80,7 +82,7 @@ func anschlagen(_sp: Spieler = null) -> int:
 		if zombie == null or zombie.boss or zombie.ist_tot():
 			continue
 		if zombie.global_position.distance_to(_mitte) <= WEITE:
-			zombie.festnieten(STARRE)
+			zombie.festnieten(STARRE * starre_faktor)
 			erstarrt += 1
 	Tarnung.laerm(get_tree(), _mitte, LAERM)
 	return erstarrt

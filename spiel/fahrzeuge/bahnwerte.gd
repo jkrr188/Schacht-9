@@ -56,10 +56,11 @@ static func zieltempo(raste: int, akku: bool) -> float:
 
 ## Tempo nach dt Sekunden. angetrieben: Der Antrieb arbeitet (Akku, oder jemand steht am Fahrerplatz und pumpt);
 ## sonst rollt die Bahn aus, wohin auch immer der Hebel zeigt.
-static func tempo_neu(tempo: float, raste: int, akku: bool, angetrieben: bool, dt: float) -> float:
+## faktor: mal der Höchstfahrt (Schicht: Schnellgang).
+static func tempo_neu(tempo: float, raste: int, akku: bool, angetrieben: bool, dt: float, faktor := 1.0) -> float:
 	if not angetrieben:
 		return move_toward(tempo, 0.0, (BREMSE if raste == 0 else ROLLEN) * dt)
-	var ziel := zieltempo(raste, akku)
+	var ziel := zieltempo(raste, akku) * faktor
 	var bremst := ziel == 0.0 or (tempo != 0.0 and signf(ziel) != signf(tempo)) or absf(ziel) < absf(tempo)
 	var rate := BREMSE if bremst else (ANZUG_AKKU if akku else ANZUG_HAND)
 	return move_toward(tempo, ziel, rate * dt)
