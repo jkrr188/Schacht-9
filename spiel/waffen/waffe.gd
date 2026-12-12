@@ -50,6 +50,8 @@ var _auswurf: Node3D
 var _blitz: OmniLight3D
 var _blitz_netz: MeshInstance3D
 var _blitz_zeit := 0.0
+var _lack_id := ""
+var _lack_puls: Tween
 var _federweg := 0.0
 var _tritt := 0.0                ## Geschwindigkeit der visuellen Rückstoßfeder
 var _nachlade_dreh := 0.0
@@ -117,6 +119,7 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 
 func _baue_modell() -> void:
 	_modell = modell_bauen(daten)
+	_lack_id = Waffenoptik.lackierung(Arsenal.kennung(daten))
 	var s := daten.skala
 	_modell.scale = Vector3.ONE * s
 	_modell.rotation_degrees = Vector3(0, 90, 0)   # Lauf zeigt nach -Z
@@ -304,6 +307,8 @@ func schiessen() -> bool:
 	_audio.pitch_scale = randf_range(0.95, 1.05)
 	_audio.play()
 	_blitz_zeit = 0.045
+	if _lack_id == "glut":
+		_lack_aufleuchten(Color(1.7, 1.24, 1.0), 0.22)
 	_blitz_netz.rotation.z = randf() * TAU
 	_tritt = 65.0
 	spieler.rueckstoss_geben(rueckstoss.schuss(werte) * lerpf(1.0, 0.55, zielen))
@@ -426,6 +431,8 @@ func _schuss_strahlen() -> void:
 		var tot: bool = gegner.treffer(e.menge, e.zone, e.punkt, e.richtung)
 		if resonanz != "":
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
+		if tot and _lack_id in ["kern", "reaktor", "stoersignal"]:
+			_lack_aufleuchten(Color(1.0, 1.7, 1.9) if _lack_id == "reaktor" else Color(1.85, 1.24, 1.0), 0.55)
 		if sonder == "zerleger" and tot:
 			Wirkung.zerlegen(welt, gegner, e.punkt, e.menge)
 		elif sonder == "nietkanone" and not tot and gegner is Zombie:
@@ -902,3 +909,17 @@ func _blitz_textur() -> Texture2D:
 			var a := clampf((1.0 - d) * (0.35 + stern * 0.9) + (1.0 - smoothstep(0.0, 0.3, d)), 0.0, 1.0)
 			bild.set_pixel(x, y, Color(1, 1, 1, a))
 	return ImageTexture.create_from_image(bild)
+
+## Kurzer Farbpuls auf der eigenen Materialinstanz. Keine zusätzlichen Lichter oder Zeichenaufrufe.
+func _lack_aufleuchten(farbe: Color, dauer: float) -> void:
+	if Steuerung.grafik_stufe != Grafik.ULTRA or not _netz or not is_inside_tree():
+		return
+	var eigen := _netz.get_surface_override_material(0) as BaseMaterial3D
+	if not eigen:
+		eigen = _netz.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+		_netz.set_surface_override_material(0, eigen)
+	if _lack_puls and _lack_puls.is_valid():
+		_lack_puls.kill()
+	eigen.albedo_color = farbe
+	_lack_puls = create_tween()
+	_lack_puls.tween_property(eigen, "albedo_color", Color.WHITE, dauer).set_trans(Tween.TRANS_SINE)
