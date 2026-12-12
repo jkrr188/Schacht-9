@@ -96,6 +96,37 @@ static func glas() -> AudioStreamWAV:
 		return Klang._zu_wav(p))
 
 
+## Eine Fensterscheibe zerspringt: harter Knall, dann prasseln die Scherben in Wellen herab und klimpern lange aus.
+static func scheibe() -> AudioStreamWAV:
+	return _hole(&"scheibe", func():
+		var dauer := 1.5
+		var n := int(RATE * dauer)
+		var p := PackedFloat32Array()
+		p.resize(n)
+		var z := RandomNumberGenerator.new()
+		z.seed = 78
+		var scherben := []
+		for i in 34:
+			var wann := z.randf_range(0.0, 0.25) if i < 12 else z.randf_range(0.25, 1.1) * z.randf_range(0.6, 1.0)
+			scherben.append([wann, z.randf_range(2200.0, 8200.0), z.randf_range(0.15, 0.5) * (1.0 if i < 12 else 0.6), z.randf_range(18.0, 40.0)])
+		var vor := 0.0
+		var tief := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			var rausch := z.randf_range(-1.0, 1.0)
+			var hoch := rausch - vor
+			vor = rausch
+			tief = lerpf(tief, rausch, 0.08)
+			var s := hoch * 0.7 * exp(-t * 22.0) + tief * 0.9 * exp(-t * 30.0)
+			s += hoch * 0.12 * exp(-absf(t - 0.35) * 6.0)          # Prasseln, wenn die Scherben aufschlagen
+			for sch: Array in scherben:
+				var ts: float = t - sch[0]
+				if ts > 0.0 and ts < 0.32:   # danach ist die Scherbe verklungen
+					s += sin(TAU * sch[1] * ts) * exp(-ts * sch[3]) * sch[2] * 0.2
+			p[i] = clampf(s * smoothstep(0.0, 0.0008, t), -1.0, 1.0)
+		return Klang._zu_wav(p))
+
+
 ## Blech scheppert: Dose, die getroffen wird oder aufschlägt.
 static func blech() -> AudioStreamWAV:
 	return _hole(&"blech", func():
@@ -299,6 +330,7 @@ static func vorwaermen() -> void:
 	radio()
 	dampf()
 	glas()
+	scheibe()
 
 
 ## Papier raschelt (Zettel aufheben).

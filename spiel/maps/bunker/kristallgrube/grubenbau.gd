@@ -9,16 +9,19 @@ const GLUT := Color(1.0, 0.72, 0.42)           ## Grubenlampen
 const FELS := Bunker.FELS
 
 
-## Viele gleiche Netze in einem Zug (ein Draw Call): lagen = Transform3D je Stück, in Weltkoordinaten.
+## Viele gleiche Netze in einem Zug (ein Draw Call): lagen = Transform3D je Stück, in Weltkoordinaten. Der Knoten
+## steht auf der Höhe des ersten Stücks (der Raumschlaf ordnet geteilte Render-Ebenen nach der Höhe zu).
 func _viele(netz: Mesh, lagen: Array, schatten := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = netz
 	mm.instance_count = lagen.size()
+	var hoch := Vector3(0, (lagen[0] as Transform3D).origin.y if not lagen.is_empty() else 0.0, 0)
 	for i in lagen.size():
-		mm.set_instance_transform(i, lagen[i])
+		mm.set_instance_transform(i, (lagen[i] as Transform3D).translated(-hoch))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mi.position = hoch
 	mi.layers = bau.ebene
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if schatten else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bau.wurzel.add_child(mi)

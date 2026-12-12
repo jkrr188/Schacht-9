@@ -225,22 +225,29 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Stimmring** (`maps/bunker/kristallgrube/stimmring.gd`): An der Stimmgabel im Stimmlabor schlägt man den Kristall an (E,
   kostenlos). Eine Welle läuft durch den Raum, alle Zombies im Umkreis von 11 m stehen 2,6 Sekunden wie angenagelt. Der Ton
   trägt aber 32 m weit durch die Stollen und lockt alles an, was ihn hört; danach schwingt der Kristall 40 Sekunden aus
-- **Erweiterung oben** (`maps/bunker/fluegel.gd`): Funkzentrale, Lüftungszentrale und dahinter die Waffenkammer
+- **Zeche** (`maps/bunker/zeche/`, `doku/zeche.md`): Die mittlere Etage ist die alte Zechenverwaltung über der Grube,
+  später zum Bunker ausgebaut. Zehn Bereiche um die Hängebank, jeder mit eigenem Stil: Hängebank (Schachtgerüst,
+  Kreiselwipper, Anschlägerbude), Lohnhalle (Schalter mit Glas, Markenkontrolle, Bahnsteig der Zechenbahn), Wagenhalle
+  (Brückenkran, Drehscheibe, gesperrte Zahnradrampe zur Grube), Grubenwehr (Geräteregale, Einsatztafel), Markscheiderei
+  (Rollregale, Leuchttisch, der Grubenriss zum Vernichten), Grubenwarte (Grubenbild, Steuerpult, Lagebild, Ausweis beim
+  Schichtleiter), Fernmeldezentrale (Handvermittlung, Fernschreiber, Nachrichtenzentrale, Röhrensender), Wetterwarte
+  (Hauptgrubenlüfter in der Wand), Werkschutz (Arrestzellen, Wache hinter Panzerglas, Sicherungskasten) und dahinter die
+  Waffenkammer im alten Lohntresor. Das Gleis der Zechenbahn läuft von der Wagenhalle durch die Lohnhalle bis neben den
+  Förderkorb. **Glas zum Zerschießen** (`maps/baukasten/scheibe.gd`): Bürowände, Schalter, Vitrinen und Laborscheiben
+  springen beim ersten Schuss (Klang lockt Zombies), Panzerglas hält vier Treffer, Granaten sprengen alles im Umkreis;
+  durch die leere Scheibe kann man steigen
 - **Leben in den unteren Etagen** (`maps/bunker/leben.gd`): Dosen, Flaschen und Gläser fliegen und zerspringen unter Beschuss
   (`maps/baukasten/schiessding.gd`), in der Kantine hinter der Kaue steht eine Schießbude (zehn Büchsen, 300 Punkte), rote Gasflaschen explodieren
   wie eine Handgranate, die Schichtglocke in der Schachthalle ruft alles herbei. Kofferradios (E) und zerspringendes Glas locken
   Zombies an, ohne den Spieler zu verraten (`Tarnung.locken`). Bildschirme laufen (`maps/baukasten/bildschirm.gd`): Kantinen-TV mit
-  tanzenden Blockmännern, Bildschirmwand in der Funkzentrale mit acht Programmen und Senderwechsel, Überwachung im Leitstand.
+  tanzenden Blockmännern, Bildschirmwand in der Fernmeldezentrale mit acht Programmen und Senderwechsel, Überwachung in der Grubenwarte.
   Lichtschalter machen einen Raum dunkel (gut zum Schleichen), Spinde lassen sich öffnen (Punkte, Munition, Schreck), in den Stollen
-  von der Turbinenhalle zur Kaue und zum Reaktor hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Stollen). Neun Zettel der
+  von der Turbinenhalle zur Kaue und zum Reaktor hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Stollen). Dreizehn Zettel der
   letzten Schicht erzählen, was passiert ist (alle gelesen: 1000 Punkte), sechs versteckte Grubenwichtel wollen abgeschossen werden
   (1500 Punkte). Der Leichensack im Lazarett und eine Kiste in der Brecherhalle rühren sich von selbst
-- **Blickfänge der mittleren Etage und der Flügel**: Förderturm auf der Hängebank, im Leitstand dreht sich das Lagebild (der Bunker
-  als leuchtendes Modell aus drei Ebenen), Tresor mit runder Panzertür im Archiv, Röhrensender in der Funkzentrale, Waffenwand in
-  der Waffenkammer
 - **Werkstoffe, Raumhülle und Schreckmomente**: Die unteren zwei Etagen haben eigene Materialien (genietete Stahlpaneele, Schalbeton,
   Riffelblech, versiegelte Hallenböden, dazu für die Kristallgrube Fels, Ziegel, Pflaster, Wellblech und Kristall in
-  `maps/baukasten/stoffe.gd`). Die Hallen der mittleren Etage haben Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
+  `maps/baukasten/stoffe.gd`). Räume, deren Stil `fuge` nennt, haben Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
   des Raums, die mit dem Strom angeht (`Bunker._huelle`); die Stationen der Kristallgrube bauen ihre Hülle selbst (Gewölbebögen,
   Lisenen, Binder, Schaumkeile), Stollen und Kavernen sind roher Fels (`Bunker._fels`). Die Räume sind aufgeräumt: keine Müllsäcke, losen Kisten und Fässer mehr.
   Schreckmomente (`maps/bunker/spuk.gd`): Schatten hinter Milchglas (Steigerbad, Isolierzimmer), ein Körper fällt aus dem Schacht,
@@ -249,13 +256,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Linie am Boden vom Förderschacht bis in den Bereich, leuchtet eine Tafel über jedem Schott (darunter klein, wohin es von dort
   weitergeht) und ist der Bereich im Lageplan an der Wand eingefärbt („Sie sind hier“)
 - **Fundstücke** (`maps/bunker/fundstuecke.gd`, `kaufen/fundstueck.gd`): Auf vierzehn offenen Feldkisten liegen Aufsätze, zwei
-- **Dichte** (`maps/bunker/dichte.gd`): Die Räume der unteren zwei Etagen sind mit Gruppen
-  je Bereich gefüllt (enge Gassen neben offenen Flächen, fest gewürfelt je Raum). Die Anzugstation steht im Anzugraum
-  nördlich der Rüstkammer (Dekon-Schleuse, Glasröhren, Prüfstand; `maps/bunker/ruestkammer.gd`).
   Anzugmodule und zwei Resonanzkerne. Sie kosten nichts und sind einmal je Partie zu haben; alle gefunden: 1000 Punkte
+- **Anzugraum**: Die Anzugstation steht im Anzugraum nördlich der Rüstkammer (Dekon-Schleuse, Glasröhren, Prüfstand;
+  `maps/bunker/ruestkammer.gd`).
 - **Förderkorb**: Steht am Anfang verriegelt im Schacht. Für 3000 Punkte (braucht Strom) setzt man ihn instand; danach fährt er
   kostenlos: **E** am Fahrpult eine Etage hoch, **F** eine Etage runter (`maps/bunker/foerderkorb.gd`). Zur Chefetage fährt er erst mit
-  dem Ausweis der Bunkerleitung, der im Leitstand liegt. Zombies kommen immer auf der Etage des Spielers; wer auf einer anderen
+  dem Ausweis der Bunkerleitung, der in der Grubenwarte beim Schichtleiter liegt. Zombies kommen immer auf der Etage des Spielers; wer auf einer anderen
   zurückbleibt, wird nachgeholt. Im Run-Modus fährt der Korb erst in Akt 2 (nach dem Reaktorwesen, mit Notstrom)
 - **Chefetage** („Ebene -1“, dritte Etage, `maps/bunker/chefetage.gd`): die Räume der Bunkerleitung, edel und verlassen. Empfangshalle
   mit Marmor und Säulen, Konferenzsaal (die letzte Sitzung sitzt noch am Tisch), Salon mit Bar, Flügel und Billard, Bibliothek mit Kamin,
@@ -519,9 +525,10 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Schichtmarken (Rollen) und Stationsmaschinen mit Zweigen | `schicht/`: Marken in `Grubenmarken`, Zweige und Ausbauten in `Zweige` (beide ohne Szene), Wirkung in `Schichtwerk` (`bunker.schicht`), `Stationsmaschine` und `Markenbrett`; Modelle in `blender/bunker/maschinen.py`, Klänge in `klang/maschinenklang.gd` (backen mit `backen.gd -- maschinen`) |
 | Grusel der Kristallgrube (Lauernde, Schreckmomente, Ereignisse der Grube) | `grusel/`: Zahlen und Rechenlogik in `Grusel` (ohne Szene), Regie in `Grubengrusel` (`bunker.grusel`), ein neues Ereignis als Art in `Grubenereignis` + Gewicht in `Grusel.ereignis_fuer`, Klänge in `klang/gruselklang.gd` (backen mit `backen.gd -- grusel`); der verweste Look in `gegner/blockmaler.gd` (`_verwest`) |
+| Raum der Zeche (mittlere Etage), Glas zum Zerschießen | `maps/bunker/zeche/`: je Bereich eine Klasse, alle erben `Zechenbau` (Glaswand mit `Scheibe`, Kronleuchter, Lichtgaden, Hallenuhr, Gusssäule, Tafel), aufgerufen von `Zeche.alles()`; Modelle in `blender/bunker/zeche.py`; eine einzelne Scheibe mit `Scheibe.setzen` (`maps/baukasten/scheibe.gd`) |
 | Geheimquest der Kristallgrube | `quest/`: Zahlen, Bänder und Rechenlogik in `LetzteSchicht` (ohne Szene), Ablauf im `Questwerk` (`bunker.quest`), Plätze der Geräte in `Questbau`, Finale in `Mutterader`; Bosse der Quest in `Bosse.ARTEN` (`obersteiger`, `schichtfuehrer`), Klänge in `klang/questklang.gd` (backen mit `backen.gd -- quest`) |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
-| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `bahn`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
+| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `bahn`, `zeche`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Fahrzeuge (Grubenbahn, Seilbahn, Weichen, Lokwerkstatt) | `fahrzeuge/`: Zahlen in `Bahnwerte`, Gleise in `Bahnnetz` (Ring und Abzweige, neue Abzweige in `Bahnnetz.kristallgrube()` mit einer `Weiche` bei der Station), Mitfahren über `Platz`, Aufstellen in `Fuhrpark`; Modelle in `blender/bunker/bahn.py`, Klänge in `klang/bahnklang.gd` (backen mit `backen.gd -- bahn`) |
 | Beschriftung, Schild | `_schild(text, ort, normale, groesse, farbe, art)` in der Einrichtung; `art` aus `Schilder.ARTEN` (`maps/baukasten/schilder.gd`): `schablone` (gesprüht, abgenutzt), `druck`, `email` (Emailschild aus `blender/bunker/schilder.py`, Farbe nach der Schrift), `messing`, `edel`, `hand`, `ritz`, `kreide`; ohne Angabe große Schrift als Schablone, kleine als Druck (Chefetage: `edel`). Schriften in `assets/schriften/` (OFL), die abgenutzte Schablone backt `python3 blender/schriften.py` |
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |

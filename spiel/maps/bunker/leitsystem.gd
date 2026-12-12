@@ -22,13 +22,17 @@ const FARBEN := {
 	BunkerPlan.FUNK: Color(0.28, 0.76, 0.3),
 	BunkerPlan.LUEFTUNG: Color(0.06, 0.72, 0.74),
 	BunkerPlan.WAFFENKAMMER: Color(0.85, 0.15, 0.1),
+	BunkerPlan.LOHNHALLE: Color(0.92, 0.62, 0.2),
+	BunkerPlan.WAGENHALLE: Color(0.62, 0.36, 0.22),
+	BunkerPlan.WERKSCHUTZ: Color(0.95, 0.82, 0.12),
+	BunkerPlan.GRUBENWEHR: Color(0.95, 0.42, 0.08),
 }
 ## Kurze Namen für Schilder (sonst BunkerPlan.NAMEN)
 const KURZ := {BunkerPlan.BRECHER: "Brecher", BunkerPlan.TURBINE: "Turbinen", BunkerPlan.REAKTOR: "Reaktor", BunkerPlan.KRATER: "Krater",
-	BunkerPlan.LUEFTUNG: "Lüftung", BunkerPlan.FUNK: "Funk", BunkerPlan.EINGANG: "Schacht", BunkerPlan.HAENGEBANK: "Schacht"}
+	BunkerPlan.FUNK: "Fernmelde", BunkerPlan.EINGANG: "Schacht", BunkerPlan.HAENGEBANK: "Schacht"}
 
 ## Schotte ohne Tafel: Dort steht der Name schon groß an der Wand über dem Durchgang.
-const OHNE_TAFEL := [[BunkerPlan.HAENGEBANK, BunkerPlan.LEITSTAND]]
+const OHNE_TAFEL := [[BunkerPlan.HAENGEBANK, BunkerPlan.LOHNHALLE]]
 
 const GRUPPE_PLAENE := &"lageplaene"
 const AUSLEGER := 0.34       ## so weit hängt ein Leuchtkasten vor der Wand (vor dem Rahmen des Schotts)
@@ -42,10 +46,11 @@ const PLAN_PIXEL := 3.0     ## Bildpunkte je Meter im Lageplan
 const LINIEN := [
 	# untere Etage: In der Grube führen Schilder und das Gleis, am Boden nur der kurze Weg vom Korb in die Rüstkammer
 	{"etage": 0, "bereich": BunkerPlan.WERKSTATT, "weg": [0.0, 5.6, 0.0, -6.4], "schrift": [[0.45, 4.6, "O"]]},
-	# mittlere Etage ab der Hängebank
-	{"etage": 1, "bereich": BunkerPlan.LEITSTAND, "weg": [0.0, 5.6, 0.0, -4.6], "schrift": [[0.45, 3.6, "O"]]},
-	{"etage": 1, "bereich": BunkerPlan.ARCHIV, "weg": [-2.6, 9.1, -15.6, 9.1], "schrift": [[-5.0, 8.65, "N"]]},
-	{"etage": 1, "bereich": BunkerPlan.FUNK, "weg": [2.6, 10.5, 18.4, 10.5], "schrift": [[5.0, 10.05, "N"]]},
+	# mittlere Etage ab dem Schachttor der Hängebank (Süden): um das Schachtgerüst herum, ineinander geschachtelt
+	{"etage": 1, "bereich": BunkerPlan.LEITSTAND, "weg": [0.0, 10.4, 0.0, 12.5, 10.9, 12.5, 10.9, 5.2, 19.0, 5.2], "schrift": [[5.4, 12.95, "N"]]},
+	{"etage": 1, "bereich": BunkerPlan.FUNK, "weg": [0.3, 10.4, 0.3, 12.2, 10.6, 12.2, 10.6, 4.9, 27.6, 4.9, 27.6, 15.0], "schrift": [[5.4, 11.75, "N"]]},
+	{"etage": 1, "bereich": BunkerPlan.ARCHIV, "weg": [-0.3, 10.4, -0.3, 12.0, -11.5, 12.0, -11.5, 7.7, -19.0, 7.7], "schrift": [[-6.0, 12.45, "N"]]},
+	{"etage": 1, "bereich": BunkerPlan.LOHNHALLE, "weg": [-0.6, 10.4, -3.9, 10.4, -3.9, -12.0], "schrift": [[-3.45, 3.0, "O"]]},
 ]
 const OBEN := {"N": Vector3(0, 0, -1), "S": Vector3(0, 0, 1), "W": Vector3(-1, 0, 0), "O": Vector3(1, 0, 0)}
 
@@ -54,7 +59,7 @@ const PLAENE := [
 	{"etage": 0, "ort": Vector3(4.4, 1.75, 0.0), "normale": Vector3(0, 0, 1)},
 	{"etage": 0, "ort": Vector3(-19.6, 1.75, 8.6), "normale": Vector3(-1, 0, 0)},
 	{"etage": 0, "ort": Vector3(19.6, 1.75, -3.6), "normale": Vector3(1, 0, 0)},
-	{"etage": 1, "ort": Vector3(-4.7, 1.75, 1.4), "normale": Vector3(0, 0, 1)},
+	{"etage": 1, "ort": Vector3(0.0, 1.75, -2.8), "normale": Vector3(0, 0, 1)},
 ]
 
 var _linienstoff := {}

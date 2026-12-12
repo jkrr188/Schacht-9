@@ -190,6 +190,14 @@ func _proben() -> void:
 		_schild(toene[i], ort + Vector3(0.15, -0.09, 0), Vector3(1, 0, 0), 0.0011, Color(0.9, 0.86, 0.7, 0.9))
 	_schein(brett + Vector3(0.6, 0.3, 0), Color(0.8, 0.75, 1.0), 0.7, 4.5)
 	_schild("GESTIMMTE PROBEN", brett + Vector3(0.03, 0.75, 0), Vector3(1, 0, 0), 0.0045, SCHRIFT)
+	# Vitrine vor dem Brett: Glas im Messingrahmen (Scheibe, springt beim ersten Schuss)
+	var vitrine := brett + Vector3(0.42, 0.43, 0)
+	Scheibe.setzen(bau.wurzel, vitrine, 4.3, 0.84, Vector3(1, 0, 0), "klar", bau.ebene, _y)
+	var messing := Stoffe.metall(Color(0.7, 0.55, 0.25), 0.3, 1.0)
+	for y: float in [-0.435, 0.435]:
+		bau.block(vitrine + Vector3(-0.2, y, 0), Vector3(0.44, 0.03, 4.36), messing, false, 0.0, false)
+	for z: float in [-2.17, 2.17]:
+		bau.block(vitrine + Vector3(-0.2, 0, z), Vector3(0.44, 0.9, 0.03), messing, false, 0.0, false)
 	# Stimmtafel an der Nordwand: die letzte Messreihe in Kreide
 	var tafel := _wand("n", 14.0, 1.35)
 	bau.block(tafel + Vector3(0, 0, 0.02), Vector3(3.0, 1.5, 0.04), Stoffe.farbe(Color(0.05, 0.08, 0.07), 0.9), false, 0.0, false)

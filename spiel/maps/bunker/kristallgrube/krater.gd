@@ -113,8 +113,10 @@ func _wand_ringsum() -> void:
 		var hoch := DECKE - unten
 		bau.kollision(Transform3D(basis, _m + aussen * r + Vector3(0, unten + hoch / 2.0, 0)), Vector3(sehne, hoch, 1.2))
 		w += WAND_SEGMENT
-	# Deckel über der Kuppel (damit nichts hinausfliegt und das Wegenetz oben geschlossen ist)
-	bau.kollision(Transform3D(Basis.IDENTITY, _m + Vector3(0, DECKE + 0.5, 0)), Vector3(2.0 * _radius + 3.0, 1.0, 2.0 * _radius + 3.0))
+	# Deckel über der Kuppel (damit nichts hinausfliegt und das Wegenetz oben geschlossen ist). Er endet bündig unter dem
+	# Boden der Zeche (ETAGE_HOEHE): Wetterwarte und Fernmeldezentrale liegen zum Teil über dem Krater.
+	var dicke := BunkerPlan.ETAGE_HOEHE - DECKE
+	bau.kollision(Transform3D(Basis.IDENTITY, _m + Vector3(0, DECKE + dicke / 2.0, 0)), Vector3(2.0 * _radius + 3.0, dicke, 2.0 * _radius + 3.0))
 
 
 ## Höhe der Öffnung bei diesem Winkel (0 = keine).

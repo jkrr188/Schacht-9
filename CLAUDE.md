@@ -17,19 +17,28 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Was im Bunker passiert, prüft `spiel/tests/test_ablauf.gd` – neue Mechaniken dort mit aufnehmen.
 - Der Bunker hat drei Etagen (`BunkerPlan.ETAGE_HOEHE`, `ETAGEN`, Räume mit `etage = 1` bzw. `2`); dazwischen fährt der Förderkorb
   (`maps/bunker/foerderkorb.gd`, E hoch, F runter, Chefetage nur mit Ausweis). Orte gehören nach ihrer Höhe zu einer Etage
-  (`BunkerPlan.etage_von`). Neues für die mittlere Etage in `einrichtung_oben.gd`, für die Chefetage in `chefetage.gd` (Orte über `_ort`).
+  (`BunkerPlan.etage_von`). Neues für die mittlere Etage (Zeche) beim jeweiligen Raum in `maps/bunker/zeche/`, für die Chefetage in `chefetage.gd` (Orte über `_ort`).
   Alle 20 Render-Ebenen sind belegt: Die Bereiche der Chefetage teilen ihre Ebene mit einem Bereich weiter unten (`BunkerPlan.TEILT`),
-  ein weiterer Bereich braucht ebenfalls eine geteilte Ebene auf einer anderen Etage. Flügel und Chefetage haben Räume mit `linien = false`.
+  ein weiterer Bereich braucht ebenfalls eine geteilte Ebene auf einer anderen Etage (auch vier Bereiche der Zeche teilen). Wer auf einer geteilten
+  Ebene ein Netz in Weltkoordinaten baut (SurfaceTool, MultiMesh), setzt den Knoten auf die echte Höhe (`Grubenbau._viele`, `Gleis.legen`):
+  Der Raumschlaf ordnet nach Ebene und Höhe des Knotens zu, sonst schläft es mit dem Bereich der falschen Etage. Die Chefetage hat Räume mit `linien = false`.
   Sonderwaffen, die nur an der Wand hängen (Wespe, Schlagwetter), stehen in `Arsenal.SONDER`, aber nicht in `Arsenal.ROHRPOST`. Rückrufe, die länger leben können als die Map (Backen, Timer), nicht als Lambda auf ein Objekt der Map.
-- Kleinkram und Interaktives der Flügel und der mittleren Etage steht in `maps/bunker/leben.gd` (in der Kristallgrube bei der jeweiligen Station), Orientierung in `leitsystem.gd`, kostenlose Funde in
+- Kleinkram und Interaktives steht beim jeweiligen Raum (Zeche, Kristallgrube), die Zettel der letzten Schicht in `maps/bunker/leben.gd` (`Leben.NOTIZEN`), Orientierung in `leitsystem.gd`, kostenlose Funde in
   `fundstuecke.gd` (alle in echten Metern, nicht im Rohmaß). Dinge zum Beschießen sind `Schiessding` (Kollisionsebene 4, Haken in
   `waffe.gd` und `granate.gd`); Lärm, der Zombies nur anlocken soll, über `Tarnung.locken`. Ein Knoten, der erst später laufen soll,
   schaltet `_process` in `_ready()` ab: Ein `set_process(false)` vor `add_child` geht verloren. Wer Möbel in einen Laufweg stellt,
   prüft die Leitlinien (`Leitsystem.LINIEN`) mit.
-- `maps/bunker/dichte.gd` läuft als Letztes und füllt die unteren zwei Etagen mit Gruppen je Bereich (`Dichte.THEMEN`, Platzregeln in
-  `_passt`: bündig an der Wand oder `GASSE` Abstand). Wer dort etwas Neues von Hand aufstellt, baut es vor `Dichte`, dann weicht die
-  Füllung aus. Sie füllt nur noch Flügel und mittlere Etage, sparsam und ohne Kisten, Fässer und Säcke: Joni will einen
-  aufgeräumten Look, also keinen Müll und keine losen Kisten auf dem Boden verteilen.
+- Die mittlere Etage ist die **Zeche** (`doku/zeche.md`): alte Zechenverwaltung über dem Füllort, später zum Bunker ausgebaut
+  (Eiche, Messing, Kacheln neben Beton und Stahl). Zehn Räume, je Raum eine Klasse in `maps/bunker/zeche/` (Hängebank, Lohnhalle,
+  Wagenhalle, Grubenwehr, Markscheiderei, Grubenwarte, Fernmeldezentrale, Wetterwarte, Werkschutz, Waffenkammer), alle erben
+  `Zechenbau` (`zechenbau.gd`, erbt `Grubenbau`: `_glaswand`, `_scheibe`, `_kronleuchter`, `_hallenlampe`, `_gusssaeule`, `_gleisstueck`,
+  `_tafel`, `_lichtgaden`), aufgerufen von `Zeche.alles()` (auch die Gänge und das Gleis `Gleis.zeche_kurve()` von der Rampe zur Hängebank).
+  Jeder Raum hat seinen Stil in `Bunker._stil` und seine Aufgabe in der Geschichte (Werksleitung = Mitwisser). Joni will einen
+  aufgeräumten Look: keinen Müll, keine losen Kisten, Fässer und Säcke auf dem Boden. Modelle in `blender/bunker/zeche.py`.
+- Glas zum Zerschießen ist `Scheibe` (`maps/baukasten/scheibe.gd`, Ebene von `Schiessding`, Sperre für den Spieler auf Ebene 16):
+  `klar`/`milch` springen beim ersten Treffer, `panzer` hält `TREFFER_PANZER`, `Scheibe.druck` (Granaten) sprengt im Umkreis.
+  Zombies gehen durch Glas, darum steht jede Scheibe auf einer festen Brüstung (`_glaswand`). Laborscheiben gibt es auch im
+  Stimmlabor (Probenvitrine) und im Privatlabor der Chefetage.
 - Requisiten (Möbel, Lagergut, Technik, Lampen) baut Blender: `blender/bunker/requisiten.py` (Werkzeug in `werkzeug.py`, headless über
   `pip install bpy==5.3.1`) → `spiel/assets/bunker/*.glb`; aufstellen mit `Einrichtung._req` bzw. `Requisit.stellen` (Kollision aus dem Umriss
   oder vorgegeben). Stoffe gleicher Art teilen sich ein Material, die Farbe steht in den Eckfarben (mit gebackener Verdeckung); eigene
@@ -38,7 +47,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `grube.py` (Krater, Fels, Kristalle, Gleis, Lok 9), `bahn.py` (Grubenbahn, Weiche, Kran, Gondel), `stationen.py`
   (Maschinen und Möbel der Kristallgrube), `maschinen.py` (Stationsmaschinen mit Ausgabe, Markenbrett) und `quest.py`
   (Geräte der Geheimquest, Herz und Knoten der Mutterader),
-  `oben.py` (mittlere Etage, Flügel), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
+  `oben.py` (Kleinkram der mittleren Etage), `zeche.py` (Zeche: Glaswände, Klappenschränke, Lüfter, Zellen, Tresor), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
   neue Module in `requisiten.py` importieren. Bewegliche Teile holt `Requisit.teil` (ohne Kollision, mit Umfärben). Leuchtendes, das am Netz
   hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
 - Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (gezeichnete

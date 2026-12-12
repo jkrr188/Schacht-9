@@ -7,6 +7,8 @@ extends Grubenbau
 ## 25,2 × 19,6 m, 4,5 m hoch. Türen: Norden (Bahnstollen zum Stimmlabor), Osten (Bahnstollen zum Reaktor), Westen
 ## (Alter Stollen). Das Gleis kommt von Osten und biegt nach Norden ab.
 
+const SPRITZE_PREIS := 2500        ## Aufbauspritze: einmal mehr Leben
+const SPRITZE_LEBEN := 50.0
 const KALT := Color(0.84, 0.95, 0.94)
 const SCHRIFT := Color(0.12, 0.25, 0.2, 0.85)
 const BLUT := Color(0.22, 0.03, 0.02)
@@ -130,7 +132,7 @@ func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 	bau.block(wand + b * Vector3(0, 2.45, 0.05), Vector3(0.14, 0.5, 0.06), kreuz, false, dreh, false)
 	for i in 4:
 		bau.zylinder(wand + b * Vector3(-0.45 + i * 0.3, 0.96, 0.22), 0.05, 0.22, Stoffe.fluessigkeit(Color(0.25, 0.95, 0.5), 1.2), Vector3.UP, false, 8)
-	_schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(Fluegel.SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.1, 0.45, 0.25, 0.95), "email")
+	_schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(Lazarett.SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.1, 0.45, 0.25, 0.95), "email")
 	var l := OmniLight3D.new()
 	l.position = wand + b * Vector3(0, 2.0, 0.8)
 	l.light_color = Color(0.6, 1.0, 0.75)
@@ -139,9 +141,9 @@ func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 	l.light_cull_mask = bau.ebene | Beleuchtung.ALLGEMEIN
 	bau.wurzel.add_child(l)
 	var k := Kaufpunkt.new()
-	k.einrichten("Aufbauspritze (+50 Leben)", Fluegel.SPRITZE_PREIS, bunker.konto, 2.4)
+	k.einrichten("Aufbauspritze (+50 Leben)", Lazarett.SPRITZE_PREIS, bunker.konto, 2.4)
 	k.position = wand + b * Vector3(0, 1.3, 0.6)
-	k.benutzt.connect(bunker.aufbauspritze.bind(k, Fluegel.SPRITZE_LEBEN, kreuz))   # nicht an diese Einrichtung binden: sie lebt nur beim Bauen
+	k.benutzt.connect(bunker.aufbauspritze.bind(k, Lazarett.SPRITZE_LEBEN, kreuz))   # nicht an diese Einrichtung binden: sie lebt nur beim Bauen
 	bunker.add_child(k)
 
 

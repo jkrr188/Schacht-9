@@ -37,9 +37,6 @@ func alles() -> void:
 	_weiss = Stoffe.farbe(Color(0.78, 0.76, 0.7), 0.6)
 	_schwarz = Stoffe.farbe(Color(0.04, 0.04, 0.045), 0.5)
 	_anzug = Stoffe.farbe(Color(0.07, 0.07, 0.09), 0.85)
-	_bereich(BunkerPlan.LEITSTAND)
-	_in("leitstand")
-	bunker.ausweis_auslegen(_ort(-3.85, 0.76, 8.4), 20.0)
 	_bereich(BunkerPlan.EMPFANG)
 	_empfang()
 	_bereich(BunkerPlan.KONFERENZ)
@@ -909,6 +906,20 @@ func _privatlabor() -> void:
 		bau.block(innen + Vector3(0, 0.5, 0), Vector3(0.36, 0.6, 0.2), Stoffe.farbe(GRAUEN.darkened(0.3), 0.8), false, 30.0 * i, false)
 		bau.block(innen + Vector3(0, 0.98, 0), Vector3(0.24, 0.24, 0.24), Stoffe.farbe(GRAUEN.darkened(0.2), 0.8), false, 30.0 * i + 15.0, false)
 	_schild("PROBE 7 · PROBE 12 · PROBE 31", _ort(-0.03, 3.8, 5.2), Vector3(-1, 0, 0), 0.003, Color(0.5, 0.95, 1.0, 0.7), "druck")
+	# Reinraum vor den Röhren: Sockel aus Blech, darüber Glas in Stahlrahmen (Scheibe, springt beim ersten Schuss),
+	# im Süden offen
+	var gx := _r.end.x - 3.1
+	var feld := 8.0 / 3.0
+	for i in 3:
+		var z0 := _r.position.y + 1.2 + i * feld
+		var mitte := Vector3(gx, _y, z0 + feld / 2.0)
+		bau.block(mitte + Vector3(0, 0.5, 0), Vector3(0.14, 1.0, feld), blech, true)
+		Scheibe.setzen(bau.wurzel, mitte + Vector3(0, 1.78, 0), feld - 0.1, 1.5, Vector3(-1, 0, 0), "klar", bau.ebene, _y)
+		bau.block(Vector3(gx, _y + 1.4, z0), Vector3(0.1, 2.8, 0.08), dunkel, true)
+	bau.block(Vector3(gx, _y + 1.4, _r.position.y + 9.2), Vector3(0.1, 2.8, 0.08), dunkel, true)
+	bau.block(Vector3(gx, _y + 2.6, _r.position.y + 5.2), Vector3(0.12, 0.1, 8.08), dunkel, false)
+	bau.block(Vector3(gx - 0.075, _y + 0.98, _r.position.y + 5.2), Vector3(0.02, 0.03, 8.0), band, false, 0.0, false)
+	_schild("REINRAUM · NUR MIT SCHUTZANZUG", Vector3(gx - 0.08, _y + 2.75, _r.position.y + 5.2), Vector3(-1, 0, 0), 0.0024, Color(0.5, 0.95, 1.0, 0.8), "druck")
 	# Rechnerwand im Norden beiderseits des Schotts, Bildschirme
 	for x in [1.2, 3.0, 4.8, 6.6, b - 6.6, b - 4.8, b - 3.0, b - 1.2]:
 		_req("rechnerschrank", _ort(x, 0, 0.6), 0.0, {}, true, Vector3(1.1, 1.0, 1.0))

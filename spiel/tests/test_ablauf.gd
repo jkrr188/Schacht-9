@@ -128,21 +128,32 @@ func teste_grundriss() -> void:
 	var bereiche := {}
 	for r in raeume:
 		bereiche[r.bereich] = true
-	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 24, "vierundzwanzig Bereiche (%d)" % bereiche.size())
-	# jede Render-Ebene gehört genau einem Bereich und keine der Zombies, Waffe oder Effekte; nur die Chefetage teilt
-	# sich ihre Ebenen mit Bereichen ganz unten (eine ganze Etage dazwischen)
+	pruefe(bereiche.size() == BunkerPlan.NAMEN.size() and bereiche.size() == 28, "achtundzwanzig Bereiche (%d)" % bereiche.size())
+	# jede Render-Ebene gehört genau einem Bereich und keine der Zombies, Waffe oder Effekte; nur Bereiche der oberen
+	# Etagen teilen sich ihre Ebenen mit einem Bereich ganz unten (mindestens eine Etage dazwischen), und je Partner
+	# höchstens einer pro Etage
 	var ebenen := 0
+	var belegt := {}
 	for i in BunkerPlan.NAMEN.size():
 		var e := Bunker.ebene_von(i)
 		if BunkerPlan.TEILT.has(i):
 			var partner: int = BunkerPlan.TEILT[i]
-			pruefe(e == Bunker.ebene_von(partner) and BunkerPlan.etage_des_bereichs(i) == BunkerPlan.CHEFETAGE
-				and BunkerPlan.etage_des_bereichs(partner) == 0, "%s teilt die Ebene mit einem Bereich ganz unten" % BunkerPlan.NAMEN[i])
+			var etage := BunkerPlan.etage_des_bereichs(i)
+			pruefe(e == Bunker.ebene_von(partner) and etage > 0 and BunkerPlan.etage_des_bereichs(partner) == 0
+				and not belegt.has([partner, etage]), "%s teilt die Ebene mit einem Bereich ganz unten" % BunkerPlan.NAMEN[i])
+			belegt[[partner, etage]] = true
 			continue
 		pruefe(e & ebenen == 0 and e & Beleuchtung.ALLGEMEIN == 0, "eigene Render-Ebene für %s" % BunkerPlan.NAMEN[i])
 		ebenen |= e
-	pruefe(BunkerPlan.TEILT.values().size() == 8 and not BunkerPlan.TEILT.values().has(BunkerPlan.EINGANG)
+	pruefe(BunkerPlan.TEILT.values().size() == 12 and not BunkerPlan.TEILT.values().has(BunkerPlan.EINGANG)
 		and not BunkerPlan.TEILT.values().has(BunkerPlan.KRATER), "geteilte Ebenen: nicht Schachthalle (Schachtlicht) und Krater (reicht bis unter die obere Etage)")
+	# die Rampe der Grubenbahn bleibt frei: kein Raum der Grube und keiner der Zeche liegt im Streifen
+	var rampe := Rect2(BunkerPlan.RAMPE_X_ROH - 2.5, -28.0, 5.0, 22.0)
+	var im_streifen := []
+	for roh: Dictionary in BunkerPlan.RAEUME_ROH:
+		if (roh.rechteck as Rect2).intersection(rampe).get_area() > 0.01 and int(roh.get("etage", 0)) < 2:
+			im_streifen.append(roh.name)
+	pruefe(im_streifen.is_empty(), "Streifen der Zahnradrampe ist frei %s" % [im_streifen])
 	# freie Plätze für Upgrade-Maschine und Werkbank liegen in der Werkstatt
 	for name in BunkerPlan.PLAETZE:
 		var platz: Dictionary = BunkerPlan.PLAETZE[name]
@@ -248,7 +259,7 @@ func teste_bunker() -> void:
 	if b == null:
 		return
 	var radios := b.find_children("*", "Radio", true, false)
-	pruefe(radios.size() == 4 and radios.all(func(r: Radio) -> bool: return not r.an and not r.is_processing()), "die Radios schweigen, bis jemand sie einschaltet")
+	pruefe(radios.size() == 6 and radios.all(func(r: Radio) -> bool: return not r.an and not r.is_processing()), "die Radios schweigen, bis jemand sie einschaltet")
 	pruefe(await warte_bis(b.navigation_bereit, 60.0), "Navigationsnetz wird gebacken")
 	pruefe(b.schotte.size() == BunkerPlan.SCHOTTE.size(), "alle Schotte stehen (%d)" % b.schotte.size())
 	pruefe(b.einstiege.size() == BunkerPlan.EINSTIEGE.size(), "alle Einstiege stehen (%d)" % b.einstiege.size())
@@ -289,7 +300,7 @@ func teste_bunker() -> void:
 	await teste_leben(b)
 	await teste_leitsystem(b)
 	await teste_fundstuecke(b)
-	await teste_dichte(b)
+	await teste_zeche(b)
 	await teste_spuk(b)
 	await teste_fluegel(b)
 	await teste_kristallgrube(b)
@@ -496,7 +507,7 @@ func teste_fluegel(b: Bunker) -> void:
 	pruefe(spritze != null and BunkerPlan.bereich_von(spritze.global_position) == BunkerPlan.LAZARETT, "Aufbauspritze im Lazarett")
 	if spritze:
 		var vorher := sp.gesundheit.maximum
-		pruefe(spritze.benutzen(sp) and is_equal_approx(sp.gesundheit.maximum, vorher + Fluegel.SPRITZE_LEBEN), "Aufbauspritze gibt %d Leben dazu" % int(Fluegel.SPRITZE_LEBEN))
+		pruefe(spritze.benutzen(sp) and is_equal_approx(sp.gesundheit.maximum, vorher + Lazarett.SPRITZE_LEBEN), "Aufbauspritze gibt %d Leben dazu" % int(Lazarett.SPRITZE_LEBEN))
 		pruefe(not spritze.benutzen(sp), "Aufbauspritze gibt es nur einmal")
 		sp.gesundheit.maximum = vorher
 		sp.gesundheit.wert = minf(sp.gesundheit.wert, vorher)
@@ -2231,37 +2242,74 @@ func teste_spuk(b: Bunker) -> void:
 	await warte(3.5)   # bis Lichtausfall und Nachklang vorbei sind
 
 
-## Dichte Einrichtung der unteren Etagen und der Anzugraum: viel steht im Raum, aber um jede Gruppe kommt man herum.
-func teste_dichte(b: Bunker) -> void:
+## Die Zeche (mittlere Etage) und der Anzugraum: Glas springt, Panzerglas hält eine Weile, Granaten sprengen Scheiben,
+## jeder Raum der Zeche ist begehbar und jeder Kaufpunkt dort erreichbar.
+func teste_zeche(b: Bunker) -> void:
 	var karte := b.get_world_3d().navigation_map
-	var marken := b.get_tree().get_nodes_in_group(Dichte.GRUPPE)
-	pruefe(marken.size() >= 30 and marken.size() <= 90, "Flügel und mittlere Etage sind eingerichtet, aber aufgeräumt (%d Gruppen)" % marken.size())
-	var eng := 0
-	var verstellt := ""
-	for m: Node3D in marken:
-		var feld: Rect2 = m.get_meta("feld")
-		var raum_r := Rect2()
-		for r: Dictionary in BunkerPlan.RAEUME:
-			if r.etage == BunkerPlan.etage_von(m.position.y) and (r.rechteck as Rect2).has_point(Vector2(m.position.x, m.position.z)):
-				raum_r = r.rechteck
-		var mitte := feld.get_center()
-		for seite in [Vector2(feld.size.x / 2.0 + 0.75, 0), Vector2(-feld.size.x / 2.0 - 0.75, 0), Vector2(0, feld.size.y / 2.0 + 0.75), Vector2(0, -feld.size.y / 2.0 - 0.75)]:
-			var p: Vector2 = mitte + seite
-			if not raum_r.grow(-0.6).has_point(p):
-				continue
-			var ort := Vector3(p.x, m.position.y, p.y)
-			var nah := NavigationServer3D.map_get_closest_point(karte, ort)
-			if Vector2(nah.x - ort.x, nah.z - ort.z).length() > 0.45 or absf(nah.y - ort.y) > 1.0:
-				eng += 1
-				verstellt += " %s bei (%.1f, %.1f, %.1f)" % [m.get_meta("art"), ort.x, ort.y, ort.z]
-	pruefe(eng == 0, "um jede Gruppe führt ein Weg, den auch die Zombies gehen können (%d Engstellen:%s)" % [eng, verstellt])
+	var scheiben := b.get_tree().get_nodes_in_group(Scheibe.GRUPPE)
+	var je_etage := [0, 0, 0]
+	var draussen := ""
+	for s: Scheibe in scheiben:
+		je_etage[BunkerPlan.etage_von(s.global_position.y)] += 1
+		if BunkerPlan.bereich_von(s.global_position) < 0:
+			draussen += " (%.1f, %.1f, %.1f)" % [s.global_position.x, s.global_position.y, s.global_position.z]
+	pruefe(je_etage[1] >= 30 and je_etage[0] >= 1 and je_etage[2] >= 3, "Scheiben zum Zerschießen: Zeche, Stimmlabor, Privatlabor (%s)" % [je_etage])
+	pruefe(draussen.is_empty(), "alle Scheiben stehen in Räumen (%s)" % draussen)
+	var klar: Scheibe = null
+	var panzer: Scheibe = null
+	for s: Scheibe in scheiben:
+		if BunkerPlan.etage_von(s.global_position.y) == 1:
+			if s.art == "klar" and klar == null:
+				klar = s
+			elif s.art == "panzer" and panzer == null:
+				panzer = s
+	pruefe(klar != null and panzer != null, "in der Zeche gibt es Glas und Panzerglas")
+	if klar == null or panzer == null:
+		return
+	var n := klar.global_basis.z
+	pruefe(Schiessding.melden(klar, klar.global_position, -n, 30.0) == 2 and klar.kaputt, "ein Schuss zerschlägt die Scheibe, die Kugel fliegt weiter")
+	await physics_frame
+	await physics_frame
+	pruefe(klar._form.disabled and klar._sperre.disabled, "durch die leere Scheibe kann man steigen")
+	pruefe(Schiessding.melden(klar, klar.global_position, -n, 30.0) == 2, "eine kaputte Scheibe hält nichts mehr auf")
+	pruefe(Schiessding.melden(panzer, panzer.global_position, -panzer.global_basis.z, 30.0) == 1 and not panzer.kaputt and panzer.treffer == 1,
+		"Panzerglas hält den ersten Schuss und bekommt einen Sprung")
+	for i in Scheibe.TREFFER_PANZER - 1:
+		Schiessding.melden(panzer, panzer.global_position, -panzer.global_basis.z, 30.0)
+	pruefe(panzer.kaputt, "nach %d Treffern bricht auch Panzerglas" % Scheibe.TREFFER_PANZER)
+	var heil: Scheibe = null
+	for s: Scheibe in scheiben:
+		if not s.kaputt and BunkerPlan.etage_von(s.global_position.y) == 1:
+			heil = s
+	if heil:
+		Scheibe.druck(b.get_tree(), heil.global_position + heil.global_basis.z * 1.5, 2.0)
+		pruefe(heil.kaputt, "eine Granate sprengt die Scheiben im Umkreis")
+	# Begehbar: in jedem Raum der Zeche liegt der größte Teil eines 2-m-Rasters auf dem Netz
+	for raum: Dictionary in BunkerPlan.RAEUME:
+		if int(raum.etage) != 1 or raum.get("gang", false):
+			continue
+		var r: Rect2 = (raum.rechteck as Rect2).grow(-1.2)
+		var gesamt := 0
+		var frei := 0
+		var x := r.position.x
+		while x <= r.end.x:
+			var z := r.position.y
+			while z <= r.end.y:
+				var p := Vector3(x, BunkerPlan.ETAGE_HOEHE, z)
+				var nah := NavigationServer3D.map_get_closest_point(karte, p)
+				gesamt += 1
+				if Vector2(nah.x - p.x, nah.z - p.z).length() < 0.4 and absf(nah.y - p.y) < 1.0:
+					frei += 1
+				z += 2.0
+			x += 2.0
+		pruefe(frei >= gesamt * 0.55, "%s ist begehbar (%d von %d Rasterpunkten frei)" % [raum.name, frei, gesamt])
 	for k: Kaufpunkt in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
 		var ort := k.global_position
-		if BunkerPlan.etage_von(ort.y) >= BunkerPlan.CHEFETAGE:
+		if BunkerPlan.etage_von(ort.y) != 1:
 			continue
-		for m: Node3D in marken:
-			if absf(m.position.y - ort.y) < 4.0 and (m.get_meta("feld") as Rect2).grow(1.0).has_point(Vector2(ort.x, ort.z)):
-				pruefe(false, "Kaufpunkt „%s“ bleibt frei (verstellt von %s)" % [k.text, m.get_meta("art")])
+		var boden := Vector3(ort.x, BunkerPlan.ETAGE_HOEHE, ort.z)
+		var nah := NavigationServer3D.map_get_closest_point(karte, boden)
+		pruefe(Vector2(nah.x - boden.x, nah.z - boden.z).length() < 1.4 and absf(nah.y - boden.y) < 1.0, "Kaufpunkt „%s“ in der Zeche ist erreichbar (%s, %.2f m)" % [k.text, ort, Vector2(nah.x - boden.x, nah.z - boden.z).length()])
 	# Anzugraum: eigener Raum hinter der Rüstkammer, durch die Dekon-Schleuse erreichbar
 	var kammer: Rect2 = BunkerPlan.raum("anzugraum").rechteck
 	var gang: Rect2 = BunkerPlan.raum("gang_anzugraum").rechteck

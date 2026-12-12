@@ -21,11 +21,11 @@ const ORTE := [
 	[0, "modul", "leisesohlen", 77.4, 26.2, 0.0],         # Kantine, hinter den Automaten
 	[0, "kern", "", 14.6, 70.2, -90.0],                   # Kristallreaktor, Ostwand
 	# mittlere Etage
-	[1, "aufsatz", "rotpunkt", -7.5, 5.5, 90.0],          # Hängebank, Westwand
-	[1, "aufsatz", "holo", 12.3, -3.6, 0.0],              # Leitstand, Südostecke
-	[1, "aufsatz", "schnellwechsel", -15.0, 2.3, 0.0],    # Archiv, Nordwand
-	[1, "aufsatz", "feinabzug", -6.5, -26.9, 0.0],        # Lüftungszentrale, Südostecke
-	[1, "kern", "", 35.6, 11.5, 90.0],                    # Funkzentrale, Südostecke
+	[1, "aufsatz", "rotpunkt", 9.6, -2.5, 0.0],           # Hängebank, Nordwand hinter den Spinden
+	[1, "aufsatz", "holo", 17.3, -18.6, 90.0],            # Grubenwarte, Nordwestecke
+	[1, "aufsatz", "schnellwechsel", -17.3, -4.6, -90.0], # Markscheiderei, Nordostecke
+	[1, "aufsatz", "feinabzug", -15.6, 38.7, 180.0],      # Wetterwarte, Südostecke unter dem Lüfter
+	[1, "kern", "", 38.7, 30.1, -90.0],                   # Fernmeldezentrale, Südostecke
 ]
 
 
