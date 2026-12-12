@@ -40,6 +40,7 @@ func _alle() -> void:
 	teste_run()
 	teste_schicht()
 	teste_werk()
+	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
 	teste_runkarten()
@@ -646,8 +647,9 @@ func teste_etagen_gegner() -> void:
 				pruefe((art in Spezialgegner.verfuegbar(20, etage)) == (etage == eigene), "%s nur auf Etage %d" % [art, eigene])
 	for etage in BunkerPlan.ETAGEN:
 		var eigene := Spezialgegner.verfuegbar(20, etage).filter(func(a: String): return Spezialgegner.ARTEN[a].has("etage"))
-		pruefe(eigene.size() == 2 and Spezialgegner.verfuegbar(20, etage).size() == ueberall.size() + 2,
-			"Etage %d: zwei eigene Spezialgegner zu den übrigen (%s)" % [etage, eigene])
+		var soll := 3 if etage == 1 else 2   # die Zeche hat dazu den Lohnbuchhalter
+		pruefe(eigene.size() == soll and Spezialgegner.verfuegbar(20, etage).size() == ueberall.size() + soll,
+			"Etage %d: %d eigene Spezialgegner zu den übrigen (%s)" % [etage, soll, eigene])
 	var nur_unten := 0
 	for i in 3000:
 		var art := Spezialgegner.waehlen(12, z, 1.0, 2)
@@ -2485,6 +2487,65 @@ func teste_quest() -> void:
 	# Klänge der Quest sind gebacken
 	for art: String in Questklang.ARTEN:
 		pruefe(ResourceLoader.exists("res://klang/gebacken/quest_%s.wav" % art), "Questklang gebacken: %s" % art)
+
+
+## Verwaltungs-Grusel der Zeche (grusel/verwaltung.gd), Lohnbuchhalter und Betriebsführer: Zahlen, Texte, Wahl.
+func teste_verwaltung() -> void:
+	# Anrufe: erst die Geschichte der Reihe nach, dann Spuk; alles übersetzt
+	pruefe(Verwaltung.ANRUFE.size() >= 5 and Verwaltung.anruf(0, 0.9) == Verwaltung.ANRUFE[0] and Verwaltung.anruf(2, 0.1) == Verwaltung.ANRUFE[2],
+		"Anrufe der Geschichte kommen der Reihe nach")
+	pruefe(Verwaltung.SPUK_ANRUFE.has(Verwaltung.anruf(Verwaltung.ANRUFE.size(), 0.99)) and not Verwaltung.ist_geschichte(Verwaltung.ANRUFE.size()),
+		"danach ruft nur noch Spuk an")
+	var fehlt := []
+	for anruf: Dictionary in Verwaltung.ANRUFE + Verwaltung.SPUK_ANRUFE:
+		for t: String in [String(anruf.wer)] + Array(anruf.zeilen):
+			if not Englisch.TEXTE.has(t):
+				fehlt.append(t)
+	for lage: String in Verwaltung.DURCHSAGEN:
+		for t: String in Verwaltung.DURCHSAGEN[lage]:
+			if not Englisch.TEXTE.has(t):
+				fehlt.append(t)
+	for fs: Dictionary in Verwaltung.FERNSCHREIBEN:
+		for t: String in [String(fs.kopf), String(fs.text)]:
+			if not Englisch.TEXTE.has(t):
+				fehlt.append(t)
+	for t: String in ["Abheben", "Telefon", "Durchsage", "Fernschreiben lesen", "HINTER DIR", "ABGELEHNT", "Lohnabzug: −%d", "Lohn zurück: +%d"]:
+		if not Englisch.TEXTE.has(t):
+			fehlt.append(t)
+	pruefe(fehlt.is_empty(), "Anrufe, Durchsagen und Fernschreiben auch auf Englisch (%s)" % [fehlt])
+	pruefe(Verwaltung.durchsage("ruhe", "", 0.0) != Verwaltung.durchsage("ruhe", Verwaltung.durchsage("ruhe", "", 0.0), 0.0),
+		"nie zweimal dieselbe Durchsage hintereinander")
+	pruefe(Verwaltung.DURCHSAGEN.welle.has(Verwaltung.durchsage("welle", "", 0.5)) and Verwaltung.DURCHSAGEN.ruhe.has(Verwaltung.durchsage("gibtsnicht", "", 0.5)),
+		"Durchsage passend zur Lage (unbekannte Lage: Ruhe)")
+	pruefe(Verwaltung.fernschreiben(0) == Verwaltung.FERNSCHREIBEN[0] and Verwaltung.fernschreiben(Verwaltung.FERNSCHREIBEN.size()).is_empty(),
+		"Fernschreiben der Reihe nach, dann keins mehr")
+	# Telefon: nicht direkt neben dem Spieler, nicht zu weit, nur auf seiner Etage und nur wache
+	var sp := Vector3(0, 12, 0)
+	var orte := [Vector3(2, 13.25, 0), Vector3(12, 13.25, 0), Vector3(40, 13.25, 0), Vector3(10, 1.25, 0), Vector3(-15, 13.25, 0)]
+	pruefe(Verwaltung.telefon_waehlen(orte, [true, true, true, true, true], sp, 0.0) == 1 and Verwaltung.telefon_waehlen(orte, [true, true, true, true, true], sp, 0.99) == 4,
+		"es klingelt ein Telefon in passender Entfernung auf der Etage des Spielers")
+	pruefe(Verwaltung.telefon_waehlen(orte, [true, false, true, true, false], sp, 0.5) == -1, "schlafende Telefone klingeln nicht")
+	# Kamera: man muss nah davor stehen und hinsehen
+	var schirm := Vector3(0, 13.9, -3)
+	pruefe(Verwaltung.sieht_schirm(Vector3(0, 13.6, 0), Vector3(0, 0, -1), schirm, Vector3(0, 0, 1)), "wer vor dem Schirm steht und hinsieht, sieht die Kamera")
+	pruefe(not Verwaltung.sieht_schirm(Vector3(0, 13.6, 0), Vector3(1, 0, 0), schirm, Vector3(0, 0, 1)), "wer wegsieht, nicht")
+	pruefe(not Verwaltung.sieht_schirm(Vector3(0, 13.6, -6), Vector3(0, 0, 1), schirm, Vector3(0, 0, 1)), "von hinten sieht man das Bild nicht")
+	pruefe(not Verwaltung.sieht_schirm(Vector3(0, 13.6, 9), Vector3(0, 0, -1), schirm, Vector3(0, 0, 1)), "zu weit weg auch nicht")
+	# Lohnbuchhalter: zieht ab, aber nie mehr, als da ist; zurück gibt es mit Zuschlag
+	pruefe(Verwaltung.lohnabzug(0) == 0 and Verwaltung.lohnabzug(10) == 10 and Verwaltung.lohnabzug(1000) == 120 and Verwaltung.lohnabzug(99999) == Verwaltung.LOHN_MAX,
+		"Lohnabzug: ein Anteil, gerundet, nie mehr als der Stand, gedeckelt")
+	pruefe(Verwaltung.lohn_zurueck(120) == 180, "wer ihn erwischt, bekommt den Lohn mit Zuschlag zurück")
+	var lb: Dictionary = Spezialgegner.ARTEN.lohnbuchhalter
+	pruefe(int(lb.etage) == 1 and ZombieKoerper.SORTEN.has("lohnbuchhalter") and Montur.SORTEN.lohnbuchhalter.any(func(e: Dictionary) -> bool: return e.get("ziel", "") == "kasse"),
+		"der Lohnbuchhalter gehört zur Zeche und trägt eine Kassette als Schwachstelle")
+	pruefe(Englisch.TEXTE.has(String(lb.name)) and Englisch.TEXTE.has(String(lb.text)), "Lohnbuchhalter übersetzt")
+	# Belegschaft und Boss der Zeche
+	pruefe(ZombieKoerper.ETAGEN[1].has("angestellter") and ZombieKoerper.ETAGEN[1].has("werkschuetzer"), "in der Zeche gehen Angestellte und Werkschutz um")
+	pruefe(Bosse.fuer_etage(1) == "betriebsfuehrer" and Bosse.ARTEN.has("schaltwaerter"), "Boss der Zeche ist der Betriebsführer (der Schaltwärter bleibt als Art)")
+	pruefe(Montur.SORTEN.betriebsfuehrer.any(func(e: Dictionary) -> bool: return e.get("ziel", "") == "stempel"), "der Betriebsführer trägt den Stempel als Schwachstelle")
+	# Klänge des Verwaltungs-Grusels sind gebacken
+	for art: String in ["klingeln", "gabel", "gong", "fernschreiber", "rauschen", "stempel", "kasse"]:
+		pruefe(Gruselklang.ARTEN.has(art) and FileAccess.file_exists(Gruselklang.pfad(art)), "Klang %s gebacken" % art)
 
 
 ## Mechaniken der Zeche ohne Szene (werk/werk.gd): Grubensteuerung, Wachanlage, Wetterkanal.

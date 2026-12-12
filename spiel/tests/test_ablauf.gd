@@ -303,6 +303,7 @@ func teste_bunker() -> void:
 	await teste_fundstuecke(b)
 	await teste_zeche(b)
 	await teste_werk(b)
+	await teste_verwaltung(b)
 	await teste_spuk(b)
 	await teste_fluegel(b)
 	await teste_kristallgrube(b)
@@ -2545,6 +2546,137 @@ func teste_werk(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher
 
 
+## Verwaltungs-Grusel der Zeche (grusel/zechengrusel.gd): Telefone, Durchsage, Fernschreiber, Kamera.
+func teste_verwaltung(b: Bunker) -> void:
+	var sp := b.spieler
+	var v := b.verwaltung
+	pruefe(v != null and v.telefone.size() == Zeche.VERWALTUNG.size() and v.fernschreiber != null and v.kameras.size() >= 3,
+		"die Zeche hat Telefone (%d), den Fernschreiber und Kameraschirme (%d)" % [v.telefone.size() if v else 0, v.kameras.size() if v else 0])
+	pruefe(b.anker.get("lautsprecher", []).size() >= 8, "Lautsprecher der Werksdurchsage hängen")
+	if v == null or v.telefone.is_empty() or v.fernschreiber == null or v.kameras.is_empty():
+		return
+	# das Klingeln lockt: Zombies der laufenden Welle dürfen den Spieler hier nicht erwischen, und es kommen keine neuen
+	var schaden_vorher := {}
+	for z in b.regie.lebend:
+		if is_instance_valid(z):
+			schaden_vorher[z.get_instance_id()] = z.schaden
+			z.schaden = 0.0
+	var spawnen_vorher := b.regie.zu_spawnen
+	b.regie.zu_spawnen = 0
+	Engine.time_scale = 4.0
+	# Telefon in der Lohnhalle: klingelt, man hebt ab, hört die Werksleitung und bekommt Punkte
+	var tel: Telefon = v.telefone.filter(func(t: Telefon) -> bool: return t.raum == "lohnhalle")[0]
+	_spieler_hin(sp, tel.vorne(1.6), 1.0, false)
+	await warte(0.3)
+	pruefe(tel.punkt.hindernis(sp) == "-", "ein stilles Telefon kann man nicht abheben")
+	tel.klingeln()
+	pruefe(tel.klingelt and tel.punkt.hindernis(sp) == "", "es klingelt: Abheben geht")
+	var verdient := b.konto.verdient
+	tel.punkt.benutzen(sp)
+	pruefe(tel.am_ohr and not tel.klingelt and v.spricht, "abgehoben: der Hörer ist am Ohr, der Anrufer spricht")
+	var erste := Sprache.t(String(Verwaltung.ANRUFE[0].zeilen[0]))
+	pruefe(await warte_bis(func() -> bool: return v.untertitel_text().contains(erste), 3.0), "unten läuft der Anruf als Untertitel (%s)" % v.untertitel_text())
+	pruefe(await warte_bis(func() -> bool: return not v.spricht, 40.0), "der Anruf ist zu Ende")
+	pruefe(v.gehoert == 1 and not tel.am_ohr and b.konto.verdient >= verdient + Verwaltung.ANRUF_PUNKTE,
+		"aufgelegt: erster Anruf gehört, %d Punkte" % Verwaltung.ANRUF_PUNKTE)
+	tel.klingeln(0.6)
+	pruefe(await warte_bis(func() -> bool: return not tel.klingelt, 3.0) and v.verpasst == 1, "wer nicht abhebt, verpasst den Anruf")
+	var fern: Telefon = v.telefon_nahe(sp.global_position, 0.0, 6.0)
+	pruefe(fern == tel, "der Betriebsführer findet das Telefon in der Nähe")
+	# Durchsage: Gong und Text
+	var text := v.durchsage("ruhe")
+	pruefe(Verwaltung.DURCHSAGEN.ruhe.has(text) and await warte_bis(func() -> bool: return v.untertitel_text().contains(Sprache.t(text)), 2.0),
+		"Durchsage aus den Lautsprechern (%s)" % text)
+	await warte_bis(func() -> bool: return not v.spricht, 12.0)
+	# Fernschreiber: druckt, man liest, das nächste kommt erst danach
+	var fs := v.fernschreiber
+	_spieler_hin(sp, fs.global_position + Vector3(0, 0.05, 1.3), 1.0, false)
+	await warte(0.3)
+	fs.drucken(v.fs_gelesen)
+	pruefe(fs.druckt and fs.punkt.hindernis(sp) == "-", "der Fernschreiber rattert")
+	pruefe(await warte_bis(func() -> bool: return fs.punkt.hindernis(sp) == "", Verwaltung.DRUCKEN + 2.0), "… dann kann man das Fernschreiben lesen")
+	fs.punkt.benutzen(sp)
+	pruefe(v.fs_gelesen == 1 and not fs.ungelesen, "gelesen: das erste Fernschreiben")
+	for blatt in b.find_children("*", "Notizblatt", false, false):
+		blatt.queue_free()
+	# Kamera: wer hinsieht, sieht sich – und die Gestalt dahinter; wer wegsieht, sieht kein Signal
+	var schirm: Bildschirm = v.kameras[0]
+	var vor := schirm.global_position + schirm.global_basis.z * 2.4
+	_spieler_hin(sp, Vector3(vor.x, BunkerPlan.ETAGE_HOEHE + 0.05, vor.z), 1.0, false)
+	var zu := schirm.global_position - sp.global_position
+	sp._blick = Vector2(rad_to_deg(atan2(-zu.x, -zu.z)), 0.0)
+	await warte(0.3)
+	pruefe(v.schirm_im_blick(sp) == schirm, "der Spieler sieht auf den Kameraschirm")
+	v.kamera_starten(schirm)
+	pruefe(schirm.programm == "wache" and schirm.wache_gestalt == 0.0, "die Kamera zeigt den Raum, in dem er steht")
+	pruefe(await warte_bis(func() -> bool: return schirm.wache_gestalt >= 1.0, Verwaltung.KAMERA_NAHT + 2.0), "die Gestalt kommt näher, bis sie hinter ihm steht")
+	pruefe(await warte_bis(func() -> bool: return v.kamera.is_empty(), 5.0) and schirm.programm == "kamera", "danach zeigt der Schirm wieder das Lager")
+	v.kamera_starten(schirm)
+	sp._blick = Vector2(rad_to_deg(atan2(zu.x, zu.z)), 0.0)
+	pruefe(await warte_bis(func() -> bool: return schirm.wache_aus, 1.0), "dreht er sich um: kein Signal")
+	await warte_bis(func() -> bool: return v.kamera.is_empty(), 4.0)
+	sp._blick = Vector2.ZERO
+	Engine.time_scale = 1.0
+	# Lohnbuchhalter: zieht Lohn ab und flieht; wer ihn erwischt, bekommt ihn mit Zuschlag zurück
+	var kills_vorher: int = b.regie.statistik.kills
+	b.konto.gutschrift(1000)
+	var stand := b.konto.stand
+	var lb := _lohnbuchhalter(b, sp.global_position + Vector3(2.0, 0, 0))
+	await warte(0.2)
+	var l: Lohnbuchhalter = lb.get_node("Spezial")
+	pruefe(l.kassette() != null and lb._figur.ausruestung.size() == Montur.SORTEN.lohnbuchhalter.size(), "der Lohnbuchhalter trägt Kassette und Ärmelschoner")
+	var abzug := Verwaltung.lohnabzug(stand)
+	sp.verletzt.emit(5.0, lb.global_position)   # sein Schlag trifft
+	pruefe(b.konto.stand == stand - abzug and l.kasse == abzug and l.flieht and lb.sicht_faktor == 0.0,
+		"Lohnabzug −%d, er läuft damit weg und sieht nichts" % abzug)
+	sp.verletzt.emit(5.0, lb.global_position + Vector3(3, 0, 0))
+	pruefe(l.abgezogen == 1, "fremde Schläge ziehen nichts ab")
+	lb.treffer(lb.leben + 1.0, &"koerper", lb.global_position + Vector3(0, 1, 0), Vector3.FORWARD)
+	pruefe(b.konto.stand >= stand - abzug + Verwaltung.lohn_zurueck(abzug), "erwischt: der Lohn kommt mit Zuschlag zurück")
+	var lb2 := _lohnbuchhalter(b, sp.global_position + Vector3(-2.0, 0, 0))
+	await warte(0.2)
+	var l2: Lohnbuchhalter = lb2.get_node("Spezial")
+	stand = b.konto.stand
+	var abzug2 := l2.abziehen()
+	pruefe(abzug2 > 0 and b.konto.stand == stand - abzug2, "der zweite zieht auch ab")
+	if l2.kassette():
+		Schiessding.melden(l2.kassette(), l2.kassette().global_position, Vector3.FORWARD, 100.0)
+	pruefe(not l2.hat_kasse and l2.kasse == 0 and b.konto.stand == stand, "Kassette zerschossen: das Geld ist zurück, er zieht nichts mehr ab")
+	lb2.zurueckziehen()
+	b.regie.statistik.kills = kills_vorher
+	for id: int in schaden_vorher:
+		var z := instance_from_id(id) as Zombie
+		if z != null and is_instance_valid(z):
+			z.schaden = float(schaden_vorher[id])
+	b.regie.zu_spawnen = spawnen_vorher
+	sp.gesundheit.heilen(1000.0)
+	pruefe(not sp.tot, "der Spieler übersteht den Verwaltungs-Grusel")
+
+
+## Nur der Verwaltungs-Grusel, mit eigenem Bunker (… -- nur=verwaltung_allein).
+func teste_verwaltung_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	await teste_verwaltung(b)
+
+
+func _lohnbuchhalter(b: Bunker, ort: Vector3) -> Zombie:
+	var werte := Spezialgegner.werte("lohnbuchhalter", {"sorte": "lohnbuchhalter", "leben": 200.0, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN,
+		"schaden": 0.0, "ziel": b.spieler})
+	var z := Zombie.new().einrichten(werte)
+	Spezialgegner.ausstatten(z)
+	b.add_child(z)
+	z.global_position = ort
+	z.reset_physics_interpolation()
+	z._aufgetaucht()
+	z.set_physics_process(false)
+	b.regie.anmelden(z)
+	return z
+
+
 func teste_fundstuecke(b: Bunker) -> void:
 	var sp := b.spieler
 	var karte := b.get_world_3d().navigation_map
@@ -4241,6 +4373,42 @@ func teste_bosse_im_testraum(raum: Node3D, sp: Spieler) -> void:
 			Schiessding.melden(spule, spule.global_position, Vector3.FORWARD, 300.0)
 	pruefe(s.spulen_heil == 0 and s.ist_betaeubt() and s.lichter.is_empty(), "beide Spulen zerschossen: er bricht zusammen")
 	sw.zurueckziehen()
+	# Betriebsführer: Bescheide treffen, wer stehen bleibt; Kündigung im Umkreis; Durchwahl; ohne Stempel wankt er
+	sp.gesundheit.heilen(1000.0)
+	var bf := _boss(raum, sp, "betriebsfuehrer", Vector3(6, 0.05, -8))
+	for i in 3:
+		await physics_frame
+	var bt := Bosse.verhalten(bf) as Betriebsfuehrer
+	pruefe(bt != null and bt.stelle("stempel") != null and bf._figur.ausruestung.size() == Montur.SORTEN.betriebsfuehrer.size(),
+		"der Betriebsführer trägt Stempel, Aktenkoffer und Ehrennadel")
+	var bescheide := bt.bescheid(sp)
+	pruefe(bescheide.size() == Betriebsfuehrer.BESCHEIDE and bescheide[0].trifft(sp.global_position), "Bescheide: ein Stempelrahmen liegt unter dem Spieler")
+	gesund = sp.gesundheit.wert
+	bescheide[0].schlagen()
+	pruefe(sp.gesundheit.wert < gesund and bescheide[0].getroffen == 1, "der Stempel trifft, wer stehen bleibt")
+	sp.gesundheit.heilen(1000.0)
+	var b2 := Bescheid.setzen(raum, sp.global_position + Vector3(5, 0, 0), func() -> Array: return [sp], 30.0, bt.farbe())
+	gesund = sp.gesundheit.wert
+	b2.schlagen()
+	pruefe(sp.gesundheit.wert == gesund and b2.getroffen == 0, "wer ausweicht, bleibt heil")
+	bf.global_position = sp.global_position + Vector3(2.0, 0, 0)
+	gesund = sp.gesundheit.wert
+	bt.kuendigung(sp)
+	pruefe(sp.gesundheit.wert < gesund, "Kündigung: der Stempelschlag trifft im Umkreis")
+	sp.gesundheit.heilen(1000.0)
+	bt.einwaehlen(sp)
+	pruefe(bt.zug_jetzt == Betriebsfuehrer.Zug.LEITUNG and bf.collision_layer == 0, "er verschwindet in der Leitung und ist nicht zu treffen")
+	bt.austreten(sp)
+	var abstand_bf := Vector2(bf.global_position.x - sp.global_position.x, bf.global_position.z - sp.global_position.z).length()
+	pruefe(bt.zug_jetzt == Betriebsfuehrer.Zug.NICHTS and bf.collision_layer != 0 and abstand_bf < Betriebsfuehrer.AUSTRITT.y + 4.0,
+		"… und tritt in der Nähe des Spielers wieder heraus (%.1f m)" % abstand_bf)
+	var st := bt.stelle("stempel")
+	if st:
+		Schiessding.melden(st, st.global_position, Vector3.FORWARD, 300.0)
+	pruefe(not bt.stempel_heil and bt.ist_betaeubt(), "Stempel zerschossen: er wankt und stellt keine Bescheide mehr aus")
+	bf.zurueckziehen()
+	for x in raum.find_children("*", "Bescheid", false, false):
+		x.queue_free()
 	# Gastgeber: Maskenball mit zwei Trugbildern, die zu Rauch zerfallen; stirbt er, vergehen sie
 	var gg := _boss(raum, sp, "gastgeber", Vector3(-6, 0.05, -10))
 	for i in 3:

@@ -33,6 +33,12 @@ var kaputt := false
 var bunker: Node3D
 ## eigener Zeitversatz, damit zwei Schirme mit demselben Programm nicht im Gleichschritt laufen
 var versatz := 0.0
+## Programm „wache“ (Verwaltungs-Grusel der Zeche, grusel/zechengrusel.gd): die Kamera zeigt den Raum, in dem man
+## steht, mit einem selbst darin – und eine Gestalt, die von hinten näher kommt (0 weit hinten, 1 direkt dahinter;
+## unter 0 keine). Über 1 nur noch „HINTER DIR“, wache_aus zeigt „KEIN SIGNAL“.
+var wache_text := ""
+var wache_gestalt := -1.0
+var wache_aus := false
 
 var _bild: Image
 var _textur: ImageTexture
@@ -141,6 +147,8 @@ func malen(t: float, dt := TAKT) -> void:
 				_katze(t)
 			"ekg":
 				_ekg(t)
+			"wache":
+				_wache(t)
 			_:
 				_testbild(t)
 	_textur.update(_bild)
@@ -363,6 +371,66 @@ func _kamera(t: float) -> void:
 	if lauf > 12.0 and lauf < 12.5:
 		_feld(0, 16, B, 14, SCHWARZ)
 		_mittig(21, _t("KEIN SIGNAL"), WEISS)
+
+
+## Die Kamera sieht den Raum von oben aus der Ecke: den Spieler mit seiner Lampe – und die Gestalt hinter ihm.
+func _wache(t: float) -> void:
+	var grau := Color(0.15, 0.18, 0.16)
+	_feld(0, 0, B, H, grau.darkened(0.45))
+	# Boden als Trapez von oben, Fliesenfugen
+	for y in range(14, H):
+		var halb := int(lerpf(18.0, 34.0, float(y - 14) / (H - 14)))
+		_feld(32 - halb, y, halb * 2, 1, grau if y % 6 != 0 else grau.darkened(0.25))
+	for i in 7:   # Fugen laufen nach hinten zusammen
+		for y in range(14, H, 2):
+			var u := float(y - 14) / (H - 14)
+			_punkt(int(lerpf(14.0 + i * 6.0, -2.0 + i * 11.0, u)), y, grau.darkened(0.3))
+	_feld(0, 8, B, 6, grau.darkened(0.6))   # Rückwand
+	if wache_aus:
+		_feld(0, 16, B, 14, SCHWARZ)
+		_mittig(21, _t("KEIN SIGNAL"), WEISS)
+		_rauschen(60)
+		return
+	if wache_gestalt >= 1.0:
+		_feld(0, 0, B, H, SCHWARZ)
+		if fmod(t, 0.5) < 0.35:
+			_mittig(20, _t("HINTER DIR"), ROT)
+		_rauschen(30)
+		return
+	# man selbst: hell, mit dem Lichtfleck der Lampe vor sich
+	var sx := 32
+	var sy := 36
+	_feld(sx - 4, sy + 2, 9, 3, Color(0.4, 0.4, 0.32))
+	_feld(sx - 2, sy - 9, 5, 7, Color(0.72, 0.74, 0.7))
+	_feld(sx - 1, sy - 13, 3, 4, Color(0.8, 0.8, 0.76))
+	_feld(sx - 2, sy - 2, 2, 5, Color(0.6, 0.62, 0.58))
+	_feld(sx + 1, sy - 2, 2, 5, Color(0.6, 0.62, 0.58))
+	if wache_gestalt >= 0.0:
+		# die Gestalt: schwarz, kommt aus dem Hintergrund schräg hinter einen
+		var k := clampf(wache_gestalt, 0.0, 1.0)
+		var gx := int(lerpf(46.0, sx + 5.0, k))
+		var gy := int(lerpf(20.0, sy + 1.0, k))
+		var g := int(lerpf(1.0, 2.0, k))
+		var schwarz := Color(0.01, 0.012, 0.01)
+		var wank := int(sin(t * 7.0) * k)
+		_feld(gx - 2 * g, gy - 9 * g + wank, 5 * g, 7 * g, schwarz)
+		_feld(gx - g, gy - 13 * g + wank, 3 * g, 4 * g, schwarz)
+		_feld(gx - 2 * g, gy - 2 * g, 2 * g, 5 * g - 1, schwarz)
+		_feld(gx + g, gy - 2 * g, 2 * g, 5 * g - 1, schwarz)
+		_feld(gx - 4 * g, gy - 8 * g + wank, 2 * g, 5 * g, schwarz)   # Arm nach einem ausgestreckt
+		if k > 0.5:
+			_punkt(gx, gy - 11 * g + wank, ROT)
+		_rauschen(18 + int(k * 60.0))
+	else:
+		_rauschen(18)
+	_text(2, 2, wache_text, WEISS)
+	if fmod(t, 1.0) < 0.6:
+		_feld(56, 2, 4, 4, ROT)
+
+
+func _rauschen(menge: int) -> void:
+	for i in menge:
+		_punkt(_zufall.randi_range(0, B - 1), _zufall.randi_range(0, H - 1), Color(0.5, 0.55, 0.5))
 
 
 ## Interne Schulung: Ruhe bewahren. Mit Katze.

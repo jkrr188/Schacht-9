@@ -55,6 +55,25 @@ func _glaswand(a: Vector3, b: Vector3, offen := [], art := "klar") -> Array[Sche
 	return scheiben
 
 
+## Wandtelefon (Verwaltungs-Grusel, grusel/telefon.gd) an einer Wand des aktuellen Raums: wand = Punkt auf der Wand in
+## Bodenhöhe, normale zeigt in den Raum. Die Regie (Zechengrusel) findet es selbst.
+func _telefon(wand: Vector3, normale: Vector3) -> Telefon:
+	var t := Telefon.new().bauen(bunker, bau.ebene, String(_raum.name))
+	bunker.add_child(t)
+	t.global_position = Vector3(wand.x, _y + Zechengrusel.TELEFON_HOEHE, wand.z) + normale * 0.005
+	t.rotation.y = deg_to_rad(_dreh(normale))
+	return t
+
+
+## Trichterlautsprecher der Werksdurchsage hoch an der Wand (die Regie spielt dort den Gong, bunker.anker.lautsprecher).
+func _lautsprecher(wand: Vector3, normale: Vector3, hoehe: float) -> void:
+	var ort := Vector3(wand.x, _y + hoehe, wand.z)
+	_req("lautsprecher", ort, _dreh(normale), {}, false)
+	var liste: Array = bunker.anker.get("lautsprecher", [])
+	liste.append(ort + normale * 0.4)
+	bunker.anker["lautsprecher"] = liste
+
+
 ## Kronleuchter der Zeche: Messingreif mit Kerzenbirnen an der Kette (Blender), Licht am Netz.
 func _kronleuchter(ort: Vector3, energie := 3.0, weite := 13.0, flackert := false, schatten := false, radius := 0.7) -> void:
 	var birne := Stoffe.leucht(Color(1.0, 0.78, 0.45), 4.0)

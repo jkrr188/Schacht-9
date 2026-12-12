@@ -18,8 +18,34 @@ func alles() -> void:
 	Werkschutz.new(bunker).alles()
 	Waffenkammer.new(bunker).alles()
 	Wetterkanal.new().aufbauen(bunker)   # Mechanik der Wetterwarte über mehrere Räume (werk/)
+	_verwaltung()
 	_gaenge()
 	_geraeusche()
+
+
+## Verwaltungs-Grusel (grusel/zechengrusel.gd): in jedem Raum ein Wandtelefon neben der Tür, in den größeren ein
+## Trichterlautsprecher der Werksdurchsage hoch an der Wand. Die Stellen sind frei geprüft (keine Möbel davor).
+## Raum · Telefon (Wand, Meter entlang) · Lautsprecher (Wand, Meter entlang, Höhe; leer = keiner)
+const VERWALTUNG := [
+	["haengebank", "o", 16.3, "s", 2.0, 5.5],
+	["lohnhalle", "n", 12.0, "w", 2.0, 5.0],
+	["wagenhalle", "s", 13.6, "n", 20.0, 5.5],
+	["grubenwehr", "w", 8.2, "o", 4.5, 3.8],
+	["archiv", "o", 16.0, "w", 2.0, 3.5],
+	["leitstand", "w", 13.6, "s", 2.0, 4.6],
+	["funkzentrale", "n", 13.6, "o", 2.0, 3.6],
+	["lueftung", "n", 9.6, "w", 2.0, 6.0],
+	["werkschutz", "w", 12.4, "n", 2.0, 3.7],
+	["waffenkammer", "n", 3.0, "", 0.0, 0.0],
+]
+
+
+func _verwaltung() -> void:
+	for v: Array in VERWALTUNG:
+		_in(v[0])
+		_telefon(_wand(v[1], v[2]), _normale(v[1]))
+		if v[3] != "":
+			_lautsprecher(_wand(v[3], v[4]), _normale(v[3]), v[5])
 
 
 ## Die Gänge zwischen den Bereichen: Neonröhre, Rohr und Kabelbahn (längs des Durchgangs).

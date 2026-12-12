@@ -68,8 +68,12 @@ func _fernschreiber() -> void:
 	var z := 18.6
 	var lagen := []
 	for x: float in [30.9, 32.2, 33.5]:
-		lagen.append(_lage(Vector3(x, _y, z), _zufall.randf_range(-3.0, 3.0)))
+		lagen.append(_lage(Vector3(x, _y, z), 0.0 if x < 31.0 else _zufall.randf_range(-3.0, 3.0)))
 	_viele_req("fernschreiber", lagen, {}, true)
+	# der linke lebt noch: Die Regie des Verwaltungs-Grusels lässt ihn drucken (grusel/fernschreiber.gd)
+	var lebt := Fernschreiber.new().bauen(bunker, bau.ebene)
+	bunker.add_child(lebt)
+	lebt.global_position = Vector3(30.9, _y, z)
 	_klotz(Vector3(32.2, _y, z), Vector3(3.4, 1.15, 0.66))
 	_req("stuhl", Vector3(32.4, _y, z + 0.85), 200.0, {}, false)
 	var tisch := Vector3(35.6, _y, z)

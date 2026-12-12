@@ -3,13 +3,16 @@ extends RefCounted
 ## Die Bosse der drei Bunker-Etagen (im Wellen-Modus ab Welle 5 jede fünfte Welle, siehe Wellen.ist_bosswelle).
 ## Jeder hat eine eigene Silhouette, ein eigenes Licht und eigene Angriffe – man erkennt ihn nicht nur an der Größe:
 ##   untere Etage  Grubenvogt     Stahlhelm mit Scheinwerfer, Presslufthammer: Steinwurf, Bodenriss
-##   mittlere      Schaltwärter   Trafo-Tornister mit zwei blauen Spulen: Lichtbogen, Entladung
+##   mittlere      Betriebsführer Krämer von der Werksleitung, Riesenstempel und Aktenkoffer: Bescheide, Durchwahl
+##                                (tritt aus einem Telefon), Kündigung (Stempelschlag im Umkreis)
+## Der Schaltwärter (Trafo-Tornister mit zwei blauen Spulen: Lichtbogen, Entladung) war der Boss der alten mittleren
+## Etage; er bleibt als Art erhalten, kommt aber nicht mehr als Etagen-Boss.
 ##   Chefetage     Gastgeber      Porzellanmaske, Zylinder, Gehstock: Maskenball mit Trugbildern, Stockstoß
 ## Dazu in der Kristallgrube der Schichtführer (kleiner Boss zwischen den Bosswellen, treibt die Zombies an) und der
 ## Obersteiger der Geheimquest (Kristallsaat, Schichtruf, fährt in den Fels; quest/).
 ## Reine Zahlen ohne Szene (headless getestet); das Verhalten steht in gegner/boss/<art>.gd (erbt Bossverhalten).
 
-const ETAGEN := ["grubenvogt", "schaltwaerter", "gastgeber"]
+const ETAGEN := ["grubenvogt", "betriebsfuehrer", "gastgeber"]
 const PUNKTE := 500                 ## Gutschrift für den Sieg
 const SPLITTER := 5                 ## so viele Kernsplitter lässt er fallen
 const MEHR_LEBEN := 0.6             ## jede weitere Bosswelle: so viel mehr Leben (Anteil)
@@ -20,6 +23,13 @@ const ARTEN := {
 		"farbe": Color(1.0, 0.72, 0.28),
 		"leben": 3000.0, "schaden": 55.0, "tempo": 2.0, "gang": Wellen.Gang.TRABEN, "groesse": 1.7,
 		"helfer": 4, "helfer_art": "wuehler", "helfer_bei": [0.66, 0.33], "stelle_faktor": 1.5,
+	},
+	"betriebsfuehrer": {
+		"name": "Der Betriebsführer", "titel": "Krämer, Werksleitung",
+		"text": "Schieß ihm den Stempel aus der Hand",
+		"farbe": Color(0.62, 0.42, 1.0),
+		"leben": 2800.0, "schaden": 45.0, "tempo": 2.2, "gang": Wellen.Gang.TRABEN, "groesse": 1.45,
+		"helfer": 3, "helfer_art": "lohnbuchhalter", "helfer_bei": [0.66, 0.33], "stelle_faktor": 1.6,
 	},
 	"schaltwaerter": {
 		"name": "Der Schaltwärter", "titel": "Wächter der Leitstände",
@@ -92,6 +102,8 @@ static func ausstatten(z: Zombie, art: String, stufe: int) -> Bossverhalten:
 	match art:
 		"grubenvogt":
 			b = Grubenvogt.new()
+		"betriebsfuehrer":
+			b = Betriebsfuehrer.new()
 		"schaltwaerter":
 			b = Schaltwaerter.new()
 		"gastgeber":

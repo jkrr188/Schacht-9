@@ -439,6 +439,89 @@ def schichtlampe():
     m.fertig(verdeckung=0.4, boden=False)
 
 
+# --- Zeche (mittlere Etage): Werksleitung --------------------------------------------------------------------------
+
+STEMPELFARBE = Stoff("leucht-stempel", (0.62, 0.42, 1.0), 0.5, 0.0, 1.4)
+KASSETTE = Stoff("lack-kassette", (0.3, 0.34, 0.3), 0.5, 0.35)
+AKTE = Stoff("farbe-akte", (0.5, 0.42, 0.28), 0.8)
+SCHONER = Stoff("farbe-schoner", (0.12, 0.12, 0.14), 0.9)
+
+
+@modell
+def stempel():
+    """Riesenstempel des Betriebsführers: gedrechselter Holzknauf als Griff im Ursprung, Messinghals, darunter der
+    schwere Holzblock mit Gummiplatte, die violett von Stempelfarbe glänzt. Hängt nach −z."""
+    m = Modell("stempel")
+    m.kugel(0.05, (0, 0, 0.02), HOLZ_DUNKEL, 10)
+    m.drehteil([(0.0, -0.16), (0.035, -0.16), (0.025, -0.1), (0.03, -0.04), (0.0, -0.02)], (0, 0, 0), HOLZ_DUNKEL, 10)
+    m.zylinder(0.04, 0.04, (0, 0, -0.2), MESSING, 10, fase=0.006)
+    m.kasten((0.26, 0.17, 0.09), (0, 0, -0.29), HOLZ, fase=0.012, boden=True)
+    m.kasten((0.27, 0.18, 0.012), (0, 0, -0.3), MESSING, fase=0.002, boden=True)
+    m.kasten((0.25, 0.16, 0.03), (0, 0, -0.33), GUMMI, fase=0.004, boden=True)
+    m.kasten((0.24, 0.15, 0.006), (0, 0, -0.336), STEMPELFARBE, fase=0.0, boden=True)
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def aktenkoffer():
+    """Aktenkoffer aus dunklem Leder (Griff im Ursprung, hängt nach −z): Messingschlösser, Nähte, ein Zipfel des
+    Berichts klemmt im Deckel."""
+    m = Modell("aktenkoffer")
+    m.rohr([(-0.06, 0, -0.04), (-0.05, 0, 0.0), (0.05, 0, 0.0), (0.06, 0, -0.04)], 0.012, LEDER, 6, glatt=2)
+    m.kasten((0.44, 0.11, 0.32), (0, 0, -0.37), LEDER, fase=0.02, boden=True)
+    m.kasten((0.45, 0.115, 0.02), (0, 0, -0.1), LEDER, fase=0.006, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.04, 0.12, 0.03), (sx * 0.14, 0, -0.08), MESSING, fase=0.004)
+    m.kasten((0.16, 0.004, 0.06), (0.08, 0.0, -0.06), PORZELLAN, fase=0.0, dreh=(0, 12, 0))
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def geldkassette():
+    """Geldkassette der Lohnhalle (Griff im Ursprung, hängt nach −z): grau-grüner Blechkasten mit Klappgriff und
+    Schloss, aus dem Spalt schauen Lohntüten."""
+    m = Modell("geldkassette")
+    m.rohr([(-0.05, 0, -0.03), (-0.05, 0, 0.0), (0.05, 0, 0.0), (0.05, 0, -0.03)], 0.007, STAHL, 6, glatt=1)
+    m.kasten((0.26, 0.14, 0.12), (0, 0, -0.16), KASSETTE, fase=0.012, boden=True)
+    m.kasten((0.265, 0.145, 0.012), (0, 0, -0.06), STAHL_DUNKEL, fase=0.003, boden=True)
+    m.kasten((0.04, 0.006, 0.035), (0, -0.073, -0.1), MESSING, fase=0.002)
+    for i in range(3):
+        m.kasten((0.06, 0.004, 0.05), (-0.07 + i * 0.05, 0.02 * (i - 1), -0.03), AKTE, fase=0.0, dreh=(0, -8 + i * 8, 0))
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def aermelschoner():
+    """Ärmelschoner aus schwarzem Glanzstoff um den Unterarm (Ursprung Mitte, längs z), oben und unten ein Gummizug."""
+    m = Modell("aermelschoner")
+    m.zylinder(0.085, 0.24, (0, 0, -0.12), SCHONER, 8, fase=0.0, radius_oben=0.075)
+    for z in (-0.12, 0.11):
+        m.ring(0.082, 0.008, (0, 0, z), GUMMI, 8, 4)
+    m.fertig(verdeckung=0.3, boden=False)
+
+
+@modell
+def aktenordner():
+    """Aktenordner (Griff = Rückenloch im Ursprung, hängt nach −z): Pappdeckel, Rückenschild, Papiere."""
+    m = Modell("aktenordner")
+    m.kasten((0.08, 0.3, 0.32), (0, 0, -0.34), AKTE, fase=0.006, boden=True)
+    m.kasten((0.06, 0.29, 0.31), (0.012, 0, -0.335), PORZELLAN, fase=0.0, boden=True)
+    m.kasten((0.004, 0.08, 0.12), (-0.042, 0, -0.16), PORZELLAN, fase=0.0)
+    m.ring(0.02, 0.004, (-0.042, 0, -0.06), STAHL, 8, 4, dreh=(0, 90, 0))
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def ehrennadel():
+    """Ehrennadel der Werksleitung am Revers (Ursprung Brust): kleines Emailschild mit Schlägel und Eisen."""
+    m = Modell("ehrennadel")
+    m.zylinder(0.03, 0.01, (0, -0.012, 0), MESSING, 12, dreh=(90, 0, 0))
+    m.zylinder(0.022, 0.003, (0, -0.022, 0), EMAILLE, 12, dreh=(90, 0, 0), fase=0.0)
+    for w in (40, -40):
+        m.kasten((0.03, 0.004, 0.006), (0, -0.025, 0), MESSING, fase=0.0, dreh=(0, w, 0))
+    m.fertig(verdeckung=0.3, boden=False)
+
+
 if __name__ == "__main__":
     argumente = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if "--liste" in argumente:
