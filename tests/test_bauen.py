@@ -43,8 +43,9 @@ class BauenTest(unittest.TestCase):
     def setUpClass(cls):
         puffer = io.BytesIO()
         cls.vorlage = os.urandom(3 * 1024 * 1024) + b"ende"
+        cls.windows = os.urandom(9 * 1024 * 1024)
         with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("templates/windows_release_x86_64.exe", os.urandom(9 * 1024 * 1024))
+            z.writestr("templates/" + bauen.VORLAGE_WINDOWS, cls.windows)
             z.writestr("templates/" + bauen.VORLAGE, cls.vorlage)
             z.writestr("templates/version.txt", "4.7.2.stable")
         _Bereiche.daten = puffer.getvalue()
@@ -85,6 +86,11 @@ class BauenTest(unittest.TestCase):
         # Das Archiv ist ~12 MB groß, geladen werden nur Verzeichnis und Linux-Vorlage in wenigen Blöcken.
         self.assertLess(_Bereiche.anfragen, 8)
 
+    def test_windows_vorlage_nur_auf_wunsch(self):
+        ziel = bauen.vorlage_holen(self.url, bauen.VORLAGE_WINDOWS)
+        self.assertEqual(ziel.read_bytes(), self.windows)
+        self.assertFalse((ziel.parent / bauen.VORLAGE).exists(), "Windows-Bau lädt die Linux-Vorlage nicht mit")
+
     def test_vorhandene_vorlage_wird_nicht_neu_geladen(self):
         ziel = bauen.vorlagen_ordner() / bauen.VORLAGE
         ziel.parent.mkdir(parents=True)
@@ -104,6 +110,40 @@ class BauenTest(unittest.TestCase):
         self.assertFalse(bauen._passt(None))
         self.assertFalse(bauen._passt(str(Path(self.tmp.name) / "gibts-nicht")))
 
+
+class Exportprofile(unittest.TestCase):
+    """Linux bleibt das eigene Standardprofil, Windows ist klar markiert und kommt dem Installer nie in die Quere."""
+
+    @staticmethod
+    def profile() -> list[dict[str, str]]:
+        text = (Path(__file__).resolve().parent.parent / "spiel" / "export_presets.cfg").read_text(encoding="utf-8")
+        liste: list[dict[str, str]] = []
+        for zeile in text.splitlines():
+            if zeile.startswith("[preset.") and not zeile.endswith(".options]"):
+                liste.append({})
+            elif "=" in zeile and liste:
+                schluessel, wert = zeile.split("=", 1)
+                liste[-1].setdefault(schluessel, wert.strip('"'))
+        return liste
+
+    def test_linux_zuerst_windows_markiert(self):
+        linux, windows = self.profile()
+        self.assertEqual((linux["name"], linux["platform"]), (bauen.PROFIL_LINUX, "Linux"))
+        self.assertEqual((windows["name"], windows["platform"]), (bauen.PROFIL_WINDOWS, "Windows Desktop"))
+        self.assertIn("WINDOWS", windows["name"])
+        self.assertIn("nicht für Ubuntu", windows["name"])
+        self.assertEqual(windows["runnable"], "false", "Ein-Klick-Start im Editor bleibt bei Linux")
+        self.assertEqual(linux["exclude_filter"], windows["exclude_filter"], "beide lassen dasselbe weg")
+
+    def test_ausgaben_getrennt(self):
+        linux, windows = self.profile()
+        hier = Path(bauen.__file__).resolve().parent
+        self.assertEqual((bauen.SPIEL / linux["export_path"]).resolve(), (bauen.AUSGABE / "Schacht9.x86_64").resolve())
+        self.assertEqual((bauen.SPIEL / windows["export_path"]).resolve(), (bauen.AUSGABE_WINDOWS / "Schacht9.exe").resolve())
+        self.assertEqual(bauen.AUSGABE_WINDOWS.parent, hier / "build", "build/ steht in .gitignore")
+        # installieren.py sucht schacht-9*.zip und Schacht9.x86_64: beides darf die Windows-Fassung nie treffen.
+        self.assertFalse(bauen.ZIP_WINDOWS.match("schacht-9*.zip"))
+        self.assertFalse(bauen.AUSGABE_WINDOWS.match("schacht-9*"))
 
 
 class ExportFilter(unittest.TestCase):
