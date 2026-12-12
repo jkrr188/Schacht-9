@@ -116,6 +116,7 @@ func _waffe_binden(w: Waffe) -> void:
 
 ## Partie im Bunker: Punkte, Wellen und Ende anzeigen.
 func verbinden_partie(b: Bunker) -> void:
+	add_child(preload("res://ui/grubenplan.gd").new(b))
 	_bunker = b
 	_punkte.visible = true
 	_welle.visible = true
