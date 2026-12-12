@@ -1,7 +1,7 @@
 """Requisiten der Zeche (mittlere Etage, maps/bunker/zeche/): die alte Zechenverwaltung, die zum Bunker wurde.
 
 Hängebank (Schachtgerüst, Kreiselwipper, Signaltafel), Lohnhalle (Lohnschalter, Markenschrank, Lichtgaden, Bank, Uhr),
-Wagenhalle (Drehscheibe, Rampentor, Brückenkran, Radsatzbock), Grubenwehr (Geräteregal, Prüfstand, Einsatztafel),
+Wagenhalle (Drehscheibe, Brückenkran, Radsatzbock), Grubenwehr (Geräteregal, Prüfstand, Einsatztafel),
 Markscheiderei und Archiv (Rollregal, Planschrank, Leuchttisch, Theodolit, Aktenvernichter, Glaswand), Grubenwarte
 (Grubenbild, Steuerpult, Linienschreiber, Schachtverschluss), Fernmelde (Klappenschrank, Fernschreiber, Hauptverteiler),
 Wetterwarte (Hauptlüfter, Wetterklappe, Gasmesstafel), Werkschutz (Zellengitter) und Waffenkammer (Tresortür).
@@ -377,39 +377,6 @@ def drehscheibe():
     for sy in (-1, 1):
         m.rohr([(1.6 * sy, 2.0 * sy, 0.02), (1.9 * sy, 2.4 * sy, 0.75), (2.2 * sy, 2.75 * sy, 0.95)], 0.035, STAHL_DUNKEL, 6, glatt=2)
     m.fertig(verdeckung=0.3, weite=0.5)
-
-
-@modell
-def rampentor():
-    """Tor vor der Zahnradrampe (5,6 m breit, 4,4 m hoch, Rückseite an der Wand): zwei genietete Flügel mit Andreaskreuz,
-    Warnstreifen unten, Kette mit Schloss. Am Boden davor das Ende der Zahnstange zwischen zwei Schienen."""
-    m = Modell("rampentor")
-    for sx in (-1, 1):
-        x = sx * 1.4
-        m.kasten((2.76, 0.12, 4.3), (x, -0.08, 0.0), NIET, 0.01, boden=True)
-        m.kasten((2.76, 0.14, 0.12), (x, -0.08, 0.05), Stoff("stahl-band", (0.16, 0.16, 0.16), 0.6, 0.7), 0.006, boden=True)
-        for z0 in (0.1, 2.15):
-            m.rohr([(x - 1.3, -0.16, z0), (x + 1.3, -0.16, z0 + 2.0)], 0.04, ROST, 4)
-            m.rohr([(x + 1.3, -0.16, z0), (x - 1.3, -0.16, z0 + 2.0)], 0.04, ROST, 4)
-        for z in (0.1, 2.15, 4.2):
-            m.kasten((2.76, 0.06, 0.14), (x, -0.15, z), STAHL_DUNKEL, 0.004)
-        for i in range(10):
-            m.kasten((0.28, 0.02, 0.4), (x - 1.25 + i * 0.28, -0.15, 0.15), WARN if i % 2 == 0 else SCHWARZ, 0.0, boden=True, dreh=(0, 30, 0))
-        _nieten(m, (x - 1.32, -0.15, 0.3), (x - 1.32, -0.15, 4.2), 0.2)
-        _nieten(m, (x + 1.32, -0.15, 0.3), (x + 1.32, -0.15, 4.2), 0.2)
-    m.kasten((0.1, 0.16, 4.3), (0, -0.09, 0.0), STAHL_DUNKEL, 0.006, boden=True)
-    # Kette mit Vorhängeschloss quer über den Spalt
-    for i in range(9):
-        x = -0.45 + i * 0.11
-        m.ring(0.05, 0.012, (x, -0.2, 1.45 - 0.08 * math.sin(i / 8 * math.pi)), STAHL_DUNKEL, 10, 4, dreh=(90 if i % 2 else 0, 0, 0))
-    m.kasten((0.16, 0.06, 0.2), (0, -0.24, 1.28), MESSING, 0.01)
-    # Zahnstange und Schienen vor dem Tor
-    for sx in (-1, 1):
-        m.kasten((0.07, 1.4, 0.04), (sx * 0.45, -0.85, 0.0), STAHL, 0.004, boden=True)
-    m.kasten((0.12, 1.4, 0.06), (0, -0.85, 0.0), GUSS, 0.004, boden=True)
-    for i in range(14):
-        m.kasten((0.13, 0.04, 0.03), (0, -0.2 - i * 0.1, 0.06), STAHL, 0.003, boden=True)
-    m.fertig(verdeckung=0.55, wand=0.0, weite=0.6)
 
 
 @modell

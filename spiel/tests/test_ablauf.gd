@@ -151,7 +151,7 @@ func teste_grundriss() -> void:
 	var rampe := Rect2(BunkerPlan.RAMPE_X_ROH - 2.5, -28.0, 5.0, 22.0)
 	var im_streifen := []
 	for roh: Dictionary in BunkerPlan.RAEUME_ROH:
-		if (roh.rechteck as Rect2).intersection(rampe).get_area() > 0.01 and int(roh.get("etage", 0)) < 2:
+		if (roh.rechteck as Rect2).intersection(rampe).get_area() > 0.01 and int(roh.get("etage", 0)) < 2 and not roh.get("rampe", false):
 			im_streifen.append(roh.name)
 	pruefe(im_streifen.is_empty(), "Streifen der Zahnradrampe ist frei %s" % [im_streifen])
 	# freie Plätze für Upgrade-Maschine und Werkbank liegen in der Werkstatt
@@ -631,9 +631,69 @@ func _gleis_zombie(b: Bunker, ort: Vector3, leben: float) -> Zombie:
 
 
 func _hebel_auf(bahn: Grubenbahn, raste: int) -> void:
-	for i in 5:
+	for i in 2 * Bahnwerte.RASTEN + 1:
 		if bahn.hebel != raste:
 			bahn.hebel_stellen(raste - bahn.hebel)
+
+
+## Die Grubenbahn fährt die Zahnradrampe hinauf zur Zeche (aus teste_fahrzeuge, mit Akku, der Spieler am Fahrerplatz).
+func _teste_rampe(b: Bunker, bahn: Grubenbahn, netz: Bahnnetz, schlaege: Array) -> void:
+	var sp := b.spieler
+	var zeche := netz.abzweig("zeche")
+	var weiche: Weiche = b.anker.get("weiche_zeche")
+	var rampe: Rampe = b.anker.get("rampe")
+	pruefe(zeche > 0 and weiche != null and rampe != null and rampe.signale.size() == 2, "Gleis, Weiche und Signale der Zahnradrampe stehen")
+	if zeche < 0 or weiche == null or rampe == null:
+		return
+	var schott: Schott = null
+	for e: Dictionary in bahn.sperren:
+		if int(e.gleis) == zeche:
+			schott = e.schott
+	pruefe(schott != null and schott.von == BunkerPlan.BRECHER and schott.nach == BunkerPlan.WAGENHALLE and not schott.offen,
+		"die Bahn kennt das Schott oben an der Rampe")
+	pruefe((rampe.signale[0].rot as StandardMaterial3D).emission_energy_multiplier > 1.0, "solange es zu ist, zeigen die Rampensignale rot")
+	# Zombies kommen die Rampe hinauf: das Navigationsnetz reicht vom Fuß bis zum Kopf
+	var karte := b.get_world_3d().navigation_map
+	var fuss := Vector3(BunkerPlan.RAMPE_X_ROH * BunkerPlan.SKALA - 1.8, 0.0, BunkerPlan.RAMPE_UNTEN_ROH * BunkerPlan.SKALA - 1.0)
+	var kopf := Vector3(fuss.x, BunkerPlan.ETAGE_HOEHE - 0.2, BunkerPlan.RAMPE_OBEN_ROH * BunkerPlan.SKALA + 1.0)
+	var weg := NavigationServer3D.map_get_path(karte, fuss, kopf, true)
+	pruefe(weg.size() > 1 and weg[-1].distance_to(kopf) < 1.0, "Zombies finden den Weg die Rampe hinauf (bis %s)" % [weg[-1] if weg.size() > 0 else Vector3.ZERO])
+	# hinauf
+	weiche.stellen(true)
+	var a: Dictionary = netz.abzweige[zeche - 1]
+	bahn.versetzen(Bahnnetz.RING, fposmod(float(a.s) - 6.0, netz.laenge))
+	_spieler_hin(sp, bahn.global_position + Vector3(0, 0.7, 0), 1.0, false)
+	pruefe(bahn.aufsteigen(sp) and sp.platz == bahn.fahrer, "aufsteigen in der Brecherhalle")
+	await warte(0.3)
+	schlaege[0] = 0
+	_hebel_auf(bahn, Bahnwerte.RASTEN)
+	pruefe(await warte_bis(func(): return bahn.gleis == zeche and netz.zahnstange(bahn.gleis, bahn.s), 8.0), "über die Weiche auf das Gleis zur Zeche und auf die Zahnstange")
+	await warte(1.5)
+	pruefe(absf(bahn.tempo) <= Bahnwerte.ZAHN_TEMPO + 0.05 and bahn.global_basis.z.y > 0.3, "auf der Zahnstange fährt sie langsam und neigt sich (%.1f m/s)" % bahn.tempo)
+	await warte_bis(func(): return schlaege[0] > 0 or bahn.halt_grund == "Schott geschlossen", 20.0)
+	await warte(0.3)
+	pruefe(bahn.halt_grund == "Schott geschlossen" and bahn.steht(),
+		"oben hält sie vor dem geschlossenen Schott („%s“, Gleis %d bei %.1f m, %.1f m/s, Hebel %d, %d Anschläge, %s)" % [bahn.halt_grund, bahn.gleis, bahn.s, bahn.tempo, bahn.hebel, schlaege[0], bahn.global_position])
+	pruefe(bahn.global_position.y > BunkerPlan.ETAGE_HOEHE - 1.5 and sp.global_position.y > BunkerPlan.ETAGE_HOEHE - 1.0, "… und hat den Spieler mit hinaufgenommen (%.1f m)" % sp.global_position.y)
+	# Steht sie, hält das Zahnrad sie fest
+	_hebel_auf(bahn, 0)
+	await warte(1.0)
+	var halt_s := bahn.s
+	await warte(1.0)
+	pruefe(absf(bahn.s - halt_s) < 0.01, "auf der Rampe rollt sie nicht zurück")
+	for e: Dictionary in bahn.sperren:
+		if int(e.gleis) == zeche:
+			(e.schott as Schott).oeffnen()   # dazu die Schotte der Zeche auf dem Weg zur Hängebank
+	pruefe(await warte_bis(func(): return (rampe.signale[0].gruen as StandardMaterial3D).emission_energy_multiplier > 1.0, 4.0), "ist das Schott offen, zeigen die Signale grün")
+	_hebel_auf(bahn, Bahnwerte.RASTEN)
+	pruefe(await warte_bis(func(): return bahn.halt_grund == "Gleisende", 35.0), "durch die Zeche bis an den Prellbock (%s)" % bahn.halt_grund)
+	pruefe(BunkerPlan.bereich_von(bahn.global_position + Vector3(0, 0.5, 0)) == BunkerPlan.HAENGEBANK and absf(bahn.global_position.y - BunkerPlan.ETAGE_HOEHE) < 0.3,
+		"die Bahn steht oben in der Hängebank neben dem Förderkorb (%s)" % bahn.global_position)
+	_hebel_auf(bahn, 0)
+	await warte_bis(bahn.steht, 3.0)
+	bahn.absteigen(sp)
+	weiche.stellen(false)
+	await warte(0.3)
 
 
 ## Schicht (schicht/): Marke vom Brett nehmen und tauschen, Stationsmaschine anwerfen, einen von drei Ausbauten nehmen,
@@ -1356,17 +1416,19 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	pruefe(sp.global_position.distance_to(bahn.fahrer.global_position) < 0.05 and sp.am_boden(), "… und steht fest auf dem Deck")
 	pruefe(not bahn.einstieg.aktiv and bahn.anzeige._kasten.visible, "die Fahranzeige ist da, der Hinweis zum Aufsteigen ist weg")
 	pruefe(not bahn.aufsteigen(sp), "zweimal aufsteigen geht nicht")
-	# Fahren: Hebel zwei Rasten zurück (nach Westen durch die Schachthalle), wieder auf Halt
-	for i in 3:
+	# Fahren: Hebel ganz zurück (nach Westen durch die Schachthalle), wieder auf Halt
+	for i in Bahnwerte.RASTEN + 1:
 		bahn.hebel_stellen(-1)
-	pruefe(bahn.hebel == -2, "der Fahrhebel hat zwei Rasten je Richtung")
+	pruefe(bahn.hebel == -Bahnwerte.RASTEN, "der Fahrhebel hat vier Fahrstufen je Richtung")
+	await warte(0.1)
+	pruefe(bahn.anzeige._stufe.text == tr("Volle Fahrt"), "die Fahranzeige nennt die Fahrstufe („%s“)" % bahn.anzeige._stufe.text)
 	await warte(1.5)
 	pruefe(bahn.tempo < -1.5 and bahn.gefahren > 1.0 and bahn.global_position.x < start.x - 1.0, "die Draisine fährt an (%.1f m/s)" % bahn.tempo)
 	pruefe(sp.global_position.distance_to(bahn.fahrer.global_position) < 0.12 and sp.platz == bahn.fahrer, "der Spieler fährt mit")
 	_hebel_auf(bahn, 0)
 	pruefe(await warte_bis(bahn.steht, 2.0), "Hebel auf Halt: Die Bahn bremst und steht")
 	# Absteigen in der Fahrt; ohne Fahrer rollt die Handdraisine nur aus
-	_hebel_auf(bahn, -2)
+	_hebel_auf(bahn, -Bahnwerte.RASTEN)
 	bahn.tempo = -4.0
 	await warte(0.1)
 	pruefe(bahn.absteigen(sp) and sp.platz == null and bahn.fahrer.frei(), "Abspringen geht auch in der Fahrt")
@@ -1383,7 +1445,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	await warte(0.3)
 	var opfer := _gleis_zombie(b, netz.punkt(ring, s0 - 5.0) + Vector3(0, 0.05, 0), 100.0)
 	await warte(0.1)
-	_hebel_auf(bahn, -2)
+	_hebel_auf(bahn, -Bahnwerte.RASTEN)
 	bahn.tempo = -Bahnwerte.TEMPO_HAND
 	pruefe(await warte_bis(func(): return bahn.rammstoesse >= 1, 3.0), "die Bahn erfasst den Zombie auf dem Gleis")
 	pruefe(not is_instance_valid(opfer) or opfer.ist_tot(), "… und überfährt ihn")
@@ -1396,7 +1458,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	brocken.boss = true
 	await warte(0.1)
 	var stoesse := bahn.rammstoesse
-	_hebel_auf(bahn, -2)
+	_hebel_auf(bahn, -Bahnwerte.RASTEN)
 	bahn.tempo = -Bahnwerte.TEMPO_HAND
 	pruefe(await warte_bis(func(): return bahn.rammstoesse > stoesse, 3.0) and bahn.steht(), "ein Boss auf dem Gleis hält die Bahn auf")
 	await warte(1.2)
@@ -1419,7 +1481,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	var laterne: Node3D = weiche.find_children("*", "StaticBody3D", false, false)[0]
 	pruefe(Schiessding.melden(laterne, laterne.global_position, Vector3(0, 0, -1), 30.0) == 1 and not weiche.im_abzweig(), "ein Schuss auf die Laterne wirft sie um")
 	weiche.stellen(true)
-	_hebel_auf(bahn, -2)
+	_hebel_auf(bahn, -Bahnwerte.RASTEN)
 	bahn.tempo = -4.0
 	pruefe(await warte_bis(func(): return bahn.gleis == gleis, 5.0), "rückwärts über die Weiche rollt die Bahn ins Werkstattgleis")
 	var schlaege := [0]
@@ -1457,7 +1519,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	pruefe(not werkstatt._halter.has("licht") and not (werkstatt.punkte.geschuetz as Kaufpunkt).aktiv and bahn.geschuetz != null and bahn._strahler.size() == 2,
 		"was an der Bahn sitzt, liegt nicht mehr in der Werkstatt")
 	# hinaus auf den Ring, Weiche zurück
-	_hebel_auf(bahn, 2)
+	_hebel_auf(bahn, Bahnwerte.RASTEN)
 	pruefe(await warte_bis(func(): return bahn.gleis == ring and not weiche.belegt(), 8.0), "vorwärts fährt sie aus der Werkstatt zurück auf den Ring")
 	_hebel_auf(bahn, 0)
 	await warte_bis(bahn.steht, 3.0)
@@ -1471,7 +1533,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 		reihe.append(_gleis_zombie(b, netz.punkt(ring, s0 - 5.5 - i * 1.8) + Vector3(0, 0.05, 0), 600.0))
 	await warte(0.1)
 	stoesse = bahn.rammstoesse
-	_hebel_auf(bahn, -2)
+	_hebel_auf(bahn, -Bahnwerte.RASTEN)
 	bahn.tempo = -Bahnwerte.TEMPO_AKKU
 	pruefe(await warte_bis(func(): return bahn.rammstoesse >= stoesse + 3, 3.0), "der Schienenräumer räumt drei Zombies vom Gleis")
 	pruefe(reihe.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()) and absf(bahn.tempo) > Bahnwerte.TEMPO_AKKU * 0.7,
@@ -1483,7 +1545,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	_spieler_hin(sp, netz.punkt(ring, s0 - 6.0) + Vector3(0, 0.05, 0), 1.0, false)
 	await warte(0.3)
 	var leben := sp.gesundheit.wert
-	_hebel_auf(bahn, -2)
+	_hebel_auf(bahn, -Bahnwerte.RASTEN)
 	bahn.tempo = -5.0
 	pruefe(await warte_bis(func(): return float(netz.ring_naechster(sp.global_position).abstand) > 0.9, 3.0), "wer auf dem Gleis steht, wird beiseite gestoßen")
 	pruefe(leben - sp.gesundheit.wert <= Bahnwerte.SPIELER_SCHADEN_MAX + 0.01 and not sp.tot, "… und kommt mit Blessuren davon (%.0f)" % (leben - sp.gesundheit.wert))
@@ -1496,7 +1558,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 	pruefe(sp.is_on_floor() and sp.platz == null and sp.global_position.y > 0.5, "man kann auch frei auf dem Deck stehen (%.2f)" % sp.global_position.y)
 	var weit := bahn.gefahren
 	_hebel_auf(bahn, -1)
-	await warte(2.0)
+	await warte(2.5)
 	var lokal := bahn.global_transform.affine_inverse() * sp.global_position
 	pruefe(bahn.gefahren > weit + 3.0 and absf(lokal.x) < 0.7 and absf(lokal.z) < 1.7 and lokal.y > 0.4, "… und wird mitgenommen (%.1f m, steht bei %s)" % [bahn.gefahren - weit, lokal])
 	_hebel_auf(bahn, 0)
@@ -1515,7 +1577,7 @@ func teste_fahrzeuge(b: Bunker) -> void:
 		bahn.aufsteigen(sp)
 		await warte(0.5)
 		schlaege[0] = 0
-		_hebel_auf(bahn, 2)
+		_hebel_auf(bahn, Bahnwerte.RASTEN)
 		bahn.tempo = 6.0
 		pruefe(await warte_bis(func(): return schlaege[0] > 0, 4.0), "ein geschlossenes Schott hält die Bahn auf")
 		var davor := netz.ringweg(bahn.s, zu.s, 1.0) - bahn.halb()
@@ -1528,11 +1590,15 @@ func teste_fahrzeuge(b: Bunker) -> void:
 		_hebel_auf(bahn, 0)
 		await warte_bis(bahn.steht, 3.0)
 		bahn.absteigen(sp)
+	# Zahnradrampe: Weiche in der Brecherhalle, hinauf bis vor das Schott in der Wagenhalle, dann bis in die Hängebank
+	await _teste_rampe(b, bahn, netz, schlaege)
 	# Platz wechseln, Bordgeschütz
 	bahn.versetzen(ring, s0)
 	_spieler_hin(sp, bahn.global_position + Vector3(0, 0.7, 0), 1.0, false)
 	await warte(0.3)
 	pruefe(bahn.aufsteigen(sp) and bahn.platz_wechseln(sp) and sp.platz == bahn.schuetze and bahn.fahrer.frei(), "Platzwechsel vom Fahrer zum Schützen")
+	await warte(0.1)
+	pruefe(bahn.fernhebel() and bahn.anzeige._tasten.text.contains(tr("Fernhebel")), "allein am Geschütz stellt man die Fahrstufe über den Fernhebel")
 	sp._blick = Vector2(180.0, -9.5)
 	await warte(0.5)
 	pruefe(sp.waffe.ruht and not sp.waffe.kann_schiessen(), "am Bordgeschütz ruht die eigene Waffe")

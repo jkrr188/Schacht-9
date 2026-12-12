@@ -783,3 +783,7 @@ func _schotte_sperren() -> void:
 		var s := _schott(paar[0], paar[1])
 		if s:
 			s.sperren(tr("öffnet nur der Run"))
+	# die Zahnradrampe hinauf zur Zeche gehört nicht zum Run
+	var rampe := _schott(BunkerPlan.BRECHER, BunkerPlan.WAGENHALLE)
+	if rampe:
+		rampe.sperren(tr("bleibt in diesem Run zu"))

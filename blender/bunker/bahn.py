@@ -472,3 +472,68 @@ def gondel():
     m.kugel(0.055, (-b + 0.02, 0, 1.94), LAMPE_WARM, 10)
     m.drehteil([(0.0, 0.0), (0.06, 0.0), (0.05, 0.05), (0.025, 0.08), (0.0, 0.085)], (b, t - 0.2, h + 0.03), MESSING, 12)
     m.fertig(verdeckung=0.65, boden=False, weite=0.4)
+
+
+# --- Zahnradrampe hinauf zur Zeche --------------------------------------------------------------------------------
+
+ZAHN_TEILUNG = 0.1   # Abstand der Sprossen der Zahnstange
+
+
+@modell
+def zahnstange():
+    """Ein Stück Leiterzahnstange (2,0 m) für die Gleismitte der Zahnradrampe: zwei U-Wangen, dazwischen runde Sprossen im
+    Abstand ZAHN_TEILUNG, unter jedem Meter ein Stuhl, der auf der Schwelle sitzt. Ursprung = Gleismitte auf dem Boden,
+    längs y; Unterkante der Stühle bei z = 0,1 (Oberkante der Schwellen), Oberkante der Wangen bei z = 0,19."""
+    m = Modell("zahnstange")
+    lang = 2.0
+    for sx in (-1, 1):
+        m.kasten((0.022, lang - 0.004, 0.09), (sx * 0.06, 0, 0.145), STAHL_DUNKEL, 0.004)
+        m.kasten((0.05, lang - 0.004, 0.012), (sx * 0.075, 0, 0.106), STAHL_DUNKEL, 0.002)
+    n = int(round(lang / ZAHN_TEILUNG))
+    for i in range(n):
+        y = -lang / 2 + ZAHN_TEILUNG * (i + 0.5)
+        m.zylinder(0.022, 0.1, (-0.05, y, 0.16), STAHL_HELL, 8, (0, 90, 0), 0.002)
+    for y in (-0.5, 0.5):
+        m.kasten((0.3, 0.12, 0.03), (0, y, 0.1), ROST, 0.005, boden=True)
+        for sx in (-1, 1):
+            m.zylinder(0.014, 0.03, (sx * 0.12, y, 0.13), STAHL_HELL, 6)
+    m.fertig(verdeckung=0.55, boden=False, weite=0.15)
+
+
+@modell
+def bahn_zahnrad():
+    """Treibzahnrad unter der Mitte der Grubenbahn (greift auf der Rampe in die Zahnstange): Zahnkranz mit 16 Zähnen,
+    Nabe, zwei Bremsscheiben, darüber ein Schutzblech am Rahmen ist nicht dabei (dreht mit). Ursprung = Achse, dreht um x."""
+    m = Modell("bahn_zahnrad")
+    r = 0.125
+    m.zylinder(r, 0.07, (-0.035, 0, 0), STAHL_DUNKEL, 24, (0, 90, 0), 0.004)
+    zaehne = 16
+    for i in range(zaehne):
+        w = 2 * math.pi * i / zaehne
+        m.kasten((0.07, 0.032, 0.04), (0, math.cos(w) * (r + 0.016), math.sin(w) * (r + 0.016)), STAHL, 0.004,
+                 (math.degrees(w) - 90, 0, 0))
+    for sx in (-1, 1):
+        m.zylinder(0.1, 0.012, (sx * 0.05 - (0.012 if sx > 0 else 0.0), 0, 0), ROST, 20, (0, 90, 0), 0.002)
+    m.zylinder(0.04, 0.2, (-0.1, 0, 0), STAHL_HELL, 10, (0, 90, 0))
+    m.fertig(verdeckung=0.5, boden=False, weite=0.2)
+
+
+ROT = Stoff("leucht-rot", (1.0, 0.18, 0.1), 0.3, 0.0, 2.4)
+GRUEN = Stoff("leucht-gruen", (0.3, 1.0, 0.45), 0.3, 0.0, 2.4)
+
+
+@modell
+def rampensignal():
+    """Signal am Fuß und am Kopf der Zahnradrampe: Mast mit Schirmkasten, zwei Lichter (oben rot = Schott oben zu,
+    unten grün = Fahrt frei), Mastschild. Leuchtet nach −y (in Godot +z). 2,4 m hoch."""
+    m = Modell("rampensignal")
+    m.kasten((0.36, 0.36, 0.05), (0, 0, 0), ROST, 0.01, boden=True)
+    m.zylinder(0.045, 1.9, (0, 0, 0.05), STAHL_DUNKEL, 10)
+    m.kasten((0.3, 0.18, 0.62), (0, 0, 1.95), STAHL_DUNKEL, 0.02, boden=True)
+    for i, (z, s) in enumerate(((2.4, ROT), (2.14, GRUEN))):
+        m.zylinder(0.075, 0.012, (0, -0.092, z), s, 18, (90, 0, 0), 0.0)
+        m.zylinder(0.095, 0.14, (0, -0.09, z), STAHL_DUNKEL, 18, (90, 0, 0), 0.004, deckel=False)
+        m.kasten((0.2, 0.12, 0.012), (0, -0.15, z + 0.1), STAHL_DUNKEL, 0.002, (-20, 0, 0))
+    m.kasten((0.22, 0.012, 0.3), (0, -0.05, 1.3), LACK_WEISS, 0.004)
+    m.kasten((0.16, 0.014, 0.06), (0, -0.052, 1.3), SCHWARZ, 0.002)
+    m.fertig(verdeckung=0.6, weite=0.3)

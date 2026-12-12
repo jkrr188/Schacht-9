@@ -32,7 +32,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (Eiche, Messing, Kacheln neben Beton und Stahl). Zehn Räume, je Raum eine Klasse in `maps/bunker/zeche/` (Hängebank, Lohnhalle,
   Wagenhalle, Grubenwehr, Markscheiderei, Grubenwarte, Fernmeldezentrale, Wetterwarte, Werkschutz, Waffenkammer), alle erben
   `Zechenbau` (`zechenbau.gd`, erbt `Grubenbau`: `_glaswand`, `_scheibe`, `_kronleuchter`, `_hallenlampe`, `_gusssaeule`, `_gleisstueck`,
-  `_tafel`, `_lichtgaden`), aufgerufen von `Zeche.alles()` (auch die Gänge und das Gleis `Gleis.zeche_kurve()` von der Rampe zur Hängebank).
+  `_tafel`, `_lichtgaden`), aufgerufen von `Zeche.alles()` (auch die Gänge; das Gleis von der Rampe zur Hängebank legt `Gleis.alles()` mit `rampen_kurve()`).
   Jeder Raum hat seinen Stil in `Bunker._stil` und seine Aufgabe in der Geschichte (Werksleitung = Mitwisser). Joni will einen
   aufgeräumten Look: keinen Müll, keine losen Kisten, Fässer und Säcke auf dem Boden. Modelle in `blender/bunker/zeche.py`.
 - Glas zum Zerschießen ist `Scheibe` (`maps/baukasten/scheibe.gd`, Ebene von `Schiessding`, Sperre für den Spieler auf Ebene 16):
@@ -75,7 +75,11 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Fahrzeuge schlafen nicht mit einem Bereich, sie blenden sich selbst aus und zeichnen auf `Zombie.EBENE_ZOMBIE`. Ausbau der
   Bahn in der `Lokwerkstatt` (Kran im Lokschuppen, Teile in `Bahnwerte.AUSBAU`), ihre Klänge in `klang/bahnklang.gd`
   (`backen.gd -- bahn`). Alle Spieler findet die Bahn über `_alle_spieler()` (die Gruppe `Zielwahl.GRUPPE` ist ohne Koop leer).
-  Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz sitz=fahrer kran=pflug:6 gondel=insel`.
+  Fahrstufen: `Bahnwerte.RASTEN`/`STUFEN`; ist der Fahrerplatz leer, stellt der Schütze den Hebel (`Grubenbahn.fernhebel`).
+  Gleis 2 führt über die Weiche in der Brecherhalle die Zahnradrampe (`kristallgrube/rampe.gd`, Räume `rampe`/`rampe_oben`
+  mit `rampe = true` bauen keine Hülle, Boden `BunkerPlan.rampe_y`) hinauf bis in die Hängebank; auf der Zahnstange
+  (`Bahnnetz.zahnstange`) fährt sie langsam und rollt nicht. Schotte auf Abzweigen hält die Bahn auch auf (`sperren` mit gleis).
+  Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz sitz=fahrer kran=pflug:6 gondel=insel`, Rampe `weiche=zeche bahnort=2:30`.
 - Schicht (`schicht/`, Abschnitt „Schicht“ in `doku/kristallgrube.md`): Marken (Rollen) in `Grubenmarken`, Zweige und
   Ausbauten in `Zweige` (beide ohne Szene), angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`).
   Ein neuer Ausbau bekommt eine Zeile in `Zweige.AUSBAUTEN`, seine Zahl dort als Konstante und seine Wirkung im Schichtwerk

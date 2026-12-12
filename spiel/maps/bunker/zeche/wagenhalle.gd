@@ -2,7 +2,7 @@ class_name Wagenhalle
 extends Zechenbau
 ## Die Wagenhalle: Hier wurden die Hunte gesammelt, gewendet und repariert, bevor sie über die Lohnhalle zur Hängebank
 ## liefen. Dunkler Ziegel, 9 m hoch, Fachwerkbinder unter dem Dach, ein gelber Brückenkran über die ganze Breite. Das
-## Gleis kommt von Süden durch das Rampentor herauf (die Zahnradrampe von der Brecherhalle ist noch verschlossen),
+## Gleis kommt von Süden die Zahnradrampe aus der Brecherhalle herauf (oben ein Schott, daneben das Rampensignal),
 ## wendet in einer großen Kehre und läuft nach Süden in die Lohnhalle. In der Kehre die Drehscheibe, an der Nordwand
 ## eine Reihe abgestellter Hunte, im Südwesten die Glasbude des Wagenmeisters.
 ## 42 × 22,4 m. Türen: Süden (Lohnhalle, Gleis), Osten (Grubenwehr).
@@ -33,14 +33,20 @@ func _dach() -> void:
 	_rohr(_ort(0.5, 7.6, 0), _ort(0.5, 7.6, -0.001), 0.14)
 
 
-## Tor vor der Zahnradrampe an der Südwand: zu, mit Kette und Schloss. Dahinter geht es hinab zur Brecherhalle.
+## Oben an der Zahnradrampe (Südwand): Das Schott schließt sie (Bunker._schotte), daneben das Rampensignal, das rot
+## zeigt, bis das Schott offen ist (Rampe.signal_stellen). Dahinter geht es hinab zur Brecherhalle.
 func _rampe() -> void:
 	var tor := Vector3(BunkerPlan.RAMPE_X_ROH * BunkerPlan.SKALA, _y, _r.end.y)
-	_req("rampentor", tor, 180.0, {}, true, Vector3.ONE, AABB(Vector3(-2.8, 0, 0), Vector3(5.6, 4.4, 0.3)))
-	_schild("ZAHNRADRAMPE · 3. SOHLE", tor + Vector3(0, 4.85, -0.05), Vector3(0, 0, -1), 0.0055, SCHABLONE, "schablone")
-	_schild("GESPERRT", tor + Vector3(0.0, 2.6, -0.3), Vector3(0, 0, -1), 0.007, ROT, "hand")
-	_schild("STEIGUNG 1:8 · NUR MIT ZAHNRADLOK", tor + Vector3(4.1, 2.2, -0.04), Vector3(0, 0, -1), 0.0022, WARNUNG, "email")
-	licht.rundumlicht(tor + Vector3(3.3, 4.2, -0.3), 6.0)
+	_schild("ZAHNRADRAMPE · BRECHERHALLE ↓", tor + Vector3(0, 5.6, -0.05), Vector3(0, 0, -1), 0.0055, SCHABLONE, "schablone")
+	_schild("STEIGUNG 43 % · NUR MIT ZAHNRAD", tor + Vector3(4.6, 3.4, -0.04), Vector3(0, 0, -1), 0.0022, WARNUNG, "email")
+	licht.rundumlicht(tor + Vector3(3.3, 5.0, -0.3), 6.0)
+	var rot := Stoffe.leucht(Color(1.0, 0.18, 0.1), 2.4)
+	var gruen := Stoffe.leucht(Color(0.3, 1.0, 0.45), 0.15)
+	_req("rampensignal", tor + Vector3(3.4, 0, -0.5), 180.0, {"leucht-rot": rot, "leucht-gruen": gruen}, true, Vector3.ONE,
+		AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 2.4, 0.4)))
+	var rampe: Rampe = bunker.anker.get("rampe")
+	if rampe != null:
+		rampe.signale.append({"rot": rot, "gruen": gruen})
 
 
 ## Drehscheibe in der Kehre, daran ein kurzes Abstellgleis nach Osten mit zwei Hunten.

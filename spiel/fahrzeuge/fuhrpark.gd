@@ -16,6 +16,12 @@ static func aufstellen(bunker: Bunker) -> void:
 		var werkstatt: Lokwerkstatt = bunker.anker.get("lokwerkstatt")
 		if werkstatt != null:
 			bahn.ausgebaut.connect(werkstatt.teil_weg)
+	# Die Signale der Zahnradrampe zeigen, ob das Schott oben in der Wagenhalle offen ist
+	var rampe: Rampe = bunker.anker.get("rampe")
+	if rampe != null:
+		for s in bunker.schotte:
+			if s.von == BunkerPlan.BRECHER and s.nach == BunkerPlan.WAGENHALLE:
+				rampe.schott_verbinden(s)
 	if bunker.anker.has("seilbahn_nord") and bunker.anker.has("seilbahn_pulte"):
 		var seilbahn := Seilbahn.new()
 		bunker.add_child(seilbahn)

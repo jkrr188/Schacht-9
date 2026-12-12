@@ -1,8 +1,9 @@
 class_name Grubenbahn
 extends Node3D
 ## Die Grubenbahn zum Selberfahren: fährt auf dem Gleisnetz der Kristallgrube (Bahnnetz) durch alle Stationen.
-## Zwei Plätze: Der Fahrer hinten stellt den Fahrhebel (vor/zurück, fünf Rasten, bleibt stehen), der Schütze vorn hat
-## freies Schussfeld und nach dem Ausbau das Bordgeschütz. Beide können dabei schießen, werfen und nachladen.
+## Zwei Plätze: Der Fahrer hinten stellt den Fahrhebel (vor/zurück, vier Fahrstufen je Richtung, bleibt stehen), der
+## Schütze vorn hat freies Schussfeld und nach dem Ausbau das Bordgeschütz; ist der Fahrerplatz leer, stellt er die
+## Fahrstufe selbst (Fernhebel). Auf der Zahnradrampe hinauf zur Zeche greift ein Zahnrad (langsamer, rollt nie zurück). Beide können dabei schießen, werfen und nachladen.
 ## Sie beginnt als Handdraisine: laut, etwa Gehtempo, fährt nur, solange jemand am Fahrerplatz pumpt. Am Kran im
 ## Lokschuppen (Lokwerkstatt) wird sie ausgebaut: Akkuantrieb, Schienenräumer, Scheinwerfer, Bordgeschütz.
 ## Geschlossene Schotte und der Prellbock halten sie auf. Zombies auf dem Gleis werden gerammt (Bahnwerte.rammen):
@@ -20,6 +21,7 @@ const HALB_PFLUG := 2.5        ## Mitte bis Spitze des Schienenräumers
 const SCHIENE := 0.12          ## Schienenoberkante über dem Boden
 const DECK := 0.46             ## Deck über der Schienenoberkante
 const RAD := 0.2
+const ZAHNRAD := 0.14          ## Teilkreis des Treibzahnrads (dreht schneller als die Räder)
 const BREIT := 0.95            ## halbe Breite der Zone, in der die Bahn rammt
 const TAKT := 0.25             ## s zwischen zwei Prüfungen von Bereich, Licht und Raumschlaf
 const ABSTIEG := 1.3           ## so weit neben der Gleismitte steigt man ab
@@ -32,7 +34,7 @@ var netz: Bahnnetz
 var gleis := Bahnnetz.RING
 var s := 0.0
 var tempo := 0.0                ## m/s, + = vor (Umlaufsinn des Rings, der Schützenplatz voraus)
-var hebel := 0                  ## Raste des Fahrhebels, −2 … +2
+var hebel := 0                  ## Raste des Fahrhebels, −RASTEN … +RASTEN
 var gesperrt := false           ## die Werkstatt arbeitet an ihr: steht fest, niemand stellt den Hebel
 var ausbau := {}                ## Kennung (Bahnwerte.AUSBAU) → true
 var fahrer: Platz
@@ -41,7 +43,7 @@ var plaetze: Array[Platz] = []
 var einstieg: Kaufpunkt
 var geschuetz: Bordgeschuetz
 var anzeige: Fahranzeige
-var sperren: Array[Dictionary] = []   ## {s, schott}: Schotte quer über dem Ring
+var sperren: Array[Dictionary] = []   ## {gleis, s, schott}: Schotte quer über dem Gleis (Ring oder Abzweig)
 var gefahren := 0.0             ## Meter insgesamt
 var rammstoesse := 0
 var tempo_faktor := 1.0         ## Stellschrauben der Schicht (Umformer: Schnellgang, Rammsporn)
@@ -51,6 +53,7 @@ var halt_grund := ""          ## warum sie trotz Fahrhebel steht (für die Fahra
 var _wagen: Node3D
 var _koerper: AnimatableBody3D
 var _raeder: Array[Node3D] = []
+var _zahnrad: Node3D
 var _wippe: Node3D
 var _hebel: Node3D
 var _teile := {}                ## Kennung → Array[Node3D] (Anbauteile dieses Ausbaus)
@@ -69,6 +72,8 @@ var _stand := 10.0              ## so lange steht sie schon
 var _sichtbar := true
 var _rangier_eile := 1.0
 var _rangier := -1.0            ## Ort auf dem eigenen Gleis, an den die Werkstatt die Bahn gerade zieht (−1: keiner)
+var _zahn := false              ## steht gerade auf der Zahnstange der Rampe
+var _zahn_weg := 0.0
 
 
 ## Stellt die Bahn bei start aufs Gleis (nächster Punkt des Rings) und sammelt die Schotte ein, die das Gleis queren.
@@ -78,9 +83,17 @@ func einrichten(b: Bunker, n: Bahnnetz, start: Vector3) -> void:
 	gleis = Bahnnetz.RING
 	s = n.ring_naechster(start).s
 	for schott in b.schotte:
-		var nah := n.ring_naechster(schott.global_position)
-		if float(nah.abstand) < 1.6:
-			sperren.append({"s": nah.s, "schott": schott})
+		var ort := schott.global_position
+		var nah := n.ring_naechster(ort)
+		if float(nah.abstand) < 1.6 and absf(ort.y) < 2.0:
+			sperren.append({"gleis": Bahnnetz.RING, "s": nah.s, "schott": schott})
+			continue
+		for i in n.abzweige.size():
+			var k: Curve3D = n.abzweige[i].kurve
+			var u := k.get_closest_offset(ort)
+			if k.sample_baked(u).distance_to(ort) < 1.6:
+				sperren.append({"gleis": i + 1, "s": u, "schott": schott})
+				break
 	_bauen()
 	_stellen()
 	reset_physics_interpolation()
@@ -98,6 +111,12 @@ func halb() -> float:
 ## Treibt gerade etwas die Bahn an? Der Akku immer, die Wippe nur mit jemandem am Fahrerplatz.
 func angetrieben() -> bool:
 	return not gesperrt and (hat("akku") or not fahrer.frei())
+
+
+## Fernhebel: Ist der Fahrerplatz leer, stellt der Schütze die Fahrstufe über das Gestänge zum Fahrhebel (so fährt
+## man allein und bedient dabei das Bordgeschütz). Ohne Akku pumpt niemand: die Draisine rollt dann nur aus.
+func fernhebel() -> bool:
+	return fahrer.frei()
 
 
 ## Sitzt gerade jemand auf der Bahn?
@@ -159,7 +178,7 @@ func hebel_stellen(schritt: int) -> void:
 		_klang("bremse", -10.0, randf_range(0.95, 1.05))
 	if _hebel:
 		var t := _hebel.create_tween()
-		t.tween_property(_hebel, "rotation:x", deg_to_rad(hebel * 13.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(_hebel, "rotation:x", deg_to_rad(hebel * 7.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Baut einen Ausbau an (Bahnwerte.AUSBAU). false, wenn es ihn nicht gibt oder er schon dran ist.
@@ -262,7 +281,7 @@ func _process(_delta: float) -> void:
 		if p.frei() or p.spieler.tot:
 			continue
 		var sp := p.spieler
-		if p == fahrer:
+		if p == fahrer or (p == schuetze and fernhebel()):
 			if Input.is_action_just_pressed("vor"):
 				hebel_stellen(1)
 			elif Input.is_action_just_pressed("zurueck"):
@@ -279,7 +298,12 @@ func _physics_process(delta: float) -> void:
 	for p in plaetze:
 		if not p.frei() and p.spieler.tot:
 			p.freigeben()
-	tempo = Bahnwerte.tempo_neu(tempo, 0 if gesperrt else hebel, hat("akku"), angetrieben(), delta, tempo_faktor)
+	var zahn := netz.zahnstange(gleis, s)
+	if zahn != _zahn:
+		_zahn = zahn
+		if absf(tempo) > 0.3:
+			_klang("anschlag", -16.0, 1.4)   # das Zahnrad greift in die Zahnstange (oder lässt sie los)
+	tempo = Bahnwerte.tempo_neu(tempo, 0 if gesperrt else hebel, hat("akku"), angetrieben(), delta, tempo_faktor, zahn)
 	if steht():
 		if _stand < 0.0:
 			_stand = 0.0
@@ -302,6 +326,11 @@ func _physics_process(delta: float) -> void:
 		halt_grund = ""
 	if d != 0.0:
 		_rollen_um(d)
+		if _zahn:
+			_zahn_weg += absf(d)
+			if _zahn_weg > 0.5:   # das Zahnrad klackt über die Zähne
+				_zahn_weg = 0.0
+				_klang("hebel", -15.0, randf_range(0.55, 0.65))
 	_bewegtes(delta, d)
 	_klaenge(delta)
 	_takt -= delta
@@ -315,17 +344,20 @@ func _physics_process(delta: float) -> void:
 func _hindernisse(d: float) -> float:
 	var sinn := signf(d)
 	var spitze := netz.weiter(gleis, s, sinn * halb())
-	# Schotte quer über dem Ring
-	if int(spitze.gleis) == Bahnnetz.RING:
-		for sp: Dictionary in sperren:
-			var schott: Schott = sp.schott
-			if not is_instance_valid(schott) or schott.durchfahrt_frei():
-				continue
-			var bis := netz.ringweg(spitze.s, sp.s, sinn) - 0.3
-			if bis < -1.0 or bis > absf(d) + 0.01:
-				continue   # weit weg (oder schon dahinter: bis läuft dann einmal um den Ring)
-			halt_grund = "Schott geschlossen"
-			return _anschlagen(sinn * maxf(bis, 0.0))
+	# Schotte quer über dem Gleis
+	for sp: Dictionary in sperren:
+		var schott: Schott = sp.schott
+		if int(sp.gleis) != int(spitze.gleis) or not is_instance_valid(schott) or schott.durchfahrt_frei():
+			continue
+		var bis := 0.0
+		if int(sp.gleis) == Bahnnetz.RING:
+			bis = netz.ringweg(spitze.s, sp.s, sinn) - 0.3
+		else:   # auf einem Abzweig zählt s ab der Weichenspitze, „vor“ läuft in Richtung seines sinn
+			bis = (float(sp.s) - float(spitze.s)) * sinn * float(netz.abzweige[int(sp.gleis) - 1].sinn) - 0.3
+		if bis < -1.0 or bis > absf(d) + 0.01:
+			continue   # weit weg (oder schon dahinter: bis läuft dann einmal um den Ring)
+		halt_grund = "Schott geschlossen"
+		return _anschlagen(sinn * maxf(bis, 0.0))
 	# Prellbock am Ende eines Abzweigs
 	if int(spitze.gleis) != Bahnnetz.RING:
 		var a: Dictionary = netz.abzweige[int(spitze.gleis) - 1]
@@ -441,6 +473,7 @@ func _rollen_um(d: float) -> void:
 	_stellen()
 	for rad in _raeder:
 		rad.rotate_x(d / RAD)
+	_zahnrad.rotate_x(d / ZAHNRAD)
 
 
 ## Alle Spieler der Partie (Koop: die Gruppe der Zombie-Ziele, sonst der eine Spieler des Bunkers).
@@ -557,6 +590,11 @@ func _bauen() -> void:
 		_wagen.add_child(achse)
 		achse.add_child(Requisit.teil("bahn_radsatz", {}, Zombie.EBENE_ZOMBIE))
 		_raeder.append(achse)
+	# Treibzahnrad unter der Mitte: greift auf der Zahnradrampe in die Zahnstange
+	_zahnrad = Node3D.new()
+	_zahnrad.position = Vector3(0, RAD, 0)
+	_wagen.add_child(_zahnrad)
+	_zahnrad.add_child(Requisit.teil("bahn_zahnrad", {}, Zombie.EBENE_ZOMBIE))
 	# Handdraisine: Bock und Wippe (verschwinden mit dem Akkuantrieb)
 	var bock := _teil("bahn_wippe_bock")
 	_wippe = Node3D.new()

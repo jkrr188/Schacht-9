@@ -13,6 +13,7 @@ func alles() -> void:
 	Fuellort.new(bunker).alles()
 	Lokschuppen.new(bunker).alles()
 	Brecherhalle.new(bunker).alles()
+	Rampe.new(bunker).alles()   # Zahnradrampe von der Brecherhalle hinauf in die Wagenhalle der Zeche, mit Weiche
 	Stimmlabor.new(bunker).alles()
 	Lazarett.new(bunker).alles()
 	Reaktor.new(bunker).alles()

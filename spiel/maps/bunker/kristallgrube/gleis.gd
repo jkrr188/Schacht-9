@@ -28,6 +28,15 @@ static func zeche_kurve() -> Curve3D:
 	return k
 
 
+## Gleis zur Zeche: von der Weiche in der Brecherhalle die Zahnradrampe hinauf und durch die Zeche bis zum Prellbock
+## in der Hängebank (BunkerPlan.rampengleis), offen.
+static func rampen_kurve() -> Curve3D:
+	var k := Curve3D.new()
+	for p in BunkerPlan.rampengleis(5.0):
+		k.add_point(p)
+	return k
+
+
 ## Abstand eines Orts von der Gleismitte (waagrecht).
 static func abstand(ort: Vector3) -> float:
 	var k := kurve()
@@ -43,6 +52,7 @@ static func abstand_zeche(ort: Vector3) -> float:
 
 func alles() -> void:
 	legen(kurve())
+	legen(rampen_kurve())
 
 
 ## Schienen, Schwellen und Schotterbett entlang einer Kurve, je Bereich ein Stück.
@@ -106,8 +116,11 @@ func legen(k: Curve3D) -> void:
 		var ende: float = float(st.start) + (punkte.size() - 1) * laenge / schritte
 		while s < ende:
 			var x := k.sample_baked_with_rotation(s)
-			var t := -x.basis.z
-			lagen.append(Transform3D(Basis(Vector3.UP, atan2(t.x, t.z) + _zufall.randf_range(-0.03, 0.03)), x.origin + Vector3(0, 0.055, 0)))
+			# Schwelle quer zum Gleis, auf der Rampe mit ihm geneigt
+			var t := (k.sample_baked(minf(s + 0.3, laenge)) - k.sample_baked(maxf(s - 0.3, 0.0))).normalized()
+			var quer := Vector3.UP.cross(t).normalized()
+			var basis := Basis(quer, t.cross(quer), t).rotated(t.cross(quer), _zufall.randf_range(-0.03, 0.03))
+			lagen.append(Transform3D(basis, x.origin + basis.y * 0.055))
 			s += SCHWELLEN
 		_viele(schwelle, lagen)
 

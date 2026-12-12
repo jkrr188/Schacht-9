@@ -1512,22 +1512,35 @@ func teste_kristallgrube() -> void:
 func teste_fahrzeuge() -> void:
 	var dt := 1.0 / 60.0
 	# Fahrhebel und Tempo
-	nahe(Bahnwerte.zieltempo(2, false), Bahnwerte.TEMPO_HAND, "volle Fahrt der Handdraisine")
-	nahe(Bahnwerte.zieltempo(-1, true), -Bahnwerte.TEMPO_AKKU * Bahnwerte.RANGIEREN, "Rangierfahrt zurück mit Akku")
+	var voll := Bahnwerte.RASTEN
+	pruefe(voll == 4 and Bahnwerte.STUFEN.size() == voll + 1 and Bahnwerte.STUFEN_NAMEN.size() == voll + 1, "vier Fahrstufen je Richtung")
+	nahe(Bahnwerte.zieltempo(voll, false), Bahnwerte.TEMPO_HAND, "volle Fahrt der Handdraisine")
+	nahe(Bahnwerte.zieltempo(-1, true), -Bahnwerte.TEMPO_AKKU * 0.25, "Schrittfahrt zurück mit Akku")
+	nahe(Bahnwerte.zieltempo(2, true), Bahnwerte.TEMPO_AKKU * 0.5, "halbe Fahrt")
 	nahe(Bahnwerte.zieltempo(0, true), 0.0, "Raste 0 heißt Halt")
-	nahe(Bahnwerte.zieltempo(7, false), Bahnwerte.TEMPO_HAND, "mehr als zwei Rasten gibt es nicht")
+	nahe(Bahnwerte.zieltempo(9, false), Bahnwerte.TEMPO_HAND, "mehr Rasten als vier gibt es nicht")
+	var stufen_steigen := true
+	for i in range(1, voll + 1):
+		stufen_steigen = stufen_steigen and Bahnwerte.zieltempo(i, true) > Bahnwerte.zieltempo(i - 1, true)
+	pruefe(stufen_steigen, "jede Fahrstufe ist schneller als die davor")
+	pruefe(Bahnwerte.stufe_name(-2) == "Halbe Fahrt" and Bahnwerte.stufe_name(0) == "Halt", "Namen der Fahrstufen (ohne Richtung)")
+	# Zahnstange: langsamer, rollt nie von selbst
+	nahe(Bahnwerte.tempo_neu(Bahnwerte.ZAHN_TEMPO, voll, true, true, 0.1, 1.0, true), Bahnwerte.ZAHN_TEMPO, "auf der Zahnstange hält sie ihr Zahnradtempo")
+	pruefe(Bahnwerte.tempo_neu(8.0, voll, true, true, 0.1, 1.0, true) < 8.0, "wer schnell auf die Zahnstange fährt, wird abgebremst")
+	pruefe(Bahnwerte.zahn_tempo(false) < Bahnwerte.zahn_tempo(true) and Bahnwerte.zahn_tempo(true) < Bahnwerte.TEMPO_HAND, "mit der Wippe geht es noch langsamer hinauf")
+	nahe(Bahnwerte.tempo_neu(2.0, voll, false, false, 0.1, 1.0, true), 2.0 - Bahnwerte.BREMSE * 0.1, "ohne Antrieb hält das Zahnrad sie fest (bremst statt auszurollen)")
 	pruefe(Bahnwerte.TEMPO_AKKU > Bahnwerte.TEMPO_HAND * 1.5, "der Akkuantrieb ist deutlich schneller als die Wippe")
 	var v := 0.0
 	for i in 600:
-		v = Bahnwerte.tempo_neu(v, 2, false, true, dt)
+		v = Bahnwerte.tempo_neu(v, voll, false, true, dt)
 	nahe(v, Bahnwerte.TEMPO_HAND, "nach zehn Sekunden fährt die Draisine ihre Höchstfahrt")
 	var aus := v
 	for i in 60:
-		aus = Bahnwerte.tempo_neu(aus, 2, false, false, dt)
+		aus = Bahnwerte.tempo_neu(aus, voll, false, false, dt)
 	pruefe(absf(aus - (v - Bahnwerte.ROLLEN)) < 0.01, "pumpt niemand, rollt sie langsam aus (%.2f)" % aus)
-	pruefe(Bahnwerte.tempo_neu(4.0, 0, false, true, 0.1) < Bahnwerte.tempo_neu(4.0, 2, false, false, 0.1), "Hebel auf Halt bremst stärker als Ausrollen")
-	nahe(Bahnwerte.tempo_neu(4.0, -2, true, true, 0.1), 4.0 - Bahnwerte.BREMSE * 0.1, "Gegenhebel bremst erst, bevor es rückwärts geht")
-	nahe(Bahnwerte.tempo_neu(0.0, -2, true, true, 0.1), -Bahnwerte.ANZUG_AKKU * 0.1, "… und zieht dann rückwärts an")
+	pruefe(Bahnwerte.tempo_neu(4.0, 0, false, true, 0.1) < Bahnwerte.tempo_neu(4.0, voll, false, false, 0.1), "Hebel auf Halt bremst stärker als Ausrollen")
+	nahe(Bahnwerte.tempo_neu(4.0, -voll, true, true, 0.1), 4.0 - Bahnwerte.BREMSE * 0.1, "Gegenhebel bremst erst, bevor es rückwärts geht")
+	nahe(Bahnwerte.tempo_neu(0.0, -voll, true, true, 0.1), -Bahnwerte.ANZUG_AKKU * 0.1, "… und zieht dann rückwärts an")
 	pruefe(Bahnwerte.laerm(0.1, false) == 0.0 and is_equal_approx(Bahnwerte.laerm(Bahnwerte.TEMPO_HAND, false), Bahnwerte.LAERM_HAND),
 		"die stehende Bahn ist still, bei voller Fahrt hört man die Draisine am weitesten")
 	pruefe(Bahnwerte.laerm(Bahnwerte.TEMPO_AKKU, true) < Bahnwerte.laerm(Bahnwerte.TEMPO_HAND, false), "mit Akku ist sie leiser, obwohl sie schneller fährt")
@@ -1593,6 +1606,42 @@ func teste_fahrzeuge() -> void:
 	var halt := Lokschuppen.WEICHE_Z - Lokschuppen.KRAN_Z
 	pruefe(float(netz.ring_naechster(netz.punkt(gleis, halt - Grubenbahn.HALB_PFLUG)).abstand) > 2.7, "unter dem Kran steht die Bahn frei vom Ring")
 	pruefe(halt + 1.0 + Grubenbahn.HALB_PFLUG < float(a.laenge) - 0.4, "auch fürs Bordgeschütz (Bahn 1 m weiter hinten) reicht das Gleis")
+	# Gleis zur Zeche: Weiche in der Brecherhalle, Zahnradrampe hinauf, Prellbock in der Hängebank
+	var zeche := netz.abzweig("zeche")
+	pruefe(zeche == 2, "das Gleis zur Zeche ist Gleis 2")
+	var za: Dictionary = netz.abzweige[zeche - 1]
+	pruefe(int(za.sinn) == 1 and netz.punkt(zeche, 0.0).distance_to(netz.punkt(ring, float(za.s))) < 0.05, "es zweigt vorwärts vom Ring ab, die Spitze liegt auf dem Ring")
+	pruefe(BunkerPlan.bereich_von(netz.punkt(zeche, 0.0) + Vector3(0, 0.5, 0)) == BunkerPlan.BRECHER, "die Weiche liegt in der Brecherhalle")
+	var ende := netz.punkt(zeche, float(za.laenge))
+	pruefe(absf(ende.y - BunkerPlan.ETAGE_HOEHE) < 0.01 and BunkerPlan.bereich_von(ende + Vector3(0, 0.5, 0)) == BunkerPlan.HAENGEBANK, "es endet oben in der Hängebank (%s)" % ende)
+	netz.stellen(zeche, true)
+	w = netz.weiter(ring, float(za.s) - 2.0, 5.0)
+	pruefe(int(w.gleis) == zeche and absf(float(w.s) - 3.0) < 0.01, "Weiche gestellt: vorwärts geht es zur Zeche")
+	w = netz.weiter(zeche, 3.0, -5.0)
+	pruefe(int(w.gleis) == ring and absf(float(w.s) - (float(za.s) - 2.0)) < 0.01, "rückwärts zurück auf den Ring")
+	netz.stellen(zeche, false)
+	var zahn: Vector2 = za.zahn
+	pruefe(zahn.x > 10.0 and zahn.y > zahn.x + 25.0, "auf der Rampe liegt eine Zahnstange (%.1f bis %.1f m)" % [zahn.x, zahn.y])
+	pruefe(not netz.zahnstange(zeche, zahn.x - 1.0) and netz.zahnstange(zeche, (zahn.x + zahn.y) / 2.0) and not netz.zahnstange(ring, 10.0), "nur dort greift das Zahnrad")
+	pruefe(netz.punkt(zeche, zahn.x).y < 0.3 and netz.punkt(zeche, zahn.y).y > BunkerPlan.ETAGE_HOEHE - 0.3, "die Zahnstange reicht über die ganze Steigung")
+	var schraeg := netz.lage(zeche, (zahn.x + zahn.y) / 2.0, Grubenbahn.ACHSE)
+	pruefe(schraeg.basis.z.y > 0.3 and absf(schraeg.basis.x.y) < 0.001 and schraeg.basis.y.y > 0.85, "auf der Rampe neigt sich die Bahn mit dem Gleis, quer bleibt sie waagrecht")
+	# Rampenboden: steigt stetig, ohne Knick unten und oben
+	var fuss := BunkerPlan.RAMPE_UNTEN_ROH * BunkerPlan.SKALA
+	var kopf := BunkerPlan.RAMPE_OBEN_ROH * BunkerPlan.SKALA
+	nahe(BunkerPlan.rampe_y(fuss), 0.0, "Rampe unten auf dem Boden der Grube")
+	nahe(BunkerPlan.rampe_y(kopf), BunkerPlan.ETAGE_HOEHE, "… oben auf dem Boden der Zeche")
+	var stetig := true
+	var steilste := 0.0
+	var z := fuss
+	while z > kopf:
+		var d := BunkerPlan.rampe_y(z - 0.1) - BunkerPlan.rampe_y(z)
+		stetig = stetig and d >= 0.0
+		steilste = maxf(steilste, d / 0.1)
+		z -= 0.1
+	pruefe(stetig and absf(steilste - BunkerPlan.rampe_steigung()) < 0.02, "die Rampe steigt stetig, höchstens %.0f %%" % (steilste * 100.0))
+	pruefe(rad_to_deg(atan(steilste)) < 30.0, "flach genug für Spieler und Zombies (%.0f°, Navigation bis 40°)" % rad_to_deg(atan(steilste)))
+	pruefe((BunkerPlan.rampe_y(fuss - 0.1) - BunkerPlan.rampe_y(fuss)) / 0.1 < 0.05, "unten rundet sie aus")
 	# Seilbahn: Seilverlauf
 	var n := Vector3(0, 0, -14)
 	var insel := Vector3(0, -1.2, 0)
