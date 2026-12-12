@@ -103,6 +103,7 @@ const BRUECKE_WINKEL := 48.0
 ## Stollen des Rings. GLEIS_BOGEN = Radius der Ecken.
 const GLEIS_ROH := Rect2(-26, 2, 52, 45.5)
 const GLEIS_BOGEN_ROH := 4.0
+const WERKSTATTGLEIS := 14.4       ## Länge des Abzweigs im Lokschuppen (m): von der Weiche nach Norden bis zum Prellbock
 
 ## Freie Plätze für das, was in späteren Schritten dazukommt: ort auf dem Boden, blick zeigt zum Spieler hin.
 ## Die Werkstatt hält sie frei (Sockel mit Anschlüssen bzw. Lochwand), dort wird das Gerät aufgestellt.
@@ -461,6 +462,14 @@ static func gleis_punkte(schritt := 7.5) -> PackedVector3Array:
 			var w := deg_to_rad(float(ecke[1]) + 90.0 * i / n)
 			punkte.append(Vector3(m.x + cos(w) * b, 0, m.y + sin(w) * b))
 	return punkte
+
+
+## Werkstattgleis im Lokschuppen: zweigt am Ende des Nordost-Bogens vom Ring ab (dort, wo der Ring nach Süden
+## weiterläuft) und führt gerade nach Norden bis vor den Prellbock. Punkte von der Weichenspitze zum Gleisende.
+static func werkstattgleis() -> PackedVector3Array:
+	var r := Rect2(GLEIS_ROH.position * SKALA, GLEIS_ROH.size * SKALA)
+	var spitze := Vector3(r.end.x, 0, r.position.y + GLEIS_BOGEN_ROH * SKALA)
+	return PackedVector3Array([spitze, spitze + Vector3(0, 0, -WERKSTATTGLEIS)])
 
 
 static func _plaetze() -> Dictionary:

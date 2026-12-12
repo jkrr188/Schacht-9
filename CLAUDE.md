@@ -35,7 +35,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   oder vorgegeben). Stoffe gleicher Art teilen sich ein Material, die Farbe steht in den Eckfarben (mit gebackener Verdeckung); eigene
   Stoffe (`eigen=True`, Leuchtendes, Glas) lassen sich je Aufstellung umfärben. Neue Requisiten lieber als Modell als aus `bau.block`.
   Die Modelle stehen nach Etage in Modulen: `moebel.py` (Möbel, Lager, Lampen), `unten.py` und `technik.py` (untere Etage),
-  `grube.py` (Krater, Fels, Kristalle, Gleis, Fahrzeuge) und `stationen.py` (Maschinen und Möbel der Kristallgrube),
+  `grube.py` (Krater, Fels, Kristalle, Gleis, Lok 9), `bahn.py` (Grubenbahn, Weiche, Kran, Gondel) und `stationen.py`
+  (Maschinen und Möbel der Kristallgrube),
   `oben.py` (mittlere Etage, Flügel), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
   neue Module in `requisiten.py` importieren. Bewegliche Teile holt `Requisit.teil` (ohne Kollision, mit Umfärben). Leuchtendes, das am Netz
   hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
@@ -57,6 +58,14 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `einrichtung.gd` ist der gemeinsame Baukasten aller Einrichtungs-Klassen (`_in`, `_ort`, `_wand`, Leuchtkästen, Strahler,
   Schauwaffen, Bausteine fürs Leben wie `_ding`, `_spind`, `_notiz`); ein Schild (`_schild`) ist je Zeile etwa 96 × `groesse`
   Meter hoch. `BunkerPlan.strecken` rastet nur an Wänden von Räumen mit `linien = true` ein.
+- Fahrzeuge (`fahrzeuge/`, Abschnitt „Fahrzeuge“ in `doku/kristallgrube.md`): Die Grubenbahn (`Grubenbahn`, Zahlen in
+  `Bahnwerte`) fährt auf dem `Bahnnetz` (Ring + Abzweige mit `Weiche`), die `Seilbahn` pendelt über den Krater. Mitfahren
+  läuft über `Platz` (`Spieler.platz`: steht fest, Blick dreht mit; wer mitfährt, bekommt die Tasten vor/zurück, links/rechts
+  und springen vom Fahrzeug gelesen). `Fuhrpark.aufstellen` läuft nach den Schotten und außerhalb der Einrichtung:
+  Fahrzeuge schlafen nicht mit einem Bereich, sie blenden sich selbst aus und zeichnen auf `Zombie.EBENE_ZOMBIE`. Ausbau der
+  Bahn in der `Lokwerkstatt` (Kran im Lokschuppen, Teile in `Bahnwerte.AUSBAU`), ihre Klänge in `klang/bahnklang.gd`
+  (`backen.gd -- bahn`). Alle Spieler findet die Bahn über `_alle_spieler()` (die Gruppe `Zielwahl.GRUPPE` ist ohne Koop leer).
+  Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz sitz=fahrer kran=pflug:6 gondel=insel`.
 - Tastenbelegung: Eine neue Aktion bekommt ihre Taste in `Steuerung.BELEGUNG` (bzw. `MAUS`), ihren Gamepad-Knopf in
   `Belegung.PAD_STANDARD` und eine Zeile in `Belegung.GRUPPEN`/`NAMEN` (`kern/belegung.gd`), dann ist sie frei belegbar.
   Sichtbare Hinweise nennen Tasten nie fest: `Steuerung.taste("benutzen")` bzw. `{aktion}` im Text eines Kaufpunkts

@@ -34,6 +34,7 @@ var aufsaetze: Array[String] = []   ## Aufsätze von der Werkbank, höchstens ei
 var resonanz := ""               ## Resonanz aus der Resonanzkammer (magie/resonanz.gd), "" = keine
 var resonanz_stufe := 0
 var in_kammer := false           ## liegt gerade in der Resonanzkammer: nicht in der Hand, schießt nicht
+var ruht := false                ## die Hände sind woanders (Bordgeschütz der Grubenbahn): nicht im Bild, schießt nicht
 var magazin: Magazin
 var rueckstoss := Rueckstoss.new()
 var spieler: Spieler
@@ -260,7 +261,7 @@ func _process(delta: float) -> void:
 	_blitz_zeit -= delta
 	_blitz.light_energy = (1.2 if gedaempft() else 6.0) if _blitz_zeit > 0.0 else 0.0
 	_blitz_netz.visible = _blitz_zeit > 0.0
-	_halter.visible = not durchs_zielfernrohr() and not in_kammer and unten < 0.98
+	_halter.visible = not durchs_zielfernrohr() and not in_kammer and not ruht and unten < 0.98
 	for l in _lichter:
 		l.visible = unten < 0.5
 	_laser_aktualisieren(delta)
@@ -269,7 +270,7 @@ func _process(delta: float) -> void:
 
 
 func kann_schiessen() -> bool:
-	return not spieler.tot and not in_kammer and not laedt_nach and _abklingen <= 0.0 and not spieler.sprintet() and _zieh <= 0.0 \
+	return not spieler.tot and not in_kammer and not ruht and not laedt_nach and _abklingen <= 0.0 and not spieler.sprintet() and _zieh <= 0.0 \
 		and nahkampf_weg() <= 0.0
 
 
@@ -329,7 +330,7 @@ func _durchladen() -> void:
 func streuung_grad() -> float:
 	var basis := lerpf(werte.streuung_huefte, werte.streuung_visier, zielen)
 	var bewegung := clampf(spieler.horizontal_tempo() / 7.0, 0.0, 1.0) * lerpf(2.0, 0.6, zielen)
-	var luft := 0.0 if spieler.is_on_floor() else 2.5
+	var luft := 0.0 if spieler.am_boden() else 2.5
 	return basis + bewegung + luft
 
 
@@ -795,7 +796,7 @@ func _laser_aktualisieren(delta: float) -> void:
 		return
 	_laserpunkt.visible = false
 	_laserstrahl.visible = false
-	if not visible or in_kammer or zielen > 0.6 or _zieh > 0.3 or not is_inside_tree():
+	if not visible or in_kammer or ruht or zielen > 0.6 or _zieh > 0.3 or not is_inside_tree():
 		_laser_takt = 0.0
 		_laser_treffer.clear()
 		return

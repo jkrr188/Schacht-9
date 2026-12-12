@@ -1,14 +1,22 @@
 extends SceneTree
 ## Backt Zombie-Stimmen (Stimme), Geräusche der Ferne (Atmo), das Stimmwerk der Resonanzkammer (Kammerklang),
+## Grubenbahn und Seilbahn (Bahnklang),
 ## Schüsse (Schussklang) und den Soundtrack (Musikstueck) als WAV nach klang/gebacken/.
 ##   godot --headless --path spiel --script res://klang/backen.gd            alles
 ##   godot --headless --path spiel --script res://klang/backen.gd -- musik   nur die Musik (gut eine halbe Minute)
+##   godot --headless --path spiel --script res://klang/backen.gd -- bahn    nur Grubenbahn und Seilbahn
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Stimme.ORDNER))
 	var start := Time.get_ticks_msec()
+	if "bahn" in OS.get_cmdline_user_args():
+		for art in Bahnklang.ARTEN:
+			Bahnklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Bahnklang.pfad(art)))
+		print("Bahnklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
 	if "musik" in OS.get_cmdline_user_args():
 		_musik()
 		print("fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
@@ -25,6 +33,9 @@ func _init() -> void:
 	for art in Kammerklang.ARTEN:
 		Kammerklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Kammerklang.pfad(art)))
 		print("kammer_%s gebacken" % art)
+	for art in Bahnklang.ARTEN:
+		Bahnklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Bahnklang.pfad(art)))
+		print("bahn_%s gebacken" % art)
 	for art in Schussklang.ARTEN:
 		for v in Schussklang.VARIANTEN:
 			var wav := Schussklang.rechnen(art, v)

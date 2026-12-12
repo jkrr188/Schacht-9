@@ -48,20 +48,48 @@ Die Schilder und Zettel in der Grube erzählen das nach und nach (212 Lampen aus
 Gemeinsames Werkzeug steht in `grubenbau.gd` (`Grubenbau` erbt `Einrichtung`): `_viele`/`_viele_req` (MultiMesh),
 `_staebe`, `_seil`, `_kristall`, `_schein` (Licht, das immer brennt), `_lisenen`, `_binder`, `_felswaende`, `_dreher`
 (`dreher.gd`: dreht sich, läuft mit dem Strom an), `_klotz` (Kollision), `_sperre` (nur Spieler). Die Modelle bauen
-`blender/bunker/grube.py` (Krater, Fels, Kristalle, Gleis, Fahrzeuge) und `stationen.py` (Maschinen und Möbel der Stationen).
+`blender/bunker/grube.py` (Krater, Fels, Kristalle, Gleis, Lok 9 und Hunte), `bahn.py` (Grubenbahn, Weiche, Kran, Gondel) und `stationen.py` (Maschinen und Möbel der Stationen).
 Neue Stoffe in `Stoffe`: `fels`, `ziegel`, `pflaster`, `wellblech`, `kristall`.
 
 Klang: `schalltot = true` am Raum nimmt Hall und Schusshall weg (`Klangregie.hall_fuer`); Böden `klinker`, `kachel`
 klingen wie Fliesen, `ziegel` wie Beton, `fels` nass (`Boden.aus_plan`).
 
-Anker für spätere Schritte (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erste_ader`, `mutterader`,
+Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erste_ader`, `mutterader`,
 `seilbahn_nord`, `seilbahn_sued`, `seilbahn_insel`, `bruecke_insel`, `bruecke_steg`, `stimmring`, `reaktorkristall`,
 `reaktorfunken`, `turbokupplung`.
 
+## Fahrzeuge (`spiel/fahrzeuge/`)
+- **Gleisnetz** (`bahnnetz.gd`, ohne Szene): der Ring (`BunkerPlan.gleis_punkte`) und Abzweige, die an einer Weiche abgehen
+  und am Prellbock enden. Ein Ort ist (gleis, s). „Vor“ ist der Umlaufsinn des Rings (im Uhrzeigersinn von oben); das
+  Werkstattgleis im Lokschuppen (`BunkerPlan.werkstattgleis`) erreicht man rückwärts fahrend.
+- **Grubenbahn** (`grubenbahn.gd`, Zahlen in `bahnwerte.gd`): Baukasten aus `blender/bunker/bahn.py` (Fahrwerk, Radsätze,
+  Wippe, Fahrhebel, dazu die Ausbauteile). Bewegt sich im Physikschritt entlang des Netzes; das Deck ist ein bewegter Körper
+  (wer frei darauf steht, fährt mit). Plätze sind `Platz`-Knoten: Der Spieler hängt fest daran (`Spieler.platz`,
+  `Spieler._mitfahren`), sein Blick dreht mit der Kurve. Eingaben am Platz: vor/zurück = Fahrhebel (nur Fahrer),
+  links/rechts = Platz wechseln, springen = absteigen. Anzeige unten in der Mitte: `fahranzeige.gd`.
+  Hindernisse: Schotte quer zum Ring (`sperren`, frei erst, wenn die Platte oben ist: `Schott.durchfahrt_frei`), Prellbock,
+  Zombies und Spieler vor der Spitze (`Bahnwerte.rammen`). Steht sie trotz Fahrhebel, nennt `halt_grund` den Grund und die
+  Anzeige zeigt ihn („Schott geschlossen“). Lärm über `Tarnung.laerm` (besetzt) bzw. `locken` (leer).
+- **Ausbau** (`lokwerkstatt.gd`): vier Teile (`Bahnwerte.AUSBAU`) unter der Kranbahn, je ein Kaufpunkt am Teil. Die Bahn muss
+  auf dem Werkstattgleis ungefähr unter dem Kran stehen; die Werkstatt hält sie fest, zieht sie zurecht (`rangieren`) und der
+  Kran setzt das Teil auf (`Grubenbahn.ausbauen`). Akku: fährt ohne Fahrer, schneller, leiser. Räumer: rammt ohne
+  Fahrtverlust. Scheinwerfer: Spot in Fahrtrichtung. Bordgeschütz (`bordgeschuetz.gd`): folgt dem Blick des Schützen, die
+  eigene Waffe ruht (`Waffe.ruht`), Hitze statt Munition.
+- **Weiche** (`weiche.gd`): Hebel (E) oder Schuss auf die Laterne; verriegelt, solange die Bahn darauf steht.
+- **Seilbahn** (`seilbahn.gd`): Gondel auf dem östlichen Tragseil (`Seilbahn.seil`, der Krater zieht seine Seile nach
+  denselben Zahlen), Halte Nord, Insel, Süd. Hebel am Fahrstand: einsteigen und abfahren, sonst rufen. Vier Plätze, am Ziel
+  steigen alle aus. Mit Strom 3,4 m/s, ohne an der Handwinde 1,3 m/s.
+- `fuhrpark.gd` stellt beides nach den Schotten auf (außerhalb der Einrichtung: Fahrzeuge schlafen nicht mit einem Raum,
+  sie blenden sich selbst aus). Im Bunker: `bunker.bahn`, `bunker.seilbahn`; Anker `bahnnetz`, `lokwerkstatt`,
+  `weiche_werkstatt`, `seilbahn_pulte`.
+- Koop: Die Plätze (2 auf der Bahn, 4 in der Gondel) tragen je einen Spieler; die Eingabe am Platz liest bisher nur den
+  einen lokalen Spieler.
+- Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz bahnort=1:9.8 sitz=schuetze kran=pflug:6 gondel=nord gondelfahrt=insel:3`.
+
 ## Was noch kommt
 1. ✓ Neuer Grundriss: Krater, Stollen, Stationen mit eigenen Hüllen, Blender-Modelle; alles Bestehende umgezogen.
-2. Grubenbahn (selbst fahren: Fahrhebel, Weichen, erst Handdraisine, dann Lok mit Pflug, Scheinwerfer, Bordgeschütz;
-   Fahrer- und Schützenplatz) und Seilbahn über den Krater.
+2. ✓ Grubenbahn (selbst fahren: Fahrhebel, Weiche, erst Handdraisine, dann Lok mit Räumer, Scheinwerfer, Bordgeschütz;
+   Fahrer- und Schützenplatz) und Seilbahn über den Krater: siehe „Fahrzeuge“.
 3. Marken an der Markentafel (Rollen, die sich im Koop ergänzen), je Station eine Maschine mit eigenem Zweig (1 aus 3),
    Run-Modus mit Weggabelungen.
 4. Grusel: Zombies verwest und zerfetzt, Totstellen und Lauern, dosierte Klänge; lebendige Grube (Steinschlag, Grubengas,

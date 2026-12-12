@@ -274,6 +274,7 @@ func teste_bunker() -> void:
 	await teste_spuk(b)
 	await teste_fluegel(b)
 	await teste_kristallgrube(b)
+	await teste_fahrzeuge(b)
 	await teste_tod(b)
 
 
@@ -581,6 +582,286 @@ func teste_kristallgrube(b: Bunker) -> void:
 	weit.queue_free()
 	_spieler_hin(sp, zurueck, 1.0, false)
 	await warte(0.2)
+	b.regie.set_physics_process(true)
+
+
+## Ein Zombie, der still auf dem Gleis steht (ort = Boden).
+func _gleis_zombie(b: Bunker, ort: Vector3, leben: float) -> Zombie:
+	var werte := {"sorte": ZombieKoerper.VARIANTEN[0], "leben": leben, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": b.spieler}
+	var z := Zombie.new().einrichten(werte)
+	b.add_child(z)
+	z.global_position = ort
+	z.reset_physics_interpolation()
+	z._aufgetaucht()
+	z.set_physics_process(false)
+	b.regie.anmelden(z)
+	return z
+
+
+func _hebel_auf(bahn: Grubenbahn, raste: int) -> void:
+	for i in 5:
+		if bahn.hebel != raste:
+			bahn.hebel_stellen(raste - bahn.hebel)
+
+
+## Grubenbahn und Seilbahn (fahrzeuge/): aufsteigen, fahren, rammen, Weiche, Ausbau am Kran, Schott, Deck, Bordgeschütz,
+## Fahrt mit der Gondel über den Krater.
+func teste_fahrzeuge(b: Bunker) -> void:
+	var sp := b.spieler
+	var zurueck := sp.global_position
+	b.regie.set_physics_process(false)
+	for k: Zombie in b.regie.lebend.duplicate():
+		k.zurueckziehen()
+	var kills_vorher: int = b.regie.statistik.kills   # die Bahn überfährt hier Zombies; die Statistik am Ende zählt nur den Kill aus teste_welle
+	var bahn := b.bahn
+	var netz: Bahnnetz = b.anker.bahnnetz
+	var ring := Bahnnetz.RING
+	pruefe(bahn != null and b.seilbahn != null, "Grubenbahn und Seilbahn stehen")
+	if bahn == null or b.seilbahn == null:
+		return
+	var start: Vector3 = b.anker.draisine
+	pruefe(bahn.gleis == ring and bahn.global_position.distance_to(start) < 0.3 and bahn.ausbau.is_empty(), "die Handdraisine steht am Bahnsteig der Schachthalle")
+	pruefe(bahn.sperren.size() >= 6, "die Bahn kennt die Schotte auf ihrem Ring (%d)" % bahn.sperren.size())
+	var s0 := bahn.s
+	# Aufsteigen
+	_spieler_hin(sp, bahn.global_position + bahn.global_basis.x * 1.6 + Vector3(0, 0.05, 0), 1.0, false)
+	await warte(0.3)
+	pruefe(bahn.einstieg.aktiv and bahn.einstieg.hindernis(sp) == "" and bahn.einstieg.kosten == 0, "Aufsteigen ist frei")
+	pruefe(bahn.einstieg.benutzen(sp) and sp.platz == bahn.fahrer, "E: Der Spieler steht am Fahrerplatz")
+	await warte(0.5)
+	pruefe(sp.global_position.distance_to(bahn.fahrer.global_position) < 0.05 and sp.am_boden(), "… und steht fest auf dem Deck")
+	pruefe(not bahn.einstieg.aktiv and bahn.anzeige._kasten.visible, "die Fahranzeige ist da, der Hinweis zum Aufsteigen ist weg")
+	pruefe(not bahn.aufsteigen(sp), "zweimal aufsteigen geht nicht")
+	# Fahren: Hebel zwei Rasten zurück (nach Westen durch die Schachthalle), wieder auf Halt
+	for i in 3:
+		bahn.hebel_stellen(-1)
+	pruefe(bahn.hebel == -2, "der Fahrhebel hat zwei Rasten je Richtung")
+	await warte(1.5)
+	pruefe(bahn.tempo < -1.5 and bahn.gefahren > 1.0 and bahn.global_position.x < start.x - 1.0, "die Draisine fährt an (%.1f m/s)" % bahn.tempo)
+	pruefe(sp.global_position.distance_to(bahn.fahrer.global_position) < 0.12 and sp.platz == bahn.fahrer, "der Spieler fährt mit")
+	_hebel_auf(bahn, 0)
+	pruefe(await warte_bis(bahn.steht, 2.0), "Hebel auf Halt: Die Bahn bremst und steht")
+	# Absteigen in der Fahrt; ohne Fahrer rollt die Handdraisine nur aus
+	_hebel_auf(bahn, -2)
+	bahn.tempo = -4.0
+	await warte(0.1)
+	pruefe(bahn.absteigen(sp) and sp.platz == null and bahn.fahrer.frei(), "Abspringen geht auch in der Fahrt")
+	await warte(0.4)
+	var neben := bahn.global_transform.affine_inverse() * sp.global_position
+	pruefe(float(netz.ring_naechster(sp.global_position).abstand) > 0.9 and sp.global_position.y < 0.4, "man landet neben dem Gleis (%s)" % neben)
+	var v := bahn.tempo
+	await warte(1.0)
+	pruefe(bahn.tempo < 0.0 and bahn.tempo > v + 0.3, "ohne Fahrer rollt die Handdraisine aus (%.1f → %.1f)" % [v, bahn.tempo])
+	# Rammen ohne Räumer: Der Zombie stirbt, die Bahn verliert mehr als die halbe Fahrt
+	bahn.versetzen(ring, s0)
+	_spieler_hin(sp, bahn.global_position + Vector3(0, 0.7, 0), 1.0, false)
+	pruefe(bahn.aufsteigen(sp), "wieder aufsteigen")
+	await warte(0.3)
+	var opfer := _gleis_zombie(b, netz.punkt(ring, s0 - 5.0) + Vector3(0, 0.05, 0), 100.0)
+	await warte(0.1)
+	_hebel_auf(bahn, -2)
+	bahn.tempo = -Bahnwerte.TEMPO_HAND
+	pruefe(await warte_bis(func(): return bahn.rammstoesse >= 1, 3.0), "die Bahn erfasst den Zombie auf dem Gleis")
+	pruefe(not is_instance_valid(opfer) or opfer.ist_tot(), "… und überfährt ihn")
+	pruefe(absf(bahn.tempo) < Bahnwerte.TEMPO_HAND * 0.6, "ohne Räumer kostet das die halbe Fahrt (%.1f m/s)" % bahn.tempo)
+	# Ein Boss hält sie auf
+	_hebel_auf(bahn, 0)
+	await warte_bis(bahn.steht, 2.0)
+	bahn.versetzen(ring, s0)
+	var brocken := _gleis_zombie(b, netz.punkt(ring, s0 - 5.0) + Vector3(0, 0.05, 0), 100000.0)
+	brocken.boss = true
+	await warte(0.1)
+	var stoesse := bahn.rammstoesse
+	_hebel_auf(bahn, -2)
+	bahn.tempo = -Bahnwerte.TEMPO_HAND
+	pruefe(await warte_bis(func(): return bahn.rammstoesse > stoesse, 3.0) and bahn.steht(), "ein Boss auf dem Gleis hält die Bahn auf")
+	await warte(1.2)
+	pruefe(brocken.leben < 100000.0 and netz.ringweg(bahn.s, s0, 1.0) < 4.5, "er nimmt Schaden, aber sie kommt nicht vorbei (%.1f m)" % netz.ringweg(bahn.s, s0, 1.0))
+	brocken.queue_free()
+	_hebel_auf(bahn, 0)
+	# Weiche: verriegelt, solange die Bahn darauf steht; E am Hebel oder ein Schuss auf die Laterne stellt sie
+	var weiche: Weiche = b.anker.weiche_werkstatt
+	var werkstatt: Lokwerkstatt = b.anker.lokwerkstatt
+	var gleis := netz.abzweig("werkstatt")
+	var spitze: float = netz.abzweige[gleis - 1].s
+	var lang: float = netz.abzweige[gleis - 1].laenge
+	bahn.versetzen(ring, spitze + 1.0)
+	await warte(0.5)   # der Spieler fährt mit: Der Lokschuppen wacht auf
+	pruefe(not weiche.im_abzweig() and weiche.belegt() and weiche.punkt.hindernis(sp) == "Die Bahn steht auf der Weiche" and not weiche.umstellen(),
+		"steht die Bahn auf der Weiche, ist sie verriegelt")
+	bahn.versetzen(ring, spitze + 8.0)
+	await warte(0.1)
+	pruefe(weiche.punkt.benutzen(sp) and weiche.im_abzweig() and netz.gestellt(gleis) and weiche.umgestellt == 1, "E am Hebel stellt die Weiche in den Abzweig")
+	var laterne: Node3D = weiche.find_children("*", "StaticBody3D", false, false)[0]
+	pruefe(Schiessding.melden(laterne, laterne.global_position, Vector3(0, 0, -1), 30.0) == 1 and not weiche.im_abzweig(), "ein Schuss auf die Laterne wirft sie um")
+	weiche.stellen(true)
+	_hebel_auf(bahn, -2)
+	bahn.tempo = -4.0
+	pruefe(await warte_bis(func(): return bahn.gleis == gleis, 5.0), "rückwärts über die Weiche rollt die Bahn ins Werkstattgleis")
+	var schlaege := [0]
+	bahn.angeschlagen.connect(func(_w: float) -> void: schlaege[0] += 1)
+	pruefe(await warte_bis(func(): return schlaege[0] > 0, 6.0) and absf(bahn.s - (lang - 0.45 - bahn.halb())) < 0.1, "der Prellbock hält sie auf (bei %.2f m)" % bahn.s)
+	pruefe(bahn.halt_grund == "Gleisende", "die Anzeige nennt den Grund („%s“)" % bahn.halt_grund)
+	_hebel_auf(bahn, 0)
+	await warte(0.1)
+	pruefe(bahn.halt_grund == "", "mit dem Fahrhebel auf Halt ist der Grund wieder weg")
+	# Lokwerkstatt: Ausbau am Kran
+	bahn.versetzen(gleis, 3.0)
+	pruefe(werkstatt.hindernis("pflug") == "Die Bahn muss unter dem Kran stehen", "bestellen geht nur, wenn die Bahn unter dem Kran steht")
+	bahn.versetzen(gleis, werkstatt.halt + 1.5)
+	pruefe(werkstatt.hindernis("pflug") == "" and bahn.halb() == Grubenbahn.HALB, "ungefähr unter dem Kran genügt")
+	b.konto.gutschrift(20000)
+	var stand := b.konto.stand
+	werkstatt.eile = 8.0
+	var p: Kaufpunkt = werkstatt.punkte.pflug
+	pruefe(p.kosten == Bahnwerte.preis("pflug") and p.benutzen(sp) and b.konto.stand == stand - p.kosten, "E am Schienenräumer kostet %d Punkte" % p.kosten)
+	pruefe(werkstatt.arbeitet == "pflug" and bahn.gesperrt, "der Kran beginnt, die Werkstatt hält die Bahn fest")
+	pruefe((werkstatt.punkte.akku as Kaufpunkt).hindernis(sp) == "Der Kran arbeitet", "ein zweites Teil muss warten")
+	bahn.hebel_stellen(1)
+	pruefe(bahn.hebel == 0, "solange stellt niemand den Fahrhebel")
+	pruefe(await warte_bis(func(): return bahn.hat("pflug"), 10.0), "der Kran setzt den Schienenräumer auf")
+	pruefe(absf(bahn.s - werkstatt.halt) < 0.05, "die Werkstatt hat die Bahn genau unter den Kran gezogen (%.2f m daneben)" % absf(bahn.s - werkstatt.halt))
+	pruefe(not p.aktiv and not werkstatt._halter.has("pflug") and bahn.halb() == Grubenbahn.HALB_PFLUG, "das Teil ist von der Palette an die Bahn gewandert")
+	pruefe(await warte_bis(func(): return werkstatt.arbeitet == "" and not bahn.gesperrt, 6.0), "danach gibt die Werkstatt die Bahn frei")
+	pruefe((werkstatt.punkte.akku as Kaufpunkt).benutzen(sp), "der Akkutrog von Lok 9 ist als Nächstes dran")
+	pruefe(await warte_bis(func(): return bahn.hat("akku"), 10.0) and not bahn._wippe.visible, "mit dem Akkutrog verschwindet die Wippe")
+	await warte_bis(func(): return werkstatt.arbeitet == "", 6.0)
+	bahn.absteigen(sp)
+	await warte(0.3)
+	pruefe(bahn.fahrer.frei() and bahn.angetrieben(), "mit Akku fährt die Bahn auch ohne Fahrer")
+	pruefe(bahn.ausbauen("licht") and bahn.ausbauen("geschuetz") and not bahn.ausbauen("licht"), "Scheinwerfer und Bordgeschütz, keiner zweimal")
+	pruefe(not werkstatt._halter.has("licht") and not (werkstatt.punkte.geschuetz as Kaufpunkt).aktiv and bahn.geschuetz != null and bahn._strahler.size() == 2,
+		"was an der Bahn sitzt, liegt nicht mehr in der Werkstatt")
+	# hinaus auf den Ring, Weiche zurück
+	_hebel_auf(bahn, 2)
+	pruefe(await warte_bis(func(): return bahn.gleis == ring and not weiche.belegt(), 8.0), "vorwärts fährt sie aus der Werkstatt zurück auf den Ring")
+	_hebel_auf(bahn, 0)
+	await warte_bis(bahn.steht, 3.0)
+	weiche.stellen(false)
+	# Rammen mit Räumer: drei Zombies, kaum Fahrtverlust
+	bahn.versetzen(ring, s0)
+	_spieler_hin(sp, bahn.global_position + bahn.global_basis.x * 2.5 + Vector3(0, 0.05, 0), 1.0, false)
+	await warte(0.4)
+	var reihe: Array[Zombie] = []
+	for i in 3:
+		reihe.append(_gleis_zombie(b, netz.punkt(ring, s0 - 5.5 - i * 1.8) + Vector3(0, 0.05, 0), 600.0))
+	await warte(0.1)
+	stoesse = bahn.rammstoesse
+	_hebel_auf(bahn, -2)
+	bahn.tempo = -Bahnwerte.TEMPO_AKKU
+	pruefe(await warte_bis(func(): return bahn.rammstoesse >= stoesse + 3, 3.0), "der Schienenräumer räumt drei Zombies vom Gleis")
+	pruefe(reihe.all(func(z: Zombie) -> bool: return not is_instance_valid(z) or z.ist_tot()) and absf(bahn.tempo) > Bahnwerte.TEMPO_AKKU * 0.7,
+		"… alle tot, die Fahrt bleibt (%.1f m/s)" % bahn.tempo)
+	_hebel_auf(bahn, 0)
+	await warte_bis(bahn.steht, 3.0)
+	# Wer auf dem Gleis steht, wird erfasst und beiseite gestoßen
+	bahn.versetzen(ring, s0)
+	_spieler_hin(sp, netz.punkt(ring, s0 - 6.0) + Vector3(0, 0.05, 0), 1.0, false)
+	await warte(0.3)
+	var leben := sp.gesundheit.wert
+	_hebel_auf(bahn, -2)
+	bahn.tempo = -5.0
+	pruefe(await warte_bis(func(): return float(netz.ring_naechster(sp.global_position).abstand) > 0.9, 3.0), "wer auf dem Gleis steht, wird beiseite gestoßen")
+	pruefe(leben - sp.gesundheit.wert <= Bahnwerte.SPIELER_SCHADEN_MAX + 0.01 and not sp.tot, "… und kommt mit Blessuren davon (%.0f)" % (leben - sp.gesundheit.wert))
+	_hebel_auf(bahn, 0)
+	await warte_bis(bahn.steht, 3.0)
+	# Frei auf dem Deck stehen: Die Bahn nimmt einen mit
+	bahn.versetzen(ring, s0)
+	_spieler_hin(sp, bahn.global_position + bahn.global_basis.z * 1.1 + Vector3(0, Grubenbahn.SCHIENE + Grubenbahn.DECK + 0.05, 0), 1.0, false)
+	await warte(0.5)
+	pruefe(sp.is_on_floor() and sp.platz == null and sp.global_position.y > 0.5, "man kann auch frei auf dem Deck stehen (%.2f)" % sp.global_position.y)
+	var weit := bahn.gefahren
+	_hebel_auf(bahn, -1)
+	await warte(2.0)
+	var lokal := bahn.global_transform.affine_inverse() * sp.global_position
+	pruefe(bahn.gefahren > weit + 3.0 and absf(lokal.x) < 0.7 and absf(lokal.z) < 1.7 and lokal.y > 0.4, "… und wird mitgenommen (%.1f m, steht bei %s)" % [bahn.gefahren - weit, lokal])
+	_hebel_auf(bahn, 0)
+	await warte_bis(bahn.steht, 3.0)
+	# Geschlossenes Schott
+	var zu := {}
+	for e: Dictionary in bahn.sperren:
+		if not (e.schott as Schott).offen:
+			zu = e
+			break
+	pruefe(not zu.is_empty(), "auf dem Ring ist noch ein Schott geschlossen")
+	if not zu.is_empty():
+		var schott: Schott = zu.schott
+		bahn.versetzen(ring, fposmod(float(zu.s) - 9.0, netz.laenge))
+		_spieler_hin(sp, bahn.global_position + Vector3(0, 0.7, 0), 1.0, false)
+		bahn.aufsteigen(sp)
+		await warte(0.5)
+		schlaege[0] = 0
+		_hebel_auf(bahn, 2)
+		bahn.tempo = 6.0
+		pruefe(await warte_bis(func(): return schlaege[0] > 0, 4.0), "ein geschlossenes Schott hält die Bahn auf")
+		var davor := netz.ringweg(bahn.s, zu.s, 1.0) - bahn.halb()
+		pruefe(davor > 0.1 and davor < 0.5, "sie steht mit der Spitze knapp davor (%.2f m)" % davor)
+		await warte(0.2)
+		pruefe(bahn.halt_grund == "Schott geschlossen" and bahn.anzeige._grund.text == bahn.halt_grund, "die Fahranzeige sagt, warum sie steht („%s“)" % bahn.halt_grund)
+		schott.oeffnen()
+		pruefe(await warte_bis(func(): return netz.ringweg(zu.s, bahn.s, 1.0) > 3.0 and netz.ringweg(zu.s, bahn.s, 1.0) < 40.0, 8.0), "ist es offen, fährt sie hindurch")
+		pruefe(bahn.halt_grund == "", "und der Grund ist weg")
+		_hebel_auf(bahn, 0)
+		await warte_bis(bahn.steht, 3.0)
+		bahn.absteigen(sp)
+	# Platz wechseln, Bordgeschütz
+	bahn.versetzen(ring, s0)
+	_spieler_hin(sp, bahn.global_position + Vector3(0, 0.7, 0), 1.0, false)
+	await warte(0.3)
+	pruefe(bahn.aufsteigen(sp) and bahn.platz_wechseln(sp) and sp.platz == bahn.schuetze and bahn.fahrer.frei(), "Platzwechsel vom Fahrer zum Schützen")
+	sp._blick = Vector2(180.0, -9.5)
+	await warte(0.5)
+	pruefe(sp.waffe.ruht and not sp.waffe.kann_schiessen(), "am Bordgeschütz ruht die eigene Waffe")
+	var ziel := _gleis_zombie(b, Vector3(sp.global_position.x, 0.05, sp.global_position.z + 6.0), 5000.0)
+	await warte(0.2)
+	var kanone := bahn.geschuetz
+	kanone._schuss(sp)
+	pruefe(kanone.schuesse == 1 and ziel.leben < 5000.0, "das Bordgeschütz trifft, wohin man schaut (%.0f Schaden)" % (5000.0 - ziel.leben))
+	for i in 40:
+		kanone._schuss(sp)
+	pruefe(kanone.ueberhitzt and kanone.hitze >= 1.0, "Dauerfeuer überhitzt es")
+	kanone.hitze = Bahnwerte.GESCHUETZ_FREI + 0.05
+	kanone._seit = 1.0
+	pruefe(await warte_bis(func(): return not kanone.ueberhitzt, 1.5), "abgekühlt schießt es wieder")
+	pruefe(bahn.platz_wechseln(sp) and sp.platz == bahn.fahrer, "zurück an den Fahrhebel")
+	await warte(0.2)
+	pruefe(not sp.waffe.ruht, "dort hat man die eigene Waffe wieder")
+	ziel.queue_free()
+	bahn.absteigen(sp)
+	# Seilbahn: Nord → Insel → Süd, dann die leere Gondel zurückrufen
+	var sb := b.seilbahn
+	var nord := sb.masten[Seilbahn.NORD]
+	var mitte := BunkerPlan.krater_mitte()
+	_spieler_hin(sp, nord + Vector3(1.4, 0.05, 0.0), 1.0, false)
+	await warte(0.6)
+	var hebel_nord: Kaufpunkt = sb.punkte[0]
+	pruefe(sb.stand == Seilbahn.NORD and not sb.faehrt() and hebel_nord.text == "Seilbahn: zur Förderinsel" and hebel_nord.hindernis(sp) == "",
+		"die Gondel wartet am Nordbalkon")
+	pruefe(sb.punkte[1].text == "Gondel rufen" and sb.punkte[3].text == "Gondel rufen", "an den anderen Stationen ruft der Hebel sie")
+	pruefe(sp.is_on_floor() and absf(sp.global_position.y) < 0.3, "der Balkon trägt (%.2f)" % sp.global_position.y)
+	pruefe(hebel_nord.benutzen(sp) and sp.platz == sb.plaetze[0] and sb.ziel == Seilbahn.INSEL, "E am Hebel: einsteigen, Ziel Förderinsel")
+	pruefe(hebel_nord.hindernis(sp) == "Du fährst schon mit", "wer drin steht, zieht den Hebel nicht noch einmal")
+	pruefe(await warte_bis(sb.faehrt, 2.0), "nach der Glocke fährt die Gondel ab")
+	await warte(1.5)
+	pruefe(sp.platz != null and sp.global_position.distance_to(sb.plaetze[0].global_position) < 0.15 and sp.global_position.z > nord.z + 3.0,
+		"der Spieler schwebt mit über den Krater")
+	pruefe(await warte_bis(func(): return sb.stand == Seilbahn.INSEL, 10.0), "sie hält an der Förderinsel")
+	pruefe(await warte_bis(func(): return sp.platz == null, 1.5), "dort steigen alle aus")
+	await warte(0.6)
+	pruefe(absf(sp.global_position.y - BunkerPlan.INSEL_Y) < 0.3 and sp.is_on_floor()
+		and Vector2(sp.global_position.x - mitte.x, sp.global_position.z - mitte.z).length() < BunkerPlan.INSEL_RADIUS, "… auf die Plattform der Insel (%s)" % sp.global_position)
+	var nach_sued: Kaufpunkt = sb.punkte[2]
+	pruefe(nach_sued.text == "Seilbahn: zum Südbalkon" and sb.punkte[1].text == "Seilbahn: zum Nordbalkon" and nach_sued.benutzen(sp), "von der Insel geht es in beide Richtungen")
+	pruefe(await warte_bis(func(): return sb.stand == Seilbahn.SUED and sp.platz == null, 12.0), "Fahrt zum Südbalkon")
+	await warte(0.6)
+	pruefe(absf(sp.global_position.y) < 0.3 and sp.is_on_floor() and BunkerPlan.bereich_von(sp.global_position + Vector3(0, 0.5, 0)) == BunkerPlan.KRATER,
+		"am Südbalkon steht man wieder auf festem Boden (%s)" % sp.global_position)
+	pruefe(hebel_nord.text == "Gondel rufen" and hebel_nord.benutzen(sp) and sp.platz == null, "der Hebel im Norden ruft die leere Gondel")
+	pruefe(await warte_bis(func(): return sb.stand == Seilbahn.NORD, 16.0) and not sb.besetzt() and sb.fahrten == 3, "sie kommt leer zurück (%d Fahrten)" % sb.fahrten)
+	bahn.versetzen(ring, s0)
+	_spieler_hin(sp, zurueck, 1.0, false)
+	await warte(0.2)
+	b.regie.statistik.kills = kills_vorher
 	b.regie.set_physics_process(true)
 
 

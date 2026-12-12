@@ -7,6 +7,7 @@ extends Grubenbau
 
 
 func alles() -> void:
+	bunker.anker["bahnnetz"] = Bahnnetz.kristallgrube()   # Gleisnetz der Grubenbahn: Ring und Werkstattgleis (fahrzeuge/)
 	Gleis.new(bunker).alles()
 	Krater.new(bunker).alles()
 	Fuellort.new(bunker).alles()

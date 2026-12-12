@@ -116,6 +116,11 @@ func oeffnen() -> void:
 	frei.tween_callback(_durchgang_frei)
 
 
+## Ist das Schott so weit oben, dass die Grubenbahn darunter durchpasst?
+func durchfahrt_frei() -> bool:
+	return offen and _platte.position.y > hoehe - 0.6
+
+
 func _durchgang_frei() -> void:
 	_koerper.collision_layer = 0
 	geoeffnet.emit(self)

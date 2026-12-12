@@ -102,8 +102,6 @@ func _bahnsteig() -> void:
 	_schild("letzte Ausfahrt: —", plan + Vector3(0, -0.42, 0.055), Vector3(0, 0, 1), 0.0026, Color(0.9, 0.35, 0.25, 0.9))
 	# Die Draisine steht am Bahnsteig (fahren kann man sie mit der Grubenbahn)
 	var wagen := Vector3(6.6, 0.0, 2.8)
-	_req("draisine", wagen, 90.0, {}, false)
-	_klotz(wagen, Vector3(2.3, 0.62, 1.3))
 	bunker.anker["draisine"] = wagen
 	# Wartebank an der Nordwand, Kisten für die Seilfahrt
 	_req("kauenbank", _wand("n", 5.2) + Vector3(0, 0, 0.5), 0.0, {}, true, Vector3.ONE, AABB(Vector3(-1.3, 0, -0.3), Vector3(2.6, 0.5, 0.6)))

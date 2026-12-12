@@ -180,10 +180,22 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Geröll) zum **Fundort**, wo man die erste Ader fand (Barbaraschrein, der tote Hauer). In den **Krater** führt zu Fuß nur das
   Schott im Stimmlabor: Ein Steg schraubt sich an der Wand einmal herum bis zur Mutterader am Grund, eine Hängebrücke führt auf
   die Förderinsel in der Mitte; wer sich traut, springt als Abkürzung hinunter. Von Schachthalle, Kaue und Reaktor schaut man
-  über Balkone hinein (dort halten später die Seilbahnen). Schotte kosten 750 bis 2500, Alter Stollen und Krater am meisten.
+  über Balkone hinein (am Nord- und Südbalkon hält die Seilbahn). Schotte kosten 750 bis 2500, Alter Stollen und Krater am meisten.
   Im Alten Stollen, im Krater (auf der Förderinsel) und in der Funkzentrale liegt je eine Sicherung; erst mit allen drei lässt
   sich die Waffenkammer (5000) öffnen: Sturmgewehr und eine Munitionskiste. Im Lazarett gibt es einmal die Aufbauspritze
   (+50 Leben, 2500)
+- **Grubenbahn** (`fahrzeuge/`): Am Bahnsteig der Schachthalle steht eine Handdraisine, mit E steigt man auf. Zwei Plätze:
+  Der Fahrer stellt den Fahrhebel (vor/zurück, zwei Rasten je Richtung, bleibt stehen), der Schütze vorn hat freies Schussfeld;
+  links/rechts wechselt den Platz, Springen steigt ab. Beide schießen, werfen und laden wie zu Fuß. Die Bahn fährt den ganzen
+  Gleisring durch alle Stationen (263 m). Geschlossene Schotte halten sie auf, Zombies auf dem Gleis werden gerammt (kostet
+  ohne Räumer die halbe Fahrt, Bosse halten sie an), wer zu Fuß im Weg steht, wird beiseite gestoßen. Das Fahrgeräusch lockt
+  Zombies an. Im Lokschuppen führt eine **Handweiche** (E am Hebel oder ein Schuss auf die Laterne) aufs Werkstattgleis unter
+  den **Kran**: Dort wird die Draisine Stück für Stück zur Lok ausgebaut. Akkuantrieb (2500: fährt von selbst, fast doppelt so
+  schnell, leiser), Schienenräumer (2000), Scheinwerfer (1000), Bordgeschütz (4500: am Schützenplatz, ohne Munition, wird heiß).
+  Der Kran holt das Teil von der Palette und setzt es auf die Bahn
+- **Seilbahn** über den Krater: Eine Gondel für vier pendelt zwischen Nordbalkon, Förderinsel und Südbalkon. Hebel am
+  Fahrstand (E) heißt einsteigen und abfahren, steht die Gondel woanders, ruft er sie. Am Ziel steigen alle aus. Ohne Strom
+  läuft sie langsam an der Handwinde
 - **Stimmring** (`maps/bunker/kristallgrube/stimmring.gd`): An der Stimmgabel im Stimmlabor schlägt man den Kristall an (E,
   kostenlos). Eine Welle läuft durch den Raum, alle Zombies im Umkreis von 11 m stehen 2,6 Sekunden wie angenagelt. Der Ton
   trägt aber 32 m weit durch die Stollen und lockt alles an, was ihn hört; danach schwingt der Kristall 40 Sekunden aus
@@ -472,7 +484,8 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
-| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
+| Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `bahn`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
+| Fahrzeuge (Grubenbahn, Seilbahn, Weichen, Lokwerkstatt) | `fahrzeuge/`: Zahlen in `Bahnwerte`, Gleise in `Bahnnetz` (Ring und Abzweige, neue Abzweige in `Bahnnetz.kristallgrube()` mit einer `Weiche` bei der Station), Mitfahren über `Platz`, Aufstellen in `Fuhrpark`; Modelle in `blender/bunker/bahn.py`, Klänge in `klang/bahnklang.gd` (backen mit `backen.gd -- bahn`) |
 | Neue Map | `maps/<name>/` mit `<name>.tscn` und `<name>.gd`, gebaut mit `maps/baukasten/`; im Hauptmenü als Eintrag in `Hauptmenue.EINTRAEGE` |
 | Herausforderung, Lackierung | Eintrag in `Herausforderungen.LISTE` bzw. `LACKIERUNGEN` (`herausforderungen/`) |
 | Menüs, Anzeigen | `ui/` |

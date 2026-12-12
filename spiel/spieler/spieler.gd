@@ -66,6 +66,7 @@ var prallschild: Prallschild      ## Prallschild im Bild (entsteht beim ersten L
 var tot := false
 ## Kaufpunkt, auf den der Spieler gerade schaut und der nah genug ist (oder null)
 var kaufpunkt: Kaufpunkt
+var platz: Platz                  ## Platz auf einem Fahrzeug (fahrzeuge/platz.gd): steht fest darauf und fährt mit
 
 var _blick := Vector2.ZERO        ## x = Gier (Grad), y = Nick (Grad)
 var _kamera_feder := Feder.new(160.0, 18.0)   ## Rückstoß und Stöße der Kamera (Grad: Nick, Gier, Rollen)
@@ -191,6 +192,9 @@ func blick_drehen(dreh: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	tarnung.uhr += delta
+	if platz != null:
+		_mitfahren(delta)
+		return
 	var steuert := Steuerung.ist_gefangen() and not tot
 	var eingabe := Input.get_vector("links", "rechts", "vor", "zurueck") if steuert else Vector2.ZERO
 	# Gamepad: Sprint einrasten (Stick gedrückt halten und zugleich laufen ist unbequem); löst sich, wenn man langsamer wird
@@ -291,7 +295,7 @@ func _process(delta: float) -> void:
 	var rutsch := rutschen.anteil()
 	var hoehe := 0.35 if tot else (KOPF_RUTSCHEN if rutschen.aktiv else (KOPF_DUCKEN if _duckt else KOPF_STEHEN))
 	var zielt := waffe.zielen if waffe else 0.0
-	var wipp := clampf(horizontal_tempo() / TEMPO_GEHEN, 0.0, 1.6) * lerpf(1.0, 0.25, zielt) * (1.0 - rutsch) if is_on_floor() else 0.0
+	var wipp := clampf(horizontal_tempo() / TEMPO_GEHEN, 0.0, 1.6) * lerpf(1.0, 0.25, zielt) * (1.0 - rutsch) if am_boden() else 0.0
 	_kopf_hoehe = lerpf(_kopf_hoehe, hoehe, 1.0 - exp(-delta * (2.5 if tot else (16.0 if rutschen.aktiv else 12.0))))
 	var fuesse := get_global_transform_interpolated().origin
 	kopf.global_position = fuesse + Vector3(0, _kopf_hoehe - absf(sin(schritt_phase)) * 0.035 * wipp - ease(_landung, 0.5) * 0.08, 0)
@@ -300,7 +304,7 @@ func _process(delta: float) -> void:
 		+ RUTSCH_NEIGUNG * rutsch + (_todes_neigung if tot else 0.0)
 	# Waffenhaltung und Sichtfeld folgen der Bewegung
 	var lokal := Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * Vector3(velocity.x, 0.0, velocity.z)
-	haltung.tick(delta, _blick_dreh, lokal, is_on_floor(), zielt, 1.0 if sprintet() else 0.0, rutsch, schritt_phase)
+	haltung.tick(delta, _blick_dreh, lokal, am_boden(), zielt, 1.0 if sprintet() else 0.0, rutsch, schritt_phase)
 	_blick_dreh = Vector2.ZERO
 	var fov_ziel := (FOV_SPRINT if sprintet() else 0.0) + FOV_RUTSCHEN * rutsch
 	_fov = lerpf(_fov, 0.0 if tot else fov_ziel, 1.0 - exp(-delta * 7.0))
@@ -425,12 +429,41 @@ func sterben() -> void:
 	gesundheit.wert = 0.0
 	kaufpunkt = null
 	_todes_neigung = randf_range(-35.0, 35.0)
+	if platz != null and is_instance_valid(platz):
+		platz.freigeben()
+	platz = null
 	if waffe:
 		waffe.visible = false
 	gestorben.emit()
 
 
 ## Sucht den nächsten Kaufpunkt in Reichweite, auf den die Kamera ungefähr zeigt.
+## Auf einem Platz (Grubenbahn, Gondel): Der Spieler steht fest darauf und fährt mit. Gehen, Springen und Ducken ruhen;
+## das Fahrzeug liest die Tasten selbst (Fahrhebel, Platz wechseln, absteigen).
+func _mitfahren(delta: float) -> void:
+	if not is_instance_valid(platz) or platz.spieler != self:
+		platz = null
+		return
+	if rutschen.aktiv:
+		rutschen.beenden()
+	_duckt = false
+	_sprint_fest = false
+	_sprung_wunsch = 0.0
+	velocity = Vector3.ZERO
+	global_position = platz.fuss(delta)
+	_blick.x += platz.gier_schritt()
+	_boden_zeit = 0.0
+	_war_am_boden = true
+	_form.height = move_toward(_form.height, 1.8, delta * 4.0)
+	get_child(0).position.y = _form.height / 2.0
+	_neigung = lerpf(_neigung, 0.0, 1.0 - exp(-delta * 8.0))
+
+
+## Steht der Spieler (auf dem Boden oder auf einem Platz)? Für Waffenhaltung und Streuung.
+func am_boden() -> bool:
+	return platz != null or is_on_floor()
+
+
 func _kaufpunkt_suchen() -> void:
 	kaufpunkt = null
 	var auge := kamera.global_position
