@@ -1,7 +1,8 @@
 class_name Schichtzettel
 extends VBoxContainer
 ## Schichtzettel im HUD (links oben): die Marke, die man trägt, und darunter die Ausbauten aus den Stationsmaschinen,
-## jeder in der Farbe seines Zweigs. Ohne Marke und Ausbau bleibt er unsichtbar.
+## jeder in der Farbe seines Zweigs; darunter, sobald man ihr auf der Spur ist, der Stand der Geheimquest. Ohne Marke,
+## Ausbau und Quest bleibt er unsichtbar.
 
 const SCHRIFT := 17
 
@@ -35,6 +36,12 @@ func zeilen() -> Array:
 	for kennung in schicht.ausbauten:
 		var a: Dictionary = Zweige.AUSBAUTEN[kennung]
 		liste.append(["· " + tr(a.name), (Zweige.ZWEIGE[a.zweig].farbe as Color).lightened(0.35)])
+	# Geheimquest (quest/questwerk.gd): erst sichtbar, wenn man ihr auf der Spur ist
+	var quest: Questwerk = schicht.bunker.quest if schicht.bunker != null else null
+	if quest != null:
+		var zeilen_quest := quest.zettel()
+		for i in zeilen_quest.size():
+			liste.append([zeilen_quest[i], Color(0.6, 0.93, 1.0) if i == 0 else Color(0.78, 0.9, 0.95)])
 	return liste
 
 

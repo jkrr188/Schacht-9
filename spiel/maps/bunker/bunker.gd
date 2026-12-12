@@ -25,6 +25,7 @@ var talente: Talente         ## Skilltree-Knoten, die während der Partie wirken
 var strom_abfangen := false  ## der Stromhebel schaltet nicht selbst, sondern meldet nur (stromhebel_gezogen)
 var schicht: Schichtwerk     ## Marke und Ausbauten der Schicht in der Kristallgrube (schicht/schichtwerk.gd)
 var grusel: Grubengrusel     ## Lauernde, Schreckmomente, Ereignisse der Grube, Strom-Show (grusel/grubengrusel.gd)
+var quest: Questwerk         ## Geheimquest „Die letzte Schicht“ mit Obersteiger und Mutterader (quest/questwerk.gd)
 var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
@@ -158,6 +159,8 @@ func _ready() -> void:
 	hud.add_child(Schichtzettel.new().verbinden(schicht))
 	grusel = Grubengrusel.new().einrichten(self)
 	add_child(grusel)
+	quest = Questwerk.new().einrichten(self)
+	add_child(quest)
 	licht.strom_ist_an.connect(_strom_ist_an)
 
 
@@ -939,6 +942,9 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 			var zuschlag := Geisterschicht.splitter_bonus(int(statistik.splitter))
 			Steuerung.skilltree.splitter += zuschlag
 			statistik["splitter"] += zuschlag
+	if statistik.get("sieg", false):   # Geheimquest geschafft: Die Mutterader ist zerschlagen
+		Steuerung.skilltree.splitter += LetzteSchicht.SIEG_SPLITTER
+		statistik["splitter"] += LetzteSchicht.SIEG_SPLITTER
 	statistik["funde"] = talente.funde   # schon beim Einsammeln gutgeschrieben (Kernmagnet)
 	statistik["splitter"] += talente.funde
 	statistik["erfolge"] = Steuerung.partie_melden(statistik)   # Bestwerte und Herausforderungen (fürs Endbild)

@@ -141,6 +141,43 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
 - Sichtkontrolle: `foto.gd gegner=kumpel verwest=1 lauern=mix`, `lauerer=x:z:gier:liegt` oder `lauerer=kaue:3`,
   `grubenlampe=1`, `ereignis=grubengas ereignisort=x:z ereigniszeit=4`.
 
+## Quest: Die letzte Schicht (`spiel/quest/`)
+Die Geheimquest der Kristallgrube. Niemand sagt einem, dass es sie gibt: Wer ein Tonband abspielt, ist ihr auf der
+Spur, ab dann steht sie im Schichtzettel. Am Ende steht ein **Sieg** (die Partie endet mit eigenem Endbild).
+
+- **Geschichte:** Schicht 3 unter Obersteiger Vollrath hat die Mutterader angebohrt, die Ader hat geantwortet. Vollrath
+  hat sie mit einem Eisenpfropfen verschlossen und die Haspel verriegelt. Sechs Tonbänder (`LetzteSchicht.BAENDER`:
+  Schachthalle, Brecherhalle, Stimmlabor, Lazarett, Kaue, Fundort) erzählen das mit Untertiteln (`ui/tonbandtext.gd`)
+  und nennen dabei die Zahlen dieser Partie.
+- **Ablauf** (`LetzteSchicht.Schritt`, Logik ohne Szene in `letzte_schicht.gd`, geführt vom `Questwerk` = `bunker.quest`):
+  1. *Suchen:* Bänder hören (Punkte beim ersten Mal).
+  2. *Einstellen:* drei Schieber (`Stellrad` in Brecherhalle, Turbinenhalle, Kristallreaktor) auf die Stellung vom Band
+     drehen (1 bis 5, nach 5 kommt 1). Stehen alle drei, rasten sie ein.
+  3. *Rätsel:* vier Klangstäbe im Stimmlabor (`Klangstab`, auch anschießbar) in der Folge vom Band schlagen. Eine falsche
+     Folge gibt einen Misston, den die Grube hört (`Tarnung.laerm`), und beginnt von vorn.
+  4. *Verteidigen:* Die Haspel auf der Förderinsel läuft 60 Sekunden, aber nur, solange jemand bei ihr steht (sonst
+     läuft das Seil langsam zurück). Auf dem Steg stehen Tote auf und stürmen zur Insel, bei der Hälfte kommt ein
+     Schichtführer. Der Pfropfen steigt am Seil aus der Ader.
+  5. *Obersteiger:* Vollrath steigt mit herauf (Boss, `gegner/boss/obersteiger.gd`): Kristallsaat (Sporne dort, wo man
+     gleich steht, mit Vorwarnung), Schichtruf (Tote stehen um ihn auf und fallen mit ihm), bei zwei Dritteln und einem
+     Drittel fährt er in den Fels und bricht woanders heraus. Schwachstelle: der Kristall in seinem Rücken.
+  6. *Mutterader* (`mutterader.gd`, am Kratergrund): drei Phasen (Farbe wechselt, auch am großen Kristall). Das Herz
+     ist von einer Schale umschlossen; erst wenn die drei `Adernknoten` am Grund zerschlagen sind, liegt es 14 Sekunden
+     frei. Je Phase fällt es höchstens bis zur Schwelle (66 %, 33 %). Angriffe: Kristallsaat, Pulswelle (Ring über den
+     Grund, drüber springen), Brut aus dem Grund; in der letzten Phase steigt das Wasser. Granaten treffen Knoten und
+     Herz (`Mutterader.druck`). Solange sie kämpft, ruhen die Wellen (`Regie.endkampf`).
+  7. *Sieg:* Die Kristalle der Grube verlöschen, `Regie.sieg` beendet die Partie; 30 Kernsplitter dazu.
+- **Zwischenbosse:** Der Schichtführer (`gegner/boss/schichtfuehrer.gd`, treibt Zombies im Umkreis an; fällt er, stocken
+  sie) führt in der Kristallgrube auch die Wellen 3, 8, 13 … an (`Wellen.ist_zwischenwelle`).
+- **Bau:** `questbau.gd` stellt die Geräte am Ende von `Kristallgrube.alles()` auf (Plätze als Konstanten dort) und
+  legt sie in `bunker.anker.quest`. Modelle in `blender/bunker/quest.py`, Ausrüstung der Bosse in `blender/gegner.py`,
+  Klänge in `klang/questklang.gd` (`backen.gd -- quest`).
+- **Koop:** Wer bei der Haspel steht und wen die Ader angreift, läuft über `Questwerk.alle_spieler()`.
+- Im Run gibt es die Quest nicht (die Geräte bleiben stumm).
+- Alle Zahlen (Leben, Pausen, Schaden, Dauer der Haspel) sind geschätzt und nicht probegespielt.
+- Sichtkontrolle: `foto.gd quest=band:2`, `quest=haspel:0.6`, `quest=obersteiger`, `quest=ader:2:offen` (auch `:puls`,
+  `:saat`), `quest=sieg`, dazu `questzeit=2.0`; Bosse einzeln mit `gegner=obersteiger,schichtfuehrer gegnerraum=kantine`.
+
 ## Was noch kommt
 1. ✓ Neuer Grundriss: Krater, Stollen, Stationen mit eigenen Hüllen, Blender-Modelle; alles Bestehende umgezogen.
 2. ✓ Grubenbahn (selbst fahren: Fahrhebel, Weiche, erst Handdraisine, dann Lok mit Räumer, Scheinwerfer, Bordgeschütz;
@@ -150,6 +187,7 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
    Turbinenhalle): `doku/run-modus.md`.
 4. ✓ Grusel: Zombies verwest und zerfetzt, Totstellen und Lauern, dosierte Klänge; lebendige Grube (Steinschlag, Grubengas,
    singende Kristalle, steigendes Wasser), Strom-Show, Grubenlampe am Helm: siehe „Grusel“.
-5. Geheimquest „Die letzte Schicht“, Zwischenbosse, Finale an der Förderinsel (Obersteiger, dann Mutterader) mit Sieg.
+5. ✓ Geheimquest „Die letzte Schicht“, Zwischenbosse, Finale an der Förderinsel (Obersteiger, dann Mutterader) mit Sieg:
+   siehe „Quest“.
 
 Alles wird für vier Spieler mitgedacht (Endziel: Koop zu viert).

@@ -136,6 +136,15 @@ const SORTEN := {
 		"haut": Color(0.66, 0.64, 0.64), "haare": Color(0.03, 0.03, 0.03), "augen": Color(1.0, 0.15, 0.1),
 		"oben": "sakko", "stoff": Color(0.2, 0.03, 0.045), "aermel": "lang", "hose": Color(0.03, 0.03, 0.035),
 		"schuhe": Color(0.02, 0.02, 0.02), "extras": ["fliege"]},
+	# Kristallgrube: Schichtführer (kleiner Boss) und Obersteiger der Geheimquest (quest/)
+	"schichtfuehrer": {"skelett": "schwer", "skala": 1.2, "kopf": 0.35, "arm": 0.18, "bein": 0.21, "tiefe": 0.36,
+		"haut": Color(0.38, 0.39, 0.34), "glatze": true, "augen": Color(1.0, 0.6, 0.2),
+		"oben": "overall", "aermel": "lang", "hose": Color(0.14, 0.13, 0.12), "schuhe": Color(0.06, 0.05, 0.04),
+		"extras": ["naht", "werkzeuggurt"]},
+	"obersteiger": {"skelett": "schlank", "skala": 1.5, "kopf": 0.31, "arm": 0.135, "bein": 0.17, "tiefe": 0.27,
+		"haut": Color(0.5, 0.56, 0.58), "glatze": true, "augen": Color(0.45, 0.95, 1.0), "kern": Color(0.4, 0.9, 1.0),
+		"oben": "uniform", "stoff": Color(0.05, 0.05, 0.06), "aermel": "lang", "hose": Color(0.05, 0.05, 0.06),
+		"schuhe": Color(0.03, 0.03, 0.03), "extras": ["guertel", "naht", "kern"]},
 	# Endboss des Run-Modus (gegner/boss/reaktorwesen.gd): ein Koloss mit glühendem Kern in der Brust
 	"reaktorwesen": {"skelett": "schwer", "skala": 1.2, "kopf": 0.36, "arm": 0.19, "bein": 0.22, "tiefe": 0.4,
 		"haut": Color(0.38, 0.5, 0.53), "glatze": true, "augen": Color(0.35, 0.95, 1.0), "kern": Color(0.35, 0.95, 1.0),

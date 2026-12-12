@@ -294,6 +294,8 @@ static func lage_von(szene: Node) -> Dictionary:
 		var boss: Variant = regie.get("boss")
 		if is_instance_valid(boss) and boss is Zombie and not (boss as Zombie).ist_tot():
 			l.boss = true
+		if regie.get("endkampf") == true:   # Mutterader (quest/): kein Zombie, aber ein Bosskampf
+			l.boss = true
 		if regie.get("grusel") == true:   # Geisterschicht: bleibt in Ruhe und Lauern, Stromausfälle spannen an
 			l.grusel = true
 			l.ausfall = regie.get("ausfall") == true

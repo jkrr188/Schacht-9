@@ -166,6 +166,8 @@ static func druckwelle(welt: Node, ort: Vector3, sp: Spieler) -> void:
 	var hart := guertel.schaden_faktor if guertel else 1.0
 	Schiessding.druck(welt.get_tree(), mitte, Granaten.RADIUS * weit)   # Dosen fliegen, Flaschen zerspringen, Gasflaschen gehen mit hoch
 	Grubenereignis.funke(mitte, Granaten.RADIUS * weit * 0.5)   # Grubengas in der Nähe verpufft (grusel/)
+	Mutterader.druck(mitte, Granaten.RADIUS * weit, func(abstand: float) -> float:   # Knoten und Herz der Mutterader (quest/)
+		return roundf(Granaten.schaden(abstand / weit) * hart))
 	for ziel in Wirkung.ziele(welt.get_tree()):
 		var z := ziel as Node3D
 		var brust := z.global_position + Vector3(0, 1.0, 0)

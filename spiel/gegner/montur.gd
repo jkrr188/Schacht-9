@@ -34,6 +34,11 @@ const SORTEN := {
 		{"modell": "spule", "anker": "ruecken", "versatz": Vector3(0.17, 0.36, -0.15), "groesse": 1.6, "ziel": "spule_l", "leben": 220.0}],
 	"gastgeber": [{"modell": "porzellanmaske", "anker": "kopf"}, {"modell": "zylinder", "anker": "kopf"},
 		{"modell": "gehstock", "anker": "hand_r", "dreh": Vector3(180, 0, 0)}],
+	"obersteiger": [{"modell": "obersteigerhelm", "anker": "kopf"},
+		{"modell": "schulterkristall", "anker": "ruecken", "versatz": Vector3(0, 0.16, 0), "groesse": 1.25, "ziel": "schulterkristall", "leben": 320.0},
+		{"modell": "haeckel", "anker": "hand_r", "dreh": Vector3(180, 0, 0)}],
+	"schichtfuehrer": [{"modell": "grubenhelm", "anker": "kopf"},
+		{"modell": "schichtlampe", "anker": "hand_l", "dreh": Vector3(180, 0, 0)}],
 }
 
 static var _netze := {}         ## Modell → Mesh (zusammengelegt, Materialien gesetzt)

@@ -8,7 +8,8 @@ const BALKEN := Vector2(640, 12)
 const OBEN := 50.0
 
 var regie: Regie
-var boss: Zombie
+var boss: Node3D             ## Zombie oder ein anderer Gegner mit leben, max_leben, ist_tot() (Mutterader)
+var _marken: Array = []      ## Striche im Balken (Anteile)
 var _name: Label
 var _hinweis: Label
 var _farbe := Color.WHITE
@@ -40,11 +41,29 @@ func _ready() -> void:
 func zeigen(z: Zombie) -> void:
 	if not Bosse.ist_boss(z.spezial):
 		return
+	if is_instance_valid(boss) and boss != z and not (boss is Zombie) and not boss.call(&"ist_tot"):
+		return   # der Balken gehört gerade der Mutterader
 	boss = z
 	_farbe = Bosse.farbe_von(z.spezial)
 	_name.text = "%s · %s" % [tr(Bosse.name_von(z.spezial)), tr(String(Bosse.ARTEN[z.spezial].titel))]
 	_name.modulate = _farbe
 	_hinweis.text = String(Bosse.ARTEN[z.spezial].text)
+	_marken = Bosse.ARTEN[z.spezial].get("helfer_bei", [])
+	_einblenden()
+
+
+## Balken für einen Gegner, der kein Zombie ist (die Mutterader der Geheimquest): braucht leben, max_leben, ist_tot().
+func zeigen_frei(ziel: Node3D, name_text: String, titel: String, hinweis: String, farbe: Color, marken: Array) -> void:
+	boss = ziel
+	_farbe = farbe
+	_name.text = "%s · %s" % [tr(name_text), tr(titel)]
+	_name.modulate = farbe
+	_hinweis.text = hinweis
+	_marken = marken
+	_einblenden()
+
+
+func _einblenden() -> void:
 	_anteil = 1.0
 	visible = true
 	if _tween:
@@ -66,8 +85,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var soll := 0.0
-	if is_instance_valid(boss) and not boss.ist_tot():
-		soll = clampf(boss.leben / maxf(boss.max_leben, 1.0), 0.0, 1.0)
+	if is_instance_valid(boss) and not boss.call(&"ist_tot"):
+		soll = clampf(float(boss.get(&"leben")) / maxf(float(boss.get(&"max_leben")), 1.0), 0.0, 1.0)
 	_anteil = lerpf(_anteil, soll, 1.0 - exp(-6.0 * delta))
 	queue_redraw()
 
@@ -78,10 +97,10 @@ func _draw() -> void:
 	var r := Rect2(Vector2((size.x - BALKEN.x) / 2.0, OBEN), BALKEN)
 	draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
 	draw_rect(r, Color(0.08, 0.09, 0.1, 0.85))
-	var echt := clampf(boss.leben / maxf(boss.max_leben, 1.0), 0.0, 1.0) if not boss.ist_tot() else 0.0
+	var echt := clampf(float(boss.get(&"leben")) / maxf(float(boss.get(&"max_leben")), 1.0), 0.0, 1.0) if not boss.call(&"ist_tot") else 0.0
 	draw_rect(Rect2(r.position, Vector2(r.size.x * _anteil, r.size.y)), Color(1, 1, 1, 0.5))   # eben verloren
 	draw_rect(Rect2(r.position, Vector2(r.size.x * echt, r.size.y)), _farbe)
-	for schwelle: float in Bosse.ARTEN.get(boss.spezial, {}).get("helfer_bei", []):
+	for schwelle: float in _marken:
 		var x := r.position.x + r.size.x * schwelle
 		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0, 0, 0, 0.75), 2.0)
 

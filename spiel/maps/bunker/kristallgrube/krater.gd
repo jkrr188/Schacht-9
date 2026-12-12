@@ -46,7 +46,10 @@ func _fels() -> void:
 	_req("foerderinsel", _m, 0.0, {"leucht-kristall": Stoffe.kristall(KRISTALL, 2.6)}, false)
 	# Die Mutterader am Grund, nordöstlich der Insel: der größte Kristall der Grube, sein Schein füllt den Krater
 	var ader_ort := BunkerPlan.krater_punkt(228.0, 10.2, -BunkerPlan.KRATER_TIEFE)
-	_req("mutterader", ader_ort, 40.0, {"leucht-kristall": Stoffe.kristall(Color(0.45, 0.9, 1.0), 3.4)}, false)
+	# eigener Stoff: Im Finale (quest/mutterader.gd) färbt er sich mit den Phasen und verlischt am Ende
+	var ader_stoff: StandardMaterial3D = Stoffe.kristall(Color(0.45, 0.9, 1.0), 3.4).duplicate()
+	_req("mutterader", ader_ort, 40.0, {"leucht-kristall": ader_stoff}, false)
+	bunker.anker["mutterader_stoff"] = ader_stoff
 	bau.kollision(Transform3D(Basis(Vector3.UP, deg_to_rad(40.0)), ader_ort + Vector3(0, 1.6, 0)), Vector3(4.6, 3.2, 3.6))
 	bunker.anker["mutterader"] = ader_ort
 

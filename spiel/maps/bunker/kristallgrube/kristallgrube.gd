@@ -21,6 +21,7 @@ func alles() -> void:
 	Fundort.new(bunker).alles()
 	_stollen_ausbauen()
 	_geraeusche()
+	Questbau.new(bunker).alles()   # Geheimquest „Die letzte Schicht“: Tonbänder, Stellräder, Klangstäbe, Haspel (quest/)
 
 
 ## Die Felsstollen: Bahnstollen mit Stahlbögen, der Alte Stollen mit Türstöcken aus Holz.

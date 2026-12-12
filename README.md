@@ -206,6 +206,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Nahkampf, Tempo, Tarnung). Am Pult daneben wirft man sie an (1500, jeder weitere Ausbau desselben Zweigs 750 mehr): Die
   Maschine läuft ihre Show, dann springen drei Klappen auf und man nimmt **einen von drei** Ausbauten des Zweigs (30
   Ausbauten insgesamt, etwa Stahlmantel, Widerhall, Stehauf, Glutnest, Stromschiene, Rutschpartie). Sie laufen auch ohne Strom
+- **Geheimquest „Die letzte Schicht“** (`quest/`, nur in den Wellen): Sechs Tonbänder in den Stationen der Kristallgrube
+  erzählen, wie Obersteiger Vollrath die Mutterader verschlossen hat, und nennen die Zahlen der Partie. Damit stellt man drei
+  Schieber, schlägt vier Klangstäbe in der richtigen Folge und wirft die Haspel auf der Förderinsel an, die man eine Minute
+  lang verteidigt. Dann kommen der Obersteiger (Kristallsaat, Schichtruf, fährt in den Fels; Schwachstelle im Rücken) und die
+  Mutterader in drei Phasen (Knoten zerschlagen, dann liegt das Herz frei). Wer sie zerschlägt, **gewinnt** die Partie.
+  In den Wellen 3, 8, 13 … führt in der Grube ein Schichtführer die Welle an (Zwischenboss).
 - **Grusel in der Kristallgrube** (`grusel/`): Die Zombies der unteren Etage sind verwest und zerfetzt. Ab Welle 2 stellen
   sich manche tot: Sie liegen wie Leichen in den Räumen und springen auf, wenn man vorbeigeht (geduckt kommt man näher), oder
   stehen reglos an einer Wand und stürmen los, sobald das Licht der Helmlampe sie trifft. Zur ersten Schichtmarke gibt es
@@ -468,6 +474,7 @@ spiel/
 │                         grubenvogt.gd, schaltwaerter.gd, gastgeber.gd (Trugbilder: trugbild.gd)
 ├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd)
 ├── schicht/              Schicht in der Kristallgrube: Marken/Rollen (grubenmarken.gd), Zweige und Ausbauten (zweige.gd), Wirkung (schichtwerk.gd), Stationsmaschine mit Show und Ausgabe (stationsmaschine.gd), Markenbrett (markenbrett.gd)
+├── quest/                Geheimquest „Die letzte Schicht“: Zahlen und Logik (letzte_schicht.gd), Ablauf (questwerk.gd), Aufstellen (questbau.gd), Tonband, Stellrad, Klangstab, Haspel, Mutterader mit Adernknoten und Kristallsaat
 ├── grusel/               Grusel der Kristallgrube: Zahlen und Logik (grusel.gd), Regie für Lauernde, Schreckmomente, Ereignisse und Strom-Show (grubengrusel.gd), Wächter am lauernden Zombie (lauern.gd), Steinschlag, Grubengas, Kristallsingen, Wasser (grubenereignis.gd)
 ├── modi/
 │   ├── wellen/           Wellen-Modus: Regie (regie.gd) und Zahlen je Welle und Schwierigkeit (wellen.gd)
@@ -512,6 +519,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
 | Schichtmarken (Rollen) und Stationsmaschinen mit Zweigen | `schicht/`: Marken in `Grubenmarken`, Zweige und Ausbauten in `Zweige` (beide ohne Szene), Wirkung in `Schichtwerk` (`bunker.schicht`), `Stationsmaschine` und `Markenbrett`; Modelle in `blender/bunker/maschinen.py`, Klänge in `klang/maschinenklang.gd` (backen mit `backen.gd -- maschinen`) |
 | Grusel der Kristallgrube (Lauernde, Schreckmomente, Ereignisse der Grube) | `grusel/`: Zahlen und Rechenlogik in `Grusel` (ohne Szene), Regie in `Grubengrusel` (`bunker.grusel`), ein neues Ereignis als Art in `Grubenereignis` + Gewicht in `Grusel.ereignis_fuer`, Klänge in `klang/gruselklang.gd` (backen mit `backen.gd -- grusel`); der verweste Look in `gegner/blockmaler.gd` (`_verwest`) |
+| Geheimquest der Kristallgrube | `quest/`: Zahlen, Bänder und Rechenlogik in `LetzteSchicht` (ohne Szene), Ablauf im `Questwerk` (`bunker.quest`), Plätze der Geräte in `Questbau`, Finale in `Mutterader`; Bosse der Quest in `Bosse.ARTEN` (`obersteiger`, `schichtfuehrer`), Klänge in `klang/questklang.gd` (backen mit `backen.gd -- quest`) |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
 | Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `bahn`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Fahrzeuge (Grubenbahn, Seilbahn, Weichen, Lokwerkstatt) | `fahrzeuge/`: Zahlen in `Bahnwerte`, Gleise in `Bahnnetz` (Ring und Abzweige, neue Abzweige in `Bahnnetz.kristallgrube()` mit einer `Weiche` bei der Station), Mitfahren über `Platz`, Aufstellen in `Fuhrpark`; Modelle in `blender/bunker/bahn.py`, Klänge in `klang/bahnklang.gd` (backen mit `backen.gd -- bahn`) |

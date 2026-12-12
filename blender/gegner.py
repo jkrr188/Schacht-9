@@ -340,6 +340,105 @@ def schottschild():
     m.fertig(verdeckung=0.45, boden=False)
 
 
+ADER = Stoff("leucht-ader", (0.4, 0.9, 1.0), 0.15, 0.0, 3.2)
+EMAILLE = Stoff("farbe-emaille", (0.8, 0.79, 0.74), 0.3)
+LEDER = Stoff("farbe-leder", (0.09, 0.06, 0.04), 0.6)
+
+
+def _zacke(m: Modell, ort, dreh, laenge: float, dicke: float, s: Stoff = ADER) -> None:
+    """Ein Kristall: sechskantige Säule, die spitz zuläuft. ort = Mitte des Fußes, dreh kippt ihn aus der Senkrechten."""
+    m.zylinder(dicke, laenge * 0.7, ort, s, 6, dreh=dreh, fase=0.0, radius_oben=dicke * 0.85)
+    r = [math.radians(a) for a in dreh]
+    # Achse nach der Drehung (x, dann y, dann z wie in Blender)
+    x, y, z = 0.0, 0.0, 1.0
+    y, z = y * math.cos(r[0]) - z * math.sin(r[0]), y * math.sin(r[0]) + z * math.cos(r[0])
+    x, z = x * math.cos(r[1]) + z * math.sin(r[1]), -x * math.sin(r[1]) + z * math.cos(r[1])
+    x, y = x * math.cos(r[2]) - y * math.sin(r[2]), x * math.sin(r[2]) + y * math.cos(r[2])
+    spitze = (ort[0] + x * laenge * 0.7, ort[1] + y * laenge * 0.7, ort[2] + z * laenge * 0.7)
+    m.zylinder(dicke * 0.85, laenge * 0.3, spitze, s, 6, dreh=dreh, fase=0.0, radius_oben=0.004)
+
+
+@modell
+def obersteigerhelm():
+    """Schachthut des Obersteigers: weiße Emaille mit breiter Krempe, Messingwappen (Schlägel und Eisen) an der Stirn,
+    tote Karbidlampe am Haken. Aus der linken Schläfe ist die Ader durch den Helm gewachsen: ein Bündel Kristalle,
+    das Auge darunter ist zugewachsen. Ursprung = Mitte des Kopfkastens."""
+    m = Modell("obersteigerhelm")
+    z0 = KOPF - 0.07
+    m.drehteil([(0.265, 0.0), (0.262, 0.06), (0.24, 0.13), (0.18, 0.185), (0.0, 0.2)], (0, 0, z0), EMAILLE, 12)
+    m.platte(_kreis(0.335, 16, 1.0, 0.12), 0.02, (0, 0, z0 - 0.004), EMAILLE, fase=0.005)
+    m.ring(0.266, 0.014, (0, 0, z0 + 0.025), LEDER, 16, 6)
+    # Wappen: Schlägel und Eisen gekreuzt auf einem Schild
+    m.kasten((0.1, 0.012, 0.11), (0, -0.262, z0 + 0.1), MESSING, fase=0.006)
+    m.kasten((0.014, 0.008, 0.1), (0, -0.271, z0 + 0.1), STAHL_DUNKEL, fase=0.0, dreh=(0, 40, 0))
+    m.kasten((0.014, 0.008, 0.1), (0, -0.271, z0 + 0.1), STAHL_DUNKEL, fase=0.0, dreh=(0, -40, 0))
+    # Karbidlampe am Haken, erloschen und verbeult
+    m.kasten((0.03, 0.05, 0.02), (0.11, -0.25, z0 + 0.15), STAHL_DUNKEL, fase=0.004)
+    m.zylinder(0.04, 0.07, (0.11, -0.3, z0 + 0.07), MESSING, 8, fase=0.006)
+    m.zylinder(0.05, 0.03, (0.11, -0.335, z0 + 0.11), MESSING, 10, dreh=(90, 0, 0), fase=0.004, radius_oben=0.03)
+    m.zylinder(0.028, 0.004, (0.11, -0.337, z0 + 0.11), DUNKEL, 8, dreh=(90, 0, 0), fase=0.0)
+    # die Ader: Kristalle brechen links aus Helm und Schläfe
+    for ort, dreh, lang, dick in (((-0.2, -0.06, z0 + 0.08), (10, -48, 0), 0.34, 0.05), ((-0.17, 0.05, z0 + 0.12), (-18, -30, 0), 0.26, 0.04),
+            ((-0.23, -0.12, z0 - 0.02), (25, -72, 0), 0.22, 0.036), ((-0.12, -0.02, z0 + 0.16), (4, -14, 0), 0.2, 0.034),
+            ((-0.225, -0.2, -0.02), (60, -80, 0), 0.16, 0.03), ((-0.21, 0.02, z0 + 0.02), (-30, -64, 0), 0.18, 0.03)):
+        _zacke(m, ort, dreh, lang, dick)
+    m.polster((0.14, 0.05, 0.12), (-0.13, -KOPF - 0.005, 0.03), ADER, rund=2.0, teilung=3, boden=False)
+    m.fertig(verdeckung=0.5, boden=False)
+
+
+@modell
+def schulterkristall():
+    """Die Ader im Rücken des Obersteigers: Ein Kristallstock ist ihm durch Schulterblatt und Kittel gewachsen und ragt
+    über die linke Schulter, an der Wurzel aufgerissener Stoff und dunkle Krusten. Ursprung = Mitte der Rückseite der
+    Brust, reicht nach +y (hinten) und nach oben."""
+    m = Modell("schulterkristall")
+    m.polster((0.34, 0.1, 0.3), (-0.06, 0.03, 0.08), DUNKEL, rund=2.4, teilung=4, boden=False)
+    for ort, dreh, lang, dick in (((-0.1, 0.06, 0.1), (-28, -8, 0), 0.62, 0.075), ((0.02, 0.07, 0.12), (-40, 14, 0), 0.46, 0.06),
+            ((-0.2, 0.05, 0.06), (-22, -30, 0), 0.5, 0.058), ((-0.04, 0.08, 0.0), (-62, 4, 0), 0.36, 0.05),
+            ((-0.16, 0.07, 0.18), (-12, -16, 0), 0.4, 0.046), ((0.08, 0.06, 0.04), (-50, 30, 0), 0.3, 0.04),
+            ((-0.24, 0.04, -0.04), (-45, -42, 0), 0.28, 0.04)):
+        _zacke(m, ort, dreh, lang, dick)
+    for sx, sz in ((-0.2, -0.08), (0.1, -0.06), (-0.02, -0.12)):
+        m.kasten((0.09, 0.02, 0.14), (sx, 0.02, sz), LEDER, fase=0.004, dreh=(0, sx * 90, 0))   # Fetzen des Kittels
+    m.fertig(verdeckung=0.45, boden=False)
+
+
+@modell
+def haeckel():
+    """Steigerhäckel: der Stock des Obersteigers, langer dunkler Schaft mit einem kleinen Messingbeil als Griff, in das
+    die Ader gewachsen ist (die Schneide ist Kristall). Griff im Ursprung, der Schaft zeigt nach −z."""
+    m = Modell("haeckel")
+    m.zylinder(0.018, 1.25, (0, 0, -1.2), HOLZ_DUNKEL, 8, fase=0.0, radius_oben=0.02)
+    m.zylinder(0.022, 0.06, (0, 0, -1.22), STAHL, 6, fase=0.0, radius_oben=0.018)
+    m.zylinder(0.016, 0.05, (0, 0, -1.27), STAHL, 6, fase=0.0, radius_oben=0.022)
+    # Beil: Haus um den Schaft, Blatt nach vorn (−y), Hammerbahn nach hinten
+    m.kasten((0.05, 0.07, 0.07), (0, 0, 0.07), MESSING, fase=0.008)
+    m.kasten((0.022, 0.11, 0.05), (0, -0.085, 0.07), MESSING, fase=0.004)
+    m.kasten((0.012, 0.05, 0.15), (0, -0.16, 0.06), ADER, fase=0.0, dreh=(12, 0, 0))
+    _zacke(m, (0, -0.17, 0.12), (-40, 0, 0), 0.18, 0.022)
+    _zacke(m, (0, -0.16, 0.0), (-130, 0, 0), 0.13, 0.018)
+    m.kasten((0.04, 0.05, 0.045), (0, 0.055, 0.07), MESSING, fase=0.006)
+    for k in range(3):
+        m.ring(0.021, 0.005, (0, 0, -0.08 - k * 0.14), MESSING, 8, 4)
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def schichtlampe():
+    """Wetterlampe des Schichtführers: Messinglampe mit Drahtkorb und glühendem Glas, am Bügel getragen. Griff im
+    Ursprung, die Lampe hängt nach −z."""
+    m = Modell("schichtlampe")
+    m.rohr([(-0.05, 0, -0.1), (-0.05, 0, -0.02), (0.05, 0, -0.02), (0.05, 0, -0.1)], 0.008, MESSING, 6)
+    m.zylinder(0.06, 0.05, (0, 0, -0.15), MESSING, 10, fase=0.008, radius_oben=0.03)
+    m.zylinder(0.045, 0.13, (0, 0, -0.28), LAMPE, 8, fase=0.0)
+    for k in range(6):
+        w = 2 * math.pi * k / 6
+        m.zylinder(0.004, 0.13, (math.cos(w) * 0.052, math.sin(w) * 0.052, -0.28), STAHL_DUNKEL, 4, fase=0.0)
+    m.ring(0.054, 0.006, (0, 0, -0.215), STAHL_DUNKEL, 10, 4)
+    m.zylinder(0.065, 0.07, (0, 0, -0.35), MESSING, 10, fase=0.008)
+    m.fertig(verdeckung=0.4, boden=False)
+
+
 if __name__ == "__main__":
     argumente = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if "--liste" in argumente:

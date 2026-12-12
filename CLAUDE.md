@@ -36,7 +36,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Stoffe (`eigen=True`, Leuchtendes, Glas) lassen sich je Aufstellung umfärben. Neue Requisiten lieber als Modell als aus `bau.block`.
   Die Modelle stehen nach Etage in Modulen: `moebel.py` (Möbel, Lager, Lampen), `unten.py` und `technik.py` (untere Etage),
   `grube.py` (Krater, Fels, Kristalle, Gleis, Lok 9), `bahn.py` (Grubenbahn, Weiche, Kran, Gondel), `stationen.py`
-  (Maschinen und Möbel der Kristallgrube) und `maschinen.py` (Stationsmaschinen mit Ausgabe, Markenbrett),
+  (Maschinen und Möbel der Kristallgrube), `maschinen.py` (Stationsmaschinen mit Ausgabe, Markenbrett) und `quest.py`
+  (Geräte der Geheimquest, Herz und Knoten der Mutterader),
   `oben.py` (mittlere Etage, Flügel), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
   neue Module in `requisiten.py` importieren. Bewegliche Teile holt `Requisit.teil` (ohne Kollision, mit Umfärben). Leuchtendes, das am Netz
   hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
@@ -84,6 +85,17 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   spawnt wie bisher). Lambdas in `warte_bis` nie ein Ereignis oder einen Zombie fangen, der frei wird (Instanz-Id nehmen).
   Klänge in `klang/gruselklang.gd` (`backen.gd -- grusel`). Sichtkontrolle: `foto.gd lauerer=kaue:3 grubenlampe=1
   ereignis=grubengas ereignisort=-32:4 ereigniszeit=4`, `gegner=kumpel verwest=1 lauern=mix`.
+- Quest (`quest/`, Abschnitt „Quest“ in `doku/kristallgrube.md`): Die Geheimquest „Die letzte Schicht“. Zahlen, Bänder und
+  Rechenlogik ohne Szene in `LetzteSchicht`, den Ablauf führt das `Questwerk` (`bunker.quest`, außerhalb des Raumschlafs, im
+  Run stumm), die Geräte (Tonband, Stellrad, Klangstab, Haspel) stellt `Questbau` am Ende von `Kristallgrube.alles()` auf
+  (`bunker.anker.quest`). Finale: `Mutterader` (kein Zombie: eigenes `leben`, `treffer`, Ziel auf `Schiessding.EBENE`, Balken
+  über `Bossbalken.zeigen_frei`), solange sie kämpft, ruht die Regie (`Regie.endkampf`); `Regie.sieg(text)` beendet die
+  Partie als Sieg. Bosse der Quest stehen in `Bosse.ARTEN`, aber nicht in `Bosse.ETAGEN` (`obersteiger`, `schichtfuehrer`;
+  eigene Ansage, Punkte und Splitter je Art); `Regie.boss_rufen(art, ort)` ruft sie an einen Ort. Angriffe mit Vorwarnung am
+  Boden sind `Kristallsaat`. Neue sichtbare Texte der Quest (auch jede Zeile eines Tonbands) brauchen ihre Zeile in
+  `Englisch.TEXTE`, Platzhalter `{brecher}` usw. in beiden Sprachen. Tests und Fotos spulen mit `Questwerk.vorspulen` vor;
+  wer Schaden misst, stellt die Heilung ab (`gesundheit.rate = 0`). Klänge in `klang/questklang.gd` (`backen.gd -- quest`).
+  Sichtkontrolle: `foto.gd quest=band:2 | haspel:0.6 | obersteiger | ader:2:offen | sieg`. Einzeltest: `nur=quest_allein`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur

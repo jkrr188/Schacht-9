@@ -37,6 +37,10 @@ extends SceneTree
 ##            verwest=1 (verwest und zerfetzt wie in der Kristallgrube), lauern=liegt|steht|mix (Zombie.lauern))
 ##            lauerer=x:z:gier:liegt;… oder lauerer=kaue:3 · ereignis=grubengas ereignisort=x:z ereigniszeit=3 ·
 ##            grubenlampe=1 (Grusel der Kristallgrube, _grusel_zeigen)
+##            quest=band:2 (Tonband 2 läuft, mit Untertitel) · quest=haspel:0.6 (die Haspel läuft, Seil zu 60 % oben) ·
+##            quest=obersteiger (er steigt auf der Förderinsel aus) · quest=ader:1 (Mutterader wach, Phase 1 bis 3;
+##            ader:1:offen = Knoten zerschlagen, das Herz liegt frei; ader:2:puls / ader:2:saat = Angriff läuft) ·
+##            quest=sieg (Endbild) · questzeit=2.0 Sekunden bis zum Foto (Geheimquest, _quest_zeigen)
 ##            hell=1.5 (Arbeitslicht: Grundlicht in dieser Stärke, um Formen zu prüfen; nicht das Bild im Spiel)
 ##            bahn=akku,pflug,licht,geschuetz (Ausbau der Grubenbahn) · bahnort=gleis:s (0 = Ring, 1 = Werkstattgleis)
 ##            sitz=fahrer|schuetze (der Spieler fährt mit; hebel=2 stellt den Fahrhebel, fahrzeit=s lässt sie so lange rollen)
@@ -233,6 +237,8 @@ func _init() -> void:
 		await _schicht_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("lauerer") or wahl.has("ereignis") or wahl.has("grubenlampe")):
 		await _grusel_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and wahl.has("quest"):
+		await _quest_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -408,6 +414,88 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 ## Grusel der Kristallgrube: lauerer=x:z:gier:liegt|steht;… (Lauernde an diesen Orten, gier in Grad) oder
 ## lauerer=kaue:3 (die Regie sucht selbst drei Plätze im Raum und nennt sie), ereignis=steinschlag|grubengas|
 ## kristallsingen|wasser mit ereignisort=x:z und ereigniszeit=Sekunden, grubenlampe=1 (einfache Lampe am Helm, an).
+## Geheimquest „Die letzte Schicht“ an einer Stelle zeigen. Der Spieler steht danach am passenden Ort (ohne ansichten=).
+func _quest_zeigen(b: Bunker, sp: Spieler, w: Dictionary) -> void:
+	var q := b.quest
+	var t := String(w.quest).split(":")
+	var zeit := float(w.get("questzeit", "2.0"))
+	b.regie.set_physics_process(false)
+	sp.gesundheit.maximum = 1.0e9   # fürs Foto: Brut, Saat und Pulswelle sollen ihn nicht fällen
+	sp.gesundheit.wert = 1.0e9
+	match t[0]:
+		"band":
+			var nummer := clampi(int(t[1]) - 1 if t.size() > 1 else 0, 0, q.baender.size() - 1)
+			var band := q.baender[nummer]
+			_quest_hin(sp, band.global_position + band.global_basis.z * 1.7, band.global_position + Vector3(0, 1.25, 0))
+			await _quest_warten(0.3)
+			q.band_anwerfen(nummer)
+		"haspel":
+			_quest_hin(sp, q.haspel.global_position + q.haspel.global_basis.z * 2.6 + q.haspel.global_basis.x * 1.2, q.haspel.global_position + Vector3(0, 1.3, 0))
+			await _quest_warten(0.3)
+			q.vorspulen(LetzteSchicht.Schritt.VERTEIDIGEN)
+			q.haspel_stand = LetzteSchicht.HASPEL_DAUER * (float(t[1]) if t.size() > 1 else 0.5)
+		"obersteiger":
+			_quest_hin(sp, q.haspel.global_position + q.haspel.global_basis.z * 3.4, q._seil_oben + Vector3(-1.5, -0.6, 0))
+			await _quest_warten(0.3)
+			q.vorspulen(LetzteSchicht.Schritt.OBERSTEIGER)
+			q._warten = -1.0
+			q.obersteiger_rufen()
+			if is_instance_valid(q.obersteiger):
+				q.obersteiger.schaden = 0.0
+		"ader", "sieg":
+			var ader := q.ader
+			var hin := (BunkerPlan.krater_mitte() - ader.global_position) * Vector3(1, 0, 1)
+			var seitlich := hin.normalized().rotated(Vector3.UP, deg_to_rad(float(w.get("questwinkel", "-75"))))
+			_quest_hin(sp, ader.global_position + seitlich * float(w.get("questweite", "10.0")), ader.herz_ort() + Vector3(0, -1.2, 0))
+			await _quest_warten(0.3)
+			q.vorspulen(LetzteSchicht.Schritt.OBERSTEIGER)
+			q._warten = -1.0
+			q.logik.obersteiger_gefallen()
+			q.ader_wecken()
+			await _quest_warten(2.4)
+			var phase := clampi(int(t[1]) - 1 if t.size() > 1 else 0, 0, 2)
+			for i in phase:
+				for k: Adernknoten in ader.knoten.duplicate():
+					k.treffer(9999.0, k.global_position)
+				await _quest_warten(1.0)
+				ader.treffer(ader.leben - ader.max_leben * float(LetzteSchicht.ADER_PHASEN[i]), &"koerper", ader.herz_ort(), Vector3.UP)
+				await _quest_warten(2.0)
+			if t[0] == "sieg":
+				for i in 4:
+					for k: Adernknoten in ader.knoten.duplicate():
+						k.treffer(9999.0, k.global_position)
+					await _quest_warten(1.0)
+					ader.treffer(99999.0, &"koerper", ader.herz_ort(), Vector3.UP)
+					await _quest_warten(0.6)
+					if ader.tot:
+						break
+				zeit += 12.0
+			elif t.size() > 2:
+				match t[2]:
+					"offen":
+						for k: Adernknoten in ader.knoten.duplicate():
+							k.treffer(9999.0, k.global_position)
+					"puls":
+						ader.puls()
+					"saat":
+						ader.saat(sp)
+	await _quest_warten(zeit)
+
+
+func _quest_hin(sp: Spieler, ort: Vector3, blick: Vector3) -> void:
+	sp.global_position = ort + Vector3(0, 0.05, 0)
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	var d := blick - (sp.global_position + Vector3(0, 1.6, 0))
+	sp._blick = Vector2(rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())))
+
+
+func _quest_warten(sekunden: float) -> void:
+	var ende := Time.get_ticks_msec() + int(sekunden * 1000.0)
+	while Time.get_ticks_msec() < ende:
+		await process_frame
+
+
 func _grusel_zeigen(b: Bunker, sp: Spieler, w: Dictionary) -> void:
 	if w.has("grubenlampe"):
 		sp.grubenlampe_nehmen()
