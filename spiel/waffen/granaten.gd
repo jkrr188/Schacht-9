@@ -27,6 +27,14 @@ const SCHOCK_LAEHMUNG := 2.5   ## Schockkern: Sekunden Lähmung
 
 var hand := HAND_START
 var kerne := 0
+## Stellschrauben der Schicht (Marken, Maschinen-Zweige): Platz am Gürtel, Wirkung, Nachschub
+var hand_max := HAND_MAX
+var kern_max := KERN_MAX
+var radius_faktor := 1.0         ## Handgranate: Umkreis …
+var schaden_faktor := 1.0        ## … und Schaden
+var kern_faktor := 1.0           ## Resonanzkern: Umkreis
+var selbst := true               ## die eigene Handgranate verletzt den Werfer
+var nachschub_menge := 1         ## Handgranaten je neuer Welle
 
 
 ## Vorrat beim Start: im freien Modus alles voll zum Ausprobieren.
@@ -71,13 +79,13 @@ func anzahl(art: String) -> int:
 
 
 func voll(art: String) -> bool:
-	return kerne >= KERN_MAX if art == "kern" else hand >= HAND_MAX
+	return kerne >= kern_max if art == "kern" else hand >= hand_max
 
 
 ## Jede neue Welle legt eine Handgranate nach.
 func nachschub() -> void:
-	if hand < HAND_MAX:
-		hand += 1
+	if hand < hand_max:
+		hand = mini(hand + nachschub_menge, hand_max)
 		geaendert.emit()
 
 
@@ -85,12 +93,12 @@ func nachschub() -> void:
 func preis(art: String) -> int:
 	if art == "kern":
 		return KERN_PREIS
-	return maxi(HAND_MAX - hand, 0) * HAND_PREIS
+	return maxi(hand_max - hand, 0) * HAND_PREIS
 
 
 func auffuellen(art: String) -> void:
 	if art == "kern":
-		kerne = mini(kerne + 1, KERN_MAX)
+		kerne = mini(kerne + 1, kern_max)
 	else:
-		hand = HAND_MAX
+		hand = hand_max
 	geaendert.emit()

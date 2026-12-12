@@ -115,6 +115,16 @@ func _markentafel() -> void:
 	_schild("EINGEFAHREN: 212 · AUSGEFAHREN: 0", tafel + Vector3(0.06, 0.5, 0.4), Vector3(1, 0, 0), 0.003, ROT)
 	licht.kaefiglampe(tafel + Vector3(0.35, 3.2, 0), 1.2, 4.5, false, true, WARM)
 	bunker.anker["markentafel"] = tafel
+	# Markenbrett mit den sechs Schichtmarken im Wandfeld der Südwand (zwischen Gurtbogen und Wandvorlage)
+	var brett := Markenbrett.new()
+	brett.position = _wand("s", 7.54)
+	brett.rotation.y = PI
+	bau.wurzel.add_child(brett)
+	brett.bauen(bunker, bau.ebene)
+	bunker.anker["markenbrett"] = brett
+	_leuchtkasten("SCHICHTMARKEN", _wand("s", 7.54, 3.2), Vector3(0, 0, -1), 2.3, WARM, 0.4, 1.0)
+	licht.kaefiglampe(_wand("s", 7.54, 2.95) + Vector3(0, 0, -0.5), 1.3, 4.5, false, true, WARM)
+	_schein(_wand("s", 7.54, 1.95) + Vector3(0, 0, -1.5), WARM, 1.5, 4.2)
 
 
 ## Bude des Anschlägers in der Südostecke (Front nach Westen): Drinnen brennt noch die Lampe über dem Schichtbuch.
@@ -142,7 +152,7 @@ func _licht() -> void:
 		licht.haengelampe(_ort(p[0], 6.6, p[1]), p[2], p[3], 7.0, 52.0)
 	licht.notlampe(_wand("w", 6.4, 3.3) + Vector3(0.07, 0, 0), Vector3(1, 0, 0))
 	licht.notlampe(_wand("o", 9.6, 2.9) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0), true)
-	licht.notlampe(_wand("s", 8.4, 3.0) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))
+	licht.notlampe(_wand("s", 11.6, 3.0) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))
 	licht.notlampe(_wand("n", 10.2, 3.0) + Vector3(0, 0, 0.07), Vector3(0, 0, 1))
 	# Rohre unter der Decke, eines auf halber Höhe an der Südwand (da oben sitzt jemand)
 	_rohr(_ort(0, 7.45, 0.5), _ort(-0.001, 7.45, 0.5), 0.14)

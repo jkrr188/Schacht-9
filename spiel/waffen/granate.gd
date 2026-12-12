@@ -160,12 +160,16 @@ static func druckwelle(welt: Node, ort: Vector3, sp: Spieler) -> void:
 	var mitte := ort + Vector3(0, 0.25, 0)
 	Effekte.explosion(welt, mitte)
 	Tarnung.laerm(welt.get_tree(), ort, 45.0)
-	Schiessding.druck(welt.get_tree(), mitte, Granaten.RADIUS)   # Dosen fliegen, Flaschen zerspringen, Gasflaschen gehen mit hoch
+	# Stellschrauben am Gürtel des Werfers (Schicht: Brisanz, Sichere Hand)
+	var guertel: Granaten = sp.granaten if is_instance_valid(sp) else null
+	var weit := guertel.radius_faktor if guertel else 1.0
+	var hart := guertel.schaden_faktor if guertel else 1.0
+	Schiessding.druck(welt.get_tree(), mitte, Granaten.RADIUS * weit)   # Dosen fliegen, Flaschen zerspringen, Gasflaschen gehen mit hoch
 	for ziel in Wirkung.ziele(welt.get_tree()):
 		var z := ziel as Node3D
 		var brust := z.global_position + Vector3(0, 1.0, 0)
 		var abstand := brust.distance_to(mitte)
-		var menge := Granaten.schaden(abstand)
+		var menge := roundf(Granaten.schaden(abstand / weit) * hart)
 		if menge <= 0.0 or not _frei(welt, mitte, brust):
 			continue
 		var richtung := (brust - mitte).normalized()
@@ -181,7 +185,7 @@ static func druckwelle(welt: Node, ort: Vector3, sp: Spieler) -> void:
 	if is_instance_valid(sp) and not sp.tot:
 		var abstand := (sp.global_position + Vector3(0, 0.9, 0)).distance_to(mitte)
 		sp.erschuettern(clampf(1.0 - abstand / 16.0, 0.0, 0.9))
-		var eigen := Granaten.selbst_schaden(abstand)
+		var eigen := Granaten.selbst_schaden(abstand) if guertel == null or guertel.selbst else 0.0
 		if eigen > 0.0 and _frei(welt, mitte, sp.global_position + Vector3(0, 0.9, 0)):
 			sp.schaden_nehmen(eigen, ort)
 
@@ -202,14 +206,15 @@ static func kern_zuenden(welt: Node, ort: Vector3, art_: String, stufe_: int, ba
 	var mitte := ort + Vector3(0, 0.3, 0)
 	Effekte.lichtblitz(welt, mitte, farbe, 7.0, 8.0)
 	Wirkung._funken(welt, mitte, farbe, 26)
-	Schussspur.ring(welt, ort + Vector3(0, 0.1, 0), Vector3.UP, 0.6, farbe, 0.3, Granaten.KERN_RADIUS / 0.6, 0.35)
+	var umkreis := Granaten.KERN_RADIUS * (sp.granaten.kern_faktor if is_instance_valid(sp) else 1.0)   # Schicht: Obertöne
+	Schussspur.ring(welt, ort + Vector3(0, 0.1, 0), Vector3.UP, 0.6, farbe, 0.3, umkreis / 0.6, 0.35)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 2.0)
 	Tarnung.laerm(welt.get_tree(), ort, 30.0)
 	var getroffene: Array[Node3D] = []
 	for ziel in Wirkung.ziele(welt.get_tree()):
 		var z := ziel as Node3D
 		var brust := z.global_position + Vector3(0, 1.0, 0)
-		if brust.distance_to(mitte) > Granaten.KERN_RADIUS or not _frei(welt, mitte, brust):
+		if brust.distance_to(mitte) > umkreis or not _frei(welt, mitte, brust):
 			continue
 		if not Wirkung._schaden(z, basis_ * Granaten.KERN_SCHADEN, brust, (brust - mitte).normalized(), welt, farbe,
 				art_, stufe_):

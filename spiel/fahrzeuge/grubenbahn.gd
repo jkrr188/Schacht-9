@@ -44,6 +44,8 @@ var anzeige: Fahranzeige
 var sperren: Array[Dictionary] = []   ## {s, schott}: Schotte quer über dem Ring
 var gefahren := 0.0             ## Meter insgesamt
 var rammstoesse := 0
+var tempo_faktor := 1.0         ## Stellschrauben der Schicht (Umformer: Schnellgang, Rammsporn)
+var ramm_faktor := 1.0
 var halt_grund := ""          ## warum sie trotz Fahrhebel steht (für die Fahranzeige), sonst leer
 
 var _wagen: Node3D
@@ -96,6 +98,14 @@ func halb() -> float:
 ## Treibt gerade etwas die Bahn an? Der Akku immer, die Wippe nur mit jemandem am Fahrerplatz.
 func angetrieben() -> bool:
 	return not gesperrt and (hat("akku") or not fahrer.frei())
+
+
+## Sitzt gerade jemand auf der Bahn?
+func besetzt() -> bool:
+	for p in plaetze:
+		if not p.frei():
+			return true
+	return false
 
 
 func steht() -> bool:
@@ -269,7 +279,7 @@ func _physics_process(delta: float) -> void:
 	for p in plaetze:
 		if not p.frei() and p.spieler.tot:
 			p.freigeben()
-	tempo = Bahnwerte.tempo_neu(tempo, 0 if gesperrt else hebel, hat("akku"), angetrieben(), delta)
+	tempo = Bahnwerte.tempo_neu(tempo, 0 if gesperrt else hebel, hat("akku"), angetrieben(), delta, tempo_faktor)
 	if steht():
 		if _stand < 0.0:
 			_stand = 0.0
@@ -360,6 +370,7 @@ func _rammen(d: float) -> float:
 		var id := z.get_instance_id()
 		var schwer := z.boss or z.groesse >= 1.5
 		var r := Bahnwerte.rammen(tempo, pflug, schwer)
+		r.schaden = float(r.schaden) * ramm_faktor
 		var zur_seite := (links * (signf(seite) if absf(seite) > 0.05 else (1.0 if randf() < 0.5 else -1.0)) + vor * 0.5).normalized()
 		if float(r.schaden) <= 0.0:
 			if r.halt:

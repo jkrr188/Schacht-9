@@ -86,12 +86,30 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
   einen lokalen Spieler.
 - Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz bahnort=1:9.8 sitz=schuetze kran=pflug:6 gondel=nord gondelfahrt=insel:3`.
 
+## Schicht: Marken und Stationsmaschinen (`spiel/schicht/`)
+- **Marken** (`Grubenmarken`, `Markenbrett` an der Südwand der Schachthalle, Anker `markenbrett`): sechs Rollen, jede mit
+  Startausrüstung (nur einmal), einer Gabe (geht beim Tausch wieder weg) und einem Fach, dessen Maschine für sie ein Viertel
+  billiger läuft. Erste Marke frei, Tausch 1500. Im Koop soll jede Marke nur einmal vergeben sein
+  (`Grubenmarken.hindernis(..., vergeben)` ist dafür vorbereitet, heute ist die Liste leer).
+- **Zweige** (`Zweige`): sechs Zweige mit je fünf Ausbauten, je Station eine `Stationsmaschine` (Anker `maschine_<zweig>`,
+  aufgestellt mit `Grubenbau._maschine`). Anwerfen kostet `Zweige.PREIS` + `PREIS_SCHRITT` je schon genommenem Ausbau des
+  Zweigs. Nach der Show (je Maschine eine eigene, als paralleler Tween; `eile` beschleunigt sie für Tests) zieht sie drei
+  Ausbauten, die Klappen der Ausgabe springen auf, man nimmt einen. Die Maschinen brauchen keinen Strom (beide Wege des Runs
+  sollen sie nutzen können).
+- **Schichtwerk** (`bunker.schicht`): hält Marke und Ausbauten des Spielers und wendet sie an. Sofortwirkungen in
+  `ausbau_anwenden`, der Rest hängt an Kills, Treffern, Wellen und am Takt (`_kill`, `_verletzt`, `_welle_beginnt`,
+  `_physics_process`). Die Haken in fremden Ordnern sind kleine Stellschrauben (z. B. `Granaten.radius_faktor`,
+  `Gesundheit.verzoegerung`, `Spieler.nahkampf_faktor`, `Stimmring.pause_faktor`, `Grubenbahn.tempo_faktor`, `Schott.nachlass`).
+- Alle Zahlen (Preise, Stärken) sind geschätzt und nicht probegespielt.
+- Sichtkontrolle: `foto.gd maschine=eisen:offen maschinenweite=1.2 maschinennick=-38`, `marke=steiger brett=2.4`.
+
 ## Was noch kommt
 1. ✓ Neuer Grundriss: Krater, Stollen, Stationen mit eigenen Hüllen, Blender-Modelle; alles Bestehende umgezogen.
 2. ✓ Grubenbahn (selbst fahren: Fahrhebel, Weiche, erst Handdraisine, dann Lok mit Räumer, Scheinwerfer, Bordgeschütz;
    Fahrer- und Schützenplatz) und Seilbahn über den Krater: siehe „Fahrzeuge“.
-3. Marken an der Markentafel (Rollen, die sich im Koop ergänzen), je Station eine Maschine mit eigenem Zweig (1 aus 3),
-   Run-Modus mit Weggabelungen.
+3. ✓ Schichtmarken am Markenbrett (sechs Rollen, die sich im Koop ergänzen), je Station eine Maschine mit eigenem Zweig
+   (1 aus 3): siehe „Schicht“. Run-Modus mit Weggabelungen (West über Brecherhalle und Stimmlabor, Ost über Kaue und
+   Turbinenhalle): `doku/run-modus.md`.
 4. Grusel: Zombies verwest und zerfetzt, Totstellen und Lauern, dosierte Klänge; lebendige Grube (Steinschlag, Grubengas,
    singende Kristalle, steigendes Wasser), Strom-Show, Helmlampe.
 5. Geheimquest „Die letzte Schicht“, Zwischenbosse, Finale an der Förderinsel (Obersteiger, dann Mutterader) mit Sieg.

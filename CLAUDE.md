@@ -35,8 +35,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   oder vorgegeben). Stoffe gleicher Art teilen sich ein Material, die Farbe steht in den Eckfarben (mit gebackener Verdeckung); eigene
   Stoffe (`eigen=True`, Leuchtendes, Glas) lassen sich je Aufstellung umfärben. Neue Requisiten lieber als Modell als aus `bau.block`.
   Die Modelle stehen nach Etage in Modulen: `moebel.py` (Möbel, Lager, Lampen), `unten.py` und `technik.py` (untere Etage),
-  `grube.py` (Krater, Fels, Kristalle, Gleis, Lok 9), `bahn.py` (Grubenbahn, Weiche, Kran, Gondel) und `stationen.py`
-  (Maschinen und Möbel der Kristallgrube),
+  `grube.py` (Krater, Fels, Kristalle, Gleis, Lok 9), `bahn.py` (Grubenbahn, Weiche, Kran, Gondel), `stationen.py`
+  (Maschinen und Möbel der Kristallgrube) und `maschinen.py` (Stationsmaschinen mit Ausgabe, Markenbrett),
   `oben.py` (mittlere Etage, Flügel), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
   neue Module in `requisiten.py` importieren. Bewegliche Teile holt `Requisit.teil` (ohne Kollision, mit Umfärben). Leuchtendes, das am Netz
   hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
@@ -66,6 +66,18 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Bahn in der `Lokwerkstatt` (Kran im Lokschuppen, Teile in `Bahnwerte.AUSBAU`), ihre Klänge in `klang/bahnklang.gd`
   (`backen.gd -- bahn`). Alle Spieler findet die Bahn über `_alle_spieler()` (die Gruppe `Zielwahl.GRUPPE` ist ohne Koop leer).
   Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz sitz=fahrer kran=pflug:6 gondel=insel`.
+- Schicht (`schicht/`, Abschnitt „Schicht“ in `doku/kristallgrube.md`): Marken (Rollen) in `Grubenmarken`, Zweige und
+  Ausbauten in `Zweige` (beide ohne Szene), angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`).
+  Ein neuer Ausbau bekommt eine Zeile in `Zweige.AUSBAUTEN`, seine Zahl dort als Konstante und seine Wirkung im Schichtwerk
+  (sofort in `ausbau_anwenden`, sonst an `_kill`/`_verletzt`/`_welle_beginnt`); fremde Bereiche bekommen dafür nur eine
+  Stellschraube (Faktor), keine Schicht-Logik. Die `Stationsmaschine` einer Station stellt `Grubenbau._maschine(zweig, ort,
+  drehung, seite)` auf (Pult neben der Maschine, Anker `maschine_<zweig>`), das `Markenbrett` hängt in der Schachthalle.
+  Shows der Maschinen sind parallele Tweens (`_um`, `_fahrt`), Klänge in `klang/maschinenklang.gd` (`backen.gd -- maschinen`),
+  Modelle in `blender/bunker/maschinen.py`. Sichtkontrolle: `foto.gd maschine=eisen:offen marke=steiger brett=2.4`.
+- Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
+  Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
+  (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur
+  (`Bunker.strom_abfangen`, `stromhebel_gezogen`).
 - Tastenbelegung: Eine neue Aktion bekommt ihre Taste in `Steuerung.BELEGUNG` (bzw. `MAUS`), ihren Gamepad-Knopf in
   `Belegung.PAD_STANDARD` und eine Zeile in `Belegung.GRUPPEN`/`NAMEN` (`kern/belegung.gd`), dann ist sie frei belegbar.
   Sichtbare Hinweise nennen Tasten nie fest: `Steuerung.taste("benutzen")` bzw. `{aktion}` im Text eines Kaufpunkts

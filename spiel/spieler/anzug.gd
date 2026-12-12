@@ -96,6 +96,15 @@ func schild_laden() -> bool:
 	return true
 
 
+## Legt eine einzelne Ladung nach (Schicht: Sanitäter, Schildwache). false, wenn der Schild schon voll ist.
+func schild_ladung() -> bool:
+	if schild >= SCHILD_LADUNGEN:
+		return false
+	schild += 1
+	schild_geladen.emit()
+	return true
+
+
 ## Ein Schlag trifft (jetzt = Spielzeit, von = Ort des Schlagenden): true, wenn der Prallschild ihn ganz abfängt.
 ## Jeder Schlag kostet eine Ladung; kurz danach glüht der Schirm nach und fängt weitere Schläge umsonst ab, damit
 ## eine Meute ihn nicht in einem Atemzug leert. Mit der letzten Ladung zerbricht er.

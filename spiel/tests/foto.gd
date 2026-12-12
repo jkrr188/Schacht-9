@@ -39,6 +39,9 @@ extends SceneTree
 ##            sitz=fahrer|schuetze (der Spieler fährt mit; hebel=2 stellt den Fahrhebel, fahrzeit=s lässt sie so lange rollen)
 ##            kran=pflug:4.5 (Bahn unter den Kran, Teil bestellen, nach so vielen Sekunden anhalten) · weiche=1 (Abzweig)
 ##            gondel=nord|insel|sued (Gondel dorthin; gondelfahrt=insel:3 fährt mit dem Spieler so viele Sekunden dorthin)
+##            maschine=eisen (vor die Stationsmaschine des Zweigs; maschine=eisen:1.2 hält die Show nach so vielen Sekunden an,
+##            maschine=eisen:offen zeigt die offene Ausgabe; maschinenweite=2.6 Meter vor dem Pult, maschinenseite=1.0 daneben,
+##            maschinenblick=0.4 Blick zwischen Maschine (0) und Pult (1), maschinennick=-5) · marke=steiger (Schichtmarke nehmen) · brett=1 (vor das Markenbrett)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -222,6 +225,8 @@ func _init() -> void:
 		await _gegner_zeigen(szene, spieler, String(wahl.gegner).split(","), wahl)
 	if szene is Bunker and (wahl.has("bahn") or wahl.has("bahnort") or wahl.has("sitz") or wahl.has("kran") or wahl.has("gondel") or wahl.has("weiche")):
 		await _fuhrpark_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and (wahl.has("maschine") or wahl.has("marke") or wahl.has("brett")):
+		await _schicht_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -570,5 +575,48 @@ func _fuhrpark_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> voi
 			while Time.get_ticks_msec() < bis:
 				await process_frame
 			bunker.seilbahn.set_physics_process(false)
+	for i in 4:
+		await process_frame
+
+
+## Stationsmaschinen und Markenbrett für das Foto herrichten (siehe Kopf: maschine=, marke=, brett=).
+func _schicht_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
+	if wahl.has("marke") or wahl.has("brett"):
+		var brett: Markenbrett = bunker.anker.markenbrett
+		if wahl.has("marke"):
+			brett.nehmen(String(wahl.marke))
+		if wahl.has("brett"):
+			var vorn := brett.global_basis.z
+			spieler.global_position = brett.global_position + vorn * float(wahl.brett) + Vector3(0, 0.05, 0)
+			spieler._blick = Vector2(rad_to_deg(atan2(vorn.x, vorn.z)), float(wahl.get("maschinennick", "0")))
+	if wahl.has("maschine"):
+		var t := String(wahl.maschine).split(":")
+		var m: Stationsmaschine = bunker.anker["maschine_" + t[0]]
+		var pult := m.konsole.global_transform
+		spieler.global_position = pult.origin + pult.basis.z * float(wahl.get("maschinenweite", "2.6")) \
+			+ pult.basis.x * float(wahl.get("maschinenseite", "0")) + Vector3(0, 0.05, 0)
+		spieler.velocity = Vector3.ZERO
+		spieler.reset_physics_interpolation()
+		var ziel := m.to_global(Vector3(0, 0, 0.7)).lerp(pult.origin, float(wahl.get("maschinenblick", "0.4"))) - spieler.global_position
+		spieler._blick = Vector2(rad_to_deg(atan2(-ziel.x, -ziel.z)), float(wahl.get("maschinennick", "0")))
+		for i in 8:
+			await process_frame
+		if t.size() > 1 and t[1] == "offen":
+			m.eile = 30.0
+			m.anwerfen()
+			for i in 200:
+				await process_frame
+				if not m.laeuft and not m.wahl.is_empty():
+					break
+			m.eile = 1.0
+			for i in 6:
+				await process_frame
+		elif t.size() > 1:
+			m.eile = 0.1
+			m.anwerfen()
+			var bis := Time.get_ticks_msec() + int(float(t[1]) * 10000.0)
+			while Time.get_ticks_msec() < bis:
+				await process_frame
+			m._lauf.pause()
 	for i in 4:
 		await process_frame

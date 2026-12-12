@@ -218,6 +218,8 @@ func _licht_und_leben(ring: Vector3) -> void:
 	_wichtel(_ort(0.3, SIMS + 0.04, 17.9), 60.0)
 	_spuk("lichtaus", _mitte(), 0.0, h)
 	_probe_sieben(_ort(1.7, 0, 1.7))
+	# Klangbad (Zweig Klang): steht frei in der Südwestecke und schaut schräg zum Stimmring
+	_maschine("klang", _ort(3.4, 0, 16.2), 135.0)
 	bau.modell(PROPS + "blood_1.gltf", ring + Vector3(3.4, 0.0, 1.2), 10.0, 0.7, false)
 	var rechner := [load(KLANG + "computerNoise_000.ogg"), load(KLANG + "computerNoise_001.ogg")]
 	bunker.umgebungsgeraeusch(rechner, [ring + Vector3(5.2, 1.2, -3.1), ring + Vector3(-5.4, 1.2, 0.0)], Vector2(3.0, 8.0), -20.0, true)

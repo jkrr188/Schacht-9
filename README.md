@@ -193,6 +193,19 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   den **Kran**: Dort wird die Draisine Stück für Stück zur Lok ausgebaut. Akkuantrieb (2500: fährt von selbst, fast doppelt so
   schnell, leiser), Schienenräumer (2000), Scheinwerfer (1000), Bordgeschütz (4500: am Schützenplatz, ohne Munition, wird heiß).
   Der Kran holt das Teil von der Palette und setzt es auf die Bahn
+- **Schichtmarken** (`schicht/`): Am Markenbrett an der Südwand der Schachthalle hängen sechs Marken, jeder nimmt eine (die
+  erste ist frei, tauschen kostet 1500). Die Marke ist die Rolle für diese Schicht: Steiger (500 Punkte, 10 % mehr Punkte je
+  Kill), Stimmer (ein Resonanzkern, Stimmring schneller bereit, Kerne treffen weiter), Sanitäter (eine Ladung Prallschild,
+  +15 Leben, Heilung setzt früher ein), Sprengmeister (voller Gürtel, eigene Granaten verletzen nicht, zwei je Welle),
+  Elektriker (Scheinwerfer an der Bahn, Bahn-Ausbauten ein Viertel billiger), Hauer (Keilhaue, +25 % Nahkampf, Nahkampf-Kills
+  heilen). Die Maschine des eigenen Fachs läuft ein Viertel billiger. Die Schiefertafel über dem Brett zeigt in Kreide, was
+  die Marke bringt, auf die man schaut; der Schichtzettel links oben im HUD zeigt Marke und Ausbauten
+- **Stationsmaschinen** (`schicht/`): In sechs Stationen steht je eine Maschine mit eigenem Zweig: Fallhammer (Brecherhalle,
+  Eisen: Waffen und Munition), Klangbad (Stimmlabor, Klang: Resonanz), Blutwäsche (Lazarett, Blut: Leben), Zündkammer
+  (Reaktor, Glut: Sprengstoff), Umformer (Turbinenhalle, Strom: Technik und Grubenbahn), Lampenstube (Kaue, Schatten:
+  Nahkampf, Tempo, Tarnung). Am Pult daneben wirft man sie an (1500, jeder weitere Ausbau desselben Zweigs 750 mehr): Die
+  Maschine läuft ihre Show, dann springen drei Klappen auf und man nimmt **einen von drei** Ausbauten des Zweigs (30
+  Ausbauten insgesamt, etwa Stahlmantel, Widerhall, Stehauf, Glutnest, Stromschiene, Rutschpartie). Sie laufen auch ohne Strom
 - **Seilbahn** über den Krater: Eine Gondel für vier pendelt zwischen Nordbalkon, Förderinsel und Südbalkon. Hebel am
   Fahrstand (E) heißt einsteigen und abfahren, steht die Gondel woanders, ruft er sie. Am Ziel steigen alle aus. Ohne Strom
   läuft sie langsam an der Handwinde
@@ -315,8 +328,13 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   dass ein Zombie etwas bemerkt, Gelb „Gehört“ oder „Gesucht“, was sie gerade tun, Rot heißt „Entdeckt“.
 - **HUD**: Punkte, Welle, Munition, Kaufhinweis, roter Rand und Richtungsanzeige bei Schlägen; das Leben heilt nach
   kurzer Ruhe von selbst. Nach dem Tod: Statistik, Schwierigkeit mit 1/2/3 wählen, Enter startet neu.
-- **Run** (im Hauptmenü): fester Weg durch alle drei Etagen in fünf Abschnitten, etwa 35 bis 45 Minuten. Akt 1 unten: in der
-  Brecherhalle vier Wellen halten, im Stimmlabor fünf Proben aus Kühlschränken bergen (jede löst Alarm aus), durchs Lazarett zum Kristallreaktor und dort das
+- **Run** (im Hauptmenü): fünf Abschnitte durch alle drei Etagen, etwa 35 bis 45 Minuten, mit zwei **Weggabelungen** in
+  Akt 1: Vor dem ersten und dem zweiten Abschnitt stehen zwei Schotte zur Wahl (gelbe Lampe, der Hinweis nennt Ziel und
+  Maschine), das gewählte fährt hoch, das andere bleibt in diesem Run zu. Westweg: in der
+  Brecherhalle vier Wellen halten, im Stimmlabor fünf Proben aus Kühlschränken bergen (jede löst Alarm aus), durchs Lazarett
+  zum Reaktor. Ostweg: in der Kaue die Grubenlampen laden (60 Sekunden dort halten, 750 Punkte Lampengeld), in der
+  Turbinenhalle den Hauptschalter umlegen und halten, bis die Turbine läuft (dann ist der Strom schon in Akt 1 an), von dort
+  direkt zum Reaktor. Kreuzen geht auch. Im Kristallreaktor dann das
   **Reaktorwesen** besiegen: ein riesiger Blockmann mit glühendem Kern, der anstürmt, aufstampft und Helfer ruft. Akt 2
   oben: mit dem Förderkorb zur Hängebank, im Leitstand den Notruf senden (läuft nur, solange man dort steht) und damit den
   Ausweis der Bunkerleitung bekommen, dann auf der Chefetage am Holotisch im Privatlabor **Schacht 9 versiegeln**: 90
@@ -442,9 +460,10 @@ spiel/
 │   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer); Etagen-Bosse: Tabelle (bosse.gd), Gemeinsames (bossverhalten.gd),
 │                         grubenvogt.gd, schaltwaerter.gd, gastgeber.gd (Trugbilder: trugbild.gd)
 ├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd)
+├── schicht/              Schicht in der Kristallgrube: Marken/Rollen (grubenmarken.gd), Zweige und Ausbauten (zweige.gd), Wirkung (schichtwerk.gd), Stationsmaschine mit Show und Ausgabe (stationsmaschine.gd), Markenbrett (markenbrett.gd)
 ├── modi/
 │   ├── wellen/           Wellen-Modus: Regie (regie.gd) und Zahlen je Welle und Schwierigkeit (wellen.gd)
-│   ├── runs/             Run-Modus: Abschnitte und Splitter (run.gd), Regie (runregie.gd), Karten (karten.gd), Kühlschrank mit Probe
+│   ├── runs/             Run-Modus: Abschnitte, Weggabelungen und Splitter (run.gd), Regie (runregie.gd), Karten (karten.gd), Kühlschrank mit Probe
 │   ├── geisterschicht/   Gruselmodus: Zahlen (geisterschicht.gd), Regie (geisterregie.gd), Kopflampe, Akkuanzeige, Ersatzakku, Schemen
 │   └── schiessbude/      Spaß-Modus der Zombie-Grube: Nachschub (schiessbude.gd) und Punkte mit Kopfschuss-Serie (wertung.gd)
 ├── maps/
@@ -483,6 +502,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Ausrüstung der Gegner (Helme, Werkzeug, Schilde) | Modell als `@modell`-Funktion in `blender/gegner.py` (`python3.13 blender/gegner.py <name>`, glb nach `assets/gegner/ausruestung/`), Platz am Körper in `Montur.SORTEN`; „ziel“ macht daraus eine `Schwachstelle` |
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
+| Schichtmarken (Rollen) und Stationsmaschinen mit Zweigen | `schicht/`: Marken in `Grubenmarken`, Zweige und Ausbauten in `Zweige` (beide ohne Szene), Wirkung in `Schichtwerk` (`bunker.schicht`), `Stationsmaschine` und `Markenbrett`; Modelle in `blender/bunker/maschinen.py`, Klänge in `klang/maschinenklang.gd` (backen mit `backen.gd -- maschinen`) |
 | Gruselmodus (Geisterschicht) | `modi/geisterschicht/`; Licht über `Beleuchtung.spannung`/`akku_setzen`/`notlicht_setzen`, Schreckmomente der Map bleiben `Spuk` |
 | Möbel, Lagergut, Technik, Lampen im Bunker | Modell als Funktion mit `@modell` in einem Modul unter `blender/bunker/` (`moebel`, `unten`, `technik`, `grube`, `stationen`, `bahn`, `oben`, `chef`, importiert in `requisiten.py`) (Stoffe nach Art benannt: `holz`, `lack-…`, `leucht-…`), bauen mit `python3.13 blender/bunker/requisiten.py <name>` (Blender als Modul: `pip install bpy==5.3.1`), landet in `spiel/assets/bunker/`; aufstellen mit `Requisit.stellen` bzw. `Einrichtung._req`. Vorschau: `python3.13 blender/bunker/vorschau.py /tmp/bogen.png` |
 | Fahrzeuge (Grubenbahn, Seilbahn, Weichen, Lokwerkstatt) | `fahrzeuge/`: Zahlen in `Bahnwerte`, Gleise in `Bahnnetz` (Ring und Abzweige, neue Abzweige in `Bahnnetz.kristallgrube()` mit einer `Weiche` bei der Station), Mitfahren über `Platz`, Aufstellen in `Fuhrpark`; Modelle in `blender/bunker/bahn.py`, Klänge in `klang/bahnklang.gd` (backen mit `backen.gd -- bahn`) |

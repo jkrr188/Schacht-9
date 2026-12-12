@@ -1,12 +1,18 @@
 class_name RunRegie
 extends Regie
-## Regie im Run-Modus: führt auf fester Strecke durch Brecherhalle, Stimmlabor und Kristallreaktor (Akt 1), dann mit dem Förderkorb
-## hinauf in den Leitstand und ins Privatlabor der Chefetage (Akt 2, Run.ABSCHNITTE). Die Zombies
+## Regie im Run-Modus: führt durch drei Abschnitte der Kristallgrube zum Kristallreaktor (Akt 1), dann mit dem Förderkorb
+## hinauf in den Leitstand und ins Privatlabor der Chefetage (Akt 2, Run.ABSCHNITTE). Vor den ersten beiden Abschnitten
+## steht eine Weggabelung (Run.ABZWEIGE): Zwei Schotte stehen zur Wahl, das gewählte fährt hoch, das andere bleibt zu.
+## Westweg: Brecherhalle, Stimmlabor, durchs Lazarett zum Reaktor. Ostweg: Kaue, Turbinenhalle, von dort zum Reaktor.
+## Man kann auch kreuzen (der Run öffnet dann die Schotte dazwischen, Run.WEGE). Die Zombies
 ## schickt sie wie im Wellen-Modus (Regie: Einstiege der offenen Bereiche, Spezialgegner, Nachzügler), nur das Tempo
 ## bestimmt der Abschnitt:
 ##   Brecherhalle: Wellen wie im Wellen-Modus halten.
 ##   Stimmlabor: Zombies rücken ohne Pause nach, bis alle Proben aus den Kühlschränken (Probenschrank) geborgen sind; jede
 ##          Probe löst Alarm aus und lockt mehr an. Danach die letzten erledigen.
+##   Kaue (Abzweig): Die Grubenlampen laden nur, solange man in der Kaue bleibt; Zombies rücken ohne Pause nach.
+##   Turbinenhalle (Abzweig): ruhig, bis man den Hauptschalter umlegt; dann läuft die Turbine an, solange man in der
+##          Halle bleibt. Läuft sie, ist der Strom schon in Akt 1 an.
 ##   Kristallreaktor: ruhig, bis man in die Halle geht, dann erwacht das Reaktorwesen (gegner/boss/) mit Begleitern und Helfern.
 ##   Leitstand: Der Förderkorb fährt (Notstrom), oben läuft der Notruf nur, solange man im Leitstand steht; Zombies
 ##          rücken ohne Pause nach. Ist er gesendet, gibt es den Ausweis der Bunkerleitung für die Chefetage.
@@ -20,7 +26,7 @@ signal ziel_geaendert(text: String)
 signal ansage(text: String, farbe: Color)
 signal karten_gezogen(karten: Array)
 
-enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, SENDEN, SIEGEL, GESCHAFFT }
+enum Phase { START, LAGER, LABOR, AUFRAEUMEN, KARTEN, REAKTOR, BOSS, SENDEN, SIEGEL, GESCHAFFT, WAHL, LADEN, ANFAHREN }
 
 const FARBE := Color(1.0, 0.82, 0.35)
 ## Kühlschränke im Labor (Rohmaß, Ort an der Wand, blick in den Raum); zufällig Run.ABSCHNITTE[1].menge davon mit Probe.
@@ -36,6 +42,7 @@ const SCHRAENKE_ROH := [
 const BOSS_ROH := Vector3(0, 0.05, 59.5)                                          ## hinter dem Reaktorkern
 const MUNITION_ROH := {"ort": Vector3(10.6, 0, 53.0), "blick": Vector3(-1, 0, 0)}   ## Munitionskiste an der Ostwand
 const MUNITION_PAUSE := 30.0
+const LAMPENGELD := 750     ## Punkte für die geladenen Grubenlampen (Abzweig Kaue)
 const SIEGEL_TISCH := 6.2   ## Holotisch im Privatlabor: so weit von der Nordwand, mittig (chefetage.gd)
 
 var phase := Phase.START
@@ -54,6 +61,10 @@ var siegel: Kaufpunkt              ## Holotisch im Privatlabor: startet die Vers
 var sekunden := 0.0                ## gesendet bzw. versiegelt (Ziele auf Zeit)
 var versiegelung := false          ## läuft die Versiegelung?
 var bosswellen := 0                ## so viele Bosswellen sind gekommen
+var route: Array = []              ## der Abschnitt je Etappe (Run.ABSCHNITTE, an einer Weggabelung der gewählte)
+var turbine_laeuft := false        ## Abzweig Turbinenhalle: Hauptschalter umgelegt?
+
+var _wahl: Array[Dictionary] = []  ## Weggabelung: {abschnitt, schott} je Möglichkeit
 
 var _start := Run.START_PAUSE
 var _ruhe := Run.LABOR_RUHE
@@ -69,6 +80,9 @@ func _ready() -> void:
 	super._ready()
 	bosswellen_an = false   # der Run hat das Reaktorwesen und eigene Bosswellen
 	statistik.merge({"run": true, "abschnitt": 0, "abschnitte": 0, "proben": 0, "geschafft": false})
+	route = Run.ABSCHNITTE.duplicate()
+	bunker.strom_abfangen = true   # der Hauptschalter fährt im Run die Turbine an (turbine_starten)
+	bunker.stromhebel_gezogen.connect(turbine_starten)
 	welle_beginnt.connect(_welle_beginnt)
 	welle_endet.connect(_welle_geschafft)
 	_schotte_sperren()
@@ -96,7 +110,7 @@ func _physics_process(delta: float) -> void:
 		Phase.START:
 			_start -= delta
 			if _start <= 0.0:
-				abschnitt_starten(0)
+				_weiter(0)
 		Phase.LABOR:
 			if proben == 0 and _ruhe > 0.0 and _bereich_spieler() != BunkerPlan.STIMMLABOR:
 				_ruhe -= delta   # erst Luft holen, im Labor geht es sofort los
@@ -112,6 +126,10 @@ func _physics_process(delta: float) -> void:
 				boss_wecken()
 		Phase.BOSS:
 			_nachschub(delta, Run.BOSS_BEGLEITER, Run.BOSS_ABSTAND)
+		Phase.LADEN:
+			_auf_zeit(delta, true)
+		Phase.ANFAHREN:
+			_auf_zeit(delta, turbine_laeuft)
 		Phase.SENDEN:
 			_senden(delta)
 		Phase.SIEGEL:
@@ -124,16 +142,77 @@ func _physics_process(delta: float) -> void:
 
 # --- Abschnitte ------------------------------------------------------------------------------------
 
-## Öffnet das Schott in den Abschnitt i und startet sein Ziel.
+## Der Abschnitt der Etappe i (ohne Angabe: der laufenden), an einer Weggabelung der gewählte.
+func abschnitt_von(i := -1) -> Dictionary:
+	return route[clampi(abschnitt if i < 0 else i, 0, route.size() - 1)]
+
+
+## Aus diesem Bereich kommt man in die Etappe i.
+func _herkunft(i: int) -> int:
+	return BunkerPlan.EINGANG if i <= 0 else int(abschnitt_von(i - 1).bereich)
+
+
+## Name der Etappe i für die Anzeige: vor einer Weggabelung steht dort noch „Gabelung“.
+func name_von(i: int) -> String:
+	if Run.wahl(i).size() > 1 and (i > abschnitt or (i == abschnitt and phase in [Phase.START, Phase.WAHL])):
+		return "Gabelung"
+	return abschnitt_von(i).name
+
+
+## Weiter mit Etappe i: gibt es dort eine Weggabelung, stehen erst die Schotte zur Wahl.
+func _weiter(i: int) -> void:
+	var moeglich := Run.wahl(i)
+	if moeglich.size() < 2:
+		abschnitt_starten(i)
+		return
+	abschnitt = i
+	stand = 0
+	statistik.abschnitt = i
+	laeuft = false
+	phase = Phase.WAHL
+	_wahl.clear()
+	var herkunft := _herkunft(i)
+	for a: Dictionary in moeglich:
+		var erstes: Array = Run.wege(a, herkunft)[0]
+		var s := _schott(erstes[0], erstes[1])
+		var nummer := _wahl.size()
+		_wahl.append({"abschnitt": a, "schott": s})
+		if s:
+			s.waehlbar(_wahl_text(a), weg_waehlen.bind(nummer))
+	abschnitt_beginnt.emit(i)
+	ansage.emit("Weggabelung · wähle dein Schott", FARBE)
+	_ziel_melden()
+
+
+## Was am Schott einer Weggabelung steht: wohin, was dort zu tun ist und welche Maschine dort steht.
+func _wahl_text(a: Dictionary) -> String:
+	var maschine: String = Zweige.ZWEIGE[a.maschine].maschine if Zweige.gibt_es(String(a.get("maschine", ""))) else ""
+	if maschine == "":
+		return tr("Weg wählen: %s · %s") % [tr(a.name), tr(a.auftrag)]
+	return tr("Weg wählen: %s · %s · Maschine: %s") % [tr(a.name), tr(a.auftrag), tr(maschine)]
+
+
+## Der Spieler hat an der Weggabelung die Möglichkeit k gewählt: Das andere Schott bleibt in diesem Run zu.
+func weg_waehlen(k: int) -> void:
+	if phase != Phase.WAHL or k < 0 or k >= _wahl.size():
+		return
+	route[abschnitt] = _wahl[k].abschnitt
+	for j in _wahl.size():
+		var s: Schott = _wahl[j].schott
+		if j != k and s and not s.offen:
+			s.sperren(tr("bleibt in diesem Run zu"))
+	_wahl.clear()
+	abschnitt_starten(abschnitt)
+
+
+## Öffnet die Schotte in den Abschnitt i und startet sein Ziel.
 func abschnitt_starten(i: int) -> void:
 	abschnitt = i
 	stand = 0
 	statistik.abschnitt = i
-	var a := Run.abschnitt(i)
-	var s := _schott(a.von, a.bereich)
-	if s:
-		s.oeffnen()
-	for paar: Array in a.get("weg", []):
+	var a := abschnitt_von(i)
+	statistik.ort = a.name
+	for paar: Array in Run.wege(a, _herkunft(i)):
 		var w := _schott(paar[0], paar[1])
 		if w:
 			w.oeffnen()
@@ -155,6 +234,15 @@ func abschnitt_starten(i: int) -> void:
 		Run.Ziel.BOSS:
 			phase = Phase.REAKTOR
 			munitionskiste.aktiv = true
+		Run.Ziel.LADEN, Run.Ziel.ANFAHREN:
+			phase = Phase.LADEN if int(a.ziel) == Run.Ziel.LADEN else Phase.ANFAHREN
+			welle = Run.LADEN_WELLE if phase == Phase.LADEN else Run.ANFAHREN_WELLE
+			statistik.welle = welle
+			sekunden = 0.0
+			turbine_laeuft = false
+			_bis_naechster = 2.0
+			laeuft = true
+			bunker.spieler.tarnung.neu_wittern()
 		Run.Ziel.SENDEN, Run.Ziel.SIEGEL:
 			phase = Phase.SENDEN if int(a.ziel) == Run.Ziel.SENDEN else Phase.SIEGEL
 			welle = Run.SENDEN_WELLE if phase == Phase.SENDEN else Run.SIEGEL_WELLE
@@ -180,7 +268,7 @@ func _welle_geschafft(n: int) -> void:
 	if phase != Phase.LAGER:
 		return
 	stand = n
-	if n >= int(Run.abschnitt(abschnitt).menge):
+	if n >= int(abschnitt_von().menge):
 		ziel_erfuellt()
 	else:
 		_ziel_melden()
@@ -192,7 +280,7 @@ func ziel_erfuellt() -> void:
 	statistik.abschnitte = abschnitte_geschafft
 	laeuft = false
 	phase = Phase.KARTEN
-	ansage.emit(tr("%s geschafft") % tr(Run.abschnitt(abschnitt).name), Color(0.5, 1.0, 0.55))
+	ansage.emit(tr("%s geschafft") % tr(abschnitt_von().name), Color(0.5, 1.0, 0.55))
 	abschnitt_beginnt.emit(abschnitt)   # Anzeige: Abschnitt abhaken
 	karten = Runkarten.ziehen(_zufall, lage(), genommen, Run.KARTEN)
 	karten_gezogen.emit(karten)
@@ -211,7 +299,7 @@ func karte_gewaehlt(k: Dictionary) -> void:
 		karte_anwenden(k)
 	for w in bunker.spieler.arsenal.waffen:
 		w.munition_auffuellen()
-	abschnitt_starten(abschnitt + 1)
+	_weiter(abschnitt + 1)
 
 
 ## Was der Spieler gerade hat (für Runkarten.ziehen).
@@ -294,7 +382,7 @@ func _probe_geborgen(s: Probenschrank) -> void:
 	statistik.welle = welle
 	_ruhe = 0.0
 	Tarnung.laerm(get_tree(), s.global_position, Run.PROBE_LAERM)
-	var menge: int = Run.abschnitt(abschnitt).menge
+	var menge: int = abschnitt_von().menge
 	if proben >= menge:
 		phase = Phase.AUFRAEUMEN
 		_extra = 0
@@ -302,6 +390,50 @@ func _probe_geborgen(s: Probenschrank) -> void:
 	else:
 		_extra += Run.PROBE_ALARM
 		ansage.emit(tr("Probe %d von %d · Alarm") % [proben, menge], Color(1.0, 0.45, 0.35))
+	_ziel_melden()
+
+
+# --- Abzweige: Kaue und Turbinenhalle --------------------------------------------------------------
+
+## Ziel auf Zeit in Akt 1: Zombies rücken ohne Pause nach, der Fortschritt läuft nur im Bereich des Abschnitts.
+func _auf_zeit(delta: float, es_laeuft: bool) -> void:
+	if es_laeuft:
+		var a := abschnitt_von()
+		_nachschub(delta, Run.labor_max(stufe), Wellen.abstand(welle) * Run.LABOR_ABSTAND)
+		if _bereich_spieler() == int(a.bereich):
+			sekunden += delta
+			stand = Run.prozent_von(a, sekunden)
+			if sekunden >= float(a.menge):
+				_zeit_erfuellt()
+				return
+	_melden_alle(delta)
+
+
+func _zeit_erfuellt() -> void:
+	var turbine := phase == Phase.ANFAHREN
+	phase = Phase.AUFRAEUMEN
+	stand = 100
+	_extra = 0
+	if turbine:
+		bunker.licht.strom_an()
+		Effekte.klang_bei(bunker, Klang.strom(), bunker.licht.generator, 0.0)
+		ansage.emit("Die Turbine läuft · der Strom ist an", FARBE)
+	else:
+		bunker.konto.gutschrift(LAMPENGELD)
+		ansage.emit(tr("Die Grubenlampen sind geladen · %d Punkte Lampengeld") % LAMPENGELD, FARBE)
+	_ziel_melden()
+
+
+## Hauptschalter in der Turbinenhalle umgelegt: Die Turbine läuft an, der Lärm lockt alles an.
+func turbine_starten() -> void:
+	if phase != Phase.ANFAHREN or turbine_laeuft:
+		return
+	turbine_laeuft = true
+	_bis_naechster = 1.0
+	Tarnung.laerm(get_tree(), bunker.licht.generator, Run.TURBINE_LAERM)
+	Effekte.klang_bei(bunker, Klang.maschine("hochlauf"), bunker.licht.generator, 2.0, 0.7)
+	bunker.spieler.erschuettern(0.5)
+	ansage.emit("Die Turbine läuft an · halte die Turbinenhalle", FARBE)
 	_ziel_melden()
 
 
@@ -424,12 +556,12 @@ func _etage_spieler() -> int:
 
 ## Notruf: läuft nur, solange der Spieler im Leitstand steht; Zombies kommen, sobald er oben ist.
 func _senden(delta: float) -> void:
-	if _etage_spieler() >= int(Run.abschnitt(abschnitt).etage):
+	if _etage_spieler() >= int(abschnitt_von().etage):
 		_nachschub(delta, Run.oben_max(stufe), Wellen.abstand(welle) * Run.LABOR_ABSTAND)
 	if _bereich_spieler() == BunkerPlan.LEITSTAND:
 		sekunden += delta
 		stand = Run.prozent(abschnitt, sekunden)
-		if sekunden >= float(Run.abschnitt(abschnitt).menge):
+		if sekunden >= float(abschnitt_von().menge):
 			notruf_gesendet()
 			return
 	_melden_alle(delta)
@@ -456,12 +588,12 @@ func _ausweis_geben() -> void:
 
 ## Versiegelung: Zombies kommen, sobald man auf der Chefetage ist; der Fortschritt läuft nur im Privatlabor.
 func _versiegeln(delta: float) -> void:
-	if _etage_spieler() >= int(Run.abschnitt(abschnitt).etage):
+	if _etage_spieler() >= int(abschnitt_von().etage):
 		_nachschub(delta, Run.oben_max(stufe), Wellen.abstand(welle) * Run.LABOR_ABSTAND)
 	if versiegelung and _bereich_spieler() == BunkerPlan.PRIVATLABOR:
 		sekunden += delta
 		stand = Run.prozent(abschnitt, sekunden)
-		var dauer := float(Run.abschnitt(abschnitt).menge)
+		var dauer := float(abschnitt_von().menge)
 		while bosswellen < Run.BOSSWELLEN.size() and sekunden >= float(Run.BOSSWELLEN[bosswellen]) * dauer:
 			bosswelle()
 		if sekunden >= dauer:
@@ -591,23 +723,34 @@ func _platzen(ort: Vector3, schaden: float) -> void:
 func ziel_text() -> String:
 	match phase:
 		Phase.START:
-			return "Gleich öffnet sich das Schott zur Brecherhalle"
+			return "Gleich werden die Schotte freigegeben"
+		Phase.WAHL:
+			if _wahl.size() >= 2:
+				return tr("Weggabelung · wähle am Schott: %s oder %s") % [tr(_wahl[0].abschnitt.name), tr(_wahl[1].abschnitt.name)]
+		Phase.LADEN:
+			if _bereich_spieler() != BunkerPlan.KAUE:
+				return tr("Zurück in die Kaue · Lampen %d %%") % stand
+		Phase.ANFAHREN:
+			if not turbine_laeuft:
+				return "Leg den Hauptschalter in der Turbinenhalle um"
+			if _bereich_spieler() != BunkerPlan.TURBINE:
+				return tr("Zurück in die Turbinenhalle · Turbine %d %%") % stand
 		Phase.KARTEN:
 			return "Wähle eine Karte"
 		Phase.REAKTOR:
 			return "Geh in die Reaktorhalle · Munitionskiste an der Ostwand"
 		Phase.BOSS:
-			return Run.abschnitt(abschnitt).auftrag
+			return abschnitt_von().auftrag
 		Phase.AUFRAEUMEN:
-			if int(Run.abschnitt(abschnitt).ziel) == Run.Ziel.BOSS:
+			if int(abschnitt_von().ziel) == Run.Ziel.BOSS:
 				return "Erledige die letzten Zombies"
 		Phase.SENDEN:
-			if _etage_spieler() < int(Run.abschnitt(abschnitt).etage):
+			if _etage_spieler() < int(abschnitt_von().etage):
 				return "Fahr mit dem Förderkorb zur Hängebank"
 			if _bereich_spieler() != BunkerPlan.LEITSTAND:
 				return tr("Zurück in den Leitstand · Notruf %d %%") % stand
 		Phase.SIEGEL:
-			if _etage_spieler() < int(Run.abschnitt(abschnitt).etage):
+			if _etage_spieler() < int(abschnitt_von().etage):
 				return "Fahr mit dem Förderkorb zur Chefetage"
 			if not versiegelung:
 				return "Starte die Versiegelung am Holotisch im Privatlabor"
@@ -615,7 +758,7 @@ func ziel_text() -> String:
 				return tr("Zurück ins Privatlabor · Versiegelung %d %%") % stand
 		Phase.GESCHAFFT:
 			return "Run geschafft"
-	return Run.ziel_text(abschnitt, stand)
+	return Run.ziel_text_von(abschnitt_von(), stand)
 
 
 func _ziel_melden() -> void:
@@ -633,18 +776,9 @@ func _schott(von: int, nach: int) -> Schott:
 	return null
 
 
-## Die Schotte auf dem Weg öffnet nur der Run; die in Run.ZU bleiben ganz zu.
+## Die Schotte auf allen Wegen öffnet nur der Run (an einer Weggabelung das, das man wählt).
 func _schotte_sperren() -> void:
-	for i in Run.anzahl():
-		var a := Run.abschnitt(i)
-		var s := _schott(a.von, a.bereich)
-		if s:
-			s.sperren(tr("öffnet sich gleich") if i == 0 else tr("öffnet sich nach: %s") % tr(Run.abschnitt(i - 1).name))
-		for paar: Array in a.get("weg", []):
-			var w := _schott(paar[0], paar[1])
-			if w:
-				w.sperren(tr("öffnet sich nach: %s") % tr(Run.abschnitt(i - 1).name))
-	for paar: Array in Run.ZU:
+	for paar: Array in Run.alle_schotte():
 		var s := _schott(paar[0], paar[1])
 		if s:
-			s.sperren(tr("bleibt im Run zu"))
+			s.sperren(tr("öffnet nur der Run"))

@@ -1,7 +1,7 @@
 # Run-Modus
 
 Der ernste Gegenpol zu den Endlos-Wellen: feste Länge, ein Ziel, ein Ende. Ein Run spielt im bestehenden Bunker und
-führt auf einer festen Strecke durch fünf Abschnitte in zwei Akten: Akt 1 unten (Brecherhalle, Stimmlabor, Kristallreaktor), Akt 2 mit
+führt durch fünf Abschnitte in zwei Akten: Akt 1 unten mit zwei Weggabelungen (West: Brecherhalle, Stimmlabor; Ost: Kaue, Turbinenhalle; beide enden am Kristallreaktor), Akt 2 mit
 dem Förderkorb nach oben (Leitstand, Privatlabor der Chefetage). Im Hauptmenü ist er der Eintrag „Run“ (lädt dieselbe Map wie
 „Bunker“, `Steuerung.modus = Steuerung.RUN`).
 
@@ -11,23 +11,28 @@ Am 11.12.2026 kam Akt 2 dazu (Leitstand und Privatlabor über den Förderkorb), 
 Die offene Frage „jedes Mal anders oder feste Strecke“ ist so entschieden: feste Strecke, zufällig sind die Karten und
 welche Kühlschränke im Stimmlabor eine Probe haben.
 Seit dem Neubau der unteren Etage (Kristallgrube, 12.12.2026) heißt der Weg Schachthalle → Brecherhalle → Stimmlabor → (Lazarett) →
-Kristallreaktor; Weggabelungen statt fester Strecke sind als nächster Schritt geplant (`doku/kristallgrube.md`).
+Kristallreaktor. Seit Schritt 3 der Kristallgrube gibt es **Weggabelungen**: Vor Abschnitt 1 und 2 wählt man am Schott
+(`Run.ABZWEIGE`, `Run.WEGE`, `RunRegie.weg_waehlen`, `Schott.waehlbar`), der andere Weg bleibt in diesem Run zu. Joni wollte
+viel Auswahl, in welche Richtung man einen Run startet; welche Stationsmaschinen man erreicht, hängt am Weg.
 
 ## Ablauf
 
 | Abschnitt | Ziel | Was passiert |
 |---|---|---|
-| Start | – | Nach drei Sekunden fährt das Schott zur Brecherhalle von selbst hoch. |
-| 1 Brecherhalle | 4 Wellen halten | Wellen wie im Wellen-Modus (Welle 1 bis 4). |
+| Start | Weg wählen | Nach drei Sekunden stehen die Schotte zur Brecherhalle und zur Kaue zur Wahl (gelbe Lampe, „WEG WÄHLEN“, der Hinweis nennt Ziel und Maschine). Bis zur Wahl kommt kein Zombie. |
+| 1 Brecherhalle | 4 Wellen halten | Wellen wie im Wellen-Modus (Welle 1 bis 4). Maschine: Fallhammer. |
+| 1 Kaue (Abzweig) | Grubenlampen laden (60 s) | Zombies rücken ohne Pause nach (zäh wie Welle 3). Der Fortschritt läuft nur in der Kaue (mit Kantine und Balkon). Geladen: 750 Punkte Lampengeld. Maschine: Lampenstube. |
+| Gabelung 2 | Weg wählen | Nach der Karte: geradeaus weiter oder kreuzen. Von der Brecherhalle führt das Schott Schachthalle → Kaue zur Turbinenhalle, von der Kaue das Schott Schachthalle → Brecherhalle zum Stimmlabor; der Run öffnet dann die Schotte dazwischen. |
+| 2 Turbinenhalle (Abzweig) | Turbine anfahren (60 s) | Ruhig, bis man den Hauptschalter umlegt. Dann läuft die Turbine an (laut, lockt alles an, zäh wie Welle 6), der Fortschritt läuft nur in der Halle. Läuft sie, ist der Strom an (sonst erst in Akt 2). Maschine: Umformer. Von hier geht es direkt zum Reaktor. |
 | 2 Stimmlabor | 5 Proben bergen | Sieben Kühlschränke, fünf davon mit leuchtender Probe. Zombies rücken ohne Pause nach (so zäh wie Welle 5, jede Probe eine Welle mehr), jede Probe löst Alarm aus und lockt drei zusätzlich an. Wer nicht ins Stimmlabor geht, hat 25 Sekunden Ruhe. Danach die letzten erledigen. |
 | 3 Kristallreaktor | Reaktorwesen besiegen | Der Run öffnet die Schotte durchs Lazarett. Ruhig, bis man die Halle selbst betritt (der Stollen davor zählt noch nicht). An der Ostwand steht eine Munitionskiste (kostenlos, alle 30 s). Das Reaktorwesen erwacht hinter dem Kern, dazu bis zu vier Begleiter. Stirbt es, reißt der Kern alle Zombies mit. |
 | 4 Leitstand | Notruf senden (60 s) | Der Run schaltet den Notstrom ein und setzt den Förderkorb in Betrieb. Unten bleibt es ruhig; oben rücken Zombies ohne Pause nach (zäh wie Welle 9). Der Notruf läuft nur, solange man im Leitstand steht. Danach gibt es den Ausweis der Bunkerleitung: Der Korb fährt bis zur Chefetage. |
 | 5 Privatlabor | Schacht 9 versiegeln (90 s) | Der Run öffnet Empfang → Direktion → Privatlabor. Am Holotisch startet man die Versiegelung; sie läuft nur im Privatlabor (Zombies zäh wie Welle 12). Bei einem und zwei Dritteln kommt eine Bosswelle aus fünf Spezialgegnern. Versiegelt: Alle Zombies fallen, Run geschafft. |
 
 Nach jedem Abschnitt bis auf den letzten kommt die Kartenwahl (drei Karten, eine nehmen), danach sind alle getragenen Waffen voll und das
-Schott zum nächsten Abschnitt öffnet sich. Die Schotte auf dem Weg lassen sich nicht kaufen (`Schott.sperren`), das
-Schott Turbinenhalle → Reaktor bleibt den ganzen Run zu. Kaue, Rüstkammer und Turbinenhalle sind Nebenräume wie im
-Wellen-Modus (Werkbank, Resonanzkammer, Strom, Rohrpost, Anzugstation).
+Schott zum nächsten Abschnitt öffnet sich (oder die nächste Gabelung steht an). Die Schotte auf allen Wegen lassen sich
+nicht kaufen (`Schott.sperren`, Liste aus `Run.alle_schotte`). Rüstkammer, Alter Stollen und Krater sind Nebenräume wie im
+Wellen-Modus (mit Punkten zu öffnen). Die Stationsmaschinen am Weg kann man mit den Punkten des Runs anwerfen.
 
 Der Tod beendet den Run. Kernsplitter: 10 je geschafftem Abschnitt, 25 extra für den ganzen Run, dazu einer je acht
 Kills (`Run.splitter_roh`, Kernsinn aus dem Skilltree gibt den Bonus obendrauf). Der Skilltree wirkt im Run genauso wie

@@ -37,6 +37,7 @@ var masten: Array[Vector3] = []      ## Mastfüße Nord, Insel, Süd
 var halte: Array[float] = []         ## Halte als Weg auf dem Seil (ab dem Nordmast)
 var weg := 0.0                       ## Ort der Gondel auf dem Seil
 var tempo := 0.0
+var tempo_faktor := 1.0              ## Stellschraube der Schicht (Umformer: Schnellgang)
 var stand := NORD                    ## Station, an der die Gondel steht (−1: unterwegs)
 var ziel := -1                       ## wohin sie fährt oder gleich abfährt (−1: nirgends)
 var plaetze: Array[Platz] = []
@@ -211,7 +212,7 @@ func _physics_process(delta: float) -> void:
 			_texte()
 	elif ziel >= 0 and stand < 0:
 		var rest: float = halte[ziel] - weg
-		var hoechst := TEMPO if bunker.licht.strom else TEMPO_WINDE
+		var hoechst := (TEMPO if bunker.licht.strom else TEMPO_WINDE) * tempo_faktor
 		var soll := signf(rest) * minf(hoechst, sqrt(2.0 * ANZUG * absf(rest)) + 0.12)
 		var alt := tempo
 		tempo = move_toward(tempo, soll, ANZUG * 1.6 * delta)

@@ -194,6 +194,14 @@ static func bahn(art: String) -> AudioStream:
 	return _cache[schluessel]
 
 
+## Stationsmaschinen und Markentafel (Maschinenklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet.
+static func maschine(art: String) -> AudioStream:
+	var strom := datei_unter(Maschinenklang.pfad(art))
+	if strom == null:
+		strom = _hole(StringName("maschine_" + art), func(): return Maschinenklang.rechnen(art))
+	return strom
+
+
 ## Klänge der Resonanzen: sog, blitz, echo, splitter, seele, zeit, implosion und schuss_<art> (Schicht über dem Schuss).
 static func resonanz_klang(art: String) -> AudioStreamWAV:
 	return _hole(StringName("resonanz_" + art), func():

@@ -7,6 +7,7 @@ const MUNITION_PREIS := 250
 
 ## Eine Sicherung wurde aufgehoben (anzahl = so viele hat man jetzt); die Waffenkammer braucht BunkerPlan.SICHERUNGEN.
 signal sicherung_gefunden(anzahl: int)
+signal stromhebel_gezogen            ## nur mit strom_abfangen (Run: Der Hauptschalter fährt erst die Turbine an)
 
 var bau: Bau
 var licht: Beleuchtung
@@ -21,6 +22,8 @@ var resonanzkammer: Resonanzkammer
 var anzugstation: Anzugstation
 var rohrpost: Rohrpost
 var talente: Talente         ## Skilltree-Knoten, die während der Partie wirken (skilltree/talente.gd)
+var strom_abfangen := false  ## der Stromhebel schaltet nicht selbst, sondern meldet nur (stromhebel_gezogen)
+var schicht: Schichtwerk     ## Marke und Ausbauten der Schicht in der Kristallgrube (schicht/schichtwerk.gd)
 var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
 var umgebung: Environment
@@ -144,10 +147,14 @@ func _ready() -> void:
 	talente = Talente.new()
 	add_child(talente)
 	talente.einrichten(self)
+	schicht = Schichtwerk.new()
+	add_child(schicht)
+	schicht.einrichten(self)
 	hud = Hud.new()
 	add_child(hud)
 	hud.verbinden(spieler.waffe)
 	hud.verbinden_partie(self)
+	hud.add_child(Schichtzettel.new().verbinden(schicht))
 	licht.strom_ist_an.connect(_strom_ist_an)
 
 
@@ -809,6 +816,9 @@ func stromhebel(k: Kaufpunkt) -> void:
 	k.einrichten("Strom einschalten", 0, konto, 2.4)
 	k.benutzt.connect(func(_sp):
 		k.aktiv = false
+		if strom_abfangen:
+			stromhebel_gezogen.emit()
+			return
 		licht.strom_an()
 		Effekte.klang_bei(self, Klang.strom(), licht.generator, 0.0))
 

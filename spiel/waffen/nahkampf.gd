@@ -411,7 +411,7 @@ func _treffen() -> void:
 			continue
 		var zone: StringName = e.zone
 		var punkt: Vector3 = e.punkt
-		var menge := schaden(daten, zone) * (STURM_FAKTOR if sturm else 1.0) * spieler.schaden_faktor
+		var menge := schaden(daten, zone) * (STURM_FAKTOR if sturm else 1.0) * spieler.schaden_faktor * spieler.nahkampf_faktor
 		if zone == &"kopf":
 			menge *= spieler.kopfschuss_faktor
 		var lautlos := meucheln_frei and kann_meucheln(gegner, spieler.global_position)

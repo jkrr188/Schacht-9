@@ -21,6 +21,7 @@ var _koerper: StaticBody3D
 var _lampe: StandardMaterial3D
 var _schilder: Array[Label3D] = []
 var _klang: AudioStreamPlayer3D
+var _wahl_ruf: Callable            ## Weggabelung im Run: wird einmal gerufen, wenn man dieses Schott wählt
 
 
 func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> void:
@@ -89,11 +90,52 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 ## Run-Modus: Das Schott lässt sich nicht kaufen, es öffnet sich erst, wenn der Run es sagt (oeffnen()).
 ## grund steht im Kaufhinweis, auf den Schildern steht „gesperrt“.
 func sperren(grund: String) -> void:
+	_wahl_loesen()
+	_lampe.emission = Color(1.0, 0.12, 0.05)
+	_lampe.albedo_color = Color(1.0, 0.12, 0.05)
 	kaufpunkt.text = "Schott"
 	kaufpunkt.kosten = 0
 	kaufpunkt.pruefung = func(_sp: Spieler) -> String: return grund
 	for s in _schilder:
 		s.text = tr("%s\nGESPERRT") % s.text.get_slice("\n", 0)
+
+
+## Run-Modus, Weggabelung: Das Schott steht zur Wahl (Lampe gelb, text im Kaufhinweis). Wer es benutzt, öffnet es,
+## danach läuft rueckruf einmal.
+func waehlbar(text: String, rueckruf: Callable) -> void:
+	_wahl_loesen()
+	kaufpunkt.text = text
+	kaufpunkt.kosten = 0
+	kaufpunkt.pruefung = Callable()
+	_lampe.emission = Color(1.0, 0.72, 0.1)
+	_lampe.albedo_color = Color(1.0, 0.72, 0.1)
+	for s in _schilder:
+		s.text = tr("%s\nWEG WÄHLEN") % s.text.get_slice("\n", 0)
+	_wahl_ruf = rueckruf
+	kaufpunkt.benutzt.connect(_gewaehlt, CONNECT_ONE_SHOT)
+
+
+func _gewaehlt(_sp: Spieler) -> void:
+	var ruf := _wahl_ruf
+	_wahl_ruf = Callable()
+	if ruf.is_valid():
+		ruf.call()
+
+
+func _wahl_loesen() -> void:
+	_wahl_ruf = Callable()
+	if kaufpunkt.benutzt.is_connected(_gewaehlt):
+		kaufpunkt.benutzt.disconnect(_gewaehlt)
+
+
+## Schicht (Ausbau „Überbrückt“): Das Schott kostet nur noch diesen Anteil. Offene und gesperrte bleiben, wie sie sind.
+func nachlass(faktor: float) -> void:
+	if offen or kaufpunkt.kosten <= 0:
+		return
+	kosten = int(round(kosten * faktor / 50.0)) * 50
+	kaufpunkt.kosten = kosten
+	for s in _schilder:
+		s.text = tr("%s\n%d Punkte") % [s.text.get_slice("\n", 0), kosten]
 
 
 func oeffnen() -> void:

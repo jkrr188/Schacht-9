@@ -122,3 +122,5 @@ func _halle(mitte: Vector3) -> void:
 	licht.notlampe(_wand("s", 9.0, 3.0) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))
 	licht.rundumlicht(_ort(b / 2.0, h - 1.7, -0.7), 9.0)
 	_schalter(_wand("n", 20.4, 1.35), Vector3(0, 0, 1), BunkerPlan.REAKTOR)
+	# Zündkammer (Zweig Glut) an der Ostwand im Süden der Halle
+	_maschine("glut", _wand("o", 22.6), _dreh(_normale("o")), -1.0)
