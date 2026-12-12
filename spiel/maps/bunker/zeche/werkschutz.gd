@@ -17,6 +17,7 @@ func alles() -> void:
 	_zellen()
 	_wache()
 	_festung()
+	_wachanlage()
 	_wandseiten()
 	_licht()
 
@@ -83,6 +84,19 @@ func _festung() -> void:
 	licht.rundumlicht(_wand("o", 3.9, 3.6) + Vector3(-0.15, 0, 0), 6.0)
 
 
+## Wachanlage (werk/wachanlage.gd): Alarmkasten in der Wache, zwei Selbstschussanlagen unter der Decke.
+func _wachanlage() -> void:
+	var h: float = _raum.hoehe
+	var kasten := Vector3(_r.position.x + 2.0, _y + 1.0, _r.end.y)
+	_req("alarmkasten", kasten, 180.0, {}, false)
+	_schild("ALARM", kasten + Vector3(0, 0.45, -0.14), Vector3(0, 0, -1), 0.0016, Color(0.15, 0.05, 0.04), "druck")
+	_schild("SELBSTSCHUSSANLAGE · NUR BEI DURCHBRUCH", kasten + Vector3(0, 0.82, -0.03), Vector3(0, 0, -1), 0.0012, WARNUNG, "email")
+	var decke: Array[Vector3] = [Vector3(25.5, _y + h, -40.0), Vector3(34.0, _y + h, -29.0)]
+	for d in decke:
+		_req("selbstschuss", d, 0.0, {}, false, Vector3.ONE * Wachanlage.GROESSE)
+	Wachanlage.new().aufbauen(bunker, bau.wurzel, kasten + Vector3(0, 0.23, -0.15), Vector3(0, 0, -1), decke, bau.ebene)
+
+
 ## Wandseiten: Spinde des Werkschutzes, Durchsuchungstisch, Schilder.
 func _wandseiten() -> void:
 	var s := _r.end.y
@@ -106,4 +120,4 @@ func _licht() -> void:
 	licht.notlampe(_wand("w", 21.2, 2.8) + Vector3(0.07, 0, 0), Vector3(1, 0, 0), true)
 	licht.notlampe(_wand("o", 22.0, 2.8) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0))
 	_rohr(_ort(0, h - 0.35, 3.6), _ort(-0.001, h - 0.35, 3.6), 0.1)
-	_kabelbahn(_ort(0.6, h - 0.3, 0), _ort(0.6, h - 0.3, -0.001))
+	_kabelbahn(_ort(2.0, h - 0.3, 0), _ort(2.0, h - 0.3, -0.001))   # Luke des Wetterkanals bei x +0,6

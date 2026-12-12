@@ -52,6 +52,7 @@ extends SceneTree
 ##            Trichter; maschinenweite=2.6 Meter vor dem Pult, maschinenseite=1.0 daneben,
 ##            maschinenblick=0.4 Blick zwischen Maschine (0) und Pult (1), maschinennick=-5) · marke=steiger (Schichtmarke nehmen) · brett=1 (vor das Markenbrett)
 ##            meister=kristallmantel,kammerton (Meisterstücke: Zeichen am Ärmel) · druse=1 (die Drusen der Grube brechen)
+##            kanal=12 (im Wetterkanal, kanalblick=gier:nick) · alarm=3 (Wachanlage scharf, Sekunden) · warte=4 (Wahlschalter)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -242,6 +243,8 @@ func _init() -> void:
 		await _grusel_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and wahl.has("quest"):
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte")):
+		await _werk_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -721,6 +724,28 @@ func _fuhrpark_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> voi
 			bunker.seilbahn.set_physics_process(false)
 	for i in 4:
 		await process_frame
+
+
+## Mechaniken der Zeche (werk/): kanal=weg (im Wetterkanal, kanalblick=gier:nick), alarm=sekunden (Wachanlage
+## ausgelöst, so lange laufen lassen), warte=station (Wahlschalter der Grubenwarte auf diese Station).
+func _werk_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
+	if wahl.has("warte"):
+		(bunker.anker.grubensteuerung as Grubensteuerung).waehlen(int(wahl.warte))
+	if wahl.has("alarm"):
+		var w: Wachanlage = bunker.anker.wachanlage
+		w.ausloesen()
+		var bis := Time.get_ticks_msec() + int(float(wahl.alarm) * 1000.0)
+		while Time.get_ticks_msec() < bis:
+			await process_frame
+	if wahl.has("kanal"):
+		var k: Wetterkanal = bunker.anker.wetterkanal
+		k.hinein(spieler, float(wahl.kanal))
+		var b := String(wahl.get("kanalblick", "0:0")).split(":")
+		spieler._blick = Vector2(float(b[0]), float(b[1]) if b.size() > 1 else 0.0)
+		if not wahl.has("ansichten"):
+			wahl["ansichten"] = "kanal"
+		for i in 30:
+			await process_frame
 
 
 ## Stationsmaschinen und Markenbrett für das Foto herrichten (siehe Kopf: maschine=, marke=, brett=).

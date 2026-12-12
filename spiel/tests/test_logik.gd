@@ -39,6 +39,7 @@ func _alle() -> void:
 	teste_etagen_gegner()
 	teste_run()
 	teste_schicht()
+	teste_werk()
 	teste_grusel()
 	teste_quest()
 	teste_runkarten()
@@ -2484,6 +2485,89 @@ func teste_quest() -> void:
 	# Klänge der Quest sind gebacken
 	for art: String in Questklang.ARTEN:
 		pruefe(ResourceLoader.exists("res://klang/gebacken/quest_%s.wav" % art), "Questklang gebacken: %s" % art)
+
+
+## Mechaniken der Zeche ohne Szene (werk/werk.gd): Grubensteuerung, Wachanlage, Wetterkanal.
+func teste_werk() -> void:
+	# Grubenwarte: acht Stationen der Kristallgrube, jede mit eigenem Bereich und Platz auf dem Grubenbild
+	pruefe(Werk.STATIONEN.size() == 8, "acht Stationen am Wahlschalter")
+	var bereiche := {}
+	for i in Werk.STATIONEN.size():
+		var st: Dictionary = Werk.STATIONEN[i]
+		bereiche[st.bereich] = true
+		pruefe(BunkerPlan.etage_des_bereichs(int(st.bereich)) == 0, "%s liegt in der Kristallgrube" % st.name)
+		pruefe(Werk.station_von(int(st.bereich)) == i, "%s findet ihre Station wieder" % st.name)
+		pruefe(Englisch.TEXTE.has(String(st.name)) and Englisch.TEXTE.has(String(st.name).to_upper()), "%s ist übersetzt" % st.name)
+		pruefe(absf((st.lampe as Vector2).x) <= 5.0 and (st.lampe as Vector2).y > 1.1 and (st.lampe as Vector2).y < 4.4, "Lampe von %s liegt auf dem Grubenbild" % st.name)
+	pruefe(bereiche.size() == 8, "jede Station ein anderer Bereich")
+	pruefe(Werk.naechste(7) == 0 and Werk.naechste(2) == 3, "der Wahlschalter rastet rundum")
+	pruefe(Werk.station_von(BunkerPlan.WERKSCHUTZ) == -1, "der Werkschutz ist keine Station der Grube")
+	pruefe(Werk.lampe(0) == 0.0 and Werk.lampe(Werk.LAMPE_VOLL) == 1.0 and Werk.lampe(50) == 1.0 and Werk.lampe(4) > 0.0, "Lampen brennen nach der Zahl der Zombies")
+	pruefe(Werk.schlag_schaden(200.0, 5000.0, false) > 200.0, "Schlagwetter fällt normale Zombies")
+	pruefe(is_equal_approx(Werk.schlag_schaden(200.0, 5000.0, true), 5000.0 * Werk.SCHLAG_BOSS), "Bosse verlieren nur einen Teil")
+	pruefe(Werk.hindernis_warte(false, false, 3, -1, false) == "Die Warte hat keinen Strom", "ohne Strom schaltet die Warte nichts")
+	pruefe(Werk.hindernis_warte(true, false, 3, 3, true) == "", "Wettertüren gehen immer, auch während der Zündung")
+	pruefe(Werk.hindernis_warte(true, true, 3, 2, true) == "Die Zündung läuft", "keine zweite Zündung, solange eine läuft")
+	pruefe(Werk.hindernis_warte(true, true, 3, 3, false) == "Erst in der nächsten Welle wieder", "Schlagwetter einmal je Welle")
+	pruefe(Werk.hindernis_warte(true, true, 4, 3, false) == "", "in der nächsten Welle wieder Schlagwetter")
+	# Wachanlage
+	pruefe(Werk.hindernis_alarm(false, false, 2, -1) == "Die Anlage hat keinen Strom", "Selbstschuss braucht Strom")
+	pruefe(Werk.hindernis_alarm(true, true, 2, 2) == "Die Anlage schießt schon", "kein zweiter Alarm, solange sie schießt")
+	pruefe(Werk.hindernis_alarm(true, false, 2, 2) == "Erst in der nächsten Welle wieder", "Alarm einmal je Welle")
+	pruefe(Werk.hindernis_alarm(true, false, 3, 2) == "", "in der nächsten Welle wieder Alarm")
+	var k := Konto.new()
+	k.ohne_punkte = true
+	pruefe(k.fuer_treffer(&"kopf", true) == 0 and k.stand == Konto.START, "Treffer der Anlage bringen keine Punkte")
+	k.ohne_punkte = false
+	pruefe(k.fuer_treffer(&"kopf", true) > 0, "danach zählen Treffer wieder")
+	for t: String in ["Station wählen: %s", "Wettertüren schließen: %s", "Schlagwetter zünden: %s", "Alarm auslösen: Selbstschussanlagen",
+			"In den Wetterkanal steigen", "Aussteigen: %s", "Die Anlage hat keinen Strom", "Die Warte hat keinen Strom"]:
+		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
+	# Wetterkanal: Weg, Länge, Ausstiege auf dem Weg, über allen Decken, unter der Chefetage
+	var laenge := Werk.kanal_laenge()
+	pruefe(absf(laenge - (30.8 + 62.6)) < 0.01, "der Wetterkanal ist %.1f m lang" % laenge)
+	pruefe(Werk.kanal_punkt(0.0).is_equal_approx(Vector3(-13.3, Werk.KANAL_Y, 24.6)) and Werk.kanal_punkt(laenge + 5.0).is_equal_approx(Vector3(17.5, Werk.KANAL_Y, -38.0)),
+		"der Weg beginnt an der Wetterwarte und endet im Werkschutz")
+	pruefe(absf(Werk.kanal_s(Vector2(Werk.kanal_punkt(40.0).x, Werk.kanal_punkt(40.0).z)) - 40.0) < 0.01, "Weg und Ort passen zueinander")
+	pruefe(Werk.kanal_richtung(10.0).is_equal_approx(Vector3.RIGHT) and Werk.kanal_richtung(50.0).is_equal_approx(Vector3.FORWARD), "erst nach Osten, dann nach Norden")
+	pruefe(BunkerPlan.etage_von(Werk.KANAL_Y) == 1 and BunkerPlan.etage_von(Werk.KANAL_Y + Werk.KANAL_KOPF) == 1, "im Kanal ist man auf der Etage der Zeche")
+	pruefe(Werk.KANAL_Y + 1.1 < BunkerPlan.ETAGE_HOEHE * 2.0, "der Kanal bleibt unter der Chefetage")
+	var zu_tief := ""
+	var w := 0.0
+	while w <= laenge:
+		var p := Werk.kanal_punkt(w)
+		for raum: Dictionary in BunkerPlan.RAEUME:
+			if int(raum.get("etage", 0)) == 1 and (raum.rechteck as Rect2).grow(Werk.KANAL_BREITE / 2.0).has_point(Vector2(p.x, p.z)):
+				if BunkerPlan.ETAGE_HOEHE + float(raum.hoehe) + 0.5 > Werk.KANAL_Y - 0.04:
+					zu_tief += " %s bei %.0f m" % [raum.name, w]
+		w += 0.5
+	pruefe(zu_tief.is_empty(), "der Kanal liegt über allen Decken (%s)" % zu_tief)
+	for a: Dictionary in Werk.KANAL_AUSSTIEGE:
+		var s := Werk.kanal_s(a.kanal)
+		var p := Werk.kanal_punkt(s)
+		pruefe(Vector2(p.x, p.z).distance_to(a.kanal) < 0.01, "Ausstieg %s liegt am Kanal" % a.name)
+		pruefe(BunkerPlan.bereich_nahe(Vector3(a.leiter.x + a.wand.x, BunkerPlan.ETAGE_HOEHE, a.leiter.y + a.wand.y)) == int(a.bereich), "die Leiter zu %s steht im Raum" % a.name)
+		pruefe(Englisch.TEXTE.has(String(a.name)), "%s ist übersetzt" % a.name)
+		var fuss := Vector3(a.leiter.x + a.wand.x * 0.5, BunkerPlan.ETAGE_HOEHE, a.leiter.y + a.wand.y * 0.5)
+		for e: Dictionary in BunkerPlan.EINSTIEGE:
+			var vor: Vector3 = (e.ort as Vector3) + (e.get("blick", Vector3.ZERO) as Vector3) * 0.75
+			pruefe(Vector2(fuss.x - vor.x, fuss.z - vor.z).length() > 1.0 or absf(fuss.y - (e.ort as Vector3).y) > 3.0, "die Leiter zu %s steht keinem Einstieg im Weg" % a.name)
+	# Kriechen: in Blickrichtung vor, gegen den Blick zurück, quer weiter wie zuvor, an den Enden Schluss
+	var r: Array = Werk.kriechen(10.0, 1.0, Vector3(1, 0, 0), -1.0, 1.0)
+	pruefe(is_equal_approx(float(r[0]), 10.0 + Werk.KANAL_TEMPO) and float(r[1]) == 1.0, "vor kriecht in Blickrichtung")
+	r = Werk.kriechen(10.0, 1.0, Vector3(-1, 0, 0), 1.0, 1.0)
+	pruefe(is_equal_approx(float(r[0]), 10.0 - Werk.KANAL_TEMPO), "wer zurückschaut, kriecht zurück")
+	r = Werk.kriechen(10.0, -1.0, Vector3(0, 0, 1), 1.0, 1.0)
+	pruefe(is_equal_approx(float(r[0]), 10.0 - Werk.KANAL_TEMPO) and float(r[1]) == 1.0, "quer geschaut: weiter wie zuvor")
+	r = Werk.kriechen(0.5, -1.0, Vector3(1, 0, 0), 1.0, 1.0)
+	pruefe(float(r[0]) == 0.0, "am Anfang ist Schluss")
+	r = Werk.kriechen(laenge - 0.2, 1.0, Vector3(0, 0, -1), 1.0, 1.0)
+	pruefe(is_equal_approx(float(r[0]), laenge), "am Ende ist Schluss")
+	var ecke := Wetterkanal.ecke_drehung(Vector2(1, 0), Vector2(0, -1))
+	var o1 := Basis(Vector3.UP, ecke) * Vector3(0, 0, 1)
+	var o2 := Basis(Vector3.UP, ecke) * Vector3(1, 0, 0)
+	pruefe(o1.is_equal_approx(Vector3(-1, 0, 0)) or o2.is_equal_approx(Vector3(-1, 0, 0)), "die Ecke ist offen zum ankommenden Kanal")
+	pruefe(o1.is_equal_approx(Vector3(0, 0, -1)) or o2.is_equal_approx(Vector3(0, 0, -1)), "die Ecke ist offen zum abgehenden Kanal")
 
 
 func teste_schicht() -> void:

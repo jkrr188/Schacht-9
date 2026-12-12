@@ -1,0 +1,171 @@
+class_name Werk
+extends RefCounted
+## Mechaniken der Zeche (mittlere Etage), je Raum eine (Jonis Wahl vom 12.12.): Zahlen und Regeln ohne Szene.
+##   Grubenwarte (Grubensteuerung): Von der Warte aus steuert man die Grube. Am Wahlschalter eine Station wählen, das
+##     Grubenbild zeigt, wie viele Zombies dort sind; Wettertüren schließen bremst sie, Schlagwetter sprengt die Station
+##     (einmal je Welle). Braucht Strom. Im Koop hilft einer oben den anderen unten.
+##   Werkschutz (Wachanlage): Der Alarm schaltet zwei Selbstschussanlagen scharf, die eine Weile auf alles schießen, was
+##     in den Werkschutz kommt. Einmal je Welle.
+##   Wetterwarte (Wetterkanal): Über eine Steigleiter in den Wetterkanal über den Decken, darin kriecht man ungesehen und
+##     steigt über einem anderen Raum wieder hinab.
+
+## Die Stationen der Kristallgrube am Wahlschalter (Reihenfolge = Rasten), mit dem Platz ihrer Lampe auf dem Grubenbild
+## (x, y in Metern auf dem Bild, Mitte des Bilds = 0, Unterkante 1,1 m).
+const STATIONEN := [
+	{"bereich": BunkerPlan.EINGANG, "name": "Schachthalle", "lampe": Vector2(-1.0, 2.1)},
+	{"bereich": BunkerPlan.BRECHER, "name": "Brecherhalle", "lampe": Vector2(-2.0, 2.1)},
+	{"bereich": BunkerPlan.STIMMLABOR, "name": "Stimmlabor", "lampe": Vector2(-3.5, 2.1)},
+	{"bereich": BunkerPlan.LAZARETT, "name": "Lazarett", "lampe": Vector2(-3.5, 1.3)},
+	{"bereich": BunkerPlan.KRATER, "name": "Krater", "lampe": Vector2(0.0, 1.7)},
+	{"bereich": BunkerPlan.REAKTOR, "name": "Kristallreaktor", "lampe": Vector2(2.0, 1.3)},
+	{"bereich": BunkerPlan.TURBINE, "name": "Turbinenhalle", "lampe": Vector2(3.5, 1.3)},
+	{"bereich": BunkerPlan.KAUE, "name": "Kaue", "lampe": Vector2(3.5, 2.1)},
+]
+
+const WETTERTUER_PREIS := 500
+const WETTERTUER_BREMSE := 0.4      ## Zombie.bremse hinter geschlossenen Wettertüren …
+const WETTERTUER_DAUER := 20.0      ## … so lange
+const SCHLAG_PREIS := 2000
+const SCHLAG_ZUENDEN := 3.0         ## Sekunden zwischen Warnung und Knall
+const SCHLAG_SCHADEN := 2.5         ## mal Leben eines normalen Zombies dieser Welle (Bosse: Anteil unten)
+const SCHLAG_BOSS := 0.15           ## so viel vom Leben eines Bosses
+const SCHLAG_SPIELER := 35.0        ## wer selbst in der Station steht, bekommt das ab
+const LAMPE_VOLL := 8               ## so viele Zombies lassen eine Lampe ganz rot leuchten
+
+const ALARM_PREIS := 1500
+const ALARM_DAUER := 40.0           ## so lange schießen die Selbstschussanlagen
+const SELBSTSCHUSS_TAKT := 0.14     ## Sekunden zwischen zwei Schüssen
+const SELBSTSCHUSS_WEITE := 22.0
+const SELBSTSCHUSS_SCHADEN := 0.22  ## mal Leben eines normalen Zombies dieser Welle je Schuss
+const SELBSTSCHUSS_DREHEN := 4.0    ## Bogenmaß je Sekunde
+
+const KANAL_TEMPO := 2.4            ## Meter je Sekunde beim Kriechen
+const KANAL_KOPF := 0.62            ## Augenhöhe beim Kriechen über dem Boden des Kanals
+const KANAL_LEITER := 1.9           ## Meter je Sekunde auf der Steigleiter
+const KANAL_Y := 18.7               ## Boden des Wetterkanals (über den Decken von Funk, Warte, Werkschutz; Etage 1)
+const KANAL_BREITE := 1.38          ## außen
+## Der Weg des Kanals (x, z): von der Mündung in der Ostwand der Wetterwarte nach Osten bis über die Fernmeldezentrale,
+## dann an den Westwänden entlang nach Norden über die Grubenwarte bis in den Werkschutz.
+const KANAL := [Vector2(-13.3, 24.6), Vector2(17.5, 24.6), Vector2(17.5, -38.0)]
+## Ausstiege: wo im Kanal (kanal), Fuß der Steigleiter an der Wand (leiter, x/z), Blick von der Wand in den Raum
+## (wand), Höhe des Raums (hoehe; die Wetterwarte hat statt einer Luke die Mündung mit Podest).
+const KANAL_AUSSTIEGE := [
+	{"name": "Wetterwarte", "bereich": BunkerPlan.LUEFTUNG, "kanal": Vector2(-12.9, 24.6), "leiter": Vector2(-14.0, 25.55),
+		"wand": Vector2(-1, 0), "hoehe": 0.0},
+	{"name": "Fernmeldezentrale", "bereich": BunkerPlan.FUNK, "kanal": Vector2(17.5, 24.6), "leiter": Vector2(16.8, 24.6),
+		"wand": Vector2(1, 0), "hoehe": 4.6},
+	{"name": "Grubenwarte", "bereich": BunkerPlan.LEITSTAND, "kanal": Vector2(17.5, -1.0), "leiter": Vector2(16.8, -1.0),
+		"wand": Vector2(1, 0), "hoehe": 6.0},
+	{"name": "Werkschutz", "bereich": BunkerPlan.WERKSCHUTZ, "kanal": Vector2(17.5, -37.6), "leiter": Vector2(16.8, -37.6),
+		"wand": Vector2(1, 0), "hoehe": 4.6},
+]
+
+
+## Die nächste Raste des Wahlschalters.
+static func naechste(i: int) -> int:
+	return (i + 1) % STATIONEN.size()
+
+
+## Index der Station eines Bereichs (−1 = keine).
+static func station_von(bereich: int) -> int:
+	for i in STATIONEN.size():
+		if int(STATIONEN[i].bereich) == bereich:
+			return i
+	return -1
+
+
+## Wie hell die Lampe einer Station brennt (0 … 1) bei so vielen Zombies.
+static func lampe(anzahl: int) -> float:
+	return clampf(float(anzahl) / LAMPE_VOLL, 0.0, 1.0)
+
+
+## Schaden des Schlagwetters an einem Zombie: normale fallen, Bosse verlieren einen Teil.
+static func schlag_schaden(normal_leben: float, max_leben: float, boss: bool) -> float:
+	return max_leben * SCHLAG_BOSS if boss else normal_leben * SCHLAG_SCHADEN
+
+
+## Warum die Warte gerade nicht schalten kann ("" = geht). schlag: true für das Schlagwetter.
+static func hindernis_warte(strom: bool, schlag: bool, welle: int, letzte_welle: int, zuendet: bool) -> String:
+	if not strom:
+		return "Die Warte hat keinen Strom"
+	if schlag and zuendet:
+		return "Die Zündung läuft"
+	if schlag and welle == letzte_welle:
+		return "Erst in der nächsten Welle wieder"
+	return ""
+
+
+## Warum der Alarm im Werkschutz gerade nicht geht ("" = geht).
+static func hindernis_alarm(strom: bool, scharf: bool, welle: int, letzte_welle: int) -> String:
+	if not strom:
+		return "Die Anlage hat keinen Strom"
+	if scharf:
+		return "Die Anlage schießt schon"
+	if welle == letzte_welle:
+		return "Erst in der nächsten Welle wieder"
+	return ""
+
+
+## Länge des Kanals (Meter entlang des Wegs).
+static func kanal_laenge() -> float:
+	var l := 0.0
+	for i in KANAL.size() - 1:
+		l += (KANAL[i + 1] as Vector2).distance_to(KANAL[i])
+	return l
+
+
+## Ort auf dem Boden des Kanals, s Meter vom Anfang (geklemmt).
+static func kanal_punkt(s: float) -> Vector3:
+	var rest := maxf(s, 0.0)
+	for i in KANAL.size() - 1:
+		var a: Vector2 = KANAL[i]
+		var b: Vector2 = KANAL[i + 1]
+		var l := a.distance_to(b)
+		if rest <= l or i == KANAL.size() - 2:
+			var p := a.lerp(b, clampf(rest / l, 0.0, 1.0))
+			return Vector3(p.x, KANAL_Y, p.y)
+		rest -= l
+	return Vector3(KANAL[0].x, KANAL_Y, KANAL[0].y)
+
+
+## Richtung des Kanals bei s (waagrecht, Länge 1).
+static func kanal_richtung(s: float) -> Vector3:
+	var rest := maxf(s, 0.0)
+	for i in KANAL.size() - 1:
+		var a: Vector2 = KANAL[i]
+		var b: Vector2 = KANAL[i + 1]
+		var l := a.distance_to(b)
+		if rest < l or i == KANAL.size() - 2:
+			var d := (b - a).normalized()
+			return Vector3(d.x, 0, d.y)
+		rest -= l
+	return Vector3.RIGHT
+
+
+## Wie weit ein Punkt (x, z) den Kanal entlang liegt (Lot auf den nächsten Abschnitt).
+static func kanal_s(p: Vector2) -> float:
+	var bester := INF
+	var ergebnis := 0.0
+	var bis := 0.0
+	for i in KANAL.size() - 1:
+		var a: Vector2 = KANAL[i]
+		var b: Vector2 = KANAL[i + 1]
+		var l := a.distance_to(b)
+		var t := clampf((p - a).dot(b - a) / (l * l), 0.0, 1.0)
+		var d := p.distance_to(a.lerp(b, t))
+		if d < bester:
+			bester = d
+			ergebnis = bis + t * l
+		bis += l
+	return ergebnis
+
+
+## Neuer Weg im Kanal: eingabe = vor (+1) / zurück (−1), blick = waagrechte Blickrichtung, richtung = bisheriges
+## Vorzeichen (wer quer schaut, kriecht weiter wie zuvor). Gibt [s, richtung] zurück.
+static func kriechen(s: float, eingabe: float, blick: Vector3, richtung: float, delta: float) -> Array:
+	var tangente := kanal_richtung(s)
+	var d := Vector2(blick.x, blick.z).normalized().dot(Vector2(tangente.x, tangente.z))
+	if absf(d) > 0.3:
+		richtung = signf(d)
+	var neu := clampf(s + eingabe * richtung * KANAL_TEMPO * delta, 0.0, kanal_laenge())
+	return [neu, richtung]

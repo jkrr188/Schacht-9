@@ -999,3 +999,336 @@ def tresortuer():
     m.zylinder(0.13, 0.06, (0.72, -0.45 - r - 0.55, za + 0.55), STAHL_DUNKEL, 24, (0, 90, 0))
     m.zylinder(0.1, 0.015, (0.78, -0.45 - r - 0.55, za + 0.55), CHROM, 24, (0, 90, 0), 0.0)
     m.fertig(verdeckung=0.5, wand=0.0, weite=0.6)
+
+
+# --- Mechaniken der Mitte (Grubensteuerung, Wachanlage, Wetterkanal) ----------------------------------------------------
+
+VERZINKT = Stoff("stahl-verzinkt", (0.4, 0.42, 0.41), 0.5, 0.7)
+VERZINKT_DUNKEL = Stoff("stahl-verzinkt-dunkel", (0.22, 0.23, 0.22), 0.6, 0.6)
+STAUB = Stoff("farbe-staub", (0.16, 0.14, 0.12), 1.0)
+KANALLICHT = Stoff("leucht-kanal", (1.0, 0.72, 0.38), 0.4, 0.0, 1.1)      # Licht aus dem Raum unter dem Gitter
+KANALBIRNE = Stoff("leucht-kanalbirne", (1.0, 0.8, 0.5), 0.3, 0.0, 2.2)
+
+
+def _warnfeld(m: Modell, x: float, y: float, z: float, b: float, t: float, streifen: int = 6) -> None:
+    """Gelb-schwarz gestreiftes Feld (b × t), flach auf z."""
+    m.kasten((b, t, 0.004), (x, y, z), LACK_GELB, 0.0, boden=True)
+    for i in range(streifen):
+        u = -b / 2 + (i + 0.5) * b / streifen
+        m.kasten((b / streifen * 0.45, t, 0.003), (x + u, y, z + 0.004), SCHWARZ, 0.0, boden=True)
+
+
+@modell
+def fernsteuerung():
+    """Fernsteuerfeld der Grubenwarte, auf das schräge Steuerpult gesetzt (1,12 × 0,40 m, Ursprung Mitte unten, Blick −y =
+    Bediener, z = Normale des Pults; darunter ein Sockel bis 0,1 m unter den Ursprung): links die Skala des Wahlschalters für acht Stationen (Knebel: fernsteuerung_knebel),
+    in der Mitte der Hebel der Wettertüren, rechts unter aufgeklappter Schutzhaube der rote Schlagwetterknopf im
+    Warnfeld. Messingrahmen, Emailschildchen (Text setzt Godot)."""
+    m = Modell("fernsteuerung")
+    m.kasten((1.12, 0.40, 0.03), (0, 0, 0), WARTE, 0.006, boden=True)
+    m.kasten((1.08, 0.38, 0.1), (0, 0, -0.1), WARTE_DUNKEL, 0.01, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.015, 0.40, 0.012), (sx * 0.553, 0, 0.03), MESSING, 0.002, boden=True)
+    for sy in (-1, 1):
+        m.kasten((1.12, 0.015, 0.012), (0, sy * 0.193, 0.03), MESSING, 0.002, boden=True)
+    for x in (-0.17, 0.21):
+        m.kasten((0.006, 0.36, 0.006), (x, 0, 0.03), MESSING, 0.0, boden=True)
+    # Wahlschalter: Messingscheibe mit acht Rasten
+    m.zylinder(0.13, 0.006, (-0.34, 0.02, 0.03), MESSING, 32)
+    m.zylinder(0.105, 0.003, (-0.34, 0.02, 0.036), EMAIL, 32, fase=0.0)
+    for i in range(8):
+        w = math.radians(90 - i * 45)
+        x, y = -0.34 + math.cos(w) * 0.088, 0.02 + math.sin(w) * 0.088
+        m.kasten((0.008, 0.02, 0.004), (x, y, 0.039), SCHWARZ, 0.0, dreh=(0, 0, math.degrees(w) - 90), boden=True)
+    # Wettertüren: Kulisse mit Hebel (gekippt), blauer Knauf
+    m.kasten((0.05, 0.2, 0.012), (0.02, 0.02, 0.03), SCHWARZ, 0.002, boden=True)
+    m.rohr([(0.02, 0.06, 0.04), (0.02, 0.0, 0.16)], 0.009, CHROM, 8)
+    m.kugel(0.026, (0.02, -0.005, 0.17), LACK_BLAU, 12)
+    for k in range(3):
+        m.kasten((0.03, 0.006, 0.003), (0.085, -0.05 + k * 0.05, 0.03), EMAIL, 0.0, boden=True)
+    # Schlagwetter: Warnfeld, roter Pilzknopf, Schutzhaube aus Glas aufgeklappt nach hinten
+    _warnfeld(m, 0.38, 0.0, 0.03, 0.24, 0.24, 7)
+    m.zylinder(0.065, 0.02, (0.38, 0.0, 0.034), SCHWARZ, 20)
+    m.zylinder(0.05, 0.02, (0.38, 0.0, 0.054), LACK_ROT, 20)
+    m.drehteil([(0.05, 0.0), (0.045, 0.012), (0.03, 0.022), (0.0, 0.026)], (0.38, 0.0, 0.074), LACK_ROT, 20)
+    m.kasten((0.2, 0.012, 0.012), (0.38, 0.115, 0.04), CHROM, 0.002, boden=True)
+    m.kasten((0.18, 0.006, 0.16), (0.38, 0.13, 0.05), GLAS, 0.003, dreh=(-15, 0, 0), boden=True)
+    # Schildchen vorn
+    for x in (-0.34, 0.03, 0.38):
+        m.kasten((0.25, 0.04, 0.004), (x, -0.165, 0.03), EMAIL, 0.0, boden=True)
+    m.fertig(verdeckung=0.4, boden=False, weite=0.15)
+
+
+@modell
+def fernsteuerung_knebel():
+    """Knebel des Wahlschalters (Ursprung = Achse auf der Scheibe, dreht um z): Bakelitknopf mit Zeigerbalken nach +y,
+    weißer Strich darauf."""
+    m = Modell("fernsteuerung_knebel")
+    m.zylinder(0.035, 0.03, (0, 0, 0), BAKELIT, 20)
+    m.kasten((0.026, 0.15, 0.028), (0, 0.035, 0.0), BAKELIT, 0.006, boden=True)
+    m.kasten((0.005, 0.07, 0.002), (0, 0.07, 0.028), EMAIL, 0.0, boden=True)
+    m.fertig(verdeckung=0.3, boden=False, weite=0.05)
+
+
+@modell
+def selbstschuss():
+    """Aufhängung einer Selbstschussanlage an der Decke (Ursprung = Decke, hängt nach unten): Deckenplatte mit
+    Schrauben, Säule, Lagerring; Kabel in einem Schutzrohr. Den Kopf (selbstschuss_kopf) setzt Godot auf −0,72 m."""
+    m = Modell("selbstschuss")
+    m.kasten((0.6, 0.6, 0.04), (0, 0, -0.04), WARTE_DUNKEL, 0.008, boden=True)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.zylinder(0.022, 0.02, (sx * 0.24, sy * 0.24, -0.06), STAHL, 6)
+    m.zylinder(0.08, 0.52, (0, 0, -0.58), STAHL_DUNKEL, 16)
+    m.zylinder(0.13, 0.08, (0, 0, -0.66), WARTE_DUNKEL, 24)
+    m.ring(0.13, 0.012, (0, 0, -0.62), MESSING, 24, 6)
+    m.kasten((0.16, 0.1, 0.14), (0.0, 0.14, -0.26), WARTE, 0.01)
+    m.rohr([(0.0, 0.2, -0.26), (0.0, 0.32, -0.2), (0.0, 0.34, -0.04)], 0.02, STAHL_DUNKEL, 8, glatt=2)
+    _warnfeld(m, 0.0, -0.31, -0.04, 0.6, 0.04, 8)
+    m.fertig(verdeckung=0.4, boden=False, weite=0.3)
+
+
+@modell
+def selbstschuss_kopf():
+    """Kopf der Selbstschussanlage (Ursprung = Drehpunkt, Läufe nach +y = Godot −z): Gabel, Gehäuse mit zwei Läufen in
+    gelochten Kühlmänteln, seitlicher Patronenkasten mit Gurt, oben das rote Auge des Zielgeräts."""
+    m = Modell("selbstschuss_kopf")
+    m.kasten((0.36, 0.08, 0.06), (0, -0.02, 0.03), WARTE_DUNKEL, 0.01)
+    for sx in (-1, 1):
+        m.kasten((0.04, 0.1, 0.16), (sx * 0.2, -0.02, -0.08), WARTE_DUNKEL, 0.008)
+    m.kasten((0.32, 0.42, 0.2), (0, 0.04, -0.12), WARTE, 0.025)
+    m.kasten((0.3, 0.06, 0.18), (0, -0.19, -0.12), WARTE_DUNKEL, 0.01)
+    for sx in (-1, 1):
+        m.zylinder(0.042, 0.34, (sx * 0.075, 0.24, -0.14), STAHL_DUNKEL, 14, dreh=(-90, 0, 0))
+        for k in range(5):
+            m.ring(0.043, 0.006, (sx * 0.075, 0.29 + k * 0.06, -0.14), SCHWARZ, 14, 4, dreh=(90, 0, 0))
+        m.zylinder(0.02, 0.2, (sx * 0.075, 0.56, -0.14), STAHL, 10, dreh=(-90, 0, 0))
+        m.zylinder(0.028, 0.04, (sx * 0.075, 0.74, -0.14), SCHWARZ, 10, dreh=(-90, 0, 0))
+    # Patronenkasten mit Gurt
+    m.kasten((0.12, 0.24, 0.18), (-0.24, 0.0, -0.14), LACK_OLIV, 0.01)
+    for k in range(6):
+        m.kasten((0.03, 0.012, 0.05), (-0.17, -0.06 + k * 0.025, -0.06), MESSING, 0.003)
+    # Zielgerät: Kasten mit rotem Auge
+    m.kasten((0.12, 0.14, 0.08), (0.06, 0.12, 0.02), STAHL_DUNKEL, 0.01)
+    m.zylinder(0.03, 0.01, (0.06, 0.19, 0.02), LAMPE_ROT, 12, dreh=(-90, 0, 0), fase=0.0)
+    m.ring(0.034, 0.008, (0.06, 0.19, 0.02), CHROM, 12, 4, dreh=(90, 0, 0))
+    m.fertig(verdeckung=0.4, boden=False, weite=0.2)
+
+
+@modell
+def alarmkasten():
+    """Alarmkasten des Werkschutzes (an der Wand, Ursprung Wand/Unterkante, 0,38 × 0,5 m): rotes Gehäuse, hinter Glas
+    ein großer Pilzknopf im Warnfeld, oben die Hupe, daneben an der Kette das Hämmerchen."""
+    m = Modell("alarmkasten")
+    m.kasten((0.38, 0.12, 0.5), (0, -0.06, 0.0), LACK_ROT, 0.015, boden=True)
+    m.kasten((0.3, 0.01, 0.3), (0, -0.124, 0.08), LACK_GELB, 0.0, boden=True)
+    for i in range(5):
+        m.kasten((0.03, 0.012, 0.42), (-0.12 + i * 0.06, -0.126, 0.02), SCHWARZ, 0.0, dreh=(0, 40, 0), boden=True)
+    m.kasten((0.2, 0.012, 0.2), (0, -0.13, 0.13), LACK_ROT, 0.004, boden=True)
+    m.zylinder(0.06, 0.03, (0, -0.135, 0.23), SCHWARZ, 20, dreh=(90, 0, 0))
+    m.drehteil([(0.055, 0.0), (0.052, 0.02), (0.035, 0.035), (0.0, 0.04)], (0, -0.165, 0.23), LACK_ROT, 20, dreh=(90, 0, 0))
+    m.kasten((0.32, 0.01, 0.32), (0, -0.215, 0.07), GLAS, 0.003, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.012, 0.1, 0.34), (sx * 0.165, -0.165, 0.06), CHROM, 0.002, boden=True)
+    m.kasten((0.34, 0.012, 0.06), (0, -0.13, 0.42), EMAIL, 0.003, boden=True)
+    # Hupe oben
+    m.zylinder(0.05, 0.08, (0, -0.06, 0.5), STAHL_DUNKEL, 16)
+    m.drehteil([(0.03, 0.0), (0.05, 0.05), (0.09, 0.1), (0.085, 0.1)], (0, -0.08, 0.58), LACK_ROT, 20, dreh=(90, 0, 0))
+    # Hämmerchen an der Kette
+    m.rohr([(0.2, -0.05, 0.4), (0.22, -0.06, 0.25), (0.215, -0.07, 0.16)], 0.003, CHROM, 4, glatt=2)
+    m.kasten((0.015, 0.015, 0.09), (0.215, -0.07, 0.07), LACK_ROT, 0.003, boden=True)
+    m.kasten((0.05, 0.02, 0.02), (0.215, -0.07, 0.16), STAHL, 0.003)
+    m.fertig(verdeckung=0.5, wand=0.0, weite=0.2)
+
+
+@modell
+def wetterluke():
+    """Luke des Wetterkanals in der Decke (Ursprung = Deckenunterseite, Mitte; hängt nach unten): Winkelrahmen 1,0 m,
+    dunkle Öffnung, der Deckel hängt aufgeklappt herab, gelb-schwarz gestrichener Rand."""
+    m = Modell("wetterluke")
+    for sx in (-1, 1):
+        m.kasten((0.1, 1.0, 0.08), (sx * 0.45, 0, -0.08), STAHL_DUNKEL, 0.008, boden=True)
+        m.kasten((1.0, 0.1, 0.08), (0, sx * 0.45, -0.08), STAHL_DUNKEL, 0.008, boden=True)
+    m.kasten((0.8, 0.8, 0.01), (0, 0, -0.015), SCHWARZ, 0.0, boden=True)
+    for i in range(10):
+        u = -0.45 + i * 0.1
+        for sx in (-1, 1):
+            if i % 2 == 0:
+                m.kasten((0.1, 0.1, 0.004), (u + 0.05, sx * 0.45, -0.084), LACK_GELB, 0.0, boden=True)
+                m.kasten((0.1, 0.1, 0.004), (sx * 0.45, u + 0.05, -0.084), LACK_GELB, 0.0, boden=True)
+    # Deckel hängt am Scharnier (+y) herab
+    m.kasten((0.78, 0.04, 0.78), (0, 0.38, -0.86), VERZINKT, 0.006, boden=True)
+    for z_ in (-0.3, -0.6):
+        m.kasten((0.7, 0.02, 0.04), (0, 0.35, z_), VERZINKT_DUNKEL, 0.0)
+    m.zylinder(0.02, 0.7, (-0.35, 0.4, -0.08), STAHL, 8, dreh=(0, 90, 0))
+    m.fertig(verdeckung=0.4, boden=False, weite=0.3)
+
+
+@modell
+def steigleiter():
+    """Ein Meter Steigleiter an der Wand (Ursprung Wand, Unterkante; Holme 0,18 m vor der Wand, 0,44 m auseinander, vier
+    Sprossen, ein Wandhalter). Für höhere Leitern stapelt Godot die Stücke, darüber den Rückenschutz (steigleiter_korb)."""
+    m = Modell("steigleiter")
+    for sx in (-1, 1):
+        m.kasten((0.06, 0.02, 1.0), (sx * 0.22, -0.18, 0.0), GERUEST, 0.004, boden=True)
+        m.kasten((0.04, 0.18, 0.04), (sx * 0.22, -0.09, 0.48), GERUEST, 0.004, boden=True)
+    for k in range(4):
+        m.zylinder(0.014, 0.44, (-0.22, -0.18, 0.125 + k * 0.25), STAHL, 8, dreh=(0, 90, 0))
+    m.fertig(verdeckung=0.4, boden=False, wand=0.0, weite=0.2)
+
+
+@modell
+def steigleiter_korb():
+    """Ein Meter Rückenschutz der Steigleiter: ein Bügel (Halbkreis 0,7 m) und fünf senkrechte Flachstäbe."""
+    m = Modell("steigleiter_korb")
+    pk = []
+    for i in range(13):
+        w = math.radians(i * 15)
+        pk.append((math.cos(w) * 0.36, -0.18 - math.sin(w) * 0.36, 0.5))
+    pk = [(0.22, -0.18, 0.5)] + pk[1:-1] + [(-0.22, -0.18, 0.5)]
+    m.rohr([(0.36, -0.18, 0.5)] + [(math.cos(math.radians(i * 15)) * 0.36, -0.18 - math.sin(math.radians(i * 15)) * 0.36, 0.5) for i in range(1, 12)] + [(-0.36, -0.18, 0.5)], 0.012, GERUEST, 6)
+    for i in range(5):
+        w = math.radians(15 + i * 37.5)
+        m.kasten((0.04, 0.008, 1.0), (math.cos(w) * 0.36, -0.18 - math.sin(w) * 0.36, 0.0), GERUEST, 0.002,
+                 dreh=(0, 0, 90 - math.degrees(w)), boden=True)
+    m.fertig(verdeckung=0.3, boden=False, weite=0.2)
+
+
+@modell
+def wetterkanal_muendung():
+    """Mündung des Wetterkanals hoch in der Wand der Wetterwarte (Ursprung Wand, Unterkante der Öffnung; 1,4 × 1,1 m):
+    vorgesetzter Rahmen aus Blech mit dunklem Inneren, das Gitter steht offen, davor ein Podest aus Gitterrost mit
+    Geländer. Die Steigleiter kommt rechts (x +0,95) am Podest an."""
+    m = Modell("wetterkanal_muendung")
+    b, h, t = 1.4, 1.1, 0.32
+    m.kasten((b + 0.06, t, 0.04), (0, -t / 2, -0.04), VERZINKT, 0.006, boden=True)
+    m.kasten((b + 0.06, t, 0.04), (0, -t / 2, h), VERZINKT, 0.006, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.04, t, h + 0.08), (sx * (b / 2 + 0.01), -t / 2, -0.04), VERZINKT, 0.006, boden=True)
+    m.kasten((b, 0.01, h), (0, -0.01, 0.0), SCHWARZ, 0.0, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.12, 0.04, h + 0.3), (sx * (b / 2 + 0.08), -t - 0.02, -0.15), STAHL_DUNKEL, 0.006, boden=True)
+    m.kasten((b + 0.4, 0.04, 0.12), (0, -t - 0.02, h + 0.04), STAHL_DUNKEL, 0.006, boden=True)
+    _nieten(m, (-b / 2 - 0.08, -t - 0.045, -0.1), (-b / 2 - 0.08, -t - 0.045, h + 0.1))
+    _nieten(m, (b / 2 + 0.08, -t - 0.045, -0.1), (b / 2 + 0.08, -t - 0.045, h + 0.1))
+    # Gitter offen nach links geklappt
+    gx, gy = -b / 2 - 0.12, -t - 0.06
+    for i in range(8):
+        u = 0.06 + i * 0.17
+        m.kasten((0.015, 0.015, h), (gx - 0.02, gy - u, 0.0), STAHL_DUNKEL, 0.0, boden=True)
+    for z_ in (0.04, h / 2, h - 0.04):
+        m.kasten((0.02, 1.3, 0.03), (gx - 0.02, gy - 0.65, z_), STAHL_DUNKEL, 0.0)
+    # Podest: Gitterrost auf zwei Konsolen, Geländer vorn und rechts
+    p0, pb, pt = -0.04, 2.4, 1.15
+    m.kasten((pb, pt, 0.04), (0.25, -t - pt / 2 - 0.04, p0 - 0.04), GITTER, 0.004, boden=True)
+    for i in range(12):
+        m.kasten((0.01, pt, 0.042), (0.25 - pb / 2 + 0.1 + i * 0.2, -t - pt / 2 - 0.04, p0 - 0.041), STAHL_DUNKEL, 0.0, boden=True)
+    for x in (-0.6, 1.1):
+        m.rohr([(x, -0.02, p0 - 0.9), (x, -t - pt + 0.05, p0 - 0.05)], 0.03, STAHL_DUNKEL, 6)
+        m.kasten((0.06, t + pt, 0.08), (x, -(t + pt) / 2, p0 - 0.12), STAHL_DUNKEL, 0.006, boden=True)
+    gy0 = -t - pt
+    for x in (-0.95, -0.2, 0.55):
+        m.rohr([(x, gy0, p0), (x, gy0, p0 + 1.05)], 0.02, LACK_GELB, 6)
+    m.rohr([(-0.95, gy0, p0 + 1.05), (1.45, gy0, p0 + 1.05), (1.45, -0.05, p0 + 1.05)], 0.022, LACK_GELB, 6)
+    m.rohr([(-0.95, gy0, p0 + 0.55), (0.55, gy0, p0 + 0.55)], 0.016, LACK_GELB, 6)
+    m.rohr([(1.45, gy0 + 0.5, p0), (1.45, gy0 + 0.5, p0 + 1.05)], 0.02, LACK_GELB, 6)
+    m.rohr([(1.45, -0.05, p0), (1.45, -0.05, p0 + 1.05)], 0.02, LACK_GELB, 6)
+    m.fertig(verdeckung=0.4, boden=False, wand=0.0, weite=0.4)
+
+
+def _kanalstueck(m: Modell, lang: float = 2.0, boden: bool = True) -> None:
+    """Gemeinsamer Teil der Kanalstücke: Boden (optional), Wände und Decke aus verzinktem Blech, innen 1,3 × 1,0 m,
+    längs y von −lang/2 bis +lang/2; ein Flansch mit Nieten am Anfang, Sicken in den Wänden, Staub auf dem Boden."""
+    w, h = 1.3, 1.0
+    if boden:
+        m.kasten((w + 0.08, lang, 0.04), (0, 0, -0.04), VERZINKT_DUNKEL, 0.0, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.04, lang, h + 0.08), (sx * (w / 2 + 0.02), 0, -0.04), VERZINKT, 0.0, boden=True)
+        for k in range(2):
+            y = -lang / 2 + lang * (k + 0.5) / 2
+            m.kasten((0.012, 0.03, h - 0.1), (sx * (w / 2 - 0.006), y, 0.05), VERZINKT_DUNKEL, 0.004, dreh=(25, 0, 0), boden=True)
+    m.kasten((w + 0.08, lang, 0.04), (0, 0, h), VERZINKT, 0.0, boden=True)
+    # Flansch am Anfang (innen umlaufend) mit Nieten
+    y0 = -lang / 2 + 0.03
+    for sx in (-1, 1):
+        m.kasten((0.03, 0.05, h), (sx * (w / 2 - 0.015), y0, 0.0), VERZINKT_DUNKEL, 0.004, boden=True)
+        _nieten(m, (sx * (w / 2 - 0.032), y0, 0.08), (sx * (w / 2 - 0.032), y0, h - 0.08), 0.18, 0.01, STAHL)
+    m.kasten((w, 0.05, 0.03), (0, y0, h - 0.03), VERZINKT_DUNKEL, 0.004, boden=True)
+    if boden:
+        m.kasten((w, 0.05, 0.02), (0, y0, 0.0), VERZINKT_DUNKEL, 0.004, boden=True)
+        z = random.Random(int(lang * 100))
+        for _ in range(3):
+            m.kasten((z.uniform(0.2, 0.5), z.uniform(0.3, 0.8), 0.003), (z.uniform(-0.35, 0.35), z.uniform(-0.6, 0.6), 0.0),
+                     STAUB, 0.0, dreh=(0, 0, z.uniform(-30, 30)), boden=True)
+
+
+@modell
+def wetterkanal():
+    """Zwei Meter Wetterkanal (Ursprung Mitte des Bodens innen, längs y, beide Enden offen). Innen 1,3 × 1,0 m: man
+    kriecht hindurch. Verzinktes Blech, Flansch mit Nieten, Sicken, Staub."""
+    m = Modell("wetterkanal")
+    _kanalstueck(m)
+    m.fertig(verdeckung=0.6, boden=False, weite=0.5)
+
+
+@modell
+def wetterkanal_gitter():
+    """Kanalstück mit Gitter im Boden: darunter warmes Licht aus dem Raum (leuchtet selbst), Gitterstäbe darüber."""
+    m = Modell("wetterkanal_gitter")
+    _kanalstueck(m, boden=False)
+    w = 1.38
+    for sy in (-1, 1):
+        m.kasten((w, 0.65, 0.04), (0, sy * 0.675, -0.04), VERZINKT_DUNKEL, 0.0, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.29, 0.7, 0.04), (sx * 0.545, 0, -0.04), VERZINKT_DUNKEL, 0.0, boden=True)
+    m.kasten((0.8, 0.7, 0.01), (0, 0, -0.12), KANALLICHT, 0.0, boden=True)
+    for i in range(9):
+        m.kasten((0.02, 0.72, 0.03), (-0.36 + i * 0.09, 0, -0.03), STAHL_DUNKEL, 0.0, boden=True)
+    for y in (-0.2, 0.2):
+        m.kasten((0.8, 0.02, 0.03), (0, y, -0.03), STAHL_DUNKEL, 0.0, boden=True)
+    m.fertig(verdeckung=0.6, boden=False, weite=0.5)
+
+
+@modell
+def wetterkanal_lampe():
+    """Kanalstück mit einer vergitterten Birne unter der Decke (Licht setzt Godot)."""
+    m = Modell("wetterkanal_lampe")
+    _kanalstueck(m)
+    m.zylinder(0.07, 0.03, (0, 0.2, 0.97), STAHL_DUNKEL, 12)
+    m.kugel(0.045, (0, 0.2, 0.92), KANALBIRNE, 12)
+    m.ring(0.065, 0.006, (0, 0.2, 0.9), STAHL_DUNKEL, 12, 4)
+    for i in range(4):
+        w = math.radians(i * 90 + 45)
+        m.rohr([(math.cos(w) * 0.065, 0.2 + math.sin(w) * 0.065, 0.97), (math.cos(w) * 0.06, 0.2 + math.sin(w) * 0.06, 0.88),
+                (0, 0.2, 0.86)], 0.004, STAHL_DUNKEL, 4)
+    m.rohr([(0.6, -1.0, 0.95), (0.6, 1.0, 0.95)], 0.012, GUMMI, 6)
+    m.fertig(verdeckung=0.6, boden=False, weite=0.5)
+
+
+@modell
+def wetterkanal_ecke():
+    """Eckstück (Ursprung Mitte des Bodens, 1,38 × 1,38 m): offen nach −y und +x, Wände an −x und +y."""
+    m = Modell("wetterkanal_ecke")
+    w, h = 1.3, 1.0
+    a = w + 0.08
+    m.kasten((a, a, 0.04), (0, 0, -0.04), VERZINKT_DUNKEL, 0.0, boden=True)
+    m.kasten((a, a, 0.04), (0, 0, h), VERZINKT, 0.0, boden=True)
+    m.kasten((0.04, a, h + 0.08), (-(w / 2 + 0.02), 0, -0.04), VERZINKT, 0.0, boden=True)
+    m.kasten((a, 0.04, h + 0.08), (0, w / 2 + 0.02, -0.04), VERZINKT, 0.0, boden=True)
+    m.rohr([(-0.6, 0.6, 0.05), (-0.6, 0.6, h - 0.05)], 0.03, VERZINKT_DUNKEL, 6)
+    m.fertig(verdeckung=0.6, boden=False, weite=0.5)
+
+
+@modell
+def wetterkanal_ende():
+    """Abschluss eines Kanals (Ursprung Mitte des Bodens an der Wand, Wand quer bei y = 0, Kanal liegt bei −y): Blech mit
+    einem Ausblasgitter, dahinter Licht."""
+    m = Modell("wetterkanal_ende")
+    w, h = 1.3, 1.0
+    m.kasten((w + 0.08, 0.04, h + 0.08), (0, 0.02, -0.04), VERZINKT, 0.0, boden=True)
+    m.kasten((0.8, 0.01, 0.5), (0, -0.002, 0.25), KANALLICHT, 0.0, boden=True)
+    for i in range(7):
+        m.kasten((0.86, 0.04, 0.025), (0, -0.02, 0.24 + i * 0.075), STAHL_DUNKEL, 0.0, dreh=(-30, 0, 0), boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.03, 0.04, 0.56), (sx * 0.43, -0.02, 0.22), STAHL_DUNKEL, 0.0, boden=True)
+    m.fertig(verdeckung=0.6, boden=False, weite=0.5)

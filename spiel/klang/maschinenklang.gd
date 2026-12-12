@@ -19,12 +19,16 @@ extends RefCounted
 ##   bruch     – die Druse bricht: Kristall splittert, Brocken fallen auf Fels
 ##   trichter  – Rohkristalle rutschen durch den Blechtrichter ins Pult
 ##   kristall  – ein Rohkristall eingesammelt: zwei klare, schwebende Töne
+##   sirene    – Motorsirene des Werkschutzes: läuft heulend hoch, hält, sinkt (Alarm der Wachanlage)
+##   wecker    – elektrische Alarmglocke der Warte: der Klöppel rattert auf die Schale (Schlagwetter-Warnung)
+##   stellmotor – Stellmotor der Selbstschussanlage: kurzes Surren, Anschlag
+##   kriechen  – ein Knie auf dem Blech des Wetterkanals: dumpfer Schlag, das Blech dröhnt kurz, es schabt
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"hammer": 1.5, "dampf": 0.9, "schale": 3.2, "tauchen": 1.0, "pumpe": 0.7, "raste": 0.16, "funke": 0.45,
 	"zuendung": 1.6, "hochlauf": 2.6, "birne": 0.35, "klappe": 0.5, "nehmen": 1.3, "marke": 0.7,
-	"druse": 0.9, "bruch": 1.4, "trichter": 1.1, "kristall": 0.8}
+	"druse": 0.9, "bruch": 1.4, "trichter": 1.1, "kristall": 0.8, "sirene": 3.2, "wecker": 1.4, "stellmotor": 0.6, "kriechen": 0.5}
 
 
 static func pfad(art: String) -> String:
@@ -70,6 +74,14 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			_trichter(p, z, dauer)
 		"kristall":
 			_kristall(p, dauer)
+		"sirene":
+			_sirene(p, dauer)
+		"wecker":
+			_wecker(p, z, dauer)
+		"stellmotor":
+			_stellmotor(p, z, dauer)
+		"kriechen":
+			_kriechen(p, z, dauer)
 		_:
 			_marke(p)
 	return Stimme._zu_wav(Stimme._normieren(p, 0.85))
@@ -283,3 +295,56 @@ static func _kristall(p: PackedFloat32Array, dauer: float) -> void:
 	Bahnklang._blech(p, 0.0, 1322.0, 0.2, 5.5, [1.0])
 	Bahnklang._blech(p, 0.08, 1975.5, 0.3, 6.0, [1.0, 2.98])
 	_ausblenden(p, dauer, 0.25)
+
+
+static func _sirene(p: PackedFloat32Array, dauer: float) -> void:
+	# Motorsirene: Grundton steigt in 1,2 s von 170 auf 560 Hz, hält mit leichtem Schwanken, sinkt am Ende; dazu die
+	# Lochscheibe als raue Obertöne (Quinte und Oktave, etwas eckig)
+	var phase := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var hoch := smoothstep(0.0, 1.2, t) * (1.0 - smoothstep(dauer - 1.1, dauer, t) * 0.75)
+		var f := 170.0 + 390.0 * hoch + sin(t * 5.5) * 6.0
+		phase += f / RATE
+		var w := phase * TAU
+		var ton := sin(w) + 0.45 * sin(w * 1.5) + 0.35 * sin(w * 2.0) + 0.18 * signf(sin(w * 3.0))
+		p[i] += ton * 0.3 * minf(t / 0.08, 1.0) * (0.55 + 0.45 * hoch)
+	_ausblenden(p, dauer, 0.35)
+
+
+static func _wecker(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	# Alarmglocke: 22 Schläge je Sekunde auf eine Stahlschale (Teiltöne 1 : 2,76 : 5,4), dazu das Schnarren des Ankers
+	var schlag := 0.0
+	while schlag < dauer - 0.25:
+		var start := int(schlag * RATE)
+		var staerke := z.randf_range(0.75, 1.0)
+		for i in range(start, mini(start + int(RATE * 0.35), p.size())):
+			var t := float(i - start) / RATE
+			var h := exp(-t * 9.0) * staerke
+			p[i] += h * (0.5 * sin(TAU * 980.0 * t) + 0.28 * sin(TAU * 2705.0 * t) + 0.12 * sin(TAU * 5292.0 * t))
+			if t < 0.004:
+				p[i] += z.randf_range(-0.4, 0.4) * staerke
+		schlag += 1.0 / 22.0
+	_ausblenden(p, dauer, 0.3)
+
+
+static func _stellmotor(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	# Stellmotor: Surren, das kurz steigt, ein trockener Anschlag am Ende
+	for i in p.size():
+		var t := float(i) / RATE
+		var f := 140.0 + 160.0 * smoothstep(0.0, dauer * 0.7, t)
+		var huelle := smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(dauer * 0.68, dauer * 0.75, t))
+		p[i] += huelle * (0.3 * sin(TAU * f * t) + 0.18 * sin(TAU * f * 3.0 * t) + z.randf_range(-0.05, 0.05))
+	Bahnklang._stoss(p, dauer * 0.74, 900.0, 0.5, 40.0, z)
+
+
+static func _kriechen(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	# Knie aufs Blech: tiefer Schlag, das Blech schwingt auf zwei Tönen nach (gedämpft), dann schabt der Stoff
+	Bahnklang._stoss(p, 0.0, 70.0, 0.9, 14.0, z)
+	for i in p.size():
+		var t := float(i) / RATE
+		var h := exp(-t * 11.0)
+		p[i] += h * (0.35 * sin(TAU * 118.0 * t) + 0.2 * sin(TAU * 337.0 * t + 0.6) + 0.08 * sin(TAU * 811.0 * t))
+		var schaben := smoothstep(0.08, 0.16, t) * (1.0 - smoothstep(0.3, dauer, t))
+		p[i] += z.randf_range(-1.0, 1.0) * 0.07 * schaben
+	_ausblenden(p, dauer, 0.1)

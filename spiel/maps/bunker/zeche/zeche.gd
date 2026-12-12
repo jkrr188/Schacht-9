@@ -17,6 +17,7 @@ func alles() -> void:
 	Wetterwarte.new(bunker).alles()
 	Werkschutz.new(bunker).alles()
 	Waffenkammer.new(bunker).alles()
+	Wetterkanal.new().aufbauen(bunker)   # Mechanik der Wetterwarte über mehrere Räume (werk/)
 	_gaenge()
 	_geraeusche()
 

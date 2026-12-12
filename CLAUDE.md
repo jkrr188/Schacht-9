@@ -35,6 +35,13 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `_tafel`, `_lichtgaden`), aufgerufen von `Zeche.alles()` (auch die Gänge; das Gleis von der Rampe zur Hängebank legt `Gleis.alles()` mit `rampen_kurve()`).
   Jeder Raum hat seinen Stil in `Bunker._stil` und seine Aufgabe in der Geschichte (Werksleitung = Mitwisser). Joni will einen
   aufgeräumten Look: keinen Müll, keine losen Kisten, Fässer und Säcke auf dem Boden. Modelle in `blender/bunker/zeche.py`.
+- Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,
+  je Raum eine Mechanik als Node ohne Ort (schläft nicht mit dem Raum; Modelle und Kaufpunkte im Raum schon):
+  `Grubensteuerung` (Grubenwarte: Wahlschalter, Lampen am Grubenbild, Wettertüren über `Zombie.bremse`, Schlagwetter),
+  `Wachanlage` (Werkschutz: Alarm, zwei Selbstschussanlagen; Treffer ohne Punkte über `Konto.ohne_punkte`) und
+  `Wetterkanal` (Wetterwarte: Kanal über den Decken, `Werk.KANAL`, Leitern zu Luken; ein `Platz` mit `kopf` und
+  `verbirgt`). Der Kanal zeichnet auf `Raumschlaf.EBENE_MELDER` mit eigenen Birnen; wer etwas über die Decken der Zeche
+  baut, prüft den Weg (`teste_werk` in `test_logik.gd`). Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5 alarm=3 warte=7`.
 - Glas zum Zerschießen ist `Scheibe` (`maps/baukasten/scheibe.gd`, Ebene von `Schiessding`, Sperre für den Spieler auf Ebene 16):
   `klar`/`milch` springen beim ersten Treffer, `panzer` hält `TREFFER_PANZER`, `Scheibe.druck` (Granaten) sprengt im Umkreis.
   Zombies gehen durch Glas, darum steht jede Scheibe auf einer festen Brüstung (`_glaswand`). Laborscheiben gibt es auch im
