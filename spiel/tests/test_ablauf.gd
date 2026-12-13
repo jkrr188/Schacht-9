@@ -54,6 +54,10 @@ func _alle() -> void:
 		current_scene.queue_free()
 	for i in 30:
 		await process_frame
+	# Der Audiothread läuft nach der Uhr: mit --fixed-fps vergehen 30 Bilder in Millisekunden, darum echte Zeit
+	var bis := Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < bis:
+		await process_frame
 	if fehler == 0:
 		print("Ablauf: alle Tests bestanden (%d Prüfungen)" % anzahl)
 	else:
@@ -74,6 +78,8 @@ func _alle_teile() -> void:
 	await teste_geisterschicht()
 	Engine.time_scale = 1.0
 	await teste_quest_allein()
+	Engine.time_scale = 1.0
+	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
 	Engine.time_scale = 1.0
@@ -106,19 +112,32 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 
 
+## Gewartet wird in Spielzeit, nicht nach der Uhr: pruefen.py startet Godot mit --fixed-fps 60, dann rechnet jedes
+## Bild genau 1/60 s Spielzeit und das Spiel läuft so schnell, wie der Rechner kann (ohne die Option wie bisher in
+## Echtzeit). Engine.time_scale zählt mit, wie im Spiel.
 func warte(sekunden: float) -> void:
-	var ende := Time.get_ticks_msec() + int(sekunden * 1000.0 / Engine.time_scale)
-	while Time.get_ticks_msec() < ende:
+	var vergangen := 0.0
+	while vergangen < sekunden:
 		await physics_frame
+		vergangen += _bild_zeit()
 
 
+## Wartet, bis die Bedingung gilt. Aufgegeben wird erst, wenn die Spielzeit UND dieselbe Zeit auf der Uhr um sind:
+## Manches läuft nach der Uhr weiter (Navigationsnetz im Hintergrund, Klänge, Pausen nach Time.get_ticks_msec).
 func warte_bis(bedingung: Callable, sekunden: float) -> bool:
-	var ende := Time.get_ticks_msec() + int(sekunden * 1000.0 / Engine.time_scale)
-	while Time.get_ticks_msec() < ende:
+	var uhr_ende := Time.get_ticks_msec() + int(sekunden * 1000.0 / maxf(Engine.time_scale, 0.05))
+	var vergangen := 0.0
+	while vergangen < sekunden or Time.get_ticks_msec() < uhr_ende:
 		if bedingung.call():
 			return true
 		await physics_frame
+		vergangen += _bild_zeit()
 	return bedingung.call()
+
+
+## Spielzeit eines Physikbilds; eine Trefferpause (time_scale fast 0) zählt mit einem Mindestwert, damit nichts hängt.
+func _bild_zeit() -> float:
+	return maxf(Engine.time_scale, 0.05) / float(Engine.physics_ticks_per_second)
 
 
 # --- Grundriss -----------------------------------------------------------------------------------
@@ -1105,6 +1124,159 @@ func teste_quest_allein() -> void:
 	await teste_quest(b)
 	Engine.time_scale = 1.0
 	# der lange Todesklang der Ader läuft noch: anhalten, sonst meldet Godot beim Beenden eine belegte Ressource
+	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
+		(k as AudioStreamPlayer3D).stop()
+	await warte(0.2)
+
+
+## Geheimräume, Schleuse, Schwarzmarkt, Relikte und Extraction (maps/bunker/nebenraeume.gd, reliquien.gd), mit
+## eigenem Bunker, weil am Ende die Partie per Extraction endet (… -- nur=nebenraeume_allein).
+func teste_nebenraeume_allein() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null, "Bunker für die Geheimräume lädt")
+	if b == null:
+		return
+	b.regie.set_physics_process(false)
+	var n := b.nebenraeume
+	var sp := b.spieler
+	await warte_bis(func(): return not b._backt and b.navigation_bereit(), 120.0)
+	await physics_frame
+	await physics_frame
+	pruefe(not b._backt, "Erstes Netz fertig")
+	var karte := b.get_world_3d().navigation_map
+	await warte_bis(func(): return NavigationServer3D.map_get_closest_point_owner(karte, BunkerPlan.START) != RID(), 30.0)
+	for ort in [Vector3(-11,0,-3),Vector3(-10,-2.6,-10),Vector3(0,-5.3,-10.8)]:
+		var ziel: Vector3 = BunkerPlan.krater_mitte() + ort
+		var pfad := NavigationServer3D.map_get_path(karte,BunkerPlan.steg_punkt(4),ziel,true)
+		pruefe(not pfad.is_empty() and pfad[-1].distance_to(ziel)<1, "Terrasse erreichbar")
+	var stegweg := NavigationServer3D.map_get_path(karte,Vector3(4.8,12,-34),b.anker.maschinensteg,true)
+	pruefe(not stegweg.is_empty() and stegweg[-1].distance_to(b.anker.maschinensteg)<1, "Maschinensteg erreichbar")
+	var autom := n.automaten[0]
+	pruefe(n.tueren.size() == 6 and n.schluessel == 1, "Start")
+	b.konto.gutschrift(100000)
+	pruefe(n.startwahl[0].benutzen(sp) and not n.startwahl[1].benutzen(sp), "Genau eine Startkiste")
+	pruefe(n.generator.benutzen(sp), "Notstrom starten")
+	n._laden(null, &"")
+	pruefe(n.restladung == 6, "Nur in der Lohnhalle")
+	sp.global_position = n._ziel("lohnhalle")
+	for i in 6:
+		n._laden(null, &"")
+	pruefe(n.schluessel == 2, "Zusatzschlüssel")
+	for t in n.tueren:
+		var id := String(t.name).trim_prefix("Siegel_")
+		var ziel := n._ziel(id)
+		var gang: Rect2 = BunkerPlan.raum("zugang_" + id).rechteck
+		var innen := t.position - t.basis.z * BunkerPlan.SKALA
+		pruefe(Vector2(innen.x,innen.z).distance_to(gang.get_center()) < 0.01 and maxf(absf(t.basis.z.x),absf(t.basis.z.z)) > 0.999, id + " bündig")
+		var a := t.global_position + t.global_basis.z * 1.6
+		var weg := NavigationServer3D.map_get_path(karte, a, ziel, true)
+		pruefe(weg.is_empty() or weg[-1].distance_to(ziel) > 1, id + " verschlossen")
+		if n.schluessel == 0:
+			pruefe(not t.griff.benutzen(sp), "Kein Schlüssel")
+			var stand := b.konto.stand
+			var preis := autom.kosten
+			pruefe(autom.benutzen(sp) and b.konto.stand == stand - preis, "Kauf")
+		pruefe(t.griff.benutzen(sp) and not t.griff.benutzen(sp), id + " einmal öffnen")
+		var angebot: Kaufpunkt = n.reliquien.angebote[id]
+		var konto_alt := b.konto.stand
+		pruefe(not angebot.benutzen(sp) and b.konto.stand == konto_alt, id+" ohne Kern gesperrt")
+		var boss := Zombie.new()
+		boss.spezial = "schichtfuehrer"
+		n.reliquien.bosskern(boss)
+		pruefe(n.reliquien.kerne == 0, "Kein Kern vom Zwischenboss")
+		boss.spezial = Bosse.ETAGEN[0]
+		if b.regie.welle == 0:
+			n.reliquien.bosskern(boss)
+			pruefe(n.reliquien.kerne == 0, "Kein vorzeitiger Kern")
+		b.regie.welle += 5
+		b.regie.boss_besiegt.emit(boss)
+		boss.free()
+		pruefe(n.reliquien.kerne == 1, "Bosskern gutgeschrieben")
+		pruefe(angebot.benutzen(sp) and not angebot.benutzen(sp), id + " einmal bergen")
+		pruefe(b.konto.stand == konto_alt - 3500, id + " Preis")
+		var wahl := b.resonanzkammer.wahlen[0]
+		wahl.vorbereiten(sp)
+		pruefe(wahl.kosten == 25000 and wahl.stufe == 2, id + " Exklusivpreis")
+		pruefe(sp.waffe.relikt == n.reliquien.FUNDE[id][0] and sp.waffe.resonanz_stufe == 1, id + " Relikt aktiv")
+		pruefe(n.reliquien.kerne == 0, id+" Kern verbraucht")
+		var modell := sp.waffe._netz_ganz
+		pruefe(modell == Waffe.Reliquiar.netz(sp.waffe.relikt,1), id + " eigenes Modell")
+		if b.regie.welle == 5:
+			pruefe(wahl.hindernis(sp).contains("1 / 2"),"Stufe II gesperrt")
+		else:
+			pruefe(not wahl.hindernis(sp).contains("Etagenbosse"),"Stufe II freigegeben")
+		if b.regie.welle == 10:
+			var strom := b.resonanzkammer.strom_da
+			b.resonanzkammer.strom_da = func(): return true
+			var punkte := b.konto.stand
+			pruefe(wahl.benutzen(sp) and b.konto.stand == punkte-25000, "Relikt II bezahlen")
+			await warte(Resonanzkammer.dauer(2) + 0.8)
+			b.resonanzkammer.strom_da = strom
+			pruefe(sp.waffe.resonanz_stufe == 2 and not sp.waffe.in_kammer, "Relikt II ausgegeben")
+		else:
+			sp.waffe.resonanz_setzen(sp.waffe.resonanz,2)
+		pruefe(sp.waffe._netz_ganz != modell and sp.waffe._netz_ganz == Waffe.Reliquiar.netz(sp.waffe.relikt,2),id+" neue Geometrie II")
+		pruefe(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
+	pruefe(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
+	n.osttor.oeffnen()
+	await warte_bis(func(): return not b._backt and b.navigation_bereit(), 120.0)
+	await physics_frame
+	await physics_frame
+	# Der Server übernimmt das neue Netz erst nach dem Backen.
+	var insel := BunkerPlan.krater_mitte() + Vector3(3.2, BunkerPlan.INSEL_Y, 0)
+	var ost: Vector3 = b.anker.oststeg + Vector3.RIGHT
+	await warte_bis(func():
+		var w := NavigationServer3D.map_get_path(karte, insel, ost, true)
+		return not w.is_empty() and w[-1].distance_to(ost) <= 1, 30.0)
+	var zielweg := NavigationServer3D.map_get_path(karte, insel, ost, true)
+	pruefe(not zielweg.is_empty() and zielweg[-1].distance_to(ost) < 1, "Oststeg passierbar " + str(zielweg))
+	pruefe(not b._backt, "Netz fertig")
+	for t in n.tueren:
+		var id := String(t.name).trim_prefix("Siegel_")
+		var ziel := n._ziel(id) + t.global_basis.z * 1.1
+		var a := t.global_position + t.global_basis.z * 2.2
+		var weg := NavigationServer3D.map_get_path(karte, a, ziel, true)
+		pruefe(weg.size() > 1 and weg[-1].distance_to(ziel) < 1 and weg[0].distance_to(a) < 1, id + " passierbar " + str(weg))
+	var markt := n._ziel("markt")
+	var weg := NavigationServer3D.map_get_path(karte, n.rueckweg, markt, true)
+	pruefe(weg.is_empty() or weg[-1].distance_to(markt) > 1, "Markt isoliert")
+	sp.global_position = n.rueckweg
+	pruefe(n.einlass.benutzen(sp) and sp.position.distance_to(markt) < 2, "Marktschleuse")
+	var laden := n.reliquien
+	var alt := laden.zuletzt
+	laden._wechsel()
+	pruefe(laden.zuletzt != alt, "Sortiment wechselt")
+	if sp.arsenal.hat(Arsenal.daten(laden.zuletzt)):
+		laden._wechsel()
+	var vorher := b.konto.stand
+	pruefe(laden.handel.benutzen(sp) and not laden.handel.benutzen(sp), "Eine Lieferung")
+	pruefe(b.konto.stand == vorher - laden.handel.kosten and sp.arsenal.hat(Arsenal.daten(laden.zuletzt)), "Kauf und Preis")
+	var tuer := n.tueren[0]
+	if tuer.fahrt.is_running():
+		await tuer.fahrt.finished
+	sp.global_position = tuer.to_global(Vector3(0,0,-1.7))
+	var h: Kaufpunkt = n.hebel.eis
+	pruefe(h.benutzen(sp) and not tuer.offen, "von innen schließen")
+	if tuer.fahrt.is_running():
+		await tuer.fahrt.finished
+	await physics_frame
+	pruefe(not tuer._form.disabled and is_zero_approx(tuer._blatt.position.y), "geschlossenes Blatt blockiert")
+	pruefe(h.benutzen(sp) and tuer.offen and n.schluessel == 0, "gratis wieder öffnen")
+	pruefe(not n.ausgang.benutzen(sp) and not n.labor.aktiv, "noch gesperrt")
+	b.regie.statistik.zeit = Regie.ABHOLUNG - 0.1
+	b.regie._physics_process(0.2)
+	pruefe(b.regie.ausfahrt and n.labor.aktiv, "Abholung und Forschung")
+	var bonus := sp.schaden_faktor
+	pruefe(n.labor.benutzen(sp) and sp.schaden_faktor > bonus, "Forschung")
+	sp.global_position = BunkerPlan.START
+	pruefe(n.ausgang.benutzen(sp) and not b.regie.vorbei, "erst bestätigen")
+	b.regie.partie_vorbei.disconnect(b._splitter_abrechnen)
+	pruefe(n.ausgang.benutzen(sp) and b.regie.statistik.get("extraction",false), "Ende")
+	# laufende Klänge (Kauf, Schott, Kammer) anhalten, sonst meldet Godot beim Beenden eine belegte Ressource
 	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
 		(k as AudioStreamPlayer3D).stop()
 	await warte(0.2)
@@ -2565,6 +2737,7 @@ func teste_verwaltung(b: Bunker) -> void:
 			z.schaden = 0.0
 	var spawnen_vorher := b.regie.zu_spawnen
 	b.regie.zu_spawnen = 0
+	b.regie.set_physics_process(false)   # auch keine neue Welle, solange der Test läuft
 	Engine.time_scale = 4.0
 	# Telefon in der Lohnhalle: klingelt, man hebt ab, hört die Werksleitung und bekommt Punkte
 	var tel: Telefon = v.telefone.filter(func(t: Telefon) -> bool: return t.raum == "lohnhalle")[0]
@@ -2653,6 +2826,10 @@ func teste_verwaltung(b: Bunker) -> void:
 	b.regie.zu_spawnen = spawnen_vorher
 	sp.gesundheit.heilen(1000.0)
 	pruefe(not sp.tot, "der Spieler übersteht den Verwaltungs-Grusel")
+	# Die Welle hat sich derweil um den Spieler gesammelt: weg damit, sonst erwischt sie ihn in den nächsten Teilen
+	for z: Zombie in b.regie.lebend.duplicate():
+		z.zurueckziehen()
+	b.regie.set_physics_process(true)
 
 
 ## Nur der Verwaltungs-Grusel, mit eigenem Bunker (… -- nur=verwaltung_allein).
@@ -2801,9 +2978,12 @@ func teste_bosswelle(b: Bunker) -> void:
 	r.laeuft = false
 	r.welle = Wellen.BOSS_AB - 1
 	r._pause = 0.0
+	# Anzahl beim Start der Welle: Nachzügler der vorigen (Splitter eines Zerfallers) kämen sonst noch dazu
+	var zu_beginn := [-1]
+	r.welle_beginnt.connect(func(_w: int): zu_beginn[0] = r.zu_spawnen, CONNECT_ONE_SHOT)
 	pruefe(await warte_bis(func(): return r.welle == Wellen.BOSS_AB, 3.0), "Welle %d beginnt" % Wellen.BOSS_AB)
-	pruefe(r.zu_spawnen + r.lebend.size() <= Wellen.anzahl_mit_boss(Wellen.BOSS_AB) and Wellen.anzahl_mit_boss(Wellen.BOSS_AB) < Wellen.anzahl(Wellen.BOSS_AB),
-		"in der Bosswelle kommen weniger Zombies")
+	pruefe(zu_beginn[0] == Wellen.anzahl_mit_boss(Wellen.BOSS_AB) and Wellen.anzahl_mit_boss(Wellen.BOSS_AB) < Wellen.anzahl(Wellen.BOSS_AB),
+		"in der Bosswelle kommen weniger Zombies (%d statt %d)" % [zu_beginn[0], Wellen.anzahl(Wellen.BOSS_AB)])
 	var art := Bosse.fuer_etage(BunkerPlan.etage_von(sp.global_position.y))
 	pruefe(await warte_bis(func(): return is_instance_valid(r.boss) and r.boss.spezial == art, 6.0), "der %s bricht herein" % art)
 	var boss := r.boss
@@ -4605,6 +4785,10 @@ func _spezial(welt: Node3D, sp: Spieler, art: String, ort: Vector3) -> Zombie:
 ## Spielgefühl im Bunker: Rückstoß mit Erholung, Rutschen, Erschütterung, Hitstop bei Kills.
 func teste_spielgefuehl(b: Bunker) -> void:
 	var sp := b.spieler
+	# ohne Zombies der laufenden Welle: Wer den Spieler anrempelt, verfälscht Rutschen und Springen
+	b.regie.set_physics_process(false)
+	for z: Zombie in b.regie.lebend.duplicate():
+		z.zurueckziehen()
 	_spieler_hin(sp, BunkerPlan.strecken(Vector3(-4.4, 0.05, 9.0)), 0.5, false)
 	await warte(0.3)
 	pruefe(sp.is_on_floor(), "Spieler steht für die Bewegungstests")
@@ -4629,7 +4813,7 @@ func teste_spielgefuehl(b: Bunker) -> void:
 	pruefe(not sp.tarnung.duckt, "Rutschen zählt für die Zombies nicht als Ducken")
 	pruefe(sp.fov_zusatz() > 1.0, "Sichtfeld wird beim Rutschen weiter")
 	pruefe(await warte_bis(func(): return not sp.rutscht(), 2.0), "Rutschen endet von selbst")
-	pruefe(sp.kann_springen() or not sp.is_on_floor(), "nach dem Rutschen kann man springen")
+	pruefe(await warte_bis(func(): return sp.kann_springen() or not sp.is_on_floor(), 0.3), "nach dem Rutschen kann man springen")
 	sp.velocity = Vector3.ZERO
 	pruefe(not sp.rutschen_starten(), "im Stehen rutscht man nicht")
 	# Erschütterung bei Schlägen klingt ab
@@ -4647,6 +4831,7 @@ func teste_spielgefuehl(b: Bunker) -> void:
 	pruefe(b.hud._marker_art == Waffe.KILL, "ein Treffer überschreibt den Kill-Marker nicht")
 	await create_timer(0.2, true, false, true).timeout
 	pruefe(not Trefferpause.laeuft() and is_equal_approx(Engine.time_scale, tempo), "danach läuft die Zeit wieder")
+	b.regie.set_physics_process(true)
 
 
 func teste_tod(b: Bunker) -> void:
@@ -5789,8 +5974,9 @@ func teste_schuss_und_waende(b: Bunker, regie: Klangregie) -> void:
 	for k in [frei, fremd, hinten]:
 		k.queue_free()
 	await process_frame
-	regie._waende_pruefen()
-	regie._waende_pruefen()
+	# Ein Durchgang prüft höchstens WAND_HOECHSTENS hörbare Klänge: genug Durchgänge, bis jeder einmal dran war
+	for i in regie._quellen.size():
+		regie._waende_pruefen()
 	pruefe(regie._quellen.all(func(q): return is_instance_valid(q)), "freigegebene Klänge fliegen aus der Liste")
 
 
@@ -6580,3 +6766,4 @@ func teste_englisch() -> void:
 	Sprache.setze("de")
 	Einstellungen.zurueck(stand)
 	Steuerung._speichern()
+

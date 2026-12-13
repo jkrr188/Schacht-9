@@ -277,10 +277,15 @@ static func huelse(welt: Node, ort: Transform3D, seitwaerts: Vector3) -> void:
 		var alt: Node = _huelsen.pop_front()
 		if is_instance_valid(alt):
 			alt.queue_free()
-	welt.get_tree().create_timer(4.0).timeout.connect(func():
-		if is_instance_valid(koerper):
-			_huelsen.erase(koerper)
-			koerper.queue_free())
+	# kein Lambda auf die Hülse: Der Timer überlebt die Map, eine freigegebene Hülse im Lambda meldet einen Fehler
+	welt.get_tree().create_timer(4.0).timeout.connect(Effekte._huelse_weg.bind(koerper.get_instance_id()))
+
+
+static func _huelse_weg(kennung: int) -> void:
+	var koerper := instance_from_id(kennung) as Node
+	if koerper != null:
+		_huelsen.erase(koerper)
+		koerper.queue_free()
 
 
 ## Aufsteigende Schadenszahl über dem Treffer.

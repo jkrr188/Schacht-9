@@ -602,7 +602,7 @@ func aufsaetze_setzen(liste: Array) -> void:
 ## Name mit Resonanz, z. B. „Sturmgewehr · Singularität II“ (HUD).
 func anzeige_name() -> String:
 	if SIEGEL.has(relikt):
-		return "%s · %s %s" % [relikt,SIEGEL[relikt],Resonanz.ROEMISCH[resonanz_stufe]]
+		return "%s · %s %s" % [Sprache.t(relikt), Sprache.t(SIEGEL[relikt]), Resonanz.ROEMISCH[resonanz_stufe]]
 	return Resonanz.waffen_name(daten.name, resonanz, resonanz_stufe)
 
 
