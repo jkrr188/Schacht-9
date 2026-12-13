@@ -29,6 +29,8 @@ var startwahl: Array[Kaufpunkt] = []
 var automaten: Array[Kaufpunkt] = []
 var osttor: Geheimtuer
 var einlass: Kaufpunkt
+var korb: Platz
+var rolltor: MeshInstance3D
 var rueckweg: Vector3
 var blenden: Array[MeshInstance3D] = []
 # Sicher raus (schleuse/): Kammertüren, Ausgänge des Markts und Stationen des Resonanzsprungs
@@ -347,31 +349,61 @@ func start() -> void:
 
 func _markt() -> void:
 	_in("haengebank")
-	var wand := _wand("s", 12.0)
+	var wand := _wand("s", 14.0)
 	rueckweg = wand + Vector3(0, 0.1, -1.65)
-	_leuchtkasten("SCHWARZMARKT  ↑", wand + Vector3.UP * 2.66, Vector3.FORWARD, 3.2, TUERKIS)
-	_req("schachtverschluss", wand, 180, {}, false, Vector3.ONE * 0.6)
+	_leuchtkasten("SCHWARZMARKT  ↑", wand + Vector3.UP * 2.94, Vector3.FORWARD, 3.2, TUERKIS)
+	korb = Platz.new()
+	korb.titel = Sprache.t("Lastenaufzug")
+	bunker.add_child(korb)
+	korb.position = wand + Vector3(0,0.12,-1.12)
+	var aufbau := Bau.new(korb)
+	aufbau.ebene = bau.ebene
+	aufbau.block(Vector3(0,-0.09,0),Vector3(1.86,0.16,1.65),_stahl,false)
+	for seite in [-1,1]:
+		var x: float = seite*0.88
+		bau.block(wand+Vector3(x,3.2,-0.23),Vector3(0.13,6.4,0.14),_stahl,false)
+		aufbau.block(Vector3(x,0.95,0),Vector3(0.07,0.07,1.64),Stoffe.warnstreifen(),false)
+		for z in [-0.73,0.73]:
+			aufbau.block(Vector3(x,0.46,z),Vector3(0.07,0.92,0.07),_stahl,false)
 	einlass = _punkt(wand + Vector3(0, 1.4, -0.5), "Marktschleuse betreten")
 	# Die Händlerloge sitzt oberhalb der geschlossenen Aufzugswand.
 	bau.block(_wand("s",14,1.6)+Vector3.BACK*0.18,Vector3(11.2,3.2,0.36),Stoffe.wellblech(Color("263333")))
 	for x in [8.5,10.3,17.7,19.5]:
 		bau.block(_wand("s",x,3.9),Vector3(0.22,7.8,0.35),_stahl,false)
-	_leuchtkasten("S 9    /    FREIHAFEN",_wand("s",14,7.28),Vector3.FORWARD,8,TUERKIS,0.72)
+	_leuchtkasten("KLUB 09    /    FREIHAFEN",_wand("s",14,7.28),Vector3.FORWARD,8,TUERKIS,0.72)
 	_in("markt")
-	bau.block(_wand("n", 5.6, 2), Vector3(11.2, 4, 0.18), Stoffe.glas(Color(0.08,0.24,0.3,0.48)))
+	for x in [2.26,8.94]:
+		bau.block(_wand("n",x,2),Vector3(4.52,4,0.18),Stoffe.glas(Color(0.08,0.24,0.3,0.48)))
+	rolltor = bau.block(_wand("n",5.6,1.32),Vector3(2.16,2.64,0.11),Stoffe.wellblech(Color("354142")),false)
+	bau.block(_wand("n",5.6,3.32),Vector3(2.16,1.36,0.18),_stahl)
+	# Die Fahrgäste sitzen während der Fahrt fest. Der Spalt bleibt für Fußgänger gesperrt.
+	bau.kollision(rolltor.transform,Vector3(2.16,2.64,0.11))
 	for x in [0.1, 1.8, 4.4, 6.8, 9.4, 11.1]:
 		bau.block(_wand("n", x, 2), Vector3(0.15, 4, 0.25), _stahl, false)
 	var m := _mitte()
 	einlass.pruefung = _seite.bind(false)
-	einlass.benutzt.connect(_fahrt.bind(m + Vector3(0, 0.1, -1.5)))
+	einlass.benutzt.connect(_aufzug.bind(m + Vector3(0, 0.1, -1.5)))
 	_schein(m + Vector3.UP * 2.85, TUERKIS, 2.6, 8)
-	_leuchtkasten("NACHTSCHICHT   /   KEINE NAMEN", _wand("s", 5.6, 3), Vector3.FORWARD, 6.7, TUERKIS)
+	_leuchtkasten("NO CREDIT", _wand("s", 5.6, 3), Vector3.FORWARD, 6.7, TUERKIS)
 	_schluesselautomat(_wand("s", 2.3) + Vector3.FORWARD * 0.25, Vector3.FORWARD)
 	_req("bar_tresen", m + Vector3(0, 0, 2.4), 180)
 	_req("fernschreiber", m + Vector3(3.5, 0, 2.5), 180, {}, false)
 	_req("flaschenwand", m + Vector3(0, 0, 3.9), 180, {}, false)
-	_leuchtkasten("MEDIZIN", m + Vector3(0, 1.48, 2.3), Vector3.FORWARD, 1.7, GLUT)
-	var heilung := _punkt(m + Vector3(0, 1.3, 2), "Vollständig heilen", 100)
+	if Steuerung.modus == Steuerung.WELLEN:
+		var bajo := preload("res://assets/bunker/bajo.glb").instantiate() as Node3D
+		bunker.add_child(bajo)
+		bajo.position = m + Vector3(0,0,3.04)
+		bajo.rotation.y = PI
+		_leuchtkasten("KLUB 09   /   SAMO ZA ČLANOVE",m+Vector3(0,2.77,2.48),Vector3.FORWARD,4.3,GLUT)
+		var bar := _punkt(m + Vector3(0,1.56,2.02),Sprache.t("Bajo · Handel und Aufträge"))
+		bar.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"bajo"))
+		var tisch := m + Vector3(-1.62,0,-0.83)
+		_req("pokertisch",tisch,0,{},true,Vector3.ONE*0.72,AABB(Vector3(-0.74,0,-0.48),Vector3(1.48,0.77,0.96)))
+		_schein(tisch+Vector3.UP*2.35,Color("ffb065"),1.65,3.8)
+		var spiel := _punkt(tisch + Vector3(0,1.42,0.61),Sprache.t("Casino · Karten und Schmuggel"))
+		spiel.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"casino"))
+	_leuchtkasten("MEDIZIN", m + Vector3(1.69, 1.48, 2.3), Vector3.FORWARD, 1.7, GLUT)
+	var heilung := _punkt(m + Vector3(1.69, 1.3, 2), "Vollständig heilen", 100)
 	heilung.pruefung = func(sp: Spieler): return "Gesund" if sp.gesundheit.anteil() >= 1.0 else ""
 	heilung.benutzt.connect(func(sp: Spieler): sp.gesundheit.heilen(sp.gesundheit.maximum))
 	bunker.munitionsschrank(_wand("o", 4.2), Vector3.LEFT)
@@ -431,6 +463,26 @@ func _frei(sp: Spieler, gebiet: int) -> String:
 	if sp.platz != null:
 		return "Zuerst absteigen"
 	return "" if bunker.offen.get(gebiet, false) else "Ziel zuerst freischalten"
+
+
+func _aufzug(sp: Spieler, ziel: Vector3) -> void:
+	if not korb.besetzen(sp):
+		return
+	einlass.aktiv = false
+	var unten := korb.position
+	var oben := Vector3(unten.x,ziel.y,unten.z)
+	var tor := rolltor.position
+	Effekte.klang_bei(bunker,Klang.schott(),unten,-8,0.72)
+	var fahrt := korb.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	fahrt.tween_interval(Platz.EINSTIEG)
+	fahrt.tween_property(korb,"position",oben,1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	fahrt.parallel().tween_property(rolltor,"position",tor+Vector3.UP*2.5,0.85).set_delay(0.95)
+	fahrt.tween_property(korb,"position",ziel,0.91).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	fahrt.tween_callback(korb.raeumen.bind(ziel))
+	fahrt.tween_property(korb,"position",oben,0.8)
+	fahrt.tween_property(rolltor,"position",tor,0.65)
+	fahrt.parallel().tween_property(korb,"position",unten,1.25)
+	fahrt.tween_callback(einlass.set.bind("aktiv",true))
 
 
 func _fahrt(sp: Spieler, ziel: Vector3) -> void:

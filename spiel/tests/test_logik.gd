@@ -22,6 +22,14 @@ func _init() -> void:
 
 
 func _alle() -> void:
+	var handel := preload("res://maps/bunker/markt/handel.gd")
+	pruefe(handel.wert([1,1,9])==21 and handel.wert([1,10,5])==16,"Asse zählen flexibel")
+	pruefe(handel.auszahlung([13,12],[10,10],250)==250,"Gleichstand erstattet Einsatz")
+	pruefe(handel.auszahlung([10,8],[10,6,9],250)==500,"Bank überkauft")
+	pruefe(handel.auszahlung([10,9,3],[10,6,9],250)==0,"Spieler zuerst überkauft")
+	pruefe(handel.ruf(3)==1 and handel.ruf(4)==2 and handel.ruf(90)==5,"Rufstufen")
+	pruefe(handel.faelschung(0,0.1) and not handel.faelschung(5,0.0),"Vertrauen schützt vor Fälschungen")
+	pruefe(handel.kiste(60)==1 and handel.kiste(61)==2 and handel.kiste(93)==5,"Schmuggelkisten")
 	var pistole: WaffenDaten = load("res://waffen/daten/dienstpistole.tres")
 	teste_schaden(pistole)
 	teste_magazin(pistole)

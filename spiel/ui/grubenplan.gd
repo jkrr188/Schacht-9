@@ -74,6 +74,26 @@ func _process(delta: float) -> void:
 			titel = txt("Draisine · Werkstattgleis", "Handcar · workshop track")
 			hinweis = txt("Einsteigen · W / S bewegt Hebel", "Board · W / S moves lever")
 			ziel = b.bahn.global_position
+	if b.klub:
+		var k := b.klub
+		if b.nebenraeume._im_markt(ort):
+			titel = "KLUB 09"
+			hinweis = txt("Bajo am Tresen · Karten am Tisch","Bajo at the bar · cards at the table")
+			ziel = b.nebenraeume._ziel("markt") + Vector3(0,1.4,2.02)
+		elif is_instance_valid(k.post) and k.post.aktiv:
+			titel = txt("Rohrpost · Lieferung","Tube · delivery")
+			hinweis = txt("Vier Rohkristalle abholen","Collect four raw crystals")
+			ziel = k.post.global_position
+			_weg(BunkerPlan.bereich_nahe(ziel))
+		elif k.auftrag >= 0:
+			titel = txt("Bajos Auftrag","Bajo’s contract")
+			hinweis = k.jobtext()
+			ziel = k.ziel
+			_weg(k.gebiet())
+		elif Steuerung.guide and not k.besucht and bereich == BunkerPlan.HAENGEBANK:
+			titel = txt("Klub 09 · Finde Bajo","Club 09 · Find Bajo")
+			hinweis = txt("Unter dem Glas · Handel & Jobs","Below the glass · trade & jobs")
+			ziel = b.nebenraeume.einlass.global_position
 	if b.regie.ausfahrt and not b.regie.endkampf and (bereich == BunkerPlan.EINGANG or Input.is_key_pressed(KEY_H)):
 		titel = txt("Extraction · optional", "Extraction · optional")
 		hinweis = txt("Am Terminal zweimal bestätigen", "Confirm twice at the terminal")
@@ -294,12 +314,20 @@ func _draw() -> void:
 		var status := "EXIT  %02d:%02d" % [floori(sek / 60.0), sek % 60] if sek else txt("H · Exit-Route", "H · Exit route")
 		draw_rect(Rect2(164,156,126,24), Color("061014e0"))
 		draw_string(get_theme_default_font(),Vector2(170,174),status,HORIZONTAL_ALIGNMENT_LEFT,116,13,LICHT)
-	if Steuerung.modus == Steuerung.WELLEN and Steuerung.guide and b.regie.statistik.zeit < 90:
+	if Steuerung.modus == Steuerung.WELLEN and Steuerung.guide and (b.regie.statistik.zeit < 150 or Input.is_key_pressed(KEY_H)):
 		draw_rect(Rect2(0,252,302,90), Color("091b1de8"))
 		_text(271,txt("F6 · Guide aus   /   Ausfahrten %d","F6 · Hide guide   /   Escapes %d") % Steuerung.ausfahrten,LICHT,14)
-		_text(291,txt("6 Bänder → Codes der Mutterader", "6 tapes → mother lode codes"),GOLD,14)
-		_text(311,txt("Lokschuppen → Bahn ausbauen", "Depot → upgrade your cart"),LICHT,14)
-		_text(331,txt("35 min → Start oder Forschung", "35 min → exit or research"),LICHT,14)
+		var baender := b.quest.logik.gehoert.size() if b.quest and b.quest.aktiv else 0
+		_text(291,txt("42 vermisst · Tonbänder %d/6","42 missing · tapes %d/6") % baender,GOLD,14)
+		var tipp := txt("3 Treffer auf Drusen → Kristalle","Hit a cluster 3 times → crystals")
+		if b.nebenraeume.startwahl[0].aktiv:
+			tipp = txt("Nimm rechts eine Startkiste","Take one supply case on the right")
+		elif b.schicht.marke == "":
+			tipp = txt("Südwand → Marke für den Lift","South wall → token for the lift")
+		elif b.schicht.kristalle > 0:
+			tipp = txt("Kristall → Handgriff am Pult","Crystal → operate a machine")
+		_text(311,tipp,LICHT,14)
+		_text(331,txt("Ab 35 min → raus oder forschen","After 35 min → exit or research"),LICHT,14)
 	if Steuerung.modus == Steuerung.WELLEN and b.nebenraeume.reliquien.kerne > 0:
 		draw_rect(Rect2(12,38,151,23),Color("061014e0"))
 		draw_string(get_theme_default_font(),Vector2(18,54),txt("N  ·  Bosskerne × %d","N  ·  Boss cores × %d") % b.nebenraeume.reliquien.kerne,HORIZONTAL_ALIGNMENT_LEFT,144,13,GOLD)
