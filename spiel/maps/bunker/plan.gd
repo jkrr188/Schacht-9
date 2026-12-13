@@ -181,15 +181,15 @@ const RAEUME_ROH := [
 	{"name": "stollen_krater", "bereich": KRATER, "rechteck": Rect2(-24, 27.5, 11, 3), "hoehe": 3.6, "boden": "fels", "gang": true, "fels": true, "linien": false},
 	{"name": "krater", "bereich": KRATER, "rechteck": Rect2(-13, 16, 26, 26), "hoehe": 24.0, "boden": "fels", "boden_y": -14.0, "kaverne": true, "linien": false},
 	# Alter Stollen hinter dem Lazarett: verlassener Abbau, am Ende der Fundort der ersten Kristalle
-	{"name": "stollen_alt_1", "bereich": STOLLEN, "rechteck": Rect2(-52, 41.5, 12, 3), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
-	{"name": "stollen_alt_2", "bereich": STOLLEN, "rechteck": Rect2(-55, 30, 3, 14.5), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
-	{"name": "fundort", "bereich": STOLLEN, "rechteck": Rect2(-62, 20, 14, 10), "hoehe": 5.0, "boden": "fels", "fels": true, "linien": false},
+	{"name": "stollen_alt_1", "bereich": STOLLEN, "rechteck": Rect2(-48, 41.5, 8, 3), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "stollen_alt_2", "bereich": STOLLEN, "rechteck": Rect2(-51, 35, 3, 9.5), "hoehe": 3.2, "boden": "fels", "gang": true, "fels": true, "linien": false},
+	{"name": "fundort", "bereich": STOLLEN, "rechteck": Rect2(-58, 25, 14, 10), "hoehe": 5.0, "boden": "fels", "fels": true, "linien": false},
 	# mittlere Etage, die Zeche (maps/bunker/zeche/): Hängebank um den Schacht, nördlich die Lohnhalle, dahinter Wagenhalle
 	# und Grubenwehr; im Westen Markscheiderei/Archiv und die Wetterwarte, im Osten Grubenwarte, Fernmelde, Werkschutz
 	# und Waffenkammer. Das Gleis läuft von der Wagenhalle durch gang_wagen, Lohnhalle und gang_umlauf in die Hängebank.
 	{"name": "haengebank", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-10, -2, 20, 15), "hoehe": 9.0, "boden": "riffel",
 		"deckenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z), "bodenloch": Vector2(SCHACHT_ROH.x, SCHACHT_ROH.z)},
-	{"name": "gang_umlauf", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-6.5, -6, 4, 4), "hoehe": 4.6, "boden": "riffel", "gang": true, "linien": false},
+	{"name": "gang_umlauf", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-8, -6, 10, 4), "hoehe": 7.5, "boden": "riffel", "gang": true, "linien": false},
 	{"name": "lohnhalle", "bereich": LOHNHALLE, "etage": 1, "rechteck": Rect2(-10, -26, 20, 20), "hoehe": 8.0, "boden": "terrazzo"},
 	{"name": "gang_wagen", "bereich": LOHNHALLE, "etage": 1, "rechteck": Rect2(-6.5, -28, 4, 2), "hoehe": 4.6, "boden": "ziegel", "gang": true, "linien": false},
 	{"name": "wagenhalle", "bereich": WAGENHALLE, "etage": 1, "rechteck": Rect2(-32, -44, 30, 16), "hoehe": 9.0, "boden": "ziegel"},
@@ -252,7 +252,7 @@ const RAEUME_ROH := [
 	{"name": "exo", "bereich": WERKSCHUTZ, "etage": 1, "rechteck": Rect2(22, -42, 6, 6), "hoehe": 4.0, "boden": "stahl", "linien": false, "kammer": "exo"},
 	{"name": "zugang_gold", "bereich": SALON, "etage": 2, "rechteck": Rect2(38, 7.5, 2, 2), "hoehe": 2.8, "boden": "marmor", "linien": false, "kammer": "gold", "gang": true},
 	{"name": "gold", "bereich": SALON, "etage": 2, "rechteck": Rect2(40, 5.5, 6, 6), "hoehe": 4.0, "boden": "marmor", "linien": false, "kammer": "gold"},
-	{"name": "markt", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-4, 13, 8, 6), "hoehe": 4.0, "boden": "riffel", "linien": false, "kammer": "markt"},
+	{"name": "markt", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-4, 13, 8, 6), "boden_y": 3.2, "hoehe": 4.6, "boden": "riffel", "linien": false, "kammer": "markt"},
 ]
 
 ## Preise steigen mit dem Weg um den Ring: die ersten Stationen neben der Schachthalle sind billig, Alter Stollen, Krater
@@ -342,8 +342,8 @@ const EINSTIEGE_ROH := [
 	{"bereich": KAUE, "art": "gitter", "ort": Vector3(49, 0, 24.5)},
 	# Alter Stollen und Krater: Felsspalten. Im Krater steht statt ort der Winkel am Steg (krater, Grad ab dem Zugang im
 	# Westen über Süden) oder am Grund (grund): Den Ort rechnet _einstiege aus.
-	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-62, 0, 25), "blick": Vector3(1, 0, 0)},
-	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-55, 0, 36), "blick": Vector3(1, 0, 0)},
+	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-58, 0, 30), "blick": Vector3(1, 0, 0)},
+	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-51, 0, 38), "blick": Vector3(1, 0, 0)},
 	{"bereich": STOLLEN, "art": "spalt", "ort": Vector3(-46, 0, 41.5), "blick": Vector3(0, 0, 1)},
 	{"bereich": KRATER, "art": "spalt", "krater": 28.0},
 	{"bereich": KRATER, "art": "spalt", "krater": 128.0},
@@ -649,7 +649,7 @@ static func durchgaenge(i: int, seite: Dictionary) -> Array[Dictionary]:
 			var von := maxf(seite.von, s.von)
 			var bis := minf(seite.bis, s.bis)
 			if bis - von > 0.1:
-				ergebnis.append({"von": von, "bis": bis, "hoehe": minf(raum.hoehe, anderer.hoehe), "nachbar": j})
+				ergebnis.append({"von": von, "bis": bis, "hoehe": minf(raum.hoehe, anderer.hoehe + maxf(0.0, anderer.y - raum.y)), "nachbar": j})
 	ergebnis.sort_custom(func(a, b): return a.von < b.von)
 	return ergebnis
 

@@ -2437,7 +2437,7 @@ func teste_zeche(b: Bunker) -> void:
 		while x <= r.end.x:
 			var z := r.position.y
 			while z <= r.end.y:
-				var p := Vector3(x, BunkerPlan.ETAGE_HOEHE, z)
+				var p := Vector3(x, raum.y, z)
 				var nah := NavigationServer3D.map_get_closest_point(karte, p)
 				gesamt += 1
 				if Vector2(nah.x - p.x, nah.z - p.z).length() < 0.4 and absf(nah.y - p.y) < 1.0:
@@ -2449,7 +2449,9 @@ func teste_zeche(b: Bunker) -> void:
 		var ort := k.global_position
 		if BunkerPlan.etage_von(ort.y) != 1 or ort.y > Werk.KANAL_Y - 1.0:
 			continue   # im Wetterkanal: dorthin kommt man über die Leiter
-		var boden := Vector3(ort.x, BunkerPlan.ETAGE_HOEHE, ort.z)
+		var markt := BunkerPlan.raum("markt")
+		var im_markt: bool = (markt.rechteck as Rect2).has_point(Vector2(ort.x,ort.z)) and ort.y >= markt.y
+		var boden := Vector3(ort.x, markt.y if im_markt else BunkerPlan.ETAGE_HOEHE, ort.z)
 		var nah := NavigationServer3D.map_get_closest_point(karte, boden)
 		pruefe(Vector2(nah.x - boden.x, nah.z - boden.z).length() < 1.4 and absf(nah.y - boden.y) < 1.0, "Kaufpunkt „%s“ in der Zeche ist erreichbar (%s, %.2f m)" % [k.text, ort, Vector2(nah.x - boden.x, nah.z - boden.z).length()])
 	# Anzugraum: eigener Raum hinter der Rüstkammer, durch die Dekon-Schleuse erreichbar
