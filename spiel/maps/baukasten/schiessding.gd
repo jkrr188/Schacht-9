@@ -87,7 +87,13 @@ func _bauen(ebene: int, nummer: int) -> void:
 			_rund(r, _hoehe, Stoffe.metall(farbe, 0.35, 0.8), _hoehe / 2.0, ebene)
 			_rund(r * 0.9, 0.006, Stoffe.metall(Color(0.7, 0.7, 0.68), 0.3, 0.9), _hoehe, ebene)
 			if art == "buechse":
-				_rund(r + 0.002, 0.07, Stoffe.farbe(Color(0.85, 0.8, 0.65), 0.8), _hoehe * 0.5, ebene)   # Etikett
+				# Jede Dose hat ein eigenes Etikett. Nach dem Umfallen bleiben offene Ziele erkennbar.
+				var etikett := Stoffe.leucht(Color("ffb64b"),1.45)
+				_rund(r + 0.002, 0.07, etikett, _hoehe * 0.5, ebene)
+				getroffen.connect(func(_ding: Schiessding):
+					etikett.emission_enabled = false
+					etikett.albedo_color = Color("403934")
+				, CONNECT_ONE_SHOT)
 			form = _walze(r, _hoehe)
 		"flasche":
 			farbe = FLASCHEN[nummer % FLASCHEN.size()]

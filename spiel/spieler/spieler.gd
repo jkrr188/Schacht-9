@@ -389,7 +389,7 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 			anzug.injektor_bereit = false
 			gesundheit.tot = false
 			gesundheit.heilen(gesundheit.maximum * 0.55)
-			schub_bis = tarnung.uhr + Anzug.SCHUB_DAUER
+			schub_bis = maxf(schub_bis, tarnung.uhr + Anzug.SCHUB_DAUER)
 			anzug.injiziert.emit()
 			Steuerung.melden("Notfallinjektor verbraucht")
 		else:

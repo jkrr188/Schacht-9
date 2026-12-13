@@ -4,6 +4,7 @@ extends Node
 ## Jeder Fund wird angesagt; ist ein Satz voll, gibt es einmal den Lohn in Punkten.
 
 signal voll(name: String)
+signal fortschritt(id: String, anzahl: int, gesamt: int)
 
 var bunker: Node3D
 var saetze := {}   ## name -> {titel, gesamt, stand, lohn, fertig}
@@ -24,6 +25,7 @@ func gefunden(name: String) -> bool:
 	if s.is_empty() or s.fertig:
 		return false
 	s.stand = mini(s.stand + 1, s.gesamt)
+	fortschritt.emit(name,s.stand,s.gesamt)
 	var hud = bunker.get("hud") if is_instance_valid(bunker) else null
 	if s.stand < s.gesamt:
 		if hud:
