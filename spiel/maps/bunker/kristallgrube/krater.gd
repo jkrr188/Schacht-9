@@ -35,6 +35,7 @@ func alles() -> void:
 	_seilbahn()
 	_licht()
 	_kleinkram()
+	_tagebau()
 
 
 # --- Bild --------------------------------------------------------------------------------------------------------
@@ -371,3 +372,77 @@ func _oststeg(vorn: Vector3, breite: float) -> void:
 		_gelaender(vorn + rand, vorn + Vector3.BACK * seite * breite * 0.5)
 	bunker.anker["oststeg"] = vorn
 	_leuchtkasten("OSTSTEG   /   KAUE", vorn + Vector3.UP * 3.25, Vector3.LEFT, 3.1, GLUT)
+
+
+## Der neue Abbau führt von der Westkante durch die Quarantäne über drei Sohlen.
+## Alle Maße sind relativ zum Krater. Dieselben Platten tragen Spieler und Navigation.
+func _tagebau() -> void:
+	var bernstein := Color("ff9c36")
+	var fels := Stoffe.fels(Color("423831"))
+	var guss := Stoffe.riffelblech(Color("4a4640"))
+	var markierung := Stoffe.leucht(bernstein, 1.6)
+	for p: Vector3 in [Vector3(-11.8, 0, -3.2), Vector3(-10, -2.6, -10.2), Vector3(0, -5.3, -10.8)]:
+		var breite := 6.0 if p.x != 0 else 7.0
+		bau.block(_m + p - Vector3.UP * 0.6, Vector3(breite, 1.2, 5.2), fels)
+		bau.block(_m + p - Vector3.UP * 0.1, Vector3(breite + 0.1, 0.22, 5.3), guss)
+		for s: float in [-1, 1]:
+			var fuss := _m + p + Vector3(2.15*s, 0, 1.84)
+			var h := 14.0 + p.y
+			bau.block(fuss - Vector3.UP * h/2.0, Vector3(0.46,h,0.46), _stahl)
+			bau.block(fuss + Vector3.UP*0.42, Vector3(0.16,0.84,0.16), markierung, false)
+		_schein(_m + p + Vector3.UP*2.7, bernstein, 1.45, 7)
+	bau.block(_m + Vector3(-13.5,-0.15,-0.6), Vector3(4.4,0.3,2.7),guss)
+	_schraege(Vector3(-10.8,0,-5.7),Vector3(-10.8,-2.6,-10.0),3.0)
+	_schraege(Vector3(-7.1,-2.6,-10.7),Vector3(-3.4,-5.3,-10.7),3.2)
+	# Am Rand kann man auf den tieferen Steg abspringen. Der Rundweg darunter bleibt frei.
+	bau.block(_m+Vector3(0,-5.43,-14.5),Vector3(3.2,0.26,3.0),guss)
+	_leuchtkasten("↓   ABSPRUNG",_m+Vector3(1.33,-4.32,-14.65),Vector3.BACK,1.9,bernstein,0.3)
+	# Quarantänefenster mit Gegenlicht und Silhouetten.
+	var glas := _m + Vector3(-13.5,0,-4.1)
+	bau.block(glas + Vector3.UP*1.95,Vector3(0.2,3.9,4.7),Stoffe.leucht(Color("971807"),1.8))
+	var schatten := Stoffe.farbe(Color("131214"),0.94)
+	for i in 4:
+		var wurzel := Node3D.new()
+		wurzel.position = glas + Vector3(0.28,0.18,i*0.98-1.42)
+		wurzel.rotation.y = PI/2
+		wurzel.scale = Vector3.ONE*(0.91+0.07*(i%3))
+		bunker.add_child(wurzel)
+		var figur := Spuk.new()
+		figur.ebene = bau.ebene
+		figur._figur(wurzel,schatten,0.18)
+		figur.free()
+		wurzel.get_node("arm1").rotation.z = 2.45 - i*0.22
+	bau.block(glas + Vector3(0.5,1.9,0), Vector3(0.06,3.8,4.8), Stoffe.glas(Color(0.41,0.38,0.32,0.36)))
+	for i in 5:
+		bau.block(glas + Vector3(0.6,1.9,i*1.2-2.4),Vector3(0.16,3.8,0.11),_dunkel,false)
+	_leuchtkasten("QUARANTÄNE   /   09",glas+Vector3(0.65,3.37,0),Vector3.RIGHT,4.7,bernstein)
+	# Abgerissene Förderbrücke und verkeilte Lok hoch im Schacht.
+	var wrack := _m + Vector3(-6,4.8,4.8)
+	var lok := _req("grubenlok",wrack,65,{},false)
+	lok.rotate_z(-0.49)
+	var ketten := []
+	for s: float in [-1,1]:
+		var punkt := wrack + Vector3(1.7*s,1.1,-s)
+		ketten.append([punkt,punkt+Vector3(s,6,0)])
+	_staebe(ketten,0.052,_stahl,6)
+	_leuchtkasten("0 9",_m+Vector3(0,5.4,14),Vector3.FORWARD,6.6,bernstein,3.1)
+	for i in 8:
+		var w := 46.0 + i*11.0
+		_kristall("kristall_2",BunkerPlan.krater_punkt(w,16.9,BunkerPlan.steg_hoehe(w)),w,1.9+0.6*(i%3),bernstein)
+	_schein(wrack,bernstein,2.7,11)
+	_req("gabelstapler",_m+Vector3(-11.8,-2.6,-11.4),55,{},false,Vector3.ONE*0.77)
+	_kristall("kristall_2",_m+Vector3(2.6,-5.3,-8.9),35,1.3,bernstein)
+	bunker.anker["quarantaene"] = glas + Vector3.RIGHT*2
+
+
+func _schraege(a: Vector3, b: Vector3, breit: float) -> void:
+	var delta := b-a
+	var quer := delta.cross(Vector3.UP).normalized()
+	var basis := Basis(delta.normalized(),quer.cross(delta).normalized(),quer)
+	var masse := Vector3(delta.length()+0.16,0.24,breit)
+	var deck := bau.block(_m+(a+b)*0.5-basis.y*0.12,masse,Stoffe.riffelblech(Color("5a5146")),false)
+	deck.basis = basis
+	bau.kollision(deck.transform,masse)
+	for s: float in [-1,1]:
+		var k := quer*(breit*0.5-0.1)*s
+		_gelaender(_m+a+k,_m+b+k,false)

@@ -18,6 +18,7 @@ func alles() -> void:
 	_markenkontrolle()
 	_bahnsteig()
 	_halle()
+	_maschinensteg()
 	_licht()
 
 
@@ -94,3 +95,31 @@ func _licht() -> void:
 		licht.neonroehre(Vector3(_r.end.x - 2.4, _y + 3.9, z), false, false, z > -24.0, true, Color(0.85, 0.92, 0.95), 2.2, 9.0)
 	licht.notlampe(_wand("o", 25.6, 2.8) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0))
 	licht.notlampe(_wand("w", 2.0, 2.8) + Vector3(0.07, 0, 0), Vector3(1, 0, 0), true)
+
+
+## Über den beiden Sätzen läuft ein Wartungssteg. Unten bleibt die Querachse offen.
+func _maschinensteg() -> void:
+	var stahl := Stoffe.riffelblech(Color("344642"))
+	var kupfer := Stoffe.metall(Color("955833"),0.54)
+	var warm := Color("ffac4d")
+	var m := Vector3(4.8,_y+3.45,-22.4)
+	bau.block(m - Vector3.UP*0.13,Vector3(10,0.26,6.6),stahl)
+	for s: float in [-1,1]:
+		var a := m + Vector3(0,0,s*3.2)
+		var b := a + Vector3(0,-3.45,s*6.8)
+		var d := b-a
+		var basis := Basis(Vector3.RIGHT,-atan2(d.y*s,absf(d.z)))
+		var deck := bau.block((a+b)*0.5-basis.y*0.12, Vector3(3.3,0.24,d.length()+0.12),stahl,false)
+		deck.basis = basis
+		bau.kollision(deck.transform, (deck.mesh as BoxMesh).size)
+		for seite: float in [-1,1]:
+			var r := Vector3.RIGHT*seite*1.6
+			_gelaender(a+r,b+r,false)
+			_gelaender(a+r,a+r*3.08)
+			_rohr(a+r-Vector3.UP*0.5,b+r-Vector3.UP*0.5,0.13,kupfer)
+		_gelaender(m+Vector3(s*4.92,0,-3.2),m+Vector3(s*4.92,0,3.2))
+		var rohr := m + Vector3(s*3.6,-0.46,0)
+		_rohr(rohr+Vector3.FORWARD*3.2,rohr+Vector3.BACK*3.2,0.19,kupfer)
+		_leuchtkasten("GENERATOR  /  09",m+Vector3(0,2.1,s*3.2),Vector3.BACK*s,4.0,warm)
+		_leuchtband(m+Vector3(-4.9,-0.23,s*3.3),m+Vector3(4.9,-0.23,s*3.3),Stoffe.leucht(warm,1.8),0.065)
+	bunker.anker["maschinensteg"] = m

@@ -25,20 +25,20 @@ func _alter_stollen() -> void:
 	_req("geroell_1", _ort(5.2, 0, 0.9), 20.0, fels, true, Vector3.ONE, AABB(Vector3(-1.1, 0, -0.8), Vector3(2.2, 0.6, 1.6)))
 	_schild("ALTER MANN · BETRETEN VERBOTEN", _ort(-2.4, 2.1, 0.06), Vector3(0, 0, 1), 0.0042, Color(0.8, 0.14, 0.1, 0.9), "email")
 	bau.block(_ort(-2.4, 2.1, 0.035), Vector3(2.6, 0.5, 0.04), Stoffe.holz(Color(0.3, 0.22, 0.14), 0.8), false, 0.0, false)
-	_druse(_wand("s", 9.6, 1.1), 180.0, 0.7, 0.5, 4.5)
+	_druse(_wand("s", 7.4, 1.1), 180.0, 0.7, 0.5, 4.5)
 	_kristall("kristall_1", _ort(1.2, 0, -0.7), 40.0, 0.8, KRISTALL, 0.5, 4.5)
 	_in("stollen_alt_2")
 	_req("geroell_2", _ort(0.9, 0, -3.2), 80.0, fels, true, Vector3(0.7, 0.8, 0.7), AABB(Vector3(-1.7, 0, -1.2), Vector3(3.4, 1.2, 2.4)))
-	_druse(_wand("w", 13.4, 1.4), 90.0, 0.9, 0.6, 5.0)
+	_druse(_wand("w", 9.6, 1.4), 90.0, 0.9, 0.6, 5.0)
 	_kristall("kristall_wand", _wand("o", 8.6, 0.8), -90.0, 1.1, KRISTALL, 0.7, 5.0)
 	_kristall("kristall_2", _ort(0.8, 0, 3.4), 10.0, 0.7, KRISTALL, 0.8, 5.5)
 	_druse(_wand("w", 4.2, 1.8), 90.0, 1.2, 0.8, 5.5)
-	_schild("ES WIRD HELLER, JE TIEFER MAN GEHT", _wand("o", 14.8, 1.5) + Vector3(-0.05, 0, 0), Vector3(-1, 0, 0), 0.003, RITZ, "ritz")
+	_schild("ES WIRD HELLER, JE TIEFER MAN GEHT", _wand("o", 11.0, 1.5) + Vector3(-0.05, 0, 0), Vector3(-1, 0, 0), 0.003, RITZ, "ritz")
 	_req("felsspalt", _wand("o", 4.6), -90.0, fels, false)
 	var tropfen := []
 	for n: String in ["drip1", "drip2", "drip3", "drip4"]:
 		tropfen.append(load(KLANG + n + ".ogg"))
-	bunker.umgebungsgeraeusch(tropfen, [_ort(2.0, 2.5, 4.0), _ort(2.0, 2.5, 15.0)], Vector2(2.0, 6.0), -10.0)
+	bunker.umgebungsgeraeusch(tropfen, [_ort(2.0, 2.5, 4.0), _ort(2.0, 2.5, 10.0)], Vector2(2.0, 6.0), -10.0)
 
 
 ## Die Kaverne: die große Druse auf dem Versturz, Wanddrusen, Stempel aus Grubenholz, ein umgekippter Hunt.

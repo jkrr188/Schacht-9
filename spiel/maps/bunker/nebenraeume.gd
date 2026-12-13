@@ -10,6 +10,8 @@ const KAMMERN := {
 	"gold": ["Goldreserve", "Dividende · 150 Punkte pro Welle", "EVAKUIERUNG NUR FÜR DEN VORSTAND", Color("ffcf64")],
 }
 const TUERKIS := Color("44ebda")
+const Reliquien = preload("res://maps/bunker/reliquien.gd")
+var reliquien: Reliquien
 var tueren: Array[Geheimtuer] = []
 var offen := {}
 var beute := {}
@@ -27,6 +29,7 @@ var blenden: Array[MeshInstance3D] = []
 
 
 func bauen() -> void:
+	reliquien = Reliquien.new(bunker)
 	for id: String in KAMMERN:
 		_kammer(id)
 	_in("krater")
@@ -35,6 +38,7 @@ func bauen() -> void:
 	osttor.bauen_wand(bunker, bunker.anker.oststeg, Vector3.RIGHT, 3.0, 3.0, bau.ebene, _stahl, Stoffe.leucht(GLUT, 1.2), 0.18)
 	_generatoren()
 	_markt()
+	reliquien.markt()
 	_schleuse()
 	# Alte Stationen bekommen nach dem ersten Besuch einen direkten Rückweg.
 	_pendel("balkon_ost", "balkon_sued", "Kaue", "Reaktor")
@@ -81,39 +85,14 @@ func _kammer(id: String) -> void:
 	var winkel := rad_to_deg(atan2(n.x, n.z))
 	_leuchtkasten(daten[2], m - n * 4.18 + Vector3.UP * 3.0, n, 6.3, farbe)
 	_schein(m + Vector3.UP * 2.8, farbe, 2.2, 7.5)
-	var sockel := m - n * 0.7
-	bau.zylinder(sockel + Vector3.UP * 0.43, 0.68, 0.86, _dunkel, Vector3.UP, true)
-	bau.zylinder(sockel + Vector3.UP * 0.88, 0.7, 0.05, Stoffe.leucht(farbe, 1.8))
-	var fund := _kristall("kristall_1", sockel + Vector3.UP * 0.91, winkel, 0.42, farbe)
-	var bonus := _punkt(sockel + Vector3.UP * 1.3, daten[1])
+	var sockel := m + basis * Vector3(-3.85,1.4,2.97)
+	var fund := _kristall("kristall_wand",sockel,winkel+90,0.52,farbe)
+	_leuchtkasten("IMPLANTAT",sockel+Vector3.UP*0.96,basis.x,1.94,farbe,0.29)
+	var bonus := _punkt(sockel + basis.x*0.48, daten[1])
 	bonus.aktiv = false
 	beute[id] = bonus
 	bonus.benutzt.connect(_nehmen.bind(id, fund))
-	for seite: float in [-1, 1]:
-		var rand := m + basis * Vector3(2.65 * seite, 0, -1.7)
-		match id:
-			"kapelle":
-				_req("kandelaber", rand, winkel, {}, false)
-				_kristall("kristall_2", rand - n, winkel, 1.1, farbe)
-			"eis":
-				_req("krankenbett", rand, winkel, {}, false)
-				_req("sanitaetsschrank", rand - n * 1.9, winkel, {}, false)
-			"null":
-				_req("lore", rand, winkel, {}, false)
-				for x: float in [-0.46, 0.46]:
-					bau.block(rand + basis * Vector3(x, 0.04, 1.7), Vector3(0.09, 0.08, 7.8), _stahl, false, winkel)
-			"exo":
-				_req("roboterarm", rand, winkel - 90 * seite, {}, false)
-				_req("werkzeugschrank", rand - n * 1.7, winkel, {}, false)
-			"echo":
-				_req("rechnerschrank", rand - n, winkel, {}, false)
-				_req("fernschreiber", rand + n, winkel, {}, false)
-			"gold":
-				var gold := Stoffe.metall(farbe, 0.24, 0.94)
-				for i in 12:
-					bau.block(rand + basis * Vector3((i % 3 - 1) * 0.42, 0.12 + floori(i / 3.0) * 0.24, 0), Vector3(0.4, 0.23, 0.87), gold, false, winkel)
-	if id == "kapelle":
-		_req("barbaraschrein", m - n * 3.55, winkel, {}, false)
+	bau.kollision(Transform3D(basis,m-n*1.65+Vector3.UP*0.58),Vector3(2.2,1.16,0.9))
 
 
 func _pruefen(_sp: Spieler, id: String) -> String:
@@ -127,6 +106,12 @@ func _oeffnen(_sp: Spieler, id: String, tuer: Geheimtuer, k: Kaufpunkt) -> void:
 	schluessel -= 1
 	offen[id] = true
 	beute[id].aktiv = true
+	var ab := bunker.get_child_count()
+	reliquien.ausstellen(id,tuer.global_basis.z,KAMMERN[id][3])
+	var bereich: int = BunkerPlan.raum(id).bereich
+	for teil in bunker.get_children().slice(ab):
+		if teil is Node3D and not teil is Kaufpunkt:
+			teil.reparent(bunker.raumschlaf.halter[bereich])
 	tuer.oeffnen()
 	_preise()
 	bunker.hud.ansage(KAMMERN[id][0] + " · Schlüssel übrig: %d" % schluessel, KAMMERN[id][3])
@@ -209,6 +194,7 @@ func _schleuse() -> void:
 			bau.block(p + Vector3(seite * 1.06, 0.013, -i * 0.66), Vector3(0.085, 0.018, 0.41), warn, false, 0, false)
 	_leuchtkasten("09   /   QUARANTÄNE", p + Vector3.UP * 3.83, Vector3.BACK, 5.2, GLUT)
 	_leuchtkasten("← BRECHER    /    KAUE →", BunkerPlan.SCHACHT + Vector3(0, 3.18, 3.45), Vector3.BACK, 4.65, TUERKIS)
+	_leuchtkasten("KRISTALLGRUBE   ↓   HINTER DIR", BunkerPlan.SCHACHT + Vector3(0, 2.71, 3.45), Vector3.BACK, 4.65, GLUT, 0.34)
 	_schein(BunkerPlan.SCHACHT + Vector3(0, 4.6, 4.3), GLUT, 1.7, 7)
 
 
@@ -225,6 +211,7 @@ func _auswahl(sp: Spieler, i: int) -> void:
 
 
 func start() -> void:
+	bunker.regie.welle_beginnt.connect(reliquien._wechsel)
 	var animation := bunker.create_tween().set_parallel()
 	for i in blenden.size():
 		var tor := blenden[i]
@@ -244,9 +231,14 @@ func _markt() -> void:
 	_in("haengebank")
 	var wand := _wand("s", 12.0)
 	rueckweg = wand + Vector3(0, 0.1, -1.65)
-	_leuchtkasten("SCHWARZMARKT  ↓", wand + Vector3.UP * 2.66, Vector3.FORWARD, 3.2, TUERKIS)
+	_leuchtkasten("SCHWARZMARKT  ↑", wand + Vector3.UP * 2.66, Vector3.FORWARD, 3.2, TUERKIS)
 	_req("schachtverschluss", wand, 180, {}, false, Vector3.ONE * 0.6)
 	einlass = _punkt(wand + Vector3(0, 1.4, -0.5), "Marktschleuse betreten")
+	# Die Händlerloge sitzt oberhalb der geschlossenen Aufzugswand.
+	bau.block(_wand("s",14,1.6)+Vector3.BACK*0.18,Vector3(11.2,3.2,0.36),Stoffe.wellblech(Color("263333")))
+	for x in [8.5,10.3,17.7,19.5]:
+		bau.block(_wand("s",x,3.9),Vector3(0.22,7.8,0.35),_stahl,false)
+	_leuchtkasten("S 9    /    FREIHAFEN",_wand("s",14,7.28),Vector3.FORWARD,8,TUERKIS,0.72)
 	_in("markt")
 	bau.block(_wand("n", 5.6, 2), Vector3(11.2, 4, 0.18), Stoffe.glas(Color(0.08,0.24,0.3,0.48)))
 	for x in [0.1, 1.8, 4.4, 6.8, 9.4, 11.1]:
@@ -322,7 +314,7 @@ func _fahrt(sp: Spieler, ziel: Vector3) -> void:
 func _seite(sp: Spieler, innen: bool) -> String:
 	if sp.platz != null:
 		return "Zuerst absteigen"
-	var im_markt := (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(sp.position.x, sp.position.z))
+	var im_markt := sp.position.y > BunkerPlan.ETAGE_HOEHE + 2.5 and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(sp.position.x, sp.position.z))
 	return "" if im_markt == innen else "-"
 
 

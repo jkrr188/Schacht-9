@@ -27,6 +27,14 @@ func _test() -> void:
 	await physics_frame
 	check(not b._backt, "Erstes Netz fertig")
 	var karte := b.get_world_3d().navigation_map
+	while NavigationServer3D.map_get_closest_point_owner(karte,BunkerPlan.START) == RID() and Time.get_ticks_msec() < ende:
+		await physics_frame
+	for ort in [Vector3(-11,0,-3),Vector3(-10,-2.6,-10),Vector3(0,-5.3,-10.8)]:
+		var ziel: Vector3 = BunkerPlan.krater_mitte() + ort
+		var pfad := NavigationServer3D.map_get_path(karte,BunkerPlan.steg_punkt(4),ziel,true)
+		check(not pfad.is_empty() and pfad[-1].distance_to(ziel)<1, "Terrasse erreichbar")
+	var stegweg := NavigationServer3D.map_get_path(karte,Vector3(4.8,12,-34),b.anker.maschinensteg,true)
+	check(not stegweg.is_empty() and stegweg[-1].distance_to(b.anker.maschinensteg)<1, "Maschinensteg erreichbar")
 	var autom := n.automaten[0]
 	check(n.tueren.size() == 6 and n.schluessel == 1, "Start")
 	b.konto.gutschrift(50000)
@@ -50,6 +58,9 @@ func _test() -> void:
 			var preis := autom.kosten
 			check(autom.benutzen(sp) and b.konto.stand == stand - preis, "Kauf")
 		check(t.griff.benutzen(sp) and not t.griff.benutzen(sp), id + " einmal öffnen")
+		var angebot: Kaufpunkt = n.reliquien.angebote[id]
+		check(angebot.benutzen(sp) and not angebot.benutzen(sp), id + " einmal bergen")
+		check(sp.waffe.relikt == n.reliquien.FUNDE[id][0] and sp.waffe.resonanz_stufe == 1, id + " Relikt aktiv")
 		check(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
 	check(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
 	n.osttor.oeffnen()
@@ -77,6 +88,15 @@ func _test() -> void:
 	check(weg.is_empty() or weg[-1].distance_to(markt) > 1, "Markt isoliert")
 	sp.global_position = n.rueckweg
 	check(n.einlass.benutzen(sp) and sp.position.distance_to(markt) < 2, "Marktschleuse")
+	var laden := n.reliquien
+	var alt := laden.zuletzt
+	laden._wechsel()
+	check(laden.zuletzt != alt, "Sortiment wechselt")
+	if sp.arsenal.hat(Arsenal.daten(laden.zuletzt)):
+		laden._wechsel()
+	var vorher := b.konto.stand
+	check(laden.handel.benutzen(sp) and not laden.handel.benutzen(sp), "Eine Lieferung")
+	check(b.konto.stand == vorher - laden.handel.kosten and sp.arsenal.hat(Arsenal.daten(laden.zuletzt)), "Kauf und Preis")
 	b.queue_free()
 	await process_frame
 	await process_frame

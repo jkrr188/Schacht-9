@@ -16,7 +16,7 @@ const ORTE := [
 	[0, "aufsatz", "schalldaempfer", -58.0, 32.1, 0.0],   # Stimmlabor, Westwand neben den gestimmten Proben: Ruhe bitte
 	[0, "aufsatz", "laser", -31.6, 60.0, -90.0],          # Lazarett, im Bogen des Gleises
 	[0, "aufsatz", "praezisionslauf", 57.2, 51.3, 0.0],   # Turbinenhalle, Nordostecke
-	[0, "aufsatz", "zielfernrohr", -68.2, 33.4, -90.0],   # Fundort am Ende des Alten Stollens
+	[0, "aufsatz", "zielfernrohr", -62.6, 40.4, -90.0],   # Fundort am Ende des Alten Stollens
 	[0, "modul", "kopflampe", 40.6, 24.8, 0.0],           # Kaue, vor der Lampenstube
 	[0, "modul", "leisesohlen", 77.4, 26.2, 0.0],         # Kantine, hinter den Automaten
 	[0, "kern", "", 14.6, 70.2, -90.0],                   # Kristallreaktor, Ostwand

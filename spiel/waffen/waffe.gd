@@ -31,6 +31,7 @@ const MAX_EINSCHLAEGE := 4       ## Einschlagspuren pro Schrotschuss (spart Part
 var daten: WaffenDaten           ## die Waffe selbst (Kennung, Name, Modell)
 var werte: WaffenDaten           ## Werte mit Aufsätzen (Kopie der Daten)
 var aufsaetze: Array[String] = []   ## Aufsätze von der Werkbank, höchstens einer pro Platz
+var relikt := ""  ## Individueller Name der geborgenen Variante für diese Partie.
 var resonanz := ""               ## Resonanz aus der Resonanzkammer (magie/resonanz.gd), "" = keine
 var resonanz_stufe := 0
 var in_kammer := false           ## liegt gerade in der Resonanzkammer: nicht in der Hand, schießt nicht
@@ -582,7 +583,7 @@ func aufsaetze_setzen(liste: Array) -> void:
 
 ## Name mit Resonanz, z. B. „Sturmgewehr · Singularität II“ (HUD).
 func anzeige_name() -> String:
-	return Resonanz.waffen_name(daten.name, resonanz, resonanz_stufe)
+	return Resonanz.waffen_name(relikt if relikt != "" else daten.name, resonanz, resonanz_stufe)
 
 
 ## Lädt die Waffe mit einer Resonanz auf (Kammer oder Waffeneditor). Füllt dabei die Munition auf.

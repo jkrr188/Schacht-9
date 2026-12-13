@@ -165,7 +165,10 @@ func _ready() -> void:
 	verwaltung = Zechengrusel.new().einrichten(self)
 	add_child(verwaltung)
 	licht.strom_ist_an.connect(_strom_ist_an)
-	nebenraeume.start()
+	if "--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty()):
+		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)
+	else:
+		nebenraeume.start()
 
 
 func _process(delta: float) -> void:

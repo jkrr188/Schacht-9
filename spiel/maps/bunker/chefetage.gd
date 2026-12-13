@@ -225,6 +225,16 @@ func _chips(ort: Vector3, anzahl: int, farbe: Color) -> void:
 
 func _empfang() -> void:
 	_in("empfang")
+	# Die Messingbänder entlang der Galerie laufen im Salon zusammen.
+	for seite: float in [-1,1]:
+		var rand := _ort(_r.size.x/2.0+1.79*seite,0.024,18)
+		bau.block(rand,Vector3(0.055,0.022,18),_gold,false)
+		_leuchtband(rand+Vector3(0,5.75,-8),rand+Vector3(0,5.75,8),Stoffe.leucht(Color("ffce79"),0.85),0.065)
+	for z in [11.0,17.5,24.0]:
+		var mitte := _ort(_r.size.x/2.0,5.78,z)
+		bau.block(mitte,Vector3(9.6,0.22,0.32),_holz_dunkel,false)
+		bau.block(mitte-Vector3.UP*0.14,Vector3(9.6,0.05,0.34),_messing,false)
+	_schild("DIREKTION     •     PRIVAT",_wand("s",_r.size.x*0.5,4.42)+Vector3.FORWARD*0.04,Vector3.FORWARD,0.005,Color("d9b677"),"messing")
 	var b := _r.size.x
 	var schacht := BunkerPlan.SCHACHT + Vector3(0, _y, 0)
 	var s := Foerderkorb.HALB + 0.35

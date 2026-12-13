@@ -53,9 +53,45 @@ func _process(delta: float) -> void:
 		_run(b.regie as RunRegie)
 	elif b.quest and b.quest.aktiv:
 		_schicht(b.quest)
+	if not b.regie is RunRegie:
+		_ortsaufgabe()
 	if ziel.is_finite():
 		marken.append(ziel)
 	queue_redraw()
+
+
+## Kurze Ortsziele wechseln zurück zur Hauptspur, sobald man weitergeht.
+func _ortsaufgabe() -> void:
+	var n := b.nebenraeume
+	if bereich == BunkerPlan.EINGANG and ort.distance_to(BunkerPlan.START) < 7 and n.startwahl[0].aktiv:
+		titel = txt("Wähle eine Startkiste", "Pick one supply case")
+		hinweis = txt("Leben, Punkte oder Tempo", "Health, points or speed")
+		ziel = n.startwahl[1].global_position
+	elif bereich == BunkerPlan.LOHNHALLE and n.restladung != 0:
+		titel = txt("Notstrom · 1 Schlüssel", "Backup power · 1 key")
+		hinweis = txt("Starte das Pult am Generator.", "Start the generator console.") if n.restladung < 0 else txt("Bleib in der Halle · %d / 6", "Stay in the hall · %d / 6") % (6 - n.restladung)
+		ziel = n.generator.global_position
+	elif bereich == BunkerPlan.HAENGEBANK:
+		if ort.y >= BunkerPlan.raum("markt").y and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(ort.x,ort.z)):
+			titel = txt("Schwarzmarkt", "Black market")
+			hinweis = txt("Neue Ware pro Welle", "New stock every wave")
+			ziel = n.reliquien.handel.global_position if n.reliquien.handel.aktiv else Vector3.INF
+		elif ort.distance_to(n.einlass.global_position) < 11:
+			titel = txt("Händlerloge", "Trading floor")
+			hinweis = txt("Schleuse unter dem Glas", "Airlock below the glass")
+			ziel = n.einlass.global_position
+	elif bereich == BunkerPlan.SALON and not b.geheimtueren[0].offen:
+		titel = txt("Die letzte Pokerpartie", "The last poker game")
+		hinweis = txt("Sieh hinter dem Billardtisch nach.", "Look behind the pool table.")
+		ziel = b.geheimtueren[0].global_position
+	for id in n.offen:
+		var fund: Kaufpunkt = n.reliquien.angebote.get(id)
+		if fund and ort.distance_to(fund.global_position) < 7.5:
+			var bonus: Kaufpunkt = n.beute[id]
+			if fund.aktiv or bonus.aktiv:
+				titel = tr(Nebenraeume.KAMMERN[id][0])
+				hinweis = fund.text if fund.aktiv else bonus.text
+				ziel = fund.global_position if fund.aktiv else bonus.global_position
 
 
 func _run(r: RunRegie) -> void:
