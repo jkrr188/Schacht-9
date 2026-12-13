@@ -145,6 +145,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   schablone, druck, email, messing, edel, hand, ritz, kreide; `maps/baukasten/schilder.gd`). Emailschilder setzen ein Blender-Schild
   hinter die Schrift: Unter- oder übereinander gestapelte Schilder brauchen Abstand, sonst überlappen die Platten. Andere Label3D
   bekommen wenigstens `Schilder.schrift("druck")` bzw. `Schilder.gestalten`; nie die Standardschrift für Beschriftung im Bunker.
+- Ziele im HUD: `Grubenplan` (`ui/grubenplan.gd`) rechnet Hauptziel (Run, Schichtbeginn, Geschichte) und eine Sache
+  nebenher aus und setzt `kapitel`, `titel`, `warum`, `schritte` ([Text, OFFEN/JETZT/FERTIG], höchstens vier); die
+  `Zielleiste` (`ui/zielleiste.gd`) zeichnet sie links mit Richtung und Ring am Ziel. Aktion „ziel“ (Tab) schaltet
+  Geschichte → Nebenher → aus, „karte“ (M) öffnet den Plan. Keine festen F-Tasten für Ziele; neue Ziele als Zweig dort.
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

@@ -7073,34 +7073,37 @@ func teste_kammern_begehbar(b: Bunker) -> void:
 
 
 func teste_wegweiser(b: Bunker) -> void:
-	var plan := preload("res://ui/grubenplan.gd").new(b)
+	var plan := Grubenplan.new(b)
 	b.hud.add_child(plan)
+	var leiste := Zielleiste.new(b, plan)
+	b.hud.add_child(leiste)
 	var vorher := Steuerung.guide
 	Steuerung.guide = true
 	plan._process(1)
 	pruefe(plan.ziel==b.nebenraeume.startwahl[1].global_position,"Weg zur Startkiste")
-	var taste := InputEventKey.new()
-	taste.keycode = KEY_F7
-	taste.pressed = true
-	plan._unhandled_key_input(taste)
-	plan._process(1)
-	pruefe(plan.story and plan.ziel==b.quest.baender[0].global_position,"Story führt zum Tonband")
-	plan._unhandled_key_input(taste)
+	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == 3 and plan.schritte[0][1] == Grubenplan.JETZT,
+		"die Leiste zeigt den Schichtbeginn mit drei Schritten (%s)" % [plan.schritte])
+	pruefe(leiste.inhalt().sichtbar and String(leiste.inhalt().titel) != "", "die Zielleiste ist zu sehen")
+	pruefe(not plan.visible, "der Grubenplan ist ab Werk zu")
 	b.nebenraeume.startwahl[0].aktiv = false
 	plan._process(1)
 	pruefe(plan.ziel==b.quest.baender[0].global_position,"Tonband nach der Kiste")
-	b.nebenraeume.startwahl[0].aktiv = true
-	taste.keycode = KEY_F8
-	plan._unhandled_key_input(taste)
+	pruefe(plan.schritte[0][1] == Grubenplan.FERTIG and plan.schritte[1][1] == Grubenplan.JETZT, "Startkiste abgehakt, Tonband ist dran")
+	if plan.neben_titel != "":
+		plan.ziel_wechseln(false)
+		plan._process(1)
+		pruefe(plan.fokus == 1 and plan.ziel != b.quest.baender[0].global_position, "Ziel wechseln: nebenher (%s)" % plan.titel)
+	plan.ziel_wechseln(false)
 	plan._process(1)
-	pruefe(plan.reise==1 and plan.ziel.is_finite(),"Bajo mit Zwischenziel")
-	plan._unhandled_key_input(taste)
-	pruefe(plan.reise==2,"Chefetage ausgewählt")
-	plan._unhandled_key_input(taste)
-	pruefe(plan.reise==0,"Lokale Aufgaben wieder aktiv")
+	pruefe(not Steuerung.guide and not plan.ziel.is_finite() and not leiste.zeigt(), "Ziel wechseln: aus")
+	plan.ziel_wechseln(false)
+	plan._process(1)
+	pruefe(Steuerung.guide and plan.fokus == 0 and plan.ziel==b.quest.baender[0].global_position, "Ziel wechseln: wieder die Geschichte")
+	b.nebenraeume.startwahl[0].aktiv = true
 	plan.bereich = BunkerPlan.HAENGEBANK
 	plan.ebene = 1
 	plan._weg(BunkerPlan.EMPFANG)
 	pruefe(plan.titel.contains("Ausweis") or plan.titel.contains("Zombies"),"Chefetage braucht Ausweis")
 	Steuerung.guide = vorher
+	leiste.free()
 	plan.free()
