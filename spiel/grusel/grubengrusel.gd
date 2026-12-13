@@ -23,6 +23,8 @@ var ereignis: Grubenereignis
 var schreck_in := Grusel.SCHRECK_ERSTER
 var ereignis_in := Grusel.EREIGNIS_ERSTES
 var letzter_schreck := ""
+var stoerung: ColorRect
+var _bildlauf: Tween
 var letztes_ereignis := ""
 var _raeume: Array[Dictionary] = []       ## Räume der unteren Etage, in denen gelauert wird
 var _rang := {}                           ## Bereich → Rang in der Strom-Show
@@ -231,11 +233,39 @@ func schreck_waehlen(sp: Spieler) -> String:
 	return art
 
 
+# Kein Bildschirmkopieren: nur während einer Störung eine transparente Ebene unter dem HUD.
+func bildrauschen(dauer: float, staerke: float) -> void:
+	if not Einstellungen.bodycam or bunker.hud == null:
+		return
+	if stoerung == null:
+		stoerung = ColorRect.new()
+		stoerung.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stoerung.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://grusel/bodycam.gdshader")
+		stoerung.material = material
+		bunker.hud.add_child(stoerung)
+		bunker.hud.move_child(stoerung,0)
+	if _bildlauf and _bildlauf.is_valid():
+		_bildlauf.kill()
+	var mat := stoerung.material as ShaderMaterial
+	mat.set_shader_parameter("detail",0.0 if Steuerung.grafik_stufe >= Grafik.MITTEL else 1.0)
+	stoerung.show()
+	_bildlauf = stoerung.create_tween()
+	var setzen := func(wert: float): mat.set_shader_parameter("staerke",wert)
+	_bildlauf.tween_method(setzen,0.0,staerke,0.31)
+	_bildlauf.tween_interval(dauer)
+	_bildlauf.tween_method(setzen,staerke,0.0,0.82)
+	_bildlauf.tween_callback(stoerung.hide)
+
+
 func schreck(art: String) -> void:
 	var sp := bunker.spieler
 	if art == "" or sp == null:
 		return
 	letzter_schreck = art
+	if art in ["stille","atem","fluestern"]:
+		bildrauschen(Grusel.STILLE_DAUER if art=="stille" else 0.75,0.78 if art=="stille" else 0.55)
 	match art:
 		"stille":
 			_stille(sp)

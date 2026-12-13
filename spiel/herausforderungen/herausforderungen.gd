@@ -79,6 +79,24 @@ const LISTE := {
 var werte := {}                 ## Schlüssel aus WERTE → Zahl (fehlt = noch nichts)
 var erledigt: Array[String] = []   ## Herausforderungen, deren Belohnung schon ausgezahlt ist
 var waffenlack := {}
+var abschuesse := {}
+var ohne_zaehler := {}
+const PRESTIGE := [50,150,350,750,1500]
+const METALL := ["9cbabe","cd8250","d9ecf4","ffcb62","52f5df","ff5044"]
+
+func rang(id: String) -> int:
+	var stufe := 0
+	for grenze: int in PRESTIGE:
+		if int(abschuesse.get(id,0)) < grenze:
+			break
+		stufe += 1
+	return stufe
+
+func verbuchen(id: String) -> bool:
+	var vorher := rang(id)
+	abschuesse[id] = int(abschuesse.get(id,0))+1
+	return rang(id) > vorher
+
 var lackierung := WERK          ## gewählte Lackierung der Waffen
 
 
@@ -271,6 +289,18 @@ func laden(cfg: ConfigFile) -> void:
 		for id: Variant in ids:
 			if id is String and LISTE.has(id) and id not in erledigt:
 				erledigt.append(id)
+	abschuesse.clear()
+	ohne_zaehler.clear()
+	var stand: Variant = cfg.get_value(ABSCHNITT,"abschuesse",{})
+	if stand is Dictionary:
+		for id in stand:
+			if id is String and stand[id] is int:
+				abschuesse[id] = maxi(0,stand[id])
+	var aus: Variant = cfg.get_value(ABSCHNITT,"ohne_zaehler",[])
+	if aus is Array:
+		for id in aus:
+			if id is String:
+				ohne_zaehler[id] = true
 	waffenlack.clear()
 	var auswahl: Variant = cfg.get_value(ABSCHNITT, "waffenlack", {})
 	if auswahl is Dictionary:
@@ -285,4 +315,6 @@ func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT, "werte", werte.duplicate())
 	cfg.set_value(ABSCHNITT, "erledigt", Array(erledigt))
 	cfg.set_value(ABSCHNITT, "lackierung", lackierung)
+	cfg.set_value(ABSCHNITT,"abschuesse",abschuesse.duplicate())
+	cfg.set_value(ABSCHNITT,"ohne_zaehler",ohne_zaehler.keys())
 	cfg.set_value(ABSCHNITT, "waffenlack", waffenlack.duplicate())

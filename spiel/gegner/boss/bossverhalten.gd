@@ -104,6 +104,10 @@ func _helfer_pruefen() -> void:
 	if anteil <= float(bei[gerufen]):
 		gerufen += 1
 		bruellen(4.0)
+		var b := zombie.get_parent() as Bunker
+		if b and b.grusel and b.spieler and b.spieler.global_position.distance_squared_to(zombie.global_position)<484.0:
+			b.grusel.bildrauschen(0.35,0.32)
+			ring(b,zombie.global_position,farbe(),3.2,0.56)
 		helfer_rufen.emit(int(daten().get("helfer", 3)), String(daten().get("helfer_art", "")))
 
 

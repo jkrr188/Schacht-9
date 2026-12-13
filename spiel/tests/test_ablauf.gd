@@ -1342,6 +1342,7 @@ func teste_nebenraeume_allein() -> void:
 	await physics_frame
 	pruefe(not b._backt, "Erstes Netz fertig")
 	teste_wegweiser(b)
+	await teste_bunkerlebt(b)
 	var karte := b.get_world_3d().navigation_map
 	await warte_bis(func(): return NavigationServer3D.map_get_closest_point_owner(karte, BunkerPlan.START) != RID(), 30.0)
 	for ort in [Vector3(-11,0,-3),Vector3(-10,-2.6,-10),Vector3(0,-5.3,-10.8)]:
@@ -7445,6 +7446,59 @@ func teste_kammern_begehbar(b: Bunker) -> void:
 		pruefe(t.offen and weg[0] >= 1.0, "%s offen begehbar (frei bis %.2f)%s" % [id, weg[0], im_weg])
 	sp.global_position = zurueck
 	sp.velocity = Vector3.ZERO
+
+
+func teste_bunkerlebt(b: Bunker) -> void:
+	var plan := _grubenplan(b)
+	var taste := InputEventAction.new()
+	taste.action = "uebersicht"
+	taste.pressed = true
+	plan._unhandled_input(taste)
+	plan._process(1)
+	pruefe(plan.gross_offen and plan.etagenkarte.visible and plan.ort == b.spieler.global_position,"Tab zeigt Standort %s %s %s %s" % [plan.gross_offen,plan.etagenkarte.visible,plan.ort,b.spieler.global_position])
+	await process_frame
+	var ping := InputEventAction.new()
+	ping.action = "sammelpunkt"
+	ping.pressed = true
+	plan._unhandled_input(ping)
+	pruefe(plan.treffpunkt == b.spieler.global_position,"Sammelpunkt setzen")
+	plan._unhandled_input(ping)
+	plan._unhandled_input(taste)
+	pruefe(not plan.gross_offen and not plan.treffpunkt.is_finite(),"Sammelpunkt lösen und Tab schließen")
+	var w := b.spieler.waffe
+	var alt := Steuerung.herausforderungen
+	var profil := Herausforderungen.new()
+	Steuerung.herausforderungen = profil
+	profil.abschuesse[w.serie] = 49
+	w.abschuss()
+	pruefe(profil.rang(w.serie)==1 and w.ziffern.text=="000050","Prestige und Zähler ab 50")
+	w.zaehler_wechseln()
+	var cfg := ConfigFile.new()
+	profil.speichern(cfg)
+	var neu := Herausforderungen.new()
+	neu.laden(cfg)
+	pruefe(not w.zaehler.visible and neu.ohne_zaehler.has(w.serie) and neu.rang(w.serie)==1,"Zählermodul und Rang bleiben gespeichert")
+	Steuerung.herausforderungen = alt
+	w._zaehler_neu()
+	var cam := Einstellungen.bodycam
+	Einstellungen.bodycam = true
+	b.grusel.bildrauschen(0.1,0.5)
+	pruefe(b.grusel.stoerung.visible,"kurze Kamerastörung")
+	var ort := Vector3(0,100,0)
+	var ruf := _gleis_zombie(b,ort,100.0)
+	var nah := _gleis_zombie(b,ort+Vector3.RIGHT*3,100.0)
+	var fern := _gleis_zombie(b,ort+Vector3.RIGHT*10,100.0)
+	ruf.chortraeger = true
+	ruf._chorkrone()
+	ruf.treffer(52.0,&"rumpf",ort,Vector3.RIGHT)
+	pruefe(ruf._gerufen and nah.chor_bis==0,"Ruf kündigt sich vorher an")
+	ruf._stolpern = 0
+	await warte(1.7)
+	pruefe(nah.chor_bis>0 and fern.chor_bis==0,"Ruf stärkt nur nahe Zombies")
+	pruefe(not b.grusel.stoerung.visible,"Störung verschwindet")
+	Einstellungen.bodycam = cam
+	for z in [ruf,nah,fern]:
+		_testzombie_weg(b,z)
 
 
 func teste_wegweiser(b: Bunker) -> void:

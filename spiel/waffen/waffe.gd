@@ -63,6 +63,10 @@ var zielen := 0.0                ## 0 = Hüfte, 1 = Visier
 var laedt_nach := false
 var _abklingen := 0.0
 var _modell: Node3D
+var inspektion := 0.0
+var serie := ""
+var zaehler: MeshInstance3D
+var ziffern: Label3D
 var _halter: Node3D              ## nimmt Rückstoß, Schwanken und Nachladebewegung auf
 var _muendung: Node3D
 var _auswurf: Node3D
@@ -123,6 +127,9 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 	_halter = Node3D.new()
 	add_child(_halter)
 	_baue_modell()
+	serie = Arsenal.kennung(daten) if relikt.is_empty() else "relikt/"+relikt
+	if spieler != null and not serie.is_empty():
+		_zaehler_bauen()
 	_anbau_zeigen()
 	_audio = AudioStreamPlayer.new()
 	_audio.max_polyphony = 6
@@ -135,6 +142,70 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 	position = POS_HUEFTE
 	munition_geaendert.emit.call_deferred(magazin.inhalt, magazin.reserve)
 
+
+func _zaehler_bauen() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(0.012,0.024,0.066)
+	box.material = Stoffe.metall(Color("161c1f"),0.38,0.72)
+	zaehler = MeshInstance3D.new()
+	zaehler.mesh = box
+	zaehler.layers = EBENE_WAFFE
+	zaehler.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mass: AABB = _modellmasse[Arsenal.kennung(daten) if relikt.is_empty() else relikt].box
+	var links := clampf(-mass.position.z*daten.skala,0.015,0.052)
+	zaehler.position = Vector3(-links-0.003,_muendung_y-0.012,-minf(0.065,_vorn*0.36))
+	_halter.add_child(zaehler)
+	ziffern = Label3D.new()
+	ziffern.position.x = -0.0065
+	ziffern.rotation.y = -PI/2
+	ziffern.font_size = 56
+	ziffern.outline_size = 0
+	ziffern.pixel_size = 0.000205
+	ziffern.layers = EBENE_WAFFE
+	ziffern.shaded = false
+	ziffern.double_sided = false
+	zaehler.add_child(ziffern)
+	_zaehler_neu()
+
+func _zaehler_neu() -> void:
+	if not is_instance_valid(zaehler):
+		return
+	var h := Steuerung.herausforderungen
+	zaehler.visible = not h.ohne_zaehler.has(serie)
+	ziffern.text = "%06d" % int(h.abschuesse.get(serie,0))
+	ziffern.modulate = Color(Herausforderungen.METALL[h.rang(serie)])
+
+func zaehler_wechseln() -> void:
+	var h := Steuerung.herausforderungen
+	if not h.ohne_zaehler.erase(serie):
+		h.ohne_zaehler[serie] = true
+	_zaehler_neu()
+	Steuerung._bestwerte_offen = true
+
+func abschuss() -> void:
+	var b := get_tree().current_scene as Bunker
+	if not b or b.spieler != spieler or serie.is_empty() or Steuerung.frei:
+		return
+	var h := Steuerung.herausforderungen
+	var neu := h.verbuchen(serie)
+	Steuerung._bestwerte_offen = true
+	_zaehler_neu()
+	if neu and b.hud:
+		b.hud.ansage("%s   /   PRESTIGE %d" % [anzeige_name(),h.rang(serie)],ziffern.modulate)
+		Effekte.klang_bei(b,Klang.kaufen(),spieler.global_position,-6.0)
+
+func pruefschau() -> void:
+	if not kann_schiessen() or zielen > 0.1:
+		return
+	inspektion = 2.8
+	var h := Steuerung.herausforderungen
+	var rang := h.rang(serie)
+	var fortschritt := str(h.abschuesse.get(serie,0))
+	if rang < Herausforderungen.PRESTIGE.size():
+		fortschritt += " / %d" % Herausforderungen.PRESTIGE[rang]
+	var b := get_tree().current_scene as Bunker
+	if b and b.hud:
+		b.hud.ansage("PRESTIGE %d   ·   %s KILLS   ·   [%s] COUNTER" % [rang,fortschritt,Steuerung.taste("zaehler")],Color(Herausforderungen.METALL[rang]))
 
 func _baue_modell() -> void:
 	_modell = modell_bauen(daten,relikt)
@@ -280,6 +351,14 @@ func _process(delta: float) -> void:
 			schiessen()
 		if Input.is_action_just_pressed("nachladen") and nahkampf_weg() <= 0.0 and not spieler.benutzt_gerade():
 			nachladen()
+	inspektion = maxf(0,inspektion-delta)
+	if will_zielen or not kann_schiessen() or Input.is_action_pressed("schiessen"):
+		inspektion = 0.0
+	elif Steuerung.ist_gefangen():
+		if Input.is_action_just_pressed("inspizieren"):
+			pruefschau()
+		if inspektion > 0 and Input.is_action_just_pressed("zaehler"):
+			zaehler_wechseln()
 	_bewegung(delta)
 	_haende_bewegen(delta)
 	_blitz_zeit -= delta
@@ -305,6 +384,7 @@ func nahkampf_weg() -> float:
 
 ## Nach einem Wechsel: Waffe kommt von unten ins Bild und schießt erst, wenn sie oben ist.
 func ziehen() -> void:
+	inspektion = 0.0
 	_zieh = 1.0
 	zielen = 0.0
 	_bewegung(0.0)
@@ -453,6 +533,8 @@ func _schuss_strahlen() -> void:
 			continue
 		var kopf: bool = e.zone == &"kopf"
 		var tot: bool = gegner.treffer(e.menge, e.zone, e.punkt, e.richtung)
+		if tot and gegner is Zombie:
+			abschuss()
 		if resonanz != "":
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
 		if relikt != "" and gegner is Zombie and welt is Bunker:
@@ -889,6 +971,11 @@ func _bewegung(delta: float) -> void:
 	var sprint := 1.0 if spieler.sprintet() else 0.0
 	var ziel_pos := _pos_huefte.lerp(_pos_visier, ease(zielen, -2.0)).lerp(_pos_sprint, sprint)
 	var ziel_rot := Vector3(0, deg_to_rad(3.5) * (1.0 - zielen), 0).lerp(ROT_SPRINT, sprint)
+	if inspektion > 0:
+		var t := 2.8-inspektion
+		var schau := smoothstep(0.0,0.42,t)*smoothstep(0.0,0.48,inspektion)
+		ziel_pos = ziel_pos.lerp(Vector3(0.065,-0.063,-0.31),schau)
+		ziel_rot = ziel_rot.lerp(Vector3(0.13,0.95+sin(t*2.7)*0.18,-0.19+sin(t*3.5)*0.13),schau)
 	position = position.lerp(ziel_pos, 1.0 - exp(-delta * 14.0))
 	rotation = rotation.lerp(ziel_rot, 1.0 - exp(-delta * 10.0))
 	var haltung := spieler.haltung

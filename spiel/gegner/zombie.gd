@@ -161,11 +161,17 @@ var verwest := false               ## Belegschaft der Kristallgrube: verwest und
 var lauert := false                ## liegt wie tot oder steht reglos, bis aufwachen() ihn weckt (grusel/lauern.gd)
 var liegt := false                 ## der Lauernde liegt am Boden
 var bremse := 1.0                  ## Stellschraube von außen: so viel langsamer läuft er gerade (Wasser der Grube)
+var chortraeger := false
+var _gerufen := false
+var chor_bis := 0.0
+var krone: MeshInstance3D
+static var _splitternetz: ArrayMesh
 var _sturm_bis := 0.0
 var _sturm_davor := {}
 
 
 func einrichten(werte: Dictionary) -> Zombie:
+	chortraeger = werte.get("chortraeger",false)
 	sorte = werte.get("sorte", sorte)
 	max_leben = werte.get("leben", max_leben)
 	leben = max_leben
@@ -200,6 +206,8 @@ func _ready() -> void:
 	_form.position.y = 0.875 * groesse
 	add_child(_form)
 	_figur = ZombieKoerper.laden(self, sorte, verwest)
+	if chortraeger:
+		_chorkrone()
 	if groesse != 1.0:
 		_figur.scale *= groesse
 	for v in _figur.find_children("*", "VisualInstance3D", true, false):
@@ -343,7 +351,67 @@ func _jagen(delta: float) -> void:
 				_sprung_beginnen()
 				return
 		_haken_pruefen(delta, zum_spieler)
-	_laufen(delta, tempo)
+	_laufen(delta, tempo * (1.24 if _uhr < chor_bis else 1.0))
+
+
+func _chorkrone() -> void:
+	if _splitternetz == null:
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in range(-3,4):
+			var x := i*0.095
+			var fuss := Vector3(x,0,0)
+			var spitze := Vector3(x*1.6,0.64-absf(x)*0.66,-0.16)
+			for j in 5:
+				for k in [j,j+1]:
+					s.set_color(Color("391825") if j%2 else Color("8f2f28"))
+					s.add_vertex(fuss+Vector3.RIGHT.rotated(Vector3.UP,k*TAU/5.0)*0.085)
+				s.set_color(Color("ffb35a"))
+				s.add_vertex(spitze)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		s.set_material(mat)
+		_splitternetz = s.commit()
+	krone = MeshInstance3D.new()
+	krone.mesh = _splitternetz
+	krone.layers = EBENE_ZOMBIE
+	krone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	krone.position = Vector3(0,1.29,-0.16)
+	add_child(krone)
+
+
+# Ein unterbrechbarer Ruf, nur einmal. Die Frist ersetzt den Bonus, er stapelt sich nie.
+func _chor_rufen() -> void:
+	_gerufen = true
+	var b := get_parent() as Bunker
+	if not b:
+		return
+	var ton := Color("ff8242")
+	Bossverhalten.ring(b,global_position+Vector3.UP*0.18,ton,1.45,1.35)
+	Effekte.klang_bei(b,Klang.grusel("sog"),global_position,-3.0,0.81)
+	if b.spieler.global_position.distance_squared_to(global_position)<144.0 and b.hud:
+		b.hud.ansage("Choir carrier · stop the call!" if Sprache.englisch() else "Chorträger · Ruf unterbrechen!",ton)
+	var t := create_tween()
+	t.tween_property(krone,"scale",Vector3(1.12,1.45,1.12),1.35)
+	t.tween_callback(_chor_antwort)
+
+
+func _chor_antwort() -> void:
+	var b := get_parent() as Bunker
+	if not b or ist_tot():
+		return
+	krone.scale = Vector3.ONE*0.6
+	if _festgenietet > 0.0 or _stolpern > 0.0:
+		return
+	Bossverhalten.ring(b,global_position+Vector3.UP*0.2,Color("ff8242"),7.0,0.55)
+	for z: Zombie in b.regie.lebend:
+		if not is_instance_valid(z) or z == self or z.boss or z.ist_tot() or z.harmlos or z.lauert:
+			continue
+		if z.global_position.distance_squared_to(global_position) <= 49.0:
+			z.chor_bis = z._uhr+3.5
+			z.alarm(global_position)
 
 
 ## Wohin er beim Jagen läuft: allein direkt zur Spur. Im Rudel zu einem Punkt auf einem Kreis um den Spieler, um den
@@ -853,6 +921,8 @@ func treffer(menge: float, zone: StringName, punkt: Vector3, richtung: Vector3) 
 		_zerrissen = schrot
 		_sterben(zone, richtung)
 		return true
+	if chortraeger and not _gerufen and leben <= max_leben*0.5 and zustand != Zustand.AUFTAUCHEN:
+		_chor_rufen()
 	if zustand == Zustand.AUFTAUCHEN:
 		_angeschossen = true
 		if lauert:
@@ -1009,6 +1079,7 @@ func _auseinanderfallen() -> void:
 
 func _sterben(zone: StringName, richtung: Vector3) -> void:
 	schlafen(false)
+	if krone: krone.hide()
 	zustand = Zustand.TOT
 	leben = 0.0
 	collision_layer = 0
@@ -1130,6 +1201,7 @@ func schlafen(an: bool) -> void:
 		return
 	schlaeft = an
 	_figur.visible = not an
+	if krone: krone.visible = not an
 	if _anim:
 		_anim.active = not an
 

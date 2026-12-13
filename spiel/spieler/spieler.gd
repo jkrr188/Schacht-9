@@ -98,6 +98,7 @@ var _messen := 0.0
 var _kauf_suche := 0.0
 var _wurf_pause := 0.0
 var _pad_voll := 0.0              ## so lange liegt der rechte Stick schon waagerecht am Anschlag (Gamepad.blick)
+var _kamera_rollen := 0.0
 var _sprint_fest := false         ## Gamepad: L3 rastet den Sprint ein, bis man langsamer wird oder sich duckt
 
 
@@ -327,13 +328,19 @@ func _process(delta: float) -> void:
 	kopf.global_position = fuesse + Vector3(0, _kopf_hoehe - absf(sin(schritt_phase)) * 0.035 * wipp - ease(_landung, 0.5) * 0.08, 0)
 	kopf.rotation_degrees = Vector3(_blick.y + stoss.x + zittern.x, _blick.x + stoss.y + zittern.y, 0.0)
 	kamera.position.x = 0.32 * _lehnen
-	kamera.rotation_degrees.z = -9.0 * _lehnen + _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + stoss.z + zittern.z \
+	var rollen := 0.0
+	if Einstellungen.bodycam and not tot and platz == null:
+		rollen = (sin(schritt_phase*0.5+0.42)*0.46*wipp+clampf(_blick_dreh.x*0.16,-0.75,0.75))*(1.0-zielt)
+	_kamera_rollen = lerpf(_kamera_rollen,rollen,1.0-exp(-delta*9.5))
+	kamera.rotation_degrees.z = _kamera_rollen -9.0 * _lehnen + _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + stoss.z + zittern.z \
 		+ RUTSCH_NEIGUNG * rutsch + (_todes_neigung if tot else 0.0)
 	# Waffenhaltung und Sichtfeld folgen der Bewegung
 	var lokal := Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * Vector3(velocity.x, 0.0, velocity.z)
 	haltung.tick(delta, _blick_dreh, lokal, am_boden(), zielt, 1.0 if sprintet() else 0.0, rutsch, schritt_phase)
 	_blick_dreh = Vector2.ZERO
 	var fov_ziel := (FOV_SPRINT if sprintet() else 0.0) + FOV_RUTSCHEN * rutsch
+	if Einstellungen.bodycam and platz == null:
+		fov_ziel += 2.4*smoothstep(0.5,TEMPO_SPRINT,horizontal_tempo())
 	_fov = lerpf(_fov, 0.0 if tot else fov_ziel, 1.0 - exp(-delta * 7.0))
 
 

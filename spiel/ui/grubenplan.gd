@@ -23,6 +23,12 @@ var neben_titel := ""                  ## die andere Sache: was „ziel“ als N
 var neben_hinweis := ""
 var fokus := 0                         ## 0: Hauptziel (Ortsziele in der Nähe gehen vor), 1: Nebenher
 var karte_offen := false
+signal team_markiert(spieler: Spieler, position_welt: Vector3)
+var treffpunkt := Vector3.INF
+var gross_offen := false
+var etagenkarte: Control
+var kartenziele: Array[Vector3] = []
+var kartenziel := Vector3.INF
 var sichtbar := false
 var ort := Vector3.ZERO
 var bereich := -1
@@ -56,7 +62,18 @@ func txt(de: String, en: String) -> String:
 func _unhandled_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo() or (b.klub and b.klub.feld.visible):
 		return
-	if e.is_action_pressed("karte"):
+	if gross_offen and e.is_action_pressed("sammelpunkt"):
+		var position_welt := b.spieler.global_position
+		treffpunkt = Vector3.INF if treffpunkt.distance_squared_to(position_welt)<4.0 else position_welt
+		team_markiert.emit(b.spieler,treffpunkt)
+		rest = 0.0
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("uebersicht") and etagenkarte != null:
+		gross_offen = not gross_offen
+		rest = 0.0
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("karte"):
+		gross_offen = false
 		karte_offen = not karte_offen
 		rest = 0.0
 	elif e.is_action_pressed("ziel") and Steuerung.modus != Steuerung.RUN:
@@ -89,7 +106,11 @@ func _process(delta: float) -> void:
 		return
 	rest = 0.1
 	sichtbar = is_instance_valid(b.spieler) and not b.spieler.tot and not b.hud._ende.visible and not b.hud._fernrohr.visible
-	visible = sichtbar and karte_offen
+	visible = sichtbar and karte_offen and not gross_offen
+	if etagenkarte != null:
+		etagenkarte.visible = sichtbar and gross_offen and not (b.klub and b.klub.feld.visible)
+		if etagenkarte.visible:
+			etagenkarte.queue_redraw()
 	for kind in get_parent().get_children():
 		if kind is Schichtzettel:   # liegt unter dem offenen Plan
 			(kind as Control).modulate.a = 0.0 if visible else 1.0
@@ -129,6 +150,12 @@ func _process(delta: float) -> void:
 	var andere: Dictionary = haupt if zeige_neben else neben
 	neben_titel = andere.titel
 	neben_hinweis = andere.hinweis
+	kartenziele.assign(marken)
+	kartenziel = ziel
+	if kartenziel.is_finite() and not kartenziele.has(kartenziel):
+		kartenziele.append(kartenziel)
+	if zeigt_neben and haupt.ziel.is_finite() and not kartenziele.has(haupt.ziel):
+		kartenziele.append(haupt.ziel)
 	if not Steuerung.guide and not b.regie is RunRegie:
 		ziel = Vector3.INF
 		marken.clear()
@@ -828,12 +855,12 @@ func _draw() -> void:
 	for raum in BunkerPlan.RAEUME:
 		if raum.has("kammer") and raum.kammer != "markt" and not b.nebenraeume.offen.has(raum.kammer):
 			continue
-		if raum.etage != ebene or not b.offen.get(raum.bereich, false):
+		if raum.etage != ebene:
 			continue
 		var r: Rect2 = raum.rechteck
 		var flaeche := Rect2(MITTE + (r.position - Vector2(ort.x, ort.z)) * 2.8, r.size * 2.8).intersection(FELD)
 		if flaeche.has_area():
-			draw_rect(flaeche, Color("22504a") if raum.bereich == bereich else Color("193334"))
+			draw_rect(flaeche, Color("22504a") if raum.bereich == bereich else Color("193334") if b.offen.get(raum.bereich,false) else Color("101e24"))
 			draw_rect(flaeche, FERN, false, 1)
 	for s in b.schotte:
 		var p := _punkt(s.global_position)
