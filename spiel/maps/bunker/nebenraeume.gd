@@ -25,6 +25,8 @@ var gekauft := 0
 var kills := 0
 var restladung := -1
 var generator: Kaufpunkt
+var echo_zellen: Array[MeshInstance3D] = []
+var rueckruf := {}
 var startwahl: Array[Kaufpunkt] = []
 var automaten: Array[Kaufpunkt] = []
 var osttor: Geheimtuer
@@ -124,6 +126,15 @@ func _kammer(id: String) -> void:
 	var k := _punkt(tor + n * 0.34 + Vector3.UP * 1.4, Sprache.t("%s · 1 Universalschlüssel") % Sprache.t(daten[0]))
 	k.pruefung = _pruefen.bind(id)
 	t.griff = k
+	# Separater Kontakt: der Einmal-Kauf bleibt auch beim Wiederöffnen verbraucht.
+	var aussen := _punkt(tor + n*0.68 + Vector3.UP*1.4, "Reopen bulkhead" if Sprache.englisch() else "Schott wieder öffnen")
+	aussen.reichweite = 1.55
+	aussen.aktiv = false
+	aussen.pruefung = _aussen_frei.bind(t)
+	aussen.benutzt.connect(_schalten.bind(t,h))
+	rueckruf[id] = aussen
+	t.geoeffnet.connect(func(): aussen.aktiv = false)
+	h.benutzt.connect(func(_sp: Spieler): aussen.aktiv = not t.offen)
 	if id == "eis":
 		var klopfen := _schreck("tuer", tor, -90)
 		t.geoeffnet.connect(klopfen.queue_free, CONNECT_ONE_SHOT)
@@ -135,6 +146,10 @@ func _kammer(id: String) -> void:
 		var passiv := Sprache.t(daten[1])
 		var schild := _fertig_schild(passiv,tor+n*0.49+Vector3.UP*2.52,n,0.0011,farbe.lightened(0.3))
 		schild.shaded = false
+		var text := "%s  /  %s" % [Sprache.t(Reliquien.FUNDE[id][0]), Sprache.t(Reliquien.BONUS[id])]
+		var vorschau := _fertig_schild(text, tor+n*0.1+Vector3.UP*2.15,n,0.00094,farbe)
+		vorschau.shaded = false
+		k.benutzt.connect(func(_sp: Spieler): vorschau.queue_free(),CONNECT_ONE_SHOT)
 		k.benutzt.connect(func(_sp: Spieler): schild.queue_free(),CONNECT_ONE_SHOT)
 	# Die hintere Wand und die Ausstellung zeigen immer zum Eingang.
 	var winkel := rad_to_deg(atan2(n.x, n.z))
@@ -150,12 +165,26 @@ func _kammer(id: String) -> void:
 	bau.kollision(Transform3D(basis,m-n*1.65+Vector3.UP*0.58),Vector3(2.2,1.16,0.9))
 
 
+func _aussen_frei(sp: Spieler, t: Geheimtuer) -> String:
+	if t.offen or t.to_local(sp.global_position).z < 0.1:
+		return "-"
+	if t.fahrt and t.fahrt.is_running():
+		return "Schott fährt"
+	return ""
+
+
 func _hebel_frei(sp: Spieler, t: Geheimtuer) -> String:
 	if t.to_local(sp.global_position).z >= -0.8:
 		return "-"
 	if t.fahrt and t.fahrt.is_running():
 		return "Schott fährt"
 	if t.offen:
+		var team := bunker.grusel.alle_spieler() if bunker.grusel != null else [sp]
+		for person: Spieler in team:
+			if is_instance_valid(person) and not person.tot:
+				var lokal := t.to_local(person.global_position)
+				if absf(lokal.x) < t.groesse.x/2 + 0.4 and absf(lokal.z) < 0.85 and absf(lokal.y) < 2.8:
+					return "Durchgang belegt"
 		for z in bunker.regie.lebend:
 			if is_instance_valid(z):
 				var p := t.to_local(z.global_position)
@@ -170,7 +199,7 @@ func _schalten(sp: Spieler, t: Geheimtuer, h: Kaufpunkt) -> void:
 	else:
 		t.oeffnen()
 		# Druckstoß nach draußen, sobald die Platte halb unten ist
-		if _stoss_frei(sp, t.global_position, Schleusen.KAMMER_PAUSE):
+		if t.to_local(sp.global_position).z < 0 and _stoss_frei(sp, t.global_position, Schleusen.KAMMER_PAUSE):
 			Wetterwache.blasen_spaeter(bunker, Geheimtuer.DAUER * 0.45, t.global_position, t.global_basis.z.normalized(),
 					Schleusen.DUESE_WEITE)
 	h.text = "Schott schließen" if t.offen else "Schott öffnen"
@@ -240,11 +269,17 @@ func _kaufen(_sp: Spieler) -> void:
 	bunker.hud.ansage(Sprache.t("Universalschlüssel × %d") % schluessel, GLUT)
 
 
+func schluessel_noetig() -> bool:
+	return schluessel + offen.size() < KAMMERN.size()
+
+
 func _preise() -> void:
+	if is_instance_valid(generator):
+		generator.text = Sprache.t("Notstrom starten · 6 Kills in der Lohnhalle für 1 Schlüssel") if schluessel_noetig() else ("Backup power · 6 kills here for 1,250 points" if Sprache.englisch() else "Notstrom · 6 Kills hier für 1250 Punkte")
 	for k in automaten:
 		k.text = Sprache.t("Schlüssel kaufen · Besitz %d") % schluessel
 		k.kosten = 1250 + 750 * gekauft
-		k.aktiv = schluessel + offen.size() < KAMMERN.size()
+		k.aktiv = schluessel_noetig()
 
 
 func _schleuse() -> void:
@@ -602,7 +637,17 @@ func _generatoren() -> void:
 	var pult := Vector3(1.2, _y, -20.5)
 	_leuchtkasten("NE DIRAJ. RADIO JE JUČER.", pult + Vector3(0,0.64,0.67), Vector3.BACK,1.15,GLUT,0.18)
 	_req("steuerpult", pult, 0, {}, false, Vector3.ONE * 0.7)
-	_leuchtkasten("NOTSTROM   /   6 ECHOS", pult + Vector3.UP * 1.85, Vector3.BACK, 2.4, GLUT, 0.34)
+	# Sechs Röhren am Maschinenrahmen zeigen den Fortschritt auch von der Galerie.
+	var rahmen := pult + Vector3(0,2.38,-0.39)
+	bau.block(rahmen,Vector3(2.62,1.56,0.19),_dunkel,false)
+	for seite: float in [-1,1]:
+		bau.block(rahmen+Vector3(seite*1.25,-0.76,0),Vector3(0.12,3.2,0.23),_stahl,false)
+		bau.block(rahmen+Vector3(0,seite*0.68,0.13),Vector3(2.37,0.09,0.18),Stoffe.warnstreifen(),false)
+	for i in 6:
+		var ort := rahmen+Vector3((i-2.5)*0.39,0.16,0.18)
+		bau.zylinder(ort,0.147,0.82,_stahl,Vector3.UP,false,10)
+		echo_zellen.append(bau.zylinder(ort,0.151,0.62,_dunkel,Vector3.UP,false,10))
+	_leuchtkasten("AUX   /   6 ECHOS", rahmen+Vector3(0,-0.42,0.15), Vector3.BACK, 2.19, GLUT, 0.28)
 	generator = _punkt(pult + Vector3.UP * 1.3, "Notstrom starten · 6 Kills in der Lohnhalle für 1 Schlüssel")
 	generator.benutzt.connect(_anlassen)
 
@@ -610,6 +655,8 @@ func _generatoren() -> void:
 func _anlassen(_sp: Spieler) -> void:
 	generator.aktiv = false
 	restladung = 6
+	for zelle in echo_zellen:
+		zelle.material_override = Stoffe.leucht(GLUT,0.5)
 	bunker.regie.kill.connect(_laden)
 	Tarnung.laerm(bunker.get_tree(), generator.global_position, 32)
 	bunker.hud.ansage(Sprache.t("Die Maschinen laufen mit den Stimmen der Toten. Halte die Lohnhalle!"), GLUT)
@@ -619,12 +666,15 @@ func _laden(_z: Zombie, _zone: StringName) -> void:
 	var p := bunker.spieler.global_position
 	if BunkerPlan.bereich_von(p) != BunkerPlan.LOHNHALLE or not (BunkerPlan.raum("lohnhalle").rechteck as Rect2).has_point(Vector2(p.x, p.z)):
 		return
+	if restladung <= 0:
+		return
 	restladung -= 1
+	echo_zellen[5-restladung].material_override = Stoffe.leucht(TUERKIS,2.1)
 	if restladung > 0:
 		bunker.hud.ansage(Sprache.t("Notstrom · %d / 6 Echos") % (6 - restladung), GLUT)
 		return
 	bunker.regie.kill.disconnect(_laden)
-	if offen.size() + schluessel < KAMMERN.size():
+	if schluessel_noetig():
 		schluessel += 1
 		_preise()
 		bunker.hud.ansage(Sprache.t("Notstrom online · +1 Universalschlüssel"), TUERKIS)

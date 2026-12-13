@@ -21,6 +21,7 @@ var achsen: Basis
 var winkel: float
 var leucht: Material
 var angebote := {}
+var sigille := {}
 var los := RandomNumberGenerator.new()
 var handel: Kaufpunkt
 var muster: Node3D
@@ -69,6 +70,52 @@ func _stueck(id: String, x: float, y: float, z: float, dreh := 0.0, s := 1.0) ->
 	_req(id,_p(x,y,z),winkel+dreh,{},false,Vector3.ONE*s)
 
 
+# Ein einziger Zeichenaufruf pro Lichtzeichnung. Der Träger steht am hinteren
+# Sockelrand, damit der Umriss des Fundes aus dem Gang frei bleibt.
+func _sigill(id: String) -> void:
+	var stab := BoxMesh.new()
+	stab.material = leucht
+	var bild := MultiMesh.new()
+	bild.transform_format = MultiMesh.TRANSFORM_3D
+	bild.mesh = stab
+	bild.instance_count = 48
+	for i in bild.instance_count:
+		var t := TAU*i/bild.instance_count
+		var d := Vector3(sin(t),cos(t),0)
+		var ort := d*0.68
+		var laenge := 0.1
+		var dreh := -t
+		match id:
+			"eis":
+				laenge = 0.09+0.38*pow(maxf(0,cos(t*6)),4)
+			"kapelle":
+				laenge = 0.32 if i%4 == 0 else 0.065
+				ort.y += 0.09
+			"null":
+				ort = Vector3((i%24-11.5)*0.084,0.48 if i<24 else -0.43,0)
+				dreh = -0.34
+				laenge = 0.26 if i%6 == 0 else 0.11
+			"echo":
+				ort = Vector3((i-23.5)*0.041,0.0,0)
+				laenge = 0.06+absf(sin(t*3)*cos(t*7))*1.28
+				dreh = 0
+			"exo":
+				ort *= 1.0/maxf(absf(d.x),absf(d.y))
+				laenge = 0.19 if i%3 == 0 else 0.07
+			"gold":
+				ort *= 0.82+0.24*cos(t*4)
+				laenge = 0.28 if i%6 == 0 else 0.09
+		var form := Basis(Vector3.BACK,dreh).scaled_local(Vector3(0.021,laenge,0.025))
+		bild.set_instance_transform(i,Transform3D(form,ort))
+	var zeichen := MultiMeshInstance3D.new()
+	zeichen.multimesh = bild
+	zeichen.layers = bau.ebene
+	zeichen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	zeichen.transform = Transform3D(achsen,_p(0,1.77,-2.07))
+	bau.wurzel.add_child(zeichen)
+	sigille[id] = zeichen
+
+
 func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 	_in(id)
 	mitte = _mitte()
@@ -94,9 +141,18 @@ func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 			boden = Stoffe.fliesen(Color("92abb3"),0.24)
 			for s: float in [-1,1]:
 				for i in 3:
+					if s < 0 and i == 2:
+						_bau(-3.96,1.4,2.97,Vector3(0.21,1.75,1.26),_dunkel)
+						for seite: float in [-1,1]:
+							_bau(-3.82,1.4,2.97+seite*0.6,Vector3(0.08,1.75,0.06),leucht)
+						continue
 					_glasroehre(_p(3.1*s,0,-2.7+2.55*i),0.71,3.8,false)
 					_kristall("kristall_1",_p(3.1*s,0.26,-2.7+2.55*i),winkel,0.67,farbe)
-				_stueck("kuechenregal",1.65*s,0,-3.7)
+				# Eine leere, aufgebrochene Zelle direkt neben dem Implantat.
+				_bau(1.65*s,1.85,-3.92,Vector3(0.54,3.7,0.32),_dunkel)
+				for j in 4:
+					_bau(1.65*s,0.45+j*0.89,-3.74,Vector3(0.64,0.09,0.11),_stahl)
+				_bau(1.65*s,2.1,-3.66,Vector3(0.055,2.64,0.055),leucht)
 				_bau(1.65*s,3.8,0,Vector3(0.1,0.07,7.8),leucht)
 			_fleck(_p(1,0.055,1),Vector2(1.8,2.7),winkel,Color("471a17"))
 		"null":
@@ -119,6 +175,14 @@ func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 				_stueck("fernschreiber",3*s,0,1.1,-90*s)
 				_stueck("stuhl",2*s,0,1.35,-80*s)
 			_stueck("mikrofon",0,0,-2.8)
+			# Aufnahmeleuchte und Tonbandspulen unter der Monitorwand.
+			_leuchtkasten("REC   /   03:12",_p(0,3.67,-4.12),n,2.0,Color("ff4928"),0.26)
+			for s: float in [-1,1]:
+				_bau(2.42*s,0.48,-3.65,Vector3(1.67,0.91,0.6),_dunkel)
+				for x: float in [-0.38,0.38]:
+					var achse := Vector3.RIGHT if absf(n.x)>0.5 else Vector3.BACK
+					bau.zylinder(_p(2.42*s+x,0.46,-3.31),0.32,0.09,_stahl,achse)
+					bau.zylinder(_p(2.42*s+x,0.46,-3.25),0.09,0.05,leucht,achse)
 		"exo":
 			for s: float in [-1,1]:
 				_stueck("roboterarm",2.5*s,0,-1.7,-90*s)
@@ -142,8 +206,15 @@ func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 				for i in 12:
 					_bau(s*2.4+(i%3-1)*0.4,0.24+floori(i/3.0)*0.2,-1.75,Vector3(0.38,0.185,0.86),gold)
 	_bau(0,0.012,0,Vector3(8.35,0.024,8.35),boden)
-	_bau(0,0.57,-1.65,Vector3(2.2,1.14,0.9),boden)
-	_bau(0,1.16,-1.65,Vector3(2.24,0.04,0.95),leucht)
+	_bau(0,0.57,-1.65,Vector3(2.2,1.14,0.9),_dunkel)
+	_bau(0,0.12,-1.65,Vector3(2.26,0.16,0.98),_stahl)
+	_bau(0,1.13,-1.65,Vector3(2.24,0.08,0.95),_stahl)
+	_bau(0,1.18,-1.65,Vector3(1.93,0.025,0.62),leucht)
+	for s: float in [-1,1]:
+		_bau(s*1.04,0.63,-1.18,Vector3(0.08,0.88,0.05),_stahl)
+		_bau(s*0.97,1.56,-2.07,Vector3(0.075,0.94,0.08),_stahl)
+		_bau(s*0.97,2.07,-2.07,Vector3(0.11,0.09,0.11),leucht)
+	_sigill(id)
 	var d: Array = FUNDE[id]
 	var modell := _modell(d[1],_p(0,1.66,-1.65),n,d[0])
 	_leuchtkasten(Sprache.t(d[0]).to_upper(),_p(0,0.85,-1.19),n,2.04,farbe,0.3)
@@ -183,6 +254,7 @@ func _pruefen(sp: Spieler, id: String) -> String:
 func _bergen(sp: Spieler, id: String, modell: Node3D) -> void:
 	var d: Array = FUNDE[id]
 	angebote[id].aktiv = false
+	sigille[id].visible = false
 	modell.queue_free()
 	if Steuerung.modus == Steuerung.WELLEN:
 		kerne -= 1
