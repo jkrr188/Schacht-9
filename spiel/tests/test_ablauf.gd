@@ -1312,6 +1312,29 @@ func teste_nebenraeume_allein() -> void:
 		pruefe(wahl.kosten == 25000 and wahl.stufe == 2, id + " Exklusivpreis")
 		pruefe(sp.waffe.relikt == n.reliquien.FUNDE[id][0] and sp.waffe.resonanz_stufe == 1, id + " Relikt aktiv")
 		pruefe(n.reliquien.kerne == 0, id+" Kern verbraucht")
+		# Freie Teststrecke oberhalb der Karte. Den echten Schussweg inklusive Trefferzonen nehmen.
+		var probe := _gleis_zombie(b, Vector3(0,100,0), 100000.0)
+		await physics_frame
+		await physics_frame
+		var vorher := b.get_child_count()
+		var kamera_alt := sp.kamera.global_transform
+		sp.kamera.global_transform = Transform3D(Basis.IDENTITY,probe.global_position+Vector3(0,1.1,1.25))
+		sp.waffe._schuss_strahlen()
+		sp.kamera.global_transform = kamera_alt
+		var sichtbar := false
+		var panzer := false
+		for i in range(vorher,b.get_child_count()):
+			var effekt: String = b.get_child(i).get_meta(&"siegel","")
+			sichtbar = sichtbar or effekt == sp.waffe.relikt
+			panzer = panzer or effekt == "Eispanzer"
+		pruefe(probe.leben < 100000.0 and sichtbar,id+" eigener Treffereffekt beim Schuss")
+		if id == "eis":
+			pruefe(probe._festgenietet >= 0.79 and panzer,"Eis ab Treffer eins")
+		vorher = b.get_child_count()
+		var hit := {"punkt":ziel+Vector3.UP,"richtung":Vector3.FORWARD,"zone":&"kopf","menge":5.0}
+		sp.waffe._siegel_treffer(b,probe,hit,true)
+		pruefe(b.get_child_count() > vorher and b.get_child(vorher).get_meta(&"siegel","") == sp.waffe.relikt,id+" Effekt bei Kill")
+		_testzombie_weg(b,probe)
 		var modell := sp.waffe._netz_ganz
 		pruefe(modell == Waffe.Reliquiar.netz(sp.waffe.relikt,1), id + " eigenes Modell")
 		if b.regie.welle == 5:
@@ -3655,6 +3678,7 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 	pruefe(mast.wach and c.dringend(), "der Mast ist wach, die Geschichte geht in der Leiste vor")
 	await warte(0.1)
 	var treffer := c.logik.puls_treffer
+	pruefe(not c.in_deckung(sp),"Pulswarnung bei Sichtkontakt")
 	c.puls()
 	pruefe(c.logik.puls_treffer == treffer + 1, "der Puls trifft, wer den Mast sieht")
 	# hinter Wänden (Bibliothek nebenan) ist man in Deckung
@@ -3662,6 +3686,7 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 	sp.global_position = Vector3(bib.get_center().x, mast.global_position.y + 0.05, bib.get_center().y)
 	sp.reset_physics_interpolation()
 	await warte(0.1)
+	pruefe(c.in_deckung(sp),"Deckungsanzeige hinter Wand")
 	c.puls()
 	pruefe(c.logik.puls_treffer == treffer + 1, "hinter Wänden trifft er nicht")
 	sp.global_position = vorne + Vector3(0, 0.05, 0)

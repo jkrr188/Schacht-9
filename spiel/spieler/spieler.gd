@@ -516,9 +516,10 @@ func _kaufpunkt_suchen() -> void:
 		if not p.aktiv:
 			continue
 		var weg := p.global_position - auge
-		var abstand := weg.length()
-		if abstand > p.reichweite:
+		var quadrat := weg.length_squared()
+		if quadrat > p.reichweite * p.reichweite:
 			continue
+		var abstand := sqrt(quadrat)
 		var winkel := blick.dot(weg / maxf(abstand, 0.001))
 		# nahe Punkte auch mit etwas schrägem Blick, damit man nicht genau zielen muss
 		var schwelle := BLICK_WINKEL - 0.25 * (1.0 - abstand / p.reichweite)

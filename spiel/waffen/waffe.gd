@@ -43,6 +43,7 @@ const SIEGEL := {
 	"Entgleisung": "Geisterzug", "Sender 03:12": "Rücklauf",
 	"Titanenherz": "Notstrom", "Erbsünde": "Vergoldung",
 }
+const Glanz = preload("res://magie/siegelglanz.gd")
 var _impulse := 0
 var haertung := 0
 var fehler := false
@@ -417,6 +418,8 @@ func _schuss_strahlen() -> void:
 				if antwort == 0 and einschlaege < MAX_EINSCHLAEGE:
 					einschlaege += 1
 					Effekte.einschlag(welt, punkt, ergebnis.normal)
+					if einschlaege == 1 and relikt == "Null Kelvin" and getroffene.is_empty():
+						Glanz.zeigen(welt,relikt,punkt,Color("43eaff"),0.35,0.53,richtung)
 				break
 			ausnahmen.append(ergebnis.rid)
 			von = punkt
@@ -669,7 +672,7 @@ func _resonanz_zeigen() -> void:
 		_resonanzbahn.queue_free()
 		_resonanzbahn = null
 	ResonanzOptik.glut_entfernen(_modell)
-	var farbe := Resonanz.farbe_von(resonanz)
+	var farbe := Color(Reliquiar.PALETTEN[relikt][1]) if SIEGEL.has(relikt) else Resonanz.farbe_von(resonanz)
 	var blitz_stoff := _blitz_quad.material as StandardMaterial3D
 	blitz_stoff.albedo_color = Color(1.0, 0.8, 0.5) if resonanz == "" else farbe.lightened(0.27)
 	_blitz.light_color = Color(1.0, 0.72, 0.4) if resonanz == "" else farbe.lerp(Color.WHITE, 0.2)
@@ -974,22 +977,35 @@ func _lack_aufleuchten(farbe: Color, dauer: float) -> void:
 func _siegel_treffer(b: Bunker, z: Zombie, e: Dictionary, tot: bool) -> void:
 	var st := resonanz_stufe
 	_impulse += 1
+	var ton := Color(Reliquiar.PALETTEN[relikt][1])
+	var ort: Vector3 = e.punkt - e.richtung * 0.12
+	Glanz.zeigen(b,relikt,ort,ton,0.38,1.18 if st == 2 else 0.87,e.richtung)
 	match relikt:
 		"Vesper IX":
 			if tot and not spieler.tot:
 				spieler.gesundheit.heilen(2.5 * st)
+				Wirkung.blitz(b,ort,_muendung.global_position,ton,0.24)
 		"Null Kelvin":
-			if not tot and not z.boss and _impulse % (4 - st) == 0:
-				z.festnieten(0.65 * st)
+			if not tot and not z.boss:
+				var dauer := 0.8 if st == 1 else 1.3
+				z.festnieten(dauer)
+				Glanz.zeigen(b,"Eispanzer",z.global_position,ton,dauer,1.0,e.richtung)
+			else:
+				Wirkung._funken(b,ort,ton,10)
 		"Entgleisung":
 			if tot and e.zone == &"kopf":
+				Wirkung.blitz(b,ort,_muendung.global_position,ton,0.15)
 				magazin.inhalt = mini(magazin.groesse, magazin.inhalt + st)
 		"Sender 03:12":
-			if not tot and _impulse % (6 - st) == 0:
+			if (_impulse - 1) % (5 - st) == 0:
+				Bossverhalten.ring(b,ort,ton,1.1,0.38)
+			if not tot and (_impulse - 1) % (5 - st) == 0:
 				Wirkung.echo(b, self, z, e.menge * st, e.zone, e.richtung, 0.65, Color("4dffab"))
 		"Titanenherz":
-			if _impulse % (12 - 2*st) == 0:
+			if (_impulse - 1) % (7 - st) == 0:
+				Bossverhalten.ring(b,spieler.global_position+Vector3.UP*0.25,ton,4.0,0.36)
 				b.schicht.klangstoss()
 		"Erbsünde":
 			if tot:
+				Wirkung._funken(b,ort,ton,9)
 				b.konto.gutschrift((18 if e.zone == &"kopf" else 9) * st)

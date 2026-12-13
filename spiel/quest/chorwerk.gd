@@ -458,6 +458,14 @@ func _festung(delta: float) -> void:
 
 
 ## Die Fahrt mit der Bombe: Zombies an der Fracht zehren an ihr, die Bahn lockt alles an, oben ist das Ziel.
+var fracht_feinde := 0
+
+func reststrecke() -> float:
+	var bahn := bunker.bahn
+	if bahn == null or bahn.gleis <= 0 or bahn.gleis != _zeche_gleis():
+		return -1.0
+	return maxf(0.0,float(bahn.netz.abzweige[bahn.gleis-1].laenge)-bahn.s)
+
 func _fahrt(delta: float) -> void:
 	var bahn := bunker.bahn
 	if fracht == null or bahn == null:
@@ -465,8 +473,9 @@ func _fahrt(delta: float) -> void:
 	var ort := fracht.global_position
 	var nah := 0
 	for z: Zombie in bunker.regie.lebend:
-		if is_instance_valid(z) and not z.ist_tot() and z.global_position.distance_to(ort) < Chor.FRACHT_NAH:
+		if is_instance_valid(z) and not z.ist_tot() and z.global_position.distance_squared_to(ort) < Chor.FRACHT_NAH * Chor.FRACHT_NAH:
 			nah += 1
+	fracht_feinde = nah
 	if nah > 0:
 		_fracht_schaden(Chor.fracht_zehrt(nah, delta))
 		if fracht == null:
@@ -688,6 +697,14 @@ func _spieler_oben() -> bool:
 
 
 ## Der Puls geht durch die Etage: Wer den Mast sieht, den trifft er.
+func in_deckung(sp: Spieler) -> bool:
+	if mast == null or BunkerPlan.etage_von(sp.global_position.y) != BunkerPlan.CHEFETAGE:
+		return true
+	var kern := mast.global_position + Vector3(0, Sendemast.KERN, 0)
+	var auge := sp.kamera.global_position - Vector3(0, 0.3, 0) if sp.kamera != null else sp.global_position + Vector3(0, 1.2, 0)
+	var ausser: Array[RID] = [sp.get_rid()]
+	return auge.distance_to(kern) > Chor.PULS_WEITE or mast.deckung(auge, ausser)
+
 func puls() -> void:
 	if mast == null:
 		return
@@ -698,9 +715,7 @@ func puls() -> void:
 	for sp: Spieler in _alle_spieler():
 		if not is_instance_valid(sp) or sp.tot or BunkerPlan.etage_von(sp.global_position.y) != BunkerPlan.CHEFETAGE:
 			continue
-		var auge := sp.kamera.global_position - Vector3(0, 0.3, 0) if sp.kamera != null else sp.global_position + Vector3(0, 1.2, 0)
-		var ausser: Array[RID] = [sp.get_rid()]
-		if auge.distance_to(kern) > Chor.PULS_WEITE or mast.deckung(auge, ausser):
+		if in_deckung(sp):
 			continue
 		sp.schaden_nehmen(Chor.PULS_SCHADEN, kern)
 		sp.erschuettern(0.6)
