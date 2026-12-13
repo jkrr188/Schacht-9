@@ -1883,4 +1883,11 @@ const TEXTE := {
 	"DIE KRISTALLE DÜRFEN DIE ZECHE NICHT VERLASSEN.\nAUSSER NACH OBEN.\n\n-- DIREKTION": "THE CRYSTALS MUST NOT LEAVE THE COLLIERY.\nEXCEPT UPSTAIRS.\n\n-- DIRECTOR",
 	"FS 1152 · Ohne Absender": "TX 1152 · No sender",
 	"WIR HÖREN EUCH.\nWIR SIND DIREKT UNTER EUCH.": "WE CAN HEAR YOU.\nWE ARE RIGHT BELOW YOU.",
+	# Sicher raus (maps/bunker/schleuse/)
+	"NOTSCHOTT": "EMERGENCY SHUTTER",
+	"Notschott · 10 s zu": "Emergency shutter · closed 10 s",
+	"Notschott ist unten": "Emergency shutter is down",
+	"Notschott lädt (%d s)": "Emergency shutter recharging (%d s)",
+	"Durchgang belegt": "Doorway blocked",
+	"SPÄHER": "SCOUT",
 }

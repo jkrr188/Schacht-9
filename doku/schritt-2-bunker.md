@@ -102,6 +102,7 @@ Pfade relativ zu `spiel/`; die ganze Ordnerübersicht steht in der [README](../R
 | `spieler/waechterdrohne.gd` | Wächterdrohne W-9 aus dem Privatlabor: folgt dem Spieler, sticht Zombies in Sicht |
 | `maps/bunker/foerderkorb.gd` | Förderkorb: Schachtgerüst, Tore, fahrende Plattform, Kaufpunkte |
 | `maps/bunker/schott.gd`, `kaufen/kaufpunkt.gd` | Panzerschott und alles, was man mit E benutzt (Schott, Munitionsschrank, Stromhebel) |
+| `maps/bunker/schleuse/` | Sicher raus: `Schleusen` (Zahlen, faire Regie ohne Szene), `Wetterwache` an jedem Schott (Wetterlampe je Seite zählt die andere Seite, Wetterdüse bläst beim Durchgehen, Notschott-Hebel), `Wetterlampe`, `Spaehschirm` (Ausgänge des Schwarzmarkts); Kammertüren mit Bullauge und Druckstoß, Ankunft aus Markt und Resonanzsprung mit Druckstoß in `nebenraeume.gd` |
 | `kaufen/munitionskiste.gd` | Munitionskiste für jede Waffe (Rüstkammer, Grubenwarte, Waffenkammer, Kammer K, Chefetage; aufgestellt über `Einrichtung._munitionskiste`) |
 | `maps/baukasten/einstieg.gd` | Schacht, Rohr oder Gitter mit Staubwolke; liefert Startlage und Ausgang für Zombies |
 | `modi/wellen/regie.gd` | Wellen-Modus: schickt Zombies aus offenen Bereichen, verbucht Punkte, holt Nachzügler näher, meldet das Ende |

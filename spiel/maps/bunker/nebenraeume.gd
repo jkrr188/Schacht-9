@@ -31,6 +31,14 @@ var osttor: Geheimtuer
 var einlass: Kaufpunkt
 var rueckweg: Vector3
 var blenden: Array[MeshInstance3D] = []
+# Sicher raus (schleuse/): Kammertüren, Ausgänge des Markts und Stationen des Resonanzsprungs
+var kammer_tore := {}                 ## id → [Mitte der Tür, Normale nach draußen]
+var kammer_lampen := {}               ## id → Wetterlampe innen neben dem Hebel (zählt draußen)
+var ausgangsziele: Array[Vector3] = []
+var ausgangslampen: Array[Wetterlampe] = []
+var spaeher: Array[Spaehschirm] = []
+var sprungziele: Array = []           ## [Ort der Station, Ziel]
+var _stoss_ab := {}                   ## Ort (Ziel bzw. Tür) → Spielzeit, ab der der Druckstoß wieder bläst
 
 
 func bauen() -> void:
@@ -85,9 +93,17 @@ func _kammer(id: String) -> void:
 	t.name = "Siegel_" + id
 	t.mit_hebel = true
 	bunker.add_child(t)
-	t.bauen_wand(bunker, tor, n, 2.84, 2.82, bau.ebene, _stahl, Stoffe.leucht(farbe, 1.2), 0.08)
+	t.bauen_wand(bunker, tor, n, 2.84, 2.82, bau.ebene, _stahl, Stoffe.leucht(farbe, 1.2), 0.08, 0.4, 0.5)
 	tueren.append(t)
+	kammer_tore[id] = [tor, n]
 	var h := _punkt(tor + basis * Vector3(1.24,1.3,-1.23), "Schott schließen")
+	# Wetterlampe über dem Hebel: zählt, was draußen vor der Tür steht
+	var lampe := Wetterlampe.new().bauen(bunker, bau.ebene)
+	lampe.name = "Wetterlampe_" + id
+	bunker.add_child(lampe)
+	lampe.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), h.position + Vector3.UP * 0.45 + n * 0.1)
+	lampe.zielen(tor, n)
+	kammer_lampen[id] = lampe
 	hebel[id] = h
 	h.aktiv = false
 	h.pruefung = _hebel_frei.bind(t)
@@ -132,11 +148,15 @@ func _hebel_frei(sp: Spieler, t: Geheimtuer) -> String:
 	return ""
 
 
-func _schalten(_sp: Spieler, t: Geheimtuer, h: Kaufpunkt) -> void:
+func _schalten(sp: Spieler, t: Geheimtuer, h: Kaufpunkt) -> void:
 	if t.offen:
 		t.schliessen()
 	else:
 		t.oeffnen()
+		# Druckstoß nach draußen, sobald die Platte halb unten ist
+		if _stoss_frei(sp, t.global_position, Schleusen.KAMMER_PAUSE):
+			Wetterwache.blasen_spaeter(bunker, Geheimtuer.DAUER * 0.45, t.global_position, t.global_basis.z.normalized(),
+					Schleusen.DUESE_WEITE)
 	h.text = "Schott schließen" if t.offen else "Schott öffnen"
 
 
@@ -366,6 +386,18 @@ func _ausgang(x: float, titel: String, ziel: Vector3, gebiet: int) -> void:
 	var k := _punkt(p + Vector3(0, 1.4, 0.3), "Zurück · " + titel)
 	k.pruefung = _ausgang_frei.bind(gebiet)
 	k.benutzt.connect(_fahrt.bind(ziel))
+	# Schleuse mit Blick: Lampe über der Tür zählt am Ankunftsort, der Spähschirm daneben zeigt ihn von oben
+	ausgangsziele.append(ziel)
+	var lampe := Wetterlampe.new().bauen(bunker, bau.ebene, 0.5)
+	lampe.name = "Wetterlampe_" + titel
+	bunker.add_child(lampe)
+	lampe.position = p + Vector3(0, 2.2, 0.12)
+	lampe.zielen(ziel, Vector3.ZERO, Schleusen.LAMPE_WEITE)
+	ausgangslampen.append(lampe)
+	var schirm := Spaehschirm.new().bauen(bunker, ziel, titel, bau.ebene)
+	bunker.add_child(schirm)
+	schirm.position = p + Vector3(-1.55, 1.55, 0.2)
+	spaeher.append(schirm)
 
 
 func _ziel(raum: String) -> Vector3:
@@ -392,6 +424,7 @@ func _station(von: String, nach: String, titel: String) -> void:
 	var k := _punkt(p + n * 0.3 + Vector3.UP * 1.4, "Resonanzsprung · " + titel)
 	k.pruefung = _frei.bind(BunkerPlan.raum(nach).bereich)
 	k.benutzt.connect(_fahrt.bind(_ziel(nach)))
+	sprungziele.append([p, _ziel(nach)])
 
 
 func _frei(sp: Spieler, gebiet: int) -> String:
@@ -407,13 +440,50 @@ func _fahrt(sp: Spieler, ziel: Vector3) -> void:
 	sp.global_position = ziel
 	sp.reset_physics_interpolation()
 	Effekte.klang_bei(bunker, Klang.schott(), ziel, -10, 1.4)
+	# Ankunft aus der Schleuse: Druckstoß rundherum (lädt je Ankunftsort nach)
+	if _stoss_frei(sp, ziel, Schleusen.ANKUNFT_PAUSE):
+		Wetterwache.blasen(bunker, ziel, Vector3.ZERO, Schleusen.ANKUNFT_WEITE)
+
+
+## Darf der Druckstoß an diesem Ort wieder blasen? Merkt sich dann die Pause (Spielzeit des Spielers).
+func _stoss_frei(sp: Spieler, ort: Vector3, pause: float) -> bool:
+	var jetzt := sp.tarnung.uhr if sp and sp.tarnung else 0.0
+	var schluessel := Vector3i(ort.round())
+	if jetzt < float(_stoss_ab.get(schluessel, -1.0)):
+		return false
+	_stoss_ab[schluessel] = jetzt + pause
+	return true
+
+
+## Faire Regie (Bunker.sperrpunkte): Wo darf gerade kein Zombie einsteigen, weil der Spieler dort gleich hinkommt?
+## Im Markt die Ankunftsorte beider Ausgänge, in einer offenen Kammer ihre Tür, an einer Station des Resonanzsprungs
+## ihr Ziel.
+func sperrpunkte(ort: Vector3) -> Array[Vector3]:
+	var punkte: Array[Vector3] = []
+	if _im_markt(ort):
+		punkte.append_array(ausgangsziele)
+	for id: String in kammer_tore:
+		var r := BunkerPlan.raum(id)
+		var gang := BunkerPlan.raum("zugang_" + id)
+		var flach := Vector2(ort.x, ort.z)
+		var drin: bool = (r.rechteck as Rect2).grow(0.5).has_point(flach) or (gang.rechteck as Rect2).grow(0.5).has_point(flach)
+		if drin and absf(ort.y - r.y) < Schleusen.LAMPE_HOEHE:
+			punkte.append(kammer_tore[id][0])
+	for paar: Array in sprungziele:
+		var p: Vector3 = paar[0]
+		if Vector2(ort.x - p.x, ort.z - p.z).length() < Schleusen.SPRUNG_NAH and absf(ort.y - p.y) < Schleusen.LAMPE_HOEHE:
+			punkte.append(paar[1])
+	return punkte
+
+
+func _im_markt(ort: Vector3) -> bool:
+	return ort.y > BunkerPlan.ETAGE_HOEHE + 2.5 and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(ort.x, ort.z))
 
 
 func _seite(sp: Spieler, innen: bool) -> String:
 	if sp.platz != null:
 		return "Zuerst absteigen"
-	var im_markt := sp.position.y > BunkerPlan.ETAGE_HOEHE + 2.5 and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(sp.position.x, sp.position.z))
-	return "" if im_markt == innen else "-"
+	return "" if _im_markt(sp.position) == innen else "-"
 
 
 func _ausgang_frei(sp: Spieler, gebiet: int) -> String:
