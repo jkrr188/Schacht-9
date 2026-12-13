@@ -73,9 +73,10 @@ func in_der_hand() -> Waffe:
 
 ## Gibt dem Spieler eine Waffe (oder füllt ihre Munition auf, wenn er sie schon hat) und nimmt sie in die Hand.
 ## ziehen = false: ohne Ziehen-Bewegung (Startwaffe).
-func geben(d: WaffenDaten, ziehen := true) -> Waffe:
+func geben(d: WaffenDaten, ziehen := true, relikt := "") -> Waffe:
 	var platz := platz_fuer(namen(), aktiv, kennung(d), PLAETZE + int(spieler.anzug.hat("rueckenhalfter")))
-	if platz < waffen.size() and kennung(waffen[platz].daten) == kennung(d):
+	var gleich := platz < waffen.size() and kennung(waffen[platz].daten) == kennung(d)
+	if gleich and relikt.is_empty():
 		var da := waffen[platz]
 		da.nachladen_abbrechen()
 		da.magazin.inhalt = da.magazin.groesse
@@ -84,6 +85,9 @@ func geben(d: WaffenDaten, ziehen := true) -> Waffe:
 			wechseln(platz)
 		return da
 	var w := Waffe.new()
+	w.relikt = relikt
+	if gleich:
+		w.aufsaetze = waffen[platz].aufsaetze.duplicate()
 	add_child(w)
 	w.einrichten(d, spieler, kamera)
 	if platz < waffen.size():

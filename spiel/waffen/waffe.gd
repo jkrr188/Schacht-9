@@ -31,6 +31,13 @@ const MAX_EINSCHLAEGE := 4       ## Einschlagspuren pro Schrotschuss (spart Part
 var daten: WaffenDaten           ## die Waffe selbst (Kennung, Name, Modell)
 var werte: WaffenDaten           ## Werte mit Aufsätzen (Kopie der Daten)
 var aufsaetze: Array[String] = []   ## Aufsätze von der Werkbank, höchstens einer pro Platz
+const Reliquiar := preload("res://waffen/reliquiar.gd")
+# Klanghöhe, Bewegung der Hand und Seitenschwung der Spielkamera.
+const CHARAKTER := {
+	"Vesper IX": Vector3(0.79,1.12,0.68), "Null Kelvin": Vector3(0.91,1.21,0.85),
+	"Entgleisung": Vector3(0.71,1.32,0.55), "Sender 03:12": Vector3(1.14,0.76,0.72),
+	"Titanenherz": Vector3(0.82,1.18,0.83), "Erbsünde": Vector3(1.06,0.87,0.59)
+}
 const SIEGEL := {
 	"Vesper IX": "Totengeld", "Null Kelvin": "Stillstand",
 	"Entgleisung": "Geisterzug", "Sender 03:12": "Rücklauf",
@@ -125,14 +132,14 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 
 
 func _baue_modell() -> void:
-	_modell = modell_bauen(daten)
-	_lack_id = Waffenoptik.lackierung(Arsenal.kennung(daten))
+	_modell = modell_bauen(daten,relikt)
+	_lack_id = Waffenoptik.lackierung(Arsenal.kennung(daten)) if relikt.is_empty() else ""
 	var s := daten.skala
 	_modell.scale = Vector3.ONE * s
 	_modell.rotation_degrees = Vector3(0, 90, 0)   # Lauf zeigt nach -Z
 	_halter.add_child(_modell)
 	# Haltung aus dem Modell: Griff am Ursprung, Lauf entlang +X; Visier auf Höhe der Oberkante
-	var kennung := Arsenal.kennung(daten)
+	var kennung := Arsenal.kennung(daten) if relikt.is_empty() else relikt
 	var mass: Dictionary = _modellmasse.get(kennung, {})
 	if mass.is_empty():
 		mass = vermessen(_modell)
@@ -213,7 +220,9 @@ func _baue_modell() -> void:
 		_halter.add_child(_haende)
 
 
-static func modell_bauen(d: WaffenDaten) -> Node3D:
+static func modell_bauen(d: WaffenDaten, titel := "", stufe := 1) -> Node3D:
+	if SIEGEL.has(titel):
+		return Reliquiar.modell(titel,stufe)
 	var id := Arsenal.kennung(d)
 	if id in Arsenal.SONDER:
 		return Sondermodell.bauen(id)
@@ -311,13 +320,14 @@ func schiessen() -> bool:
 			nachladen()
 		return false
 	_abklingen = 1.0 / werte.feuerrate
-	_audio.pitch_scale = randf_range(0.95, 1.05)
+	var charakter: Vector3 = CHARAKTER.get(relikt,Vector3.ONE)
+	_audio.pitch_scale = randf_range(0.95, 1.05) * charakter.x
 	_audio.play()
 	_blitz_zeit = 0.045
 	if _lack_id == "glut":
 		_lack_aufleuchten(Color(1.7, 1.24, 1.0), 0.22)
 	_blitz_netz.rotation.z = randf() * TAU
-	_tritt = 65.0
+	_tritt = 65.0 * charakter.y
 	spieler.rueckstoss_geben(rueckstoss.schuss(werte) * lerpf(1.0, 0.55, zielen))
 	_schuss_strahlen()
 	if werte.repetieren:
@@ -603,6 +613,8 @@ func resonanz_setzen(art: String, stufe: int) -> void:
 		remove_meta(Wirkung.PAUSE_META)
 	resonanz = art if Resonanz.ARTEN.has(art) and stufe > 0 else ""
 	resonanz_stufe = Resonanz.stufe_begrenzen(stufe) if resonanz != "" else 0
+	if SIEGEL.has(relikt):
+		_netz_ganz = Reliquiar.netz(relikt,maxi(1,resonanz_stufe))
 	_werte_neu()
 	magazin.inhalt = magazin.groesse
 	munition_auffuellen()
@@ -617,6 +629,7 @@ func _werte_neu() -> void:
 	if SIEGEL.has(relikt):
 		werte.schaden *= 1.12 if resonanz_stufe == 1 else 1.26
 		werte.nachladezeit *= 1.22
+		werte.rueckstoss_seite *= CHARAKTER[relikt].z
 		if relikt == "Entgleisung":
 			werte.durchschlag += 2 * resonanz_stufe
 	var alt := magazin.groesse
@@ -658,7 +671,7 @@ func _resonanz_zeigen() -> void:
 	var streifen := BoxMesh.new()
 	streifen.size = Vector3(0.005, 0.009, clampf(_vorn * 0.48, 0.04, 0.17))
 	streifen.material = stoff
-	for seite in [-1, 1]:
+	for seite in ([-1, 1] if relikt.is_empty() else []):
 		var netz := MeshInstance3D.new()
 		netz.mesh = streifen
 		netz.layers = EBENE_WAFFE

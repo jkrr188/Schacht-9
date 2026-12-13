@@ -307,6 +307,9 @@ func _auswahl(sp: Spieler, i: int) -> void:
 
 func start() -> void:
 	bunker.regie.welle_beginnt.connect(reliquien._wechsel)
+	if Steuerung.modus == Steuerung.WELLEN:
+		bunker.regie.boss_besiegt.connect(reliquien.bosskern)
+		bunker.resonanzkammer.etagensiege = reliquien.anzahl_siege
 	var animation := bunker.create_tween().set_parallel()
 	for i in blenden.size():
 		var tor := blenden[i]
