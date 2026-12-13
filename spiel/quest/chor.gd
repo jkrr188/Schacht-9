@@ -19,11 +19,17 @@ extends RefCounted
 ## dann sieht, den trifft er (Schaden, und der Chor singt ein Stück durch einen hindurch). Drei Verstärker an den Wänden
 ## zerschießen, dann steigt der Direktor (der Gastgeber) selbst aus dem Mast. Belohnung: Der Sender stimmt die Waffe in
 ## der Hand eine Resonanzstufe höher.
-## Kapitel 4 (Herz + Ausfahrt) folgt.
+## Kapitel 4 „Herz + Ausfahrt“ (Finale, unten): hinab in den Krater, die Mutterader erwacht (Questwerk.ader_wecken).
+## Ist ihr Herz zerschlagen, kommt die Wahl an der Haspel: die Kristallbombe scharf machen und in die Ader lassen oder
+## die Prämie der Werksleitung nehmen. Scharf heißt: AUSFAHRT_DAUER Sekunden bis zur Zündung, alle müssen mit dem
+## Förderkorb mindestens bis zur Zeche hinauf. Drei Enden: Die Grube schweigt (rechtzeitig oben), Prämie (der Chor singt
+## trotzdem, Durchlauf 4), Ihr singt mit (zu spät).
 
 enum Schritt { SCHALTER, TURBINE, OBERSTEIGER, FERTIG }
 enum Festung { LADEN, FAHRT, WARTE, UEBERNAHME, BOSS, FERTIG }
 enum Sender { HINAUF, VERSTAERKER, DIREKTOR, FERTIG }
+enum Finale { HERZ, ADER, WAHL, AUSFAHRT, ENDE }
+enum Ende { KEINS, SCHWEIGT, PRAEMIE, MITSINGEN }
 
 const START := 0.2                      ## Pegel bei der Einfahrt
 const PRO_WELLE := 0.05                 ## so viel lauter je geschaffter Welle
@@ -66,13 +72,19 @@ const PULS_PEGEL := 0.02                ## so viel lauter wird der Chor, wenn de
 const PULS_WEITE := 40.0                ## so weit reicht er (nur auf der Chefetage)
 const SENDER_NACHSCHUB := Vector2(2.4, 3.4)
 
+const HERZ_NAH := 16.0                  ## so nah (waagerecht) an der Mutterader erwacht sie
+const AUSFAHRT_DAUER := 90.0            ## so lange brennt die Zündung
+const AUSFAHRT_NACHSCHUB := Vector2(1.6, 2.4)
+const PRAEMIE := 50000                  ## was die Werksleitung bietet, wenn die Bombe kalt bleibt
+const ZAEHLWERK := 5                    ## so viele zählt das Zählwerk am Korb (der Twist)
+
 const KAPITEL := [
 	{"name": "Blackout", "etage": 0, "kurz": "Unten"},
 	{"name": "Rollende Festung", "etage": 1, "kurz": "Mitte"},
 	{"name": "Der Sender", "etage": 2, "kurz": "Oben"},
 	{"name": "Herz + Ausfahrt", "etage": 0, "kurz": "Finale"},
 ]
-const GEBAUT := 3                       ## so viele Kapitel gibt es schon
+const GEBAUT := 4                       ## so viele Kapitel gibt es schon
 
 var pegel := START
 var kapitel := 1                        ## das laufende Kapitel (1 bis 4), GEBAUT + 1 = alle gebauten geschafft
@@ -89,6 +101,9 @@ var verstaerker := VERSTAERKER          ## so viele Verstärker stehen noch
 var puls_bis := PULS_ERSTER             ## Sekunden bis zum nächsten Puls
 var puls_warnt := false                 ## der Mast lädt gerade auf
 var puls_treffer := 0                   ## so oft hat ein Puls jemanden erwischt
+var finale := Finale.HERZ               ## Schritt in Kapitel 4
+var ende := Ende.KEINS                  ## wie die Geschichte ausgeht
+var ausfahrt := AUSFAHRT_DAUER          ## Sekunden bis zur Zündung
 
 
 ## Eine Welle beginnt: true, wenn der Chor voll ist und diese Welle eine Chorwelle wird.
@@ -331,3 +346,60 @@ static func sender_resonanz(art_jetzt: String, stufe_jetzt: int, art_neu: String
 	if stufe_jetzt >= Resonanz.STUFEN:
 		return []
 	return [art_jetzt, stufe_jetzt + 1]
+
+
+# --- Kapitel 4: Herz + Ausfahrt --------------------------------------------------------------------------------------
+
+## Jemand steht am Krater: Die Mutterader erwacht.
+func herz_erreicht() -> bool:
+	if kapitel != 4 or finale != Finale.HERZ:
+		return false
+	finale = Finale.ADER
+	return true
+
+
+## Das Herz der Ader ist zerschlagen: Jetzt kommt die Wahl.
+func ader_gefallen() -> bool:
+	if kapitel != 4 or finale != Finale.ADER:
+		return false
+	finale = Finale.WAHL
+	return true
+
+
+## Die Bombe ist scharf: Die Zündung läuft.
+func bombe_scharf() -> bool:
+	if kapitel != 4 or finale != Finale.WAHL:
+		return false
+	finale = Finale.AUSFAHRT
+	ausfahrt = AUSFAHRT_DAUER
+	return true
+
+
+## Die Prämie der Werksleitung: Die Bombe bleibt kalt, die Geschichte endet ohne Sieg über den Chor.
+func praemie_nehmen() -> bool:
+	if kapitel != 4 or finale != Finale.WAHL:
+		return false
+	finale = Finale.ENDE
+	ende = Ende.PRAEMIE
+	pegel = 1.0
+	kapitel += 1
+	return true
+
+
+## Ausfahrt: alle_oben = alle Lebenden stehen mindestens auf der Zeche. Gibt das Ende zurück, sobald es feststeht.
+func ausfahrt_laufen(delta: float, alle_oben: bool) -> int:
+	if finale != Finale.AUSFAHRT:
+		return Ende.KEINS
+	if alle_oben:
+		finale = Finale.ENDE
+		ende = Ende.SCHWEIGT
+		pegel = 0.0
+		kapitel += 1
+		return ende
+	ausfahrt = maxf(0.0, ausfahrt - delta)
+	if ausfahrt > 0.0:
+		return Ende.KEINS
+	finale = Finale.ENDE
+	ende = Ende.MITSINGEN
+	kapitel += 1
+	return ende

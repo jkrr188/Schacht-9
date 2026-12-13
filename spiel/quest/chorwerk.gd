@@ -42,6 +42,13 @@ const FUNK := {
 	"verstaerker1": "Noch einer! Er wird schon leiser.",
 	"still": "Der Mast schweigt. Und jetzt kommt er selbst raus. Der Gastgeber. So hat sich der Direktor immer genannt.",
 	"fertig3": "Der Direktor ist tot. Der Sender gehört euch, und er hat eure Waffe gestimmt. Bleibt nur noch das Herz.",
+	"finale": "Letzter Gang. Runter in den Krater, zum Herzen der Ader. Die Bombe schick ich euch mit dem Korb nach.",
+	"ader": "Sie wacht auf. Alles, was ihr bisher gehört habt, kommt von da unten. Zerschlagt ihr das Herz!",
+	"wahl": "Das Herz liegt offen. Die Bombe hängt an der Haspel. Und die Werksleitung ist auf meiner Leitung: fünfzigtausend, wenn die Bombe kalt bleibt. Ich sag nichts dazu.",
+	"scharf": "Sie ist scharf! Neunzig Sekunden! Zum Korb, rauf bis zur Zeche, sofort!",
+	"dreissig": "Dreißig Sekunden! Ich halt den Korb für euch!",
+	"praemie": "Ihr nehmt das Geld. Gut. Um sechs singt er trotzdem. Lejla Ende.",
+	"ausgefahren": "Ihr seid oben! Gleich … Haltet euch fest!",
 }
 
 var bunker: Bunker
@@ -72,6 +79,12 @@ var mast: Sendemast                     ## der Sendemast in der Direktion (bunke
 var direktor: Zombie
 var _sekunde := -1
 var _getroffen_gefunkt := false
+# Kapitel 4
+var scharfpunkt: Kaufpunkt              ## an der Haspel: Bombe scharf machen
+var praemienpunkt: Kaufpunkt            ## an der Haspel: Prämie der Werksleitung
+var zuendung: Kristallfracht            ## die scharfe Bombe an der Haspel
+var _ende_in := -1.0                    ## Sekunden bis zum Endbild
+var _dreissig := false
 
 
 func einrichten(b: Bunker) -> Chorwerk:
@@ -101,11 +114,21 @@ func _process(delta: float) -> void:
 			funk("festung")
 		elif _start_in < 0.0 and logik.kapitel == 3:
 			funk("sender")
+		elif _start_in < 0.0 and logik.kapitel == 4:
+			funk("finale")
+	if _ende_in >= 0.0:
+		_ende_in -= delta
+		if _ende_in < 0.0:
+			_ende_zeigen()
+		return
 	if logik.kapitel == 2:
 		_festung(delta)
 		return
 	if logik.kapitel == 3:
 		_sender(delta)
+		return
+	if logik.kapitel == 4:
+		_finale(delta)
 		return
 	match logik.schritt:
 		Chor.Schritt.TURBINE:
@@ -138,6 +161,8 @@ func dringend() -> bool:
 		return logik.festung in [Chor.Festung.FAHRT, Chor.Festung.UEBERNAHME, Chor.Festung.BOSS]
 	if logik.kapitel == 3:
 		return logik.sender in [Chor.Sender.VERSTAERKER, Chor.Sender.DIREKTOR]
+	if logik.kapitel == 4:
+		return logik.finale in [Chor.Finale.ADER, Chor.Finale.WAHL, Chor.Finale.AUSFAHRT]
 	return false
 
 
@@ -774,6 +799,8 @@ func _direktor_tot(_z: Zombie, _zone: StringName) -> void:
 	_ansage(tr("KAPITEL 3 GESCHAFFT · der Chor wird leiser"), LEJLA)
 	funk("fertig3")
 	sender_stimmt(bunker.spieler)
+	_finale_aufbauen()
+	_start_in = 12.0
 	geaendert.emit()
 
 
@@ -792,3 +819,254 @@ func sender_stimmt(sp: Spieler) -> String:
 	var name := w.anzeige_name()
 	_ansage(tr("Der Sender stimmt deine Waffe · %s") % name, Resonanz.farbe_von(w.resonanz))
 	return name
+
+
+
+# --- Kapitel 4: Herz + Ausfahrt --------------------------------------------------------------------------------------
+
+## Spult bis Kapitel 4 vor (Tests, foto.gd): Kapitel 1 bis 3 gelten als geschafft, Kapitel 4 bis zum Schritt bis
+## (Chor.Finale). Die Ader wird dabei nicht geweckt (ADER zählt nur den Schritt).
+func vorspulen_finale(bis: int) -> void:
+	if not aktiv:
+		return
+	if logik.kapitel < 4:
+		logik.schritt = Chor.Schritt.FERTIG
+		logik.festung = Chor.Festung.FERTIG
+		logik.sender = Chor.Sender.FERTIG
+		logik.kapitel = 4
+		_finale_aufbauen()
+	if bis >= Chor.Finale.ADER and logik.finale == Chor.Finale.HERZ:
+		logik.herz_erreicht()
+	if bis >= Chor.Finale.WAHL and logik.finale == Chor.Finale.ADER:
+		ader_gefallen()
+	if bis >= Chor.Finale.AUSFAHRT and logik.finale == Chor.Finale.WAHL:
+		bombe_scharf()
+	geaendert.emit()
+
+
+## Übernimmt das Chorwerk das Ende der Partie (dann ruft die letzte Schicht keinen eigenen Sieg aus)?
+func uebernimmt_sieg() -> bool:
+	return aktiv and logik.kapitel >= 4
+
+
+## Die Wahl an der Haspel (erst sichtbar, wenn das Herz zerschlagen ist).
+func _finale_aufbauen() -> void:
+	if scharfpunkt != null:
+		return
+	var ort := _haspel_ort()
+	if not ort.is_finite():
+		return
+	# am Rand der Insel unter dem Ausleger, wo die Bombe hängt (nicht an der Haspel selbst, die hat ihren eigenen Punkt)
+	var teile: Dictionary = bunker.anker.get("quest", {})
+	var quer := Vector3(1, 0, 0)
+	if teile.has("pfropfen_oben"):
+		var oben: Vector3 = teile.pfropfen_oben
+		var rand := Vector3(oben.x, ort.y, oben.z)
+		var mitte := BunkerPlan.krater_mitte()
+		var hin := (Vector3(mitte.x, ort.y, mitte.z) - rand).normalized()
+		ort = rand + hin * 1.5
+		quer = hin.cross(Vector3.UP).normalized()
+	scharfpunkt = Kaufpunkt.new().einrichten("Bombe scharf machen", 0, null, 2.0)
+	bunker.add_child(scharfpunkt)
+	scharfpunkt.global_position = ort + quer * 0.8 + Vector3(0, 1.1, 0)
+	scharfpunkt.aktiv = false
+	scharfpunkt.benutzt.connect(func(_sp: Spieler) -> void: bombe_scharf())
+	praemienpunkt = Kaufpunkt.new().einrichten("Prämie annehmen · Bombe bleibt kalt", 0, null, 2.0)
+	bunker.add_child(praemienpunkt)
+	praemienpunkt.global_position = ort - quer * 0.8 + Vector3(0, 1.1, 0)
+	praemienpunkt.aktiv = false
+	praemienpunkt.benutzt.connect(func(_sp: Spieler) -> void: praemie_nehmen())
+	var ader: Mutterader = bunker.quest.ader if bunker.quest != null else null
+	if ader != null and not ader.zerschlagen.is_connected(ader_gefallen):
+		ader.zerschlagen.connect(ader_gefallen)
+
+
+## Wo die Bombe in die Ader geht: an der Haspel auf der Insel (sonst über der Ader).
+func _haspel_ort() -> Vector3:
+	if bunker.quest != null and bunker.quest.haspel != null:
+		return bunker.quest.haspel.global_position
+	if bunker.anker.has("mutterader"):
+		return bunker.anker.mutterader
+	return Vector3.INF
+
+
+func jemand_am_herz() -> bool:
+	if not bunker.anker.has("mutterader"):
+		return false
+	var herz: Vector3 = bunker.anker.mutterader
+	for sp: Spieler in _alle_spieler():
+		if is_instance_valid(sp) and not sp.tot and BunkerPlan.etage_von(sp.global_position.y) == 0:
+			var d := Vector2(sp.global_position.x - herz.x, sp.global_position.z - herz.z).length()
+			if d < Chor.HERZ_NAH:
+				return true
+	return false
+
+
+## Alle Lebenden stehen mindestens auf der Zeche (der Korb hat sie hinaufgebracht).
+func alle_oben() -> bool:
+	var jemand := false
+	for sp: Spieler in _alle_spieler():
+		if is_instance_valid(sp) and not sp.tot:
+			jemand = true
+			if BunkerPlan.etage_von(sp.global_position.y) < 1:
+				return false
+	return jemand
+
+
+func _finale(delta: float) -> void:
+	match logik.finale:
+		Chor.Finale.HERZ:
+			if jemand_am_herz():
+				herz_erreicht()
+		Chor.Finale.AUSFAHRT:
+			_ausfahrt(delta)
+
+
+## Am Krater: Die Mutterader erwacht (Kampf wie in der letzten Schicht).
+func herz_erreicht() -> bool:
+	if not logik.herz_erreicht():
+		return false
+	if bunker.quest != null:
+		bunker.quest.ader_wecken()
+	funk("ader")
+	geaendert.emit()
+	return true
+
+
+## Das Herz ist zerschlagen: Die Bombe hängt an der Haspel, die Wahl liegt bei euch.
+func ader_gefallen() -> bool:
+	if not logik.ader_gefallen():
+		return false
+	_finale_aufbauen()
+	var teile: Dictionary = bunker.anker.get("quest", {})
+	var ort: Vector3 = teile.get("pfropfen_oben", _haspel_ort())
+	if ort.is_finite():
+		# die Bombe hängt am Seil unter dem Ausleger der Haspel, über dem Loch zur Ader
+		zuendung = Kristallfracht.new().bauen(Bunker.ebene_von(BunkerPlan.bereich_nahe(ort)), 0.8, false)
+		bunker.add_child(zuendung)
+		zuendung.global_position = ort - Vector3(0, 1.05 if teile.has("pfropfen_oben") else 0.0, 0)
+	if scharfpunkt != null:
+		scharfpunkt.aktiv = true
+		praemienpunkt.aktiv = true
+	_ansage(tr("Das Herz liegt offen · Bombe scharf machen oder Prämie nehmen"), FARBE)
+	funk("wahl")
+	geaendert.emit()
+	return true
+
+
+func _wahl_weg() -> void:
+	if scharfpunkt != null:
+		scharfpunkt.aktiv = false
+		praemienpunkt.aktiv = false
+
+
+## Scharf: neunzig Sekunden bis zur Zündung, alles hinauf zur Zeche.
+func bombe_scharf() -> bool:
+	if not logik.bombe_scharf():
+		return false
+	_wahl_weg()
+	if zuendung != null:
+		zuendung.unruhe_setzen(0.6)
+	_bis_nachschub = 1.0
+	_bis_laerm = 0.0
+	_dreissig = false
+	_sekunde = -1
+	bunker.regie.endkampf = false
+	_ansage(tr("Die Bombe ist scharf · rauf zur Zeche!"), Color(1.0, 0.35, 0.3))
+	funk("scharf")
+	if is_instance_valid(bunker.spieler):
+		bunker.spieler.erschuettern(0.4)
+	geaendert.emit()
+	return true
+
+
+func praemie_nehmen() -> bool:
+	if not logik.praemie_nehmen():
+		return false
+	_wahl_weg()
+	bunker.konto.gutschrift(Chor.PRAEMIE)
+	funk("praemie")
+	_ende_in = 6.0
+	geaendert.emit()
+	return true
+
+
+func _ausfahrt(delta: float) -> void:
+	var ende := logik.ausfahrt_laufen(delta, alle_oben())
+	if ende != Chor.Ende.KEINS:
+		_zuenden(ende)
+		return
+	var sekunde := ceili(logik.ausfahrt)
+	if sekunde != _sekunde:
+		_sekunde = sekunde
+		if zuendung != null:
+			zuendung.unruhe_setzen(1.0 - logik.ausfahrt / Chor.AUSFAHRT_DAUER * 0.4)
+		geaendert.emit()
+	if not _dreissig and logik.ausfahrt <= 30.0:
+		_dreissig = true
+		funk("dreissig")
+	_bis_laerm -= delta
+	if _bis_laerm <= 0.0 and zuendung != null:
+		_bis_laerm = 3.0
+		Tarnung.laerm(get_tree(), zuendung.global_position, Chor.FRACHT_LAERM)
+	_bis_nachschub -= delta
+	if _bis_nachschub <= 0.0:
+		_bis_nachschub = _zufall.randf_range(Chor.AUSFAHRT_NACHSCHUB.x, Chor.AUSFAHRT_NACHSCHUB.y)
+		var regie := bunker.regie
+		if regie.lebend.size() < Wellen.max_gleichzeitig(regie.stufe):
+			regie._spawne()
+
+
+## Die Bombe zündet: unten reißt die Ader, oben bebt alles. Kurz darauf das Endbild.
+func _zuenden(ende: int) -> void:
+	if ende == Chor.Ende.SCHWEIGT:
+		funk("ausgefahren")
+	var ort := zuendung.global_position if zuendung != null else _haspel_ort()
+	if zuendung != null:
+		zuendung.queue_free()
+		zuendung = null
+	if ort.is_finite():
+		Granate.druckwelle(bunker, ort, null)
+		Effekte.lichtblitz(bunker, ort + Vector3(0, 2.0, 0), FARBE, 20.0, 60.0, 2.5)
+		Effekte.klang_bei(bunker, Klang.quest("ader_tod"), ort + Vector3(0, 2.0, 0), 10.0, 0.8)
+	for k: Dictionary in bunker.anker.get("kristalle", []):
+		var schein: OmniLight3D = k.schein
+		if is_instance_valid(schein):
+			schein.create_tween().tween_property(schein, "light_energy", 0.0, 2.0)
+	for sp: Spieler in _alle_spieler():
+		if is_instance_valid(sp):
+			sp.erschuettern(1.0)
+	_ende_in = 3.5
+	geaendert.emit()
+
+
+## Titel und Text des Endbilds.
+static func ende_titel(ende: int) -> String:
+	match ende:
+		Chor.Ende.SCHWEIGT:
+			return "Die Grube schweigt"
+		Chor.Ende.PRAEMIE:
+			return "Prämie ausgezahlt"
+		Chor.Ende.MITSINGEN:
+			return "Ihr singt mit"
+	return ""
+
+
+static func ende_text(ende: int) -> String:
+	match ende:
+		Chor.Ende.SCHWEIGT:
+			return "Die Ader ist gesprengt, der Chor verstummt vor sechs. Am Korb zählt das Zählwerk die Ausgefahrenen. Es zeigt 5."
+		Chor.Ende.PRAEMIE:
+			return "Fünfzigtausend auf dem Konto. Die Bombe bleibt kalt, und um sechs singt der Chor trotzdem. Durchlauf 4 beginnt."
+		Chor.Ende.MITSINGEN:
+			return "Der Korb kam zu spät. Die Bombe zerreißt die Ader und euch mit. Lejla hört euch noch im Rauschen."
+	return ""
+
+
+func _ende_zeigen() -> void:
+	var r := bunker.regie
+	if r.vorbei:
+		return
+	r.statistik["ende_titel"] = ende_titel(logik.ende)
+	r.statistik["ende_farbe"] = LEJLA if logik.ende == Chor.Ende.SCHWEIGT else (Color(1.0, 0.82, 0.35) if logik.ende == Chor.Ende.PRAEMIE else FARBE)
+	r.sieg(ende_text(logik.ende))

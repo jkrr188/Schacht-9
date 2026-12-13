@@ -341,6 +341,8 @@ func _auftritt() -> void:
 		LetzteSchicht.Schritt.MUTTERADER:
 			ader_wecken()
 		LetzteSchicht.Schritt.SIEG:
+			if bunker.chor != null and bunker.chor.uebernimmt_sieg():
+				return   # im Finale des Chors entscheidet die Wahl an der Haspel über das Ende (quest/chorwerk.gd)
 			bunker.regie.sieg(SIEG_TEXT)
 
 

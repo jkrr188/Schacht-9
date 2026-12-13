@@ -197,7 +197,14 @@ von 200 km wird zu dem, was unten herumläuft. Lejla funkt von der Hängebank (T
   Treffer über `Schiessding.melden`) zerschießen, dann steigt der Direktor als Gastgeber aus dem Mast. Belohnung:
   Der Sender stimmt die Waffe in der Hand eine Resonanzstufe höher (ohne Resonanz eine zufällige in Stufe I, volle
   Stufe II = 10 000 Punkte).
-- **Folgen:** Finale „Herz + Ausfahrt“, drei Enden, Durchläufe.
+- **Kapitel 4 „Herz + Ausfahrt“** (Finale, unten): hinab in den Krater; wer waagerecht näher als 16 m an der Mutterader
+  steht, weckt sie (`Questwerk.ader_wecken`, Kampf wie in der letzten Schicht). Ist ihr Herz zerschlagen, hängt die
+  Kristallbombe unter dem Ausleger der Haspel, am Rand der Insel stehen zwei Punkte: **Bombe scharf machen** oder
+  **Prämie annehmen** (50 000 Punkte). Scharf = 90 s, bis dahin müssen alle Lebenden mindestens auf der Zeche stehen
+  (Förderkorb). Drei Enden mit eigenem Endbild (`statistik.ende_titel`): **Die Grube schweigt** (rechtzeitig oben, das
+  Zählwerk zeigt 5), **Prämie ausgezahlt** (der Chor singt trotzdem, „Durchlauf 4“), **Ihr singt mit** (zu spät). Im
+  Finale ruft die letzte Schicht keinen eigenen Sieg aus (`Chorwerk.uebernimmt_sieg`).
+- **Später:** Durchläufe als neue Partie mit mehr Druck, Geheimbefehl im Koop, echte englische Stimmen.
 
 ## Quest: Die letzte Schicht (`spiel/quest/`)
 Die Geheimquest der Kristallgrube. Niemand sagt einem, dass es sie gibt: Wer ein Tonband abspielt, ist ihr auf der
