@@ -40,6 +40,7 @@ func _alle() -> void:
 	teste_run()
 	teste_schicht()
 	teste_werk()
+	teste_schleusen()
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
@@ -3169,3 +3170,29 @@ func teste_durchschlag_im_testraum(szene: Node, spieler: Spieler) -> void:
 	for z in ziele:
 		z.queue_free()
 	await create_timer(2.0).timeout   # Blut und Schadenszahlen ausklingen lassen, sonst meldet Godot beim Beenden belegte Ressourcen
+
+
+## Sicher raus (maps/bunker/schleuse/schleusen.gd): Sperrkreise der fairen Regie, Zählbereich der Wetterlampe, Schirm.
+func teste_schleusen() -> void:
+	var tor := Vector3(10, 0, 0)
+	var sperre: Array[Vector3] = [tor]
+	pruefe(Schleusen.gesperrt(Vector3(14, 0, 3), sperre), "Einstieg 5 m neben dem Schott ist gesperrt")
+	pruefe(not Schleusen.gesperrt(Vector3(30, 0, 0), sperre), "Einstieg 20 m weg ist frei")
+	pruefe(not Schleusen.gesperrt(Vector3(12, 12, 0), sperre), "Einstieg eine Etage höher zählt nicht")
+	var kandidaten := [{"ort": Vector3(12, 0, 0), "name": "nah"}, {"ort": Vector3(40, 0, 0), "name": "fern"}]
+	var frei := Schleusen.auswahl(kandidaten, sperre)
+	pruefe(frei.size() == 1 and frei[0].name == "fern", "Faire Regie nimmt den Einstieg am Schott heraus")
+	var alle := Schleusen.auswahl([{"ort": Vector3(12, 0, 0)}], sperre)
+	pruefe(alle.size() == 1, "Sind alle Einstiege gesperrt, gelten doch alle (die Welle kommt trotzdem)")
+	pruefe(Schleusen.auswahl(kandidaten, [] as Array[Vector3]).size() == 2, "Ohne Sperrpunkte bleiben alle Einstiege")
+	# Wetterlampe: nur die Seite hinter der Tür, nur in Reichweite und auf gleicher Höhe
+	var orte := [Vector3(10, 0, 3), Vector3(10, 0, -3), Vector3(10, 0, 30), Vector3(10, 6, 3)]
+	pruefe(Schleusen.zaehlen(orte, tor, Schleusen.LAMPE_WEITE, Vector3.BACK) == 1, "Lampe zählt nur hinter der Tür")
+	pruefe(Schleusen.zaehlen(orte, tor, Schleusen.LAMPE_WEITE) == 2, "Ohne Seite zählt sie rundherum")
+	pruefe(Schleusen.stufe(0) == 0 and Schleusen.stufe(Schleusen.GELB) == 1 and Schleusen.stufe(Schleusen.ROT) == 2, "Lampe: grün, gelb, rot")
+	pruefe(Schleusen.seite(Vector3(10, 0, 2), tor, Vector3.BACK) == 1 and Schleusen.seite(Vector3(10, 0, -2), tor, Vector3.BACK) == -1,
+			"Seite vor und hinter der Türebene")
+	var p := Schleusen.schirm_punkt(tor + Vector3(0, 0, -6), tor, 12.0)
+	pruefe(p.is_equal_approx(Vector2(0, -0.5)), "Spähschirm: Norden ist oben")
+	pruefe(Schleusen.schirm_punkt(tor + Vector3(20, 0, 0), tor, 12.0) == Vector2.INF, "Spähschirm: zu weit weg fehlt")
+	pruefe(Schleusen.DUESE_PAUSE > Schleusen.NOTSCHOTT_DAUER, "Düse lädt länger, als das Notschott unten bleibt")

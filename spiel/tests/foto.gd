@@ -26,6 +26,7 @@ extends SceneTree
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
+##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
 ##            in Zeitlupe bis zum Anteil, mit Treffer)
@@ -148,6 +149,8 @@ func _init() -> void:
 		await process_frame
 	if wahl.has("strom") and szene is Bunker:
 		(szene as Bunker).licht.strom_an()
+	if wahl.has("schleuse") and szene is Bunker:
+		await _schleuse_zeigen(szene as Bunker, wahl)
 	if wahl.has("kammer") and szene is Bunker:
 		# Geheimkammer: kammer=1 tippt den Code (Tür offen), kammer=pad zeigt das Zahlenpad mit zwei getippten Stellen
 		var schloss := (szene as Bunker).zahlenschloss
@@ -659,6 +662,66 @@ func _pult_blick(b: Bunker, i: int, weite: float) -> String:
 	var hin := kristall - auge
 	return "pult_%d:%.2f:%.2f:%.1f:%.1f:%.2f" % [i, da.x, da.z, rad_to_deg(atan2(-hin.x, -hin.z)),
 		rad_to_deg(asin(hin.normalized().y)), k.global_position.y]
+
+
+## Sicher raus (maps/bunker/schleuse/): schleuse=schott (Schott zur Brecherhalle offen, drei Zombies dahinter, Lampe rot),
+## schleuse=kammer (in der Goldreserve vor der Siegeltür mit Bullauge, zwei Zombies draußen), schleuse=markt (Ausgänge
+## des Schwarzmarkts mit Lampe und Spähschirm, zwei Zombies am Ankunftsort Hängebank).
+func _schleuse_zeigen(b: Bunker, wahl: Dictionary) -> void:
+	var art := String(wahl.schleuse)
+	var orte: Array[Vector3] = []
+	var auge := Vector3.ZERO
+	var ziel := Vector3.ZERO
+	if art == "schott":
+		for s in b.schotte:
+			if s.von == BunkerPlan.EINGANG and s.nach == BunkerPlan.BRECHER:
+				s.oeffnen()
+				Engine.time_scale = 8.0
+				for i in 40:
+					await process_frame
+				Engine.time_scale = 1.0
+				var vorne := s.global_basis.z.normalized()
+				var quer := s.global_basis.x.normalized()
+				var seite := 1.0 if BunkerPlan.bereich_von(s.global_position + vorne * 3.0) == BunkerPlan.BRECHER else -1.0
+				for v: Vector2 in [Vector2(-0.8, 2.6), Vector2(0.9, 3.4), Vector2(0.1, 5.2)]:
+					orte.append(s.global_position + vorne * seite * v.y + quer * v.x)
+				auge = s.global_position - vorne * seite * 4.2 + quer * 0.9
+				ziel = s.global_position + Vector3(0, 2.0, 0)
+	elif art == "kammer":
+		var tor: Vector3 = b.nebenraeume.kammer_tore["gold"][0]
+		var n: Vector3 = b.nebenraeume.kammer_tore["gold"][1]
+		orte.append(tor + n * 2.2 + n.cross(Vector3.UP) * 0.5)
+		orte.append(tor + n * 3.6 - n.cross(Vector3.UP) * 0.7)
+		auge = tor - n * 3.4 + n.cross(Vector3.UP) * 0.6
+		ziel = tor + Vector3(0, 1.75, 0)
+	else:
+		var nr := b.nebenraeume
+		var z0: Vector3 = nr.ausgangsziele[0]
+		orte.append(z0 + Vector3(2.0, 0, 1.0))
+		orte.append(z0 + Vector3(-1.5, 0, 3.0))
+		var lampe := nr.ausgangslampen[0]
+		var mitte := (lampe.global_position + nr.ausgangslampen[1].global_position) / 2.0
+		auge = Vector3(mitte.x - 1.2, mitte.y - 2.2, mitte.z + 5.0)
+		ziel = Vector3(mitte.x - 1.2, mitte.y - 0.6, mitte.z)
+	for o in orte:
+		var werte := {"sorte": ZombieKoerper.VARIANTEN[0], "leben": 500.0, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": b.spieler}
+		var z := Zombie.new().einrichten(werte)
+		b.add_child(z)
+		z.global_position = o
+		z.reset_physics_interpolation()
+		z._aufgetaucht()
+		z.set_physics_process(false)
+		b.regie.anmelden(z)
+	var hin := ziel - (auge + Vector3(0, 1.62, 0))
+	var boden := auge.y
+	wahl["ansichten"] = "schleuse_%s:%.2f:%.2f:%.1f:%.1f:%.2f" % [art, auge.x, auge.z, rad_to_deg(atan2(-hin.x, -hin.z)),
+		rad_to_deg(asin(hin.normalized().y)), boden]
+	for i in 6:
+		await process_frame
+	for l in b.find_children("*", "Wetterlampe", true, false):
+		(l as Wetterlampe).neu_zaehlen()
+	for sch in b.find_children("*", "Spaehschirm", true, false):
+		(sch as Spaehschirm).neu_zeigen()
 
 
 ## Geisterschicht fürs Foto: Lampe aus (lampe=0), Stromausfall bis zur Dunkelheit (ausfall=1), Schemen vor dem

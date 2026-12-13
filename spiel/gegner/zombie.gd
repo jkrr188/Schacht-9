@@ -886,6 +886,22 @@ func _taumeln(zone: StringName, richtung: Vector3) -> void:
 		_spiele("HitReact", 1.3)
 
 
+## Wetterdüse (maps/bunker/schleuse): Ein Luftstoß schiebt ihn mit tempo (m/s, klingt schnell ab) weg und reißt ihn
+## aus einem Schlag, der noch nicht sitzt. Bosse stehen fest.
+func wegblasen(richtung: Vector3, tempo: float) -> void:
+	if boss or zustand == Zustand.TOT or zustand == Zustand.AUFTAUCHEN:
+		return
+	var flach := Vector3(richtung.x, 0.0, richtung.z)
+	if flach.length() < 0.01:
+		return
+	_festgenietet = 0.0
+	_stoss = flach.normalized() * tempo
+	_stolpern = 0.6
+	_taumel_ab = _uhr + TAUMEL_SPERRE
+	if zustand == Zustand.ANGRIFF and not _schlag_gesetzt:
+		_angriff_ende()
+
+
 ## Nahkampf: Ein Schlag lässt ihn taumeln, auch wenn der Schaden allein dafür nicht reicht (wucht 1 = ein harter
 ## Treffer, mehr stößt weiter). Kurz danach ist er wie sonst standfest.
 func stossen(richtung: Vector3, wucht: float) -> void:

@@ -42,11 +42,35 @@ func bauen(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: fl
 ## Wandstück statt Regal: füllt den Durchgang bündig mit der Wand (Stoff und Sockel wie die Wand daneben) und hat
 ## keinen Griff. Geöffnet wird von außen (oeffnen), z. B. durch ein Zahlenschloss. tiefe = Wanddicke.
 func bauen_wand(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: float, ebene: int, wand: Material, sockel: Material,
-		sockel_hoehe: float, tiefe := 0.4) -> void:
+		sockel_hoehe: float, tiefe := 0.4, fenster := 0.0) -> void:
 	_grund(b, mitte, normale, breite, hoehe)
-	_teil(_blatt, Vector3(0, hoehe / 2.0, -tiefe / 2.0), Vector3(breite, hoehe, tiefe), wand, ebene)
+	if fenster > 0.0:
+		_bullauge(breite, hoehe, tiefe, fenster, wand, ebene)
+	else:
+		_teil(_blatt, Vector3(0, hoehe / 2.0, -tiefe / 2.0), Vector3(breite, hoehe, tiefe), wand, ebene)
 	if sockel and sockel_hoehe > 0.0:
 		_teil(_blatt, Vector3(0, minf(sockel_hoehe, hoehe) / 2.0, 0.02), Vector3(breite, minf(sockel_hoehe, hoehe), 0.04), sockel, ebene, false)
+
+
+## Wandstück mit quadratischem Guckfenster (Kantenlänge fenster, Mitte auf Augenhöhe): vier Blöcke um das Loch,
+## Panzerglas darin und ein Rahmen auf beiden Seiten. Die Kollision bleibt ein ganzer Block.
+func _bullauge(breite: float, hoehe: float, tiefe: float, fenster: float, wand: Material, ebene: int) -> void:
+	var y := minf(1.6, hoehe - fenster)
+	var unten := y - fenster / 2.0
+	var oben := hoehe - (y + fenster / 2.0)
+	var seite := (breite - fenster) / 2.0
+	var z := -tiefe / 2.0
+	_teil(_blatt, Vector3(0, unten / 2.0, z), Vector3(breite, unten, tiefe), wand, ebene)
+	_teil(_blatt, Vector3(0, hoehe - oben / 2.0, z), Vector3(breite, oben, tiefe), wand, ebene)
+	for s: float in [-1.0, 1.0]:
+		_teil(_blatt, Vector3(s * (fenster + seite) / 2.0, y, z), Vector3(seite, fenster, tiefe), wand, ebene)
+	_teil(_blatt, Vector3(0, y, z), Vector3(fenster, fenster, 0.03), Stoffe.glas(Color(0.4, 0.62, 0.6, 0.22)), ebene, false)
+	var messing := Stoffe.metall(Color(0.55, 0.42, 0.2), 0.35, 1.0)
+	var rand := 0.07
+	for flaeche: float in [0.02, -tiefe - 0.02]:
+		for s: float in [-1.0, 1.0]:
+			_teil(_blatt, Vector3(0, y + s * (fenster + rand) / 2.0, flaeche), Vector3(fenster + rand * 2.0, rand, 0.04), messing, ebene, false)
+			_teil(_blatt, Vector3(s * (fenster + rand) / 2.0, y, flaeche), Vector3(rand, fenster, 0.04), messing, ebene, false)
 
 
 func _grund(b: Bunker, mitte: Vector3, normale: Vector3, breite: float, hoehe: float) -> void:
