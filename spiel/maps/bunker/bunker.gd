@@ -624,7 +624,7 @@ func _schott_offen(s: Schott) -> void:
 	if offen.has(BunkerPlan.KAUE) and offen.has(BunkerPlan.KRATER) and not nebenraeume.osttor.offen:
 		nebenraeume.osttor.oeffnen()
 		if hud:
-			hud.ansage("Oststeg offen · Kaue ↔ Förderinsel")
+			hud.ansage(tr("Oststeg offen · Kaue ↔ Förderinsel"))
 	else:
 		navigation_backen()
 

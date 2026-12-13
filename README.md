@@ -460,7 +460,8 @@ neu belegen; mit dem Gamepad geht es ab Werk wie oben unter „Tastenbelegung un
 ```bash
 export GODOT=/pfad/zu/Godot_v4.7.2-stable_linux.x86_64           # optional; sonst sucht/lädt bauen.py Godot selbst
 $GODOT --path spiel                                                # im Editor öffnen bzw. starten
-python3 pruefen.py                                                 # alle Tests, streng: jeder Skriptfehler zählt als rot
+python3 pruefen.py                                                 # alle Tests, streng: jeder Skriptfehler zählt als rot (rund 1,5 min)
+$GODOT --headless --fixed-fps 60 --path spiel --script res://tests/test_ablauf.gd -- nur=quest_allein   # nur ein Teil des Ablauftests
 python3 messen.py                                                  # Leistung im Bunker: fps und GPU-Zeit je Grafikstufe und Arbeitsschritt
 python3 bauen.py                                                   # App exportieren → build/schacht-9.zip
 python3 bauen.py --windows                                         # nur für Freunde mit Windows → build/WINDOWS-Schacht9-fuer-Freunde.zip

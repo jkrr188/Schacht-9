@@ -77,7 +77,9 @@ func _alle() -> void:
 	if tonspur:
 		for spieler in tonspur.find_children("*", "AudioStreamPlayer", false, false):
 			(spieler as AudioStreamPlayer).stop()
-	for i in 4:
+	# Der Audiothread läuft nach der Uhr: mit --fixed-fps vergehen ein paar Bilder in Millisekunden, darum echte Zeit
+	var bis := Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < bis:
 		await process_frame
 	if fehler == 0:
 		print("Alle Tests bestanden (%d Prüfungen)" % anzahl)

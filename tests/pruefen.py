@@ -22,8 +22,9 @@ FEHLERZEICHEN = ("SCRIPT ERROR", "Parse Error", "Compile Error", "ERROR:")
 
 
 def godot_test(godot: str, skript: str) -> bool:
-    lauf = subprocess.run([godot, "--headless", "--path", str(SPIEL), "--script", skript],
-                          capture_output=True, text=True, timeout=600)
+    # --fixed-fps 60: jedes Bild rechnet 1/60 s Spielzeit, ohne auf die Uhr zu warten (test_ablauf wartet in Spielzeit)
+    lauf = subprocess.run([godot, "--headless", "--fixed-fps", "60", "--path", str(SPIEL), "--script", skript],
+                          capture_output=True, text=True, timeout=900)
     ausgabe = lauf.stdout + lauf.stderr
     fehler = [z for z in ausgabe.splitlines() if any(f in z for f in FEHLERZEICHEN)]
     zusammenfassung = [z for z in ausgabe.splitlines() if "Prüfungen" in z or "FEHLER" in z]

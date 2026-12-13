@@ -73,7 +73,7 @@ func beschossen(_punkt: Vector3, _richtung: Vector3, _wucht: float) -> void:
 
 
 func anschlagen() -> void:
-	var jetzt := Time.get_ticks_msec() / 1000.0
+	var jetzt := float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second   # Spielzeit, nicht die Uhr
 	if jetzt < _gesperrt_bis:
 		return
 	_gesperrt_bis = jetzt + 0.35

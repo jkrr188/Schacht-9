@@ -22,7 +22,7 @@ func vorbereiten(sp: Spieler) -> void:
 	stufe = Resonanz.naechste_stufe(w.resonanz, w.resonanz_stufe, art) if w else 1
 	if w and Waffe.SIEGEL.has(w.relikt):
 		stufe = 2 if w.resonanz_stufe == 1 else 0
-		text = "%s · %s II" % [w.relikt,Waffe.SIEGEL[w.relikt]]
+		text = "%s · %s II" % [Sprache.t(w.relikt), Sprache.t(Waffe.SIEGEL[w.relikt])]
 		kosten = Resonanz.preis(2) + 5000 if konto else 0
 		return
 	var name := Resonanz.name_von(art)

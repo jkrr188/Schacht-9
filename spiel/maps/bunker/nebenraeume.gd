@@ -110,8 +110,8 @@ func _kammer(id: String) -> void:
 	h.benutzt.connect(_schalten.bind(t,h))
 	bau.block(h.position,Vector3(0.23,0.42,0.25),_stahl,false)
 	bau.block(h.position - basis.x*0.15,Vector3(0.1,0.28,0.1),Stoffe.leucht(farbe,1.5),false)
-	_leuchtkasten(daten[0].to_upper(), tor + Vector3.UP * 3.04, n, 2.8, farbe, 0.36)
-	var k := _punkt(tor + n * 0.34 + Vector3.UP * 1.4, daten[0] + " · 1 Universalschlüssel")
+	_leuchtkasten(Sprache.t(daten[0]).to_upper(), tor + Vector3.UP * 3.04, n, 2.8, farbe, 0.36)
+	var k := _punkt(tor + n * 0.34 + Vector3.UP * 1.4, Sprache.t("%s · 1 Universalschlüssel") % Sprache.t(daten[0]))
 	k.pruefung = _pruefen.bind(id)
 	t.griff = k
 	if id == "eis":
@@ -162,7 +162,7 @@ func _schalten(sp: Spieler, t: Geheimtuer, h: Kaufpunkt) -> void:
 
 func _pruefen(_sp: Spieler, id: String) -> String:
 	if schluessel == 0:
-		return KAMMERN[id][0] + " · Schlüssel am Förderkorb kaufen"
+		return Sprache.t("%s · Schlüssel am Förderkorb kaufen") % Sprache.t(KAMMERN[id][0])
 	return ""
 
 
@@ -180,7 +180,7 @@ func _oeffnen(_sp: Spieler, id: String, tuer: Geheimtuer, k: Kaufpunkt) -> void:
 			teil.reparent(bunker.raumschlaf.halter[bereich])
 	tuer.oeffnen()
 	_preise()
-	bunker.hud.ansage(KAMMERN[id][0] + " · Schlüssel übrig: %d" % schluessel, KAMMERN[id][3])
+	bunker.hud.ansage(Sprache.t("%s · Schlüssel übrig: %d") % [Sprache.t(KAMMERN[id][0]), schluessel], KAMMERN[id][3])
 
 
 func _nehmen(sp: Spieler, id: String, fund: MeshInstance3D) -> void:
@@ -195,7 +195,7 @@ func _nehmen(sp: Spieler, id: String, fund: MeshInstance3D) -> void:
 			sp.gesundheit.maximum += 20
 			sp.gesundheit.heilen(20)
 		"gold": bunker.regie.welle_beginnt.connect(_dividende)
-	bunker.hud.ansage(KAMMERN[id][1], KAMMERN[id][3])
+	bunker.hud.ansage(Sprache.t(KAMMERN[id][1]), KAMMERN[id][3])
 
 
 func _pakt(_z: Zombie, _zone: StringName) -> void:
@@ -221,12 +221,12 @@ func _kaufen(_sp: Spieler) -> void:
 	schluessel += 1
 	gekauft += 1
 	_preise()
-	bunker.hud.ansage("Universalschlüssel × %d" % schluessel, GLUT)
+	bunker.hud.ansage(Sprache.t("Universalschlüssel × %d") % schluessel, GLUT)
 
 
 func _preise() -> void:
 	for k in automaten:
-		k.text = "Schlüssel kaufen · Besitz %d" % schluessel
+		k.text = Sprache.t("Schlüssel kaufen · Besitz %d") % schluessel
 		k.kosten = 1250 + 750 * gekauft
 		k.aktiv = schluessel + offen.size() < KAMMERN.size()
 
@@ -244,7 +244,7 @@ func _schleuse() -> void:
 		_req("kiste_stahl", podest + Vector3.UP * 1.1, 0, {}, false, Vector3.ONE * 1.1)
 		var titel: String = ["+10 Leben", "+250 Punkte", "+5 % Sprint"][i]
 		_leuchtkasten(titel, podest + Vector3(0, 0.79, 0.38), Vector3.BACK, 1.12, farbe, 0.24)
-		var k := _punkt(podest + Vector3.UP * 1.36, "Eine Startkiste wählen · " + titel)
+		var k := _punkt(podest + Vector3.UP * 1.36, Sprache.t("Eine Startkiste wählen · %s") % Sprache.t(titel))
 		k.benutzt.connect(_auswahl.bind(i))
 		startwahl.append(k)
 	_leuchtkasten("01   /   WÄHLE EINE KISTE   →", p + Vector3(5.25, 2.45, 0.45), Vector3.BACK, 4.1, GLUT)
@@ -273,7 +273,7 @@ func _schleuse() -> void:
 
 
 func freigeben() -> void:
-	bunker.hud.ansage("Extraction · Startschleuse  /  Weiterforschen · Schwarzmarkt", TUERKIS)
+	bunker.hud.ansage(Sprache.t("Extraction · Startschleuse  /  Weiterforschen · Schwarzmarkt"), TUERKIS)
 	if labor:
 		labor.aktiv = true
 	if Tonband.besitzer == 0 or Tonband.besitzer == bunker.get_instance_id():
@@ -294,7 +294,7 @@ func _abfahrt(_sp: Spieler) -> void:
 		bunker.regie.evakuieren()
 	else:
 		bestaetigen_bis = bunker.regie.statistik.zeit + 6.0
-		bunker.hud.ansage("Noch einmal bestätigen, um die Runde zu beenden", TUERKIS)
+		bunker.hud.ansage(Sprache.t("Noch einmal bestätigen, um die Runde zu beenden"), TUERKIS)
 
 
 func _forschen(sp: Spieler) -> void:
@@ -306,7 +306,7 @@ func _forschen(sp: Spieler) -> void:
 			sp.gesundheit.maximum += 8
 			sp.gesundheit.heilen(8)
 		0: sp.gesundheit.rate += 1.5
-	bunker.hud.ansage("Versuchsreihe %d · %s" % [rang,labor.text], TUERKIS)
+	bunker.hud.ansage(Sprache.t("Versuchsreihe %d · %s") % [rang, Sprache.t(labor.text)], TUERKIS)
 	labor.kosten += 2500
 	labor.text = ["Impuls · +8 % Grundschaden","Gewebe · +8 Leben","Serum · +1,5 Heilung/s"][rang % 3]
 
@@ -320,7 +320,7 @@ func _auswahl(sp: Spieler, i: int) -> void:
 			sp.gesundheit.heilen(10)
 		1: bunker.konto.gutschrift(250)
 		2: sp.sprint_faktor *= 1.05
-	bunker.hud.ansage("Gleis Null · Suche das gelbe Siegel im Lokschuppen", GLUT)
+	bunker.hud.ansage(Sprache.t("Gleis Null · Suche das gelbe Siegel im Lokschuppen"), GLUT)
 	if Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
 		Tonband.sprechen(bunker, "Gold marks your next objective. Find the recorder here. The crystal remembers voices. The machines run on them.")
 
@@ -342,7 +342,7 @@ func start() -> void:
 	bunker.add_child(torlaut)
 	torlaut.finished.connect(torlaut.queue_free)
 	torlaut.play()
-	bunker.hud.ansage("Schicht 09 · 42 eingefahren. Keiner zurück.\nStartkisten rechts · 1 Schlüssel erhalten", GLUT)
+	bunker.hud.ansage(Sprache.t("Schicht 09 · 42 eingefahren. Keiner zurück.\nStartkisten rechts · 1 Schlüssel erhalten"), GLUT)
 
 
 func _markt() -> void:
@@ -381,9 +381,9 @@ func _markt() -> void:
 
 func _ausgang(x: float, titel: String, ziel: Vector3, gebiet: int) -> void:
 	var p := _wand("n", x)
-	_leuchtkasten("↑ " + titel.to_upper(), p + Vector3.UP * 2.6, Vector3.BACK, 3.2, TUERKIS)
+	_leuchtkasten("↑ " + Sprache.t(titel).to_upper(), p + Vector3.UP * 2.6, Vector3.BACK, 3.2, TUERKIS)
 	bau.block(p + Vector3.UP * 1.22, Vector3(2.1, 2.44, 0.15), _stahl, false)
-	var k := _punkt(p + Vector3(0, 1.4, 0.3), "Zurück · " + titel)
+	var k := _punkt(p + Vector3(0, 1.4, 0.3), Sprache.t("Zurück · %s") % Sprache.t(titel))
 	k.pruefung = _ausgang_frei.bind(gebiet)
 	k.benutzt.connect(_fahrt.bind(ziel))
 	# Schleuse mit Blick: Lampe über der Tür zählt am Ankunftsort, der Spähschirm daneben zeigt ihn von oben
@@ -419,9 +419,9 @@ func _station(von: String, nach: String, titel: String) -> void:
 	var p := _mitte() - n * (_r.size.x if n == Vector3.RIGHT else _r.size.y) * 0.5
 	if von == "galerie":
 		p.z -= 1.35
-	_leuchtkasten("⇄ " + titel.to_upper(), p + Vector3.UP * 2.1, n, 2.1, TUERKIS, 0.34)
+	_leuchtkasten("⇄ " + Sprache.t(titel).to_upper(), p + Vector3.UP * 2.1, n, 2.1, TUERKIS, 0.34)
 	_req("alarmkasten", p + Vector3.UP * 1.25, 90 if n == Vector3.RIGHT else 0, {}, false)
-	var k := _punkt(p + n * 0.3 + Vector3.UP * 1.4, "Resonanzsprung · " + titel)
+	var k := _punkt(p + n * 0.3 + Vector3.UP * 1.4, Sprache.t("Resonanzsprung · %s") % Sprache.t(titel))
 	k.pruefung = _frei.bind(BunkerPlan.raum(nach).bereich)
 	k.benutzt.connect(_fahrt.bind(_ziel(nach)))
 	sprungziele.append([p, _ziel(nach)])
@@ -516,7 +516,7 @@ func _anlassen(_sp: Spieler) -> void:
 	restladung = 6
 	bunker.regie.kill.connect(_laden)
 	Tarnung.laerm(bunker.get_tree(), generator.global_position, 32)
-	bunker.hud.ansage("Die Maschinen laufen mit den Stimmen der Toten. Halte die Lohnhalle!", GLUT)
+	bunker.hud.ansage(Sprache.t("Die Maschinen laufen mit den Stimmen der Toten. Halte die Lohnhalle!"), GLUT)
 
 
 func _laden(_z: Zombie, _zone: StringName) -> void:
@@ -525,13 +525,13 @@ func _laden(_z: Zombie, _zone: StringName) -> void:
 		return
 	restladung -= 1
 	if restladung > 0:
-		bunker.hud.ansage("Notstrom · %d / 6 Echos" % (6 - restladung), GLUT)
+		bunker.hud.ansage(Sprache.t("Notstrom · %d / 6 Echos") % (6 - restladung), GLUT)
 		return
 	bunker.regie.kill.disconnect(_laden)
 	if offen.size() + schluessel < KAMMERN.size():
 		schluessel += 1
 		_preise()
-		bunker.hud.ansage("Notstrom online · +1 Universalschlüssel", TUERKIS)
+		bunker.hud.ansage(Sprache.t("Notstrom online · +1 Universalschlüssel"), TUERKIS)
 	else:
 		bunker.konto.gutschrift(1250)
-		bunker.hud.ansage("Notstrom online · +1250 Punkte", TUERKIS)
+		bunker.hud.ansage(Sprache.t("Notstrom online · +1250 Punkte"), TUERKIS)

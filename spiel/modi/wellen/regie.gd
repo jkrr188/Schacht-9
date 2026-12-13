@@ -114,7 +114,7 @@ func _naechste_welle() -> void:
 		zu_spawnen += ceili(zu_spawnen * minf(0.35, 0.02 * (welle - 5)))
 		if welle % 5 == 2:
 			sonderwelle = "HETZJAGD" if welle % 10 == 7 else "STIMMENFANG"
-			bunker.hud.ansage(sonderwelle + (" · Sprinter" if sonderwelle == "HETZJAGD" else " · Horcher und Schreier"), Color("ff9158"))
+			bunker.hud.ansage(tr("HETZJAGD · Sprinter") if sonderwelle == "HETZJAGD" else tr("STIMMENFANG · Horcher und Schreier"), Color("ff9158"))
 	_bis_naechster = 1.5
 	bunker.spieler.tarnung.neu_wittern()   # neue Zombies streifen erst wieder weit herum
 	laeuft = true

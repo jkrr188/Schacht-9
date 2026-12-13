@@ -149,6 +149,12 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.
 - `pruefen.py` wertet jede Godot-Zeile mit `ERROR:` oder `SCRIPT ERROR` als rot, auch Warnungen beim Beenden.
+  Es startet Godot mit `--fixed-fps 60`: Jedes Bild rechnet 1/60 s Spielzeit, ohne auf die Uhr zu warten. `test_ablauf`
+  wartet darum in Spielzeit (`warte`, `warte_bis`; `warte_bis` gibt erst nach Spielzeit und Uhrzeit auf), nie mit eigenen
+  Schleifen über `Time.get_ticks_msec`. Spielmechanik misst Zeit in Spielzeit (`tarnung.uhr`, Physikbilder), nicht nach
+  der Uhr, sonst läuft sie im Test langsamer. Einzeltest: `godot --headless --fixed-fps 60 --path spiel --script
+  res://tests/test_ablauf.gd -- nur=quest_allein`. Teile im großen Bunker räumen am Ende ihre Zombies weg, sonst
+  erwischt die Welle den Spieler in einem späteren Teil (zufällig rot).
 - Jede Lampe beleuchtet nur die Render-Ebene ihres Bereichs (`Bunker.ebene_von`), sonst scheint Licht durch Wände. Neue Lampen über `Beleuchtung`
   als direkte Kinder der Map: Der `Lichtblick` hängt sie unter einen Halter je Bereich und schaltet sie aus, solange man den
   Bereich nicht sieht. Kurzlebige Effekte (Partikel, Zahlen) ohne Schatten, sonst zeichnet jede Schattenlampe neu.

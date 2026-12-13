@@ -309,7 +309,7 @@ func hindernis_fuer(w: Waffe, stufe: int) -> String:
 	if w and not w.relikt.is_empty() and stufe == 2 and etagensiege.is_valid():
 		var siege: int = etagensiege.call()
 		if siege < 2:
-			return "Relikt II · %d / 2 Etagenbosse besiegt" % siege
+			return tr("Relikt II · %d / 2 Etagenbosse besiegt") % siege
 	if strom_da.is_valid() and not strom_da.call():
 		return "Kein Strom"
 	if beschaeftigt:

@@ -40,20 +40,20 @@ func bosskern(z: Zombie) -> void:
 	for id: String in angebote:
 		_beschriften(id)
 	var info := "Relikt II an der Resonanzkammer verfügbar" if siege == 2 else "Im Geheimraum gegen ein Relikt tauschen"
-	bunker.hud.ansage("Bosskern × %d · %s" % [kerne,info],Color("ffcd77"))
+	bunker.hud.ansage(Sprache.t("Bosskern × %d · %s") % [kerne, Sprache.t(info)],Color("ffcd77"))
 
 
 func _beschriften(id: String) -> void:
 	var k: Kaufpunkt = angebote[id]
 	var titel: String = FUNDE[id][0]
-	k.text = "%s · %s" % [titel,BONUS[id]]
+	k.text = "%s · %s" % [Sprache.t(titel), Sprache.t(BONUS[id])]
 	if Steuerung.modus == Steuerung.WELLEN:
-		k.text += " · 1 Bosskern" if kerne > 0 else " · Etagenboss ab Welle 5"
+		k.text += Sprache.t(" · 1 Bosskern") if kerne > 0 else Sprache.t(" · Etagenboss ab Welle 5")
 
 
 func _freigabe(sp: Spieler, id: String) -> String:
 	if Steuerung.modus == Steuerung.WELLEN and kerne < 1:
-		return "%s · Bosskern fehlt · Etagenboss ab Welle 5" % FUNDE[id][0]
+		return Sprache.t("%s · Bosskern fehlt · Etagenboss ab Welle 5") % Sprache.t(FUNDE[id][0])
 	return _pruefen(sp,FUNDE[id][1])
 
 
@@ -146,8 +146,8 @@ func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 	_bau(0,1.16,-1.65,Vector3(2.24,0.04,0.95),leucht)
 	var d: Array = FUNDE[id]
 	var modell := _modell(d[1],_p(0,1.66,-1.65),n,d[0])
-	_leuchtkasten(d[0].to_upper(),_p(0,0.85,-1.19),n,2.04,farbe,0.3)
-	_leuchtkasten(Waffe.SIEGEL[d[0]].to_upper() + "  /  +22 % LADEZEIT",_p(0,0.46,-1.19),n,2.02,farbe,0.2)
+	_leuchtkasten(Sprache.t(d[0]).to_upper(),_p(0,0.85,-1.19),n,2.04,farbe,0.3)
+	_leuchtkasten(Sprache.t(Waffe.SIEGEL[d[0]]).to_upper() + Sprache.t("  /  +22 % LADEZEIT"),_p(0,0.46,-1.19),n,2.02,farbe,0.2)
 	var k := Kaufpunkt.new().einrichten("",PREIS,bunker.konto,2.55)
 	k.position = _p(0,1.46,-1.2)
 	k.pruefung = _freigabe.bind(id)
@@ -234,7 +234,7 @@ func _vertrag(sp: Spieler,k: Kaufpunkt) -> void:
 	sp.gesundheit.maximum -= 15
 	sp.gesundheit.wert = minf(sp.gesundheit.wert,sp.gesundheit.maximum)
 	bunker.regie.kill.connect(_praemie)
-	bunker.hud.ansage("Nachtvertrag unterschrieben",GLUT)
+	bunker.hud.ansage(Sprache.t("Nachtvertrag unterschrieben"),GLUT)
 
 
 func _praemie(_z: Zombie, zone: StringName) -> void:
@@ -260,7 +260,7 @@ func _wechsel(_welle := 0) -> void:
 	zuletzt = auswahl[los.randi_range(0,auswahl.size()-1)]
 	muster = _modell(zuletzt,marktort+Vector3(0.52,1.65,0),Vector3.RIGHT)
 	var d := Arsenal.daten(zuletzt)
-	handel.einrichten("Schmuggelware · " + d.name,maxi(3200,d.preis),bunker.konto)
+	handel.einrichten(Sprache.t("Schmuggelware · %s") % Sprache.t(d.name),maxi(3200,d.preis),bunker.konto)
 	handel.aktiv = true
 	handel.pruefung = _handelspruefung
 
@@ -273,4 +273,4 @@ func _handeln(sp: Spieler) -> void:
 	handel.aktiv = false
 	muster.queue_free()
 	sp.arsenal.geben(Arsenal.daten(zuletzt))
-	bunker.hud.ansage("Neue Lieferung zur nächsten Welle",GLUT)
+	bunker.hud.ansage(Sprache.t("Neue Lieferung zur nächsten Welle"),GLUT)
