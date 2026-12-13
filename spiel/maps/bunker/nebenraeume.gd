@@ -12,6 +12,11 @@ const KAMMERN := {
 const TUERKIS := Color("44ebda")
 const Reliquien = preload("res://maps/bunker/reliquien.gd")
 var reliquien: Reliquien
+var ausgang: Kaufpunkt
+var bestaetigen_bis := -1.0
+var labor: Kaufpunkt
+var rang := 0
+var hebel := {}
 var tueren: Array[Geheimtuer] = []
 var offen := {}
 var beute := {}
@@ -39,6 +44,14 @@ func bauen() -> void:
 	_generatoren()
 	_markt()
 	reliquien.markt()
+	if Steuerung.modus == Steuerung.WELLEN:
+		_in("markt")
+		var ort := _wand("o", 4.05) + Vector3.LEFT*0.45
+		_leuchtkasten("R&D   /   35 MIN",ort+Vector3.UP*2.35,Vector3.LEFT,2.15,TUERKIS)
+		_req("steuerpult",ort,-90,{},false,Vector3.ONE*0.65)
+		labor = _punkt(ort + Vector3.UP*1.25 + Vector3.LEFT*0.35,"Impuls · +8 % Grundschaden",6000)
+		labor.aktiv = false
+		labor.benutzt.connect(_forschen)
 	_schleuse()
 	# Alte Stationen bekommen nach dem ersten Besuch einen direkten Rückweg.
 	_pendel("balkon_ost", "balkon_sued", "Kaue", "Reaktor")
@@ -63,21 +76,31 @@ func _kammer(id: String) -> void:
 	var m := _mitte()
 	var gang := BunkerPlan.raum("zugang_" + id)
 	var c: Vector2 = gang.rechteck.get_center()
-	var n := (Vector3(c.x, _y, c.y) - m).normalized()
+	# Die Mitte der Kühlkammer ist gegenüber ihrem Gang versetzt.
+	var richtung := Vector3(c.x, _y, c.y) - m
+	var n := Vector3(signf(richtung.x),0,0) if absf(richtung.x) > absf(richtung.z) else Vector3(0,0,signf(richtung.z))
 	var basis := Basis(Vector3.UP, atan2(n.x, n.z))
-	var tor := m + n * (5.0 * BunkerPlan.SKALA)
+	var tor := Vector3(c.x, _y, c.y) + n * BunkerPlan.SKALA
 	var t := Geheimtuer.new()
 	t.name = "Siegel_" + id
+	t.mit_hebel = true
 	bunker.add_child(t)
-	t.bauen_wand(bunker, tor, n, 2.8, 2.8, bau.ebene, _stahl, Stoffe.leucht(farbe, 1.2), 0.08)
+	t.bauen_wand(bunker, tor, n, 2.84, 2.82, bau.ebene, _stahl, Stoffe.leucht(farbe, 1.2), 0.08)
 	tueren.append(t)
+	var h := _punkt(tor + basis * Vector3(1.24,1.3,-1.23), "Schott schließen")
+	hebel[id] = h
+	h.aktiv = false
+	h.pruefung = _hebel_frei.bind(t)
+	h.benutzt.connect(_schalten.bind(t,h))
+	bau.block(h.position,Vector3(0.23,0.42,0.25),_stahl,false)
+	bau.block(h.position - basis.x*0.15,Vector3(0.1,0.28,0.1),Stoffe.leucht(farbe,1.5),false)
 	_leuchtkasten(daten[0].to_upper(), tor + Vector3.UP * 3.04, n, 2.8, farbe, 0.36)
 	var k := _punkt(tor + n * 0.34 + Vector3.UP * 1.4, daten[0] + " · 1 Universalschlüssel")
 	k.pruefung = _pruefen.bind(id)
 	t.griff = k
 	if id == "eis":
 		var klopfen := _schreck("tuer", tor, -90)
-		t.geoeffnet.connect(klopfen.queue_free)
+		t.geoeffnet.connect(klopfen.queue_free, CONNECT_ONE_SHOT)
 	k.benutzt.connect(_oeffnen.bind(id, t, k))
 	for seite: float in [-1, 1]:
 		bau.block(tor + basis * Vector3(1.43 * seite, 1.4, 0.07), Vector3(0.09, 2.8, 0.14), Stoffe.leucht(farbe, 0.75), false, rad_to_deg(basis.get_euler().y), false)
@@ -95,6 +118,28 @@ func _kammer(id: String) -> void:
 	bau.kollision(Transform3D(basis,m-n*1.65+Vector3.UP*0.58),Vector3(2.2,1.16,0.9))
 
 
+func _hebel_frei(sp: Spieler, t: Geheimtuer) -> String:
+	if t.to_local(sp.global_position).z >= -0.8:
+		return "-"
+	if t.fahrt and t.fahrt.is_running():
+		return "Schott fährt"
+	if t.offen:
+		for z in bunker.regie.lebend:
+			if is_instance_valid(z):
+				var p := t.to_local(z.global_position)
+				if absf(p.x) < 2.3 and absf(p.z) < 1.3 and absf(p.y) < 3:
+					return "Durchgang belegt"
+	return ""
+
+
+func _schalten(_sp: Spieler, t: Geheimtuer, h: Kaufpunkt) -> void:
+	if t.offen:
+		t.schliessen()
+	else:
+		t.oeffnen()
+	h.text = "Schott schließen" if t.offen else "Schott öffnen"
+
+
 func _pruefen(_sp: Spieler, id: String) -> String:
 	if schluessel == 0:
 		return KAMMERN[id][0] + " · Schlüssel am Förderkorb kaufen"
@@ -105,6 +150,7 @@ func _oeffnen(_sp: Spieler, id: String, tuer: Geheimtuer, k: Kaufpunkt) -> void:
 	k.aktiv = false
 	schluessel -= 1
 	offen[id] = true
+	hebel[id].aktiv = true
 	beute[id].aktiv = true
 	var ab := bunker.get_child_count()
 	reliquien.ausstellen(id,tuer.global_basis.z,KAMMERN[id][3])
@@ -182,6 +228,14 @@ func _schleuse() -> void:
 		k.benutzt.connect(_auswahl.bind(i))
 		startwahl.append(k)
 	_leuchtkasten("01   /   WÄHLE EINE KISTE   →", p + Vector3(5.25, 2.45, 0.45), Vector3.BACK, 4.1, GLUT)
+	if Steuerung.modus == Steuerung.WELLEN:
+		var ort := p + Vector3(-3.9,1.35,0.5)
+		bau.block(ort - Vector3.UP*0.36,Vector3(1.25,1.98,0.66),_stahl)
+		bau.block(ort + Vector3.BACK*0.35,Vector3(0.91,0.42,0.04),Stoffe.leucht(TUERKIS,1.4),false)
+		_leuchtkasten("EXIT   /   35 MIN",ort + Vector3.UP*1.1,Vector3.BACK,2.1,TUERKIS)
+		ausgang = _punkt(ort + Vector3.BACK*0.43,"Extraction")
+		ausgang.pruefung = _abfahrt_frei
+		ausgang.benutzt.connect(_abfahrt)
 	var warn := Stoffe.leucht(Color("ff641e"), 1.7)
 	for seite: float in [-1, 1]:
 		var rand := p + Vector3.RIGHT * seite * 2.45
@@ -198,6 +252,45 @@ func _schleuse() -> void:
 	_schein(BunkerPlan.SCHACHT + Vector3(0, 4.6, 4.3), GLUT, 1.7, 7)
 
 
+func freigeben() -> void:
+	bunker.hud.ansage("Extraction · Startschleuse  /  Weiterforschen · Schwarzmarkt", TUERKIS)
+	if labor:
+		labor.aktiv = true
+	if Tonband.besitzer == 0 or Tonband.besitzer == bunker.get_instance_id():
+		Tonband.sprechen(bunker, "Evacuation available at the supply cases. Stay for experimental upgrades in the black market.")
+
+
+func _abfahrt_frei(sp: Spieler) -> String:
+	if not bunker.regie.ausfahrt:
+		return "Extraction ab 35 Minuten"
+	if bunker.regie.endkampf or sp.platz != null:
+		return "Erst Kampf beenden oder absteigen"
+	ausgang.text = "Bestätigen · Runde beenden" if bunker.regie.statistik.zeit < bestaetigen_bis else "Extraction anfordern"
+	return ""
+
+
+func _abfahrt(_sp: Spieler) -> void:
+	if bunker.regie.statistik.zeit < bestaetigen_bis:
+		bunker.regie.evakuieren()
+	else:
+		bestaetigen_bis = bunker.regie.statistik.zeit + 6.0
+		bunker.hud.ansage("Noch einmal bestätigen, um die Runde zu beenden", TUERKIS)
+
+
+func _forschen(sp: Spieler) -> void:
+	rang += 1
+	sp.anzug.forschung = mini(3, rang)
+	match rang % 3:
+		1: sp.schaden_faktor += 0.08
+		2:
+			sp.gesundheit.maximum += 8
+			sp.gesundheit.heilen(8)
+		0: sp.gesundheit.rate += 1.5
+	bunker.hud.ansage("Versuchsreihe %d · %s" % [rang,labor.text], TUERKIS)
+	labor.kosten += 2500
+	labor.text = ["Impuls · +8 % Grundschaden","Gewebe · +8 Leben","Serum · +1,5 Heilung/s"][rang % 3]
+
+
 func _auswahl(sp: Spieler, i: int) -> void:
 	for k in startwahl:
 		k.aktiv = false
@@ -208,6 +301,8 @@ func _auswahl(sp: Spieler, i: int) -> void:
 		1: bunker.konto.gutschrift(250)
 		2: sp.sprint_faktor *= 1.05
 	bunker.hud.ansage("Gleis Null · Suche das gelbe Siegel im Lokschuppen", GLUT)
+	if Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
+		Tonband.sprechen(bunker, "Gold marks your next objective. Find the recorder here. The crystal remembers voices. The machines run on them.")
 
 
 func start() -> void:
@@ -336,6 +431,7 @@ func _generatoren() -> void:
 		for seite: float in [-1, 1]:
 			bau.block(p + Vector3(seite * 1.1, 0.015, 0), Vector3(0.1, 0.02, 6.7), Stoffe.warnstreifen(), false)
 	var pult := Vector3(1.2, _y, -20.5)
+	_leuchtkasten("NE DIRAJ. RADIO JE JUČER.", pult + Vector3(0,0.64,0.67), Vector3.BACK,1.15,GLUT,0.18)
 	_req("steuerpult", pult, 0, {}, false, Vector3.ONE * 0.7)
 	_leuchtkasten("NOTSTROM   /   6 ECHOS", pult + Vector3.UP * 1.85, Vector3.BACK, 2.4, GLUT, 0.34)
 	generator = _punkt(pult + Vector3.UP * 1.3, "Notstrom starten · 6 Kills in der Lohnhalle für 1 Schlüssel")

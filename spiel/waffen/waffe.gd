@@ -31,6 +31,12 @@ const MAX_EINSCHLAEGE := 4       ## Einschlagspuren pro Schrotschuss (spart Part
 var daten: WaffenDaten           ## die Waffe selbst (Kennung, Name, Modell)
 var werte: WaffenDaten           ## Werte mit Aufsätzen (Kopie der Daten)
 var aufsaetze: Array[String] = []   ## Aufsätze von der Werkbank, höchstens einer pro Platz
+const SIEGEL := {
+	"Vesper IX": "Totengeld", "Null Kelvin": "Stillstand",
+	"Entgleisung": "Geisterzug", "Sender 03:12": "Rücklauf",
+	"Titanenherz": "Notstrom", "Erbsünde": "Vergoldung",
+}
+var _impulse := 0
 var relikt := ""  ## Individueller Name der geborgenen Variante für diese Partie.
 var resonanz := ""               ## Resonanz aus der Resonanzkammer (magie/resonanz.gd), "" = keine
 var resonanz_stufe := 0
@@ -432,6 +438,8 @@ func _schuss_strahlen() -> void:
 		var tot: bool = gegner.treffer(e.menge, e.zone, e.punkt, e.richtung)
 		if resonanz != "":
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
+		if relikt != "" and gegner is Zombie and welt is Bunker:
+			_siegel_treffer(welt, gegner, e, tot)
 		if tot and _lack_id in ["kern", "reaktor", "stoersignal"]:
 			_lack_aufleuchten(Color(1.0, 1.7, 1.9) if _lack_id == "reaktor" else Color(1.85, 1.24, 1.0), 0.55)
 		if sonder == "zerleger" and tot:
@@ -583,7 +591,9 @@ func aufsaetze_setzen(liste: Array) -> void:
 
 ## Name mit Resonanz, z. B. „Sturmgewehr · Singularität II“ (HUD).
 func anzeige_name() -> String:
-	return Resonanz.waffen_name(relikt if relikt != "" else daten.name, resonanz, resonanz_stufe)
+	if SIEGEL.has(relikt):
+		return "%s · %s %s" % [relikt,SIEGEL[relikt],Resonanz.ROEMISCH[resonanz_stufe]]
+	return Resonanz.waffen_name(daten.name, resonanz, resonanz_stufe)
 
 
 ## Lädt die Waffe mit einer Resonanz auf (Kammer oder Waffeneditor). Füllt dabei die Munition auf.
@@ -604,6 +614,11 @@ func resonanz_setzen(art: String, stufe: int) -> void:
 func _werte_neu() -> void:
 	werte = Aufsaetze.werte(daten, aufsaetze)
 	Resonanz.verstaerken(werte, resonanz, resonanz_stufe)
+	if SIEGEL.has(relikt):
+		werte.schaden *= 1.12 if resonanz_stufe == 1 else 1.26
+		werte.nachladezeit *= 1.22
+		if relikt == "Entgleisung":
+			werte.durchschlag += 2 * resonanz_stufe
 	var alt := magazin.groesse
 	magazin.groesse = werte.magazin
 	if magazin.inhalt > magazin.groesse:
@@ -924,3 +939,28 @@ func _lack_aufleuchten(farbe: Color, dauer: float) -> void:
 	eigen.albedo_color = farbe
 	_lack_puls = create_tween()
 	_lack_puls.tween_property(eigen, "albedo_color", Color.WHITE, dauer).set_trans(Tween.TRANS_SINE)
+
+
+# Exklusiver zweiter Effekt über der Basisresonanz. Nur direkte Treffer zählen.
+func _siegel_treffer(b: Bunker, z: Zombie, e: Dictionary, tot: bool) -> void:
+	var st := resonanz_stufe
+	_impulse += 1
+	match relikt:
+		"Vesper IX":
+			if tot and not spieler.tot:
+				spieler.gesundheit.heilen(2.5 * st)
+		"Null Kelvin":
+			if not tot and not z.boss and _impulse % (4 - st) == 0:
+				z.festnieten(0.65 * st)
+		"Entgleisung":
+			if tot and e.zone == &"kopf":
+				magazin.inhalt = mini(magazin.groesse, magazin.inhalt + st)
+		"Sender 03:12":
+			if not tot and _impulse % (6 - st) == 0:
+				Wirkung.echo(b, self, z, e.menge * st, e.zone, e.richtung, 0.65, Color("4dffab"))
+		"Titanenherz":
+			if _impulse % (12 - 2*st) == 0:
+				b.schicht.klangstoss()
+		"Erbsünde":
+			if tot:
+				b.konto.gutschrift((18 if e.zone == &"kopf" else 9) * st)

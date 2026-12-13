@@ -17,6 +17,10 @@ config/icon="res://icon.svg"
 Eingabe="*res://kern/eingabe.gd"
 Tonspur="*res://klang/musik.gd"
 
+[audio]
+
+general/text_to_speech=true
+
 [display]
 
 window/size/viewport_width=1920

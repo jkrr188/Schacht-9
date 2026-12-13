@@ -255,7 +255,7 @@ func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene:
 func _module_pruefen(delta: float) -> void:
 	if anzug == null or _module_l == null:
 		return
-	var stand := "%s|%d|%s" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen]
+	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
@@ -300,6 +300,12 @@ func _module_anbauen() -> void:
 		return
 	if anzug.schild > 0:
 		_schildgeber()
+	if anzug.forschung > 0:
+		var sockel := _teil(_module_r, "versuchsreihe")
+		_kasten(sockel, Vector3(0.104,0.11,0.088),Vector3(0,0,0.12),Stoffe.dunkel(),_ebene)
+		for i in anzug.forschung:
+			var farbe: Color = [Color("5af2e6"),Color("ff993c"),Color("e7faff")][i]
+			_kasten(sockel,Vector3(0.072,0.012,0.009),Vector3(0,0.061,0.096+i*0.024),Stoffe.leucht(farbe,1.7),_ebene)
 	if not anzug.zeichen.is_empty():
 		_meisterzeichen()
 	if anzug.belegt.is_empty():

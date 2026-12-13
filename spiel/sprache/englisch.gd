@@ -5,6 +5,8 @@ extends RefCounted
 ## nach Resten auf Deutsch. Eigene Namen, nichts aus anderen Spielen. „Schacht 9“ bleibt als Name stehen.
 
 const TEXTE := {
+	"Zielen · links lehnen": "Aim · lean left",
+	"Zielen · rechts lehnen": "Aim · lean right",
 	# --- Hauptmenü ---------------------------------------------------------------------------------
 	"SPERRGEBIET  ·  EBENE −9": "RESTRICTED AREA  ·  LEVEL −9",
 	"Forschungsbunker  ·  Zombie-Survival": "Research Bunker  ·  Zombie Survival",

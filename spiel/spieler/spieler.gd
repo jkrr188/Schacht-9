@@ -196,7 +196,25 @@ func blick_drehen(dreh: Vector2) -> void:
 	_rueckzug.x = move_toward(_rueckzug.x, 0.0, absf(dreh.x))
 
 
+var _lehnen := 0.0
+
+
+func _lehnen_pruefen(delta: float) -> void:
+	var ziel := 0.0
+	if platz == null and not tot and waffe and waffe.zielen > 0.5 and Steuerung.ist_gefangen():
+		ziel = Input.get_axis("lehne_l", "lehne_r") * waffe.zielen
+	_lehnen = move_toward(_lehnen, ziel, delta * 6.5)
+	if not is_zero_approx(_lehnen):
+		var start := global_position + Vector3.UP * _kopf_hoehe
+		var ende := start + kopf.global_basis.x * signf(_lehnen) * 0.43
+		var strahl := PhysicsRayQueryParameters3D.create(start, ende, 1, [get_rid()])
+		var kontakt := get_world_3d().direct_space_state.intersect_ray(strahl)
+		if not kontakt.is_empty():
+			_lehnen = signf(_lehnen) * minf(absf(_lehnen), maxf(0, start.distance_to(kontakt.position) - 0.11) / 0.32)
+
+
 func _physics_process(delta: float) -> void:
+	_lehnen_pruefen(delta)
 	tarnung.uhr += delta
 	if platz != null:
 		_mitfahren(delta)
@@ -308,7 +326,8 @@ func _process(delta: float) -> void:
 	var fuesse := get_global_transform_interpolated().origin
 	kopf.global_position = fuesse + Vector3(0, _kopf_hoehe - absf(sin(schritt_phase)) * 0.035 * wipp - ease(_landung, 0.5) * 0.08, 0)
 	kopf.rotation_degrees = Vector3(_blick.y + stoss.x + zittern.x, _blick.x + stoss.y + zittern.y, 0.0)
-	kamera.rotation_degrees.z = _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + stoss.z + zittern.z \
+	kamera.position.x = 0.32 * _lehnen
+	kamera.rotation_degrees.z = -9.0 * _lehnen + _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + stoss.z + zittern.z \
 		+ RUTSCH_NEIGUNG * rutsch + (_todes_neigung if tot else 0.0)
 	# Waffenhaltung und Sichtfeld folgen der Bewegung
 	var lokal := Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * Vector3(velocity.x, 0.0, velocity.z)

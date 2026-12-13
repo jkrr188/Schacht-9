@@ -10,6 +10,7 @@ extends Node
 
 const BELEGUNG := {
 	"vor": [KEY_W], "zurueck": [KEY_S], "links": [KEY_A], "rechts": [KEY_D],
+	"lehne_l": [KEY_Y], "lehne_r": [KEY_X],
 	"springen": [KEY_SPACE], "sprinten": [KEY_SHIFT], "ducken": [KEY_CTRL, KEY_C],
 	"nachladen": [KEY_R], "benutzen": [KEY_E], "vollbild": [KEY_F11], "pause": [KEY_ESCAPE], "grafik": [KEY_F2],
 	"szene": [KEY_F3], "messwerte": [KEY_F4], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
@@ -41,6 +42,8 @@ static var empfindlichkeit_visier := GRUND_EMPFINDLICHKEIT * 0.7
 static var visier_faktor := 0.7                   ## Maus beim Zielen im Verhältnis zur Hüfte
 static var grafik_stufe := Grafik.HOCH
 static var schwierigkeit := Wellen.Stufe.NORMAL   ## gilt ab der nächsten Partie bzw. Welle
+static var guide := true
+static var ausfahrten := 0
 static var modus := WELLEN                        ## Modus im Bunker, wählt das Hauptmenü (nicht gespeichert)
 static var startwaffe := Arsenal.START            ## Kennung der Waffe, mit der man in jede Map startet
 static var nahkampf := Nahkampf.START             ## Nahkampfwaffe (V), mit der man in jede Map startet
@@ -358,6 +361,8 @@ func _laden() -> void:
 	if cfg.load(DATEI) != OK:
 		Einstellungen.anwenden()
 		return
+	guide = bool(cfg.get_value("schacht", "guide", true))
+	ausfahrten = maxi(0, int(cfg.get_value("schacht", "ausfahrten", 0)))
 	Belegung.laden(cfg)
 	Belegung.anwenden()
 	setze_pad_stufe(float(cfg.get_value("pad", "stufe", 1.0)))
@@ -395,6 +400,8 @@ static func _speichern() -> void:
 
 
 static func _eintragen(cfg: ConfigFile) -> void:
+	cfg.set_value("schacht","guide",guide)
+	cfg.set_value("schacht","ausfahrten",ausfahrten)
 	cfg.set_value("maus", "stufe", maus_stufe)
 	cfg.set_value("maus", "visier", visier_faktor)
 	cfg.set_value("maus", "umkehren", blick_umkehren)

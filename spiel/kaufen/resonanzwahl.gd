@@ -13,13 +13,18 @@ func fuer_resonanz(a: String, k: Resonanzkammer, punkte: Konto) -> Resonanzwahl:
 	kammer = k
 	einrichten(Resonanz.name_von(a), Resonanz.preis(1) if punkte else 0, punkte, 2.0)
 	pruefung = _pruefen
-	benutzt.connect(func(sp: Spieler): kammer.aufladen(sp, art, stufe))
+	benutzt.connect(func(sp: Spieler): kammer.aufladen(sp, sp.waffe.resonanz if sp.waffe.relikt != "" else art, stufe))
 	return self
 
 
 func vorbereiten(sp: Spieler) -> void:
 	var w := sp.waffe if sp else null
 	stufe = Resonanz.naechste_stufe(w.resonanz, w.resonanz_stufe, art) if w else 1
+	if w and Waffe.SIEGEL.has(w.relikt):
+		stufe = 2 if w.resonanz_stufe == 1 else 0
+		text = "%s · %s II" % [w.relikt,Waffe.SIEGEL[w.relikt]]
+		kosten = Resonanz.preis(2) + 5000 if konto else 0
+		return
 	var name := Resonanz.name_von(art)
 	if stufe >= Resonanz.STUFEN and w:
 		# Stufe II nennt den Effekt, den sie freischaltet

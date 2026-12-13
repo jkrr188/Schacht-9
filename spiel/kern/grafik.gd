@@ -41,7 +41,7 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 		u.ssr_enabled = stufe <= MITTEL
 		u.ssr_max_steps = [96, 56, 32, 32][stufe] if wie_frueher else SSR_SCHRITTE[stufe]
 		u.ssao_enabled = stufe <= MITTEL
-		u.volumetric_fog_enabled = true
+		u.volumetric_fog_enabled = stufe != LEISTUNG
 		# ohne globale Beleuchtung etwas mehr Grundlicht, damit es nicht absäuft
 		u.ambient_light_energy = (0.25 if stufe <= HOCH else 0.45) * float(u.get_meta("grundlicht", 1.0))   # Geisterschicht: dunkler
 	# Die globale Beleuchtung rechnet auf jeder Stufe in halber Auflösung: Sie ist weich und wird kantenbewusst
@@ -63,7 +63,7 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 	ansicht.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if wie_frueher else NACHGLAETTEN[stufe]
 	if stufe == LEISTUNG:
 		ansicht.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
-		ansicht.scaling_3d_scale = 0.77
+		ansicht.scaling_3d_scale = 0.67
 	else:
 		ansicht.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		ansicht.scaling_3d_scale = 1.0
