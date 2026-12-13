@@ -630,8 +630,17 @@ func teste_fluegel(b: Bunker) -> void:
 	pruefe(spritze != null and BunkerPlan.bereich_von(spritze.global_position) == BunkerPlan.LAZARETT, "Aufbauspritze im Lazarett")
 	if spritze:
 		var vorher := sp.gesundheit.maximum
+		var guide := Grubenplan.new(b)
+		guide.bereich = BunkerPlan.LAZARETT
+		guide.ort = spritze.global_position
+		guide._ortsaufgabe()
+		pruefe(guide.ziel == spritze.global_position and b.anker.bett02.text.contains("000 BPM"), "Injektor markiert, Bett 02 still")
 		pruefe(spritze.benutzen(sp) and is_equal_approx(sp.gesundheit.maximum, vorher + Lazarett.SPRITZE_LEBEN), "Aufbauspritze gibt %d Leben dazu" % int(Lazarett.SPRITZE_LEBEN))
 		pruefe(not spritze.benutzen(sp), "Aufbauspritze gibt es nur einmal")
+		guide._leeren()
+		guide._ortsaufgabe()
+		pruefe(not guide.ziel.is_finite() and b.anker.bett02.text.contains("187 BPM"), "Verbrauchter Injektor ohne Ziel, Bett 02 wach")
+		guide.free()
 		sp.gesundheit.maximum = vorher
 		sp.gesundheit.wert = minf(sp.gesundheit.wert, vorher)
 	# Preise steigen mit dem Weg: Je weiter ein Bereich von der Schachthalle weg liegt, desto teurer sein Schott
@@ -2548,10 +2557,20 @@ func teste_leben(b: Bunker) -> void:
 	var vorher := b.konto.stand
 	var bude: Array = nach_art.call("buechse")
 	pruefe(bude.size() == 10, "zehn Büchsen stehen in der Schießbude")
+	var lotse := Grubenplan.new(b)
+	lotse.bereich = BunkerPlan.KAUE
+	lotse.ort = b.anker.dosenstand + Vector3.LEFT*2
+	lotse._ortsaufgabe()
+	pruefe(lotse.ziel == b.anker.dosenstand, "Schießbude in der Kantine markiert")
 	for i in bude.size():
 		(bude[i] as Schiessding).beschossen(bude[i].global_position, Vector3(1, 0, 0), 30.0)
+		pruefe(b.anker.dosentafel.text.begins_with("%02d / 10" % (i+1)), "Treffer %d auf der Tafel" % (i+1))
 		if i == 0:
 			pruefe(not (bude[9] as Schiessding).freeze, "ein Treffer lässt die Pyramide einstürzen")
+	lotse._leeren()
+	lotse._ortsaufgabe()
+	pruefe(not lotse.ziel.is_finite(),"Erledigte Schießbude verschwindet aus dem Guide")
+	lotse.free()
 	pruefe(s.saetze.bude.fertig and b.konto.stand == vorher + Leben.BUDE_LOHN, "Schießbude geräumt: +%d Punkte" % Leben.BUDE_LOHN)
 	(bude[0] as Schiessding).beschossen(bude[0].global_position, Vector3(1, 0, 0), 30.0)
 	pruefe(b.konto.stand == vorher + Leben.BUDE_LOHN, "der Lohn kommt nur einmal")
@@ -2709,6 +2728,8 @@ func teste_leben(b: Bunker) -> void:
 	var menge := b.get_tree().get_nodes_in_group(Schiessding.GRUPPE).size()
 	pruefe(automat.punkt.benutzen(sp) and b.konto.stand == vorher - Dosenautomat.PREIS and automat.rest == Dosenautomat.VORRAT - 1
 		and b.get_tree().get_nodes_in_group(Schiessding.GRUPPE).size() == menge + 1, "der Automat wirft für %d Punkte eine Dose aus" % Dosenautomat.PREIS)
+	pruefe(sp.schub_bis > sp.tarnung.uhr and not automat.punkt.benutzen(sp) and b.konto.stand == vorher-Dosenautomat.PREIS, "kein Doppelkauf beim Sprintschub")
+	sp.schub_bis = -1.0
 	automat.rest = 0
 	pruefe(automat.punkt.hindernis(sp) == "Automat ist leer", "irgendwann ist der Automat leer")
 	# Zelle 4: aus der Ferne schlägt es gegen die Tür, aus der Nähe ist es still
@@ -2741,6 +2762,19 @@ func teste_leben(b: Bunker) -> void:
 ## Leitsystem: Linien laufen über freien Boden bis in ihren Bereich, Lagepläne hängen, die Geheimkammer steht nicht drauf.
 ## Dazu die Sackgassen der Kristallgrube: Alter Stollen und Krater haben je nur einen Zugang.
 func teste_leitsystem(b: Bunker) -> void:
+	var zeichen := b.get_tree().get_nodes_in_group(&"zechenweg")
+	pruefe(zeichen.size() == 28, "14 doppelseitige Gangtafeln")
+	for g: Array in Zeche.WEGE:
+		var r := BunkerPlan.raum(g[0])
+		var achse := Vector3.BACK if g[1] else Vector3.RIGHT
+		for i in 2:
+			var blick := achse if i == 0 else -achse
+			var gefunden := false
+			for schild: Label3D in zeichen:
+				var p := schild.global_position
+				if (r.rechteck as Rect2).has_point(Vector2(p.x,p.z)) and schild.global_basis.z.dot(blick)>0.99 and schild.text.begins_with(Leitsystem.name_von(g[2+i])) and p.y-r.y>2.3:
+					gefunden = true
+			pruefe(gefunden,"%s Richtung %d beschriftet" % [g[0],i])
 	var karte := b.get_world_3d().navigation_map
 	for bereich in BunkerPlan.NAMEN.size():
 		if BunkerPlan.etage_des_bereichs(bereich) < BunkerPlan.CHEFETAGE:

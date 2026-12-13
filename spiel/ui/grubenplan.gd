@@ -543,7 +543,26 @@ func _kompass() -> void:
 ## Kurze Ortsziele wechseln zurück zur Hauptspur, sobald man weitergeht.
 func _ortsaufgabe() -> void:
 	var n := b.nebenraeume
-	if bereich == BunkerPlan.LOHNHALLE and n.restladung != 0:
+	if bereich == BunkerPlan.LAZARETT and b.anker.has("injektor"):
+		var schrank: Kaufpunkt = b.anker.injektor
+		if schrank.aktiv and ort.distance_squared_to(schrank.global_position) < 121.0:
+			titel = txt("Lazarett · +%d maximales Leben", "Infirmary · +%d max health") % int(Lazarett.SPRITZE_LEBEN)
+			ziel = schrank.global_position
+			var fehlen := schrank.kosten - b.konto.stand
+			hinweis = txt("Grünes Kreuz · noch %d Punkte nötig.", "Green cross · earn %d more points.") % fehlen if fehlen > 0 else txt("Am grünen Kreuz für %d Punkte kaufen.", "Buy at the green cross for %d points.") % schrank.kosten
+	elif bereich == BunkerPlan.KAUE and b.anker.has("dosenstand") and (BunkerPlan.raum("kantine").rechteck as Rect2).has_point(Vector2(ort.x,ort.z)):
+		var automat: Dosenautomat = b.anker.kantinenautomat
+		var stand := b.sammlung.stand("bude")
+		var gesamt := b.sammlung.gesamt("bude")
+		if automat.rest > 0 and ort.distance_squared_to(automat.global_position) < 9.0:
+			titel = txt("Kantine · roter Automat", "Cafeteria · red machine")
+			hinweis = automat.punkt.text if b.spieler.schub_bis <= b.spieler.tarnung.uhr else txt("Sprintschub aktiv", "Sprint boost active")
+			ziel = automat.punkt.global_position
+		elif stand < gesamt and ort.distance_squared_to(b.anker.dosenstand) < 64.0:
+			titel = txt("Schießbude · %d / %d", "Shooting gallery · %d / %d") % [stand,gesamt]
+			hinweis = txt("Leuchtende Dosen treffen · +%d Punkte.", "Hit the glowing cans · +%d points.") % Leben.BUDE_LOHN
+			ziel = b.anker.dosenstand
+	elif bereich == BunkerPlan.LOHNHALLE and n.restladung != 0:
 		titel = txt("Notstrom · 1 Schlüssel", "Backup power · 1 key") if n.schluessel_noetig() else txt("Notstrom · 1250 Punkte", "Backup power · 1,250 points")
 		hinweis = txt("Starte das Pult, dann 6 Kills in der Lohnhalle.", "Start the console, then get 6 kills in the wage hall.") if n.restladung < 0 else txt("In der Lohnhalle bleiben · %d / 6 Kills", "Stay in the wage hall · %d / 6 kills") % (6 - n.restladung)
 		ziel = n.generator.global_position

@@ -2,7 +2,7 @@ class_name Kantine
 extends Grubenbau
 ## Die Kantine hinter der Kaue: klein, niedrig, grün gekachelt. Essensausgabe mit Küchenzeile im Süden (auf dem Herd
 ## steht noch der Eintopf), Tische, der Geburtstagstisch zur 1000. Schicht, Getränkeautomaten, die Schießbude.
-## 16,8 × 15,4 m, 4,2 m hoch. Einzige Tür: Westen (Gang zur Kaue).
+## 16,8 × 15,4 m, 4,2 m hoch. Westen zur Kaue, Osten zur Kältekammer.
 
 const SCHRIFT := Color(0.9, 0.86, 0.7, 0.8)
 
@@ -108,11 +108,15 @@ func _waende() -> void:
 	var automat := Dosenautomat.new().bauen(bunker, bau.ebene)
 	bunker.add_child(automat)
 	automat.global_position = _wand("n", 12.6) + Vector3(0, 0.3, 0.84)
+	bunker.anker["kantinenautomat"] = automat
+	_leuchtkasten("SPRINT  /  %d s" % int(Dosenautomat.DAUER),_wand("n",12.6,2.52),Vector3.BACK,1.26,Color("ffb454"),0.23)
+	_schild("OFFLINE",_wand("n",14.0,2.5),Vector3.BACK,0.0026,Color("d79b7a"),"email")
 	var tv := _schirm(_wand("n", 6.4, 2.25), Vector3(0, 0, 1), 1.6, "tanz")
 	_umschalter(_wand("n", 6.4, 1.3), Vector3(0, 0, 1), [tv])
 	_brett(_wand("w", 3.2, 1.55), Vector3(1, 0, 0))
 	var bude := _wand("o", 4.6, 1.3)
 	_wandbrett(bude, Vector3(-1, 0, 0), 1.4)
+	bunker.anker["dosenstand"] = bude
 	var nummer := 0
 	for reihe in 4:
 		for i in 4 - reihe:
@@ -121,7 +125,22 @@ func _waende() -> void:
 			bunker.sammlung.teil("bude")
 			d.getroffen.connect(bunker.sammlung.treffer.bind("bude"))
 	_leuchtkasten("SCHIESSBUDE", bude + Vector3(0, 1.3, 0), Vector3(-1, 0, 0), 2.0, Color(1.0, 0.7, 0.25), 0.4)
-	_schild("ALLE ZEHN TREFFEN", bude + Vector3(-0.03, 0.88, 0), Vector3(-1, 0, 0), 0.0032, SCHRIFT)
+	# Die Anzeige folgt dem Sammelstand, nicht der Zahl der Schüsse.
+	bau.block(bude+Vector3(-0.06,0.86,0),Vector3(0.1,0.35,2.06),_dunkel,false,0,false)
+	var stand := _fertig_schild("00 / 10     +%d" % Leben.BUDE_LOHN,bude+Vector3(-0.12,0.86,0),Vector3.LEFT,0.0022,Color("ffd083"))
+	stand.shaded = false
+	bunker.anker["dosentafel"] = stand
+	var sammlung := bunker.sammlung
+	sammlung.fortschritt.connect(func(id: String, anzahl: int, gesamt: int):
+		if id == "bude":
+			stand.text = "%02d / %02d     +%d" % [anzahl,gesamt,Leben.BUDE_LOHN]
+			if anzahl == gesamt:
+				stand.modulate = Color("72ffc4")
+	)
+	for seite: float in [-1,1]:
+		bau.block(bude+Vector3(-0.08,0.35,seite*0.83),Vector3(0.16,0.77,0.085),Stoffe.warnstreifen(),false,0,false)
+	# Die Osttür ist ein echtes Schott. Die Ausgabeseite bleibt frei.
+	_leuchtkasten("17   /   −40 °C   ←",_wand("s",-2.5,3.38),Vector3.FORWARD,2.85,Color("70ddff"),0.32)
 	_req("sofa", _ort(0.6, 0, 11.6), 90.0, {"leder": Color(0.3, 0.2, 0.12)})
 	for x: float in [4.4, 12.2]:
 		for z: float in [3.2, 9.4]:

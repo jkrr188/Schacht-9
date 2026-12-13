@@ -44,7 +44,19 @@ func _betten() -> void:
 	bau.block(vorn + Vector3(0, 2.3, 0), Vector3(3.2, 0.03, 0.05), _blech, false, 0.0, false)
 	_schein(_ort(5.4, 1.5, 1.0), Color(1.0, 0.86, 0.6), 0.8, 3.2)
 	_schild("NICHT WECKEN", vorn + Vector3(0, 1.75, 0.02), Vector3(0, 0, 1), 0.0034, Color(0.6, 0.08, 0.06, 0.9), "hand")
-	# Krankenblätter an den Fußenden, Nachttische
+	# Bett 02 hängt an derselben Leitung wie der Injektor. Nach dem Kauf schlägt der Puls wieder.
+	var monitor := vorn + Vector3(0,2.83,0)
+	bau.block(monitor,Vector3(2.46,0.78,0.22),_blech,false,0,false)
+	bau.block(monitor+Vector3.BACK*0.12,Vector3(2.33,0.67,0.04),_dunkel,false,0,false)
+	for x: float in [-0.95,0.95]:
+		_rohr(monitor+Vector3(x,0.39,0),_ort(5.4+x,float(_raum.hoehe),2.5),0.026)
+	var status := _fertig_schild("02    /    000 BPM",monitor+Vector3(0,0.17,0.15),Vector3.BACK,0.0022,Color("ff8867"))
+	status.shaded = false
+	var spur := _fertig_schild("──────────────",monitor+Vector3(0,-0.12,0.15),Vector3.BACK,0.0021,Color("ff8867"))
+	spur.shaded = false
+	bunker.anker["bett02"] = status
+	bunker.anker["pulslinie"] = spur
+	# Nachttische an der Nordwand.
 	for x: float in [2.2, 8.6, 11.8]:
 		bau.block(_ort(x + 0.75, 0.3, 0.45), Vector3(0.45, 0.6, 0.45), Stoffe.farbe(Color(0.7, 0.72, 0.66), 0.7), true, 0.0, false)
 	_dingo("glas", _ort(2.95, 0.6, 0.45))
@@ -54,6 +66,11 @@ func _betten() -> void:
 func _bett(ort: Vector3, drehung: float, blutig: bool) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(drehung))
 	_req("krankenbett", ort, drehung, {}, false)
+	var akte := ort + b * Vector3(0,0.67,1.15)
+	bau.block(akte,Vector3(0.32,0.39,0.034),_blech,false,drehung,false)
+	bau.block(akte+b.z*0.024,Vector3(0.27,0.34,0.012),Stoffe.farbe(Color("c3b598"),0.85),false,drehung,false)
+	var nummer := roundi((ort.x-_r.position.x-2.2)/3.2)+1+(4 if drehung != 0 else 0)
+	_fertig_schild("09-%02d" % nummer,akte+b.z*0.032,b.z,0.00086,Color("442320"))
 	if blutig:
 		bau.block(ort + b * Vector3(0.1, 0.645, 0.5), Vector3(0.7, 0.04, 0.9), Stoffe.farbe(Color(0.3, 0.06, 0.05), 0.9), false, drehung + 8.0, false)
 	bau.kollision(Transform3D(b, ort + b * Vector3(0, 0.45, 0.1)), Vector3(1.0, 0.9, 2.05))
@@ -127,12 +144,13 @@ func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
 	_req("sanitaetsschrank", wand, dreh, {}, false)
 	bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.4, 0.2)), Vector3(1.4, 1.6, 0.4))
+	var ampullen: Array[MeshInstance3D] = []
 	var kreuz := Stoffe.leucht(Color(0.2, 1.0, 0.45), 2.2)
 	bau.block(wand + b * Vector3(0, 2.45, 0.05), Vector3(0.5, 0.14, 0.06), kreuz, false, dreh, false)
 	bau.block(wand + b * Vector3(0, 2.45, 0.05), Vector3(0.14, 0.5, 0.06), kreuz, false, dreh, false)
 	for i in 4:
-		bau.zylinder(wand + b * Vector3(-0.45 + i * 0.3, 0.96, 0.22), 0.05, 0.22, Stoffe.fluessigkeit(Color(0.25, 0.95, 0.5), 1.2), Vector3.UP, false, 8)
-	_schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(Lazarett.SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.1, 0.45, 0.25, 0.95), "email")
+		ampullen.append(bau.zylinder(wand + b * Vector3(-0.45 + i * 0.3, 0.96, 0.22), 0.05, 0.22, Stoffe.fluessigkeit(Color(0.25, 0.95, 0.5), 1.2), Vector3.UP, false, 8))
+	var schild := _schild(tr("AUFBAUSPRITZE · +%d LEBEN") % int(Lazarett.SPRITZE_LEBEN), wand + b * Vector3(0, 2.8, 0.06), normale, 0.0045, Color(0.1, 0.45, 0.25, 0.95), "email")
 	var l := OmniLight3D.new()
 	l.position = wand + b * Vector3(0, 2.0, 0.8)
 	l.light_color = Color(0.6, 1.0, 0.75)
@@ -144,6 +162,21 @@ func _sanitaetsschrank(wand: Vector3, normale: Vector3) -> void:
 	k.einrichten("Aufbauspritze (+50 Leben)", Lazarett.SPRITZE_PREIS, bunker.konto, 2.4)
 	k.position = wand + b * Vector3(0, 1.3, 0.6)
 	k.benutzt.connect(bunker.aufbauspritze.bind(k, Lazarett.SPRITZE_LEBEN, kreuz))   # nicht an diese Einrichtung binden: sie lebt nur beim Bauen
+	bunker.anker["injektor"] = k
+	var status: Label3D = bunker.anker.bett02
+	var spur: Label3D = bunker.anker.pulslinie
+	k.benutzt.connect(func(_sp: Spieler):
+		for glas in ampullen:
+			glas.hide()
+		l.light_energy = 0.0
+		kreuz.albedo_color = Color("35453d")
+		schild.text = "EMPTY" if Sprache.englisch() else "LEER"
+		status.text = "02    /    187 BPM"
+		status.modulate = Color("77ffc4")
+		spur.text = "──╱╲──╱╲──╱╲──"
+		spur.modulate = status.modulate
+		Effekte.klang_bei(status.get_tree().current_scene,Kleinklang.blech(),status.global_position,-9.0,0.58)
+	,CONNECT_ONE_SHOT)
 	bunker.add_child(k)
 
 

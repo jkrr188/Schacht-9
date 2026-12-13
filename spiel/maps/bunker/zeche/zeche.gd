@@ -49,12 +49,58 @@ func _verwaltung() -> void:
 
 
 ## Die Gänge zwischen den Bereichen: Neonröhre, Rohr und Kabelbahn (längs des Durchgangs).
+# Gang, Längsachse Z, Ziel nach Norden/Westen, Ziel nach Süden/Osten.
+const WEGE := [
+	["gang_umlauf",true,BunkerPlan.LOHNHALLE,BunkerPlan.HAENGEBANK],
+	["gang_wagen",true,BunkerPlan.WAGENHALLE,BunkerPlan.LOHNHALLE],
+	["gang_wehr_wagen",false,BunkerPlan.WAGENHALLE,BunkerPlan.GRUBENWEHR],
+	["gang_grubenwehr",true,BunkerPlan.GRUBENWEHR,BunkerPlan.LOHNHALLE],
+	["gang_archiv",false,BunkerPlan.ARCHIV,BunkerPlan.HAENGEBANK],
+	["gang_archiv_nord",true,BunkerPlan.LOHNHALLE,BunkerPlan.ARCHIV],
+	["gang_archiv_ost",false,BunkerPlan.ARCHIV,BunkerPlan.LOHNHALLE],
+	["gang_lueftung",true,BunkerPlan.ARCHIV,BunkerPlan.LUEFTUNG],
+	["gang_leitstand",false,BunkerPlan.HAENGEBANK,BunkerPlan.LEITSTAND],
+	["gang_warte_nord",false,BunkerPlan.LOHNHALLE,BunkerPlan.LEITSTAND],
+	["gang_funk",true,BunkerPlan.LEITSTAND,BunkerPlan.FUNK],
+	["gang_werkschutz",false,BunkerPlan.LOHNHALLE,BunkerPlan.WERKSCHUTZ],
+	["gang_werkschutz_sued",true,BunkerPlan.WERKSCHUTZ,BunkerPlan.LEITSTAND],
+	["gang_waffenkammer",false,BunkerPlan.WERKSCHUTZ,BunkerPlan.WAFFENKAMMER],
+]
+
+
 func _gaenge() -> void:
-	for g: Array in [["gang_umlauf", true], ["gang_wagen", true], ["gang_wehr_wagen", false], ["gang_grubenwehr", true],
-			["gang_archiv", false], ["gang_archiv_nord", true], ["gang_archiv_ost", false], ["gang_lueftung", true],
-			["gang_leitstand", false], ["gang_warte_nord", false], ["gang_funk", true], ["gang_werkschutz", false],
-			["gang_werkschutz_sued", true], ["gang_waffenkammer", false]]:
-		_gang(g[0], g[1])
+	for g: Array in WEGE:
+		_gang(g[0],g[1])
+		var achse := Vector3.BACK if g[1] else Vector3.RIGHT
+		var quer := Vector3.RIGHT if g[1] else Vector3.BACK
+		var breite := _r.size.x if g[1] else _r.size.y
+		for i in 2:
+			var ziel: int = g[2+i]
+			var farbe: Color = Leitsystem.FARBEN[ziel]
+			var richtung := achse * (-1 if i == 0 else 1)
+			var text := Leitsystem.name_von(ziel)
+			if g[0] == "gang_archiv_nord" and i == 0:
+				text += "  →"
+			elif g[0] == "gang_archiv_ost" and i == 0:
+				text += "  ←"
+			# Beidseitige Emailletafel an der Kabelbrücke. Über dem Gleis höher hängen.
+			var hoch := 3.92 if g[0] in ["gang_umlauf","gang_wagen"] else 2.53
+			var tafel := _mitte(hoch) + achse*0.38
+			var dreh := 0.0 if g[1] else 90.0
+			var spannweite := minf(3.2,breite-0.18)
+			if i == 0:
+				bau.block(tafel,Vector3(spannweite,0.42,0.09),_dunkel,false,dreh,false)
+			bau.block(tafel-Vector3.UP*0.17-richtung*0.05,Vector3(spannweite,0.04,0.014),Stoffe.leucht(farbe,1.35),false,dreh,false)
+			var schrift := _fertig_schild(text,tafel-richtung*0.052+Vector3.UP*0.025,-richtung,minf(0.0026,spannweite/(68.0*text.length())),farbe.lightened(0.48))
+			schrift.shaded = false
+			schrift.visibility_range_end = 24.0
+			schrift.add_to_group(&"zechenweg")
+			if i == 1:
+				continue
+			for seite: float in [-1,1]:
+				var mitte := tafel+quer*seite*(spannweite/2.0-0.09)
+				var hoehe := float(_raum.hoehe)-hoch-0.2
+				bau.block(mitte+Vector3.UP*(0.2+hoehe/2),Vector3(0.035,hoehe,0.035),_blech,false,0,false)
 
 
 ## Was man auf der Zeche hört: Wasser tropft in den hohen Hallen, irgendwo schlägt Blech, in der Grubenwarte tickt es.
