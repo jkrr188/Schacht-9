@@ -204,7 +204,8 @@ func _proben() -> void:
 	bau.block(tafel + Vector3(0, -0.78, 0.05), Vector3(3.1, 0.05, 0.1), Stoffe.holz(Color(0.2, 0.13, 0.08), 0.7), false, 0.0, false)
 	_schild("STIMMPLAN · SCHICHT C", tafel + Vector3(0, 0.56, 0.045), Vector3(0, 0, 1), 0.0026, KREIDE, "kreide")
 	_schild("ROH AUS DEM BRECHER:  431 Hz ± 9\nNACH DEM STIMMEN:  440,0 Hz\nMUTTERADER:  singt von selbst.\nSeit Dienstag antwortet sie.", tafel + Vector3(0, -0.12, 0.045), Vector3(0, 0, 1), 0.002, KREIDE, "kreide")
-	_schirm(_wand("n", 6.9, 1.5), Vector3(0, 0, 1), 1.5, "laden")
+	# Bildschirm neben Probe 7, links vom Schott der Schwarzen Kapelle (bei 5,6–8,4 m; rechts davon hängen die Klangstäbe)
+	_schirm(_wand("n", 3.8, 1.5), Vector3(0, 0, 1), 1.5, "laden")
 
 
 func _licht_und_leben(ring: Vector3) -> void:
