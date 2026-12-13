@@ -300,6 +300,9 @@ func _draw() -> void:
 		_text(291,txt("6 Bänder → Codes der Mutterader", "6 tapes → mother lode codes"),GOLD,14)
 		_text(311,txt("Lokschuppen → Bahn ausbauen", "Depot → upgrade your cart"),LICHT,14)
 		_text(331,txt("35 min → Start oder Forschung", "35 min → exit or research"),LICHT,14)
+	if Steuerung.modus == Steuerung.WELLEN and b.nebenraeume.reliquien.kerne > 0:
+		draw_rect(Rect2(12,38,151,23),Color("061014e0"))
+		draw_string(get_theme_default_font(),Vector2(18,54),txt("N  ·  Bosskerne × %d","N  ·  Boss cores × %d") % b.nebenraeume.reliquien.kerne,HORIZONTAL_ALIGNMENT_LEFT,144,13,GOLD)
 	var quer := blick.orthogonal() * 5
 	draw_colored_polygon(PackedVector2Array([MITTE + blick * 10, MITTE - blick * 6 + quer, MITTE - blick * 6 - quer]), LICHT)
 	_text(210, titel, GOLD, 18)

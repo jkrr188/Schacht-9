@@ -36,6 +36,7 @@ const STOSS_WEITE := 7.0         ## Stufe II: so weit wirft das Überschwingen Z
 const STOSS := 11.0
 const PEGEL_Z := 0.212           ## Pegelsäulen vor der Fassung an den Pfosten
 
+var etagensiege: Callable
 var wahlen: Array[Resonanzwahl] = []
 var pult: Stimmpult
 var spieler_holen: Callable     ## gibt den Spieler zurück (für den Blick aufs Pult); ungesetzt = Spieler des Auftrags
@@ -305,6 +306,10 @@ static func dauer(stufe: int) -> float:
 
 ## Warum es gerade nicht geht ("" = geht).
 func hindernis_fuer(w: Waffe, stufe: int) -> String:
+	if w and not w.relikt.is_empty() and stufe == 2 and etagensiege.is_valid():
+		var siege: int = etagensiege.call()
+		if siege < 2:
+			return "Relikt II · %d / 2 Etagenbosse besiegt" % siege
 	if strom_da.is_valid() and not strom_da.call():
 		return "Kein Strom"
 	if beschaeftigt:
@@ -355,6 +360,8 @@ func aufladen(sp: Spieler, art: String, stufe: int) -> void:
 	if _ablauf:
 		_ablauf.kill()
 	var t := create_tween().set_parallel(true)
+	# Auch beim Verlassen des Raums muss die bezahlte Waffe zurückkommen. Spielpause bleibt wirksam.
+	t.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	_ablauf = t
 	# 1. Einzug: die Waffe schwebt vom Pult zwischen die Zinken, die Rammen holen aus, die Pfeife glüht
 	_halter.position = Vector3(0, 1.3, 1.5)
@@ -391,7 +398,7 @@ func aufladen(sp: Spieler, art: String, stufe: int) -> void:
 func _schwebe_bauen(w: Waffe, farbe: Color, stufe: int) -> void:
 	if _schwebe:
 		_schwebe.queue_free()
-	_schwebe = Waffe.modell_bauen(w.daten)
+	_schwebe = Waffe.modell_bauen(w.daten,w.relikt,stufe)
 	var box := Bau.umriss(_schwebe)
 	var s := 1.0
 	if box.size.x > 0.0 and box.size.y > 0.0:

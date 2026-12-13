@@ -20,7 +20,7 @@ func _test() -> void:
 	b.regie.set_physics_process(false)
 	var n := b.nebenraeume
 	var sp := b.spieler
-	var ende := Time.get_ticks_msec() + 90000
+	var ende := Time.get_ticks_msec() + 120000
 	while (b._backt or not b.navigation_bereit()) and Time.get_ticks_msec() < ende:
 		await physics_frame
 	await physics_frame
@@ -63,12 +63,43 @@ func _test() -> void:
 		check(t.griff.benutzen(sp) and not t.griff.benutzen(sp), id + " einmal öffnen")
 		var angebot: Kaufpunkt = n.reliquien.angebote[id]
 		var konto_alt := b.konto.stand
+		check(not angebot.benutzen(sp) and b.konto.stand == konto_alt, id+" ohne Kern gesperrt")
+		var boss := Zombie.new()
+		boss.spezial = "schichtfuehrer"
+		n.reliquien.bosskern(boss)
+		check(n.reliquien.kerne == 0, "Kein Kern vom Zwischenboss")
+		boss.spezial = Bosse.ETAGEN[0]
+		if b.regie.welle == 0:
+			n.reliquien.bosskern(boss)
+			check(n.reliquien.kerne == 0, "Kein vorzeitiger Kern")
+		b.regie.welle += 5
+		b.regie.boss_besiegt.emit(boss)
+		boss.free()
+		check(n.reliquien.kerne == 1, "Bosskern gutgeschrieben")
 		check(angebot.benutzen(sp) and not angebot.benutzen(sp), id + " einmal bergen")
 		check(b.konto.stand == konto_alt - 3500, id + " Preis")
 		var wahl := b.resonanzkammer.wahlen[0]
 		wahl.vorbereiten(sp)
 		check(wahl.kosten == 25000 and wahl.stufe == 2, id + " Exklusivpreis")
 		check(sp.waffe.relikt == n.reliquien.FUNDE[id][0] and sp.waffe.resonanz_stufe == 1, id + " Relikt aktiv")
+		check(n.reliquien.kerne == 0, id+" Kern verbraucht")
+		var modell := sp.waffe._netz_ganz
+		check(modell == Waffe.Reliquiar.netz(sp.waffe.relikt,1), id + " eigenes Modell")
+		if b.regie.welle == 5:
+			check(wahl.hindernis(sp).contains("1 / 2"),"Stufe II gesperrt")
+		else:
+			check(not wahl.hindernis(sp).contains("Etagenbosse"),"Stufe II freigegeben")
+		if b.regie.welle == 10:
+			var strom := b.resonanzkammer.strom_da
+			b.resonanzkammer.strom_da = func(): return true
+			var punkte := b.konto.stand
+			check(wahl.benutzen(sp) and b.konto.stand == punkte-25000, "Relikt II bezahlen")
+			await create_timer(Resonanzkammer.dauer(2)+0.8).timeout
+			b.resonanzkammer.strom_da = strom
+			check(sp.waffe.resonanz_stufe == 2 and not sp.waffe.in_kammer, "Relikt II ausgegeben")
+		else:
+			sp.waffe.resonanz_setzen(sp.waffe.resonanz,2)
+		check(sp.waffe._netz_ganz != modell and sp.waffe._netz_ganz == Waffe.Reliquiar.netz(sp.waffe.relikt,2),id+" neue Geometrie II")
 		check(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
 	check(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
 	n.osttor.oeffnen()

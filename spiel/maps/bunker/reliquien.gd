@@ -8,6 +8,14 @@ const FUNDE := {
 	"exo": ["Titanenherz", "zerleger", "ueberspannung"],
 	"gold": ["Erbsünde", "wespe", "kristallsaat"],
 }
+const PREIS := 3500
+const BONUS := {
+	"kapelle": "Heilung bei Kills", "eis": "Gegner einfrieren",
+	"null": "Kopftreffer-Kill füllt nach", "echo": "Zeitversetztes Echo",
+	"exo": "Druckwelle bei Treffern", "gold": "Bonuslohn für Kills"
+}
+var kerne := 0
+var siege := 0
 var mitte: Vector3
 var achsen: Basis
 var winkel: float
@@ -18,6 +26,35 @@ var handel: Kaufpunkt
 var muster: Node3D
 var marktort: Vector3
 var zuletzt := ""
+
+
+func anzahl_siege() -> int:
+	return siege
+
+
+func bosskern(z: Zombie) -> void:
+	if bunker.regie.vorbei or bunker.regie.welle < 5 or z.spezial not in Bosse.ETAGEN:
+		return
+	siege += 1
+	kerne += 1
+	for id: String in angebote:
+		_beschriften(id)
+	var info := "Relikt II an der Resonanzkammer verfügbar" if siege == 2 else "Im Geheimraum gegen ein Relikt tauschen"
+	bunker.hud.ansage("Bosskern × %d · %s" % [kerne,info],Color("ffcd77"))
+
+
+func _beschriften(id: String) -> void:
+	var k: Kaufpunkt = angebote[id]
+	var titel: String = FUNDE[id][0]
+	k.text = "%s · %s" % [titel,BONUS[id]]
+	if Steuerung.modus == Steuerung.WELLEN:
+		k.text += " · 1 Bosskern" if kerne > 0 else " · Etagenboss ab Welle 5"
+
+
+func _freigabe(sp: Spieler, id: String) -> String:
+	if Steuerung.modus == Steuerung.WELLEN and kerne < 1:
+		return "%s · Bosskern fehlt · Etagenboss ab Welle 5" % FUNDE[id][0]
+	return _pruefen(sp,FUNDE[id][1])
 
 
 func _p(x: float, y: float, z: float) -> Vector3:
@@ -108,18 +145,20 @@ func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 	_bau(0,0.57,-1.65,Vector3(2.2,1.14,0.9),boden)
 	_bau(0,1.16,-1.65,Vector3(2.24,0.04,0.95),leucht)
 	var d: Array = FUNDE[id]
-	var modell := _modell(d[1],_p(0,1.66,-1.65),n)
+	var modell := _modell(d[1],_p(0,1.66,-1.65),n,d[0])
 	_leuchtkasten(d[0].to_upper(),_p(0,0.85,-1.19),n,2.04,farbe,0.3)
-	var k := Kaufpunkt.new().einrichten("%s · %s I · langsameres Nachladen" % [d[0], Waffe.SIEGEL[d[0]]],3500,bunker.konto,2.55)
+	_leuchtkasten(Waffe.SIEGEL[d[0]].to_upper() + "  /  +22 % LADEZEIT",_p(0,0.46,-1.19),n,2.02,farbe,0.2)
+	var k := Kaufpunkt.new().einrichten("",PREIS,bunker.konto,2.55)
 	k.position = _p(0,1.46,-1.2)
-	k.pruefung = _pruefen.bind(d[1])
+	k.pruefung = _freigabe.bind(id)
 	k.benutzt.connect(_bergen.bind(id,modell))
 	bunker.add_child(k)
 	angebote[id] = k
+	_beschriften(id)
 
 
-func _modell(id: String, p: Vector3, n: Vector3) -> Node3D:
-	var modell := Waffe.modell_bauen(Arsenal.daten(id))
+func _modell(id: String, p: Vector3, n: Vector3, titel := "") -> Node3D:
+	var modell := Waffe.modell_bauen(Arsenal.daten(id),titel)
 	var box := Bau.umriss(modell)
 	var s := minf(1.7/maxf(0.01,box.size.x),0.68/maxf(0.01,box.size.y))
 	modell.rotation.y = atan2(n.x,n.z)
@@ -145,9 +184,17 @@ func _bergen(sp: Spieler, id: String, modell: Node3D) -> void:
 	var d: Array = FUNDE[id]
 	angebote[id].aktiv = false
 	modell.queue_free()
-	var w := sp.arsenal.geben(Arsenal.daten(d[1]))
-	w.relikt = d[0]
+	if Steuerung.modus == Steuerung.WELLEN:
+		kerne -= 1
+		for raum: String in angebote:
+			_beschriften(raum)
+	var w := sp.arsenal.geben(Arsenal.daten(d[1]),true,d[0])
 	w.resonanz_setzen(d[2],1)
+	var farbe: Color = Nebenraeume.KAMMERN[id][3]
+	var ort: Vector3 = angebote[id].global_position
+	Bossverhalten.ring(bunker,ort - Vector3.UP*0.25,farbe,1.35,0.42)
+	Effekte.lichtblitz(bunker,ort,farbe,3.8,3.1,0.38)
+	Effekte.klang_bei(bunker,Klang.resonanz_klang("schuss_"+d[2]),ort,-7.0,0.8)
 	bunker.hud.ansage(w.anzeige_name(),Resonanz.farbe_von(d[2]))
 	Effekte.klang_bei(bunker,Klang.kaufen(),sp.global_position,-5)
 

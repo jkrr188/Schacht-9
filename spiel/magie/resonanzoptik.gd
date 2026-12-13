@@ -89,7 +89,11 @@ func einrichten(w: Waffe, quer: float) -> void:
 	var mitte := Vector3(-(quer + 0.02 * g), w._muendung_y, -w._vorn * 0.55)
 	# Nur die aktive Resonanz laden. Der Grundkörper bleibt einschließlich Lackierung erhalten.
 	var pfad := Waffenoptik.BUNKERSTAHL + "%s_%s_%d.glb" % [Arsenal.kennung(w.daten), art, stufe]
-	if ResourceLoader.exists(pfad):
+	if not w.relikt.is_empty():
+		# Die Reliktgeometrie enthält ihren eigenen Resonator.
+		if art == "echo":
+			mitte = _echo(w, g)
+	elif ResourceLoader.exists(pfad):
 		_aufsatz = (load(pfad) as PackedScene).instantiate() as Node3D
 		_aufsatz.rotation.y = PI / 2
 		_aufsatz.scale = Vector3.ONE * w.daten.skala
