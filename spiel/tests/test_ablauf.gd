@@ -1330,6 +1330,7 @@ func teste_nebenraeume_allein() -> void:
 		pruefe(sp.waffe._netz_ganz != modell and sp.waffe._netz_ganz == Waffe.Reliquiar.netz(sp.waffe.relikt,2),id+" neue Geometrie II")
 		pruefe(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
 	pruefe(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
+	await teste_kammern_begehbar(b)
 	n.osttor.oeffnen()
 	await warte_bis(func(): return not b._backt and b.navigation_bereit(), 120.0)
 	await physics_frame
@@ -7033,6 +7034,42 @@ func teste_notnetz(b: Bunker) -> void:
 	pruefe(b.schicht.kristalle==vorher+12 and b.klub.ruf==ruf+6 and b.nebenraeume.schluessel==schluessel+1,"Belohnungen aus drei Etagen")
 	b.nebenraeume.schluessel = schluessel
 	b.nebenraeume._preise()
+
+
+## Offene Geheimkammern lassen den Spieler durch: Eine Kapsel in seiner Größe fährt von 1,6 m vor der Tür bis in den
+## Gang. Nichts aus dem Raum davor (Bildschirm, Schild, Möbel) darf im Durchgang hängen. Der Spieler steht dabei vor
+## der Tür, sonst schläft ihr Bereich und das Schott fährt nicht herunter.
+func teste_kammern_begehbar(b: Bunker) -> void:
+	var sp := b.spieler
+	var zurueck := sp.global_position
+	var raum := b.get_world_3d().direct_space_state
+	var form := CapsuleShape3D.new()
+	form.radius = 0.38
+	form.height = 1.8
+	for t: Geheimtuer in b.nebenraeume.tueren:
+		var id := String(t.name).trim_prefix("Siegel_")
+		sp.global_position = t.global_position + t.global_basis.z * 2.5
+		sp.velocity = Vector3.ZERO
+		await warte(Geheimtuer.DAUER + 0.3)
+		await physics_frame
+		var anfrage := PhysicsShapeQueryParameters3D.new()
+		anfrage.shape = form
+		anfrage.collision_mask = sp.collision_mask
+		anfrage.exclude = [sp.get_rid()]
+		var vor := t.global_position + t.global_basis.z * 1.6 + Vector3.UP * (form.height / 2.0 + 0.2)
+		anfrage.transform = Transform3D(Basis.IDENTITY, vor)
+		anfrage.motion = -t.global_basis.z * 3.2
+		var weg := raum.cast_motion(anfrage)
+		var im_weg := ""
+		if weg[0] < 1.0:
+			# Wer steht im Weg? (Pfad des Körpers, an dem die Kapsel hängen bleibt)
+			anfrage.transform = Transform3D(Basis.IDENTITY, vor + anfrage.motion * weg[1])
+			anfrage.motion = Vector3.ZERO
+			for treffer: Dictionary in raum.intersect_shape(anfrage, 4):
+				im_weg += " " + (str((treffer.collider as Node).get_path()) if treffer.collider is Node else str(treffer.collider))
+		pruefe(t.offen and weg[0] >= 1.0, "%s offen begehbar (frei bis %.2f)%s" % [id, weg[0], im_weg])
+	sp.global_position = zurueck
+	sp.velocity = Vector3.ZERO
 
 
 func teste_wegweiser(b: Bunker) -> void:
