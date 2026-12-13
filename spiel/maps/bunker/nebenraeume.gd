@@ -396,7 +396,7 @@ func _ausgang(x: float, titel: String, ziel: Vector3, gebiet: int) -> void:
 	ausgangslampen.append(lampe)
 	var schirm := Spaehschirm.new().bauen(bunker, ziel, titel, bau.ebene)
 	bunker.add_child(schirm)
-	schirm.position = p + Vector3(-1.55, 1.55, 0.2)
+	schirm.position = p + Vector3(-1.6, 1.55, 0.2)
 	spaeher.append(schirm)
 
 

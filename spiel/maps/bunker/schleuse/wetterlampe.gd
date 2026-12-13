@@ -77,7 +77,7 @@ func _zeigen(n: int) -> void:
 	var f := Schleusen.farbe(n)
 	_glas.albedo_color = f
 	_glas.emission = f
-	_glas.emission_energy_multiplier = 2.2 if n == 0 else 3.4
+	_glas.emission_energy_multiplier = 1.0 if n == 0 else 1.3
 	_ziffer.text = str(mini(n, 9)) if n < 10 else "9+"
 
 

@@ -33,13 +33,12 @@ func anbauen(b: Bunker, s: Schott, ebene: int) -> Wetterwache:
 	s.add_child(self)
 	var dunkel := Stoffe.metall(Color(0.16, 0.16, 0.16), 0.6, 0.8)
 	var rot := Stoffe.metall(Color(0.62, 0.1, 0.07), 0.45, 0.6)
-	var x_lampe := -(s.breite / 2.0) + 0.3
 	for seite: float in [-1.0, 1.0]:
 		var z := seite * (Schott.DICKE / 2.0 + 0.17)
-		# Wetterlampe über dem Rahmen, links neben der roten/grünen Schottlampe; zählt die andere Seite
+		# Wetterlampe auf Augenhöhe am Rahmenpfosten gegenüber dem Notschott-Hebel; zählt die andere Seite
 		var l := Wetterlampe.new().bauen(b, ebene)
 		add_child(l)
-		l.position = Vector3(x_lampe, s.hoehe + 0.42, z + seite * 0.04)
+		l.position = Vector3(-seite * (s.breite / 2.0 + 0.12), 2.05, z + seite * 0.04)
 		l.rotation.y = 0.0 if seite > 0 else PI
 		lampen.append(l)
 		# Düsen oben an beiden Pfosten, mit Bereitschaftslampe

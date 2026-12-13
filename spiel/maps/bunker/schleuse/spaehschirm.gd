@@ -2,7 +2,7 @@ class_name Spaehschirm
 extends Node3D
 ## Kleiner Schirm neben einem Ausgang, der nicht direkt nach draußen führt (Schwarzmarkt): zeigt von oben, was am
 ## Ankunftsort wartet. Mitte = wo man ankommt, Punkte = Zombies, Norden oben. Zeichnet in eine kleine 2D-Ansicht,
-## die nur neu gerendert wird, wenn sie gezählt hat. Lokal +Z zeigt zum Betrachter.
+## die nur neu zeichnet, wenn sie gezählt hat. Lokal +Z zeigt zum Betrachter.
 
 const PIXEL := Vector2i(128, 96)
 
@@ -17,7 +17,7 @@ var _takt := 0.0
 var _puls := 0
 
 
-func bauen(b: Node3D, ziel: Vector3, name_ziel: String, ebene: int, breite := 0.56) -> Spaehschirm:
+func bauen(b: Node3D, ziel: Vector3, name_ziel: String, ebene: int, breite := 0.72) -> Spaehschirm:
 	bunker = b
 	mitte = ziel
 	titel = name_ziel
@@ -28,7 +28,7 @@ func bauen(b: Node3D, ziel: Vector3, name_ziel: String, ebene: int, breite := 0.
 	_ansicht.size = PIXEL
 	_ansicht.disable_3d = true
 	_ansicht.transparent_bg = false
-	_ansicht.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_ansicht.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE   # 2D, winzig; zeichnet nur neu, wenn gezählt
 	add_child(_ansicht)
 	_bild = Control.new()
 	_bild.size = Vector2(PIXEL)
@@ -76,7 +76,6 @@ func neu_zeigen() -> void:
 					punkte.append(p)
 	_puls += 1
 	_bild.queue_redraw()
-	_ansicht.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _zeichnen() -> void:
@@ -86,7 +85,7 @@ func _zeichnen() -> void:
 	var gruen := Color(0.3, 1.0, 0.75)
 	_bild.draw_rect(Rect2(Vector2.ZERO, g), Color(0.02, 0.06, 0.05))
 	for k in [1.0, 0.66, 0.33]:
-		_bild.draw_arc(m, r * k, 0.0, TAU, 32, gruen * Color(1, 1, 1, 0.28), 1.0)
+		_bild.draw_arc(m, r * k, 0.0, TAU, 32, gruen * Color(1, 1, 1, 0.4), 1.0)
 	_bild.draw_line(m - Vector2(r, 0), m + Vector2(r, 0), gruen * Color(1, 1, 1, 0.18))
 	_bild.draw_line(m - Vector2(0, r), m + Vector2(0, r), gruen * Color(1, 1, 1, 0.18))
 	# Ankunftsort: kleines Kreuz; Sperrkreis des Druckstoßes als Ring
@@ -94,5 +93,5 @@ func _zeichnen() -> void:
 	_bild.draw_rect(Rect2(m - Vector2(2, 2), Vector2(4, 4)), gruen)
 	var farbe := Schleusen.farbe(punkte.size())
 	for p in punkte:
-		var gross := 3.0 if _puls % 2 == 0 else 2.5
+		var gross := 7.0 if _puls % 2 == 0 else 6.0
 		_bild.draw_rect(Rect2(m + p * r - Vector2(gross, gross) / 2.0, Vector2(gross, gross)), farbe)
