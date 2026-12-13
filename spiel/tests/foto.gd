@@ -27,7 +27,8 @@ extends SceneTree
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
-##            markt=schieber|tausch|hinterzimmer|casino (Klub 09)
+##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde|farben|druck (Klub 09:
+##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde, Rot oder Schwarz, Grubendruck)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
@@ -164,12 +165,26 @@ func _init() -> void:
 		for i in 6:
 			await process_frame
 		if wahl.markt != "schieber":
+			var k := b.klub
 			b.schicht.kristalle = 6
-			b.klub.ruf = 4
-			b.klub.betreten(spieler,"casino" if wahl.markt=="casino" else "bajo")
-			if wahl.markt == "hinterzimmer":
-				b.klub._hinten()
-		for i in 5:
+			k.ruf = 4
+			k.los.seed = 9
+			var casino: bool = wahl.markt in ["casino", "blackjack", "farben", "druck", "runde"]
+			k.betreten(spieler,"casino" if casino else "bajo")
+			match String(wahl.markt):
+				"hinterzimmer": k._hinten()
+				"waren", "jobs": k.menue(wahl.markt)
+				"tauschtisch": k._tausch()
+				"blackjack": k._geben()
+				"farben": k._farben()
+				"druck":
+					k._druck()
+					k.grenze = 99.0
+					k._process(5.6)
+				"runde":
+					k._geben()
+					k._halten()
+		for i in 8:
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s/%s.png" % [ordner,wahl.markt])
 		quit()

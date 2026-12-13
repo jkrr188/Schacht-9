@@ -217,3 +217,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
 ## Klub 09
 
 Im Wellenmodus initialisiert Bunker den Klub nach dem Schichtwerk. Handel und Casino liegen unter `spiel/maps/bunker/markt/`, der interaktive Teil der Stationen in `spiel/schicht/handgriffe.gd`. Die Menüs teilen sich eine Ebene und pausieren die Partie nicht. Beim Schließen den Mausfang immer wiederherstellen. Die Bedienpunkte für Meisterstücke bleiben separat.
+Jeder Handel ist eine Karte „Du gibst → Du bekommst“ mit Bildern statt Text (`markt/auslage.gd`: Münzen, Karten, Reiter, Spielkarten, Druckuhr;
+Bilder in `markt/marktbilder.gd`, Unbekanntes zeichnet `Skillbilder`). Karten sind Knöpfe ohne Text, ihr Titel steht im Meta `titel`
+(Tests klicken danach, der Fokus kehrt nach dem Neuaufbau dorthin zurück). Neues Angebot: Karte mit `a.karte(…, a.tausch(gibt, kriegt, knapp))`,
+neues Bild als Zweig in `zeichnen` (marktbilder.gd). Sichtkontrolle: `foto.gd markt=waren|tauschtisch|runde|druck`.

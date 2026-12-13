@@ -6925,6 +6925,7 @@ func teste_klub(b: Bunker) -> void:
 	pruefe(k.einsatz==0,"Druck abgerechnet")
 	await _klub_klick(b,"Schließen")
 	pruefe(not k.rahmen.visible,"Menü gibt Eingabe frei")
+	await _klub_bilder(b)
 	b.schicht.kristalle = 7
 	root.size = vorher
 	sp.position = ort
@@ -6940,6 +6941,44 @@ func teste_klub(b: Bunker) -> void:
 		k.griffe.druecken()
 	k.griffe.tick(1.51)
 	pruefe(sp.waffe.haertung==3 and b.schicht.kristalle==6,"drei Schläge an der eigenen Waffe")
+
+
+## Bajos Karten zeigen, was man gibt und bekommt (Fehlendes rot), Reiter und Casino auch auf Englisch.
+func _klub_bilder(b: Bunker) -> void:
+	var k := b.klub
+	var sp := b.spieler
+	b.schicht.kristalle = 1
+	b.konto.stand += 2000
+	k.betreten(sp,"bajo")
+	var karten := k.liste.find_children("*","Button",true,false).filter(func(n: Button): return n.has_meta("titel"))
+	pruefe(karten.size() == 4 and k.reiter.get_child_count() == 4 and k.boerse.get_child_count() == 4,"Bajo: vier Angebote, vier Reiter, Börse")
+	var tausch: Button = karten[0]
+	var muenzen := tausch.find_children("*","PanelContainer",true,false).filter(func(n: Control): return n.get_child_count() == 1 and n.get_child(0) is HBoxContainer)
+	pruefe(muenzen.size() == 2,"Tauschtisch: eine Münze links, eine rechts (%d)" % muenzen.size())
+	if muenzen.size() == 2:
+		var rot := (muenzen[0] as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+		pruefe(rot.border_color == preload("res://maps/bunker/markt/auslage.gd").FEHLT,"zu wenig Kristalle: Münze rot umrandet")
+	b.schicht.kristalle = 6
+	k.falsch = "blut"
+	k.menue("waren")
+	var siegel := k.liste.find_children("*","",true,false).filter(func(n: Node): return n.get("zahl") == "90")
+	pruefe(siegel.size() == 1,"gefälschte Ware trägt das Siegel 90")
+	k.falsch = ""
+	Sprache.setze("en")
+	for wo in ["bajo","waren","jobs","hinten","casino"]:
+		k.ruf = 4
+		k.menue(wo)
+		await process_frame
+		var reste := _reste(k)
+		pruefe(reste.is_empty(),"Klub %s auf Englisch (%s)" % [wo,reste])
+	for zug: Callable in [k._geben,k._halten,k._farben,k._druck,k._stopp,k._tausch]:
+		zug.call()
+		await process_frame
+		var reste := _reste(k)
+		pruefe(reste.is_empty(),"Klub nach %s auf Englisch (%s)" % [zug.get_method(),reste])
+	Sprache.setze("de")
+	k.zu()
+	k.ruf = 0
 
 
 func _am_tisch(b: Bunker, ort: Vector3, ziel: Vector3, erwartet: Kaufpunkt) -> void:
@@ -6959,8 +6998,8 @@ func _klub_klick(b: Bunker, titel: String) -> void:
 	var k := b.klub
 	var fenster := root.get_visible_rect()
 	pruefe(fenster.encloses(k.feld.get_global_rect()),"Klub im Bild · "+titel)
-	for knopf in k.liste.get_children():
-		if knopf is Button and knopf.text.begins_with(titel):
+	for knopf: Button in k.feld.find_children("*","Button",true,false):
+		if knopf.is_visible_in_tree() and String(knopf.get_meta("titel",knopf.text)).begins_with(titel):
 			var ort: Vector2 = knopf.get_global_rect().get_center()
 			pruefe(fenster.has_point(ort),"Knopf im Bild · "+titel)
 			for unten in [true,false]:
