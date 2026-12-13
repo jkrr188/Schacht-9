@@ -26,6 +26,7 @@ extends SceneTree
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
+##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
 ##            markt=schieber|tausch|hinterzimmer|casino (Klub 09)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
@@ -150,6 +151,12 @@ func _init() -> void:
 		await process_frame
 	if wahl.has("strom") and szene is Bunker:
 		(szene as Bunker).licht.strom_an()
+	if wahl.has("kammertuer") and szene is Bunker:
+		# Siegeltür einer Geheimkammer offen (kammertuer=kapelle, Kennung aus Nebenraeume.KAMMERN), gleich ganz unten
+		for t: Geheimtuer in (szene as Bunker).nebenraeume.tueren:
+			if t.name == "Siegel_" + String(wahl.kammertuer):
+				t.oeffnen()
+				t.fahrt.custom_step(Geheimtuer.DAUER + 0.1)
 	if wahl.has("markt") and szene is Bunker:
 		var b := szene as Bunker
 		var m := b.nebenraeume._ziel("markt")
