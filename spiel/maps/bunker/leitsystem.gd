@@ -1,11 +1,19 @@
 class_name Leitsystem
 extends Einrichtung
-## Orientierung in den beiden unteren Etagen: Jeder Bereich hat eine Farbe (FARBEN). In dieser Farbe läuft eine
+## Orientierung auf allen drei Etagen: Jeder Bereich hat eine Farbe (FARBEN). In dieser Farbe läuft eine
 ## Leitlinie am Boden vom Förderschacht bis in den Bereich, hängt ein Wegweiser über jedem Schott und ist der Bereich
 ## im Lageplan an der Wand eingefärbt („Sie sind hier“). Nur Farbe und Schrift: keine Kollision, keine Lampe.
 ## Orte in echten Metern (wie leben.gd). Eine neue Linie ist eine Zeile in LINIEN, ein neuer Plan eine in PLAENE.
 
 const FARBEN := {
+	BunkerPlan.EMPFANG: Color("c8b493"),
+	BunkerPlan.KONFERENZ: Color("c47743"),
+	BunkerPlan.SALON: Color("a74943"),
+	BunkerPlan.BIBLIOTHEK: Color("629584"),
+	BunkerPlan.SPEISESAAL: Color("c39258"),
+	BunkerPlan.DIREKTION: Color("e1b454"),
+	BunkerPlan.GEMAECHER: Color("978176"),
+	BunkerPlan.PRIVATLABOR: Color("6ab0c7"),
 	BunkerPlan.EINGANG: Color(0.8, 0.8, 0.74),
 	BunkerPlan.BRECHER: Color(0.92, 0.7, 0.1),
 	BunkerPlan.KAUE: Color(0.2, 0.46, 0.92),
@@ -56,6 +64,7 @@ const OBEN := {"N": Vector3(0, 0, -1), "S": Vector3(0, 0, 1), "W": Vector3(-1, 0
 
 ## Lagepläne: Etage, Ort an der Wand (x, Höhe über dem Boden, z), Normale der Wand.
 const PLAENE := [
+	{"etage": 2, "ort": Vector3(-5.0,1.8,1.68), "normale": Vector3.BACK},
 	{"etage": 0, "ort": Vector3(4.4, 1.75, 0.0), "normale": Vector3(0, 0, 1)},
 	{"etage": 0, "ort": Vector3(-19.6, 1.75, 8.6), "normale": Vector3(-1, 0, 0)},
 	{"etage": 0, "ort": Vector3(19.6, 1.75, -3.6), "normale": Vector3(1, 0, 0)},
@@ -74,6 +83,17 @@ func alles() -> void:
 	for s: Dictionary in BunkerPlan.SCHOTTE:
 		if FARBEN.has(s.von) and FARBEN.has(s.nach):
 			_wegweiser(s.von, s.nach)
+	if Steuerung.modus == Steuerung.WELLEN:
+		_bodenschrift("KLUB 09   ↑",Vector3(0,12,14.95),Vector3.BACK,Color("53dfcb"),0.0033)
+		_bodenschrift("BAJO   ↑",Vector3(0,15.2,22.58),Vector3.BACK,Color("53dfcb"),0.0019)
+		_bodenschrift("CASINO",Vector3(-1.75,15.2,23.09),Vector3.FORWARD,Color("ffb553"),0.002)
+		var namen := ["Schmieden","Stimmen","Mutationen","Druck","Stecker","Lampen"]
+		var ids := ["eisen","klang","blut","glut","strom","schatten"]
+		for i in ids.size():
+			var m: Stationsmaschine = bunker.anker["maschine_"+ids[i]]
+			var pult := m.konsole.global_transform
+			var farbe: Color = Zweige.ZWEIGE[ids[i]].farbe
+			_bodenschrift("◆   "+Sprache.t(namen[i]).to_upper(),pult.origin+pult.basis.z*1.52,-pult.basis.z,farbe,0.0021)
 	for p: Dictionary in PLAENE:
 		_lageplan(p.etage, p.ort, p.normale)
 
@@ -235,7 +255,7 @@ func _fertig(text: String, ort: Vector3, normale: Vector3, groesse: float, farbe
 
 ## Räume einer Etage, die auf dem Plan stehen (die Geheimkammer natürlich nicht).
 static func raeume_im_plan(etage: int) -> Array:
-	return BunkerPlan.RAEUME.filter(func(r: Dictionary) -> bool: return r.etage == etage and not String(r.name).contains("geheim"))
+	return BunkerPlan.RAEUME.filter(func(r: Dictionary) -> bool: return r.etage == etage and not String(r.name).contains("geheim") and not r.name in ["pokerraum","gang_poker"] and (not r.has("kammer") or r.name=="markt"))
 
 
 static func grenze_der_etage(etage: int) -> Rect2:
@@ -314,6 +334,12 @@ func _lageplan(etage: int, ort: Vector3, normale: Vector3) -> void:
 	for b: int in groesster:
 		var mitte: Vector2 = (groesster[b].rechteck as Rect2).get_center()
 		_planschrift(halter, name_von(b), _auf_dem_plan(mitte, g, m), 0.00066, Color(0.97, 0.97, 0.94), ebene)
+	if bunker.nebenraeume.notnetz:
+		var netz := bunker.nebenraeume.notnetz
+		for i in range(etage*4,etage*4+4):
+			var p := netz.punkte[i].position
+			var ort_sos := _auf_dem_plan(Vector2(p.x,p.z),g,m)
+			_planschrift(halter,"SOS",ort_sos+Vector3(0,0,0.003),0.00055,Color("ffcb69"),ebene)
 	# Sie sind hier: roter Punkt im Plan, die Erklärung steht unten in der Leiste
 	var rot := Stoffe.leucht(Color(1.0, 0.1, 0.06), 2.5)
 	var hier := _auf_dem_plan(Vector2(wand.x, wand.z) + Vector2(normale.x, normale.z) * 1.5, g, m)

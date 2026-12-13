@@ -2,6 +2,8 @@ extends CanvasLayer
 const Regeln := preload("res://maps/bunker/markt/handel.gd")
 var griffe := preload("res://schicht/handgriffe.gd").new()
 var b: Bunker
+var rahmen := CenterContainer.new()
+var rollen := ScrollContainer.new()
 var feld := PanelContainer.new()
 var liste := VBoxContainer.new()
 var info := Label.new()
@@ -34,18 +36,26 @@ func starten(welt: Bunker) -> void:
 	griffe.einrichten(b,self)
 	layer = 76
 	los.randomize()
-	add_child(feld)
-	feld.set_anchors_preset(Control.PRESET_CENTER)
-	feld.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	feld.grow_vertical = Control.GROW_DIRECTION_BOTH
+	# Das Layout richtet sich nach dem Fenster und nach der aktuellen Seite.
+	# Keine additiven Offsets beim Wechsel zwischen langen und kurzen Menüs.
+	add_child(rahmen)
+	rahmen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rahmen.add_child(feld)
+	rahmen.resized.connect(_groesse)
+	rahmen.hide()
 	var stil := StyleBoxFlat.new()
 	stil.bg_color = Color("101316fa")
 	stil.border_color = Color("b88643")
 	stil.set_border_width_all(2)
 	stil.set_content_margin_all(22)
 	feld.add_theme_stylebox_override("panel",stil)
-	feld.add_child(liste)
-	liste.custom_minimum_size.x = 560
+	feld.add_child(rollen)
+	rollen.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rollen.follow_focus = true
+	rollen.add_child(liste)
+	liste.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	liste.minimum_size_changed.connect(_groesse)
+	_groesse()
 	liste.add_theme_constant_override("separation",7)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.modulate = Color("ffd794")
@@ -59,6 +69,11 @@ func starten(welt: Bunker) -> void:
 	set_process(false)
 
 
+func _groesse() -> void:
+	var platz := get_viewport().get_visible_rect().size
+	rollen.custom_minimum_size = Vector2(clampf(platz.x-80,160,650),clampf(liste.get_combined_minimum_size().y,60,maxf(60,platz.y-80)))
+
+
 func _abbruch(_wert: float,_von: Vector3) -> void:
 	if feld.visible:
 		zu()
@@ -68,6 +83,7 @@ func zu() -> void:
 	if not feld.visible:
 		return
 	feld.hide()
+	rahmen.hide()
 	set_process(false)
 	seite = ""
 	griffe.aktion = ""
@@ -97,6 +113,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _knopf(text: String, aktion: Callable) -> void:
 	var knopf := Button.new()
 	knopf.text = text
+	knopf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	knopf.custom_minimum_size.y = 39
 	knopf.add_theme_font_size_override("font_size",17)
 	knopf.pressed.connect(aktion)
@@ -111,7 +128,7 @@ func _kopf(titel: String, meldung: String) -> void:
 		kind.queue_free()
 	info.modulate = Color("ffd794")
 	info.text = "%s    /    %d P    ·    ◆ %d    ·    ★ %d\n%s" % [titel,b.konto.stand,b.schicht.kristalle,Regeln.ruf(ruf),meldung]
-	feld.reset_size.call_deferred()
+	rollen.scroll_vertical = 0
 
 
 func betreten(sp: Spieler, wo: String) -> void:
@@ -119,6 +136,7 @@ func betreten(sp: Spieler, wo: String) -> void:
 		return
 	ort = sp.global_position
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	rahmen.show()
 	feld.show()
 	if wo == "maschine":
 		seite = wo
@@ -137,6 +155,8 @@ func menue(wo: String, meldung := "") -> void:
 	_kopf("KLUB 09   /   BAJO",meldung)
 	match wo:
 		"bajo":
+			if b.schicht.kristalle<2:
+				info.text += "\n"+tr("Siegel 09 · ohne Kristalle? Auftrag annehmen oder Rohrpost bestellen.")
 			_knopf(tr("Tauschtisch · 2 Rohkristalle anbieten"),_tausch)
 			_knopf(tr("1 Bosskern gegen 6 Rohkristalle"),_kern)
 			_knopf(tr("Verbrauchsware · gegen Kristalle"),menue.bind("waren",""))
@@ -153,7 +173,10 @@ func menue(wo: String, meldung := "") -> void:
 		"jobs":
 			if auftrag >= 0:
 				info.text += "\n" + jobtext()
-				_knopf(tr("Lohn abholen · 1500 P + Ruf"),_lohn)
+				if stand>=6:
+					_knopf(tr("Abholen · 1500 P + Ruf"),_lohn)
+				else:
+					_knopf(tr("Auftrag aufgeben"),_aufgeben)
 			else:
 				for i in 3:
 					var nr := (b.regie.welle+2*i)%ORTE.size()
@@ -293,6 +316,13 @@ func _kill(_z: Zombie,_zone: StringName) -> void:
 			b.hud.ansage(jobtext())
 
 
+func _aufgeben() -> void:
+	auftrag = -1
+	stand = 0
+	ziel = Vector3.INF
+	menue("jobs")
+
+
 func _lohn() -> void:
 	if auftrag < 0 or stand < 6:
 		return
@@ -364,8 +394,15 @@ func _geben() -> void:
 	menue("casino")
 
 
+func _karten(blatt: Array) -> String:
+	var werte := PackedStringArray()
+	for rang: int in blatt:
+		werte.append(["A","2","3","4","5","6","7","8","9","10","J","Q","K"][rang-1])
+	return "  ".join(werte)
+
+
 func _blackjack() -> void:
-	_kopf("BLACKJACK",tr("Bank %d + ?     Deine Karten %s    = %d") % [bank[0],str(hand),Regeln.wert(hand)])
+	_kopf("BLACKJACK",tr("Bank %s + ?     Deine Karten %s    = %d") % [_karten([bank[0]]),_karten(hand),Regeln.wert(hand)])
 	if Regeln.wert(hand)<21:
 		_knopf(tr("Karte ziehen"),_ziehen)
 	_knopf(tr("Halten"),_halten)

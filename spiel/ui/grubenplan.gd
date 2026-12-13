@@ -33,6 +33,10 @@ func txt(de: String, en: String) -> String:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_J and Steuerung.guide and b.klub and not b.klub.feld.visible:
+		var netz := b.nebenraeume.notnetz
+		netz.spur = -1 if netz.spur==ebene or netz.erledigt[ebene]==4 else ebene
+		rest = 0.0
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F6 and Steuerung.modus == Steuerung.WELLEN:
 		Steuerung.guide = not Steuerung.guide
 		Steuerung._speichern()
@@ -76,10 +80,30 @@ func _process(delta: float) -> void:
 			ziel = b.bahn.global_position
 	if b.klub:
 		var k := b.klub
+		var netz := b.nebenraeume.notnetz
+		var nr := netz.naechster(ort,ebene) if Steuerung.guide and netz.spur==ebene else -1
 		if b.nebenraeume._im_markt(ort):
 			titel = "KLUB 09"
 			hinweis = txt("Bajo am Tresen · Karten am Tisch","Bajo at the bar · cards at the table")
-			ziel = b.nebenraeume._ziel("markt") + Vector3(0,1.4,2.02)
+			ziel = b.nebenraeume.tresen.global_position
+			if b.spieler.kaufpunkt == b.nebenraeume.casino:
+				ziel = b.nebenraeume.casino.global_position
+				hinweis = txt("Am Tisch · vier Spiele", "At the table · four games")
+			elif k.auftrag >= 0 and k.stand>=6:
+				hinweis = k.jobtext()
+		elif nr >= 0:
+			titel = "SOS   /   %s   %d/4" % [netz.NAMEN[ebene],netz.erledigt[ebene]]
+			hinweis = tr(netz.ORTE[nr][4])
+			ziel = netz.punkte[nr].global_position
+			_weg(BunkerPlan.raum(netz.ORTE[nr][0]).bereich)
+		elif b.anker.has("salontisch") and b.anker.salontisch.aktiv and ort.distance_to(b.anker.salontisch.position)<5:
+			titel = "KLUB 09   /   21"
+			hinweis = txt("Am Tisch · vier Spiele","At the table · four games")
+			ziel = b.anker.salontisch.position
+		elif b.spieler.kaufpunkt and b.spieler.kaufpunkt in netz.punkte:
+			titel = "SOS   /   "+netz.NAMEN[ebene]
+			hinweis = txt("2 Signale → Ruf   ·   4 → ","2 signals → rep   ·   4 → ")+["+15 HP",txt("Schlüssel","key"),"3500 P"][ebene]
+			ziel = b.spieler.kaufpunkt.global_position
 		elif is_instance_valid(k.post) and k.post.aktiv:
 			titel = txt("Rohrpost · Lieferung","Tube · delivery")
 			hinweis = txt("Vier Rohkristalle abholen","Collect four raw crystals")
@@ -134,8 +158,11 @@ func _ortsaufgabe() -> void:
 			var bonus: Kaufpunkt = n.beute[id]
 			if fund.aktiv or bonus.aktiv:
 				titel = tr(Nebenraeume.KAMMERN[id][0])
-				hinweis = fund.text if fund.aktiv else bonus.text
-				ziel = fund.global_position if fund.aktiv else bonus.global_position
+				var erst_bonus := bonus.aktiv and (not fund.aktiv or n.reliquien.kerne==0 or b.konto.stand<fund.kosten)
+				hinweis = bonus.text if erst_bonus else fund.text
+				ziel = bonus.global_position if erst_bonus else fund.global_position
+				if not erst_bonus and n.reliquien.kerne==0:
+					hinweis = txt("Bosskern · Etagenboss ab Welle 5","Core · floor boss from wave 5")
 
 
 func _run(r: RunRegie) -> void:
@@ -288,6 +315,13 @@ func _draw() -> void:
 		if BunkerPlan.etage_des_bereichs(s.von) == ebene and FELD.grow(-5).has_point(p) and (b.offen.has(s.von) or b.offen.has(s.nach)):
 			draw_rect(Rect2(p - Vector2(3,3), Vector2(6,6)), LICHT if s.offen else Color("d57b59"))
 	draw_string(get_theme_default_font(), Vector2(17,54), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LICHT)
+	if b.klub and Steuerung.guide:
+		var netz := b.nebenraeume.notnetz
+		for i in range(4*ebene,4*ebene+4):
+			var k := netz.punkte[i]
+			var p := _punkt(k.global_position)
+			if k.aktiv and FELD.grow(-9).has_point(p) and b.offen.get(BunkerPlan.raum(netz.ORTE[i][0]).bereich,false):
+				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),netz.FARBEN[ebene],false,2)
 	for m in marken:
 		var d := _punkt(m) - MITTE
 		var p := MITTE + d / maxf(1.0, maxf(absf(d.x)/130, absf(d.y)/63))
@@ -331,6 +365,18 @@ func _draw() -> void:
 	if Steuerung.modus == Steuerung.WELLEN and b.nebenraeume.reliquien.kerne > 0:
 		draw_rect(Rect2(12,38,151,23),Color("061014e0"))
 		draw_string(get_theme_default_font(),Vector2(18,54),txt("N  ·  Bosskerne × %d","N  ·  Boss cores × %d") % b.nebenraeume.reliquien.kerne,HORIZONTAL_ALIGNMENT_LEFT,144,13,GOLD)
+	if b.klub and Steuerung.guide:
+		var netz := b.nebenraeume.notnetz
+		var y := 345 if b.regie.statistik.zeit<150 or Input.is_key_pressed(KEY_H) else 254
+		var funk := Time.get_ticks_msec()<netz.bis
+		draw_rect(Rect2(0,y,302,94 if funk else 30),Color("091b1de8"))
+		var aktion := txt("Route aus","Stop route") if netz.spur==ebene else "Route"
+		var text := "SOS  /  %s  %d/4" % [netz.NAMEN[ebene],netz.erledigt[ebene]]
+		if netz.erledigt[ebene]<4:
+			text += "     J  ·  "+aktion
+		_text(y+21,text,netz.FARBEN[ebene],14)
+		if funk:
+			draw_multiline_string(get_theme_default_font(),Vector2(11,y+42),netz.nachricht,HORIZONTAL_ALIGNMENT_LEFT,280,14,3,LICHT)
 	var quer := blick.orthogonal() * 5
 	draw_colored_polygon(PackedVector2Array([MITTE + blick * 10, MITTE - blick * 6 + quer, MITTE - blick * 6 - quer]), LICHT)
 	_text(210, titel, GOLD, 18)

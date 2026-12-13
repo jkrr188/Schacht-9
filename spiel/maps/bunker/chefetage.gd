@@ -481,6 +481,14 @@ func _pokerraum() -> void:
 	pot.position = tisch + Vector3(0, 0.1, 0)
 	bunker.add_child(pot)
 	pot.benutzt.connect(bunker.pot_einstreichen.bind(pot, POT))
+	if Steuerung.modus == Steuerung.WELLEN:
+		var spiel := Kaufpunkt.new().einrichten(Sprache.t("Casino · Karten und Schmuggel"),0,null,3.35)
+		spiel.position = pot.position
+		spiel.aktiv = false
+		bunker.add_child(spiel)
+		pot.benutzt.connect(func(_sp: Spieler): spiel.aktiv = true)
+		spiel.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"casino"))
+		bunker.anker["salontisch"] = spiel
 	# Einrichtung: Barwagen, Tresor (offen und leer), Ledersofa, Bilder
 	_teile(_wand("n", 3.0), 0.0, [[Vector3(0, 0.45, 0.4), Vector3(1.2, 0.06, 0.6), _messing], [Vector3(0, 0.85, 0.4), Vector3(1.2, 0.04, 0.6), _messing],
 		[Vector3(-0.56, 0.45, 0.4), Vector3(0.04, 0.9, 0.56), _messing], [Vector3(0.56, 0.45, 0.4), Vector3(0.04, 0.9, 0.56), _messing],

@@ -1354,7 +1354,8 @@ func teste_nebenraeume_allein() -> void:
 	sp.global_position = n.rueckweg
 	pruefe(n.einlass.benutzen(sp) and sp.platz == n.korb and not n.einlass.aktiv,"Lastenaufzug belegt")
 	pruefe(await warte_bis(func(): return sp.platz == null,5.0) and sp.position.distance_to(markt)<2,"Fahrt in den Markt")
-	teste_klub(b)
+	await teste_klub(b)
+	teste_notnetz(b)
 	var laden := n.reliquien
 	var alt := laden.zuletzt
 	laden._wechsel()
@@ -6882,15 +6883,20 @@ func teste_klub(b: Bunker) -> void:
 	var k := b.klub
 	var sp := b.spieler
 	k.los.seed = 9
-	k.betreten(sp,"bajo")
-	pruefe(k.feld.visible and k.besucht, "Bajo begrüßt den Spieler")
+	var vorher := root.size
+	var ort := sp.position
+	root.size = Vector2i(1280,720)
 	b.schicht.kristalle = 5
-	k._tausch()
+	var markt := b.nebenraeume._ziel("markt")
+	await _am_tisch(b,markt+Vector3(0,0,1.22),markt+Vector3(0,1.7,3.04),b.nebenraeume.tresen)
+	pruefe(k.feld.visible and k.besucht, "Bajo begrüßt den Spieler")
+	await _klub_klick(b,"Tauschtisch")
 	var preis := k.angebot
-	k._handeln()
+	await _klub_klick(b,"Feilschen")
 	pruefe(k.angebot > preis, "einmal feilschen")
-	k._verkauf()
-	pruefe(b.schicht.kristalle == 3 and k.ruf == 1, "Tausch und Ruf")
+	var punkte := b.konto.stand
+	await _klub_klick(b,"Annehmen")
+	pruefe(b.schicht.kristalle == 3 and k.ruf == 1 and b.konto.stand == punkte+preis+125, "Tausch und Ruf")
 	k._bestellen()
 	k._welle(b.regie.welle)
 	pruefe(k.post == null, "noch keine Lieferung")
@@ -6900,12 +6906,26 @@ func teste_klub(b: Bunker) -> void:
 	k._kill(null,&"")
 	pruefe(k.stand == 0, "Markt zählt nicht zur Brecherhalle")
 	k.auftrag = -1
-	k.betreten(sp,"casino")
-	k._geben()
-	pruefe(k.hand.size()==2 and k.stapel.size()==48,"Blackjack gibt vier Karten")
-	k._halten()
+	root.size = Vector2i(800,450)
+	await _am_tisch(b,markt+Vector3(0,0,-0.83),markt+Vector3(-1.75,0.82,-0.83),b.nebenraeume.casino)
+	punkte = b.konto.stand
+	await _klub_klick(b,"Blackjack")
+	pruefe(k.hand.size()==2 and k.stapel.size()==48 and b.konto.stand==punkte-250,"Blackjack gibt vier Karten")
+	await _klub_klick(b,"Halten")
 	pruefe(k.hand.is_empty(),"Blackjack rechnet ab")
-	k.zu()
+	await _klub_klick(b,"Rot oder Schwarz")
+	await _klub_klick(b,"Schwarz")
+	await _klub_klick(b,"Versiegelte Kiste")
+	pruefe(b.schicht.kristalle>7,"Kiste liefert Kristalle")
+	await _klub_klick(b,"Grubendruck")
+	pruefe(k.einsatz==1,"Druck gestartet")
+	await _klub_klick(b,"Druck ablassen")
+	pruefe(k.einsatz==0,"Druck abgerechnet")
+	await _klub_klick(b,"Schließen")
+	pruefe(not k.rahmen.visible,"Menü gibt Eingabe frei")
+	b.schicht.kristalle = 7
+	root.size = vorher
+	sp.position = ort
 	var m: Stationsmaschine = b.anker.maschine_eisen
 	pruefe(m.griff.benutzen(sp) and k.seite=="maschine","Handgriff am Fallhammer")
 	k.griffe.beginnen(0)
@@ -6918,3 +6938,58 @@ func teste_klub(b: Bunker) -> void:
 		k.griffe.druecken()
 	k.griffe.tick(1.51)
 	pruefe(sp.waffe.haertung==3 and b.schicht.kristalle==6,"drei Schläge an der eigenen Waffe")
+
+
+func _am_tisch(b: Bunker, ort: Vector3, ziel: Vector3, erwartet: Kaufpunkt) -> void:
+	var sp := b.spieler
+	sp.global_position = ort
+	sp.velocity = Vector3.ZERO
+	for i in 12:
+		await process_frame
+	sp.kamera.look_at(ziel)
+	sp._kaufpunkt_suchen()
+	pruefe(sp.kaufpunkt == erwartet and sp.kaufpunkt.benutzen(sp), "Anvisiert und geöffnet · "+erwartet.text)
+
+
+func _klub_klick(b: Bunker, titel: String) -> void:
+	for i in 5:
+		await process_frame
+	var k := b.klub
+	var fenster := root.get_visible_rect()
+	pruefe(fenster.encloses(k.feld.get_global_rect()),"Klub im Bild · "+titel)
+	for knopf in k.liste.get_children():
+		if knopf is Button and knopf.text.begins_with(titel):
+			var ort: Vector2 = knopf.get_global_rect().get_center()
+			pruefe(fenster.has_point(ort),"Knopf im Bild · "+titel)
+			for unten in [true,false]:
+				var e := InputEventMouseButton.new()
+				e.position = ort
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = unten
+				root.push_input(e,true)
+				await process_frame
+			return
+	pruefe(false,"Knopf fehlt · "+titel)
+
+
+func teste_notnetz(b: Bunker) -> void:
+	var netz := b.nebenraeume.notnetz
+	var karte := b.get_world_3d().navigation_map
+	var vorher := b.schicht.kristalle
+	var ruf := b.klub.ruf
+	var schluessel := b.nebenraeume.schluessel
+	for etage in 3:
+		for i in 4:
+			var nr := netz.naechster(b.spieler.position,etage)
+			pruefe(nr>=0,"SOS-Ziel vorhanden")
+			if nr<0:
+				return
+			var k := netz.punkte[nr]
+			var a := k.position-Vector3.UP*1.45+netz.ORTE[nr][3]*0.89 as Vector3
+			var nah := NavigationServer3D.map_get_closest_point(karte,a)
+			pruefe(nah.distance_to(a)<1.0 and nah.distance_to(k.position-Vector3.UP*1.45)<2.2,"SOS erreichbar %s · %s / %s"%[netz.ORTE[nr][0],a,nah])
+			pruefe(k.benutzen(b.spieler) and not k.benutzen(b.spieler),"Notruf zählt einmal")
+		pruefe(netz.naechster(b.spieler.position,etage)==-1 and netz.erledigt[etage]==4,"Funkstrecke beendet")
+	pruefe(b.schicht.kristalle==vorher+12 and b.klub.ruf==ruf+6 and b.nebenraeume.schluessel==schluessel+1,"Belohnungen aus drei Etagen")
+	b.nebenraeume.schluessel = schluessel
+	b.nebenraeume._preise()
