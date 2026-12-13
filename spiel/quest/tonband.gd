@@ -13,6 +13,9 @@ const SPULEN := [Vector3(-0.11, 1.152, 0.13), Vector3(0.11, 1.152, 0.13)]
 const TASTE := Vector3(0.0, 1.16, 0.3)
 const AUGE := Color(1.0, 0.25, 0.1)
 
+## Die Systemstimme (Text-to-Speech) bleibt aus: Joni will echte, vorgebackene Stimmen. Bis dahin nur Untertitel.
+const SYSTEMSTIMME := false
+
 # Nur eine Stimme zur Zeit. Auf Geräten ohne englische Stimme bleiben die Untertitel.
 static var sprecher := ""
 static var gesucht := false
@@ -20,7 +23,7 @@ static var besitzer := 0
 
 
 static func sprechen(quelle: Node, satz: String) -> void:
-	if DisplayServer.get_name() == "headless":
+	if not SYSTEMSTIMME or DisplayServer.get_name() == "headless":
 		return
 	if not gesucht:
 		var stimmen := DisplayServer.tts_get_voices_for_language("en")

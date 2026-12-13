@@ -26,6 +26,7 @@ var strom_abfangen := false  ## der Stromhebel schaltet nicht selbst, sondern me
 var schicht: Schichtwerk     ## Marke und Ausbauten der Schicht in der Kristallgrube (schicht/schichtwerk.gd)
 var grusel: Grubengrusel     ## Lauernde, Schreckmomente, Ereignisse der Grube, Strom-Show (grusel/grubengrusel.gd)
 var quest: Questwerk         ## Geheimquest „Die letzte Schicht“ mit Obersteiger und Mutterader (quest/questwerk.gd)
+var chor: Chorwerk           ## Geschichte „Der Chor“: Chor-Pegel und Kapitel, nur im Wellenmodus (quest/chorwerk.gd)
 var verwaltung: Zechengrusel ## Verwaltungs-Grusel der Zeche: Telefone, Durchsagen, Fernschreiber, Kameras (grusel/)
 var einstiege: Array[Einstieg] = []
 var offen := {BunkerPlan.EINGANG: true}   ## freigeschaltete Bereiche
@@ -164,6 +165,8 @@ func _ready() -> void:
 	add_child(grusel)
 	quest = Questwerk.new().einrichten(self)
 	add_child(quest)
+	chor = Chorwerk.new().einrichten(self)
+	add_child(chor)
 	verwaltung = Zechengrusel.new().einrichten(self)
 	add_child(verwaltung)
 	if Steuerung.modus == Steuerung.WELLEN:

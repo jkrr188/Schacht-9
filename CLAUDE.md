@@ -133,6 +133,15 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Englisch.TEXTE`, Platzhalter `{brecher}` usw. in beiden Sprachen. Tests und Fotos spulen mit `Questwerk.vorspulen` vor;
   wer Schaden misst, stellt die Heilung ab (`gesundheit.rate = 0`). Klänge in `klang/questklang.gd` (`backen.gd -- quest`).
   Sichtkontrolle: `foto.gd quest=band:2 | haspel:0.6 | obersteiger | ader:2:offen | sieg`. Einzeltest: `nur=quest_allein`.
+- Geschichte „Der Chor“ (`quest/chor.gd` Zahlen ohne Szene, `quest/chorwerk.gd` Ablauf, `bunker.chor`, nur im Wellenmodus):
+  Der Direktor hat Schacht 9 zum Sender umgebaut, um 06:00 singt die Mutterader. Der Chor-Pegel (`ui/chorpegel.gd`, oben
+  am Rand) steigt mit jeder geschafften Welle und fällt mit jedem Kapitel; er macht Wellen größer (`Chor.anzahl` im
+  Signal `welle_beginnt`) und Gegner zäher (`Regie.chor_werte`, wer `zombie_werte` überschreibt, ruft es mit). Voll =
+  Chorwelle (Sprinter), danach fällt er auf `NACH_CHORWELLE`. Kapitel 1 „Blackout“: `strom_abfangen`, der Hauptschalter
+  fährt die Turbine an (halten in der Turbinenhalle), dann Strom und Obersteiger; Belohnung `Lokwerkstatt.verschenken`.
+  Lejla funkt Text (`Chorwerk.FUNK`, jede Zeile in `Englisch.TEXTE`) in der Zielleiste; keine Systemstimme
+  (`Tonband.SYSTEMSTIMME`). Der Boss kommt nur, wenn die Regie läuft. Neue Kapitel als Schritte in `Chor`, Ziele in
+  `Grubenplan._chor`. Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle pegel=0.6 funk=halb`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur

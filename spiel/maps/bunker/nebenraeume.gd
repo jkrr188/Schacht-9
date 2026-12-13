@@ -336,7 +336,9 @@ func _auswahl(sp: Spieler, i: int) -> void:
 			sp.gesundheit.heilen(10)
 		1: bunker.konto.gutschrift(250)
 		2: sp.sprint_faktor *= 1.05
-	if Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
+	if Steuerung.guide and bunker.chor != null and bunker.chor.aktiv and not bunker.chor.logik.gebaut_fertig():
+		bunker.hud.ansage(Sprache.t("Hauptschalter · Turbinenhalle"), GLUT)   # Kapitel 1 der Geschichte (quest/chorwerk.gd)
+	elif Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
 		bunker.hud.ansage(Sprache.t("Band 1 · Einfahrt"), GLUT)
 		Tonband.sprechen(bunker, "Gold marks your next objective. Find the recorder here. The crystal remembers voices. The machines run on them.")
 

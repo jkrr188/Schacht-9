@@ -305,6 +305,7 @@ func teste_bunker() -> void:
 	await teste_resonanzkammer(b)
 	await teste_resonanz_aussehen(b)
 	await teste_strom(b)
+	await teste_chor(b)
 	await teste_lichtblick(b)
 	await teste_raumschlaf(b)
 	await teste_lampenschlaeger(b)
@@ -3469,6 +3470,21 @@ func teste_strom(b: Bunker) -> void:
 	var an := [false]
 	b.licht.strom_ist_an.connect(func(): an[0] = true)
 	pruefe(hebel.benutzen(b.spieler), "Hebel lässt sich ziehen")
+	var c := b.chor
+	pruefe(c != null and c.aktiv and b.strom_abfangen, "Geschichte „Der Chor“ läuft im Wellenmodus")
+	if c != null and c.aktiv:
+		# Kapitel 1 „Blackout“: Der Hauptschalter fährt erst die Turbine an
+		pruefe(c.logik.schritt == Chor.Schritt.TURBINE and not b.licht.strom and not hebel.aktiv, "Hauptschalter: die Turbine läuft an, noch kein Strom")
+		var plan: Grubenplan = _grubenplan(b)
+		if plan != null:
+			plan.rest = 0.0
+			plan._process(0.0)
+			pruefe(plan.kapitel.contains("BLACKOUT") and plan.schritte.size() == 4 and plan.schritte[2][1] == Grubenplan.JETZT,
+				"Zielleiste: Kapitel 1, „Turbine halten“ ist dran (%s)" % plan.titel)
+		var stand := c.logik.turbine
+		pruefe(not c.logik.turbine_laufen(2.0, false) and c.logik.turbine <= stand, "ohne jemanden in der Halle läuft sie nicht hoch")
+		c.turbine_fertig()
+		pruefe(c.logik.schritt == Chor.Schritt.OBERSTEIGER, "die Turbine läuft voll: der Obersteiger ist dran")
 	pruefe(b.licht.strom and not hebel.aktiv, "Strom an, Hebel danach aus")
 	# im Zeitraffer keine Angriffe (die Welle ist inzwischen mit Spezialgegnern gemischt)
 	b.regie.set_physics_process(false)
@@ -3478,6 +3494,80 @@ func teste_strom(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return an[0], 14.0), "alle Lampen sind angesprungen")
 	Engine.time_scale = 1.0
 	b.regie.set_physics_process(true)
+
+
+func _grubenplan(b: Bunker) -> Grubenplan:
+	for kind in b.hud.get_children():
+		if kind is Grubenplan:
+			return kind
+	return null
+
+
+## Geschichte „Der Chor“ (quest/chorwerk.gd): Pegel mit den Wellen, Chorwelle, Kapitel 1 endet mit dem Obersteiger.
+func teste_chor(b: Bunker) -> void:
+	var c := b.chor
+	if c == null or not c.aktiv:
+		return
+	var sp := b.spieler
+	var gesund: float = sp.gesundheit.wert
+	sp.gesundheit.wert = 1.0e9   # der Obersteiger soll hier nur fallen, nicht treffen
+	# Stand der Partie merken: die Statistik am Ende (teste_tod) rechnet mit Welle 1 und dem Kill aus teste_welle
+	var r := b.regie
+	var stand := {"statistik": r.statistik.duplicate(true), "welle": r.welle, "laeuft": r.laeuft, "pause": r._pause, "zu_spawnen": r.zu_spawnen}
+	# Pegel: Stellschrauben an der Regie
+	var pegel := c.logik.pegel
+	c.logik.pegel = 0.6
+	var w := c.zombie_werte({"leben": 100.0})
+	pruefe(float(w.leben) > 100.0, "bei lautem Chor sind neue Gegner zäher (%.0f)" % float(w.leben))
+	c.logik.pegel = pegel
+	var pegelbild: Chorpegel = null
+	for kind in b.hud.get_children():
+		if kind is Chorpegel:
+			pegelbild = kind
+	pruefe(pegelbild != null and pegelbild.zeigt(), "der Chor-Pegel steht oben im HUD")
+	# Der Obersteiger kommt, sobald die Regie wieder läuft
+	pruefe(await warte_bis(func(): return is_instance_valid(c.obersteiger), 12.0), "nach dem Strom kommt der Obersteiger")
+	var ober := c.obersteiger
+	if ober != null:
+		pruefe(ober.spezial == "obersteiger" and ober.boss, "er ist ein Boss")
+		pruefe(c.funk_laeuft() and c.funk_text != "", "Lejla funkt dazu")
+		var id := ober.get_instance_id()
+		for i in 40:
+			var o := instance_from_id(id) as Zombie
+			if o == null or o.ist_tot():
+				break
+			if o.collision_layer != 0:
+				o.treffer(1.0e6, &"kopf", o.global_position + Vector3(0, 2.0, 0), Vector3.FORWARD)
+			await warte(0.5)
+	pruefe(c.logik.kapitel == 2 and c.logik.gebaut_fertig(), "Kapitel 1 ist geschafft")
+	pruefe(c.logik.pegel < pegel, "der Chor wird leiser (%.2f → %.2f)" % [pegel, c.logik.pegel])
+	var werkstatt: Lokwerkstatt = b.anker.get("lokwerkstatt")
+	pruefe(werkstatt != null and (werkstatt.punkte["geschuetz"] as Kaufpunkt).kosten == 0, "Belohnung: das Bordgeschütz baut die Werkstatt umsonst ein")
+	pruefe(c.obersteiger_besiegt(), "die letzte Schicht ruft Vollrath nicht noch einmal")
+	# Chorwelle: Ist der Pegel voll, singt der Chor (mehr Gegner, alle sprinten), danach fällt er zurück
+	var vorher := c.logik.pegel
+	c.logik.pegel = 0.97
+	c._welle_endet(98)
+	pruefe(is_equal_approx(c.logik.pegel, 1.0), "jede geschaffte Welle macht den Chor lauter")
+	b.regie.zu_spawnen = 10
+	c._welle_beginnt(99)
+	pruefe(c.logik.chorwelle and b.regie.sonderwelle == "HETZJAGD" and b.regie.zu_spawnen > 10, "06:00: Chorwelle mit Sprintern (%d)" % b.regie.zu_spawnen)
+	c._welle_endet(99)
+	pruefe(not c.logik.chorwelle and is_equal_approx(c.logik.pegel, Chor.NACH_CHORWELLE), "danach fällt der Pegel zurück")
+	b.regie.sonderwelle = ""
+	b.regie.zu_spawnen = 0
+	c.logik.pegel = vorher
+	for z: Zombie in b.regie.lebend.duplicate():
+		if is_instance_valid(z) and not z.ist_tot():
+			_testzombie_weg(b, z)
+	for fund in b.find_children("*", "Splitterfund", false, false):
+		fund.queue_free()   # die Splitter des Obersteigers zählt teste_talente sonst mit
+	r.statistik = stand.statistik
+	r.welle = stand.welle
+	r.laeuft = stand.laeuft
+	r._pause = stand.pause
+	r.zu_spawnen = stand.zu_spawnen
+	sp.gesundheit.wert = gesund
 
 
 ## Lichtblick (maps/bunker/lichtblick.gd): Lampen von Bereichen, die man nicht sieht, sind aus. Headless meldet kein
@@ -7081,24 +7171,28 @@ func teste_wegweiser(b: Bunker) -> void:
 	Steuerung.guide = true
 	plan._process(1)
 	pruefe(plan.ziel==b.nebenraeume.startwahl[1].global_position,"Weg zur Startkiste")
-	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == 3 and plan.schritte[0][1] == Grubenplan.JETZT,
-		"die Leiste zeigt den Schichtbeginn mit drei Schritten (%s)" % [plan.schritte])
+	# solange Kapitel 1 der Geschichte „Der Chor“ offen ist, führt es (sonst der Schichtbeginn mit drei Schritten)
+	var chor := b.chor != null and b.chor.aktiv and not b.chor.logik.gebaut_fertig()
+	var geschichte := b.licht.generator if chor else b.quest.baender[0].global_position
+	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == (4 if chor else 3) and plan.schritte[0][1] == Grubenplan.JETZT,
+		"die Leiste zeigt den Anfang mit seinen Schritten (%s)" % [plan.schritte])
 	pruefe(leiste.inhalt().sichtbar and String(leiste.inhalt().titel) != "", "die Zielleiste ist zu sehen")
 	pruefe(not plan.visible, "der Grubenplan ist ab Werk zu")
 	b.nebenraeume.startwahl[0].aktiv = false
 	plan._process(1)
-	pruefe(plan.ziel==b.quest.baender[0].global_position,"Tonband nach der Kiste")
-	pruefe(plan.schritte[0][1] == Grubenplan.FERTIG and plan.schritte[1][1] == Grubenplan.JETZT, "Startkiste abgehakt, Tonband ist dran")
+	pruefe(plan.ziel==geschichte or (chor and plan.ziel.is_finite() and plan.titel != ""),"nach der Kiste zum Hauptschalter (über das nächste Schott) bzw. zum Tonband")
+	geschichte = plan.ziel
+	pruefe(plan.schritte[0][1] == Grubenplan.FERTIG and plan.schritte[1][1] == Grubenplan.JETZT, "Startkiste abgehakt, der nächste Schritt ist dran")
 	if plan.neben_titel != "":
 		plan.ziel_wechseln(false)
 		plan._process(1)
-		pruefe(plan.fokus == 1 and plan.ziel != b.quest.baender[0].global_position, "Ziel wechseln: nebenher (%s)" % plan.titel)
+		pruefe(plan.fokus == 1 and plan.ziel != geschichte, "Ziel wechseln: nebenher (%s)" % plan.titel)
 	plan.ziel_wechseln(false)
 	plan._process(1)
 	pruefe(not Steuerung.guide and not plan.ziel.is_finite() and not leiste.zeigt(), "Ziel wechseln: aus")
 	plan.ziel_wechseln(false)
 	plan._process(1)
-	pruefe(Steuerung.guide and plan.fokus == 0 and plan.ziel==b.quest.baender[0].global_position, "Ziel wechseln: wieder die Geschichte")
+	pruefe(Steuerung.guide and plan.fokus == 0 and plan.ziel==geschichte, "Ziel wechseln: wieder die Geschichte")
 	b.nebenraeume.startwahl[0].aktiv = true
 	plan.bereich = BunkerPlan.HAENGEBANK
 	plan.ebene = 1

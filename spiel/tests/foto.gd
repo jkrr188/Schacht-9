@@ -289,6 +289,28 @@ func _init() -> void:
 		await _grusel_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and wahl.has("quest"):
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and wahl.has("chor"):
+		# Geschichte „Der Chor“: chor=turbine|boss|chorwelle, pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
+		var c := (szene as Bunker).chor
+		(szene as Bunker).nebenraeume.startwahl[0].aktiv = false
+		match String(wahl.chor):
+			"turbine":
+				c.vorspulen(Chor.Schritt.TURBINE)
+				c.logik.turbine = Chor.TURBINE_DAUER * 0.62
+				var g := (szene as Bunker).licht.generator
+				spieler.global_position = Vector3(g.x - 6.0, 0.05, g.z - 1.0)
+				spieler._blick = Vector2(90.0, -4.0)
+			"boss":
+				c.vorspulen(Chor.Schritt.OBERSTEIGER)
+			"chorwelle":
+				c.logik.pegel = 1.0
+				c.logik.chorwelle = true
+		if wahl.has("pegel"):
+			c.logik.pegel = float(wahl.pegel)
+		for kind in (szene as Bunker).hud.get_children():
+			if kind is Chorpegel:
+				kind._gezeigt = -1.0   # gleich auf dem echten Stand, nicht hinterherlaufend
+		c.funk(String(wahl.get("funk", "turbine")))
 	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte")):
 		await _werk_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("telefon") or wahl.has("kamera") or wahl.has("fernschreiben")):

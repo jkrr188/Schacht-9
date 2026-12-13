@@ -36,6 +36,7 @@ var arbeitet := ""              ## Kennung des Teils, das der Kran gerade einbau
 var eile := 1.0                 ## Tempo der Kran-Show (Tests)
 var punkte := {}                ## Kennung → Kaufpunkt
 var nachlass := 0.0             ## Schicht (Elektriker): so viel billiger ist jeder Ausbau
+var geschenkt: Array[String] = []   ## Teile, die eine Belohnung der Geschichte umsonst macht (verschenken)
 
 var _ebene := 1
 var _katze: Node3D
@@ -350,4 +351,12 @@ func _klang(art: String, laut := 0.0, hoehe := 1.0) -> void:
 func nachlass_setzen(anteil: float) -> void:
 	nachlass = anteil
 	for kennung: String in punkte:
-		(punkte[kennung] as Kaufpunkt).kosten = Bahnwerte.preis(kennung, nachlass)
+		(punkte[kennung] as Kaufpunkt).kosten = 0 if geschenkt.has(kennung) else Bahnwerte.preis(kennung, nachlass)
+
+
+## Ein Teil gibt es ab jetzt umsonst (Belohnung eines Kapitels der Geschichte, quest/chorwerk.gd).
+func verschenken(kennung: String) -> void:
+	if not geschenkt.has(kennung):
+		geschenkt.append(kennung)
+	if punkte.has(kennung):
+		(punkte[kennung] as Kaufpunkt).kosten = 0

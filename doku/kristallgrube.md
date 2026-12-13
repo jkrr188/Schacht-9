@@ -173,6 +173,20 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
 - Sichtkontrolle: `foto.gd gegner=kumpel verwest=1 lauern=mix`, `lauerer=x:z:gier:liegt` oder `lauerer=kaue:3`,
   `grubenlampe=1`, `ereignis=grubengas ereignisort=x:z ereigniszeit=4`.
 
+## Geschichte: Der Chor (`spiel/quest/chor.gd`, `chorwerk.gd`)
+
+Der Direktor hat Schacht 9 zum Sender umgebaut. Um 06:00 singt die Mutterader über den Förderturm, und alles im Umkreis
+von 200 km wird zu dem, was unten herumläuft. Lejla funkt von der Hängebank (Text in der Zielleiste).
+
+- **Chor-Pegel** (oben am Rand, `ui/chorpegel.gd`): Start 02:48, jede geschaffte Welle +5 %, jedes Kapitel −25 %.
+  Über dem Startwert bis +40 % Gegner je Welle und +60 % Leben. Voll (06:00) = Chorwelle: alle sprinten, +50 % Gegner,
+  danach fällt der Pegel auf 85 %. Keine Niederlage, nur Druck.
+- **Kapitel 1 „Blackout“** (unten): Startkiste → Hauptschalter in der Turbinenhalle → Turbine 45 s halten (niemand in der
+  Halle = sie läuft langsam zurück, die Grube schickt nach) → Strom Station für Station → Obersteiger Vollrath. Belohnung:
+  Bordgeschütz der Grubenbahn umsonst, Pegel fällt. Die letzte Schicht ruft Vollrath danach nicht noch einmal.
+- **Folgen:** Kapitel 2 „Rollende Festung“ (Kristallbombe per Bahn die Rampe hoch, Grubenwarte, Betriebsführer),
+  Kapitel 3 „Der Sender“ (Direktor am Sendemast, Pulse, Deckung), Finale „Herz + Ausfahrt“, drei Enden, Durchläufe.
+
 ## Quest: Die letzte Schicht (`spiel/quest/`)
 Die Geheimquest der Kristallgrube. Niemand sagt einem, dass es sie gibt: Wer ein Tonband abspielt, ist ihr auf der
 Spur, ab dann steht sie im Schichtzettel. Am Ende steht ein **Sieg** (die Partie endet mit eigenem Endbild).

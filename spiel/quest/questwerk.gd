@@ -330,7 +330,14 @@ func seil_oben() -> void:
 func _auftritt() -> void:
 	match logik.schritt:
 		LetzteSchicht.Schritt.OBERSTEIGER:
-			obersteiger_rufen()
+			if bunker.chor != null and bunker.chor.obersteiger_besiegt():
+				# Vollrath fiel schon im Kapitel „Blackout“ (quest/chorwerk.gd): gleich weiter zur Ader
+				logik.obersteiger_gefallen()
+				_ansage(tr("Unter dir regt sich die Ader."))
+				_warten = 4.0
+				geaendert.emit()
+			else:
+				obersteiger_rufen()
 		LetzteSchicht.Schritt.MUTTERADER:
 			ader_wecken()
 		LetzteSchicht.Schritt.SIEG:

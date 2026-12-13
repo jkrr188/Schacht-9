@@ -61,6 +61,8 @@ func _draw() -> void:
 		return
 	_vorrat()
 	if not zeigt():
+		if not _verdeckt():
+			_funk(OBEN)   # Funk auch ohne Ziele
 		return
 	var a := _deckung
 	var y := OBEN
@@ -176,19 +178,27 @@ func _ring() -> void:
 	_s(SCHRIFT, p + Vector2(-30, r + 16), "%d m" % roundi(meter), HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color(GOLD, 0.9))
 
 
-## Funk der Notrufe (Lejla, Mirza, Vera): kurz unter der Leiste.
+## Funk: Lejla von der Hängebank (Geschichte „Der Chor“) geht vor, sonst die Notrufe (Lejla, Mirza, Vera); kurz unter
+## der Leiste.
 func _funk(y: float) -> void:
-	if not b.klub:
+	var text := ""
+	var kopf := ""
+	if b.chor != null and b.chor.funk_laeuft():
+		text = b.chor.funk_text
+		kopf = tr("LEJLA · FUNKSTELLE HÄNGEBANK")
+	elif b.klub and Time.get_ticks_msec() < b.nebenraeume.notnetz.bis:
+		text = b.nebenraeume.notnetz.nachricht
+	if text == "":
 		return
-	var netz := b.nebenraeume.notnetz
-	if Time.get_ticks_msec() >= netz.bis or netz.nachricht == "":
-		return
-	var zeilen := _umbrechen(netz.nachricht, get_theme_default_font(), 14, BREITE - 16)
-	var h := 14.0 + zeilen.size() * 19.0
+	var zeilen := _umbrechen(text, get_theme_default_font(), 14, BREITE - 16)
+	var oben := 20.0 if kopf != "" else 0.0
+	var h := 14.0 + oben + zeilen.size() * 19.0
 	draw_rect(Rect2(LINKS - 4, y, BREITE, h), Color("0b1114d0"))
 	draw_rect(Rect2(LINKS - 4, y, 3, h), TUERKIS)
+	if kopf != "":
+		_s(get_theme_default_font(), Vector2(LINKS + 8, y + 17), kopf, HORIZONTAL_ALIGNMENT_LEFT, BREITE - 16, 11, Color(TUERKIS, 0.95))
 	for i in zeilen.size():
-		_s(get_theme_default_font(), Vector2(LINKS + 8, y + 19 + i * 19), zeilen[i], HORIZONTAL_ALIGNMENT_LEFT, BREITE - 16, 14, Color("e8e4da"))
+		_s(get_theme_default_font(), Vector2(LINKS + 8, y + oben + 19 + i * 19), zeilen[i], HORIZONTAL_ALIGNMENT_LEFT, BREITE - 16, 14, Color("e8e4da"))
 
 
 ## Vorrat über den Punkten: Schlüssel, Bosskerne, Abholung.
