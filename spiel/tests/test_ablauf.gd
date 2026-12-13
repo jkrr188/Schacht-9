@@ -3539,11 +3539,12 @@ func teste_chor(b: Bunker) -> void:
 			if o.collision_layer != 0:
 				o.treffer(1.0e6, &"kopf", o.global_position + Vector3(0, 2.0, 0), Vector3.FORWARD)
 			await warte(0.5)
-	pruefe(c.logik.kapitel == 2 and c.logik.gebaut_fertig(), "Kapitel 1 ist geschafft")
+	pruefe(c.logik.kapitel == 2 and c.logik.festung == Chor.Festung.LADEN, "Kapitel 1 ist geschafft, Kapitel 2 beginnt")
 	pruefe(c.logik.pegel < pegel, "der Chor wird leiser (%.2f → %.2f)" % [pegel, c.logik.pegel])
 	var werkstatt: Lokwerkstatt = b.anker.get("lokwerkstatt")
 	pruefe(werkstatt != null and (werkstatt.punkte["geschuetz"] as Kaufpunkt).kosten == 0, "Belohnung: das Bordgeschütz baut die Werkstatt umsonst ein")
 	pruefe(c.obersteiger_besiegt(), "die letzte Schicht ruft Vollrath nicht noch einmal")
+	await _teste_festung(b, c)
 	# Chorwelle: Ist der Pegel voll, singt der Chor (mehr Gegner, alle sprinten), danach fällt er zurück
 	var vorher := c.logik.pegel
 	c.logik.pegel = 0.97
@@ -3568,6 +3569,59 @@ func teste_chor(b: Bunker) -> void:
 	r._pause = stand.pause
 	r.zu_spawnen = stand.zu_spawnen
 	sp.gesundheit.wert = gesund
+
+
+## Kapitel 2 „Rollende Festung“: Bombe laden, platzen lassen, neu laden, oben ankommen, Warte, Betriebsführer.
+func _teste_festung(b: Bunker, c: Chorwerk) -> void:
+	pruefe(c.ladepunkt != null and c.wartepunkt != null and c._lager != null, "Ladepunkt am Reaktor und Übernahme in der Grubenwarte stehen")
+	if c.ladepunkt == null:
+		return
+	var sp := b.spieler
+	pruefe(c.ladepunkt.hindernis(sp) == "Die Bahn muss am Reaktor halten", "die Bombe will auf die Bahn")
+	var plan: Grubenplan = _grubenplan(b)
+	if plan != null:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel.contains("FESTUNG") and plan.schritte[0][1] == Grubenplan.JETZT, "Zielleiste: Kapitel 2, Bombe laden (%s)" % plan.titel)
+	var warte_: Grubensteuerung = b.anker.get("grubensteuerung")
+	var tueren_preis: int = warte_.wettertueren.kosten if warte_ != null else 0
+	pruefe(c.bombe_laden() and c.fracht != null and c.fracht.get_parent() == b.bahn and not c._lager.visible, "die Bombe liegt auf der Bahn")
+	# ein eigener Treffer auf die Fracht zählt
+	var heil := c.logik.fracht
+	Schiessding.melden(c.fracht._zone, c.fracht.global_position, Vector3.FORWARD, 20.0)
+	pruefe(c.logik.fracht < heil, "Schüsse auf die Fracht setzen ihr zu (%.0f)" % c.logik.fracht)
+	c._fracht_schaden(1000.0)
+	pruefe(c.fracht == null and c.logik.festung == Chor.Festung.LADEN and c._lager.visible and c.ladepunkt.aktiv, "geplatzt: am Reaktor wartet die nächste Bombe")
+	await warte(0.3)
+	c.bombe_laden()
+	c.fracht_oben()
+	pruefe(c.logik.festung == Chor.Festung.WARTE and c.wartepunkt.aktiv, "oben: die Grubenwarte ist dran")
+	pruefe(c.wartepunkt.benutzen(sp) and c.logik.festung == Chor.Festung.UEBERNAHME, "Grubenwarte übernehmen")
+	c.uebernahme_fertig()
+	pruefe(c.logik.festung == Chor.Festung.BOSS, "übernommen: der Betriebsführer ist dran")
+	pruefe(await warte_bis(func(): return is_instance_valid(c.betriebsfuehrer), 12.0), "der Betriebsführer kommt")
+	if is_instance_valid(c.betriebsfuehrer):
+		var id := c.betriebsfuehrer.get_instance_id()
+		for i in 40:
+			var o := instance_from_id(id) as Zombie
+			if o == null or o.ist_tot():
+				break
+			if o.collision_layer != 0:
+				o.treffer(1.0e6, &"kopf", o.global_position + Vector3(0, 1.6, 0), Vector3.FORWARD)
+			await warte(0.5)
+	pruefe(c.logik.kapitel == 3 and c.logik.gebaut_fertig(), "Kapitel 2 ist geschafft")
+	var wache: Wachanlage = b.anker.get("wachanlage")
+	pruefe(wache != null and wache.eigen and wache.alarm.kosten == 0, "Belohnung: der Selbstschuss gehört euch, umsonst")
+	pruefe(warte_ != null and warte_.wettertueren.kosten == 0, "… und die Wettertüren auch")
+	# für teste_werk wieder wie ab Werk
+	if wache != null:
+		wache.eigen = false
+		wache.alarm.kosten = Werk.ALARM_PREIS
+	if warte_ != null:
+		warte_.wettertueren.kosten = tueren_preis
+	if c.fracht != null:
+		c.fracht.queue_free()
+		c.fracht = null
 
 
 ## Lichtblick (maps/bunker/lichtblick.gd): Lampen von Bereichen, die man nicht sieht, sind aus. Headless meldet kein

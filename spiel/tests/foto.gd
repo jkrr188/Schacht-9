@@ -305,6 +305,22 @@ func _init() -> void:
 			"chorwelle":
 				c.logik.pegel = 1.0
 				c.logik.chorwelle = true
+			"laden", "fahrt", "warte":
+				# Kapitel 2: Bombe am Reaktor (laden), auf der Bahn (fahrt) oder oben, Warte dran (warte)
+				var bis: int = {"laden": Chor.Festung.LADEN, "fahrt": Chor.Festung.FAHRT, "warte": Chor.Festung.WARTE}[String(wahl.chor)]
+				c.vorspulen_festung(bis)
+				var bahn := (szene as Bunker).bahn
+				var blick_auf: Vector3 = c._lager.global_position if String(wahl.chor) == "laden" and c._lager != null else bahn.global_position
+				var quer := Vector3(1, 0, 0) if bahn == null else bahn.global_basis.x.normalized()
+				var stand := blick_auf + quer * 3.6 + Vector3(0, 0.05, 0)
+				spieler.global_position = Vector3(stand.x, blick_auf.y + 0.05, stand.z)
+				if String(wahl.chor) == "fahrt" and bahn != null and c.fracht != null:
+					# auf dem Gleis hinter der Bahn stehen und auf die Fracht schauen
+					blick_auf = c.fracht.global_position + Vector3(0, 0.4, 0)
+					var hinten := bahn.netz.punkt(bahn.gleis, bahn.s - 4.5)
+					spieler.global_position = hinten + Vector3(0, 0.05, 0)
+				var hin := blick_auf - (spieler.global_position + Vector3(0, 1.6, 0))
+				spieler._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), rad_to_deg(atan2(hin.y, Vector2(hin.x, hin.z).length())))
 		if wahl.has("pegel"):
 			c.logik.pegel = float(wahl.pegel)
 		for kind in (szene as Bunker).hud.get_children():

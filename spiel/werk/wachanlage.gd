@@ -28,6 +28,7 @@ var _suche := 0.0
 var _laerm := 0.0
 var _sirene := 0.0
 var _kasten := Vector3.ZERO
+var eigen := false                     ## Geschichte „Der Chor“ (Kapitel 2): die Anlage gehört den Spielern, umsonst, ohne Sperre je Welle
 
 
 ## alarm_ort = Mitte des Alarmkastens an der Wand, normale = Blick von der Wand in den Raum, decke = Orte der Aufhängungen
@@ -102,7 +103,14 @@ func _uhr() -> float:
 
 
 func hindernis() -> String:
-	return Werk.hindernis_alarm(_strom(), scharf, _welle(), letzte_welle)
+	return Werk.hindernis_alarm(_strom(), scharf, _welle(), -1 if eigen else letzte_welle)
+
+
+## Die Anlage gehört ab jetzt den Spielern: Alarm umsonst und so oft man will (quest/chorwerk.gd).
+func uebergeben() -> void:
+	eigen = true
+	if alarm != null:
+		alarm.kosten = 0
 
 
 ## Alarm: Sirene, Durchsage, die Köpfe klappen herunter, die Anlage ist scharf (bezahlt ist schon).
