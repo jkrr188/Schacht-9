@@ -53,10 +53,8 @@ func _ausgabe() -> void:
 	_klotz(regal, Vector3(2.6, 1.8, 0.42))
 	for i in 5:
 		_dingo("dose", regal + Vector3(-1.0 + i * 0.42, 1.12, 0.0), i + 1)
-	# Kühlraumtür in der Ostwand hinter der Theke: Von innen schlägt etwas dagegen
+	# Die frühere Attrappe ist jetzt die Schleuse zur Kältekammer.
 	var tuer := _wand("o", -1.4)
-	_schreck("tuer", tuer, -90.0)
-	_schild("KÜHLRAUM", tuer + Vector3(-0.17, 1.9, 0), Vector3(-1, 0, 0), 0.004, Color(0.2, 0.3, 0.4, 0.9), "email")
 	_fleck(tuer + Vector3(-0.9, 0, 0.1), Vector2(1.6, 0.9), 0.0, Color(0.22, 0.03, 0.02))
 	_schild("KÜCHE · NUR PERSONAL", _wand("s", -2.4, 2.6) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0045, SCHRIFT, "email")
 

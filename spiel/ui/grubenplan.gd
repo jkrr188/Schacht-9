@@ -194,6 +194,8 @@ func _draw() -> void:
 	var lokal := tr(BunkerPlan.NAMEN[bereich]) if bereich >= 0 else txt("Schacht", "Shaft")
 	_text(24, "S9   /   %02d   ·   %s" % [3 - ebene, lokal.to_upper()], LICHT, 15)
 	for raum in BunkerPlan.RAEUME:
+		if raum.has("kammer") and raum.kammer != "markt" and not b.nebenraeume.offen.has(raum.kammer):
+			continue
 		if raum.etage != ebene or not b.offen.get(raum.bereich, false):
 			continue
 		var r: Rect2 = raum.rechteck
@@ -218,6 +220,15 @@ func _draw() -> void:
 		var dist := roundi(_punkt(marken[0]).distance_to(MITTE) / 2.8)
 		draw_rect(Rect2(222, 38, 68, 23), Color("061014e0"))
 		draw_string(get_theme_default_font(), Vector2(225, 55), "%d m" % dist, HORIZONTAL_ALIGNMENT_RIGHT, 59, 14, GOLD)
+	var neben := b.nebenraeume
+	for tor in neben.tueren:
+		if tor.offen or BunkerPlan.etage_von(tor.position.y) != ebene:
+			continue
+		var punkt := _punkt(tor.global_position)
+		if FELD.grow(-6).has_point(punkt) and tor.global_position.distance_to(ort) < 10:
+			draw_arc(punkt, 4, 0, TAU, 12, GOLD, 2)
+	draw_rect(Rect2(14, 156, 115, 24), Color("061014e0"))
+	draw_string(get_theme_default_font(), Vector2(18, 174), txt("Schlüssel", "Keys") + " × %d" % b.nebenraeume.schluessel, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GOLD)
 	var quer := blick.orthogonal() * 5
 	draw_colored_polygon(PackedVector2Array([MITTE + blick * 10, MITTE - blick * 6 + quer, MITTE - blick * 6 - quer]), LICHT)
 	_text(210, titel, GOLD, 18)
