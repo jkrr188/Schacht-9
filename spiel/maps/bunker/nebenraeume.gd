@@ -224,8 +224,22 @@ func _oeffnen(_sp: Spieler, id: String, tuer: Geheimtuer, k: Kaufpunkt) -> void:
 		if teil is Node3D and not teil is Kaufpunkt:
 			teil.reparent(bunker.raumschlaf.halter[bereich])
 	tuer.oeffnen()
+	if id == "echo" and bunker.grusel and Grubengrusel.an:
+		var echo := bunker.create_tween()
+		echo.tween_interval(Geheimtuer.DAUER+1.6)
+		echo.tween_callback(_fremdstimme.bind(tuer))
 	_preise()
 	bunker.hud.ansage(Sprache.t("%s · Schlüssel übrig: %d") % [Sprache.t(KAMMERN[id][0]), schluessel], KAMMERN[id][3])
+
+
+func _fremdstimme(tuer: Geheimtuer) -> void:
+	var sp := bunker.spieler
+	if not is_instance_valid(sp) or sp.tot or sp.global_position.distance_squared_to(tuer.global_position)>100.0:
+		return
+	bunker.grusel.schreck("fluestern")
+	var zahl := bunker.grusel.alle_spieler().size()
+	var zeile := "03:12   /   %d badges. %d voices." if Sprache.englisch() else "03:12   /   %d Ausweise. %d Stimmen."
+	bunker.hud.ansage(zeile % [zahl,zahl+1],KAMMERN.echo[3])
 
 
 func _nehmen(sp: Spieler, id: String, fund: MeshInstance3D) -> void:

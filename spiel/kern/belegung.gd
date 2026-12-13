@@ -17,8 +17,8 @@ const GETEILT := [["benutzen", "nachladen"]]
 const GRUPPEN := [
 	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken", "lehne_l", "lehne_r"]],
 	["Kampf", ["schiessen", "zielen", "nachladen", "nahkampf", "granate", "kern"]],
-	["Waffen", ["waffe_weiter", "waffe_zurueck", "waffe_1", "waffe_2", "waffe_3"]],
-	["Bunker", ["benutzen", "korb_runter", "lampe", "ziel", "karte"]],
+	["Waffen", ["inspizieren", "zaehler", "waffe_weiter", "waffe_zurueck", "waffe_1", "waffe_2", "waffe_3"]],
+	["Bunker", ["benutzen", "korb_runter", "lampe", "ziel", "karte", "uebersicht", "sammelpunkt"]],
 	["Umsehen", ["blick_hoch", "blick_runter", "blick_links", "blick_rechts"]],
 ]
 const NAMEN := {
@@ -29,6 +29,7 @@ const NAMEN := {
 	"waffe_3": "Waffe 3", "benutzen": "Benutzen · Korb hoch", "korb_runter": "Förderkorb runter",
 	"lehne_l": "Zielen · links lehnen", "lehne_r": "Zielen · rechts lehnen",
 	"lampe": "Kopflampe (Geisterschicht)",
+	"sammelpunkt": "Sammelpunkt", "uebersicht": "Etagenkarte", "inspizieren": "Inspizieren", "zaehler": "Killcounter",
 	"ziel": "Ziel wechseln (Geschichte · Nebenher · aus)", "karte": "Grubenplan",
 	"blick_hoch": "Blick hoch", "blick_runter": "Blick runter", "blick_links": "Blick links", "blick_rechts": "Blick rechts",
 }

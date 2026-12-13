@@ -118,6 +118,8 @@ func _waffe_binden(w: Waffe) -> void:
 func verbinden_partie(b: Bunker) -> void:
 	var plan := Grubenplan.new(b)
 	add_child(plan)
+	plan.etagenkarte = preload("res://ui/etagenkarte.gd").new(plan)
+	add_child(plan.etagenkarte)
 	add_child(Zielleiste.new(b, plan))
 	_bunker = b
 	_punkte.visible = true
@@ -426,6 +428,9 @@ func hilfe_text() -> String:
 	var unten := []
 	for paar: Array in [["benutzen", "benutzen"], ["granate", "Handgranate"], ["kern", "Resonanzkern"]]:
 		unten.append([Steuerung.taste(paar[0]), paar[1]])
+	if not pad:
+		unten.append([Steuerung.taste("uebersicht"), "Etagenkarte"])
+		unten.append([Steuerung.taste("inspizieren"), "Inspizieren"])
 	var wechseln := Steuerung.taste("waffe_weiter")
 	if not pad:
 		if Belegung.code_bei("waffe_weiter", 0) == "m%d" % MOUSE_BUTTON_WHEEL_DOWN and Belegung.code_bei("waffe_zurueck", 0) == "m%d" % MOUSE_BUTTON_WHEEL_UP:

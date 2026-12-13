@@ -286,6 +286,7 @@ func _karte(etage: int) -> Material:
 	if not _karten.has(etage):
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = ImageTexture.create_from_image(karte_malen(etage))
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		m.roughness = 0.6
 		m.emission_enabled = true   # ein Hauch Eigenlicht: auch bei Notlicht lesbar
@@ -309,7 +310,7 @@ func _lageplan(etage: int, ort: Vector3, normale: Vector3) -> void:
 	var halter := Node3D.new()
 	halter.name = "Lageplan"
 	halter.add_to_group(GRUPPE_PLAENE)
-	halter.position = wand + normale * 0.09   # vor dem Sockelanstrich der Wand
+	halter.position = wand + normale * 0.19   # vor dem Sockelanstrich der Wand
 	halter.rotation.y = atan2(normale.x, normale.z)
 	bau.wurzel.add_child(halter)
 	Geheimtuer._teil(halter, Vector3(0, 0.0, -0.04), Vector3(PLAN_BREITE + 0.14, hoch + 0.44, 0.1), _dunkel, ebene, false)
@@ -322,7 +323,7 @@ func _lageplan(etage: int, ort: Vector3, normale: Vector3) -> void:
 	karte.layers = ebene
 	karte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halter.add_child(karte)
-	var titel := tr("LAGEPLAN · EBENE %d") % (-3 + etage)
+	var titel := tr("LAGEPLAN · EBENE %d") % (-3 + etage) + "     [ " + Steuerung.taste("uebersicht") + " ]"
 	_planschrift(halter, titel, Vector3(0, hoch / 2.0 + 0.11, 0.02), 0.0016, Color(0.9, 0.86, 0.7), ebene)
 	# Namen: einmal je Bereich, im größten Raum
 	var groesster := {}

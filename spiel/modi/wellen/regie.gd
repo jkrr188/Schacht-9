@@ -179,6 +179,8 @@ func _spawne(art := "") -> bool:
 		art = ["glueher", "schildtraeger", "schreier"][etage]
 	if art != "":
 		werte = Spezialgegner.werte(art, werte)
+	if art == "" and Steuerung.modus == Steuerung.WELLEN and welle >= 8 and _zufall.randf() < minf(0.13,0.055+(welle-8)*0.005):
+		werte["chortraeger"] = true
 	var z := Zombie.new().einrichten(zombie_werte(werte))
 	Spezialgegner.ausstatten(z)
 	bunker.add_child(z)

@@ -218,8 +218,13 @@ func _ausrichten(hand: Node3D, ort: Vector3, ellbogen: Vector3, rollen: float) -
 
 
 ## Eine Hand: Faust mit Fingern und Daumen, Knöchelschutz, Manschette und Ärmel. +Z zeigt zum Ellbogen.
+static var _handschuhe := {}
+
 func _hand(ebene: int, links: bool) -> Node3D:
 	var hand := Node3D.new()
+	if _handschuhe.has(links):
+		_handnetz(hand,ebene,_handschuhe[links])
+		return hand
 	var gummi := Werkstoffe.stoff("gummi", GUMMI, DICHTE)
 	var stoff := Werkstoffe.stoff("anzug", ANZUG * Color(0.9, 0.85, 0.8), DICHTE)
 	var dunkel := Werkstoffe.stoff("anzug", ANZUG.darkened(0.6), DICHTE)
@@ -229,11 +234,45 @@ func _hand(ebene: int, links: bool) -> Node3D:
 	for i in 4:                                                                                   # Finger, leicht gestaffelt
 		_kasten(hand, Vector3(0.017, 0.03, 0.062), Vector3(-0.029 + i * 0.0193, -0.05, -0.012 - 0.004 * (i % 2)), gummi, ebene)
 	_kasten(hand, Vector3(0.024, 0.026, 0.07), Vector3(seite * -0.048, 0.012, -0.022), gummi, ebene)   # Daumen
-	_kasten(hand, Vector3(0.062, 0.012, 0.04), Vector3(0, 0.049, -0.006), platte, ebene)         # Knöchelschutz
+	# Geteilte Knöchelschalen, Falten und ein vernähter Riemen auf der Manschette.
+	for i in 4:
+		var x := (i-1.5)*0.018
+		var schale := _kasten(hand, Vector3(0.016,0.012,0.037),Vector3(x,0.047,-0.009+absf(x)*0.24),platte,ebene)
+		schale.rotation.z = -x*5.2
+		_kasten(hand,Vector3(0.013,0.004,0.019),Vector3(x,0.053,-0.004),gummi,ebene)
+	for i in 3:
+		_kasten(hand,Vector3(0.08,0.007,0.004),Vector3(0,0.044,0.077+i*0.008),gummi,ebene)
+	_kasten(hand,Vector3(0.073,0.009,0.023),Vector3(0,0.051,0.052),dunkel,ebene)
+	for i in 8:
+		_kasten(hand,Vector3(0.005,0.002,0.002),Vector3((i-3.5)*0.008,0.056,0.058),stoff,ebene)
 	_kasten(hand, Vector3(0.092, 0.098, 0.03), Vector3(0, 0, 0.052), platte, ebene)              # Manschette
 	_kasten(hand, Vector3(0.076, 0.082, 0.5), Vector3(0, 0, 0.315), stoff, ebene)                # Ärmel
 	_kasten(hand, Vector3(0.078, 0.03, 0.46), Vector3(0, 0.03, 0.33), dunkel, ebene)             # Naht oben
+	# Die Finger bewegen sich gemeinsam. Nur vier Materialflächen pro Hand,
+	# die wechselbaren Anzugmodule bleiben eigenständig.
+	var teile := {}
+	for k: MeshInstance3D in hand.get_children():
+		var mat := k.mesh.surface_get_material(0)
+		if not teile.has(mat):
+			teile[mat] = SurfaceTool.new()
+		(teile[mat] as SurfaceTool).append_from(k.mesh,0,k.transform)
+		k.free()
+	var mesh := ArrayMesh.new()
+	for mat: Material in teile:
+		var bau: SurfaceTool = teile[mat]
+		bau.set_material(mat)
+		bau.commit(mesh)
+	_handschuhe[links] = mesh
+	_handnetz(hand,ebene,mesh)
 	return hand
+
+
+func _handnetz(hand: Node3D, ebene: int, mesh: ArrayMesh) -> void:
+	var netz := MeshInstance3D.new()
+	netz.mesh = mesh
+	netz.layers = ebene
+	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hand.add_child(netz)
 
 
 func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene: int) -> MeshInstance3D:

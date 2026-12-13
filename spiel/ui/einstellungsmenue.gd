@@ -57,6 +57,7 @@ func _ready() -> void:
 	_regler(links, "pad", "Gamepad-Blick", Steuerung.PAD_STUFE_MIN, Steuerung.PAD_STUFE_MAX, 0.05, Steuerung.pad_stufe, _pad)
 	_regler(links, "sichtfeld", "Sichtfeld", Einstellungen.SICHTFELD_MIN, Einstellungen.SICHTFELD_MAX, 1.0,
 		roundf(Einstellungen.sichtfeld), _sichtfeld)
+	_schalter(links,"bodycam","Bodycam",Einstellungen.bodycam,_bodycam)
 	_schalter(links, "umkehren", "Blick umkehren (hoch und runter)", Steuerung.blick_umkehren, _umkehren)
 	_schalter(links, "zielhilfe", "Zielhilfe am Gamepad (Blick über Gegnern ruhiger)", Steuerung.zielhilfe, _zielhilfe)
 	links.add_child(UiStil.abstand(14 * _k))
@@ -155,6 +156,7 @@ func zuruecksetzen() -> void:
 	Steuerung.setze_maus_stufe(1.0)
 	Steuerung.setze_visier_faktor(0.7)
 	Steuerung.setze_pad_stufe(1.0)
+	Einstellungen.bodycam = true
 	Steuerung.blick_umkehren = false
 	Steuerung.zielhilfe = true
 	Einstellungen.setze_sichtfeld(Einstellungen.waagerecht(Waffe.FOV_HUEFTE))
@@ -185,6 +187,11 @@ func _pad(wert: float) -> void:
 	Steuerung.setze_pad_stufe(wert)
 	_geaendert = true
 	_zeigen()
+
+
+func _bodycam(an: bool) -> void:
+	Einstellungen.bodycam = an
+	_geaendert = true
 
 
 func _umkehren(an: bool) -> void:
@@ -267,6 +274,7 @@ func _zeigen() -> void:
 		stufen[i].set_pressed_no_signal(i == Steuerung.grafik_stufe)
 	for i in grenzen.size():
 		grenzen[i].set_pressed_no_signal(Einstellungen.GRENZEN[i] == Einstellungen.bildrate)
+	(schalter.bodycam as Button).set_pressed_no_signal(Einstellungen.bodycam)
 	(schalter.umkehren as Button).set_pressed_no_signal(Steuerung.blick_umkehren)
 	(schalter.zielhilfe as Button).set_pressed_no_signal(Steuerung.zielhilfe)
 	(schalter.vollbild as Button).set_pressed_no_signal(Einstellungen.vollbild)

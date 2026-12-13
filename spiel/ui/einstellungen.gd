@@ -15,6 +15,7 @@ const BUSSE := {"Master": "Gesamt", "Raum": "Welt und Gegner", "Schuss": "Waffen
 const GRENZEN := [0, 60, 120, 144, 165, 240]   ## Bildratengrenze (0 = keine)
 
 ## Waagerechtes Sichtfeld im Stehen; ohne Einstellung genau wie bisher (Waffe.FOV_HUEFTE, senkrecht).
+static var bodycam := true
 static var sichtfeld := waagerecht(Waffe.FOV_HUEFTE)
 static var lautstaerke := {"Master": 1.0, "Raum": 1.0, "Schuss": 1.0, "Musik": 1.0}   ## Bus → 0 … 1
 static var vollbild := true
@@ -102,6 +103,7 @@ static func _fenster_anwenden() -> void:
 
 
 static func laden(cfg: ConfigFile) -> void:
+	bodycam = bool(cfg.get_value(ABSCHNITT,"bodycam",true))
 	setze_sichtfeld(float(cfg.get_value(ABSCHNITT, "sichtfeld", waagerecht(Waffe.FOV_HUEFTE))))
 	var gespeichert: Variant = cfg.get_value(ABSCHNITT, "lautstaerke", {})
 	lautstaerke = {}
@@ -120,6 +122,7 @@ static func laden(cfg: ConfigFile) -> void:
 
 
 static func speichern(cfg: ConfigFile) -> void:
+	cfg.set_value(ABSCHNITT,"bodycam",bodycam)
 	cfg.set_value(ABSCHNITT, "sichtfeld", sichtfeld)
 	cfg.set_value(ABSCHNITT, "lautstaerke", lautstaerke.duplicate())
 	cfg.set_value(ABSCHNITT, "vollbild", vollbild)
