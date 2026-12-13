@@ -14,10 +14,16 @@ extends RefCounted
 ## bis in die Hängebank fahren. Zombies an der Fracht und eigene Treffer setzen ihr zu; bricht sie, fliegt alles in die
 ## Luft (der Chor wird lauter, eine neue Bombe muss her). Oben die Grubenwarte übernehmen (halten), dann der
 ## Betriebsführer. Belohnung: Selbstschuss im Werkschutz und Wettertüren gehören euch (umsonst, ohne Sperre je Welle).
-## Die Kapitel 3 und 4 (Der Sender, Herz + Ausfahrt) folgen.
+## Kapitel 3 „Der Sender“ (oben): mit dem Ausweis aus der Grubenwarte in die Chefetage. In der Direktion ist der
+## Sendemast durch das Parkett gebrochen. Er schickt alle PULS_ALLE Sekunden einen Puls durch die Etage: Wer ihn
+## dann sieht, den trifft er (Schaden, und der Chor singt ein Stück durch einen hindurch). Drei Verstärker an den Wänden
+## zerschießen, dann steigt der Direktor (der Gastgeber) selbst aus dem Mast. Belohnung: Der Sender stimmt die Waffe in
+## der Hand eine Resonanzstufe höher.
+## Kapitel 4 (Herz + Ausfahrt) folgt.
 
 enum Schritt { SCHALTER, TURBINE, OBERSTEIGER, FERTIG }
 enum Festung { LADEN, FAHRT, WARTE, UEBERNAHME, BOSS, FERTIG }
+enum Sender { HINAUF, VERSTAERKER, DIREKTOR, FERTIG }
 
 const START := 0.2                      ## Pegel bei der Einfahrt
 const PRO_WELLE := 0.05                 ## so viel lauter je geschaffter Welle
@@ -50,13 +56,23 @@ const EXPLOSION_WEITE := 7.0
 const ANKUNFT := 4.0                    ## so nah am Prellbock in der Hängebank gilt die Fracht als angekommen
 const UEBERNAHME_DAUER := 30.0          ## so lange muss man die Grubenwarte halten
 
+const VERSTAERKER := 3                  ## so viele Verstärker hängen am Mast
+const VERSTAERKER_LEBEN := 600.0        ## so viel hält jeder aus
+const PULS_ALLE := 20.0                 ## Abstand der Pulse
+const PULS_ERSTER := 8.0                ## der erste Puls nach dem Betreten der Direktion
+const PULS_WARNUNG := 3.0               ## so lange vorher lädt der Mast hörbar und sichtbar auf
+const PULS_SCHADEN := 30.0
+const PULS_PEGEL := 0.02                ## so viel lauter wird der Chor, wenn der Puls jemanden erwischt
+const PULS_WEITE := 40.0                ## so weit reicht er (nur auf der Chefetage)
+const SENDER_NACHSCHUB := Vector2(2.4, 3.4)
+
 const KAPITEL := [
 	{"name": "Blackout", "etage": 0, "kurz": "Unten"},
 	{"name": "Rollende Festung", "etage": 1, "kurz": "Mitte"},
 	{"name": "Der Sender", "etage": 2, "kurz": "Oben"},
 	{"name": "Herz + Ausfahrt", "etage": 0, "kurz": "Finale"},
 ]
-const GEBAUT := 2                       ## so viele Kapitel gibt es schon
+const GEBAUT := 3                       ## so viele Kapitel gibt es schon
 
 var pegel := START
 var kapitel := 1                        ## das laufende Kapitel (1 bis 4), GEBAUT + 1 = alle gebauten geschafft
@@ -68,6 +84,11 @@ var festung := Festung.LADEN            ## Schritt in Kapitel 2
 var fracht := 0.0                       ## was die Kristallbombe noch aushält
 var uebernahme := 0.0                   ## Sekunden, die die Grubenwarte schon gehalten ist
 var bomben := 0                         ## so viele Bomben sind geplatzt
+var sender := Sender.HINAUF             ## Schritt in Kapitel 3
+var verstaerker := VERSTAERKER          ## so viele Verstärker stehen noch
+var puls_bis := PULS_ERSTER             ## Sekunden bis zum nächsten Puls
+var puls_warnt := false                 ## der Mast lädt gerade auf
+var puls_treffer := 0                   ## so oft hat ein Puls jemanden erwischt
 
 
 ## Eine Welle beginnt: true, wenn der Chor voll ist und diese Welle eine Chorwelle wird.
@@ -247,3 +268,66 @@ func betriebsfuehrer_gefallen() -> bool:
 	kapitel_geschafft()
 	return true
 
+
+
+# --- Kapitel 3: Der Sender -------------------------------------------------------------------------------------------
+
+## Jemand steht in der Direktion vor dem Mast: Er fängt an zu pulsen.
+func sender_erreicht() -> bool:
+	if kapitel != 3 or sender != Sender.HINAUF:
+		return false
+	sender = Sender.VERSTAERKER
+	puls_bis = PULS_ERSTER
+	puls_warnt = false
+	return true
+
+
+## Takt des Mastes: 0 = nichts, 1 = er beginnt aufzuladen (Warnung), 2 = der Puls geht los.
+func puls_takt(delta: float) -> int:
+	if kapitel != 3 or sender != Sender.VERSTAERKER:
+		return 0
+	puls_bis -= delta
+	if puls_bis <= 0.0:
+		puls_bis = PULS_ALLE
+		puls_warnt = false
+		return 2
+	if not puls_warnt and puls_bis <= PULS_WARNUNG:
+		puls_warnt = true
+		return 1
+	return 0
+
+
+## Der Puls hat jemanden ohne Deckung erwischt: Der Chor singt durch ihn hindurch.
+func puls_trifft() -> void:
+	puls_treffer += 1
+	pegel = minf(1.0, pegel + PULS_PEGEL)
+
+
+## Ein Verstärker ist zerschossen. true, wenn es der letzte war (der Mast schweigt, der Direktor kommt).
+func verstaerker_zerstoert() -> bool:
+	if kapitel != 3 or sender != Sender.VERSTAERKER or verstaerker <= 0:
+		return false
+	verstaerker -= 1
+	if verstaerker > 0:
+		return false
+	sender = Sender.DIREKTOR
+	puls_warnt = false
+	return true
+
+
+func direktor_gefallen() -> bool:
+	if kapitel != 3 or sender != Sender.DIREKTOR:
+		return false
+	sender = Sender.FERTIG
+	kapitel_geschafft()
+	return true
+
+
+## Welche Resonanz der Sender der Waffe gibt: dieselbe eine Stufe höher, ohne Resonanz die gewünschte in Stufe I.
+## Leer, wenn sie schon voll ist (dann gibt es Punkte statt der Stimmung).
+static func sender_resonanz(art_jetzt: String, stufe_jetzt: int, art_neu: String) -> Array:
+	if art_jetzt == "" or stufe_jetzt <= 0:
+		return [art_neu, 1]
+	if stufe_jetzt >= Resonanz.STUFEN:
+		return []
+	return [art_jetzt, stufe_jetzt + 1]

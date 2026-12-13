@@ -290,7 +290,7 @@ func _init() -> void:
 	if szene is Bunker and wahl.has("quest"):
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and wahl.has("chor"):
-		# Geschichte „Der Chor“: chor=turbine|boss|chorwelle, pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
+		# Geschichte „Der Chor“: chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|verstaerker (nummer=0..2), pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
 		var c := (szene as Bunker).chor
 		(szene as Bunker).nebenraeume.startwahl[0].aktiv = false
 		match String(wahl.chor):
@@ -321,6 +321,33 @@ func _init() -> void:
 					spieler.global_position = hinten + Vector3(0, 0.05, 0)
 				var hin := blick_auf - (spieler.global_position + Vector3(0, 1.6, 0))
 				spieler._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), rad_to_deg(atan2(hin.y, Vector2(hin.x, hin.z).length())))
+			"mast", "laden3", "direktor", "verstaerker":
+				# Kapitel 3: der wache Sendemast (mast), kurz vor dem Puls (laden3) oder der Direktor davor (direktor)
+				var bis3: int = Chor.Sender.DIREKTOR if String(wahl.chor) == "direktor" else Chor.Sender.VERSTAERKER
+				c.vorspulen_sender(bis3)
+				var mast := c.mast
+				if mast != null:
+					var raum: Rect2 = BunkerPlan.raum("direktion").rechteck
+					var stand := Vector3(raum.get_center().x - 3.0, mast.global_position.y + 0.05, raum.get_center().y - 5.0)
+					spieler.global_position = stand
+					var auf := mast.global_position + Vector3(0, 2.6, 0)
+					if String(wahl.chor) == "verstaerker" and not mast.verstaerker.is_empty():
+						var v := mast.verstaerker[int(wahl.get("nummer", "2"))]
+						auf = v.global_position + v.global_basis * Vector3(0, 0.55, 0.2)
+						stand = auf + v.global_basis * Vector3(0, -1.0, 3.2)
+						stand.y = mast.global_position.y + 0.05
+						spieler.global_position = stand
+					if String(wahl.chor) == "laden3":
+						c.logik.puls_bis = 1.5
+						c.logik.puls_warnt = true
+						mast.laden(true)
+					elif String(wahl.chor) == "direktor":
+						c.direktor_rufen()
+						if is_instance_valid(c.direktor):
+							c.direktor.set_physics_process(false)
+							auf = c.direktor.global_position + Vector3(0, 1.8, 0)
+					var hin := auf - (stand + Vector3(0, 1.6, 0))
+					spieler._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), rad_to_deg(atan2(hin.y, Vector2(hin.x, hin.z).length())))
 		if wahl.has("pegel"):
 			c.logik.pegel = float(wahl.pegel)
 		for kind in (szene as Bunker).hud.get_children():

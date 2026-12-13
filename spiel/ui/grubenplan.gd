@@ -291,6 +291,9 @@ func _chor(c: Chorwerk) -> void:
 	if l.kapitel == 2:
 		_festung(c)
 		return
+	if l.kapitel == 3:
+		_sender(c)
+		return
 	var S := Chor.Schritt
 	var taste := Steuerung.taste("benutzen")
 	kapitel = txt("KAPITEL 1 · BLACKOUT", "CHAPTER 1 · BLACKOUT")
@@ -394,6 +397,55 @@ func _festung(c: Chorwerk) -> void:
 			hinweis = txt("Besiege den Betriebsführer.", "Defeat the works manager.") if is_instance_valid(c.betriebsfuehrer) else txt("Er kommt. Halte dich bereit.", "He is coming. Get ready.")
 			if is_instance_valid(c.betriebsfuehrer):
 				ziel = c.betriebsfuehrer.global_position
+
+
+## Kapitel 3 „Der Sender“: mit dem Ausweis hinauf in die Direktion, Verstärker zerschießen, Deckung vor dem Puls,
+## dann der Direktor.
+func _sender(c: Chorwerk) -> void:
+	var l := c.logik
+	var S := Chor.Sender
+	kapitel = txt("KAPITEL 3 · DER SENDER", "CHAPTER 3 · THE TRANSMITTER")
+	var s := l.sender
+	var weg := Chor.VERSTAERKER - l.verstaerker
+	schritte = [[txt("Hinauf in die Direktion", "Up to the director's office"), FERTIG if s > S.HINAUF else JETZT],
+		[txt("Verstärker zerschießen · %d/%d", "Shoot the amplifiers · %d/%d") % [weg, Chor.VERSTAERKER],
+			FERTIG if s > S.VERSTAERKER else (JETZT if s == S.VERSTAERKER else OFFEN)],
+		[txt("In Deckung, wenn er lädt", "Take cover when it charges"), FERTIG if s > S.VERSTAERKER else (JETZT if s == S.VERSTAERKER else OFFEN)],
+		[txt("Der Direktor", "The director"), JETZT if s == S.DIREKTOR else (FERTIG if s > S.DIREKTOR else OFFEN)]]
+	match s:
+		S.HINAUF:
+			titel = txt("Der Sender", "The transmitter")
+			warum = txt("Von der Chefetage aus sendet der Direktor den Chor. Dort oben muss er verstummen.",
+				"The director broadcasts the choir from the executive floor. Up there it has to fall silent.")
+			hinweis = txt("Mit dem Ausweis im Förderkorb ganz nach oben, dann in die Direktion.",
+				"Take the pass, ride the cage to the top, then into the director's office.")
+			if c.mast != null:
+				ziel = c.mast.global_position + Vector3(0, 1.5, 0)
+			_weg(BunkerPlan.DIREKTION)
+		S.VERSTAERKER:
+			if l.puls_warnt:
+				titel = txt("IN DECKUNG!", "TAKE COVER!")
+				hinweis = txt("Raus aus seiner Sicht oder hinter den Schreibtisch ducken.", "Get out of its sight or duck behind the desk.")
+			else:
+				titel = txt("Verstärker zerschießen · Puls in %d s", "Shoot the amplifiers · pulse in %d s") % c.puls_in()
+				hinweis = txt("Drei Verstärker an den Wänden speisen den Mast.", "Three amplifiers on the walls feed the mast.")
+			warum = txt("Der Puls trifft jeden, der den Mast sieht, und der Chor singt ein Stück durch ihn hindurch.",
+				"The pulse hits everyone who can see the mast, and the choir sings a little through them.")
+			if c.mast != null:
+				var naechster := Vector3.INF
+				for v in c.mast.verstaerker:
+					if not v.kaputt and (not naechster.is_finite() or ort.distance_to(v.global_position) < ort.distance_to(naechster)):
+						naechster = v.global_position + v.global_basis * Vector3(0, 0.55, 0.3)
+				if naechster.is_finite():
+					ziel = naechster
+			_weg(BunkerPlan.DIREKTION)
+		_:
+			titel = txt("Der Direktor", "The director")
+			warum = txt("Er hat Schacht 9 zum Sender gemacht. Fällt er, gehört der Sender euch.",
+				"He turned Shaft 9 into a transmitter. If he falls, the transmitter is yours.")
+			hinweis = txt("Besiege den Gastgeber.", "Defeat the Host.") if is_instance_valid(c.direktor) else txt("Er kommt aus dem Mast. Halte dich bereit.", "He is coming out of the mast. Get ready.")
+			if is_instance_valid(c.direktor):
+				ziel = c.direktor.global_position
 
 
 ## Das Navigationsnetz liefert die erste Kurve. Keine neue Suche bei jedem Bild.

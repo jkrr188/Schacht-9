@@ -34,6 +34,14 @@ const FUNK := {
 	"warte": "Ihr schaltet die Warte um. Die Werksleitung merkt das sofort. Haltet sie!",
 	"betriebsfuehrer": "Der Betriebsführer. Er hat jeden Bescheid unterschrieben. Auch euren.",
 	"fertig2": "Die Warte gehört euch. Selbstschuss und Wettertüren hören jetzt auf euch, umsonst. Der Chor fällt wieder.",
+	"sender": "Jetzt nach oben. Der Ausweis liegt in der Warte. In der Direktion steht, was der Direktor gebaut hat. Von dort sendet er.",
+	"mast": "Das ist der Sender. Er ist durch den Boden gewachsen. Drei Verstärker an den Wänden, die speisen ihn. Schießt sie runter!",
+	"laden": "Er lädt! Geht ihm aus den Augen, duckt euch hinter irgendwas!",
+	"getroffen": "Er hat euch erwischt. Ich hab euch im Funk singen hören. Bleibt in Deckung, wenn er lädt!",
+	"verstaerker2": "Einer ist hin! Noch zwei.",
+	"verstaerker1": "Noch einer! Er wird schon leiser.",
+	"still": "Der Mast schweigt. Und jetzt kommt er selbst raus. Der Gastgeber. So hat sich der Direktor immer genannt.",
+	"fertig3": "Der Direktor ist tot. Der Sender gehört euch, und er hat eure Waffe gestimmt. Bleibt nur noch das Herz.",
 }
 
 var bunker: Bunker
@@ -59,6 +67,11 @@ var _lager: Kristallfracht              ## die Bombe, die am Reaktor auf die Bah
 var _lade_s := 0.0                      ## Ort des Ladepunkts auf dem Ring
 var _knapp := false
 var _rampe := false
+# Kapitel 3
+var mast: Sendemast                     ## der Sendemast in der Direktion (bunker.anker.sendemast)
+var direktor: Zombie
+var _sekunde := -1
+var _getroffen_gefunkt := false
 
 
 func einrichten(b: Bunker) -> Chorwerk:
@@ -86,8 +99,13 @@ func _process(delta: float) -> void:
 			funk("start")
 		elif _start_in < 0.0 and logik.kapitel == 2:
 			funk("festung")
+		elif _start_in < 0.0 and logik.kapitel == 3:
+			funk("sender")
 	if logik.kapitel == 2:
 		_festung(delta)
+		return
+	if logik.kapitel == 3:
+		_sender(delta)
 		return
 	match logik.schritt:
 		Chor.Schritt.TURBINE:
@@ -118,6 +136,8 @@ func dringend() -> bool:
 		return logik.schritt in [Chor.Schritt.TURBINE, Chor.Schritt.OBERSTEIGER]
 	if logik.kapitel == 2:
 		return logik.festung in [Chor.Festung.FAHRT, Chor.Festung.UEBERNAHME, Chor.Festung.BOSS]
+	if logik.kapitel == 3:
+		return logik.sender in [Chor.Sender.VERSTAERKER, Chor.Sender.DIREKTOR]
 	return false
 
 
@@ -560,4 +580,200 @@ func _betriebsfuehrer_tot(_z: Zombie, _zone: StringName) -> void:
 		warte.wettertueren.kosten = 0
 	_ansage(tr("KAPITEL 2 GESCHAFFT · der Chor wird leiser"), LEJLA)
 	funk("fertig2")
+	_sender_aufbauen()
+	_start_in = 12.0
 	geaendert.emit()
+
+
+## Spult bis Kapitel 3 vor (Tests, foto.gd): Kapitel 1 und 2 gelten als geschafft, Kapitel 3 bis zum Schritt bis
+## (Chor.Sender).
+func vorspulen_sender(bis: int) -> void:
+	if not aktiv:
+		return
+	if logik.kapitel < 3:
+		logik.schritt = Chor.Schritt.FERTIG
+		logik.festung = Chor.Festung.FERTIG
+		logik.kapitel = 3
+		_sender_aufbauen()
+	if bis >= Chor.Sender.VERSTAERKER and logik.sender == Chor.Sender.HINAUF:
+		sender_erreicht()
+	if bis >= Chor.Sender.DIREKTOR and logik.sender == Chor.Sender.VERSTAERKER and mast != null:
+		mast.alle_zerschiessen()
+	geaendert.emit()
+
+
+# --- Kapitel 3: Der Sender -------------------------------------------------------------------------------------------
+
+func _sender_aufbauen() -> void:
+	if mast != null:
+		return
+	mast = bunker.anker.get("sendemast")
+	if mast != null:
+		mast.verstaerker_kaputt.connect(_verstaerker_kaputt)
+
+
+func jemand_in_der_direktion() -> bool:
+	for sp: Spieler in _alle_spieler():
+		if is_instance_valid(sp) and not sp.tot and BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.DIREKTION:
+			return true
+	return false
+
+
+## Sekunden bis zum nächsten Puls (für die Zielleiste).
+func puls_in() -> int:
+	return ceili(maxf(0.0, logik.puls_bis))
+
+
+func _sender(delta: float) -> void:
+	match logik.sender:
+		Chor.Sender.HINAUF:
+			if jemand_in_der_direktion():
+				sender_erreicht()
+		Chor.Sender.VERSTAERKER:
+			match logik.puls_takt(delta):
+				1:
+					_puls_laden()
+				2:
+					puls()
+			var sekunde := puls_in()
+			if sekunde != _sekunde:
+				_sekunde = sekunde
+				geaendert.emit()
+			_bis_nachschub -= delta
+			if _bis_nachschub <= 0.0:
+				_bis_nachschub = _zufall.randf_range(Chor.SENDER_NACHSCHUB.x, Chor.SENDER_NACHSCHUB.y)
+				var regie := bunker.regie
+				if regie.lebend.size() < Wellen.max_gleichzeitig(regie.stufe):
+					regie._spawne()
+		Chor.Sender.DIREKTOR:
+			if _boss_in >= 0.0:
+				_boss_in -= delta
+				if _boss_in < 0.0:
+					if bunker.regie.is_physics_processing():
+						direktor_rufen()
+					else:
+						_boss_in = 1.0
+
+
+## Jemand steht in der Direktion: Der Mast wacht auf.
+func sender_erreicht() -> bool:
+	if not logik.sender_erreicht():
+		return false
+	if mast != null:
+		mast.wecken()
+		Effekte.klang_bei(bunker, Klang.quest("herz"), mast.global_position + Vector3(0, Sendemast.KERN, 0), 2.0, 0.6)
+	_bis_nachschub = 2.0
+	_ansage(tr("Der Sender · zerschieß die drei Verstärker"), FARBE)
+	funk("mast")
+	geaendert.emit()
+	return true
+
+
+func _puls_laden() -> void:
+	if mast == null:
+		return
+	mast.laden(true)
+	Effekte.klang_bei(bunker, Klang.quest("saat_warnung"), mast.global_position + Vector3(0, Sendemast.KERN, 0), 6.0, 0.55)
+	if _spieler_oben():
+		_ansage(tr("Der Sender lädt · geh in Deckung!"), FARBE)
+		if logik.puls_treffer == 0 and not _getroffen_gefunkt:
+			funk("laden")
+
+
+func _spieler_oben() -> bool:
+	for sp: Spieler in _alle_spieler():
+		if is_instance_valid(sp) and not sp.tot and BunkerPlan.etage_von(sp.global_position.y) == BunkerPlan.CHEFETAGE:
+			return true
+	return false
+
+
+## Der Puls geht durch die Etage: Wer den Mast sieht, den trifft er.
+func puls() -> void:
+	if mast == null:
+		return
+	mast.puls()
+	var kern := mast.global_position + Vector3(0, Sendemast.KERN, 0)
+	Effekte.klang_bei(bunker, Klang.quest("puls"), kern, 8.0, 0.8)
+	var getroffen := false
+	for sp: Spieler in _alle_spieler():
+		if not is_instance_valid(sp) or sp.tot or BunkerPlan.etage_von(sp.global_position.y) != BunkerPlan.CHEFETAGE:
+			continue
+		var auge := sp.kamera.global_position - Vector3(0, 0.3, 0) if sp.kamera != null else sp.global_position + Vector3(0, 1.2, 0)
+		var ausser: Array[RID] = [sp.get_rid()]
+		if auge.distance_to(kern) > Chor.PULS_WEITE or mast.deckung(auge, ausser):
+			continue
+		sp.schaden_nehmen(Chor.PULS_SCHADEN, kern)
+		sp.erschuettern(0.6)
+		logik.puls_trifft()
+		getroffen = true
+	if getroffen:
+		_ansage(tr("Der Chor singt durch dich · der Pegel steigt"), Color(1.0, 0.35, 0.3))
+		if not _getroffen_gefunkt:
+			_getroffen_gefunkt = true
+			funk("getroffen")
+	geaendert.emit()
+
+
+func _verstaerker_kaputt(rest: int) -> void:
+	if not logik.verstaerker_zerstoert():
+		if logik.sender == Chor.Sender.VERSTAERKER:
+			bunker.konto.gutschrift(Chor.TURBINE_PUNKTE / 2)
+			funk("verstaerker%d" % clampi(rest, 1, 2))
+			geaendert.emit()
+		return
+	bunker.konto.gutschrift(Chor.TURBINE_PUNKTE)
+	if mast != null:
+		mast.verstummen()
+	_ansage(tr("Der Sender schweigt"), LEJLA)
+	funk("still")
+	_boss_in = Chor.BOSS_NACH
+	geaendert.emit()
+
+
+## Der Direktor steigt aus dem Mast (der Gastgeber, Boss der Chefetage).
+func direktor_rufen() -> bool:
+	if is_instance_valid(direktor) or logik.sender != Chor.Sender.DIREKTOR:
+		return false
+	var ort := Vector3.INF
+	if mast != null:
+		var r: Rect2 = BunkerPlan.raum("direktion").rechteck
+		var mitte := r.get_center()
+		var weg := Vector3(mitte.x, mast.global_position.y, mitte.y) - mast.global_position
+		ort = mast.global_position + weg.normalized() * 2.0
+	if not bunker.regie.boss_rufen("gastgeber", ort):
+		_boss_in = 1.0
+		return false
+	direktor = bunker.regie.boss
+	direktor.gestorben.connect(_direktor_tot)
+	if mast != null:
+		mast.puls()
+	Effekte.klang_bei(bunker, Klang.quest("ruf"), direktor.global_position + Vector3(0, 2.0, 0), 8.0, 0.8)
+	geaendert.emit()
+	return true
+
+
+func _direktor_tot(_z: Zombie, _zone: StringName) -> void:
+	if not logik.direktor_gefallen():
+		return
+	bunker.konto.gutschrift(Chor.KAPITEL_PUNKTE)
+	_ansage(tr("KAPITEL 3 GESCHAFFT · der Chor wird leiser"), LEJLA)
+	funk("fertig3")
+	sender_stimmt(bunker.spieler)
+	geaendert.emit()
+
+
+## Belohnung: Der Sender stimmt die Waffe in der Hand eine Resonanzstufe höher (ohne Resonanz: eine zufällige in
+## Stufe I). Ist sie schon voll, gibt es den Preis der Stufe II als Punkte. Gibt den neuen Namen der Waffe zurück.
+func sender_stimmt(sp: Spieler) -> String:
+	if not is_instance_valid(sp) or sp.waffe == null:
+		return ""
+	var w := sp.waffe
+	var arten := Resonanz.ARTEN.keys()
+	var neu := Chor.sender_resonanz(w.resonanz, w.resonanz_stufe, String(arten[_zufall.randi() % arten.size()]))
+	if neu.is_empty():
+		bunker.konto.gutschrift(int(Resonanz.PREISE[Resonanz.STUFEN - 1]) / 2)
+		return w.anzeige_name()
+	w.resonanz_setzen(String(neu[0]), int(neu[1]))
+	var name := w.anzeige_name()
+	_ansage(tr("Der Sender stimmt deine Waffe · %s") % name, Resonanz.farbe_von(w.resonanz))
+	return name

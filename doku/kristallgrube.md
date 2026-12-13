@@ -189,7 +189,15 @@ von 200 km wird zu dem, was unten herumläuft. Lejla funkt von der Hängebank (T
   (7 je Sekunde und Zombie) und eigene Treffer (halbe Wucht) setzen ihr zu; bei 0 platzt sie (Explosion, Pegel +10 %,
   neue Bombe am Reaktor). Oben die Grubenwarte übernehmen und 30 s halten, dann der Betriebsführer. Belohnung:
   Selbstschuss im Werkschutz und Wettertüren umsonst, ohne Sperre je Welle.
-- **Folgen:** Kapitel 3 „Der Sender“ (Direktor am Sendemast, Pulse, Deckung), Finale „Herz + Ausfahrt“, drei Enden, Durchläufe.
+- **Kapitel 3 „Der Sender“** (oben): mit dem Ausweis aus der Grubenwarte im Förderkorb zur Chefetage. In der Direktion
+  steht der `Sendemast` (`quest/sendemast.gd`, immer da, gebaut von `Chefetage._direktion`, Anker `sendemast`; glimmt
+  nur, bis das Kapitel ihn weckt). Betritt jemand die Direktion, pulst er: alle 20 s (der erste nach 8 s), 3 s vorher
+  lädt er hörbar auf. Wer die Kristallsäule sieht (Strahl auf Ebene 1), bekommt 30 Schaden und der Pegel +2 %;
+  hinter Wänden oder geduckt hinter dem Schreibtisch ist man in Deckung. Drei Verstärker an den Wänden (je 600,
+  Treffer über `Schiessding.melden`) zerschießen, dann steigt der Direktor als Gastgeber aus dem Mast. Belohnung:
+  Der Sender stimmt die Waffe in der Hand eine Resonanzstufe höher (ohne Resonanz eine zufällige in Stufe I, volle
+  Stufe II = 10 000 Punkte).
+- **Folgen:** Finale „Herz + Ausfahrt“, drei Enden, Durchläufe.
 
 ## Quest: Die letzte Schicht (`spiel/quest/`)
 Die Geheimquest der Kristallgrube. Niemand sagt einem, dass es sie gibt: Wer ein Tonband abspielt, ist ihr auf der

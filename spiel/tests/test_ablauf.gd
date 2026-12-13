@@ -3514,6 +3514,7 @@ func teste_chor(b: Bunker) -> void:
 	# Stand der Partie merken: die Statistik am Ende (teste_tod) rechnet mit Welle 1 und dem Kill aus teste_welle
 	var r := b.regie
 	var stand := {"statistik": r.statistik.duplicate(true), "welle": r.welle, "laeuft": r.laeuft, "pause": r._pause, "zu_spawnen": r.zu_spawnen}
+	var funde: int = b.talente.funde if b.talente != null else 0   # Splitter der Bosse, die zum Spieler fliegen
 	# Pegel: Stellschrauben an der Regie
 	var pegel := c.logik.pegel
 	c.logik.pegel = 0.6
@@ -3545,6 +3546,7 @@ func teste_chor(b: Bunker) -> void:
 	pruefe(werkstatt != null and (werkstatt.punkte["geschuetz"] as Kaufpunkt).kosten == 0, "Belohnung: das Bordgeschütz baut die Werkstatt umsonst ein")
 	pruefe(c.obersteiger_besiegt(), "die letzte Schicht ruft Vollrath nicht noch einmal")
 	await _teste_festung(b, c)
+	await _teste_sender(b, c)
 	# Chorwelle: Ist der Pegel voll, singt der Chor (mehr Gegner, alle sprinten), danach fällt er zurück
 	var vorher := c.logik.pegel
 	c.logik.pegel = 0.97
@@ -3558,6 +3560,7 @@ func teste_chor(b: Bunker) -> void:
 	b.regie.sonderwelle = ""
 	b.regie.zu_spawnen = 0
 	c.logik.pegel = vorher
+	b.regie._helferliste.clear()   # gerufene Helfer der Bosse kämen sonst erst in einem späteren Teil
 	for z: Zombie in b.regie.lebend.duplicate():
 		if is_instance_valid(z) and not z.ist_tot():
 			_testzombie_weg(b, z)
@@ -3568,6 +3571,8 @@ func teste_chor(b: Bunker) -> void:
 	r.laeuft = stand.laeuft
 	r._pause = stand.pause
 	r.zu_spawnen = stand.zu_spawnen
+	if b.talente != null:
+		b.talente.funde = funde
 	sp.gesundheit.wert = gesund
 
 
@@ -3609,7 +3614,7 @@ func _teste_festung(b: Bunker, c: Chorwerk) -> void:
 			if o.collision_layer != 0:
 				o.treffer(1.0e6, &"kopf", o.global_position + Vector3(0, 1.6, 0), Vector3.FORWARD)
 			await warte(0.5)
-	pruefe(c.logik.kapitel == 3 and c.logik.gebaut_fertig(), "Kapitel 2 ist geschafft")
+	pruefe(c.logik.kapitel == 3 and not c.logik.gebaut_fertig(), "Kapitel 2 ist geschafft")
 	var wache: Wachanlage = b.anker.get("wachanlage")
 	pruefe(wache != null and wache.eigen and wache.alarm.kosten == 0, "Belohnung: der Selbstschuss gehört euch, umsonst")
 	pruefe(warte_ != null and warte_.wettertueren.kosten == 0, "… und die Wettertüren auch")
@@ -3622,6 +3627,73 @@ func _teste_festung(b: Bunker, c: Chorwerk) -> void:
 	if c.fracht != null:
 		c.fracht.queue_free()
 		c.fracht = null
+
+
+## Kapitel 3 „Der Sender“: hinauf in die Direktion, der Mast wacht auf, Puls mit und ohne Deckung, Verstärker
+## zerschießen, Direktor, Belohnung an der Waffe.
+func _teste_sender(b: Bunker, c: Chorwerk) -> void:
+	var mast := c.mast
+	pruefe(mast != null and mast.verstaerker.size() == Chor.VERSTAERKER, "der Sendemast mit drei Verstärkern steht")
+	if mast == null:
+		return
+	pruefe(BunkerPlan.bereich_von(mast.global_position) == BunkerPlan.DIREKTION, "der Mast steht in der Direktion")
+	pruefe(not mast.wach, "bis zum Kapitel glimmt er nur")
+	var sp := b.spieler
+	var vorher := sp.global_position
+	var plan: Grubenplan = _grubenplan(b)
+	if plan != null:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel.contains("SENDER") and plan.schritte[0][1] == Grubenplan.JETZT, "Zielleiste: Kapitel 3, hinauf (%s)" % plan.titel)
+	# vor dem Mast, freie Sicht auf die Kristallsäule
+	var raum: Rect2 = BunkerPlan.raum("direktion").rechteck
+	var mitte := Vector3(raum.get_center().x, mast.global_position.y, raum.get_center().y)
+	var vorne := mast.global_position + (mitte - mast.global_position).normalized() * 3.0
+	sp.global_position = vorne + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	pruefe(await warte_bis(func(): return c.logik.sender == Chor.Sender.VERSTAERKER, 3.0), "in der Direktion wacht der Mast auf")
+	pruefe(mast.wach and c.dringend(), "der Mast ist wach, die Geschichte geht in der Leiste vor")
+	await warte(0.1)
+	var treffer := c.logik.puls_treffer
+	c.puls()
+	pruefe(c.logik.puls_treffer == treffer + 1, "der Puls trifft, wer den Mast sieht")
+	# hinter Wänden (Bibliothek nebenan) ist man in Deckung
+	var bib: Rect2 = BunkerPlan.raum("bibliothek").rechteck
+	sp.global_position = Vector3(bib.get_center().x, mast.global_position.y + 0.05, bib.get_center().y)
+	sp.reset_physics_interpolation()
+	await warte(0.1)
+	c.puls()
+	pruefe(c.logik.puls_treffer == treffer + 1, "hinter Wänden trifft er nicht")
+	sp.global_position = vorne + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	# Verstärker zerschießen
+	var v0 := mast.verstaerker[0]
+	Schiessding.melden(v0._zone, v0.global_position, Vector3.FORWARD, 50.0)
+	pruefe(v0.leben < Chor.VERSTAERKER_LEBEN and not v0.kaputt, "Schüsse setzen einem Verstärker zu")
+	for v in mast.verstaerker:
+		if not v.kaputt:
+			Schiessding.melden(v._zone, v.global_position, Vector3.FORWARD, Chor.VERSTAERKER_LEBEN)
+	pruefe(mast.rest() == 0 and mast.stumm and c.logik.sender == Chor.Sender.DIREKTOR, "alle drei zerschossen: der Mast schweigt")
+	var w := sp.waffe
+	var alt_art := w.resonanz if w != null else ""
+	var alt_stufe := w.resonanz_stufe if w != null else 0
+	pruefe(await warte_bis(func(): return is_instance_valid(c.direktor), 12.0), "der Direktor steigt aus dem Mast")
+	if is_instance_valid(c.direktor):
+		pruefe(c.direktor.spezial == "gastgeber" and c.direktor.boss, "er ist der Gastgeber, ein Boss")
+		var id := c.direktor.get_instance_id()
+		for i in 40:
+			var o := instance_from_id(id) as Zombie
+			if o == null or o.ist_tot():
+				break
+			if o.collision_layer != 0:
+				o.treffer(1.0e6, &"kopf", o.global_position + Vector3(0, 2.0, 0), Vector3.FORWARD)
+			await warte(0.5)
+	pruefe(c.logik.kapitel == 4 and c.logik.gebaut_fertig(), "Kapitel 3 ist geschafft")
+	if w != null:
+		pruefe(w.resonanz_stufe > alt_stufe or alt_stufe >= Resonanz.STUFEN, "Belohnung: der Sender stimmt die Waffe (%s)" % w.anzeige_name())
+		w.resonanz_setzen(alt_art, alt_stufe)
+	sp.global_position = vorher
+	sp.reset_physics_interpolation()
 
 
 ## Lichtblick (maps/bunker/lichtblick.gd): Lampen von Bereichen, die man nicht sieht, sind aus. Headless meldet kein
