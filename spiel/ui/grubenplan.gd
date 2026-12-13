@@ -104,6 +104,8 @@ func _process(delta: float) -> void:
 	_leeren()
 	if b.regie is RunRegie:
 		_run(b.regie as RunRegie)
+	elif b.chor and b.chor.aktiv and not b.chor.logik.gebaut_fertig():
+		_chor(b.chor)
 	elif b.klub and not _einstieg_fertig():
 		_einstieg()
 	elif b.quest and b.quest.aktiv:
@@ -278,6 +280,54 @@ func _einstieg() -> void:
 		hinweis = txt("%s · Wähle einen Startbonus", "%s · Choose a starting perk") % taste
 		ziel = brett.to_global(Markenbrett.HAKEN)
 		_weg(BunkerPlan.bereich_nahe(ziel))
+
+
+## Geschichte „Der Chor“, Kapitel 1 „Blackout“ (quest/chorwerk.gd): Strom für die Grube, dann der Obersteiger.
+func _chor(c: Chorwerk) -> void:
+	var l := c.logik
+	var S := Chor.Schritt
+	var taste := Steuerung.taste("benutzen")
+	kapitel = txt("KAPITEL 1 · BLACKOUT", "CHAPTER 1 · BLACKOUT")
+	var kiste := not b.nebenraeume.startwahl[0].aktiv
+	var hebel := l.schritt > S.SCHALTER
+	var strom := l.schritt > S.TURBINE
+	var prozent := int(100.0 * l.turbine_anteil())
+	schritte = [[txt("Startkiste wählen", "Pick a supply case"), FERTIG if kiste else JETZT],
+		[txt("Hauptschalter umlegen", "Throw the main switch"), FERTIG if hebel else (JETZT if kiste else OFFEN)],
+		[txt("Turbine halten · %d %%", "Hold the turbine · %d %%") % prozent, FERTIG if strom else (JETZT if hebel else OFFEN)],
+		[txt("Obersteiger Vollrath", "Foreman Vollrath"), JETZT if strom else OFFEN]]
+	if not kiste:
+		titel = txt("Eine Startkiste wählen", "Pick one supply case")
+		warum = txt("Um 06:00 singt die Ader über den Förderturm. Bis dahin braucht ihr alles, was ihr kriegen könnt.",
+			"At 06:00 the vein sings from the headframe. Until then you need everything you can get.")
+		hinweis = txt("%s · Leben, Punkte oder Tempo", "%s · Health, points or speed") % taste
+		ziel = b.nebenraeume.startwahl[1].global_position
+		return
+	match l.schritt:
+		S.SCHALTER:
+			titel = txt("Strom für die Grube", "Power for the mine")
+			warum = txt("Ohne Strom kein Licht, kein Korb, keine Bahn. Und im Dunkeln wird die Grube wach.",
+				"No power means no light, no cage, no railcar. And in the dark the mine wakes up.")
+			hinweis = txt("%s · Hauptschalter in der Turbinenhalle", "%s · Main switch in the turbine hall") % taste
+			ziel = b.licht.generator
+			_weg(BunkerPlan.TURBINE)
+		S.TURBINE:
+			titel = txt("Turbine halten · %d %%", "Hold the turbine · %d %%") % prozent
+			warum = txt("Die Turbine lockt die ganze Grube an. Bleibt in der Halle, sonst läuft sie zurück.",
+				"The turbine draws the whole mine in. Stay in the hall or it spins down.")
+			if c.jemand_in_der_halle():
+				hinweis = txt("Bleib in der Turbinenhalle.", "Stay in the turbine hall.")
+			else:
+				hinweis = txt("Zurück in die Turbinenhalle, sie läuft aus!", "Back to the turbine hall, it is spinning down!")
+				ziel = b.licht.generator
+				_weg(BunkerPlan.TURBINE)
+		_:
+			titel = txt("Der Obersteiger", "The foreman")
+			warum = txt("Vollrath hält die Grube für den Chor. Fällt er, wird der Chor leiser.",
+				"Vollrath holds the mine for the choir. If he falls, the choir grows quieter.")
+			hinweis = txt("Besiege Vollrath.", "Defeat Vollrath.") if is_instance_valid(c.obersteiger) else txt("Er kommt. Halte dich bereit.", "He is coming. Get ready.")
+			if is_instance_valid(c.obersteiger):
+				ziel = c.obersteiger.global_position
 
 
 ## Das Navigationsnetz liefert die erste Kurve. Keine neue Suche bei jedem Bild.

@@ -2,11 +2,18 @@ extends CanvasLayer
 ## Die erste Fahrt benutzt die echte Grube. Die Spielzeit steht bis zur Übergabe still.
 const DAUER := 50.0
 const FUNK := [
-	"Shift three. Forty-two men went down into Shaft Nine. Forty-three came back. Both copies of my brother remembered the same childhood.",
-	"The crystal stores human memories. We called it resonance. The first test was supposed to give a miner his hand back.",
-	"Management kept the hand. It could still sign his name. Yesterday it signed the order to seal us in.",
-	"Find Vollrath's six tapes. Take a supply case first. The gold marker leads to his first recording. Keep the numbers.",
-	"Drive the handcar under the workshop crane for upgrades. In thirty-five minutes, return to these cases for evacuation. Or stay and find the original."
+	"Lejla here, radio post at the pithead. The cage is gone and you are down there. Listen, we do not have much time.",
+	"The director turned Shaft Nine into a transmitter. At six in the morning the mother lode sings from the headframe.",
+	"Everything within two hundred kilometres becomes what is crawling around down there. You are the last thing in between.",
+	"Every wave makes the choir louder. Every chapter you finish turns it back. Keep an eye on the level at the top.",
+	"First you need light. Grab a supply case, then the turbine hall: throw the main switch and hold the turbine."
+]
+const TEXTE := [
+	"Lejla hier, Funkstelle Hängebank. Der Korb ist weg, ihr seid unten. Hört zu, wir haben wenig Zeit.",
+	"Der Direktor hat Schacht 9 zum Sender umgebaut. Um sechs Uhr singt die Mutterader über den Förderturm.",
+	"Alles im Umkreis von 200 Kilometern wird dann zu dem, was bei euch unten rumläuft. Ihr seid das Letzte dazwischen.",
+	"Jede Welle macht den Chor lauter. Jedes Kapitel, das ihr schafft, dreht ihn zurück. Behaltet den Pegel oben im Blick.",
+	"Erst braucht ihr Licht. Nehmt eine Kiste, dann in die Turbinenhalle: Hauptschalter umlegen und die Turbine halten."
 ]
 var b: Bunker
 var kamera := Camera3D.new()
@@ -100,15 +107,8 @@ func _process(delta: float) -> void:
 	schwarz.color.a = 1.0 - smoothstep(0.0, 0.36, minf(zeit - von, bis - zeit))
 	if szene != schnitt:
 		schnitt = szene
-		nummer.text = ["SCHACHT   09     /     03:12     ·     LETZTE EINFAHRT", "FORSCHUNGSSTATION     /     QUARANTÄNE", "NOTRUF     /     42 VERMISSTE"][szene]
-		text.text = ["42 Bergleute fuhren ein. 43 kamen zurück. Beide Kopien meines Bruders erinnerten sich an dieselbe Kindheit.",
-			"Der Kristall speichert Erinnerungen. Resonanz sollte einem Bergmann seine Hand zurückgeben.",
-			"Die Direktion behielt die Hand. Gestern unterschrieb sie den Befehl, uns einzuschließen.",
-			"Wähle eine Kiste. Folge der goldenen Markierung zu Vollraths sechs Bändern. Merke dir die Zahlen.",
-			"Bahn unter den Werkstattkran fahren und aufrüsten. Nach 35 Minuten hier aussteigen oder weitersuchen."][abschnitt]
-		if TranslationServer.get_locale().begins_with("en"):
-			text.text = FUNK[abschnitt]
-		Tonband.sprechen(self, FUNK[abschnitt])
+		nummer.text = ["SCHACHT   09     /     02:00     ·     NOTFAHRT", "SCHACHT 9     /     SENDER", "CHOR     /     06:00     ·     200 KM"][szene]
+		text.text = FUNK[abschnitt] if TranslationServer.get_locale().begins_with("en") else TEXTE[abschnitt]
 		_ton(["spaceEngineLow_000", "impactMetal_heavy_001", "forceField_000"][szene], -10, 0.76)
 	match szene:
 		0:

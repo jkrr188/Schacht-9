@@ -192,6 +192,13 @@ func _spawne(art := "") -> bool:
 
 ## Werte eines neuen Zombies, bevor er entsteht: Andere Modi passen sie hier an (Geisterregie: leiser, gefährlicher).
 func zombie_werte(werte: Dictionary) -> Dictionary:
+	return chor_werte(werte)
+
+
+## Der Chor-Pegel (quest/chorwerk.gd) macht neue Gegner zäher; Unterklassen, die zombie_werte überschreiben, rufen das mit.
+func chor_werte(werte: Dictionary) -> Dictionary:
+	if bunker.chor != null:
+		return bunker.chor.zombie_werte(werte)
 	return werte
 
 

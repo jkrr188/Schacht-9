@@ -52,6 +52,7 @@ func _alle() -> void:
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
+	teste_chor()
 	teste_runkarten()
 	teste_wellen(pistole)
 	teste_konto()
@@ -3183,6 +3184,43 @@ func teste_durchschlag_im_testraum(szene: Node, spieler: Spieler) -> void:
 
 
 ## Sicher raus (maps/bunker/schleuse/schleusen.gd): Sperrkreise der fairen Regie, Zählbereich der Wetterlampe, Schirm.
+## Geschichte „Der Chor“ (quest/chor.gd): Pegel, Uhr, Stellschrauben, Kapitel 1.
+func teste_chor() -> void:
+	var c := Chor.new()
+	pruefe(c.uhr() == "02:48" and is_zero_approx(c.druck()), "bei der Einfahrt: 02:48, noch kein Druck (%s)" % c.uhr())
+	pruefe(c.anzahl(6) == 6 and is_equal_approx(c.leben_faktor(), 1.0), "am Anfang ändert der Chor die Wellen nicht")
+	pruefe(not c.welle(), "die erste Welle ist keine Chorwelle")
+	c.welle_vorbei()
+	pruefe(is_equal_approx(c.pegel, Chor.START + Chor.PRO_WELLE), "jede geschaffte Welle macht den Chor lauter")
+	c.pegel = 1.0
+	pruefe(c.uhr() == "06:00" and c.anzahl(10) == 10 + 4 and c.leben_faktor() > 1.5, "bei vollem Pegel: 06:00, mehr und zähere Gegner")
+	pruefe(c.welle() and c.anzahl(10) == 19, "voll: Chorwelle mit noch mehr Gegnern (%d)" % c.anzahl(10))
+	c.welle_vorbei()
+	pruefe(not c.chorwelle and is_equal_approx(c.pegel, Chor.NACH_CHORWELLE), "nach der Chorwelle fällt der Pegel zurück")
+	var w := []
+	c.gewarnt = 0
+	for i in 4:
+		w.append(c.warnung())
+	pruefe(w == [0, 1, -1, -1], "Warnungen bei halbem und drei Viertel Pegel, je einmal (%s)" % str(w))
+	# Kapitel 1: Hauptschalter, Turbine halten, Obersteiger
+	c = Chor.new()
+	pruefe(c.kapitel == 1 and c.kapitel_name() == "Blackout" and not c.gebaut_fertig(), "Kapitel 1 heißt Blackout")
+	pruefe(not c.obersteiger_gefallen(), "der Obersteiger zählt erst, wenn der Strom da ist")
+	pruefe(c.schalter_umlegen() and not c.schalter_umlegen(), "der Hauptschalter liegt nur einmal um")
+	pruefe(not c.turbine_laufen(10.0, true) and is_equal_approx(c.turbine, 10.0), "mit jemandem in der Halle läuft die Turbine hoch")
+	c.turbine_laufen(10.0, false)
+	pruefe(is_equal_approx(c.turbine, 10.0 - 10.0 * Chor.TURBINE_RUECKLAUF), "ohne jemanden läuft sie langsam zurück")
+	var voll := false
+	for i in 100:
+		voll = c.turbine_laufen(1.0, true) or voll
+	pruefe(voll and c.schritt == Chor.Schritt.OBERSTEIGER, "voll gelaufen: Strom, dann der Obersteiger")
+	var pegel := c.pegel
+	pruefe(c.obersteiger_gefallen() and c.kapitel == 2 and c.gebaut_fertig(), "der Obersteiger fällt: Kapitel 1 geschafft")
+	pruefe(is_equal_approx(c.pegel, maxf(0.0, pegel - Chor.KAPITEL_ZURUECK)) and c.uhr() < "02:48", "das Kapitel dreht den Chor zurück (%s)" % c.uhr())
+	for kennung: String in Chorwerk.FUNK:
+		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
+
+
 func teste_schleusen() -> void:
 	var tor := Vector3(10, 0, 0)
 	var sperre: Array[Vector3] = [tor]
