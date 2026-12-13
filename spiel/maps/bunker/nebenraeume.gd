@@ -32,6 +32,7 @@ const Notnetz := preload("res://maps/bunker/markt/notnetz.gd")
 var notnetz: Notnetz
 var tresen: Kaufpunkt
 var casino: Kaufpunkt
+var rueckpunkt: Kaufpunkt
 var einlass: Kaufpunkt
 var korb: Platz
 var rolltor: MeshInstance3D
@@ -335,8 +336,8 @@ func _auswahl(sp: Spieler, i: int) -> void:
 			sp.gesundheit.heilen(10)
 		1: bunker.konto.gutschrift(250)
 		2: sp.sprint_faktor *= 1.05
-	bunker.hud.ansage(Sprache.t("Gleis Null · Suche das gelbe Siegel im Lokschuppen"), GLUT)
 	if Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
+		bunker.hud.ansage(Sprache.t("Band 1 · Einfahrt"), GLUT)
 		Tonband.sprechen(bunker, "Gold marks your next objective. Find the recorder here. The crystal remembers voices. The machines run on them.")
 
 
@@ -455,6 +456,8 @@ func _ausgang(x: float, titel: String, ziel: Vector3, gebiet: int) -> void:
 	_leuchtkasten("↑ " + Sprache.t(titel).to_upper(), p + Vector3.UP * 2.6, Vector3.BACK, 3.2, TUERKIS)
 	bau.block(p + Vector3.UP * 1.22, Vector3(2.1, 2.44, 0.15), _stahl, false)
 	var k := _punkt(p + Vector3(0, 1.4, 0.3), Sprache.t("Zurück · %s") % Sprache.t(titel))
+	if gebiet == BunkerPlan.HAENGEBANK:
+		rueckpunkt = k
 	k.pruefung = _ausgang_frei.bind(gebiet)
 	k.benutzt.connect(_fahrt.bind(ziel))
 	# Schleuse mit Blick: Lampe über der Tür zählt am Ankunftsort, der Spähschirm daneben zeigt ihn von oben
