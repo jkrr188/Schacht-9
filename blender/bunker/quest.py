@@ -353,3 +353,95 @@ def kristallbombe():
         m.rohr([(-0.08 + k * 0.08, -0.45, 0.42), (-0.06 + k * 0.06, -0.3, 0.5), (-0.05 + k * 0.05, -0.2, 0.62)], 0.01,
             [LACK_ROT, SCHWARZ, LACK_GELB][k], 5)
     m.fertig(verdeckung=0.5)
+
+
+SENDER = Stoff("leucht-sender", (1.0, 0.35, 0.55), 0.15, 0.0, 3.0)
+VERSTAERKER = Stoff("leucht-verstaerker", (1.0, 0.35, 0.55), 0.15, 0.0, 2.6)
+
+
+@modell
+def sendemast():
+    """Der Sendemast des Direktors (Geschichte „Der Chor“, Kapitel 3): mitten in der Direktion durch das Parkett
+    gebrochen. Ein Gittermast aus Stahl mit Isolatoren aus Messing, in seinem Inneren eine Säule aus Kristall der
+    Mutterader („leucht-sender“), am Fuß wuchert die Ader aus dem Boden. Oben ein Ring als Antenne, Kabel laufen
+    zu den Wänden. 5,4 m hoch, Fußpunkt Mitte."""
+    m = Modell("sendemast")
+    z = random.Random(31)
+    # Sockel: achteckiger Gussfuß, darauf eine Messingplatte
+    m.drehteil([(0.0, 0.0), (0.95, 0.0), (0.95, 0.12), (0.78, 0.22), (0.62, 0.3), (0.0, 0.3)], (0, 0, 0), GUSS, 8)
+    m.zylinder(0.6, 0.04, (0, 0, 0.3), MESSING, 8, fase=0.006)
+    # Gittermast: vier Stiele, die sich nach oben verjüngen, dazu Streben im Zickzack
+    unten, oben, hoehe = 0.5, 0.22, 5.0
+    def eck(k, t):
+        b = unten + (oben - unten) * t
+        return (b * (1 if k in (0, 3) else -1), b * (1 if k in (0, 1) else -1), 0.34 + t * (hoehe - 0.34))
+    for k in range(4):
+        m.rohr([eck(k, 0.0), eck(k, 1.0)], 0.035, STAHL_DUNKEL, 6)
+    stufen = 8
+    for s in range(stufen):
+        t0, t1 = s / stufen, (s + 1) / stufen
+        for k in range(4):
+            n = (k + 1) % 4
+            m.rohr([eck(k, t0), eck(n, t1)], 0.015, STAHL, 5)
+            m.rohr([eck(k, t1), eck(n, t1)], 0.018, STAHL, 5)
+    # Kristallsäule im Inneren, gehalten von Isolatoren
+    m.zylinder(0.13, hoehe - 0.5, (0, 0, 0.36), SENDER, 6)
+    for t in (0.2, 0.45, 0.7, 0.92):
+        hz = 0.34 + t * (hoehe - 0.34)
+        for k in range(4):
+            m.ring(0.07, 0.022, (0, 0, hz + k * 0.05 - 0.07), MESSING, 12, 6)
+        m.zylinder(0.2, 0.03, (0, 0, hz + 0.12), STAHL_DUNKEL, 8)
+    # Antenne: Ring mit Speichen und Spitze
+    m.ring(0.55, 0.035, (0, 0, hoehe + 0.1), STAHL_HELL, 32, 8)
+    m.ring(0.32, 0.025, (0, 0, hoehe + 0.18), MESSING, 24, 6)
+    for k in range(6):
+        w = k * math.tau / 6
+        m.rohr([(0, 0, hoehe + 0.02), (math.cos(w) * 0.55, math.sin(w) * 0.55, hoehe + 0.1)], 0.012, STAHL, 5)
+    m.rohr([(0, 0, hoehe - 0.1), (0, 0, hoehe + 0.4)], 0.02, STAHL_HELL, 6)
+    m.kugel(0.06, (0, 0, hoehe + 0.42), SENDER, 10)
+    # Die Ader wächst aus dem Boden in den Mast
+    for k in range(9):
+        w = k * math.tau / 9 + z.uniform(-0.25, 0.25)
+        r = z.uniform(0.55, 1.05)
+        _kristall(m, Vector((math.cos(w) * r, math.sin(w) * r, 0.0)),
+            Vector((math.cos(w) * 0.6, math.sin(w) * 0.6, 1.0)), z.uniform(0.35, 0.9), z.uniform(0.06, 0.13), SENDER)
+    for k in range(4):
+        w = k * math.tau / 4 + 0.4
+        m.rohr([(math.cos(w) * 1.0, math.sin(w) * 1.0, 0.01), (math.cos(w) * 0.6, math.sin(w) * 0.6, 0.3),
+            (math.cos(w) * 0.35, math.sin(w) * 0.35, 1.1 + k * 0.3)], 0.03, SENDER, 6, glatt=2)
+    # Kabelbündel vom Fuß über den Boden
+    for k in range(3):
+        w = k * math.tau / 3 + 0.9
+        m.rohr([(math.cos(w) * 0.5, math.sin(w) * 0.5, 0.25), (math.cos(w) * 0.9, math.sin(w) * 0.9, 0.04),
+            (math.cos(w) * 1.6, math.sin(w) * 1.6, 0.02)], 0.03, GUMMI, 6, glatt=2)
+    m.fertig(verdeckung=0.5)
+
+
+@modell
+def verstaerker():
+    """Ein Verstärker des Sendemasts (Kapitel 3): hängt an der Wand der Direktion. Rückplatte mit zwei Konsolen, davor
+    eine Glasröhre mit Kristall der Ader („leucht-verstaerker“), umwickelt mit Kupferspulen, oben und unten Kappen
+    aus Messing, seitlich ein Zeigerinstrument. 0,8 m breit, 1,1 m hoch, 0,45 m tief; Rückseite auf y = 0, die
+    Vorderseite zeigt nach −y. Fußpunkt Mitte der Rückplatte unten."""
+    m = Modell("verstaerker")
+    m.kasten((0.8, 0.05, 1.1), (0, -0.025, 0.55), STAHL_DUNKEL, fase=0.008)
+    for x in (-0.3, 0.3):
+        for zz in (0.06, 1.04):
+            m.zylinder(0.025, 0.02, (x, -0.06, zz), STAHL_HELL, 8, dreh=(90, 0, 0))
+    for zz in (0.12, 0.98):
+        m.kasten((0.3, 0.3, 0.06), (0, -0.2, zz - 0.03), STAHL, fase=0.006)
+    # Röhre: Messingkappen, Glas, Kristall, Spulen
+    m.zylinder(0.15, 0.1, (0, -0.25, 0.14), MESSING, 16, fase=0.01)
+    m.zylinder(0.15, 0.1, (0, -0.25, 0.86), MESSING, 16, fase=0.01)
+    m.zylinder(0.12, 0.62, (0, -0.25, 0.24), GLAS, 16)
+    _kristall(m, Vector((0, -0.25, 0.25)), Vector((0, 0, 1)), 0.6, 0.07, VERSTAERKER)
+    for k in range(5):
+        m.ring(0.125, 0.012, (0, -0.25, 0.32 + k * 0.11), KUPFER, 20, 6)
+    # Zeigerinstrument und Kabel zur Wand
+    m.zylinder(0.08, 0.04, (0.3, -0.07, 0.62), MESSING, 16, dreh=(90, 0, 0))
+    m.zylinder(0.065, 0.01, (0.3, -0.11, 0.62), ZIFFERBLATT, 16, dreh=(90, 0, 0))
+    m.kugel(0.03, (-0.3, -0.08, 0.62), VERSTAERKER, 8)
+    for k in range(3):
+        x = -0.06 + k * 0.06
+        m.rohr([(x, -0.25, 0.96), (x, -0.2, 1.1), (x * 2, -0.05, 1.16)], 0.012, [GUMMI, KUPFER, GUMMI][k], 5)
+    m.fertig(verdeckung=0.5)

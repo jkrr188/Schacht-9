@@ -6,7 +6,8 @@ extends Einrichtung
 ##
 ## Was es hier gibt: die goldene Maschinenpistole „Wespe“ an der Wand der Direktion, hinter einem Bücherregal im
 ## Salon den Pokerraum (Geheimtuer, Pot zum Einstreichen), hinter der Direktion das Privatlabor des Direktors mit
-## dem Prototyp der Wächterdrohne (spieler/waechterdrohne.gd). Den Ausweis, mit dem der Förderkorb überhaupt bis hier
+## dem Prototyp der Wächterdrohne (spieler/waechterdrohne.gd), mitten in der Direktion den Sendemast
+## (quest/sendemast.gd). Den Ausweis, mit dem der Förderkorb überhaupt bis hier
 ## fährt, legt diese Klasse im Leitstand aus.
 ## Orte über _ort (Meter ab West- und Nordwand, negativ ab Ost- und Südwand).
 
@@ -796,6 +797,15 @@ func _direktion() -> void:
 	_wandleuchte(_wand("o", 7.0), Vector3(-1, 0, 0))
 	_wandleuchte(_wand("n", 7.4), Vector3(0, 0, 1), false)
 	licht.notlampe(_ort(-0.07, 3.2, 15.0), Vector3(-1, 0, 0), true)
+	# Der Sendemast des Direktors: durch das Parkett gebrochen, drei Verstärker an den Wänden (Geschichte „Der Chor“,
+	# Kapitel 3; bis das Chorwerk ihn weckt, glimmt er nur)
+	var mast := Sendemast.new().bauen(bau.ebene)
+	bunker.add_child(mast)
+	mast.global_position = _ort(-5.0, 0, 11.0)
+	mast.anbringen([[_wand("w", 16.0, 2.0), Vector3(1, 0, 0)], [_wand("o", 12.0, 2.0), Vector3(-1, 0, 0)],
+		[_wand("n", 7.5, 2.6), Vector3(0, 0, 1)]])
+	bau.kollision(Transform3D(Basis.IDENTITY, mast.global_position + Vector3(0, 2.7, 0)), Vector3(1.0, 5.4, 1.0))
+	bunker.anker["sendemast"] = mast
 
 
 # --- Privatgemächer: 19,6 × 15,4 m. Himmelbett, Schrank, Frisiertisch -------------------------------------------

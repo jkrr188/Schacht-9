@@ -145,7 +145,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `blender/bunker/quest.py`, Trefferzone auf Ebene 4) wird am Reaktor auf die Bahn geladen, Zombies daneben und eigene
   Treffer setzen ihr zu (platzt = `Granate.druckwelle`, Pegel +10 %); oben Grubenwarte halten, dann Betriebsführer;
   Belohnung `Wachanlage.uebergeben` und Wettertüren umsonst. `Chorwerk.dringend()` lässt kein Ortsziel die Geschichte
-  in der Leiste verdrängen. Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle|laden|fahrt|warte pegel=0.6 funk=halb`.
+  in der Leiste verdrängen. Kapitel 3 „Der Sender“ (`Chor.Sender`): `Sendemast` (`quest/sendemast.gd`) steht immer in
+  der Direktion (`Chefetage._direktion`, Anker `sendemast`), das Chorwerk weckt ihn; Pulse treffen, wer die Kristallsäule
+  sieht (`Sendemast.deckung`), drei Verstärker zerschießen, dann der Gastgeber als Direktor; Belohnung über
+  `Chorwerk.sender_stimmt` (Resonanz eine Stufe höher). Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor pegel=0.6 funk=halb`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur

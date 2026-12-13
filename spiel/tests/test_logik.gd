@@ -3232,7 +3232,28 @@ func teste_chor() -> void:
 	for i in 60:
 		boss = c.uebernahme_laufen(1.0, true) or boss
 	pruefe(boss and c.festung == Chor.Festung.BOSS, "übernommen: der Betriebsführer kommt")
-	pruefe(c.betriebsfuehrer_gefallen() and c.kapitel == 3 and c.gebaut_fertig(), "Kapitel 2 geschafft, mehr ist noch nicht gebaut")
+	pruefe(c.betriebsfuehrer_gefallen() and c.kapitel == 3 and not c.gebaut_fertig(), "Kapitel 2 geschafft, weiter mit Kapitel 3")
+	# Kapitel 3: hinauf, Pulse mit Warnung, Verstärker, Direktor
+	pruefe(c.kapitel_name() == "Der Sender" and c.sender == Chor.Sender.HINAUF, "Kapitel 3 heißt Der Sender")
+	pruefe(c.puls_takt(100.0) == 0 and not c.verstaerker_zerstoert() and not c.direktor_gefallen(), "vor der Direktion pulst nichts")
+	pruefe(c.sender_erreicht() and not c.sender_erreicht() and c.sender == Chor.Sender.VERSTAERKER, "in der Direktion wacht der Mast auf")
+	var takte := []
+	for i in roundi(Chor.PULS_ERSTER + Chor.PULS_ALLE):
+		var t := c.puls_takt(1.0)
+		if t != 0:
+			takte.append([i + 1, t])
+	pruefe(takte == [[roundi(Chor.PULS_ERSTER - Chor.PULS_WARNUNG), 1], [roundi(Chor.PULS_ERSTER), 2],
+		[roundi(Chor.PULS_ERSTER + Chor.PULS_ALLE - Chor.PULS_WARNUNG), 1], [roundi(Chor.PULS_ERSTER + Chor.PULS_ALLE), 2]],
+		"erst die Warnung, dann der Puls, im festen Takt (%s)" % str(takte))
+	pegel = c.pegel
+	c.puls_trifft()
+	pruefe(is_equal_approx(c.pegel, pegel + Chor.PULS_PEGEL) and c.puls_treffer == 1, "ein Puls ohne Deckung macht den Chor lauter")
+	pruefe(not c.verstaerker_zerstoert() and not c.verstaerker_zerstoert() and c.verstaerker == 1, "zwei Verstärker zerschossen, einer steht")
+	pruefe(c.verstaerker_zerstoert() and c.sender == Chor.Sender.DIREKTOR and c.puls_takt(100.0) == 0, "der letzte: der Mast schweigt, der Direktor kommt")
+	pruefe(c.direktor_gefallen() and c.kapitel == 4 and c.gebaut_fertig(), "Kapitel 3 geschafft, mehr ist noch nicht gebaut")
+	pruefe(Chor.sender_resonanz("", 0, "echo") == ["echo", 1], "ohne Resonanz stimmt der Sender Stufe I")
+	pruefe(Chor.sender_resonanz("zeitriss", 1, "echo") == ["zeitriss", 2], "mit Resonanz eine Stufe höher, dieselbe Art")
+	pruefe(Chor.sender_resonanz("zeitriss", Resonanz.STUFEN, "echo").is_empty(), "volle Resonanz: nichts zu stimmen")
 	for kennung: String in Chorwerk.FUNK:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
 
