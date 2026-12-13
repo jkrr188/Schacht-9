@@ -1695,7 +1695,7 @@ func teste_raumgraph() -> void:
 	for d in BunkerPlan.durchblicke():
 		var k: AABB = d.kasten
 		pruefe(BunkerPlan.abstand(d.a, d.b) == 1, "Durchblick %s – %s verbindet Nachbarn" % [BunkerPlan.NAMEN[d.a], BunkerPlan.NAMEN[d.b]])
-		pruefe(k.size.x > 0.5 and k.size.z > 0.5 and maxf(k.size.x, k.size.z) <= 8.0 and k.size.y <= 12.0,
+		pruefe(k.size.x > 0.5 and k.size.z > 0.5 and maxf(k.size.x, k.size.z) <= (14.0 if d.a in [BunkerPlan.HAENGEBANK,BunkerPlan.LOHNHALLE] and d.b in [BunkerPlan.HAENGEBANK,BunkerPlan.LOHNHALLE] else 8.0) and k.size.y <= 12.0,
 			"Durchblick %s – %s ist so groß wie eine Öffnung (%s)" % [BunkerPlan.NAMEN[d.a], BunkerPlan.NAMEN[d.b], k.size])
 		paare[mini(d.a, d.b) * 100 + maxi(d.a, d.b)] = true
 	for a: int in BunkerPlan.NACHBARN:

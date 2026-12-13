@@ -165,10 +165,14 @@ func _ready() -> void:
 	verwaltung = Zechengrusel.new().einrichten(self)
 	add_child(verwaltung)
 	licht.strom_ist_an.connect(_strom_ist_an)
-	if "--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty()):
+	if Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)
 	else:
 		nebenraeume.start()
+
+
+func _exit_tree() -> void:
+	Tonband.schweigen(self)
 
 
 func _process(delta: float) -> void:
@@ -986,7 +990,11 @@ func _splitter_abrechnen(statistik: Dictionary) -> void:
 			var zuschlag := Geisterschicht.splitter_bonus(int(statistik.splitter))
 			Steuerung.skilltree.splitter += zuschlag
 			statistik["splitter"] += zuschlag
-	if statistik.get("sieg", false):   # Geheimquest geschafft: Die Mutterader ist zerschlagen
+	if statistik.get("extraction", false):
+		Steuerung.ausfahrten += 1
+		Steuerung.skilltree.splitter += 3
+		statistik["splitter"] += 3
+	elif statistik.get("sieg", false):   # Geheimquest geschafft: Die Mutterader ist zerschlagen
 		Steuerung.skilltree.splitter += LetzteSchicht.SIEG_SPLITTER
 		statistik["splitter"] += LetzteSchicht.SIEG_SPLITTER
 	statistik["funde"] = talente.funde   # schon beim Einsammeln gutgeschrieben (Kernmagnet)

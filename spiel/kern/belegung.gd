@@ -15,7 +15,7 @@ const PAD := 2
 const GETEILT := [["benutzen", "nachladen"]]
 ## Belegbare Aktionen in der Reihenfolge der Seite, je Gruppe (Titel, Aktionen).
 const GRUPPEN := [
-	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken"]],
+	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken", "lehne_l", "lehne_r"]],
 	["Kampf", ["schiessen", "zielen", "nachladen", "nahkampf", "granate", "kern"]],
 	["Waffen", ["waffe_weiter", "waffe_zurueck", "waffe_1", "waffe_2", "waffe_3"]],
 	["Bunker", ["benutzen", "korb_runter", "lampe"]],
@@ -27,6 +27,7 @@ const NAMEN := {
 	"nachladen": "Nachladen", "nahkampf": "Nahkampf", "granate": "Handgranate", "kern": "Resonanzkern",
 	"waffe_weiter": "Nächste Waffe", "waffe_zurueck": "Vorige Waffe", "waffe_1": "Waffe 1", "waffe_2": "Waffe 2",
 	"waffe_3": "Waffe 3", "benutzen": "Benutzen · Korb hoch", "korb_runter": "Förderkorb runter",
+	"lehne_l": "Zielen · links lehnen", "lehne_r": "Zielen · rechts lehnen",
 	"lampe": "Kopflampe (Geisterschicht)",
 	"blick_hoch": "Blick hoch", "blick_runter": "Blick runter", "blick_links": "Blick links", "blick_rechts": "Blick rechts",
 }

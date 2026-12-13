@@ -631,7 +631,7 @@ func _ende_aktualisieren(statistik: Dictionary) -> void:
 		return
 	if statistik.get("sieg", false):
 		# Geheimquest geschafft: Die Partie endet mit dem Sieg über die Mutterader
-		_ende_titel.text = "Die Grube schweigt"
+		_ende_titel.text = "EXTRACTION" if statistik.get("extraction", false) else "Die Grube schweigt"
 		_ende_titel.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
 		_ende_text.text = tr("%s\nWelle %d · %d Kills · %d Kopfschüsse · %d Punkte verdient · %d:%02d min\n+%d Kernsplitter für den Skilltree (jetzt %d)\n%s\n\n%s") % [
 			tr(String(statistik.get("sieg_text", ""))), statistik.get("welle", 0), statistik.get("kills", 0), statistik.get("kopfschuesse", 0),

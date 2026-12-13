@@ -37,7 +37,7 @@ func _test() -> void:
 	check(not stegweg.is_empty() and stegweg[-1].distance_to(b.anker.maschinensteg)<1, "Maschinensteg erreichbar")
 	var autom := n.automaten[0]
 	check(n.tueren.size() == 6 and n.schluessel == 1, "Start")
-	b.konto.gutschrift(50000)
+	b.konto.gutschrift(100000)
 	check(n.startwahl[0].benutzen(sp) and not n.startwahl[1].benutzen(sp), "Genau eine Startkiste")
 	check(n.generator.benutzen(sp), "Notstrom starten")
 	n._laden(null, &"")
@@ -49,6 +49,9 @@ func _test() -> void:
 	for t in n.tueren:
 		var id := String(t.name).trim_prefix("Siegel_")
 		var ziel := n._ziel(id)
+		var gang: Rect2 = BunkerPlan.raum("zugang_" + id).rechteck
+		var innen := t.position - t.basis.z * BunkerPlan.SKALA
+		check(Vector2(innen.x,innen.z).distance_to(gang.get_center()) < 0.01 and maxf(absf(t.basis.z.x),absf(t.basis.z.z)) > 0.999, id + " bündig")
 		var a := t.global_position + t.global_basis.z * 1.6
 		var weg := NavigationServer3D.map_get_path(karte, a, ziel, true)
 		check(weg.is_empty() or weg[-1].distance_to(ziel) > 1, id + " verschlossen")
@@ -59,7 +62,12 @@ func _test() -> void:
 			check(autom.benutzen(sp) and b.konto.stand == stand - preis, "Kauf")
 		check(t.griff.benutzen(sp) and not t.griff.benutzen(sp), id + " einmal öffnen")
 		var angebot: Kaufpunkt = n.reliquien.angebote[id]
+		var konto_alt := b.konto.stand
 		check(angebot.benutzen(sp) and not angebot.benutzen(sp), id + " einmal bergen")
+		check(b.konto.stand == konto_alt - 3500, id + " Preis")
+		var wahl := b.resonanzkammer.wahlen[0]
+		wahl.vorbereiten(sp)
+		check(wahl.kosten == 25000 and wahl.stufe == 2, id + " Exklusivpreis")
 		check(sp.waffe.relikt == n.reliquien.FUNDE[id][0] and sp.waffe.resonanz_stufe == 1, id + " Relikt aktiv")
 		check(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
 	check(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
@@ -97,6 +105,27 @@ func _test() -> void:
 	var vorher := b.konto.stand
 	check(laden.handel.benutzen(sp) and not laden.handel.benutzen(sp), "Eine Lieferung")
 	check(b.konto.stand == vorher - laden.handel.kosten and sp.arsenal.hat(Arsenal.daten(laden.zuletzt)), "Kauf und Preis")
+	var tuer := n.tueren[0]
+	if tuer.fahrt.is_running():
+		await tuer.fahrt.finished
+	sp.global_position = tuer.to_global(Vector3(0,0,-1.7))
+	var h: Kaufpunkt = n.hebel.eis
+	check(h.benutzen(sp) and not tuer.offen, "von innen schließen")
+	if tuer.fahrt.is_running():
+		await tuer.fahrt.finished
+	await physics_frame
+	check(not tuer._form.disabled and is_zero_approx(tuer._blatt.position.y), "geschlossenes Blatt blockiert")
+	check(h.benutzen(sp) and tuer.offen and n.schluessel == 0, "gratis wieder öffnen")
+	check(not n.ausgang.benutzen(sp) and not n.labor.aktiv, "noch gesperrt")
+	b.regie.statistik.zeit = Regie.ABHOLUNG - 0.1
+	b.regie._physics_process(0.2)
+	check(b.regie.ausfahrt and n.labor.aktiv, "Abholung und Forschung")
+	var bonus := sp.schaden_faktor
+	check(n.labor.benutzen(sp) and sp.schaden_faktor > bonus, "Forschung")
+	sp.global_position = BunkerPlan.START
+	check(n.ausgang.benutzen(sp) and not b.regie.vorbei, "erst bestätigen")
+	b.regie.partie_vorbei.disconnect(b._splitter_abrechnen)
+	check(n.ausgang.benutzen(sp) and b.regie.statistik.get("extraction",false), "Ende")
 	b.queue_free()
 	await process_frame
 	await process_frame

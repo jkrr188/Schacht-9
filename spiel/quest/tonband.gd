@@ -13,6 +13,36 @@ const SPULEN := [Vector3(-0.11, 1.152, 0.13), Vector3(0.11, 1.152, 0.13)]
 const TASTE := Vector3(0.0, 1.16, 0.3)
 const AUGE := Color(1.0, 0.25, 0.1)
 
+# Nur eine Stimme zur Zeit. Auf Geräten ohne englische Stimme bleiben die Untertitel.
+static var sprecher := ""
+static var gesucht := false
+static var besitzer := 0
+
+
+static func sprechen(quelle: Node, satz: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not gesucht:
+		var stimmen := DisplayServer.tts_get_voices_for_language("en")
+		if not stimmen.is_empty():
+			sprecher = stimmen[0]
+			gesucht = true
+	if sprecher != "":
+		besitzer = quelle.get_instance_id()
+		DisplayServer.tts_speak(satz, sprecher, 85, 0.94, 1.0, 0, true)
+
+
+static func schweigen(quelle: Node) -> void:
+	if besitzer == quelle.get_instance_id():
+		DisplayServer.tts_stop()
+		besitzer = 0
+
+
+func _exit_tree() -> void:
+	schweigen(self)
+
+
+var englisch := PackedStringArray()
 var nummer := 0
 var laeuft := false
 var punkt: Kaufpunkt
@@ -74,6 +104,7 @@ func abspielen(zeilen: PackedStringArray) -> void:
 func anhalten() -> void:
 	if not laeuft:
 		return
+	schweigen(self)
 	laeuft = false
 	_auge.emission_energy_multiplier = 0.15
 	_klang.stop()
@@ -89,9 +120,13 @@ func _process(delta: float) -> void:
 	_rest -= delta
 	if _rest > 0.0:
 		return
+	if besitzer == get_instance_id() and DisplayServer.tts_is_speaking():
+		return
 	_index += 1
 	if _index >= _zeilen.size():
 		anhalten()
 		return
 	_rest = LetzteSchicht.zeilen_dauer(_zeilen[_index])
+	if _index < englisch.size():
+		sprechen(self, englisch[_index])
 	spricht.emit(nummer, _zeilen[_index], _rest)

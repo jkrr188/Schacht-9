@@ -26,6 +26,9 @@ var bunker: Bunker
 var welle := 0
 var stufe := Wellen.Stufe.NORMAL
 var laeuft := false
+const ABHOLUNG := 35 * 60
+var ausfahrt := false
+var sonderwelle := ""
 var vorbei := false
 var zu_spawnen := 0
 var lebend: Array[Zombie] = []
@@ -59,6 +62,9 @@ func _physics_process(delta: float) -> void:
 	if vorbei:
 		return
 	statistik.zeit += delta
+	if not ausfahrt and statistik.zeit >= ABHOLUNG and Steuerung.modus == Steuerung.WELLEN:
+		ausfahrt = true
+		bunker.nebenraeume.freigeben()
 	if endkampf:
 		return   # das Finale der Geheimquest gehört der Mutterader und ihrer Brut
 	if not laeuft:
@@ -102,6 +108,13 @@ func _naechste_welle() -> void:
 		# Kristallgrube: Zwei Wellen vor dem Boss führt ein Schichtführer die Welle an
 		_boss_art = "schichtfuehrer"
 		_boss_in = BOSS_NACH
+	sonderwelle = ""
+	if Steuerung.modus == Steuerung.WELLEN and welle >= 6 and not Wellen.ist_bosswelle(welle):
+		# Mehr Nachschub, gleiches Limit gleichzeitig aktiver Gegner.
+		zu_spawnen += ceili(zu_spawnen * minf(0.35, 0.02 * (welle - 5)))
+		if welle % 5 == 2:
+			sonderwelle = "HETZJAGD" if welle % 10 == 7 else "STIMMENFANG"
+			bunker.hud.ansage(sonderwelle + (" · Sprinter" if sonderwelle == "HETZJAGD" else " · Horcher und Schreier"), Color("ff9158"))
 	_bis_naechster = 1.5
 	bunker.spieler.tarnung.neu_wittern()   # neue Zombies streifen erst wieder weit herum
 	laeuft = true
@@ -145,6 +158,10 @@ func _spawne(art := "") -> bool:
 	e.frei_ab = jetzt + EINSTIEG_PAUSE
 	var etage := BunkerPlan.etage_von(e.ausgang.y)
 	var gangart := Wellen.gang(welle, stufe, _zufall.randf())
+	if art == "" and sonderwelle == "HETZJAGD":
+		gangart = 2
+	elif art == "" and sonderwelle == "STIMMENFANG" and zu_spawnen % 3 == 0:
+		art = "horcher" if zu_spawnen % 2 == 0 else "schreier"
 	var werte := {
 		"sorte": ZombieKoerper.zufall_etage(_zufall, etage),
 		"verwest": etage == 0,   # die Belegschaft der Kristallgrube ist verwest und zerfetzt
@@ -156,6 +173,8 @@ func _spawne(art := "") -> bool:
 	}
 	if art == "":
 		art = Spezialgegner.waehlen(welle, _zufall, Wellen.LEBEN_FAKTOR[stufe], etage)
+	if art == "" and ausfahrt and _zufall.randf() < 0.16:
+		art = ["glueher", "schildtraeger", "schreier"][etage]
 	if art != "":
 		werte = Spezialgegner.werte(art, werte)
 	var z := Zombie.new().einrichten(zombie_werte(werte))
@@ -351,6 +370,16 @@ func _boss_tot(z: Zombie, _zone: StringName) -> void:
 
 ## Sieg: Die Geheimquest der Kristallgrube ist geschafft (quest/questwerk.gd). Die Partie endet wie beim Tod, nur
 ## steht im Endbild der Sieg; text = die Zeile darunter.
+func evakuieren() -> void:
+	if not ausfahrt or vorbei or endkampf or bunker.spieler.tot:
+		return
+	vorbei = true
+	laeuft = false
+	statistik.merge({"punkte": bunker.konto.verdient, "sieg": true, "extraction": true,
+		"sieg_text": "Ausgefahren · +3 Kernsplitter. Auf dem Band hörst du dich noch unten."}, true)
+	partie_vorbei.emit(statistik)
+
+
 func sieg(text := "") -> void:
 	if vorbei:
 		return

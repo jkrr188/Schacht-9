@@ -141,6 +141,7 @@ func band_anwerfen(nummer: int) -> void:
 	for band in baender:
 		if band.laeuft:
 			band.anhalten()
+	baender[nummer].englisch = logik.band_zeilen(nummer, func(s: String) -> String: return Englisch.TEXTE.get(s, ""))
 	baender[nummer].abspielen(logik.band_zeilen(nummer, Sprache.t))
 	var verborgen := logik.schritt == LetzteSchicht.Schritt.VERBORGEN
 	if logik.band_hoeren(nummer):

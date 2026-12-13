@@ -32,6 +32,13 @@ func txt(de: String, en: String) -> String:
 	return en if Sprache.aktuell == "en" else de
 
 
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F6 and Steuerung.modus == Steuerung.WELLEN:
+		Steuerung.guide = not Steuerung.guide
+		Steuerung._speichern()
+		b.hud.ansage("Guide ON" if Steuerung.guide else "Guide OFF")
+
+
 func _process(delta: float) -> void:
 	rest -= delta
 	if rest > 0.0:
@@ -55,6 +62,23 @@ func _process(delta: float) -> void:
 		_schicht(b.quest)
 	if not b.regie is RunRegie:
 		_ortsaufgabe()
+	if Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and b.bahn:
+		var kran: Lokwerkstatt = b.anker.get("lokwerkstatt")
+		if kran and (b.spieler.platz in b.bahn.plaetze or ort.distance_to(kran.mitte) < 6.0):
+			ziel = kran.mitte
+			titel = txt("Lokschuppen · Ausbau", "Depot · upgrades")
+			hinweis = txt("Bahn unter dem Kran stoppen", "Stop the cart under the crane")
+			if b.bahn.gleis == kran.gleis and absf(b.bahn.s-kran.halt) <= Lokwerkstatt.NAH and b.bahn.steht():
+				hinweis = txt("Absteigen · Bauteil auswählen", "Get off · choose a component")
+		elif b.spieler.platz == null and ort.distance_to(b.bahn.global_position) < 3.8:
+			titel = txt("Draisine · Werkstattgleis", "Handcar · workshop track")
+			hinweis = txt("Einsteigen · W / S bewegt Hebel", "Board · W / S moves lever")
+			ziel = b.bahn.global_position
+	if b.regie.ausfahrt and not b.regie.endkampf and (bereich == BunkerPlan.EINGANG or Input.is_key_pressed(KEY_H)):
+		titel = txt("Extraction · optional", "Extraction · optional")
+		hinweis = txt("Am Terminal zweimal bestätigen", "Confirm twice at the terminal")
+		ziel = b.nebenraeume.ausgang.global_position
+		_weg(BunkerPlan.EINGANG)
 	if ziel.is_finite():
 		marken.append(ziel)
 	queue_redraw()
@@ -265,6 +289,17 @@ func _draw() -> void:
 			draw_arc(punkt, 4, 0, TAU, 12, GOLD, 2)
 	draw_rect(Rect2(14, 156, 115, 24), Color("061014e0"))
 	draw_string(get_theme_default_font(), Vector2(18, 174), txt("Schlüssel", "Keys") + " × %d" % b.nebenraeume.schluessel, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GOLD)
+	if Steuerung.modus == Steuerung.WELLEN:
+		var sek := maxi(0, ceili(Regie.ABHOLUNG - float(b.regie.statistik.zeit)))
+		var status := "EXIT  %02d:%02d" % [floori(sek / 60.0), sek % 60] if sek else txt("H · Exit-Route", "H · Exit route")
+		draw_rect(Rect2(164,156,126,24), Color("061014e0"))
+		draw_string(get_theme_default_font(),Vector2(170,174),status,HORIZONTAL_ALIGNMENT_LEFT,116,13,LICHT)
+	if Steuerung.modus == Steuerung.WELLEN and Steuerung.guide and b.regie.statistik.zeit < 90:
+		draw_rect(Rect2(0,252,302,90), Color("091b1de8"))
+		_text(271,txt("F6 · Guide aus   /   Ausfahrten %d","F6 · Hide guide   /   Escapes %d") % Steuerung.ausfahrten,LICHT,14)
+		_text(291,txt("6 Bänder → Codes der Mutterader", "6 tapes → mother lode codes"),GOLD,14)
+		_text(311,txt("Lokschuppen → Bahn ausbauen", "Depot → upgrade your cart"),LICHT,14)
+		_text(331,txt("35 min → Start oder Forschung", "35 min → exit or research"),LICHT,14)
 	var quer := blick.orthogonal() * 5
 	draw_colored_polygon(PackedVector2Array([MITTE + blick * 10, MITTE - blick * 6 + quer, MITTE - blick * 6 - quer]), LICHT)
 	_text(210, titel, GOLD, 18)

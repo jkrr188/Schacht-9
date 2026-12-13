@@ -110,7 +110,7 @@ func ausstellen(id: String, n: Vector3, farbe: Color) -> void:
 	var d: Array = FUNDE[id]
 	var modell := _modell(d[1],_p(0,1.66,-1.65),n)
 	_leuchtkasten(d[0].to_upper(),_p(0,0.85,-1.19),n,2.04,farbe,0.3)
-	var k := Kaufpunkt.new().einrichten("%s · %s I bergen" % [d[0], Resonanz.name_von(d[2])],0,null,2.55)
+	var k := Kaufpunkt.new().einrichten("%s · %s I · langsameres Nachladen" % [d[0], Waffe.SIEGEL[d[0]]],3500,bunker.konto,2.55)
 	k.position = _p(0,1.46,-1.2)
 	k.pruefung = _pruefen.bind(d[1])
 	k.benutzt.connect(_bergen.bind(id,modell))

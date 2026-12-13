@@ -9,6 +9,8 @@ signal geoeffnet
 
 const DAUER := 2.2
 
+var mit_hebel := false
+var fahrt: Tween
 var offen := false
 var groesse := Vector3(3.5, 2.6, 0.5)   ## Breite, Höhe, Tiefe (lokal: x entlang der Wand, z in den Raum)
 var griff: Kaufpunkt
@@ -76,15 +78,34 @@ func oeffnen() -> void:
 	offen = true
 	if griff:
 		griff.aktiv = false
-	_form.set_deferred("disabled", true)
+	if not mit_hebel or not is_inside_tree():
+		_form.set_deferred("disabled", true)
 	if is_inside_tree():
-		create_tween().tween_property(_blatt, "position:y", -(groesse.y + 0.1), DAUER).set_trans(Tween.TRANS_SINE)
+		fahrt = create_tween()
+		fahrt.tween_property(_blatt, "position:y", -(groesse.y + 0.1), DAUER).set_trans(Tween.TRANS_SINE)
+		if mit_hebel:
+			fahrt.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			fahrt.parallel().tween_property(_form, "position:y", -groesse.y/2 - 0.1, DAUER).set_trans(Tween.TRANS_SINE)
+			fahrt.tween_callback(func(): _form.set_deferred("disabled",true))
 		Effekte.klang_bei(bunker, Klang.schott(), global_position + Vector3(0, 1.3, 0), -8.0, 0.7)
 		Tarnung.laerm(get_tree(), global_position, 12.0)
 	else:
 		_blatt.position.y = -(groesse.y + 0.1)
 	bunker.navigation_backen()
 	geoeffnet.emit()
+
+
+func schliessen() -> void:
+	if not offen or (fahrt and fahrt.is_running()):
+		return
+	offen = false
+	_form.set_deferred("disabled", false)
+	fahrt = create_tween()
+	fahrt.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	fahrt.tween_property(_blatt, "position:y", 0.0, DAUER).set_trans(Tween.TRANS_SINE)
+	fahrt.parallel().tween_property(_form, "position:y", groesse.y/2, DAUER).set_trans(Tween.TRANS_SINE)
+	Effekte.klang_bei(bunker, Klang.schott(), global_position, -8, 0.8)
+	bunker.navigation_backen()
 
 
 ## Bücherregal aus Kästen: dunkles Holz, Böden und bunte Buchrücken (fest gewürfelt über saat). Steht mit dem Rücken
