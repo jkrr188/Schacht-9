@@ -156,3 +156,17 @@ Pro Welle stehen drei Einsatzorte zur Wahl. Nach sechs Abschüssen im Zielgebiet
 ![Bajo am Tresen, Modellansicht aus Blender](bajo.jpg)
 
 Für Fotos mit `spiel/tests/foto.gd` gibt es `markt=schieber`, `markt=tausch`, `markt=hinterzimmer` und `markt=casino`.
+
+### Rundgang durch den Bunker
+
+Im Wellenmodus zeigt der Grubenplan die Notrufstationen im geöffneten Teil der aktuellen Etage als kleine Quadrate. Mit eingeschaltetem Guide führt **J** zur nächsten offenen Station, ein zweiter Druck nimmt die Nebenaufgabe wieder aus dem Fokus. Jede Station funktioniert einmal pro Partie und gibt einen Rohkristall. Nach dem zweiten Kontakt einer Etage gibt es einen Stern bei Bajo.
+
+| Kontakt | Anschlüsse in beliebiger Reihenfolge | Bonus beim vierten Kontakt |
+| --- | --- | --- |
+| Lejla | Kantine, Lazarett, Turbinenhalle, Lokschuppen | 15 zusätzliche maximale Lebenspunkte |
+| Mirza | Wagenhalle, Grubenwehr, Markscheiderei, Fernmeldezentrale | Ein Universalschlüssel |
+| Vera | Konferenzsaal, Bibliothek, Speisesaal, Privatlabor | 3500 Punkte |
+
+Bei der Ankunft im Klub zum Tresen gehen und auf Bajo schauen. Die Medizin steht separat rechts. Für das Casino auf den Filz des runden Tischs schauen. Auch der geheime Tisch beim Salon öffnet die vier Spiele, sobald der einmalige Pot eingesammelt ist. Blackjack und Grubendruck lassen sich nach Schließen des Menüs am Tisch fortsetzen.
+
+Der Test `nebenraeume_allein` prüft die Blickauswahl am Tresen und Tisch, die Fenstergrenzen, Mausklicks bei zwei Auflösungen und die einmaligen Belohnungen im Notnetz.

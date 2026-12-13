@@ -28,6 +28,10 @@ var generator: Kaufpunkt
 var startwahl: Array[Kaufpunkt] = []
 var automaten: Array[Kaufpunkt] = []
 var osttor: Geheimtuer
+const Notnetz := preload("res://maps/bunker/markt/notnetz.gd")
+var notnetz: Notnetz
+var tresen: Kaufpunkt
+var casino: Kaufpunkt
 var einlass: Kaufpunkt
 var korb: Platz
 var rolltor: MeshInstance3D
@@ -54,6 +58,9 @@ func bauen() -> void:
 	_generatoren()
 	_markt()
 	reliquien.markt()
+	if Steuerung.modus == Steuerung.WELLEN:
+		notnetz = Notnetz.new(bunker)
+		notnetz.bauen()
 	if Steuerung.modus == Steuerung.WELLEN:
 		_in("markt")
 		var ort := _wand("o", 4.05) + Vector3.LEFT*0.45
@@ -122,6 +129,12 @@ func _kammer(id: String) -> void:
 	k.benutzt.connect(_oeffnen.bind(id, t, k))
 	for seite: float in [-1, 1]:
 		bau.block(tor + basis * Vector3(1.43 * seite, 1.4, 0.07), Vector3(0.09, 2.8, 0.14), Stoffe.leucht(farbe, 0.75), false, rad_to_deg(basis.get_euler().y), false)
+	# Schon vor der Entscheidung ist der passive Fund am Türrahmen ablesbar.
+	if Steuerung.modus == Steuerung.WELLEN:
+		var passiv := Sprache.t(daten[1])
+		var schild := _fertig_schild(passiv,tor+n*0.49+Vector3.UP*2.52,n,0.0011,farbe.lightened(0.3))
+		schild.shaded = false
+		k.benutzt.connect(func(_sp: Spieler): schild.queue_free(),CONNECT_ONE_SHOT)
 	# Die hintere Wand und die Ausstellung zeigen immer zum Eingang.
 	var winkel := rad_to_deg(atan2(n.x, n.z))
 	_leuchtkasten(daten[2], m - n * 4.18 + Vector3.UP * 3.0, n, 6.3, farbe)
@@ -395,13 +408,13 @@ func _markt() -> void:
 		bajo.position = m + Vector3(0,0,3.04)
 		bajo.rotation.y = PI
 		_leuchtkasten("KLUB 09   /   SAMO ZA ČLANOVE",m+Vector3(0,2.77,2.48),Vector3.FORWARD,4.3,GLUT)
-		var bar := _punkt(m + Vector3(0,1.56,2.02),Sprache.t("Bajo · Handel und Aufträge"))
-		bar.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"bajo"))
-		var tisch := m + Vector3(-1.62,0,-0.83)
-		_req("pokertisch",tisch,0,{},true,Vector3.ONE*0.72,AABB(Vector3(-0.74,0,-0.48),Vector3(1.48,0.77,0.96)))
-		_schein(tisch+Vector3.UP*2.35,Color("ffb065"),1.65,3.8)
-		var spiel := _punkt(tisch + Vector3(0,1.42,0.61),Sprache.t("Casino · Karten und Schmuggel"))
-		spiel.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"casino"))
+		_leuchtkasten("BAJO   /   09",m+Vector3(0,0.82,1.88),Vector3.FORWARD,1.34,TUERKIS,0.26)
+		for teil in bajo.find_children("*","MeshInstance3D",true,false):
+			teil.layers = bau.ebene
+		tresen = _punkt(m + Vector3(0,1.64,2.52),Sprache.t("Bajo · Handel und Aufträge"))
+		tresen.reichweite = 3.45
+		tresen.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"bajo"))
+		_spieltisch(m + Vector3(-1.75,0,-0.83))
 	_leuchtkasten("MEDIZIN", m + Vector3(1.69, 1.48, 2.3), Vector3.FORWARD, 1.7, GLUT)
 	var heilung := _punkt(m + Vector3(1.69, 1.3, 2), "Vollständig heilen", 100)
 	heilung.pruefung = func(sp: Spieler): return "Gesund" if sp.gesundheit.anteil() >= 1.0 else ""
@@ -409,6 +422,32 @@ func _markt() -> void:
 	bunker.munitionsschrank(_wand("o", 4.2), Vector3.LEFT)
 	_ausgang(3.1, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
 	_ausgang(8.1, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
+
+
+## Mitte des Filzes statt eines schwebenden Punkts am Rand. Von allen Seiten bedienbar.
+func _spieltisch(tisch: Vector3) -> void:
+	_req("pokertisch",tisch,0,{},false,Vector3(0.65,1,0.65))
+	_klotz(tisch,Vector3(1.48,0.86,1.48))
+	_schein(tisch+Vector3.UP*2.35,Color("ffb065"),1.65,3.8)
+	var schild := tisch+Vector3.UP*2.58
+	for x in [-0.62,0.62]:
+		bau.block(schild+Vector3(0,1,x),Vector3(0.018,2,0.018),_stahl,false)
+	for n in [Vector3.RIGHT,Vector3.LEFT]:
+		_leuchtkasten("CASINO   /   21",schild,n,1.74,GLUT,0.32)
+	var weiss := Stoffe.farbe(Color("eee4cb"))
+	var rot := Stoffe.farbe(Color("8f2823"))
+	for j in 3:
+		var winkel := TAU*j/3.0
+		var basis := Basis(Vector3.UP,winkel)
+		for i in 2:
+			var karte := tisch+basis*Vector3(0.12*i,0.85,0.57)
+			bau.block(karte,Vector3(0.092,0.005,0.15),weiss,false,rad_to_deg(winkel)+i*9,false)
+			bau.block(karte+Vector3.UP*0.004,Vector3(0.04,0.005,0.04),rot if i else _dunkel,false,45,false)
+		for i in 3:
+			bau.block(tisch+basis*Vector3(-0.2+i*0.074,0.87+i*0.012,0.6),Vector3(0.066,0.05+i*0.024,0.066),rot if i else weiss,false)
+	casino = _punkt(tisch + Vector3.UP*0.96,Sprache.t("Casino · Karten und Schmuggel"))
+	casino.reichweite = 2.85
+	casino.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"casino"))
 
 
 func _ausgang(x: float, titel: String, ziel: Vector3, gebiet: int) -> void:
