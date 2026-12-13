@@ -36,6 +36,7 @@ var seilbahn: Seilbahn         ## Gondel über den Kristallkrater (fahrzeuge/sei
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
 var ausweis_punkt: Kaufpunkt   ## Ausweis der Bunkerleitung im Leitstand (im Run gibt ihn erst der Notruf frei)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
+var nebenraeume: Nebenraeume
 var zahlenschloss: Zahlenschloss
 var sammlung: Sammlung   ## zählt Wichtel, Notizen und die Schießbude (maps/bunker/leben.gd)   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
 var drohne: Waechterdrohne    ## Prototyp aus dem Privatlabor, begleitet den Spieler (spieler/waechterdrohne.gd)
@@ -104,6 +105,8 @@ func _ready() -> void:
 	Zeche.new(self).alles()   # mittlere Etage (zeche/)
 	Chefetage.new(self).alles()
 	Geheimkammer.new(self).alles()
+	nebenraeume = Nebenraeume.new(self)
+	nebenraeume.bauen()
 	Leitsystem.new(self).alles()
 	Fundstuecke.new(self).alles()
 	rohrpost = Rohrpost.new()
@@ -162,6 +165,7 @@ func _ready() -> void:
 	verwaltung = Zechengrusel.new().einrichten(self)
 	add_child(verwaltung)
 	licht.strom_ist_an.connect(_strom_ist_an)
+	nebenraeume.start()
 
 
 func _process(delta: float) -> void:
@@ -396,6 +400,9 @@ func _raum(i: int) -> void:
 			_traeger(r, h, raum.get("deckenloch", Rect2()), raum.get("edel", false))
 		if stil.has("fuge"):
 			_huelle(i, stil)
+		# Kleine Kammern kommen ohne eigene Spiegelaufnahme aus.
+		if raum.has("kammer"):
+			return
 		var sonde := ReflectionProbe.new()
 		sonde.size = Vector3(r.size.x, h, r.size.y)
 		sonde.position = mitte + Vector3(0, h / 2.0, 0)
@@ -594,7 +601,12 @@ func _schott_offen(s: Schott) -> void:
 			offen[bereich] = true
 			if hud:
 				hud.ansage(tr("%s geöffnet") % tr(BunkerPlan.NAMEN[bereich]))
-	navigation_backen()
+	if offen.has(BunkerPlan.KAUE) and offen.has(BunkerPlan.KRATER) and not nebenraeume.osttor.offen:
+		nebenraeume.osttor.oeffnen()
+		if hud:
+			hud.ansage("Oststeg offen · Kaue ↔ Förderinsel")
+	else:
+		navigation_backen()
 
 
 func _einstiege() -> void:
@@ -888,7 +900,7 @@ func navigation_backen() -> void:
 	if foerderkorb:
 		for h in foerderkorb.nav_quader():
 			quelle.add_faces(Bau.quader_flaechen(h.groesse), h.xform)
-	for t in geheimtueren:
+	for t in geheimtueren + nebenraeume.tueren + [nebenraeume.osttor]:
 		if is_instance_valid(t) and not t.offen:
 			quelle.add_faces(Bau.quader_flaechen(t.groesse), t.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, t.groesse.y / 2.0, 0)))
 	var netz := NavigationMesh.new()
@@ -906,8 +918,13 @@ func navigation_backen() -> void:
 
 
 static func _gebacken(wer: WeakRef, netz: NavigationMesh) -> void:
+	# Auch beim Szenenwechsel erst im Hauptthread auf Knoten zugreifen.
+	Bunker._netz_setzen.call_deferred(wer, netz)
+
+
+static func _netz_setzen(wer: WeakRef, netz: NavigationMesh) -> void:
 	var b := wer.get_ref() as Bunker
-	if b == null or not is_instance_valid(b):
+	if b == null or not is_instance_valid(b) or not b.is_inside_tree():
 		return
 	b._navigation.navigation_mesh = netz
 	b._backt = false

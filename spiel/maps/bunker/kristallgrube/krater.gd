@@ -184,7 +184,7 @@ func _insel() -> void:
 		var w0 := i * 360.0 / n
 		var w1 := (i + 1) * 360.0 / n
 		var wm := (w0 + w1) / 2.0
-		if absf(wrapf(wm - w, -180.0, 180.0)) < 13.0 or absf(wrapf(wm - 90.0, -180.0, 180.0)) < 13.0 or absf(wrapf(wm - 270.0, -180.0, 180.0)) < 13.0:
+		if absf(wm - 180.0) < 14.0 or absf(wrapf(wm - w, -180.0, 180.0)) < 13.0 or absf(wrapf(wm - 90.0, -180.0, 180.0)) < 13.0 or absf(wrapf(wm - 270.0, -180.0, 180.0)) < 13.0:
 			continue
 		var p0 := BunkerPlan.krater_punkt(w0, rand, oben)
 		var p1 := BunkerPlan.krater_punkt(w1, rand, oben)
@@ -233,6 +233,10 @@ func _balkone() -> void:
 			_gelaender(ecke, hinten - aussen * 0.3, false)
 			_sperre(Transform3D(basis, (ecke + hinten) / 2.0 + Vector3(0, 1.5, 0)), Vector3(0.14, 3.0, BALKON_TIEFE))
 			bau.kollision(Transform3D(basis, (ecke + hinten) / 2.0 + Vector3(0, 0.55, 0)), Vector3(0.1, 1.1, BALKON_TIEFE))
+		if w == 180.0:
+			_oststeg(vorn, breite)
+			bunker.anker["balkon_180"] = mitte
+			continue
 		_gelaender(vorn - tang * (breite / 2.0 - 0.15), vorn + tang * (breite / 2.0 - 0.15), false)
 		_sperre(Transform3D(basis, vorn + Vector3(0, 1.5, 0)), Vector3(breite, 3.0, 0.14))
 		bau.kollision(Transform3D(basis, vorn + Vector3(0, 0.55, 0)), Vector3(breite, 1.1, 0.1))
@@ -344,3 +348,26 @@ func _kleinkram() -> void:
 	var podest := BunkerPlan.krater_punkt(0.0, _radius - 0.05, 0)
 	_schild("KRISTALLKRATER", podest + Vector3(0.03, 3.0, -3.6), Vector3(1, 0, 0), 0.008, Color(0.5, 0.9, 1.0, 0.8))
 	_schild("STEG NUR EINZELN BETRETEN.\nNICHT IN DIE ADER SEHEN.", podest + Vector3(0.03, 2.2, -3.6), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.3, 0.2, 0.85), "email")
+
+
+## Die Kaue erhält einen zweiten Fußweg über die Tiefe. Das Schott am Balkon
+## öffnet erst, wenn beide Enden freigespielt sind (auch im Run).
+func _oststeg(vorn: Vector3, breite: float) -> void:
+	# Ein ebenes Widerlager überdeckt den achteckigen Inselrand vor der Steigung.
+	var a := _m + Vector3(BunkerPlan.INSEL_RADIUS + 1.0, BunkerPlan.INSEL_Y, 0)
+	bau.block(a + Vector3(-1.1, -0.15, 0), Vector3(2.4, 0.3, 2.8), Stoffe.riffelblech(Color("43372b")))
+	var b := vorn + Vector3.RIGHT * 0.7
+	var d := b - a
+	var basis := Basis(Vector3.BACK, atan2(d.y, d.x))
+	var deck := bau.block((a+b)*0.5 - basis.y*0.1, Vector3(d.length(), 0.2, 2.8), Stoffe.riffelblech(Color("43372b")), false)
+	deck.basis = basis
+	bau.kollision(deck.transform, (deck.mesh as BoxMesh).size)
+	for seite: float in [-1, 1]:
+		var rand := Vector3.BACK * seite * 1.36
+		_gelaender(a + rand + Vector3.LEFT * 1.5, b + rand, false)
+		_sperre(Transform3D(basis, (a+b)*0.5 + rand + Vector3.UP + Vector3.LEFT * 0.75), Vector3(d.length() + 1.5, 2.6, 0.14))
+		var streifen := bau.block((a+b)*0.5 + rand * 0.88 + Vector3.UP * 0.015, Vector3(d.length(), 0.025, 0.06), Stoffe.leucht(GLUT, 1.2), false)
+		streifen.basis = basis
+		_gelaender(vorn + rand, vorn + Vector3.BACK * seite * breite * 0.5)
+	bunker.anker["oststeg"] = vorn
+	_leuchtkasten("OSTSTEG   /   KAUE", vorn + Vector3.UP * 3.25, Vector3.LEFT, 3.1, GLUT)

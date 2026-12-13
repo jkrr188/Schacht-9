@@ -14,7 +14,7 @@ const RAEDER := [["brecher", "brecherhalle", "w", 4.2], ["turbine", "turbinenhal
 const STAEBE := ["stimmlabor", "n", 8.68, 0.525]   # zwischen den Wandstreben (alle 1,05 m)
 const HASPEL := Vector3(2.3, 0, 2.3)        ## auf der Förderinsel, vom Mittelpunkt aus
 const HASPEL_DREHUNG := -135.0
-const AUSLEGER := Vector3(5.5, 2.3, 0.35)   ## Rolle am Ausleger über dem Rand der Insel
+const AUSLEGER := Vector3(5.0, 2.3, 2.8)   ## Rolle am Ausleger über dem Rand der Insel
 const PFROPFEN_HOCH := 4.5                  ## Öse des Pfropfens über dem Fuß der Ader, solange er steckt
 
 
@@ -89,11 +89,11 @@ func _haspel(teile: Dictionary) -> void:
 	for k: Array in Haspel.kloetze():
 		bau.kollision(Transform3D(Basis(Vector3.UP, haspel.rotation.y), _bei(ort, HASPEL_DREHUNG, k[0])), k[1])
 	teile["haspel"] = haspel
-	# Ausleger über den Rand: zwei Streben, Rückenstrebe, Rolle
+	# Ausleger südlich des Oststegs, damit Seil und Pfropfen den Weg frei lassen.
 	var spitze := m + AUSLEGER
 	var stahl := Stoffe.metall(Color(0.26, 0.17, 0.11), 0.7, 0.6)
-	var fuesse := [m + Vector3(3.95, 0, -0.3), m + Vector3(3.95, 0, 1.0)]
-	_staebe([[fuesse[0], spitze], [fuesse[1], spitze], [m + Vector3(2.9, 0, 0.35), spitze + Vector3(-0.5, -0.4, 0)],
+	var fuesse := [m + Vector3(4.0, 0, 1.85), m + Vector3(3.2, 0, 2.9)]
+	_staebe([[fuesse[0], spitze], [fuesse[1], spitze], [m + Vector3(2.9, 0, 1.9), spitze + Vector3(-0.5, -0.4, 0)],
 		[fuesse[0] + Vector3(0.5, 0.75, 0.2), fuesse[1] + Vector3(0.5, 0.75, -0.2)]], 0.05, stahl, 6)
 	_staebe([[spitze + Vector3(0, 0, -0.14), spitze + Vector3(0, 0, 0.14)]], 0.16, Stoffe.metall(Color(0.2, 0.2, 0.2), 0.5, 0.8), 10)
 	for f: Vector3 in fuesse:
