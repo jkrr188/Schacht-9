@@ -1997,4 +1997,10 @@ const TEXTE := {
 	"FORSCHUNGSSTATION     /     QUARANTÄNE": "RESEARCH STATION     /     QUARANTINE",
 	"NOTRUF     /     42 VERMISSTE": "DISTRESS CALL     /     42 MISSING",
 	"LEERTASTE  /  A     ·     ÜBERSPRINGEN": "SPACE  /  A     ·     SKIP",
+	# Sicher raus (maps/bunker/schleuse/)
+	"NOTSCHOTT": "EMERGENCY SHUTTER",
+	"Notschott · 10 s zu": "Emergency shutter · closed 10 s",
+	"Notschott ist unten": "Emergency shutter is down",
+	"Notschott lädt (%d s)": "Emergency shutter recharging (%d s)",
+	"SPÄHER": "SCOUT",
 }

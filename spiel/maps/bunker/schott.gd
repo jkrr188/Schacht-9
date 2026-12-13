@@ -12,6 +12,7 @@ var von := 0
 var nach := 0
 var kosten := 0
 var offen := false
+var not_zu := false                 ## Notschott: die Platte ist gerade wieder unten (Wetterwache)
 var kaufpunkt: Kaufpunkt
 var breite := 3.0
 var hoehe := 3.2
@@ -149,9 +150,40 @@ func oeffnen() -> void:
 	frei.tween_callback(_durchgang_frei)
 
 
+## Notschott (Wetterwache): Die Platte des offenen Schotts fällt schnell herunter, bleibt dauer Sekunden unten (Zombies
+## laufen dagegen, das Navigationsnetz bleibt, wie es ist) und fährt dann wieder hoch.
+func notschliessen(dauer: float) -> void:
+	if not offen or not_zu:
+		return
+	not_zu = true
+	_koerper.collision_layer = 1
+	_lampe.emission = Color(1.0, 0.12, 0.05)
+	_lampe.albedo_color = Color(1.0, 0.12, 0.05)
+	Effekte.klang_bei(self, Klang.schott_ende(), global_position + Vector3(0, hoehe, 0), -2.0, 1.25)
+	var t := create_tween()
+	t.tween_property(_platte, "position:y", 0.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(func(): Effekte.klang_bei(self, Klang.schott_ende(), global_position + Vector3(0, 0.3, 0), 0.0, 0.7))
+	t.tween_interval(dauer)
+	t.tween_callback(_rumpeln)
+	t.tween_property(_platte, "position:y", hoehe + 0.3, DAUER * 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(_notschott_auf)
+
+
+func _rumpeln() -> void:
+	_klang.stream = Klang.schott()
+	_klang.play()
+
+
+func _notschott_auf() -> void:
+	not_zu = false
+	_koerper.collision_layer = 0
+	_lampe.emission = Color(0.2, 1.0, 0.3)
+	_lampe.albedo_color = Color(0.2, 1.0, 0.3)
+
+
 ## Ist das Schott so weit oben, dass die Grubenbahn darunter durchpasst?
 func durchfahrt_frei() -> bool:
-	return offen and _platte.position.y > hoehe - 0.6
+	return offen and not not_zu and _platte.position.y > hoehe - 0.6
 
 
 func _durchgang_frei() -> void:

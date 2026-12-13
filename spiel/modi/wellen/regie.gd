@@ -132,9 +132,11 @@ func waehle_einstieg(spieler_ort: Vector3, jetzt: float) -> Einstieg:
 		var d := e.ausgang.distance_to(spieler_ort)
 		if d < MIN_ABSTAND:
 			continue
-		kandidaten.append({"e": e, "d": d})
+		kandidaten.append({"e": e, "d": d, "ort": e.ausgang})
 	if kandidaten.is_empty():
 		return null
+	# faire Regie (Schleusen): nicht direkt hinter dem Durchgang, auf den der Spieler zugeht
+	kandidaten.assign(Schleusen.auswahl(kandidaten, bunker.sperrpunkte(spieler_ort)))
 	kandidaten.sort_custom(func(a, b): return a.d < b.d)
 	var auswahl := kandidaten.slice(0, 4)
 	var summe := 0.0

@@ -597,9 +597,22 @@ func _schotte() -> void:
 		s.bauen(lage, daten, konto, ebene_von(daten.von) | ebene_von(daten.nach))
 		s.geoeffnet.connect(_schott_offen)
 		schotte.append(s)
+		Wetterwache.new().anbauen(self, s, ebene_von(daten.von) | ebene_von(daten.nach))   # Lampen, Düse, Notschott
 		if daten.nach == BunkerPlan.WAFFENKAMMER:
 			s.kaufpunkt.pruefung = func(_sp: Spieler) -> String:
 				return "" if sicherungen >= BunkerPlan.SICHERUNGEN else "Sicherungen fehlen"
+
+
+## Faire Regie (Schleusen): Orte, in deren Nähe gerade kein Zombie einsteigen soll. Offene Schotte nah am Spieler und
+## die Ausgänge der Schleuse, in der er steht (Schwarzmarkt, Kammer).
+func sperrpunkte(ort: Vector3) -> Array[Vector3]:
+	var punkte: Array[Vector3] = []
+	for s in schotte:
+		if s.offen and s.global_position.distance_to(ort) < Schleusen.SPERRE_NAH:
+			punkte.append(s.global_position)
+	if nebenraeume:
+		punkte.append_array(nebenraeume.sperrpunkte(ort))
+	return punkte
 
 
 func _schott_offen(s: Schott) -> void:

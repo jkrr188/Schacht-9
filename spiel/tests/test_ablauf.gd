@@ -295,6 +295,7 @@ func teste_bunker() -> void:
 			pruefe(e.ausgang.distance_to(sp.global_position) >= Regie.MIN_ABSTAND, "Einstieg nicht zu nah am Spieler")
 	await teste_klangregie(b)
 	await teste_schott(b)
+	await teste_schleuse(b)
 	await teste_schachthalle(b)
 	await teste_welle(b)
 	await teste_bosswelle(b)
@@ -399,6 +400,103 @@ func teste_schott(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return b.offen.get(BunkerPlan.BRECHER, false), Schott.DAUER + 2.0), "Brecherhalle ist danach offen")
 	Engine.time_scale = 1.0
 	pruefe(await warte_bis(func(): return _weg_erreicht(b, BunkerPlan.START, lager), 30.0), "Zombies finden jetzt den Weg in die Brecherhalle")
+
+
+## Einzeln: … -- nur=schleuse_allein (lädt den Bunker und öffnet das Schott zur Brecherhalle selbst).
+func teste_schleuse_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	for s in b.schotte:
+		if s.von == BunkerPlan.EINGANG and s.nach == BunkerPlan.BRECHER:
+			b.konto.gutschrift(1000)
+			s.kaufpunkt.benutzen(b.spieler)
+	Engine.time_scale = 4.0
+	await warte_bis(func(): return b.offen.get(BunkerPlan.BRECHER, false), Schott.DAUER + 2.0)
+	Engine.time_scale = 1.0
+	await teste_schleuse(b)
+
+
+## Sicher raus (maps/bunker/schleuse/): Wetterwache am offenen Schott (Lampe zählt die andere Seite, Düse bläst beim
+## Durchgehen, Notschott), faire Regie, Wetterschleusen an Kammern und Schwarzmarkt mit Druckstoß beim Ankommen.
+func teste_schleuse(b: Bunker) -> void:
+	var sp := b.spieler
+	var zurueck := sp.global_position
+	var schott: Schott = null
+	for s in b.schotte:
+		if s.von == BunkerPlan.EINGANG and s.nach == BunkerPlan.BRECHER:
+			schott = s
+	var ww := schott.get_node_or_null("Wetterwache") as Wetterwache
+	pruefe(ww != null and ww.lampen.size() == 2 and ww.hebel.size() == 2, "offenes Schott hat eine Wetterwache mit zwei Lampen und zwei Hebeln")
+	if ww == null:
+		return
+	b.regie.set_physics_process(false)
+	var vorne := ww.global_transform.basis.z.normalized()
+	var mitte := ww.global_position
+	ww._lampen_setzen()
+	pruefe(ww.lampen[0].aktiv and ww.lampen[1].aktiv, "Lampen leuchten, sobald das Schott offen ist")
+	# ein Zombie 2 m vor dem Schott (Seite +1): die Lampe auf Seite -1 zählt ihn, die auf Seite +1 nicht
+	var z := _gleis_zombie(b, mitte + vorne * 2.0, 500.0)
+	ww.lampen[0].neu_zaehlen()
+	ww.lampen[1].neu_zaehlen()
+	pruefe(ww.lampen[0].anzahl == 1 and ww.lampen[1].anzahl == 0, "Wetterlampe zählt nur die andere Seite (%d/%d)" % [ww.lampen[0].anzahl, ww.lampen[1].anzahl])
+	# faire Regie: neben dem offenen Schott steigt keiner ein
+	_spieler_hin(sp, mitte - vorne * 2.0, 1.0, false)
+	pruefe(b.sperrpunkte(sp.global_position).has(schott.global_position), "offenes Schott in der Nähe sperrt Einstiege")
+	for i in 30:
+		var e := b.regie.waehle_einstieg(sp.global_position, 0.0)
+		if e and b.einstiege.any(func(x: Einstieg) -> bool: return x.bereich in b.offen and not Schleusen.gesperrt(x.ausgang, b.sperrpunkte(sp.global_position))):
+			pruefe(not Schleusen.gesperrt(e.ausgang, b.sperrpunkte(sp.global_position)), "kein Einstieg direkt hinter dem Schott")
+	# Düse: wer nach +1 durchgeht, bläst den Zombie weg; danach lädt sie
+	z.set_physics_process(true)
+	pruefe(ww.bereit() and ww.durchgang(1.0) and ww.stoesse == 1, "Wetterdüse bläst beim Durchgehen")
+	pruefe(await warte_bis(func(): return z.global_position.distance_to(mitte) > 3.5, 1.5), "Zombie fliegt aus der Tür (%.1f m)" % z.global_position.distance_to(mitte))
+	pruefe(not ww.bereit(), "danach lädt die Düse nach")
+	z.queue_free()
+	# Notschott: Platte fällt, Durchfahrt zu, geht nach der Zeit wieder auf und lädt dann
+	ww.notschott_dauer = 0.4
+	_spieler_hin(sp, mitte - vorne * 2.5, 1.0, false)
+	await warte(0.1)
+	pruefe(ww._hebel_pruefen(sp) == "", "Notschott-Hebel ist bereit")
+	ww.notschliessen(sp)
+	pruefe(schott.not_zu and not schott.durchfahrt_frei(), "Notschott ist unten")
+	pruefe(await warte_bis(func(): return not schott.not_zu, 4.0), "Notschott geht von selbst wieder auf")
+	pruefe(ww._hebel_pruefen(sp).begins_with(tr("Notschott lädt (%d s)").get_slice("(", 0)), "Notschott lädt danach (%s)" % ww._hebel_pruefen(sp))
+	# Kammern und Schwarzmarkt
+	var nr := b.nebenraeume
+	pruefe(nr.kammer_lampen.size() == Nebenraeume.KAMMERN.size() and nr.kammer_tore.size() == Nebenraeume.KAMMERN.size(), "jede Kammer hat eine Wetterlampe innen")
+	var tor: Vector3 = nr.kammer_tore["gold"][0]
+	var n: Vector3 = nr.kammer_tore["gold"][1]
+	pruefe(nr.sperrpunkte(tor - n * 1.5).has(tor), "in der Kammer ist die Tür für Einstiege gesperrt")
+	pruefe(not nr.sperrpunkte(tor + n * 15.0).has(tor), "draußen weit weg nicht mehr")
+	var lampe: Wetterlampe = nr.kammer_lampen["gold"]
+	var drau := _gleis_zombie(b, tor + n * 2.5, 500.0)
+	var drin := _gleis_zombie(b, tor - n * 2.0, 500.0)
+	lampe.neu_zaehlen()
+	pruefe(lampe.anzahl == 1, "Kammerlampe zählt nur draußen (%d)" % lampe.anzahl)
+	drin.queue_free()
+	drau.queue_free()
+	var markt := BunkerPlan.raum("markt")
+	var mm: Vector2 = (markt.rechteck as Rect2).get_center()
+	var im_markt := Vector3(mm.x, markt.y + 0.1, mm.y)
+	pruefe(nr.ausgangsziele.size() == 2 and nr.spaeher.size() == 2 and nr.ausgangslampen.size() == 2, "Schwarzmarkt: Lampe und Spähschirm je Ausgang")
+	var sperre := nr.sperrpunkte(im_markt)
+	pruefe(nr.ausgangsziele.all(func(p: Vector3) -> bool: return sperre.has(p)), "im Markt sind die Ankunftsorte für Einstiege gesperrt")
+	var ziel: Vector3 = nr.ausgangsziele[0]
+	var wartet := _gleis_zombie(b, ziel + Vector3(2.0, 0, 0), 500.0)
+	nr.spaeher[0].neu_zeigen()
+	pruefe(nr.spaeher[0].punkte.size() >= 1, "Spähschirm zeigt den wartenden Zombie")
+	wartet.set_physics_process(true)
+	_spieler_hin(sp, im_markt, 1.0, false)
+	nr._fahrt(sp, ziel)
+	pruefe(sp.global_position.distance_to(ziel) < 0.5, "Ausgang bringt zum Ankunftsort")
+	pruefe(await warte_bis(func(): return wartet.global_position.distance_to(ziel) > 3.5, 1.5), "Ankunft bläst den Wartenden weg (%.1f m)" % wartet.global_position.distance_to(ziel))
+	wartet.queue_free()
+	_spieler_hin(sp, zurueck, 1.0, false)
+	b.regie.set_physics_process(true)
+	await warte(0.2)
 
 
 ## Förderkorb in der Mitte der Schachthalle und die Werkstatt hinter dem Nordschott.

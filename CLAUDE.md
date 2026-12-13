@@ -49,6 +49,13 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `wache`. Gegner der Zeche: Belegschaft `angestellter`/`werkschuetzer`, Spezialgegner `Lohnbuchhalter` (zieht Punkte ab),
   Etagen-Boss `Betriebsfuehrer` (Bescheide über `Bescheid`, Durchwahl aus einem Telefon über `Zechengrusel.telefon_nahe`).
   Sichtkontrolle: `foto.gd telefon=lohnhalle kamera=0.6 fernschreiben=1 gegner=betriebsfuehrer,lohnbuchhalter`.
+- Sicher raus (`maps/bunker/schleuse/`): Zahlen und Regeln ohne Szene in `Schleusen`. Faire Regie: `Regie.waehle_einstieg`
+  nimmt Einstiege im Umkreis `SPERRE` um `Bunker.sperrpunkte(spieler)` heraus (offene Schotte nahe am Spieler, dazu
+  `Nebenraeume.sperrpunkte`: Ankunftsorte der Markt-Ausgänge, Tür der Kammer, Ziel einer Station des Resonanzsprungs).
+  Jedes Schott hat als Kind eine `Wetterwache` (Wetterlampe je Seite zählt die andere Seite, Wetterdüse bläst beim Durchgehen
+  über `Zombie.wegblasen`, Notschott über `Schott.notschliessen`, im Run aus). Kammertüren haben ein Bullauge
+  (`Geheimtuer.bauen_wand(…, fenster)`), eine Lampe innen und einen Druckstoß beim Öffnen; Ankünfte aus Markt und
+  Resonanzsprung blasen über `Wetterwache.blasen` (lädt je Ort nach). Sichtkontrolle: `foto.gd schleuse=schott|kammer|markt`.
 - Glas zum Zerschießen ist `Scheibe` (`maps/baukasten/scheibe.gd`, Ebene von `Schiessding`, Sperre für den Spieler auf Ebene 16):
   `klar`/`milch` springen beim ersten Treffer, `panzer` hält `TREFFER_PANZER`, `Scheibe.druck` (Granaten) sprengt im Umkreis.
   Zombies gehen durch Glas, darum steht jede Scheibe auf einer festen Brüstung (`_glaswand`). Laborscheiben gibt es auch im
