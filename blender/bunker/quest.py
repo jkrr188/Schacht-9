@@ -305,3 +305,51 @@ def aderpfropfen():
         _kristall(m, Vector((math.cos(w) * 0.6, math.sin(w) * 0.6, -1.46)), Vector((math.cos(w) * 0.7, math.sin(w) * 0.7, z.uniform(0.2, 1.0))),
             z.uniform(0.3, 0.7), z.uniform(0.05, 0.09), KNOTEN)
     m.fertig(verdeckung=0.5, boden=False)
+
+
+BOMBE = Stoff("leucht-bombe", (1.0, 0.35, 0.55), 0.15, 0.0, 2.6)
+ZUENDER = Stoff("leucht-zuender", (1.0, 0.12, 0.06), 0.3, 0.0, 3.0)
+
+
+@modell
+def kristallbombe():
+    """Die Kristallbombe der Geschichte „Der Chor“ (Kapitel 2): Splitter der Mutterader in einem genieteten Käfig auf
+    einer Stahlkufe, festgezurrt für die Grubenbahn. Vorn ein Zündkasten mit roter Lampe („leucht-zuender“), die
+    Kristalle glühen im Farbton des Chors („leucht-bombe“). 1,3 × 0,9 m, 1,25 m hoch, Fußpunkt Mitte der Kufe."""
+    m = Modell("kristallbombe")
+    # Kufe: zwei Längsträger, Querhäupter, Bodenblech
+    for x in (-0.38, 0.38):
+        m.kasten((0.08, 1.3, 0.12), (x, 0, 0.06), STAHL_DUNKEL)
+    for y in (-0.55, 0.0, 0.55):
+        m.kasten((0.86, 0.08, 0.08), (0, y, 0.16), STAHL)
+    m.kasten((0.8, 1.2, 0.02), (0, 0, 0.2), STAHL_DUNKEL, fase=0.003)
+    # Käfig: zwei Ringe und Stäbe um einen Kern aus Kristall
+    m.zylinder(0.36, 0.06, (0, 0, 0.24), GUSS, 16, fase=0.008)
+    m.zylinder(0.36, 0.06, (0, 0, 1.1), GUSS, 16, fase=0.008)
+    for k in range(10):
+        w = k * math.tau / 10
+        m.rohr([(math.cos(w) * 0.34, math.sin(w) * 0.34, 0.28), (math.cos(w) * 0.34, math.sin(w) * 0.34, 1.12)], 0.016, STAHL_HELL, 6)
+    for hoch in (0.55, 0.85):
+        m.ring(0.35, 0.02, (0, 0, hoch), ROST, 16, 6)
+    z = random.Random(9)
+    _kristall(m, Vector((0, 0, 0.3)), Vector((0, 0, 1)), 0.75, 0.14, BOMBE)
+    for k in range(7):
+        w = k * math.tau / 7 + z.uniform(-0.3, 0.3)
+        r = z.uniform(0.08, 0.2)
+        _kristall(m, Vector((math.cos(w) * r, math.sin(w) * r, 0.3)), Vector((math.cos(w) * 0.35, math.sin(w) * 0.35, 1.0)),
+            z.uniform(0.35, 0.6), z.uniform(0.05, 0.08), BOMBE)
+    # Deckel mit Öse, Zurrgurte zur Kufe
+    m.drehteil([(0.0, 0.0), (0.37, 0.0), (0.3, 0.08), (0.08, 0.12), (0.0, 0.12)], (0, 0, 1.13), GUSS, 16)
+    m.ring(0.06, 0.015, (0, 0, 1.3), STAHL_HELL, 10, 6, (90, 0, 0))
+    for x in (-1, 1):
+        for y in (-1, 1):
+            m.rohr([(x * 0.38, y * 0.5, 0.14), (x * 0.25, y * 0.25, 1.1)], 0.012, SEIL, 5)
+    # Zündkasten vorn mit Lampe und Kabeln in den Käfig
+    m.kasten((0.34, 0.16, 0.24), (0, -0.52, 0.34), LACK_ROT)
+    m.kasten((0.3, 0.02, 0.06), (0, -0.605, 0.4), WARN, fase=0.002)
+    m.kugel(0.045, (0.1, -0.6, 0.5), ZUENDER, 10)
+    m.zylinder(0.02, 0.06, (-0.1, -0.6, 0.48), STAHL_HELL, 8, dreh=(90, 0, 0))
+    for k in range(3):
+        m.rohr([(-0.08 + k * 0.08, -0.45, 0.42), (-0.06 + k * 0.06, -0.3, 0.5), (-0.05 + k * 0.05, -0.2, 0.62)], 0.01,
+            [LACK_ROT, SCHWARZ, LACK_GELB][k], 5)
+    m.fertig(verdeckung=0.5)

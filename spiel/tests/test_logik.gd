@@ -3215,8 +3215,24 @@ func teste_chor() -> void:
 		voll = c.turbine_laufen(1.0, true) or voll
 	pruefe(voll and c.schritt == Chor.Schritt.OBERSTEIGER, "voll gelaufen: Strom, dann der Obersteiger")
 	var pegel := c.pegel
-	pruefe(c.obersteiger_gefallen() and c.kapitel == 2 and c.gebaut_fertig(), "der Obersteiger fällt: Kapitel 1 geschafft")
+	pruefe(c.obersteiger_gefallen() and c.kapitel == 2 and not c.gebaut_fertig(), "der Obersteiger fällt: Kapitel 1 geschafft")
 	pruefe(is_equal_approx(c.pegel, maxf(0.0, pegel - Chor.KAPITEL_ZURUECK)) and c.uhr() < "02:48", "das Kapitel dreht den Chor zurück (%s)" % c.uhr())
+	# Kapitel 2: Bombe laden, Fahrt, Warte, Betriebsführer
+	pruefe(c.festung_laeuft() and c.festung == Chor.Festung.LADEN and c.kapitel_name() == "Rollende Festung", "Kapitel 2 heißt Rollende Festung")
+	pruefe(not c.fracht_angekommen() and not c.warte_uebernehmen(), "ohne Bombe geht es nicht weiter")
+	pruefe(c.bombe_laden() and not c.bombe_laden() and is_equal_approx(c.fracht, Chor.FRACHT_STABIL), "die Bombe kommt auf die Bahn, voll heil")
+	pruefe(not c.fracht_schaden(Chor.fracht_zehrt(2, 1.0)) and is_equal_approx(c.fracht, Chor.FRACHT_STABIL - 2.0 * Chor.FRACHT_ZOMBIE), "zwei Zombies an der Fracht zehren doppelt")
+	pegel = c.pegel
+	pruefe(c.fracht_schaden(1000.0) and c.festung == Chor.Festung.LADEN and c.bomben == 1, "zu viel: die Bombe platzt, eine neue muss her")
+	pruefe(is_equal_approx(c.pegel, pegel + Chor.FRACHT_PEGEL), "eine geplatzte Bombe macht den Chor lauter")
+	c.bombe_laden()
+	pruefe(c.fracht_angekommen() and c.festung == Chor.Festung.WARTE and not c.fracht_schaden(1000.0), "oben angekommen ist die Fracht sicher")
+	pruefe(c.warte_uebernehmen() and not c.uebernahme_laufen(10.0, true) and not c.uebernahme_laufen(5.0, false), "die Grubenwarte will gehalten werden")
+	var boss := false
+	for i in 60:
+		boss = c.uebernahme_laufen(1.0, true) or boss
+	pruefe(boss and c.festung == Chor.Festung.BOSS, "übernommen: der Betriebsführer kommt")
+	pruefe(c.betriebsfuehrer_gefallen() and c.kapitel == 3 and c.gebaut_fertig(), "Kapitel 2 geschafft, mehr ist noch nicht gebaut")
 	for kennung: String in Chorwerk.FUNK:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
 

@@ -117,6 +117,9 @@ func _process(delta: float) -> void:
 	if not b.regie is RunRegie and Steuerung.guide:
 		nah = _nebenher()
 	var neben := _sichern()
+	# Halten, Fahrt mit der Bombe, Bosse der Geschichte: dann verdrängt kein Ortsziel die Geschichte
+	if nah and b.chor != null and b.chor.dringend():
+		nah = false
 	var zeige_neben: bool = neben.titel != "" and (nah or fokus == 1 or haupt.titel == "")
 	if neben.titel == "":
 		fokus = 0
@@ -285,6 +288,9 @@ func _einstieg() -> void:
 ## Geschichte „Der Chor“, Kapitel 1 „Blackout“ (quest/chorwerk.gd): Strom für die Grube, dann der Obersteiger.
 func _chor(c: Chorwerk) -> void:
 	var l := c.logik
+	if l.kapitel == 2:
+		_festung(c)
+		return
 	var S := Chor.Schritt
 	var taste := Steuerung.taste("benutzen")
 	kapitel = txt("KAPITEL 1 · BLACKOUT", "CHAPTER 1 · BLACKOUT")
@@ -328,6 +334,66 @@ func _chor(c: Chorwerk) -> void:
 			hinweis = txt("Besiege Vollrath.", "Defeat Vollrath.") if is_instance_valid(c.obersteiger) else txt("Er kommt. Halte dich bereit.", "He is coming. Get ready.")
 			if is_instance_valid(c.obersteiger):
 				ziel = c.obersteiger.global_position
+
+
+## Kapitel 2 „Rollende Festung“: Kristallbombe laden, die Rampe hoch, Grubenwarte übernehmen, Betriebsführer.
+func _festung(c: Chorwerk) -> void:
+	var l := c.logik
+	var F := Chor.Festung
+	var taste := Steuerung.taste("benutzen")
+	kapitel = txt("KAPITEL 2 · ROLLENDE FESTUNG", "CHAPTER 2 · ROLLING FORTRESS")
+	var f := l.festung
+	var fracht := int(100.0 * l.fracht / Chor.FRACHT_STABIL)
+	var warte := int(100.0 * l.uebernahme_anteil())
+	schritte = [[txt("Kristallbombe aufladen", "Load the crystal bomb"), FERTIG if f > F.LADEN else JETZT],
+		[txt("Hoch in die Hängebank · Fracht %d %%", "Up to the pithead · cargo %d %%") % fracht if f == F.FAHRT else txt("Hoch in die Hängebank", "Up to the pithead"),
+			FERTIG if f > F.FAHRT else (JETZT if f == F.FAHRT else OFFEN)],
+		[txt("Grubenwarte halten · %d %%", "Hold the control room · %d %%") % warte if f == F.UEBERNAHME else txt("Grubenwarte übernehmen", "Take the control room"),
+			FERTIG if f > F.UEBERNAHME else (JETZT if f in [F.WARTE, F.UEBERNAHME] else OFFEN)],
+		[txt("Betriebsführer", "Works manager"), JETZT if f == F.BOSS else (FERTIG if f > F.BOSS else OFFEN)]]
+	var bahn := b.bahn
+	match f:
+		F.LADEN:
+			titel = txt("Die Kristallbombe", "The crystal bomb")
+			warum = txt("Kristall vom Herzen der Ader, scharf gemacht. Damit bringt ihr die Ader zum Schweigen.",
+				"Crystal from the heart of the vein, armed. That is how you silence it.")
+			if bahn != null and bahn.platz_von(b.spieler) != null:
+				hinweis = txt("Fahr die Bahn zum Kristallreaktor und halte dort.", "Drive the railcar to the crystal reactor and stop there.")
+			else:
+				hinweis = txt("Bahn zum Reaktor, dann %s · Bombe aufladen", "Railcar to the reactor, then %s · load the bomb") % taste
+			if c.ladepunkt != null:
+				ziel = c.ladepunkt.global_position
+				_weg(BunkerPlan.REAKTOR)
+		F.FAHRT:
+			titel = txt("Fracht hochbringen · %d %%", "Haul the cargo · %d %%") % fracht
+			warum = txt("Zombies springen auf. Lasst nichts an die Fracht und schießt nicht drauf, sonst fliegt alles.",
+				"Zombies jump on. Keep them off the cargo and do not shoot it, or everything blows.")
+			hinweis = txt("Über die Weiche in der Brecherhalle die Zahnradrampe hoch.", "Through the switch in the crusher hall, up the cog ramp.")
+			if bahn != null and bahn.platz_von(b.spieler) == null:
+				ziel = bahn.global_position + Vector3(0, 1.2, 0)
+				hinweis = txt("Zurück auf die Bahn!", "Back on the railcar!")
+		F.WARTE, F.UEBERNAHME:
+			titel = txt("Grubenwarte halten · %d %%", "Hold the control room · %d %%") % warte if f == F.UEBERNAHME else txt("Die Grubenwarte", "The control room")
+			warum = txt("Von der Warte aus steuert man die ganze Etage: Selbstschuss, Wettertüren, Sprengungen.",
+				"The control room runs the whole level: sentry guns, air doors, blasting.")
+			if f == F.WARTE:
+				hinweis = txt("%s · Grubenwarte übernehmen", "%s · Take the control room") % taste
+				if c.wartepunkt != null:
+					ziel = c.wartepunkt.global_position
+			elif c.jemand_in_der_warte():
+				hinweis = txt("Bleib in der Grubenwarte.", "Stay in the control room.")
+			else:
+				hinweis = txt("Zurück in die Grubenwarte!", "Back to the control room!")
+				if c.wartepunkt != null:
+					ziel = c.wartepunkt.global_position
+			_weg(BunkerPlan.LEITSTAND)
+		_:
+			titel = txt("Der Betriebsführer", "The works manager")
+			warum = txt("Er hat jeden Bescheid unterschrieben. Fällt er, gehört euch die Etage.",
+				"He signed every order. If he falls, the level is yours.")
+			hinweis = txt("Besiege den Betriebsführer.", "Defeat the works manager.") if is_instance_valid(c.betriebsfuehrer) else txt("Er kommt. Halte dich bereit.", "He is coming. Get ready.")
+			if is_instance_valid(c.betriebsfuehrer):
+				ziel = c.betriebsfuehrer.global_position
 
 
 ## Das Navigationsnetz liefert die erste Kurve. Keine neue Suche bei jedem Bild.

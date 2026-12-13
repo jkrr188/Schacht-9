@@ -10,9 +10,14 @@ extends RefCounted
 ##
 ## Kapitel 1 „Blackout“ (unten): Hauptschalter in der Turbinenhalle umlegen, die Turbine halten, bis die Lichter Station
 ## für Station zurückkommen, dann kommt der Obersteiger. Belohnung: das Bordgeschütz der Grubenbahn umsonst.
-## Die Kapitel 2 bis 4 (Rollende Festung, Der Sender, Herz + Ausfahrt) folgen.
+## Kapitel 2 „Rollende Festung“ (Mitte): Kristallbombe am Reaktor auf die Grubenbahn laden und die Zahnradrampe hinauf
+## bis in die Hängebank fahren. Zombies an der Fracht und eigene Treffer setzen ihr zu; bricht sie, fliegt alles in die
+## Luft (der Chor wird lauter, eine neue Bombe muss her). Oben die Grubenwarte übernehmen (halten), dann der
+## Betriebsführer. Belohnung: Selbstschuss im Werkschutz und Wettertüren gehören euch (umsonst, ohne Sperre je Welle).
+## Die Kapitel 3 und 4 (Der Sender, Herz + Ausfahrt) folgen.
 
 enum Schritt { SCHALTER, TURBINE, OBERSTEIGER, FERTIG }
+enum Festung { LADEN, FAHRT, WARTE, UEBERNAHME, BOSS, FERTIG }
 
 const START := 0.2                      ## Pegel bei der Einfahrt
 const PRO_WELLE := 0.05                 ## so viel lauter je geschaffter Welle
@@ -33,13 +38,25 @@ const TURBINE_PUNKTE := 1000            ## Gutschrift, wenn der Strom da ist
 const BOSS_NACH := 4.0                  ## so lange nach dem Strom kommt der Obersteiger
 const KAPITEL_PUNKTE := 2000
 
+const FRACHT_STABIL := 100.0            ## so viel hält die Kristallbombe aus
+const FRACHT_NAH := 2.2                 ## Zombies so nah an der Fracht setzen ihr zu …
+const FRACHT_ZOMBIE := 7.0              ## … mit so viel je Sekunde und Zombie
+const FRACHT_SCHUSS := 0.5              ## Anteil der Wucht eines eigenen Treffers
+const FRACHT_LAERM := 32.0              ## so weit hört man die beladene Bahn
+const FRACHT_NACHSCHUB := Vector2(2.6, 3.6)
+const FRACHT_PEGEL := 0.1               ## eine geplatzte Bombe macht den Chor so viel lauter
+const EXPLOSION_SCHADEN := 70.0
+const EXPLOSION_WEITE := 7.0
+const ANKUNFT := 4.0                    ## so nah am Prellbock in der Hängebank gilt die Fracht als angekommen
+const UEBERNAHME_DAUER := 30.0          ## so lange muss man die Grubenwarte halten
+
 const KAPITEL := [
 	{"name": "Blackout", "etage": 0, "kurz": "Unten"},
 	{"name": "Rollende Festung", "etage": 1, "kurz": "Mitte"},
 	{"name": "Der Sender", "etage": 2, "kurz": "Oben"},
 	{"name": "Herz + Ausfahrt", "etage": 0, "kurz": "Finale"},
 ]
-const GEBAUT := 1                       ## so viele Kapitel gibt es schon
+const GEBAUT := 2                       ## so viele Kapitel gibt es schon
 
 var pegel := START
 var kapitel := 1                        ## das laufende Kapitel (1 bis 4), GEBAUT + 1 = alle gebauten geschafft
@@ -47,6 +64,10 @@ var schritt := Schritt.SCHALTER
 var turbine := 0.0                      ## Sekunden, die die Turbine schon gelaufen ist
 var chorwelle := false                  ## die laufende Welle ist eine Chorwelle
 var gewarnt := 0                        ## so viele WARNUNGEN sind schon gefunkt
+var festung := Festung.LADEN            ## Schritt in Kapitel 2
+var fracht := 0.0                       ## was die Kristallbombe noch aushält
+var uebernahme := 0.0                   ## Sekunden, die die Grubenwarte schon gehalten ist
+var bomben := 0                         ## so viele Bomben sind geplatzt
 
 
 ## Eine Welle beginnt: true, wenn der Chor voll ist und diese Welle eine Chorwelle wird.
@@ -124,7 +145,7 @@ func schalter_umlegen() -> bool:
 func turbine_laufen(delta: float, da: bool) -> bool:
 	if schritt != Schritt.TURBINE:
 		return false
-	turbine = clampf(turbine + (delta if da else -delta * TURBINE_RUECKLAUF), 0.0, TURBINE_DAUER)
+	turbine = halten(turbine, delta, da, TURBINE_DAUER)
 	if turbine >= TURBINE_DAUER:
 		schritt = Schritt.OBERSTEIGER
 		return true
@@ -147,3 +168,82 @@ func obersteiger_gefallen() -> bool:
 ## Ist das gebaute Stück der Geschichte durch (danach führt wieder die letzte Schicht)?
 func gebaut_fertig() -> bool:
 	return kapitel > GEBAUT
+
+
+## Halten (Turbine, Grubenwarte): mit jemandem vor Ort läuft es hoch, sonst langsam zurück.
+static func halten(stand: float, delta: float, da: bool, dauer: float) -> float:
+	return clampf(stand + (delta if da else -delta * TURBINE_RUECKLAUF), 0.0, dauer)
+
+
+# --- Kapitel 2: Rollende Festung -------------------------------------------------------------------------------------
+
+func festung_laeuft() -> bool:
+	return kapitel == 2
+
+
+## Die Kristallbombe liegt auf der Bahn.
+func bombe_laden() -> bool:
+	if kapitel != 2 or festung != Festung.LADEN:
+		return false
+	festung = Festung.FAHRT
+	fracht = FRACHT_STABIL
+	return true
+
+
+## Der Fracht etwas zusetzen. true, wenn sie dabei platzt: Der Chor wird lauter, eine neue Bombe muss geladen werden.
+func fracht_schaden(menge: float) -> bool:
+	if festung != Festung.FAHRT or menge <= 0.0:
+		return false
+	fracht = maxf(0.0, fracht - menge)
+	if fracht > 0.0:
+		return false
+	festung = Festung.LADEN
+	bomben += 1
+	pegel = minf(1.0, pegel + FRACHT_PEGEL)
+	return true
+
+
+## Schaden je Sekunde durch Zombies an der Fracht.
+static func fracht_zehrt(zombies_nah: int, delta: float) -> float:
+	return FRACHT_ZOMBIE * zombies_nah * delta
+
+
+## Die Bahn steht mit der Bombe oben in der Hängebank.
+func fracht_angekommen() -> bool:
+	if festung != Festung.FAHRT:
+		return false
+	festung = Festung.WARTE
+	return true
+
+
+## Die Übernahme der Grubenwarte beginnt.
+func warte_uebernehmen() -> bool:
+	if festung != Festung.WARTE:
+		return false
+	festung = Festung.UEBERNAHME
+	uebernahme = 0.0
+	return true
+
+
+## Grubenwarte halten: true, sobald sie übernommen ist (dann kommt der Betriebsführer).
+func uebernahme_laufen(delta: float, da: bool) -> bool:
+	if festung != Festung.UEBERNAHME:
+		return false
+	uebernahme = halten(uebernahme, delta, da, UEBERNAHME_DAUER)
+	if uebernahme >= UEBERNAHME_DAUER:
+		festung = Festung.BOSS
+		return true
+	return false
+
+
+func uebernahme_anteil() -> float:
+	return uebernahme / UEBERNAHME_DAUER
+
+
+func betriebsfuehrer_gefallen() -> bool:
+	if kapitel != 2 or festung != Festung.BOSS:
+		return false
+	festung = Festung.FERTIG
+	kapitel_geschafft()
+	return true
+

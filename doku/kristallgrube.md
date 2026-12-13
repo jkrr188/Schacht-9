@@ -184,8 +184,12 @@ von 200 km wird zu dem, was unten herumläuft. Lejla funkt von der Hängebank (T
 - **Kapitel 1 „Blackout“** (unten): Startkiste → Hauptschalter in der Turbinenhalle → Turbine 45 s halten (niemand in der
   Halle = sie läuft langsam zurück, die Grube schickt nach) → Strom Station für Station → Obersteiger Vollrath. Belohnung:
   Bordgeschütz der Grubenbahn umsonst, Pegel fällt. Die letzte Schicht ruft Vollrath danach nicht noch einmal.
-- **Folgen:** Kapitel 2 „Rollende Festung“ (Kristallbombe per Bahn die Rampe hoch, Grubenwarte, Betriebsführer),
-  Kapitel 3 „Der Sender“ (Direktor am Sendemast, Pulse, Deckung), Finale „Herz + Ausfahrt“, drei Enden, Durchläufe.
+- **Kapitel 2 „Rollende Festung“** (Mitte): Kristallbombe am Kristallreaktor auf die Grubenbahn laden (Bahn muss dort
+  halten), über die Weiche in der Brecherhalle die Zahnradrampe hinauf bis in die Hängebank. Zombies an der Fracht
+  (7 je Sekunde und Zombie) und eigene Treffer (halbe Wucht) setzen ihr zu; bei 0 platzt sie (Explosion, Pegel +10 %,
+  neue Bombe am Reaktor). Oben die Grubenwarte übernehmen und 30 s halten, dann der Betriebsführer. Belohnung:
+  Selbstschuss im Werkschutz und Wettertüren umsonst, ohne Sperre je Welle.
+- **Folgen:** Kapitel 3 „Der Sender“ (Direktor am Sendemast, Pulse, Deckung), Finale „Herz + Ausfahrt“, drei Enden, Durchläufe.
 
 ## Quest: Die letzte Schicht (`spiel/quest/`)
 Die Geheimquest der Kristallgrube. Niemand sagt einem, dass es sie gibt: Wer ein Tonband abspielt, ist ihr auf der

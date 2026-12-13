@@ -141,7 +141,11 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   fährt die Turbine an (halten in der Turbinenhalle), dann Strom und Obersteiger; Belohnung `Lokwerkstatt.verschenken`.
   Lejla funkt Text (`Chorwerk.FUNK`, jede Zeile in `Englisch.TEXTE`) in der Zielleiste; keine Systemstimme
   (`Tonband.SYSTEMSTIMME`). Der Boss kommt nur, wenn die Regie läuft. Neue Kapitel als Schritte in `Chor`, Ziele in
-  `Grubenplan._chor`. Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle pegel=0.6 funk=halb`.
+  `Grubenplan._chor`. Kapitel 2 „Rollende Festung“ (`Chor.Festung`): `Kristallfracht` (Modell `kristallbombe` in
+  `blender/bunker/quest.py`, Trefferzone auf Ebene 4) wird am Reaktor auf die Bahn geladen, Zombies daneben und eigene
+  Treffer setzen ihr zu (platzt = `Granate.druckwelle`, Pegel +10 %); oben Grubenwarte halten, dann Betriebsführer;
+  Belohnung `Wachanlage.uebergeben` und Wettertüren umsonst. `Chorwerk.dringend()` lässt kein Ortsziel die Geschichte
+  in der Leiste verdrängen. Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle|laden|fahrt|warte pegel=0.6 funk=halb`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur
