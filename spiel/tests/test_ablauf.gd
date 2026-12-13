@@ -454,7 +454,7 @@ func teste_schleuse(b: Bunker) -> void:
 	pruefe(ww.bereit() and ww.durchgang(1.0) and ww.stoesse == 1, "Wetterdüse bläst beim Durchgehen")
 	pruefe(await warte_bis(func(): return z.global_position.distance_to(mitte) > 3.5, 1.5), "Zombie fliegt aus der Tür (%.1f m)" % z.global_position.distance_to(mitte))
 	pruefe(not ww.bereit(), "danach lädt die Düse nach")
-	z.queue_free()
+	_testzombie_weg(b, z)
 	# Notschott: Platte fällt, Durchfahrt zu, geht nach der Zeit wieder auf und lädt dann
 	ww.notschott_dauer = 0.4
 	_spieler_hin(sp, mitte - vorne * 2.5, 1.0, false)
@@ -476,8 +476,8 @@ func teste_schleuse(b: Bunker) -> void:
 	var drin := _gleis_zombie(b, tor - n * 2.0, 500.0)
 	lampe.neu_zaehlen()
 	pruefe(lampe.anzahl == 1, "Kammerlampe zählt nur draußen (%d)" % lampe.anzahl)
-	drin.queue_free()
-	drau.queue_free()
+	_testzombie_weg(b, drin)
+	_testzombie_weg(b, drau)
 	var markt := BunkerPlan.raum("markt")
 	var mm: Vector2 = (markt.rechteck as Rect2).get_center()
 	var im_markt := Vector3(mm.x, markt.y + 0.1, mm.y)
@@ -493,7 +493,7 @@ func teste_schleuse(b: Bunker) -> void:
 	nr._fahrt(sp, ziel)
 	pruefe(sp.global_position.distance_to(ziel) < 0.5, "Ausgang bringt zum Ankunftsort")
 	pruefe(await warte_bis(func(): return wartet.global_position.distance_to(ziel) > 3.5, 1.5), "Ankunft bläst den Wartenden weg (%.1f m)" % wartet.global_position.distance_to(ziel))
-	wartet.queue_free()
+	_testzombie_weg(b, wartet)
 	_spieler_hin(sp, zurueck, 1.0, false)
 	b.regie.set_physics_process(true)
 	await warte(0.2)
@@ -738,6 +738,13 @@ func teste_kristallgrube(b: Bunker) -> void:
 
 
 ## Ein Zombie, der still auf dem Gleis steht (ort = Boden).
+## Räumt einen Zombie aus `_gleis_zombie` weg, ohne dass die Regie ihn als Rückkehrer für die laufende Welle zählt.
+func _testzombie_weg(b: Bunker, z: Zombie) -> void:
+	b.regie.lebend.erase(z)
+	b.regie._weit_weg.erase(z)
+	z.queue_free()
+
+
 func _gleis_zombie(b: Bunker, ort: Vector3, leben: float) -> Zombie:
 	var werte := {"sorte": ZombieKoerper.VARIANTEN[0], "leben": leben, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": b.spieler}
 	var z := Zombie.new().einrichten(werte)
