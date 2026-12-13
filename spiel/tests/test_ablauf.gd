@@ -1254,6 +1254,7 @@ func teste_nebenraeume_allein() -> void:
 	await physics_frame
 	await physics_frame
 	pruefe(not b._backt, "Erstes Netz fertig")
+	teste_wegweiser(b)
 	var karte := b.get_world_3d().navigation_map
 	await warte_bis(func(): return NavigationServer3D.map_get_closest_point_owner(karte, BunkerPlan.START) != RID(), 30.0)
 	for ort in [Vector3(-11,0,-3),Vector3(-10,-2.6,-10),Vector3(0,-5.3,-10.8)]:
@@ -6993,3 +6994,37 @@ func teste_notnetz(b: Bunker) -> void:
 	pruefe(b.schicht.kristalle==vorher+12 and b.klub.ruf==ruf+6 and b.nebenraeume.schluessel==schluessel+1,"Belohnungen aus drei Etagen")
 	b.nebenraeume.schluessel = schluessel
 	b.nebenraeume._preise()
+
+
+func teste_wegweiser(b: Bunker) -> void:
+	var plan := preload("res://ui/grubenplan.gd").new(b)
+	b.hud.add_child(plan)
+	var vorher := Steuerung.guide
+	Steuerung.guide = true
+	plan._process(1)
+	pruefe(plan.ziel==b.nebenraeume.startwahl[1].global_position,"Weg zur Startkiste")
+	var taste := InputEventKey.new()
+	taste.keycode = KEY_F7
+	taste.pressed = true
+	plan._unhandled_key_input(taste)
+	plan._process(1)
+	pruefe(plan.story and plan.ziel==b.quest.baender[0].global_position,"Story führt zum Tonband")
+	plan._unhandled_key_input(taste)
+	b.nebenraeume.startwahl[0].aktiv = false
+	plan._process(1)
+	pruefe(plan.ziel==b.quest.baender[0].global_position,"Tonband nach der Kiste")
+	b.nebenraeume.startwahl[0].aktiv = true
+	taste.keycode = KEY_F8
+	plan._unhandled_key_input(taste)
+	plan._process(1)
+	pruefe(plan.reise==1 and plan.ziel.is_finite(),"Bajo mit Zwischenziel")
+	plan._unhandled_key_input(taste)
+	pruefe(plan.reise==2,"Chefetage ausgewählt")
+	plan._unhandled_key_input(taste)
+	pruefe(plan.reise==0,"Lokale Aufgaben wieder aktiv")
+	plan.bereich = BunkerPlan.HAENGEBANK
+	plan.ebene = 1
+	plan._weg(BunkerPlan.EMPFANG)
+	pruefe(plan.titel.contains("Ausweis") or plan.titel.contains("Zombies"),"Chefetage braucht Ausweis")
+	Steuerung.guide = vorher
+	plan.free()

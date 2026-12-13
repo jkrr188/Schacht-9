@@ -15,6 +15,12 @@ var ebene := 0
 var rest := 0.0
 var blick := Vector2.UP
 var marken: Array[Vector3] = []
+var story := false
+var reise := 0
+var pfad := PackedVector3Array()
+var naechste_suche := 0.0
+var letztes_ziel := Vector3.INF
+var etappenziel := Vector3.INF
 
 
 func _init(bunker: Bunker) -> void:
@@ -33,8 +39,23 @@ func txt(de: String, en: String) -> String:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F8 and b.klub and not b.klub.feld.visible:
+		Steuerung.guide = true
+		story = false
+		b.nebenraeume.notnetz.spur = -1
+		reise = (reise+1)%3
+		rest = 0.0
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F7 and b.klub and not b.klub.feld.visible:
+		Steuerung.guide = true
+		reise = 0
+		story = not story
+		b.nebenraeume.notnetz.spur = -1
+		b.hud.ansage(txt("Hauptmission fixiert","Story pinned") if story else txt("Lokale Ziele aktiv","Local goals enabled"))
+		rest = 0.0
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_J and Steuerung.guide and b.klub and not b.klub.feld.visible:
 		var netz := b.nebenraeume.notnetz
+		story = false
+		reise = 0
 		netz.spur = -1 if netz.spur==ebene or netz.erledigt[ebene]==4 else ebene
 		rest = 0.0
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F6 and Steuerung.modus == Steuerung.WELLEN:
@@ -44,6 +65,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	naechste_suche -= delta
 	rest -= delta
 	if rest > 0.0:
 		return
@@ -64,6 +86,9 @@ func _process(delta: float) -> void:
 		_run(b.regie as RunRegie)
 	elif b.quest and b.quest.aktiv:
 		_schicht(b.quest)
+	var hauptziel := ziel
+	var aufgabe := titel
+	var schritt := hinweis
 	if not b.regie is RunRegie:
 		_ortsaufgabe()
 	if Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and b.bahn:
@@ -118,14 +143,108 @@ func _process(delta: float) -> void:
 			titel = txt("Klub 09 · Finde Bajo","Club 09 · Find Bajo")
 			hinweis = txt("Unter dem Glas · Handel & Jobs","Below the glass · trade & jobs")
 			ziel = b.nebenraeume.einlass.global_position
-	if b.regie.ausfahrt and not b.regie.endkampf and (bereich == BunkerPlan.EINGANG or Input.is_key_pressed(KEY_H)):
+	if b.klub and Steuerung.guide and not b.nebenraeume._im_markt(ort):
+		if reise==1:
+			titel = txt("Klub 09 · Zu Bajo","Club 09 · Find Bajo")
+			hinweis = txt("%s · Lastenaufzug nehmen","%s · Take the freight lift") % Steuerung.taste("benutzen")
+			ziel = b.nebenraeume.einlass.global_position
+			_weg(BunkerPlan.HAENGEBANK)
+		elif reise==2:
+			titel = txt("Chefetage · Empfang","Executive floor · Reception")
+			hinweis = txt("Empfang erreicht · F8 beendet","Reception reached · F8 to end")
+			ziel = b.nebenraeume._ziel("empfang")
+			_weg(BunkerPlan.EMPFANG)
+		elif story and hauptziel.is_finite():
+			ziel = hauptziel
+			titel = aufgabe
+			hinweis = schritt
+		elif not story and bereich==BunkerPlan.EINGANG and b.nebenraeume.notnetz.spur!=ebene and b.klub.auftrag<0 and not is_instance_valid(b.klub.post) and b.spieler.platz==null:
+			_einstieg()
+	if b.regie.ausfahrt and not b.regie.endkampf and ((bereich == BunkerPlan.EINGANG and not story and reise==0) or Input.is_key_pressed(KEY_H)):
 		titel = txt("Extraction · optional", "Extraction · optional")
 		hinweis = txt("Am Terminal zweimal bestätigen", "Confirm twice at the terminal")
 		ziel = b.nebenraeume.ausgang.global_position
 		_weg(BunkerPlan.EINGANG)
+	if b.klub and Steuerung.guide and b.nebenraeume._im_markt(ort) and (story or reise==2 or (b.regie.ausfahrt and Input.is_key_pressed(KEY_H))):
+		titel = txt("Klub verlassen","Leave the club")
+		hinweis = txt("%s · Zurück zur Hängebank","%s · Return to the landing") % Steuerung.taste("benutzen")
+		ziel = b.nebenraeume.rueckpunkt.global_position
 	if ziel.is_finite():
 		marken.append(ziel)
+	if b.klub and Steuerung.guide:
+		_route()
 	queue_redraw()
+
+
+func _einstieg() -> void:
+	var taste := Steuerung.taste("benutzen")
+	if b.nebenraeume.startwahl[0].aktiv:
+		titel = txt("1 · Eine Startkiste wählen","1 · Pick one supply case")
+		hinweis = txt("%s · Leben, Punkte oder Tempo","%s · Health, points or speed") % taste
+		ziel = b.nebenraeume.startwahl[1].global_position
+	elif b.quest.aktiv and not b.quest.logik.gehoert.has(0):
+		titel = txt("2 · Was geschah mit den 42?", "2 · What happened to the 42?")
+		hinweis = txt("%s · Erstes Tonband abspielen","%s · Play the first tape") % taste
+		ziel = b.quest.baender[0].global_position
+	elif b.schicht.marke=="":
+		var brett: Markenbrett = b.anker.markenbrett
+		titel = txt("3 · Schichtmarke am Brett","3 · Get a shift token")
+		hinweis = txt("%s · Wähle einen Startbonus","%s · Choose a starting perk") % taste
+		ziel = brett.to_global(Markenbrett.HAKEN)
+
+
+## Das Navigationsnetz liefert die erste Kurve. Keine neue Suche bei jedem Bild.
+func _route() -> void:
+	etappenziel = ziel
+	if not ziel.is_finite() or b.spieler.platz!=null:
+		pfad.clear()
+		letztes_ziel = Vector3.INF
+		return
+	if ziel.distance_to(letztes_ziel)>1.0 or naechste_suche<=0:
+		naechste_suche = 0.45
+		letztes_ziel = ziel
+		pfad.clear()
+		var karte := b.get_world_3d().navigation_map
+		if b.navigation_bereit() and NavigationServer3D.map_get_iteration_id(karte)>0 and ort.distance_to(ziel)>3.0:
+			pfad = NavigationServer3D.map_get_path(karte,ort,ziel,true)
+			if pfad.size()<2 or pfad[0].distance_to(ort)>2.0 or pfad[-1].distance_to(ziel)>3.2:
+				pfad.clear()
+	for i in range(1,pfad.size()-1):
+		if _punkt(pfad[i]).distance_to(MITTE)>3.6:
+			etappenziel = pfad[i]
+			break
+
+
+func _kompass() -> void:
+	if not etappenziel.is_finite() or b.klub.feld.visible or b.spieler.platz!=null:
+		return
+	var davor := MITTE
+	for i in range(1,pfad.size()):
+		var punkt := _punkt(pfad[i])
+		if not FELD.grow(-3).has_point(punkt):
+			break
+		draw_line(davor,punkt,GOLD,2,true)
+		davor = punkt
+	var richtung := (_punkt(etappenziel)-MITTE).normalized()
+	var winkel := blick.angle_to(richtung)
+	var nah := (_punkt(ziel)-MITTE).length()<6.0
+	var text := txt("Geradeaus","Straight ahead")
+	if nah and absf(winkel)<0.6:
+		text = txt("Ziel ansehen","Face target")
+		var k := b.spieler.kaufpunkt
+		if is_instance_valid(k) and k.aktiv and k.global_position.distance_to(ziel)<1.5:
+			text = txt("%s · Benutzen","%s · Use") % Steuerung.taste("benutzen")
+	elif absf(winkel)>2.45:
+		text = txt("Umdrehen","Turn around")
+	elif absf(winkel)>0.34:
+		text = txt("Links","Left") if winkel<0 else txt("Rechts","Right")
+	var fenster := get_viewport_rect().size
+	var mitte := Vector2(fenster.x*0.5,fenster.y*0.16)-global_position
+	var p := mitte-Vector2(80,0)
+	var v := Vector2.UP.rotated(winkel)
+	draw_rect(Rect2(mitte-Vector2(101,17),Vector2(202,34)),Color("081416e5"))
+	draw_colored_polygon(PackedVector2Array([p+v*12,p-v*9+v.orthogonal()*8,p-v*5,p-v*9-v.orthogonal()*8]),GOLD)
+	draw_string(get_theme_default_font(),mitte+Vector2(-61,6),text+" · %d m"%roundi(_punkt(ziel).distance_to(MITTE)/2.8),HORIZONTAL_ALIGNMENT_CENTER,155,15,LICHT)
 
 
 ## Kurze Ortsziele wechseln zurück zur Hauptspur, sobald man weitergeht.
@@ -245,9 +364,34 @@ func _weg(id: int) -> void:
 	if bereich < 0 or id < 0 or bereich == id:
 		return
 	if BunkerPlan.etage_des_bereichs(id) != ebene and b.foerderkorb:
-		ziel = b.foerderkorb.global_position
-		hinweis = txt("Nimm den Förderkorb.", "Take the lift.")
+		var korb := b.foerderkorb
+		var nach := BunkerPlan.etage_des_bereichs(id)
 		id = BunkerPlan.KORB_HALTE[ebene]
+		var taste := Steuerung.taste("benutzen")
+		if korb.kauf.aktiv and not b.licht.strom and ebene==0:
+			titel = txt("Strom für den Förderkorb","Power the lift")
+			hinweis = txt("%s · Hauptschalter in der Turbine","%s · Turbine main switch") % taste
+			ziel = b.licht.generator
+			id = BunkerPlan.TURBINE
+		elif nach==2 and not korb.ausweis and ebene==1 and b.ausweis_punkt:
+			titel = txt("Ausweis für die Chefetage","Executive pass")
+			hinweis = txt("%s · Tisch in der Grubenwarte","%s · Control room desk") % taste
+			ziel = b.ausweis_punkt.global_position
+			id = BunkerPlan.LEITSTAND
+		elif korb.kauf.aktiv:
+			ziel = korb.kauf.global_position
+			hinweis = txt("%s · Lift reparieren · %d P","%s · Repair lift · %d P") % [taste,korb.kauf.kosten]
+		elif korb.rufe[ebene].aktiv:
+			ziel = korb.rufe[ebene].global_position
+			hinweis = txt("%s · Förderkorb rufen","%s · Call lift") % taste
+		elif korb.fahrt.aktiv and korb.etage==ebene:
+			ziel = korb.fahrt.global_position
+			if nach<ebene and korb.ziel_hoch()>ebene:
+				taste = Steuerung.taste("korb_runter")
+			hinweis = (txt("%s · Im Korb nach oben","%s · Ride up") if nach>ebene else txt("%s · Im Korb nach unten","%s · Ride down")) % taste
+		else:
+			ziel = korb.rufe[ebene].global_position
+			hinweis = txt("Auf den Förderkorb warten","Wait for the lift")
 		if id == bereich:
 			return
 	var kosten := {bereich: 0}
@@ -322,6 +466,8 @@ func _draw() -> void:
 			var p := _punkt(k.global_position)
 			if k.aktiv and FELD.grow(-9).has_point(p) and b.offen.get(BunkerPlan.raum(netz.ORTE[i][0]).bereich,false):
 				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),netz.FARBEN[ebene],false,2)
+	if b.klub and Steuerung.guide:
+		_kompass()
 	for m in marken:
 		var d := _punkt(m) - MITTE
 		var p := MITTE + d / maxf(1.0, maxf(absf(d.x)/130, absf(d.y)/63))
@@ -348,16 +494,23 @@ func _draw() -> void:
 		var status := "EXIT  %02d:%02d" % [floori(sek / 60.0), sek % 60] if sek else txt("H · Exit-Route", "H · Exit route")
 		draw_rect(Rect2(164,156,126,24), Color("061014e0"))
 		draw_string(get_theme_default_font(),Vector2(170,174),status,HORIZONTAL_ALIGNMENT_LEFT,116,13,LICHT)
-	if Steuerung.modus == Steuerung.WELLEN and Steuerung.guide and (b.regie.statistik.zeit < 150 or Input.is_key_pressed(KEY_H)):
+	if Steuerung.modus == Steuerung.WELLEN and Steuerung.guide:
 		draw_rect(Rect2(0,252,302,90), Color("091b1de8"))
-		_text(271,txt("F6 · Guide aus   /   Ausfahrten %d","F6 · Hide guide   /   Escapes %d") % Steuerung.ausfahrten,LICHT,14)
+		_text(271,txt("F6 · Guide    F7 · Lokale Ziele","F6 · Guide    F7 · Local goals") if story else txt("F6 · Guide    F7 · Hauptmission","F6 · Guide    F7 · Main story"),LICHT,14)
 		var baender := b.quest.logik.gehoert.size() if b.quest and b.quest.aktiv else 0
-		_text(291,txt("42 vermisst · Tonbänder %d/6","42 missing · tapes %d/6") % baender,GOLD,14)
+		var zielwahl := ["Bajo",txt("Chefetage","Executive floor"),txt("Route aus","Stop route")][reise] as String
+		_text(291,txt("Bänder %d/6   ·   F8 → %s","Tapes %d/6   ·   F8 → %s") % [baender,zielwahl],GOLD,14)
 		var tipp := txt("3 Treffer auf Drusen → Kristalle","Hit a cluster 3 times → crystals")
-		if b.nebenraeume.startwahl[0].aktiv:
+		if reise>0:
+			tipp = txt("Route aktiv · ","Route active · ")+("Bajo" if reise==1 else txt("Chefetage","Executive floor"))
+		elif story:
+			tipp = txt("Story fixiert · F7 für lokale Ziele","Story pinned · F7 for local goals")
+		elif b.nebenraeume.startwahl[0].aktiv:
 			tipp = txt("Nimm rechts eine Startkiste","Take one supply case on the right")
+		elif baender==0:
+			tipp = txt("Gold führt zum ersten Tonband","Follow gold to the first tape")
 		elif b.schicht.marke == "":
-			tipp = txt("Südwand → Marke für den Lift","South wall → token for the lift")
+			tipp = txt("Südwand → Marke für Startbonus","South wall → token for a perk")
 		elif b.schicht.kristalle > 0:
 			tipp = txt("Kristall → Handgriff am Pult","Crystal → operate a machine")
 		_text(311,tipp,LICHT,14)
@@ -367,7 +520,7 @@ func _draw() -> void:
 		draw_string(get_theme_default_font(),Vector2(18,54),txt("N  ·  Bosskerne × %d","N  ·  Boss cores × %d") % b.nebenraeume.reliquien.kerne,HORIZONTAL_ALIGNMENT_LEFT,144,13,GOLD)
 	if b.klub and Steuerung.guide:
 		var netz := b.nebenraeume.notnetz
-		var y := 345 if b.regie.statistik.zeit<150 or Input.is_key_pressed(KEY_H) else 254
+		var y := 345
 		var funk := Time.get_ticks_msec()<netz.bis
 		draw_rect(Rect2(0,y,302,94 if funk else 30),Color("091b1de8"))
 		var aktion := txt("Route aus","Stop route") if netz.spur==ebene else "Route"

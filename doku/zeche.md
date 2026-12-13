@@ -170,3 +170,10 @@ Im Wellenmodus zeigt der Grubenplan die Notrufstationen im geöffneten Teil der 
 Bei der Ankunft im Klub zum Tresen gehen und auf Bajo schauen. Die Medizin steht separat rechts. Für das Casino auf den Filz des runden Tischs schauen. Auch der geheime Tisch beim Salon öffnet die vier Spiele, sobald der einmalige Pot eingesammelt ist. Blackjack und Grubendruck lassen sich nach Schließen des Menüs am Tisch fortsetzen.
 
 Der Test `nebenraeume_allein` prüft die Blickauswahl am Tresen und Tisch, die Fenstergrenzen, Mausklicks bei zwei Auflösungen und die einmaligen Belohnungen im Notnetz.
+
+### Orientierung im Wellenmodus
+
+- Beim Einstieg eine Kiste wählen, das erste Tonband anhören und am Brett eine Schichtmarke nehmen. Der goldene Pfeil folgt der nächsten Kurve, die Entfernung bezieht sich auf das markierte Ziel in der Kartenebene.
+- **F6** schaltet die Hilfe um. **F7** fixiert die Hauptmission, ein weiterer Druck erlaubt wieder lokale Hinweise.
+- **F8** wechselt zwischen Bajo, Empfang der Chefetage und lokalen Aufgaben. Die Route berücksichtigt Strom, Reparatur, Rufknopf und Leitungsausweis. Im Klub zeigt sie bei der Rückkehr zur Story den Ausgang zur Hängebank.
+- **J** verfolgt die SOS-Stationen der aktuellen Etage. **H** gedrückt halten, sobald die Abholung verfügbar ist, um zum Ausgang zu finden.
