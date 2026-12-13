@@ -155,7 +155,17 @@ Pro Welle stehen drei Einsatzorte zur Wahl. Nach sechs Abschüssen im Zielgebiet
 
 ![Bajo am Tresen, Modellansicht aus Blender](bajo.jpg)
 
-Für Fotos mit `spiel/tests/foto.gd` gibt es `markt=schieber`, `markt=tausch`, `markt=hinterzimmer` und `markt=casino`.
+Die Menüs zeigen jeden Handel als Karte: links in Rot, was man gibt, rechts in Grün, was man bekommt, jeweils als Bild mit Zahl
+(Punkte, Rohkristalle, Bosskerne, Sterne). Fehlt etwas, ist die Münze links kräftig rot umrandet und die Karte blass; klicken geht
+trotzdem und Bajo sagt, was fehlt. Oben stehen die Börse und Bajos Satz, darunter die Reiter Handel, Waren, Aufträge und
+Hinterzimmer (mit Schloss unter zwei Sternen), unten die letzte Abrechnung mit Münzen (−2 Kristalle, +550 Punkte). Waren tragen
+ihr Siegel als Stempel: 09 echt, 90 gefälscht. Im Casino liegen Blackjack-Karten auf grünem Filz, nach der Runde bleibt das Blatt
+liegen; der Grubendruck hat eine Druckuhr (grün bis 65 %, orange bis 90 %, dann rot), deren Zeiger mit dem Druck zittert.
+Bausteine in `markt/auslage.gd` (Münzen, Karten, Knöpfe, Reiter, Spielkarten, Druckuhr), die Bilder zeichnet
+`markt/marktbilder.gd` nur aus Linien und Flächen. Die Handgriffe der Maschinen nutzen dieselbe Tafel als Liste.
+
+Für Fotos mit `spiel/tests/foto.gd` gibt es `markt=schieber`, `markt=tausch`, `markt=waren`, `markt=jobs`, `markt=tauschtisch`,
+`markt=hinterzimmer`, `markt=casino`, `markt=blackjack`, `markt=runde`, `markt=farben` und `markt=druck`.
 
 ### Rundgang durch den Bunker
 
