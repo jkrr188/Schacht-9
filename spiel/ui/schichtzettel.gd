@@ -1,6 +1,6 @@
 class_name Schichtzettel
 extends VBoxContainer
-## Schichtzettel im HUD (links oben): die Marke, die man trägt, die Rohkristalle in der Tasche und darunter die
+## Schichtzettel im HUD (rechts oben, links steht die Zielleiste): die Marke, die man trägt, die Rohkristalle in der Tasche und darunter die
 ## Meisterstücke aus den Stationsmaschinen, jedes in der Farbe seines Zweigs; darunter, sobald man ihr auf der Spur ist, der Stand der Geheimquest. Ohne Marke,
 ## Ausbau und Quest bleibt er unsichtbar.
 
@@ -18,9 +18,12 @@ func verbinden(s: Schichtwerk) -> Schichtzettel:
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	offset_left = 20
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	offset_left = -300
+	offset_right = -24
 	offset_top = 84
+	alignment = BoxContainer.ALIGNMENT_BEGIN
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 1)
 	zeigen()

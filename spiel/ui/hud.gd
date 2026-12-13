@@ -116,11 +116,12 @@ func _waffe_binden(w: Waffe) -> void:
 
 ## Partie im Bunker: Punkte, Wellen und Ende anzeigen.
 func verbinden_partie(b: Bunker) -> void:
-	add_child(preload("res://ui/grubenplan.gd").new(b))
+	var plan := Grubenplan.new(b)
+	add_child(plan)
+	add_child(Zielleiste.new(b, plan))
 	_bunker = b
 	_punkte.visible = true
 	_welle.visible = true
-	_stufe.visible = true
 	_punkte.text = str(b.konto.stand)
 	b.konto.geaendert.connect(_punkte_neu)
 	b.regie.welle_beginnt.connect(func(n: int):
@@ -384,8 +385,10 @@ func _process(delta: float) -> void:
 	var anzeigen := _anzeige_takt <= 0.0
 	if anzeigen:
 		_anzeige_takt = 0.10
-		_fps.text = tr("%d fps · Grafik %s (F2)") % [Engine.get_frames_per_second(), tr(Grafik.NAMEN[Steuerung.grafik_stufe])]
+		# Bildrate und Messwerte nur auf F4 (messwerte), sonst bleibt die Ecke frei
+		_fps.visible = Steuerung.messwerte
 		if Steuerung.messwerte:
+			_fps.text = tr("%d fps · Grafik %s (F2)") % [Engine.get_frames_per_second(), tr(Grafik.NAMEN[Steuerung.grafik_stufe])]
 			_fps.text += "\n" + Grafik.messwerte(get_viewport())
 	if _tasten_stand != Steuerung.tasten_stand:
 		_tasten_neu()
