@@ -1271,10 +1271,14 @@ func teste_nebenraeume_allein() -> void:
 	pruefe(n.generator.benutzen(sp), "Notstrom starten")
 	n._laden(null, &"")
 	pruefe(n.restladung == 6, "Nur in der Lohnhalle")
+	var standby := n.echo_zellen[0].material_override
+	pruefe(n.echo_zellen.size() == 6 and standby != null,"sechs Röhren in Bereitschaft")
 	sp.global_position = n._ziel("lohnhalle")
 	for i in 6:
 		n._laden(null, &"")
+		pruefe(n.echo_zellen[i].material_override != standby,"Echo schaltet Zelle %d" % i)
 	pruefe(n.schluessel == 2, "Zusatzschlüssel")
+	var lotse := Grubenplan.new(b)
 	for t in n.tueren:
 		var id := String(t.name).trim_prefix("Siegel_")
 		var ziel := n._ziel(id)
@@ -1290,6 +1294,10 @@ func teste_nebenraeume_allein() -> void:
 			var preis := autom.kosten
 			pruefe(autom.benutzen(sp) and b.konto.stand == stand - preis, "Kauf")
 		pruefe(t.griff.benutzen(sp) and not t.griff.benutzen(sp), id + " einmal öffnen")
+		lotse.ort = ziel
+		lotse._ortsaufgabe()
+		pruefe(lotse.ziel == n.beute[id].global_position,id+" führt zum kostenlosen Implantat")
+		pruefe(n.reliquien.sigille[id].visible,id+" Siegel aktiv")
 		var angebot: Kaufpunkt = n.reliquien.angebote[id]
 		var konto_alt := b.konto.stand
 		pruefe(not angebot.benutzen(sp) and b.konto.stand == konto_alt, id+" ohne Kern gesperrt")
@@ -1306,6 +1314,7 @@ func teste_nebenraeume_allein() -> void:
 		boss.free()
 		pruefe(n.reliquien.kerne == 1, "Bosskern gutgeschrieben")
 		pruefe(angebot.benutzen(sp) and not angebot.benutzen(sp), id + " einmal bergen")
+		pruefe(not n.reliquien.sigille[id].visible,id+" Siegel erlischt")
 		pruefe(b.konto.stand == konto_alt - 3500, id + " Preis")
 		var wahl := b.resonanzkammer.wahlen[0]
 		wahl.vorbereiten(sp)
@@ -1354,6 +1363,7 @@ func teste_nebenraeume_allein() -> void:
 		pruefe(sp.waffe._netz_ganz != modell and sp.waffe._netz_ganz == Waffe.Reliquiar.netz(sp.waffe.relikt,2),id+" neue Geometrie II")
 		pruefe(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
 	pruefe(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
+	pruefe(not n.schluessel_noetig() and n.generator.text.contains("1250"),"bei genug Schlüsseln Punkte anzeigen")
 	await teste_kammern_begehbar(b)
 	n.osttor.oeffnen()
 	await warte_bis(func(): return not b._backt and b.navigation_bereit(), 120.0)
@@ -1396,12 +1406,24 @@ func teste_nebenraeume_allein() -> void:
 		await tuer.fahrt.finished
 	sp.global_position = tuer.to_global(Vector3(0,0,-1.7))
 	var h: Kaufpunkt = n.hebel.eis
+	sp.global_position = tuer.to_global(Vector3(0,0,-0.81))
+	pruefe(not h.benutzen(sp) and tuer.offen,"kein Schließen im Durchgang")
+	sp.global_position = tuer.to_global(Vector3(0,0,-1.7))
 	pruefe(h.benutzen(sp) and not tuer.offen, "von innen schließen")
 	if tuer.fahrt.is_running():
 		await tuer.fahrt.finished
 	await physics_frame
 	pruefe(not tuer._form.disabled and is_zero_approx(tuer._blatt.position.y), "geschlossenes Blatt blockiert")
+	lotse.ort = sp.global_position
+	lotse._ortsaufgabe()
+	pruefe(lotse.ziel == h.global_position, "leere Kammer führt zum Innenhebel")
+	lotse.free()
 	pruefe(h.benutzen(sp) and tuer.offen and n.schluessel == 0, "gratis wieder öffnen")
+	await tuer.fahrt.finished
+	pruefe(h.benutzen(sp), "erneut schließen")
+	await tuer.fahrt.finished
+	sp.global_position = tuer.to_global(Vector3(0,0,1.5))
+	pruefe(n.rueckruf.eis.benutzen(sp) and not n.rueckruf.eis.aktiv and tuer.offen and n.schluessel == 0, "Außenkontakt ohne erneuten Kauf")
 	pruefe(not n.ausgang.benutzen(sp) and not n.labor.aktiv, "noch gesperrt")
 	b.regie.statistik.zeit = Regie.ABHOLUNG - 0.1
 	b.regie._physics_process(0.2)

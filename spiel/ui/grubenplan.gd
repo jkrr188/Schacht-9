@@ -495,8 +495,8 @@ func _kompass() -> void:
 func _ortsaufgabe() -> void:
 	var n := b.nebenraeume
 	if bereich == BunkerPlan.LOHNHALLE and n.restladung != 0:
-		titel = txt("Notstrom · 1 Schlüssel", "Backup power · 1 key")
-		hinweis = txt("Starte das Pult am Generator.", "Start the generator console.") if n.restladung < 0 else txt("Bleib in der Halle · %d / 6", "Stay in the hall · %d / 6") % (6 - n.restladung)
+		titel = txt("Notstrom · 1 Schlüssel", "Backup power · 1 key") if n.schluessel_noetig() else txt("Notstrom · 1250 Punkte", "Backup power · 1,250 points")
+		hinweis = txt("Starte das Pult, dann 6 Kills in der Lohnhalle.", "Start the console, then get 6 kills in the wage hall.") if n.restladung < 0 else txt("In der Lohnhalle bleiben · %d / 6 Kills", "Stay in the wage hall · %d / 6 kills") % (6 - n.restladung)
 		ziel = n.generator.global_position
 	elif bereich == BunkerPlan.HAENGEBANK:
 		if ort.y >= BunkerPlan.raum("markt").y and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(ort.x,ort.z)):
@@ -511,17 +511,53 @@ func _ortsaufgabe() -> void:
 		titel = txt("Die letzte Pokerpartie", "The last poker game")
 		hinweis = txt("Sieh hinter dem Billardtisch nach.", "Look behind the pool table.")
 		ziel = b.geheimtueren[0].global_position
-	for id in n.offen:
-		var fund: Kaufpunkt = n.reliquien.angebote.get(id)
-		if fund and ort.distance_to(fund.global_position) < 7.5:
-			var bonus: Kaufpunkt = n.beute[id]
-			if fund.aktiv or bonus.aktiv:
-				titel = tr(Nebenraeume.KAMMERN[id][0])
-				var erst_bonus := bonus.aktiv and (not fund.aktiv or n.reliquien.kerne==0 or b.konto.stand<fund.kosten)
-				hinweis = bonus.text if erst_bonus else fund.text
-				ziel = bonus.global_position if erst_bonus else fund.global_position
-				if not erst_bonus and n.reliquien.kerne==0:
-					hinweis = txt("Bosskern · Etagenboss ab Welle 5","Core · floor boss from wave 5")
+	for t: Geheimtuer in n.tueren:
+		var id := String(t.name).trim_prefix("Siegel_")
+		var lokal := t.to_local(ort)
+		if absf(lokal.x) > 6.0 or absf(lokal.y) > 3.2:
+			continue
+		if not t.offen and lokal.z > 0 and lokal.z < 4.0 and absf(lokal.x) < 1.9:
+			titel = tr(Nebenraeume.KAMMERN[id][0])
+			ziel = t.griff.global_position
+			if n.offen.has(id):
+				hinweis = txt("Schott gratis wieder öffnen.", "Reopen the bulkhead for free.")
+			elif n.schluessel == 0:
+				hinweis = txt("Schlüssel am Förderkorb kaufen.", "Buy a key at the lift.")
+				ziel = Vector3.INF
+				for automat: Kaufpunkt in n.automaten:
+					if automat.aktiv and (not ziel.is_finite() or ort.distance_squared_to(automat.global_position) < ort.distance_squared_to(ziel)):
+						ziel = automat.global_position
+			else:
+				hinweis = txt("1 Schlüssel · %s", "1 key · %s") % tr(Nebenraeume.KAMMERN[id][1])
+			return
+		if not n.offen.has(id) or lokal.z >= 0 or lokal.z < -12:
+			continue
+		var raum: Rect2 = BunkerPlan.raum(id).rechteck
+		if not raum.has_point(Vector2(ort.x,ort.z)) and (lokal.z < -3.0 or absf(lokal.x) > 1.55):
+			continue
+		var fund: Kaufpunkt = n.reliquien.angebote[id]
+		var bonus: Kaufpunkt = n.beute[id]
+		titel = tr(Nebenraeume.KAMMERN[id][0])
+		var fehlt := Steuerung.modus == Steuerung.WELLEN and n.reliquien.kerne == 0
+		if bonus.aktiv:
+			hinweis = txt("Gratis-Implantat · ", "Free implant · ") + tr(bonus.text)
+			ziel = bonus.global_position
+		elif fund.aktiv and not fehlt and b.konto.stand >= fund.kosten and fund.hindernis(b.spieler) == "":
+			hinweis = "%s · %d" % [fund.text,fund.kosten]
+			ziel = fund.global_position
+		else:
+			ziel = n.hebel[id].global_position if not t.offen else t.griff.global_position
+			hinweis = txt("Zurück durch das Schott.", "Return through the bulkhead.")
+			if fund.aktiv:
+				if fehlt:
+					hinweis = txt("Etagenboss ab Welle 5 besiegen, dann zurück.", "Defeat a floor boss from wave 5, then return.")
+				elif b.konto.stand < fund.kosten:
+					hinweis = txt("Noch %d Punkte sammeln, dann zurück.", "Earn %d more points, then return.") % (fund.kosten-b.konto.stand)
+				else:
+					hinweis = tr(fund.hindernis(b.spieler))
+			if not t.offen:
+				hinweis = txt("Ausgang · Hebel neben dem Schott.", "Exit · pull the lever by the bulkhead.")
+		return
 
 
 func _run(r: RunRegie) -> void:
