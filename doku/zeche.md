@@ -145,3 +145,14 @@ Kamera mit Gestalt und „kein Signal“; Lohnbuchhalter zieht ab und gibt zurü
 6. Hauptquest hoch und wieder runter, Direktor als Boss, Run Akt 2 mit Gabelungen (Joni: erst Feinschliff der Etagen).
 
 Alle Zahlen und Maße sind geschätzt und nicht probegespielt.
+
+## Klub 09
+
+An der Südwand der Hängebank bringt der Lastenaufzug einen Fahrgast in die Händlerloge. Für die Rückfahrt stehen die zwei überwachten Ausgänge zur Verfügung. Am Tresen direkt auf Bajo schauen. Die Medizin steht rechts. Links gibt es am Spieltisch Blackjack, Rot oder Schwarz, Schmuggelkisten und Grubendruck. Alle Einsätze stammen aus der laufenden Partie.
+
+Zwei Rufpunkte ergeben einen Stern. Ab zwei Sternen verkauft Bajo zwei Umbauten für die aktuelle Waffe. Sein echtes Siegel trägt die 09. Am Tauschtisch einmal nachverhandeln, der zweite Versuch kostet Ruf und sperrt den Tausch für diese Welle.
+Pro Welle stehen drei Einsatzorte zur Wahl. Nach sechs Abschüssen im Zielgebiet bei Bajo abrechnen. Der Grubenplan zeigt auch die nächste erreichbare Rohrpost mit Lieferung an. Eine laufende Bestellung kommt in der Folgewelle an.
+
+![Bajo am Tresen, Modellansicht aus Blender](bajo.jpg)
+
+Für Fotos mit `spiel/tests/foto.gd` gibt es `markt=schieber`, `markt=tausch`, `markt=hinterzimmer` und `markt=casino`.

@@ -26,6 +26,7 @@ extends SceneTree
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
+##            markt=schieber|tausch|hinterzimmer|casino (Klub 09)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
@@ -49,8 +50,8 @@ extends SceneTree
 ##            kran=pflug:4.5 (Bahn unter den Kran, Teil bestellen, nach so vielen Sekunden anhalten) · weiche=1 (Abzweig)
 ##            gondel=nord|insel|sued (Gondel dorthin; gondelfahrt=insel:3 fährt mit dem Spieler so viele Sekunden dorthin)
 ##            maschine=eisen (vor die Stationsmaschine des Zweigs; maschine=eisen:1.2 hält die Show nach so vielen Sekunden an,
-##            maschine=eisen:offen zeigt die offene Ausgabe mit den Meisterstücken, maschine=eisen:ding das Ding aus dem
-##            Trichter; maschinenweite=2.6 Meter vor dem Pult, maschinenseite=1.0 daneben,
+##            maschine=eisen:offen zeigt die offene Ausgabe mit den Meisterstücken, maschine=eisen:griff den Handgriff
+##            am Pult. maschinenweite=2.6 Meter vor dem Pult, maschinenseite=1.0 daneben,
 ##            maschinenblick=0.4 Blick zwischen Maschine (0) und Pult (1), maschinennick=-5) · marke=steiger (Schichtmarke nehmen) · brett=1 (vor das Markenbrett)
 ##            meister=kristallmantel,kammerton (Meisterstücke: Zeichen am Ärmel) · druse=1 (die Drusen der Grube brechen)
 ##            kanal=12 (im Wetterkanal, kanalblick=gier:nick) · alarm=3 (Wachanlage scharf, Sekunden) · warte=4 (Wahlschalter)
@@ -149,6 +150,23 @@ func _init() -> void:
 		await process_frame
 	if wahl.has("strom") and szene is Bunker:
 		(szene as Bunker).licht.strom_an()
+	if wahl.has("markt") and szene is Bunker:
+		var b := szene as Bunker
+		var m := b.nebenraeume._ziel("markt")
+		_quest_hin(spieler,m+Vector3(0,0,0.42),m+Vector3(0,1.52,3.04))
+		for i in 6:
+			await process_frame
+		if wahl.markt != "schieber":
+			b.schicht.kristalle = 6
+			b.klub.ruf = 4
+			b.klub.betreten(spieler,"casino" if wahl.markt=="casino" else "bajo")
+			if wahl.markt == "hinterzimmer":
+				b.klub._hinten()
+		for i in 5:
+			await process_frame
+		get_root().get_texture().get_image().save_png("%s/%s.png" % [ordner,wahl.markt])
+		quit()
+		return
 	if wahl.has("schleuse") and szene is Bunker:
 		await _schleuse_zeigen(szene as Bunker, wahl)
 	if wahl.has("kammer") and szene is Bunker:
@@ -908,12 +926,11 @@ func _schicht_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void
 		spieler._blick = Vector2(rad_to_deg(atan2(-ziel.x, -ziel.z)), float(wahl.get("maschinennick", "0")))
 		for i in 8:
 			await process_frame
-		if t.size() > 1 and t[1] in ["offen", "ding"]:
+		if t.size() > 1 and t[1] == "griff":
+			m.griff.benutzen(spieler)
+		elif t.size() > 1 and t[1] == "offen":
 			m.eile = 30.0
-			if t[1] == "ding":
-				m.fertigen()
-			else:
-				m.anwerfen()
+			m.anwerfen()
 			for i in 200:
 				await process_frame
 				if not m.laeuft and m.wartet():

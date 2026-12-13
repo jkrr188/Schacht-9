@@ -102,7 +102,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (`Bahnnetz.zahnstange`) fährt sie langsam und rollt nicht. Schotte auf Abzweigen hält die Bahn auch auf (`sperren` mit gleis).
   Sichtkontrolle: `foto.gd bahn=akku,pflug,licht,geschuetz sitz=fahrer kran=pflug:6 gondel=insel`, Rampe `weiche=zeche bahnort=2:30`.
 - Schicht (`schicht/`, Abschnitt „Schicht“ in `doku/kristallgrube.md`): Marken (Rollen) in `Grubenmarken`, Zweige,
-  Meisterstücke (`Zweige.AUSBAUTEN`, zwei je Maschine, jedes mit einer Liste `wirkungen`) und Dinge aus dem Trichter
+  Meisterstücke (`Zweige.AUSBAUTEN`, zwei je Maschine, jedes mit einer Liste `wirkungen`) und Verbrauchsware von Bajo
   (`Zweige.DINGE`) ohne Szene, angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`; `hat()` fragt
   nach einer Wirkung). Meisterstücke kosten Punkte und Rohkristalle, Dinge nur Rohkristalle; Rohkristalle kommen aus
   `Druse`n (Ebene 4, wachsen jede Welle nach) und von Zombies der Grube (`Rohkristall`, `Schichtwerk.funde_an`).
@@ -213,3 +213,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.
+
+## Klub 09
+
+Im Wellenmodus initialisiert Bunker den Klub nach dem Schichtwerk. Handel und Casino liegen unter `spiel/maps/bunker/markt/`, der interaktive Teil der Stationen in `spiel/schicht/handgriffe.gd`. Die Menüs teilen sich eine Ebene und pausieren die Partie nicht. Beim Schließen den Mausfang immer wiederherstellen. Die Bedienpunkte für Meisterstücke bleiben separat.

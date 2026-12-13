@@ -36,6 +36,8 @@ var seilbahn: Seilbahn         ## Gondel über den Kristallkrater (fahrzeuge/sei
 var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (maps/bunker/foerderkorb.gd)
 var ausweis_punkt: Kaufpunkt   ## Ausweis der Bunkerleitung im Leitstand (im Run gibt ihn erst der Notruf frei)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
+const Klub = preload("res://maps/bunker/markt/klub.gd")
+var klub: Klub
 var nebenraeume: Nebenraeume
 var zahlenschloss: Zahlenschloss
 var sammlung: Sammlung   ## zählt Wichtel, Notizen und die Schießbude (maps/bunker/leben.gd)   ## Zahlenpad der Geheimkammer im Labor (maps/bunker/geheimkammer.gd)
@@ -164,6 +166,10 @@ func _ready() -> void:
 	add_child(quest)
 	verwaltung = Zechengrusel.new().einrichten(self)
 	add_child(verwaltung)
+	if Steuerung.modus == Steuerung.WELLEN:
+		klub = Klub.new()
+		add_child(klub)
+		klub.starten(self)
 	licht.strom_ist_an.connect(_strom_ist_an)
 	if Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)

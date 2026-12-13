@@ -880,7 +880,7 @@ func teste_schicht(b: Bunker) -> void:
 	await warte(0.3)
 	hammer.eile = 30.0
 	pruefe(s.kristalle == 0 and hammer.punkt.hindernis(sp) == "Zu wenig Rohkristalle", "ohne Rohkristalle läuft der Fallhammer nicht (%s)" % hammer.punkt.hindernis(sp))
-	pruefe(hammer.punkt.text.contains("%d Rohkristalle" % Zweige.KRISTALLE[0]) and hammer.trichter.text.contains("Kristallpatronen"), "Pult und Trichter nennen ihren Preis (%s | %s)" % [hammer.punkt.text, hammer.trichter.text])
+	pruefe(hammer.punkt.text.contains("%d Rohkristalle" % Zweige.KRISTALLE[0]) and hammer.griff.text.contains("Handgriff"), "Meisterstück und Handgriff (%s | %s)" % [hammer.punkt.text, hammer.griff.text])
 	# Rohkristall: fällt, zieht zum Spieler, landet in der Tasche
 	var gefallen := s.kristall_fallen(sp.global_position + sp.global_basis.z * -2.5 + Vector3(0, 0.8, 0), 1)
 	pruefe(gefallen.size() == 1 and is_instance_valid(gefallen[0]), "ein Rohkristall liegt vor dem Spieler")
@@ -920,7 +920,7 @@ func teste_schicht(b: Bunker) -> void:
 	stand = b.konto.stand
 	pruefe(hammer.punkt.hindernis(sp) == "" and hammer.punkt.benutzen(sp), "Fallhammer lässt sich anwerfen")
 	pruefe(b.konto.stand == stand - Zweige.PREIS and s.kristalle == 10 - Zweige.KRISTALLE[0] and hammer.laeuft and not hammer.wartet(), "bezahlt (Punkte und Rohkristalle), die Maschine läuft")
-	pruefe(hammer.punkt.hindernis(sp) != "" and hammer.trichter.hindernis(sp) != "" and hammer.ding_hindernis() == "Die Maschine läuft", "während der Show geht nichts")
+	pruefe(hammer.punkt.hindernis(sp) != "" and not hammer.griff.aktiv, "während der Show geht nichts")
 	var eisen := Zweige.vorrat("eisen")
 	pruefe(await warte_bis(func(): return hammer.wartet() and not hammer.laeuft, 8.0), "nach der Show liegt etwas in der Ausgabe")
 	pruefe(hammer.angebot == [eisen[0], "", eisen[1]], "links und rechts je ein Meisterstück, die Mitte bleibt zu (%s)" % [hammer.angebot])
@@ -941,22 +941,24 @@ func teste_schicht(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return hammer.wartet() and not hammer.laeuft, 8.0) and hammer.angebot == [eisen[0], "", ""], "jetzt liegt nur noch das erste in seinem Fach")
 	pruefe((hammer.faecher[0] as Kaufpunkt).benutzen(sp) and sp.durchschlag_bonus == durchschlag + 1 and s.ausbauten.size() == 2, "Kristallmantel: Kugeln durchschlagen mehr")
 	pruefe(await warte_bis(func(): return hammer.punkt.aktiv, 6.0) and hammer.hindernis() == "Beide Meisterstücke sind gefertigt", "danach hat der Fallhammer nichts mehr")
-	# Trichter: Rohkristalle rein, Ding raus
+	# Die Verbrauchsware gibt es jetzt bei Bajo.
 	s.kristalle = 2
 	var w: Waffe = sp.waffe
 	w.magazin.inhalt = 1
 	w.magazin.reserve = 0
 	var schaden := sp.schaden_faktor
-	pruefe(hammer.trichter.hindernis(sp) == "" and hammer.trichter.benutzen(sp), "Rohkristalle in den Trichter")
-	pruefe(s.kristalle == 0 and hammer.laeuft, "der Trichter zieht sie ein, die Maschine läuft")
-	pruefe(await warte_bis(func(): return hammer.wartet() and not hammer.laeuft, 8.0) and hammer.angebot == ["", Stationsmaschine.DING, ""], "das Ding liegt im mittleren Fach")
-	pruefe(hammer.ding != null and hammer.ding.visible and (hammer.faecher[1] as Kaufpunkt).aktiv, "man sieht es dort liegen")
-	pruefe((hammer.faecher[1] as Kaufpunkt).benutzen(sp) and not hammer.ding.visible, "Kristallpatronen genommen")
+	b.klub.betreten(sp,"bajo")
+	b.klub._kaufen("eisen")
+	pruefe(s.kristalle == 0 and b.klub.ruf == 1, "Bajo liefert Patronen gegen zwei Kristalle")
+	b.klub.zu()
 	pruefe(w.magazin.reserve > 0 and is_equal_approx(sp.schaden_faktor, schaden * Zweige.KRISTALLPATRONEN) and s.rest("patronen") > 30.0, "Munition voll, eine Weile mehr Schaden")
 	s._patronen_bis = s.uhr()
 	await warte(0.1)
 	pruefe(is_equal_approx(sp.schaden_faktor, schaden) and s.rest("patronen") == 0.0, "dann sind sie verschossen")
-	pruefe(hammer.trichter.hindernis(sp) != "" and Zweige.ding_hindernis("eisen", false, false, s.kristalle) == "Zu wenig Rohkristalle", "ohne Rohkristalle fertigt der Trichter nichts")
+	b.klub.betreten(sp,"bajo")
+	b.klub._kaufen("eisen")
+	pruefe(b.klub.ruf == 1 and s.kristalle == 0,"kein Kredit")
+	b.klub.zu()
 	# die anderen Dinge
 	var gr := sp.granaten
 	gr.hand = gr.hand_max
@@ -1350,7 +1352,9 @@ func teste_nebenraeume_allein() -> void:
 	var weg := NavigationServer3D.map_get_path(karte, n.rueckweg, markt, true)
 	pruefe(weg.is_empty() or weg[-1].distance_to(markt) > 1, "Markt isoliert")
 	sp.global_position = n.rueckweg
-	pruefe(n.einlass.benutzen(sp) and sp.position.distance_to(markt) < 2, "Marktschleuse")
+	pruefe(n.einlass.benutzen(sp) and sp.platz == n.korb and not n.einlass.aktiv,"Lastenaufzug belegt")
+	pruefe(await warte_bis(func(): return sp.platz == null,5.0) and sp.position.distance_to(markt)<2,"Fahrt in den Markt")
+	teste_klub(b)
 	var laden := n.reliquien
 	var alt := laden.zuletzt
 	laden._wechsel()
@@ -6872,3 +6876,45 @@ func teste_englisch() -> void:
 	Einstellungen.zurueck(stand)
 	Steuerung._speichern()
 
+
+
+func teste_klub(b: Bunker) -> void:
+	var k := b.klub
+	var sp := b.spieler
+	k.los.seed = 9
+	k.betreten(sp,"bajo")
+	pruefe(k.feld.visible and k.besucht, "Bajo begrüßt den Spieler")
+	b.schicht.kristalle = 5
+	k._tausch()
+	var preis := k.angebot
+	k._handeln()
+	pruefe(k.angebot > preis, "einmal feilschen")
+	k._verkauf()
+	pruefe(b.schicht.kristalle == 3 and k.ruf == 1, "Tausch und Ruf")
+	k._bestellen()
+	k._welle(b.regie.welle)
+	pruefe(k.post == null, "noch keine Lieferung")
+	k._welle(b.regie.welle+1)
+	pruefe(k.post.benutzen(sp) and b.schicht.kristalle == 7, "Lieferung in der nächsten Welle")
+	k._annehmen(0)
+	k._kill(null,&"")
+	pruefe(k.stand == 0, "Markt zählt nicht zur Brecherhalle")
+	k.auftrag = -1
+	k.betreten(sp,"casino")
+	k._geben()
+	pruefe(k.hand.size()==2 and k.stapel.size()==48,"Blackjack gibt vier Karten")
+	k._halten()
+	pruefe(k.hand.is_empty(),"Blackjack rechnet ab")
+	k.zu()
+	var m: Stationsmaschine = b.anker.maschine_eisen
+	pruefe(m.griff.benutzen(sp) and k.seite=="maschine","Handgriff am Fallhammer")
+	k.griffe.beginnen(0)
+	k._abbruch(1.0,Vector3.ZERO)
+	pruefe(not k.feld.visible and b.schicht.kristalle==7,"Störung ohne Verlust")
+	m.griff.benutzen(sp)
+	k.griffe.beginnen(0)
+	for t in [0.5,2.0,2.0]:
+		k.griffe.tick(t)
+		k.griffe.druecken()
+	k.griffe.tick(1.51)
+	pruefe(sp.waffe.haertung==3 and b.schicht.kristalle==6,"drei Schläge an der eigenen Waffe")

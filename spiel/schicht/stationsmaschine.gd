@@ -5,8 +5,7 @@ extends Node3D
 ##     äußeren Klappen der Ausgabe auf: links und rechts je eines der zwei Meisterstücke des Zweigs (was schon gefertigt
 ##     ist, bleibt zu). Eines nimmt man (hinsehen, E), es gilt die ganze Schicht (Schichtwerk). Das zweite kostet mehr,
 ##     die Marke des Fachs macht die Punkte billiger.
-##   Fertigen: Wer Rohkristalle in den Trichter neben dem Pult wirft (E), bekommt nach der Show unter der mittleren
-##     Klappe ein Ding zum Mitnehmen (Zweige.DINGE), das man dort sieht und nimmt.
+##   Handgriff: Neben der Ausgabe sitzt der Bedienpunkt für den jeweiligen Zweig (handgriffe.gd).
 ##   Eisen: Fallhammer · Klang: Klangbad · Blut: Blutwäsche · Glut: Zündkammer · Strom: Umformer · Schatten: Lampenstube
 ## Der Knoten steht mit der Rückseite an der Wand, Vorderseite nach +z; das Pult mit der Ausgabe steht schräg daneben
 ## (rechts oder links), damit man von dort die ganze Maschine sieht. Modelle: blender/bunker/maschinen.py (dort
@@ -16,7 +15,7 @@ extends Node3D
 signal ausgabe_offen(angebot: Array)
 signal genommen(ausbau: String)
 
-## Maße der Ausgabe wie in maschinen.py (Trichter: maschine_trichter, steht an der Außenseite des Pults)
+## Maße der Ausgabe wie in maschinen.py
 const NEIGUNG := 35.0
 const PULT_HOEHE := 1.12
 const FACH_TIEFE := 0.36
@@ -32,9 +31,6 @@ const MODELL := {"eisen": "fallhammer", "klang": "klangbad", "blut": "blutwaesch
 const PULT := {"eisen": Vector2(2.4, 0.8), "klang": Vector2(2.2, 0.95), "blut": Vector2(2.45, 0.75), "glut": Vector2(2.25, 0.85),
 	"strom": Vector2(2.35, 0.85), "schatten": Vector2(2.3, 0.65)}
 const PULT_WINKEL := 18.0        ## Grad, um die sich das Pult der Maschine zudreht
-const TRICHTER_X := 1.16         ## der Trichter hängt so weit neben der Mitte des Pults (auf der Seite weg von der Maschine) …
-const TRICHTER_HOEHE := 1.42     ## … mit dem Rand so hoch
-const DING := "ding"             ## steht im Angebot des mittleren Fachs, solange dort ein Ding liegt
 ## Kollisionskästen der Maschine: [Mitte der Standfläche, Größe] im Raum der Maschine (das Pult kommt dazu)
 const KLOETZE := {
 	"eisen": [[Vector3(0, 0, 0.68), Vector3(2.45, 4.75, 1.3)]],
@@ -54,13 +50,12 @@ var bunker: Bunker
 var zweig := ""
 var eile := 1.0                  ## Tempo der Show (Tests)
 var laeuft := false              ## die Show läuft
-var angebot: Array[String] = ["", "", ""]   ## was in den drei Fächern liegt: Meisterstücke links/rechts, DING in der Mitte
+var angebot: Array[String] = ["", "", ""]   ## was in den drei Fächern liegt: Meisterstücke links/rechts
 var shows := 0
 var punkt: Kaufpunkt             ## anwerfen (Meisterstück)
-var trichter: Kaufpunkt          ## Rohkristalle einwerfen (Ding)
+var griff: Kaufpunkt
 var konsole: Node3D              ## das Pult mit der Ausgabe (steht neben der Maschine)
 var faecher: Array[Kaufpunkt] = []
-var ding: Node3D                 ## Modell des Dings im mittleren Fach
 
 var _ebene := 1
 var _farbe := Color.WHITE
@@ -79,7 +74,6 @@ var _drehzahl := 0.0
 var _lauf: Tween
 var _zeit := 0.0
 var _seite := 1.0
-var _art := ""                   ## was die laufende Show fertigt: "meister" oder DING
 
 
 ## seite: +1 = das Pult steht rechts neben der Maschine (von vorn gesehen), −1 = links.
@@ -148,27 +142,13 @@ func bauen(b: Bunker, kennung: String, ebene: int, seite := 1.0) -> Stationsmasc
 	punkt.pruefung = _pruefen
 	punkt.benutzt.connect(func(_sp: Spieler) -> void: anwerfen())
 	konsole.add_child(punkt)
-	# Trichter für die Rohkristalle: hängt an der Außenseite des Pults
-	var t := Requisit.teil("maschine_trichter", {"leucht-zweig": _glut}, ebene)
-	if t:
-		t.position = Vector3(seite * TRICHTER_X, 0, 0.02)
-		konsole.add_child(t)
-		var schild := Label3D.new()
-		schild.text = "ROHKRISTALL"
-		schild.font = Schilder.schrift("druck")
-		schild.font_size = 40
-		schild.pixel_size = 0.0007
-		schild.modulate = Color(0.9, 0.86, 0.74)
-		schild.outline_size = 0
-		schild.layers = ebene
-		schild.position = Vector3(seite * TRICHTER_X, 0.97, 0.118)
-		konsole.add_child(schild)
-	trichter = Kaufpunkt.new()
-	trichter.einrichten("", 0, null, WEITE)
-	trichter.position = Vector3(seite * TRICHTER_X, TRICHTER_HOEHE, 0.05)
-	trichter.pruefung = _trichter_pruefen
-	trichter.benutzt.connect(func(_sp: Spieler) -> void: fertigen())
-	konsole.add_child(trichter)
+	griff = Kaufpunkt.new().einrichten(Sprache.t(Zweige.ZWEIGE[zweig].maschine)+" · "+Sprache.t("Handgriff"),0,null,WEITE)
+	griff.position = Vector3(seite*0.86,1.37,0.12)
+	griff.aktiv = Steuerung.modus == Steuerung.WELLEN
+	konsole.add_child(griff)
+	var hinweis := _schrift(Vector3(seite*0.84,1.23,0.08),32,0.0012,_farbe)
+	hinweis.text = Sprache.t("Handgriff")
+	hinweis.visible = griff.aktiv
 	_texte_neu()
 	return self
 
@@ -228,13 +208,6 @@ func _ausgabe_bauen() -> void:
 		p.benutzt.connect(func(_sp: Spieler) -> void: nehmen(i))
 		konsole.add_child(p)
 		faecher.append(p)
-	# das Ding liegt im mittleren Fach unter seinem Namen, schräg wie die Platte
-	ding = Requisit.teil(String(Zweige.DINGE[zweig].modell), {"leucht-zweig": _glut}, _ebene)
-	if ding:
-		ding.position = Vector3(0, PULT_HOEHE, 0) + normale * 0.012 - hoch * 0.075
-		ding.rotation.x = deg_to_rad(NEIGUNG)
-		ding.visible = false
-		konsole.add_child(ding)
 
 
 func _schrift(ort: Vector3, groesse: int, pixel: float, farbe: Color) -> Label3D:
@@ -308,33 +281,20 @@ func hindernis() -> String:
 	return Zweige.hindernis(zweig, _gekauft(), laeuft, wartet(), _kristalle_da())
 
 
-func ding_hindernis() -> String:
-	var grund := Zweige.ding_hindernis(zweig, laeuft, wartet(), _kristalle_da())
-	if grund == "" and _schicht() != null:
-		grund = _schicht().ding_unnoetig(zweig)
-	return grund
-
 
 ## Texte der beiden Bedienpunkte mit dem, was sie an Rohkristallen kosten.
 func _texte_neu() -> void:
 	var z: Dictionary = Zweige.ZWEIGE[zweig]
-	var d: Dictionary = Zweige.DINGE[zweig]
 	if Zweige.offen(zweig, _gekauft()).is_empty():
 		punkt.text = Sprache.t("%s anwerfen" % z.maschine)
 	else:
 		punkt.text = Sprache.t("Meisterstück fertigen") + Sprache.t(" · %d Rohkristalle") % kristalle()
-	trichter.text = Sprache.t("Rohkristalle einwerfen: %s") % Sprache.t(d.name) + Sprache.t(" · %d Rohkristalle") % int(d.kristalle)
 
 
 func _pruefen(_sp: Spieler) -> String:
 	punkt.kosten = preis()
 	_texte_neu()
 	return hindernis()
-
-
-func _trichter_pruefen(_sp: Spieler) -> String:
-	_texte_neu()
-	return ding_hindernis()
 
 
 func _process(delta: float) -> void:
@@ -356,20 +316,6 @@ func anwerfen() -> bool:
 	var s := _schicht()
 	if s == null or not s.kristall_ausgeben(kristalle()):
 		return false
-	_art = "meister"
-	return _show()
-
-
-## Wirft Rohkristalle in den Trichter: Die Maschine läuft und legt ein Ding in die mittlere Klappe.
-func fertigen() -> bool:
-	if ding_hindernis() != "":
-		return false
-	var s := _schicht()
-	if s == null or not s.kristall_ausgeben(int(Zweige.DINGE[zweig].kristalle)):
-		return false
-	_art = DING
-	_klang("trichter", 0.0, 1.0, _an(trichter))
-	Wirkung._funken(bunker, trichter.global_position, Grubenbau.KRISTALL, 12)
 	return _show()
 
 
@@ -377,7 +323,7 @@ func _show() -> bool:
 	laeuft = true
 	shows += 1
 	punkt.aktiv = false
-	trichter.aktiv = false
+	griff.aktiv = false
 	if _lauf and _lauf.is_valid():
 		_lauf.kill()
 	_lauf = create_tween().set_parallel()
@@ -582,13 +528,10 @@ func _lampen_an() -> void:
 
 # --- Ausgabe -----------------------------------------------------------------------------------------
 
-## Die Show ist durch: Die Klappen der Fächer springen nacheinander auf (Meisterstücke außen, das Ding in der Mitte).
+## Die Show ist durch: Die Klappen der Fächer springen nacheinander auf (Meisterstücke außen).
 func _ausgabe_oeffnen() -> void:
-	if _art == DING:
-		angebot = ["", DING, ""]
-	else:
-		var a := Zweige.angebot(zweig, _gekauft())
-		angebot = [a[0], "", a[1]]
+	var teile := Zweige.angebot(zweig, _gekauft())
+	angebot = [teile[0], "", teile[1]]
 	var n := 0
 	for i in 3:
 		var k := angebot[i]
@@ -596,21 +539,11 @@ func _ausgabe_oeffnen() -> void:
 			continue
 		var name_ := ""
 		var text := ""
-		if k == DING:
-			var d: Dictionary = Zweige.DINGE[zweig]
-			name_ = Sprache.t(d.name)
-			text = Sprache.t(d.text)
-			_texte[i].text = ""
-			# der Name rückt etwas hinauf, darunter liegt das Ding
-			_namen[i].position = _name_ort[i] + Vector3(0, sin(deg_to_rad(NEIGUNG)), -cos(deg_to_rad(NEIGUNG))) * 0.035
-			if ding:
-				ding.visible = true
-		else:
-			var a: Dictionary = Zweige.AUSBAUTEN[k]
-			_namen[i].position = _name_ort[i]
-			name_ = Sprache.t(a.name)
-			text = Sprache.t(a.text)
-			_texte[i].text = _umbrechen(text, 30)
+		var a: Dictionary = Zweige.AUSBAUTEN[k]
+		_namen[i].position = _name_ort[i]
+		name_ = Sprache.t(a.name)
+		text = Sprache.t(a.text)
+		_texte[i].text = _umbrechen(text, 30)
 		_namen[i].text = name_
 		_namen[i].visible = true
 		_texte[i].visible = true
@@ -630,7 +563,7 @@ func _ausgabe_oeffnen() -> void:
 		ausgabe_offen.emit(angebot))
 
 
-## Der Spieler nimmt, was in Fach i liegt (Meisterstück oder Ding). false, wenn dort nichts liegt.
+## Der Spieler nimmt, was in Fach i liegt (Meisterstück). false, wenn dort nichts liegt.
 func nehmen(i: int) -> bool:
 	if laeuft or i < 0 or i >= angebot.size() or angebot[i] == "":
 		return false
@@ -638,23 +571,15 @@ func nehmen(i: int) -> bool:
 	var s := _schicht()
 	var name_ := ""
 	var text := ""
-	if kennung == DING:
-		if s == null or not s.ding_nehmen(zweig):
-			return false
-		name_ = Zweige.DINGE[zweig].name
-		text = Zweige.DINGE[zweig].text
-		if ding:
-			ding.visible = false
-	else:
-		if s == null or not s.ausbau_nehmen(kennung):
-			return false
-		name_ = Zweige.AUSBAUTEN[kennung].name
-		text = Zweige.AUSBAUTEN[kennung].text
+	if s == null or not s.ausbau_nehmen(kennung):
+		return false
+	name_ = Zweige.AUSBAUTEN[kennung].name
+	text = Zweige.AUSBAUTEN[kennung].text
 	_klang("nehmen", 0.0, 1.0, _an(faecher[i]))
 	Effekte.lichtblitz(bunker, faecher[i].global_position + Vector3(0, 0.3, 0), _farbe, 4.0, 6.0, 0.5)
 	Bossverhalten.ring(bunker, konsole.global_position + konsole.global_basis.z * 0.9, _farbe, 2.2, 0.5)
 	if bunker.hud != null:
-		var vorsatz := "" if kennung == DING else Sprache.t("Meisterstück: ")
+		var vorsatz := Sprache.t("Meisterstück: ")
 		bunker.hud.ansage(vorsatz + Sprache.t("%s · %s") % [Sprache.t(name_), Sprache.t(text)], _farbe.lightened(0.3))
 	_schliessen(i)
 	genommen.emit(kennung)
@@ -676,7 +601,7 @@ func _schliessen(genommen_i := -1) -> void:
 		zu.tween_callback(_klappe_zu.bind(i))
 	_auslaufen()
 	punkt.aktiv = true
-	trichter.aktiv = true
+	griff.aktiv = Steuerung.modus == Steuerung.WELLEN
 	preis_neu()
 
 

@@ -44,6 +44,10 @@ const SIEGEL := {
 	"Titanenherz": "Notstrom", "Erbsünde": "Vergoldung",
 }
 var _impulse := 0
+var haertung := 0
+var fehler := false
+var stimmung := -1
+var klubteile: Array[int] = []
 var relikt := ""  ## Individueller Name der geborgenen Variante für diese Partie.
 var resonanz := ""               ## Resonanz aus der Resonanzkammer (magie/resonanz.gd), "" = keine
 var resonanz_stufe := 0
@@ -626,6 +630,18 @@ func resonanz_setzen(art: String, stufe: int) -> void:
 func _werte_neu() -> void:
 	werte = Aufsaetze.werte(daten, aufsaetze)
 	Resonanz.verstaerken(werte, resonanz, resonanz_stufe)
+	werte.schaden *= (1.0+0.05*haertung)*(0.91 if fehler else 1.0)
+	if resonanz != "":
+		match stimmung:
+			0: werte.schaden *= 1.12
+			1: werte.feuerrate *= 1.12
+			2: werte.kopf_faktor *= 1.2
+	if 0 in klubteile:
+		werte.schaden *= 1.15
+		werte.nachladezeit *= 1.18
+	if 1 in klubteile:
+		werte.streuung_visier *= 0.6
+		werte.feuerrate *= 0.92
 	if SIEGEL.has(relikt):
 		werte.schaden *= 1.12 if resonanz_stufe == 1 else 1.26
 		werte.nachladezeit *= 1.22

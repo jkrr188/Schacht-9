@@ -107,17 +107,19 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
   billiger läuft. Erste Marke frei, Tausch 1500. Im Koop soll jede Marke nur einmal vergeben sein
   (`Grubenmarken.hindernis(..., vergeben)` ist dafür vorbereitet, heute ist die Liste leer).
 - **Zweige** (`Zweige`): je Station eine `Stationsmaschine` (Anker `maschine_<zweig>`, aufgestellt mit
-  `Grubenbau._maschine`). Jede kann zweierlei („Kristall rein, Ding raus“ und Meisterstücke, Jonis Wahl vom 12.12.):
+  `Grubenbau._maschine`). Im Wellenmodus haben sie zwei Bedienpunkte.
   - **Meisterstück**: Anwerfen kostet Punkte (`Zweige.PREIS`, das zweite `+ PREIS_SCHRITT`, Nachlass der Marke) und
     Rohkristalle (`Zweige.KRISTALLE`: 3, dann 5). Nach der Show springen die äußeren Klappen auf: links das erste, rechts das
     zweite Meisterstück des Zweigs (`Zweige.angebot`, Gefertigtes bleibt zu). Zwölf Meisterstücke (`Zweige.AUSBAUTEN`), jedes
     bündelt zwei bis drei Wirkungen (`wirkungen`, die früheren Einzelausbauten); das Schichtwerk fragt `hat(wirkung)`.
     Gefertigte sitzen als glühende Kristalle auf einer Ledermanschette am rechten Ärmel (`Anzug.zeichen`, `Haende._meisterzeichen`).
-  - **Fertigen**: Am Trichter neben dem Pult (`maschine_trichter`, Kaufpunkt `trichter`) wirft man Rohkristalle ein, nach der
-    Show liegt unter der mittleren Klappe ein Ding (`Zweige.DINGE`, Modelle `ding_*`): Kristallpatronen (Munition voll, 40 s
-    mehr Schaden), Resonanzkern, Blutampulle (heil + Notfallinjektor bereit), Sprengladung (Gürtel voll), Kondensator
-    (Prallschild-Ladung), Rußbeutel (60 s halb so sichtbar). Was voll ist, fertigt der Trichter nicht (`Schichtwerk.ding_unnoetig`).
-  Die Maschinen brauchen keinen Strom (beide Wege des Runs sollen sie nutzen können).
+  - **Handgriff** am äußeren Rand des Pults. Eine Aktion kostet einen Kristall. Treffer und Abbruch vor dem Abschluss kosten nichts. Die Schicht läuft weiter.
+    Der Fallhammer härtet die aktuelle Waffe bis Stufe fünf. Pro Zwei-Sekunden-Fenster ist ein Schlag möglich. Unter zwei guten Schlägen bleibt ein Materialfehler bis zur nächsten guten Schmiedung.
+    Im Klangbad eine bestehende Resonanz wählen und die Anzeige bei 50 Prozent halten. Ein Fehlton macht Lärm.
+    Die Blutwäsche kostet zusätzlich maximales Leben für maximal zwei Mutationen. Der Umformer belegt zwei bis fünf Plätze je nach Welle. Ohne Strom ruhen diese Gaben.
+    Die Lampenstube erfordert eine Marke. Ein Farbwechsel ersetzt die vorherige Gabe.
+    In der Zündkammer gibt es ab 60 und 90 Prozent mehr Punkte. Der Berstdruck wechselt.
+  - Die sechs Verbrauchsartikel aus `Zweige.DINGE` verkauft Bajo im Klub 09. Meisterstücke bleiben auch ohne Strom verfügbar.
 - **Rohkristalle** (`Schichtwerk.kristalle`, im Schichtzettel): brechen aus den **Drusen** (`Druse`, Gruppe `drusen`; die
   leuchtenden Wanddrusen am Steg und drei im Alten Stollen, gesetzt mit `Grubenbau._druse`): drei Schüsse oder Schläge
   (Ebene 4), dann bleibt ein Stumpf, ein Kristall springt heraus (`Rohkristall`, zieht zum Spieler), das Splittern lockt
@@ -130,7 +132,7 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
   `Grubenbahn.tempo_faktor`, `Anzug.zeichen`). Klänge `druse`, `bruch`, `trichter`, `kristall` in `Maschinenklang`.
 - Alle Zahlen (Preise, Stärken, Fundraten) sind geschätzt und nicht probegespielt.
 - Sichtkontrolle: `foto.gd maschine=eisen:offen maschinenweite=1.5 maschinenblick=1 maschinennick=-32` (Meisterstücke),
-  `maschine=eisen:ding` (Ding aus dem Trichter), `meister=kristallmantel,kammerton` (Ärmel), `druse=1` (Drusen gebrochen),
+  `maschine=eisen:griff` (Handgriff), `meister=kristallmantel,kammerton` (Ärmel), `druse=1` (Drusen gebrochen),
   `marke=steiger brett=2.4`.
 
 ## Grusel (`spiel/grusel/`)
