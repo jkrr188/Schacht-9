@@ -79,6 +79,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_quest_allein()
 	Engine.time_scale = 1.0
+	await teste_finale_allein()
+	Engine.time_scale = 1.0
 	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
@@ -1232,6 +1234,81 @@ func teste_quest_allein() -> void:
 	await teste_quest(b)
 	Engine.time_scale = 1.0
 	# der lange Todesklang der Ader läuft noch: anhalten, sonst meldet Godot beim Beenden eine belegte Ressource
+	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
+		(k as AudioStreamPlayer3D).stop()
+	await warte(0.2)
+
+
+## Finale der Geschichte „Der Chor“ (Kapitel 4): Ader im Krater, Wahl an der Haspel, Ausfahrt, Ende „Die Grube
+## schweigt“. Eigener Bunker, weil die Partie am Ende vorbei ist (… -- nur=finale_allein).
+func teste_finale_allein() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null and b.chor != null and b.chor.aktiv, "Bunker fürs Finale lädt")
+	if b == null or b.chor == null:
+		return
+	await warte_bis(b.navigation_bereit, 60.0)
+	await warte(0.5)
+	var c := b.chor
+	var q := b.quest
+	var sp := b.spieler
+	sp.gesundheit.wert = 1.0e9
+	sp.gesundheit.rate = 0.0
+	c.vorspulen_finale(Chor.Finale.HERZ)
+	var plan: Grubenplan = _grubenplan(b)
+	if plan != null:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel.contains("FINALE") and plan.schritte[0][1] == Grubenplan.JETZT, "Zielleiste: Finale, hinab zum Herzen (%s)" % plan.titel)
+	pruefe(c.scharfpunkt != null and not c.scharfpunkt.aktiv, "an der Haspel wartet die Wahl, noch verdeckt")
+	# an den Krater: die Ader erwacht
+	var haspel := c._haspel_ort()
+	_spieler_hin(sp, haspel + Vector3(2.0, 0.1, 0.0), 1.0, false)
+	pruefe(await warte_bis(func(): return c.logik.finale == Chor.Finale.ADER, 3.0), "am Krater erwacht die Mutterader")
+	var ader := q.ader
+	pruefe(ader != null and ader.wach and b.regie.endkampf, "die Ader kämpft, die Wellen ruhen")
+	if ader == null:
+		return
+	ader._bis_saat = 1.0e9
+	ader._bis_puls = 1.0e9
+	ader._bis_brut = 1.0e9
+	for runde in 6:
+		if ader.tot:
+			break
+		for k: Adernknoten in ader.knoten.duplicate():
+			k.treffer(1.0e5, k.spitze())
+		ader.treffer(1.0e6, &"koerper", ader.herz_ort(), Vector3.UP)
+		ader._bis_saat = 1.0e9
+		ader._bis_puls = 1.0e9
+		ader._bis_brut = 1.0e9
+		await warte(0.2)
+	pruefe(ader.tot, "der letzte Treffer zerschlägt das Herz")
+	pruefe(await warte_bis(func(): return c.logik.finale == Chor.Finale.WAHL, 10.0) and c.scharfpunkt.aktiv and c.praemienpunkt.aktiv,
+		"nach ihrem Ende: Bombe oder Prämie")
+	pruefe(c.zuendung != null, "die Bombe hängt an der Haspel")
+	Engine.time_scale = 4.0
+	await warte(7.0)
+	Engine.time_scale = 1.0
+	pruefe(not b.regie.vorbei, "die letzte Schicht ruft keinen eigenen Sieg aus, die Wahl entscheidet")
+	pruefe(c.scharfpunkt.benutzen(sp) and c.logik.finale == Chor.Finale.AUSFAHRT and not c.praemienpunkt.aktiv, "scharf: die Zündung läuft")
+	await warte(1.0)
+	pruefe(c.logik.ausfahrt < Chor.AUSFAHRT_DAUER, "die Zeit läuft (%.1f s)" % c.logik.ausfahrt)
+	# hinauf zur Zeche (hier ohne Korb)
+	var ende := [{}]
+	b.regie.partie_vorbei.connect(func(st): ende[0] = st)
+	var bank: Rect2 = BunkerPlan.raum("haengebank").rechteck
+	_spieler_hin(sp, Vector3(bank.get_center().x, BunkerPlan.raum("haengebank").y + 0.1, bank.get_center().y), 1.0, false)
+	pruefe(await warte_bis(func(): return c.logik.ende == Chor.Ende.SCHWEIGT, 3.0), "alle oben: Die Grube schweigt")
+	pruefe(await warte_bis(func(): return b.regie.vorbei, 10.0), "kurz darauf endet die Partie")
+	pruefe(ende[0].get("sieg", false) and ende[0].get("sieg_text", "") == Chorwerk.ende_text(Chor.Ende.SCHWEIGT), "mit dem Ende der Geschichte (%s)" % [ende[0].get("sieg_text", "")])
+	pruefe(b.hud._ende_titel.text == "Die Grube schweigt", "das Endbild zeigt den Titel des Endes (%s)" % b.hud._ende_titel.text)
+	# die langen Klänge (Tod der Ader, Zündung) laufen noch: anhalten, sonst meldet Godot beim Beenden belegte Ressourcen
+	Engine.time_scale = 4.0
+	await warte(3.0)
+	Engine.time_scale = 1.0
 	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
 		(k as AudioStreamPlayer3D).stop()
 	await warte(0.2)
@@ -3688,7 +3765,8 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 			if o.collision_layer != 0:
 				o.treffer(1.0e6, &"kopf", o.global_position + Vector3(0, 2.0, 0), Vector3.FORWARD)
 			await warte(0.5)
-	pruefe(c.logik.kapitel == 4 and c.logik.gebaut_fertig(), "Kapitel 3 ist geschafft")
+	pruefe(c.logik.kapitel == 4 and not c.logik.gebaut_fertig() and c.scharfpunkt != null and not c.scharfpunkt.aktiv, "Kapitel 3 ist geschafft, die Wahl fürs Finale wartet")
+	c.logik.finale = Chor.Finale.ENDE   # das Finale prüft teste_finale_allein mit eigenem Bunker
 	if w != null:
 		pruefe(w.resonanz_stufe > alt_stufe or alt_stufe >= Resonanz.STUFEN, "Belohnung: der Sender stimmt die Waffe (%s)" % w.anzeige_name())
 		w.resonanz_setzen(alt_art, alt_stufe)

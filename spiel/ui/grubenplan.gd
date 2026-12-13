@@ -294,6 +294,9 @@ func _chor(c: Chorwerk) -> void:
 	if l.kapitel == 3:
 		_sender(c)
 		return
+	if l.kapitel >= 4:
+		_finale(c)
+		return
 	var S := Chor.Schritt
 	var taste := Steuerung.taste("benutzen")
 	kapitel = txt("KAPITEL 1 · BLACKOUT", "CHAPTER 1 · BLACKOUT")
@@ -446,6 +449,52 @@ func _sender(c: Chorwerk) -> void:
 			hinweis = txt("Besiege den Gastgeber.", "Defeat the Host.") if is_instance_valid(c.direktor) else txt("Er kommt aus dem Mast. Halte dich bereit.", "He is coming out of the mast. Get ready.")
 			if is_instance_valid(c.direktor):
 				ziel = c.direktor.global_position
+
+
+## Kapitel 4 „Herz + Ausfahrt“: hinab zur Mutterader, ihr Herz zerschlagen, Bombe oder Prämie, dann der Korb.
+func _finale(c: Chorwerk) -> void:
+	var l := c.logik
+	var F := Chor.Finale
+	var taste := Steuerung.taste("benutzen")
+	kapitel = txt("FINALE · HERZ + AUSFAHRT", "FINALE · HEART + EXTRACTION")
+	var f := l.finale
+	var sek := ceili(l.ausfahrt)
+	schritte = [[txt("Hinab zum Herzen der Ader", "Down to the heart of the vein"), FERTIG if f > F.HERZ else JETZT],
+		[txt("Die Mutterader", "The mother vein"), FERTIG if f > F.ADER else (JETZT if f == F.ADER else OFFEN)],
+		[txt("Bombe oder Prämie", "Bomb or bonus"), FERTIG if f > F.WAHL else (JETZT if f == F.WAHL else OFFEN)],
+		[txt("Ausfahrt · %d s", "Extraction · %d s") % sek if f == F.AUSFAHRT else txt("Ausfahrt", "Extraction"),
+			JETZT if f == F.AUSFAHRT else (FERTIG if f > F.AUSFAHRT else OFFEN)]]
+	match f:
+		F.HERZ:
+			titel = txt("Das Herz der Ader", "The heart of the vein")
+			warum = txt("Alles, was hier singt, kommt aus dem Krater. Dort unten muss es enden.",
+				"Everything that sings down here comes from the crater. It has to end down there.")
+			hinweis = txt("Hinab in den Kristallkrater.", "Down into the crystal crater.")
+			if b.anker.has("mutterader"):
+				ziel = b.anker.mutterader
+			_weg(BunkerPlan.KRATER)
+		F.ADER:
+			titel = txt("Die Mutterader", "The mother vein")
+			warum = txt("Zerschlagt das Herz, dann kann die Bombe hinein.", "Shatter the heart, then the bomb can go in.")
+			hinweis = txt("Knoten zerschießen, Pulsen ausweichen.", "Shoot the nodes, dodge the pulses.")
+		F.WAHL:
+			titel = txt("Bombe oder Prämie", "Bomb or bonus")
+			warum = txt("Scharf heißt neunzig Sekunden bis zum Korb. Die Werksleitung zahlt, wenn sie kalt bleibt.",
+				"Armed means ninety seconds to the cage. Management pays if it stays cold.")
+			hinweis = txt("%s an der Haspel · scharf machen oder Prämie", "%s at the hoist · arm it or take the bonus") % taste
+			if c.scharfpunkt != null:
+				ziel = c.scharfpunkt.global_position
+		F.AUSFAHRT:
+			hinweis = txt("Zum Förderkorb, hinauf!", "To the cage, go up!")
+			if ebene == 0:
+				_weg(BunkerPlan.HAENGEBANK)   # Hinweis zum Korb; der Countdown bleibt der Titel
+			titel = txt("AUSFAHRT · %d s", "EXTRACTION · %d s") % sek
+			warum = txt("Alle müssen mit dem Korb mindestens bis zur Zeche, bevor die Bombe zündet.",
+				"Everyone has to ride the cage at least up to the colliery before the bomb goes off.")
+		_:
+			titel = txt("Ende", "The end")
+			warum = ""
+			hinweis = ""
 
 
 ## Das Navigationsnetz liefert die erste Kurve. Keine neue Suche bei jedem Bild.

@@ -290,7 +290,7 @@ func _init() -> void:
 	if szene is Bunker and wahl.has("quest"):
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and wahl.has("chor"):
-		# Geschichte „Der Chor“: chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|verstaerker (nummer=0..2), pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
+		# Geschichte „Der Chor“: chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|verstaerker (nummer=0..2)|wahl|ausfahrt, pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
 		var c := (szene as Bunker).chor
 		(szene as Bunker).nebenraeume.startwahl[0].aktiv = false
 		match String(wahl.chor):
@@ -348,6 +348,16 @@ func _init() -> void:
 							auf = c.direktor.global_position + Vector3(0, 1.8, 0)
 					var hin := auf - (stand + Vector3(0, 1.6, 0))
 					spieler._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), rad_to_deg(atan2(hin.y, Vector2(hin.x, hin.z).length())))
+			"wahl", "ausfahrt":
+				# Finale: die Bombe an der Haspel, Wahl offen (wahl) oder scharf mit laufender Zündung (ausfahrt)
+				c.vorspulen_finale(Chor.Finale.AUSFAHRT if String(wahl.chor) == "ausfahrt" else Chor.Finale.WAHL)
+				if String(wahl.chor) == "ausfahrt":
+					c.logik.ausfahrt = 57.0
+				var bombe: Vector3 = c.zuendung.global_position if c.zuendung != null else c._haspel_ort()
+				var stand := BunkerPlan.krater_mitte() + Vector3(0.6, BunkerPlan.INSEL_Y + 0.05, 0.4)
+				spieler.global_position = stand
+				var hin := bombe + Vector3(0, 0.6, 0) - (stand + Vector3(0, 1.6, 0))
+				spieler._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), rad_to_deg(atan2(hin.y, Vector2(hin.x, hin.z).length())))
 		if wahl.has("pegel"):
 			c.logik.pegel = float(wahl.pegel)
 		for kind in (szene as Bunker).hud.get_children():
