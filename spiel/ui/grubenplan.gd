@@ -372,6 +372,11 @@ func _festung(c: Chorwerk) -> void:
 			warum = txt("Zombies springen auf. Lasst nichts an die Fracht und schießt nicht drauf, sonst fliegt alles.",
 				"Zombies jump on. Keep them off the cargo and do not shoot it, or everything blows.")
 			hinweis = txt("Über die Weiche in der Brecherhalle die Zahnradrampe hoch.", "Through the switch in the crusher hall, up the cog ramp.")
+			var rest := c.reststrecke()
+			if rest >= 0:
+				hinweis = txt("Jetzt anhalten und die Fracht abliefern!", "Stop now to deliver the cargo!") if rest <= Chor.ANKUNFT else txt("Noch %d m · am Ende anhalten.", "%d m left · stop at the end.") % ceili(rest)
+			if c.fracht_feinde > 0:
+				titel += txt(" · %d an der Fracht!", " · %d on cargo!") % c.fracht_feinde
 			if bahn != null and bahn.platz_von(b.spieler) == null:
 				ziel = bahn.global_position + Vector3(0, 1.2, 0)
 				hinweis = txt("Zurück auf die Bahn!", "Back on the railcar!")
@@ -424,8 +429,11 @@ func _sender(c: Chorwerk) -> void:
 			_weg(BunkerPlan.DIREKTION)
 		S.VERSTAERKER:
 			if l.puls_warnt:
-				titel = txt("IN DECKUNG!", "TAKE COVER!")
-				hinweis = txt("Raus aus seiner Sicht oder hinter den Schreibtisch ducken.", "Get out of its sight or duck behind the desk.")
+				var sicher := c.in_deckung(b.spieler)
+				titel = (txt("In Deckung bleiben · %d s", "Stay covered · %d s") if sicher else txt("IN DECKUNG! · %d s", "TAKE COVER! · %d s")) % c.puls_in()
+				hinweis = txt("Nach dem Puls weiter auf die Verstärker.", "Resume shooting the amplifiers after the pulse.") if sicher else txt("Hinter den Schreibtisch ducken oder hinter eine Wand!", "Duck behind the desk or get behind a wall!")
+				warum = txt("Der Mast braucht Sichtkontakt.", "The mast needs line of sight.")
+				return
 			else:
 				titel = txt("Verstärker zerschießen · Puls in %d s", "Shoot the amplifiers · pulse in %d s") % c.puls_in()
 				hinweis = txt("Drei Verstärker an den Wänden speisen den Mast.", "Three amplifiers on the walls feed the mast.")

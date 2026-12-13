@@ -105,11 +105,24 @@ func _draw() -> void:
 
 ## Mehrzeiliger Text mit Umbruch; gibt die Grundlinie der letzten Zeile zurück.
 func _zeilen(text: String, y: float, groesse: int, farbe: Color, font: Font, hoechstens: int) -> float:
-	var zeilen := _umbrechen(text, font, groesse, BREITE)
+	var zeilen := _zeilen_cache(text, font, groesse, BREITE)
 	for i in mini(zeilen.size(), hoechstens):
 		_s(font, Vector2(LINKS, y + i * (groesse + 5)), zeilen[i], HORIZONTAL_ALIGNMENT_LEFT, BREITE, groesse, farbe)
 	return y + (mini(zeilen.size(), hoechstens) - 1) * (groesse + 5)
 
+
+# Pro Schriftgröße und Breite nur den letzten Text halten.
+var _umbruch := {}
+
+func _zeilen_cache(text: String, font: Font, groesse: int, breite: float) -> PackedStringArray:
+	var key := Vector2(groesse,breite)
+	if _umbruch.has(key):
+		var alt: Array = _umbruch[key]
+		if alt[0] == text and alt[1] == font:
+			return alt[2]
+	var neu := _umbrechen(text,font,groesse,breite)
+	_umbruch[key] = [text,font,neu]
+	return neu
 
 static func _umbrechen(text: String, font: Font, groesse: int, breite: float) -> PackedStringArray:
 	var zeilen := PackedStringArray()
@@ -190,7 +203,7 @@ func _funk(y: float) -> void:
 		text = b.nebenraeume.notnetz.nachricht
 	if text == "":
 		return
-	var zeilen := _umbrechen(text, get_theme_default_font(), 14, BREITE - 16)
+	var zeilen := _zeilen_cache(text, get_theme_default_font(), 14, BREITE - 16)
 	var oben := 20.0 if kopf != "" else 0.0
 	var h := 14.0 + oben + zeilen.size() * 19.0
 	draw_rect(Rect2(LINKS - 4, y, BREITE, h), Color("0b1114d0"))
