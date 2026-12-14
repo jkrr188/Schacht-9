@@ -52,6 +52,10 @@ func vorbereiten(sp: Spieler) -> void:
 	else:
 		text = tr("Munition: %s" if hat else "%s kaufen") % tr(waffe.name)
 		kosten = munitionspreis(waffe.preis) if hat else waffe.preis
+	# Stufen der Waffenleiter gehen beim Tausch nicht verloren: der Kaufpunkt sagt es dazu
+	var hinweis := sp.arsenal.tausch_hinweis(waffe) if sp != null and sp.arsenal != null else ""
+	if hinweis != "":
+		text += " · " + hinweis
 
 
 func _pruefen(sp: Spieler) -> String:

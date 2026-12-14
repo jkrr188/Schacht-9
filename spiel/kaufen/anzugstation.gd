@@ -11,10 +11,14 @@ extends Node3D
 ## Den Prallschild lädt man am Anzug selbst (schauen, E): Zwei Feldspulen links und rechts glühen auf und um den Anzug
 ## steht eine Blase aus Waben, solange der Schild des Spielers hält; sie zuckt, wenn er einen Schlag abfängt.
 ## Die Kopflampe sitzt am Helm und wirft einen Lichtkegel (nur gezeichnet, keine Lampe).
+## Das Gehäuse kommt aus Blender (anzug_schrank in blender/bunker/anzugraum.py; fehlt es, aus Kästen).
+## Vor der Station steht im Anzugraum das Anzuggerüst (geruest_bauen): Dort lädt man den Prallschild, die Werkzeugarme
+## arbeiten dabei am eigenen Anzug. Haken für die Stufen Mark II bis V: mark, mark_setzen(stufe) (Mark-Leiter am
+## Gerüst und die Röhren an der Wand, angemeldet über roehre_anmelden), geruest.aufruesten und geruest.markkauf.
 
 const BREITE := 3.0
 const HOEHE := 2.5
-const TIEFE := 0.38
+const TIEFE := 0.46
 const VITRINE := Vector3(0.62, 0.38, 0.26)
 const SPALTE := 1.0                        ## Abstand der Vitrinen-Spalten zur Mitte
 const REIHEN := [2.0, 1.45, 0.9]           ## Höhe der Vitrinen-Mitten
@@ -39,7 +43,15 @@ const SPULE_X := 0.56                      ## Feldspulen des Prallschilds links 
 const BLASE := Vector3(0.5, 1.12, 0.3)     ## Halbachsen der Blase um den Anzug …
 const BLASE_MITTE := Vector3(0, 1.34, 0.03)   ## … und ihre Mitte (Puppe lokal)
 
+const ROEHRE_GESPERRT := Color(1.0, 0.2, 0.1)
+const ROEHRE_FREI := Color(0.35, 0.95, 0.85)
+
 var kaeufe: Array[Modulkauf] = []
+var geruest: Anzuggeruest                  ## steht vor der Station (nur im Anzugraum), sonst null
+var mark := 1                              ## Stufe des Anzugs, die Station und Gerüst zeigen (Mark I bis V)
+var _roehren := {}                         ## Stufe → {glas, ring, glut}: Stoffe der Röhre an der Wand
+var _maske := 0xFFFFF
+var _mit_schrank := false
 var schildkauf: Kaufpunkt                  ## Prallschild laden (am Anzug selbst)
 var _ebene := 1
 var _lampen := {}                          ## Modul → Material des Lämpchens
@@ -74,20 +86,29 @@ var _schild_schrift: Label3D
 ## ebene = Render-Ebene des Bereichs, maske = welche Ebenen die Lampe über der Station beleuchtet.
 func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene := 1, maske := 0xFFFFF) -> void:
 	_ebene = ebene
+	_maske = maske
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
 	position = wand
 	rotation.y = deg_to_rad(dreh)
 	var stahl := Stoffe.metall(Color(0.2, 0.24, 0.27), 0.5, 0.7)
 	var rahmen := Stoffe.metall(Color(0.12, 0.13, 0.14), 0.45, 0.8)
-	# Rückwand, Sockel mit Warnstreifen, Dach mit Schild; ein Block für Kollision und Navigation
-	bau.block(wand + b * Vector3(0, HOEHE / 2.0, 0.03), Vector3(BREITE, HOEHE, 0.06), stahl, false, dreh)
-	bau.block(wand + b * Vector3(0, 0.08, TIEFE / 2.0), Vector3(BREITE, 0.16, TIEFE), Stoffe.warnstreifen(), false, dreh)
-	bau.block(wand + b * Vector3(0, HOEHE + 0.06, TIEFE / 2.0), Vector3(BREITE + 0.1, 0.12, TIEFE + 0.04), rahmen, false, dreh)
-	for x in [-1.0, 1.0]:
-		bau.block(wand + b * Vector3(x * (BREITE / 2.0 - 0.03), HOEHE / 2.0, TIEFE / 2.0), Vector3(0.06, HOEHE, TIEFE), rahmen, false, dreh)
-	bau.kollision(Transform3D(b, wand + b * Vector3(0, HOEHE / 2.0, TIEFE / 2.0)), Vector3(BREITE, HOEHE, TIEFE))
-	_schrift("ANZUGSTATION", Vector3(0, HOEHE + 0.06, TIEFE + 0.025), 64, 0.0016, Color(0.95, 0.75, 0.3))
+	var schrank := Requisit.teil("anzug_schrank", {}, ebene)
+	_mit_schrank = schrank != null
+	if schrank:
+		# Gehäuse aus Blender: Pilaster, Krone, Bucht und Vitrinenrahmen; ein Block für Kollision und Navigation
+		add_child(schrank)
+		bau.kollision(Transform3D(b, wand + b * Vector3(0, 1.38, TIEFE / 2.0)), Vector3(3.4, 2.76, TIEFE))
+		_schrift("ANZUGSTATION", Vector3(0, 2.63, 0.553), 64, 0.0023, Color(0.95, 0.75, 0.3))
+	else:
+		# Rückwand, Sockel mit Warnstreifen, Dach mit Schild
+		bau.block(wand + b * Vector3(0, HOEHE / 2.0, 0.03), Vector3(BREITE, HOEHE, 0.06), stahl, false, dreh)
+		bau.block(wand + b * Vector3(0, 0.08, TIEFE / 2.0), Vector3(BREITE, 0.16, TIEFE), Stoffe.warnstreifen(), false, dreh)
+		bau.block(wand + b * Vector3(0, HOEHE + 0.06, TIEFE / 2.0), Vector3(BREITE + 0.1, 0.12, TIEFE + 0.04), rahmen, false, dreh)
+		for x in [-1.0, 1.0]:
+			bau.block(wand + b * Vector3(x * (BREITE / 2.0 - 0.03), HOEHE / 2.0, TIEFE / 2.0), Vector3(0.06, HOEHE, TIEFE), rahmen, false, dreh)
+		bau.kollision(Transform3D(b, wand + b * Vector3(0, HOEHE / 2.0, TIEFE / 2.0)), Vector3(BREITE, HOEHE, TIEFE))
+		_schrift("ANZUGSTATION", Vector3(0, HOEHE + 0.06, TIEFE + 0.025), 64, 0.0016, Color(0.95, 0.75, 0.3))
 	_puppe()
 	var ids := Anzug.MODULE.keys()
 	for i in ids.size():
@@ -96,7 +117,8 @@ func aufstellen(bau: Bau, wand: Vector3, normale: Vector3, konto: Konto, ebene :
 		_vitrine(id, ort, rahmen)
 		var daten: Array = Anzug.MODULE[id]
 		_schilder[id] = _schrift("%s\n%s" % [tr(daten[0]), str(daten[1]) if konto else tr("frei")],
-			ort + Vector3(0, -VITRINE.y / 2.0 - 0.07, VITRINE.z + 0.07), 40, 0.0009, Color(0.9, 0.88, 0.8, 0.95))
+			ort + Vector3(0, -VITRINE.y / 2.0 - (0.08 if _mit_schrank else 0.07), VITRINE.z + (0.082 if _mit_schrank else 0.07)), 40, 0.0009,
+			Color(0.9, 0.88, 0.8, 0.95))
 		var k := Modulkauf.new().fuer_modul(id, konto, self)
 		k.position = ort + Vector3(0, 0, VITRINE.z)
 		add_child(k)
@@ -140,6 +162,55 @@ func verbinden(anzug: Anzug) -> void:
 
 func _eingesetzt(_id: String) -> void:
 	anzeigen()
+
+
+## Stellt das Anzuggerüst abstand Meter vor die Station (Mitte der Plattform). Der Prallschild wird ab jetzt dort
+## geladen: Der Kaufpunkt hängt in der Mitte des Gerüsts, der Ring im Boden glüht mit den Feldspulen.
+func geruest_bauen(bau: Bau, abstand: float) -> Anzuggeruest:
+	geruest = Anzuggeruest.new()
+	geruest.position = Vector3(0, 0, abstand)
+	add_child(geruest)
+	geruest.bauen(bau, get_parent(), _ebene, _maske, _spulen_glut)
+	geruest.mark_setzen(mark)
+	schildkauf.position = geruest.position + Vector3(0, 1.3, 0)
+	schildkauf.reichweite = 1.8
+	return geruest
+
+
+## Eine Röhre an der Wand zeigt den Anzug einer Stufe (Mark II bis V): Milchglas und rotes Licht, bis die Stufe
+## erreicht ist. glas, ring und glut sind ihre eigenen Stoffe (Glaszylinder, Leuchtringe, Glut des Ausbausatzes).
+func roehre_anmelden(stufe: int, glas: StandardMaterial3D, ring: StandardMaterial3D, glut: StandardMaterial3D) -> void:
+	_roehren[stufe] = {"glas": glas, "ring": ring, "glut": glut}
+	_roehre_zeigen(stufe)
+
+
+## Stufe des Anzugs zeigen: Mark-Leiter am Gerüst, Röhren bis zu dieser Stufe werden klar.
+func mark_setzen(stufe: int) -> void:
+	mark = clampi(stufe, 1, Anzuggeruest.MARK_MAX)
+	if geruest:
+		geruest.mark_setzen(mark)
+	for s: int in _roehren:
+		_roehre_zeigen(s)
+
+
+## Ist die Röhre dieser Stufe schon klar (Stufe erreicht)?
+func roehre_frei(stufe: int) -> bool:
+	return stufe <= mark
+
+
+func _roehre_zeigen(stufe: int) -> void:
+	var r: Dictionary = _roehren[stufe]
+	var frei := roehre_frei(stufe)
+	var glas: StandardMaterial3D = r.glas
+	glas.albedo_color = Color(0.7, 0.88, 0.9, 0.12) if frei else Color(0.62, 0.7, 0.72, 0.58)
+	glas.roughness = 0.05 if frei else 0.55
+	var ring: StandardMaterial3D = r.ring
+	var f := ROEHRE_FREI if frei else ROEHRE_GESPERRT
+	ring.albedo_color = f
+	ring.emission = f
+	ring.emission_energy_multiplier = 1.6 if frei else 1.1
+	var glut: StandardMaterial3D = r.glut
+	glut.emission_energy_multiplier = 2.2 if frei else 0.5
 
 
 ## Gekauft an der Vitrine: der Greifer trägt das Modul zum Anzug (vor Spieler.modul_einsetzen aufrufen).
@@ -215,10 +286,11 @@ func _vitrine(id: String, ort: Vector3, rahmen: Material) -> void:
 	var v := VITRINE
 	var innen := Stoffe.leucht(Color(0.16, 0.22, 0.26), 0.35)
 	_teil(self, Vector3(v.x, v.y, 0.02), ort + Vector3(0, 0, 0.07), innen)
-	for y in [-1.0, 1.0]:
-		_teil(self, Vector3(v.x + 0.04, 0.03, v.z), ort + Vector3(0, y * v.y / 2.0, v.z / 2.0 + 0.06), rahmen)
-	for x in [-1.0, 1.0]:
-		_teil(self, Vector3(0.03, v.y, v.z), ort + Vector3(x * v.x / 2.0, 0, v.z / 2.0 + 0.06), rahmen)
+	if not _mit_schrank:   # sonst sind die Rahmen Teil des Gehäuses
+		for y in [-1.0, 1.0]:
+			_teil(self, Vector3(v.x + 0.04, 0.03, v.z), ort + Vector3(0, y * v.y / 2.0, v.z / 2.0 + 0.06), rahmen)
+		for x in [-1.0, 1.0]:
+			_teil(self, Vector3(0.03, v.y, v.z), ort + Vector3(x * v.x / 2.0, 0, v.z / 2.0 + 0.06), rahmen)
 	# Glastür mit Scharnier an der Außenkante, öffnet zum Raum hin
 	var seite := signf(ort.x)
 	var scharnier := Node3D.new()
@@ -442,6 +514,8 @@ func _schildplatz(konto: Konto) -> void:
 func _schild_gekauft(sp: Spieler) -> void:
 	sp.anzug.schild_laden()
 	verbinden(sp.anzug)
+	if geruest:
+		geruest.aufruesten(sp, "schild")   # die Arme setzen den Schildgeber an
 	if is_inside_tree():
 		Effekte.klang_bei(get_parent(), Klang.kaufen(), schildkauf.global_position, -4.0)
 		Effekte.klang_bei(get_parent(), Klang.datei("forceField_000.ogg"), schildkauf.global_position, -6.0)

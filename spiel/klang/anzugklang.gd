@@ -1,0 +1,184 @@
+class_name Anzugklang
+extends RefCounted
+## Klänge des Anzugraums (Anzuggerüst, Drohnen-Dock, Prüfstrecke), einmal gebacken (klang/backen.gd -- anzug) wie die
+## Klänge der Stationsmaschinen. Kurze Bausteine, aus denen das Gerüst seine Show zusammensetzt:
+##   servo      – ein Werkzeugarm fährt aus: Getriebe läuft hoch, hält, läuft aus
+##   schweissen – Lichtbogen: es brät und knistert, hell und trocken
+##   schrauber  – Schlagschrauber: kurzes Rattern, das Moment schlägt an
+##   riegel     – Klammer greift: Schlag auf Stahl, Druckluft entweicht
+##   fertig     – Freigabe: Riegel fällt, zwei helle Töne
+##   erkannt    – jemand tritt ins Gerüst: ein leiser, steigender Ton
+##   schub      – Probelauf der Schubdüsen: Zündschlag, dann faucht der Strahl und reißt ab
+##   drohne     – die Schulterdrohne hebt ab: zwei Rotoren laufen hoch und pendeln sich ein
+##   tor        – Lichtschranke: ein kurzer Ton
+##   ziel       – Zeit gestoppt: zwei helle Töne, der zweite höher
+
+const RATE := Bahnklang.RATE
+## Art → Länge in Sekunden
+const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
+	"schub": 2.2, "drohne": 1.6, "tor": 0.18, "ziel": 0.6}
+
+
+static func pfad(art: String) -> String:
+	return Stimme.ORDNER + "anzug_%s.wav" % art
+
+
+## Gebacken; fehlt die Datei, wird der Klang hier gerechnet.
+static func klang(art: String) -> AudioStream:
+	var strom := Klang.datei_unter(pfad(art))
+	if strom == null:
+		strom = Klang._hole(StringName("anzug_" + art), func(): return rechnen(art))
+	return strom
+
+
+static func rechnen(art: String) -> AudioStreamWAV:
+	var z := RandomNumberGenerator.new()
+	z.seed = hash("anzug_" + art)
+	var dauer: float = ARTEN.get(art, 0.5)
+	var p := PackedFloat32Array()
+	p.resize(int(RATE * dauer))
+	match art:
+		"servo":
+			_servo(p, z, dauer)
+		"schweissen":
+			_schweissen(p, z, dauer)
+		"schrauber":
+			_schrauber(p, z, dauer)
+		"riegel":
+			_riegel(p, z, dauer)
+		"fertig":
+			_fertig(p, z, dauer)
+		"erkannt":
+			_erkannt(p, dauer)
+		"schub":
+			_schub(p, z, dauer)
+		"drohne":
+			_drohne(p, dauer)
+		"ziel":
+			_ton(p, 0.0, 880.0, 0.22)
+			_ton(p, 0.26, 1318.5, 0.3)
+		_:
+			_ton(p, 0.0, 1046.5, 0.16)
+	return Stimme._zu_wav(Stimme._normieren(p, 0.85))
+
+
+## Reiner Signalton mit weichem Ein- und Ausklang (Lichtschranke, Zeittafel).
+static func _ton(p: PackedFloat32Array, t0: float, hz: float, dauer: float) -> void:
+	var start := int(t0 * RATE)
+	for i in range(start, mini(p.size(), start + int(dauer * RATE))):
+		var t := float(i - start) / RATE
+		var huelle := smoothstep(0.0, 0.006, t) * (1.0 - smoothstep(dauer * 0.55, dauer, t))
+		p[i] += (sin(TAU * hz * t) * 0.7 + sin(TAU * hz * 2.0 * t) * 0.18 + sin(TAU * hz * 3.0 * t) * 0.07) * huelle
+
+
+## Getriebemotor: Die Drehzahl steigt, hält und fällt; Zahneingriff als Obertonreihe, darunter etwas Rauschen.
+static func _servo(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	var phase := 0.0
+	var a := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var lauf := smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(dauer - 0.3, dauer, t))
+		var hz := 150.0 + 330.0 * lauf
+		phase += hz / RATE
+		var x := sin(TAU * phase) * 0.5 + sin(TAU * phase * 2.0) * 0.28 + sin(TAU * phase * 7.0 + 0.4) * 0.16 + sin(TAU * phase * 13.0) * 0.07
+		a += (z.randf_range(-1.0, 1.0) - a) * 0.3
+		p[i] = (x * (0.75 + 0.25 * sin(TAU * 23.0 * t)) + a * 0.25) * lauf
+	Bahnklang._blech(p, dauer - 0.16, 620.0, 0.25, 40.0)
+
+
+## Lichtbogen: Knistern aus vielen kurzen Stößen über einem 100-Hz-Brummen, oben scharfes Rauschen.
+static func _schweissen(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	var a := 0.0
+	var b := 0.0
+	var knack := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		if z.randf() < 0.012:
+			knack = z.randf_range(0.5, 1.0)
+		knack *= 0.93
+		var r := z.randf_range(-1.0, 1.0)
+		a += (r - a) * 0.9
+		b += (a - b) * 0.25
+		var huelle := smoothstep(0.0, 0.01, t) * (1.0 - smoothstep(dauer - 0.12, dauer, t))
+		var brumm := signf(sin(TAU * 100.0 * t)) * 0.18
+		p[i] = ((a - b) * (0.45 + knack) + brumm * (0.6 + knack)) * huelle
+
+
+## Schlagschrauber: Der Motor läuft kurz, darüber acht harte Schläge, der letzte sitzt.
+static func _schrauber(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	var phase := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var lauf := smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(dauer - 0.14, dauer - 0.06, t))
+		phase += (260.0 + 380.0 * lauf) / RATE
+		p[i] = (sin(TAU * phase) * 0.3 + sin(TAU * phase * 3.0) * 0.2 + z.randf_range(-1.0, 1.0) * 0.12) * lauf
+	for k in 8:
+		Bahnklang._stoss(p, 0.06 + k * 0.042, 210.0, 0.5, 70.0, z)
+	Bahnklang._blech(p, dauer - 0.1, 1480.0, 0.5, 34.0)
+
+
+## Klammer: dumpfer Schlag auf Stahl, dann zischt die Druckluft ab.
+static func _riegel(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	Bahnklang._stoss(p, 0.0, 120.0, 0.9, 26.0, z)
+	Bahnklang._blech(p, 0.0, 410.0, 0.5, 22.0)
+	var a := 0.0
+	var b := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		a += (z.randf_range(-1.0, 1.0) - a) * 0.8
+		b += (a - b) * 0.2
+		p[i] += (a - b) * smoothstep(0.06, 0.1, t) * pow(maxf(1.0 - t / dauer, 0.0), 2.2) * 0.6
+
+
+## Freigabe: Riegel, dann zwei Töne (Quinte) mit etwas Blech dahinter.
+static func _fertig(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	Bahnklang._stoss(p, 0.0, 140.0, 0.7, 30.0, z)
+	Bahnklang._blech(p, 0.0, 520.0, 0.3, 26.0)
+	_ton(p, 0.18, 659.3, 0.34)
+	_ton(p, 0.46, 987.8, dauer - 0.5)
+	Bahnklang._blech(p, 0.46, 1975.5, 0.12, 9.0)
+
+
+## Ein leiser Ton, der eine Quarte steigt.
+static func _erkannt(p: PackedFloat32Array, dauer: float) -> void:
+	var phase := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		phase += lerpf(392.0, 523.3, smoothstep(0.0, dauer * 0.7, t)) / RATE
+		p[i] = (sin(TAU * phase) * 0.6 + sin(TAU * phase * 2.0) * 0.15) * smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(dauer * 0.5, dauer, t))
+
+
+## Schubdüse: Zündschlag, dann ein breites Fauchen mit tiefem Grollen, das flattert und hart abreißt.
+static func _schub(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	var a := 0.0
+	var b := 0.0
+	var c := 0.0
+	var ende := dauer - 0.5
+	for i in p.size():
+		var t := float(i) / RATE
+		var r := z.randf_range(-1.0, 1.0)
+		a += (r - a) * 0.55
+		b += (a - b) * 0.03
+		c += (r - c) * 0.012
+		var strahl := smoothstep(0.03, 0.16, t) * (1.0 - smoothstep(ende, ende + 0.12, t))
+		var flattern := 0.8 + 0.2 * sin(TAU * 31.0 * t + sin(TAU * 7.0 * t))
+		var nach := smoothstep(ende, ende + 0.1, t) * pow(maxf(1.0 - (t - ende) / 0.5, 0.0), 2.0)
+		p[i] = ((a - b) * 0.75 + c * 3.2) * strahl * flattern + (a - b) * nach * 0.2
+	Bahnklang._stoss(p, 0.02, 70.0, 1.1, 14.0, z)
+	Bahnklang._blech(p, ende + 0.08, 330.0, 0.2, 12.0)
+
+
+## Zwei Rotoren laufen hoch (leicht verstimmt, das schwebt) und pendeln sich ein.
+static func _drohne(p: PackedFloat32Array, dauer: float) -> void:
+	var ph1 := 0.0
+	var ph2 := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var lauf := smoothstep(0.0, 0.7, t)
+		var hz := 70.0 + 190.0 * lauf + 14.0 * sin(TAU * 1.7 * t) * lauf
+		ph1 += hz / RATE
+		ph2 += hz * 1.031 / RATE
+		var x := 0.0
+		for k in range(1, 7):
+			x += (sin(TAU * ph1 * k) + sin(TAU * ph2 * k + 0.7)) / (k * 1.3)
+		p[i] = x * 0.3 * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(dauer - 0.45, dauer, t))

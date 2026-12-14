@@ -149,7 +149,7 @@ const RAEUME_ROH := [
 	{"name": "gang_ruestkammer", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -3, 3, 3), "hoehe": 3.6, "boden": "stahl", "gang": true, "linien": false},
 	{"name": "ruestkammer", "bereich": WERKSTATT, "rechteck": Rect2(-11, -15, 22, 12), "hoehe": 6.0, "boden": "stahl", "linien": false},
 	{"name": "gang_anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-1.5, -17, 3, 2), "hoehe": 3.2, "boden": "labor", "gang": true, "linien": false},
-	{"name": "anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-6, -25, 12, 8), "hoehe": 6.5, "boden": "labor", "linien": false},
+	{"name": "anzugraum", "bereich": WERKSTATT, "rechteck": Rect2(-8, -28, 16, 11), "hoehe": 7.0, "boden": "labor", "linien": false},
 	# Westseite des Rings: Brecherhalle, Stimmlabor, Lazarett (die Stollen dazwischen sind roher Fels, darin das Gleis)
 	{"name": "stollen_west", "bereich": BRECHER, "rechteck": Rect2(-14, 0.25, 4, 3.5), "hoehe": 3.8, "boden": "fels", "gang": true, "fels": true, "linien": false},
 	{"name": "brecherhalle", "bereich": BRECHER, "rechteck": Rect2(-32, -6, 18, 18), "hoehe": 10.0, "boden": "werk", "linien": false},

@@ -49,6 +49,7 @@ func _alle() -> void:
 	teste_run()
 	teste_schicht()
 	teste_werk()
+	teste_anzugraum()
 	teste_schleusen()
 	teste_verwaltung()
 	teste_grusel()
@@ -1141,6 +1142,54 @@ func teste_geisterschicht() -> void:
 	nahe(Geisterschicht.akku_nach(100.0, 10.0, true, false, Kopflampe.AUFGERUESTET["verbrauch"]),
 		100.0 - Geisterschicht.VERBRAUCH * 10.0 * float(Kopflampe.AUFGERUESTET["verbrauch"]), "mit Anzugmodul zehrt die Lampe weniger")
 	nahe(Geisterschicht.akku_nach(10.0, 2.0, false, true, 0.5), 10.0 + Geisterschicht.KURBELN * 2.0, "… die Kurbel lädt gleich schnell")
+
+
+## Anzugraum: Die Werkzeugarme des Gerüsts erreichen ihr Ziel, die Prüfstrecke stoppt die Zeit.
+func teste_anzugraum() -> void:
+	var schulter := Vector3(1.0, 2.76, 1.0)
+	for ziel: Vector3 in [Vector3(0.3, 1.4, 0.3), Vector3(0.1, 1.1, 0.5), Vector3(0.4, 1.65, -0.1)]:
+		var w := Anzuggeruest.greifen(schulter, ziel)
+		pruefe(Anzuggeruest.spitze(schulter, w).distance_to(ziel) < 0.02, "Werkzeugarm erreicht sein Ziel %s" % ziel)
+		pruefe(w.z > 0.0 and w.z < PI, "der Ellbogen beugt nach unten (%.2f)" % w.z)
+	var fern := Anzuggeruest.greifen(schulter, Vector3(0, -3.0, 0))
+	pruefe(Anzuggeruest.spitze(schulter, fern).distance_to(schulter) <= Anzuggeruest.ARM_OBER + Anzuggeruest.ARM_UNTER, "zu ferne Ziele: der Arm streckt sich nur")
+	for i in Anzuggeruest.WINKEL.size():
+		var w := deg_to_rad(float(Anzuggeruest.WINKEL[i]))
+		var s := Vector3(Anzuggeruest.RING_RADIUS * cos(w), Anzuggeruest.RING_HOEHE - Anzuggeruest.SCHULTER, Anzuggeruest.RING_RADIUS * sin(w))
+		var ziel := Vector3(cos(w) * 0.5, 0, sin(w)).normalized() * Anzuggeruest.ABSTAND + Vector3(0.4, float(Anzuggeruest.HOEHEN[i]) - 0.1, 0)
+		pruefe(Anzuggeruest.spitze(s, Anzuggeruest.greifen(s, ziel)).distance_to(ziel) < 0.05, "Arm %d reicht bis an den Anzug, auch wenn man am Rand steht" % i)
+	var takte_ok := true
+	for t: Array in Anzuggeruest.TAKTE:
+		takte_ok = takte_ok and Anzugklang.ARTEN.has(t[1]) and float(t[0]) < Anzuggeruest.DAUER
+	pruefe(takte_ok and Anzuggeruest.WERKZEUGE.size() == Anzuggeruest.WINKEL.size(), "jeder Takt der Show hat seinen Klang, jeder Arm sein Werkzeug")
+	# Prüfstrecke: ein Punkt läuft durch die Tore
+	var p := Pruefstrecke.new()
+	var zeiten: Array = []
+	p.gemessen.connect(func(z: float): zeiten.append(z))
+	p.messen(Vector3(0, 1.6, 1.0), 0.1)
+	p.messen(Vector3(0, 1.6, 0.2), 0.1)
+	pruefe(not p.laeuft, "vor dem Starttor läuft keine Zeit")
+	var z := 0.2
+	while z > -Pruefstrecke.LAENGE - 0.5:
+		z -= 0.5
+		p.messen(Vector3(0.3, 1.6, z), 0.1)
+	pruefe(zeiten.size() == 1 and not p.laeuft, "ein Lauf durch alle Tore wird einmal gestoppt")
+	nahe(p.bestzeit, 1.8, "Zeit vom Starttor bis zum Ziel (18 Schritte nach dem Start)")
+	pruefe(Pruefstrecke.zeit_text(2.4137) == "2,41", "die Tafel zeigt Hundertstel mit Komma")
+	p.messen(Vector3(0, 1.6, 1.0), 0.1)
+	p.messen(Vector3(0, 1.6, -0.5), 0.1)
+	p.messen(Vector3(2.5, 1.6, -1.0), 0.1)
+	pruefe(not p.laeuft and zeiten.size() == 1 and is_equal_approx(p.bestzeit, 1.8), "wer die Bahn verlässt, bricht ab: die Bestzeit bleibt")
+	p.messen(Vector3(0, 1.6, 1.0), 0.1)
+	z = 1.0
+	while z > -Pruefstrecke.LAENGE - 0.5:
+		z -= 1.0
+		p.messen(Vector3(0, 1.6, z), 0.1)
+	pruefe(zeiten.size() == 2 and p.bestzeit < 1.2, "ein schnellerer Lauf setzt die Bestzeit (%.2f)" % p.bestzeit)
+	p.free()
+	for text: String in Ruestkammer.MARK_NAMEN.values():
+		pruefe(Englisch.TEXTE.has(text), "%s auf Englisch" % text)
+	pruefe(Englisch.TEXTE.has("Schubdüsen zünden (Probelauf)") and Englisch.TEXTE.has("Düsen kühlen ab"), "Schubstand auf Englisch")
 
 
 ## Anzug: Kopflampe als Modul, Prallschild (Ladungen, Nachglühen, Bruch), Griff an den Helm.
@@ -3407,7 +3456,7 @@ func teste_chor() -> void:
 	pruefe(Chorwerk.ende_text(Chor.Ende.SCHWEIGT).contains(str(Chor.ZAEHLWERK)), "das Zählwerk zeigt 5")
 	pruefe(Chor.sender_resonanz("", 0, "echo") == ["echo", 1], "ohne Resonanz stimmt der Sender Stufe I")
 	pruefe(Chor.sender_resonanz("zeitriss", 1, "echo") == ["zeitriss", 2], "mit Resonanz eine Stufe höher, dieselbe Art")
-	pruefe(Chor.sender_resonanz("zeitriss", Resonanz.STUFEN, "echo").is_empty(), "volle Resonanz: nichts zu stimmen")
+	pruefe(Chor.sender_resonanz("zeitriss", 4, "echo") == ["zeitriss", 5] and Chor.sender_resonanz("zeitriss", Waffenleiter.STUFEN, "echo").is_empty(), "eine Stufe der Waffenleiter mehr, auf Stufe X nichts zu stimmen")
 	for kennung: String in Chorwerk.FUNK:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
 
