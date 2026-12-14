@@ -5,8 +5,12 @@ extends Einrichtung
 ## Rüstkammer (Bereich WERKSTATT): In der Mitte steht die Resonanzkammer als Bühne unter einem Lichtrahmen, im Westen
 ## die Werkbank für Aufsätze und die Schießbahn zum Einschießen, im Osten die Waffenausgabe hinter Gitter mit allen
 ## Waffen des Bunkers als Schaustücken, dazu Wandwaffe, Munitionskiste, Kern-Granaten und eine Rohrpost-Station.
-## Anzugraum (dahinter, durch die Dekon-Schleuse): die Anzugstation unter dem Lichtring, links und rechts Anzüge in
-## Glasröhren, Prüfstand, Sauerstoff. Eine Sackgasse ohne Einstieg: gut zu halten, schlecht zu verlassen.
+## Anzugraum (dahinter, durch die Dekon-Schleuse): ein Hauptort der Partie. In der Achse vom Eingang das Anzuggerüst
+## mit vier Werkzeugarmen unter dem Lichtring, dahinter die Anzugstation; an der Nordwand die Röhren für Mark II bis V,
+## im Westen die Prüfstrecke für Schubdüsen mit Zeitmessung und dem Schubstand, im Osten das Drohnen-Dock und der
+## Sauerstoff. Alles aus Blender (blender/bunker/anzugraum.py). Eine Sackgasse ohne Einstieg: gut zu halten, schlecht
+## zu verlassen. Was Mark II bis V braucht, hängt in bunker.anker (anzuggeruest, drohnendock, pruefstrecke, schubstand)
+## und an der Anzugstation (mark_setzen, geruest).
 ## Orte über _ort (Meter von der West- bzw. Nordwand, negativ von Ost bzw. Süd).
 
 const BERNSTEIN := Color(1.0, 0.68, 0.3)
@@ -33,10 +37,10 @@ func alles() -> void:
 	_dekon()
 	_in("anzugraum")
 	_station()
-	_roehren()
-	_pruefstand()
-	_sauerstoff()
-	_bank_und_gefallener()
+	_mark_roehren()
+	_pruefstrecke()
+	_drohnendock()
+	_sauerstoff_und_bank()
 	_anzug_am_kran()
 	_licht_anzugraum()
 
@@ -253,139 +257,138 @@ func _dekon() -> void:
 	licht.neonroehre(_ort(b / 2.0, 3.0, _r.size.y / 2.0), true, false, false, true, Color(0.8, 0.92, 1.0), 1.8, 7.0)
 
 
-# --- Anzugraum: 16,8 × 11,2 m, 6,5 m hoch. Einziger Zugang ist die Dekon-Schleuse im Süden --------------------------
+# --- Anzugraum: 22,4 × 15,4 m, 7 m hoch. Einziger Zugang ist die Dekon-Schleuse im Süden ----------------------------
 
-## Anzugstation an der Nordwand, davor das markierte Feld, darüber der Lichtring, links und rechts Ladesäulen.
+const GERUEST_ABSTAND := 4.6                ## Mitte des Anzuggerüsts vor der Nordwand
+const MARK_NAMEN := {2: "MARK II · SCHUBDÜSEN", 3: "MARK III · SCHULTERDROHNE", 4: "MARK IV · SCHILDKUPPEL", 5: "MARK V · ÜBERLADUNG"}
+const MARK_ORTE := {2: -6.0, 3: -3.6, 4: 3.6, 5: 6.0}   ## Meter neben der Raummitte, an der Nordwand
+const BAHN_X := 2.2                         ## Mitte der Prüfstrecke vor der Westwand
+const BAHN_START := 12.0                    ## Starttor vor der Nordwand (die Strecke läuft nach Norden)
+
+## Anzugstation an der Nordwand, davor das Anzuggerüst unter dem Lichtring, dazwischen das markierte Feld.
 func _station() -> void:
 	var mx := _r.size.x / 2.0
-	bunker.anzugstation_aufstellen(_wand("n", mx), Vector3(0, 0, 1))
+	var station := bunker.anzugstation_aufstellen(_wand("n", mx), Vector3(0, 0, 1))
+	var geruest := station.geruest_bauen(bau, GERUEST_ABSTAND)
 	bunker.anker["anzugstation"] = _ort(mx, 0, 1.6)
-	var feld := _ort(mx, 0.012, 2.1)
-	bau.block(feld, Vector3(5.4, 0.02, 3.8), Stoffe.metall(Color(0.12, 0.13, 0.14), 0.5, 0.65), false, 0.0, false)
-	for x in [-2.7, 2.7]:
-		bau.block(feld + Vector3(x, 0.006, 0), Vector3(0.16, 0.022, 3.8), Stoffe.warnstreifen(), false, 0.0, false)
-	bau.block(feld + Vector3(0, 0.006, 1.9), Vector3(5.56, 0.022, 0.16), Stoffe.warnstreifen(), false, 0.0, false)
+	bunker.anker["anzuggeruest"] = geruest
+	# Feld zwischen Station und Gerüst: dunkles Blech, Warnkanten, Laufstreifen vom Eingang bis vor die Vitrinen
+	var blech := Stoffe.riffelblech(Color(0.12, 0.13, 0.14))
+	bau.block(_ort(mx, 0.01, 1.75), Vector3(4.4, 0.016, 2.5), blech, false, 0.0, false)
+	for x in [-2.2, 2.2]:
+		bau.block(_ort(mx + x, 0.014, 1.75), Vector3(0.14, 0.02, 2.5), Stoffe.warnstreifen(), false, 0.0, false)
+	var streifen := Stoffe.farbe(Color(0.78, 0.4, 0.08), 0.6)
+	for x in [-0.9, 0.9]:
+		bau.block(_ort(mx + x, 0.009, (GERUEST_ABSTAND + 1.7 + _r.size.y) / 2.0), Vector3(0.09, 0.012, _r.size.y - GERUEST_ABSTAND - 1.7), streifen, false, 0.0, false)
+	_schild("AUFRÜSTUNG", _ort(mx, 0.02, GERUEST_ABSTAND + 2.3), Vector3(0, 1, 0), 0.0045, Color(0.78, 0.4, 0.08, 0.85), "schablone").rotation = Vector3(-PI / 2.0, 0, 0)
+	# Kabelstränge vom Querhaupt des Gerüsts und von der Krone der Station hinauf zur Decke
+	var h: float = _raum.hoehe
+	var gummi := Stoffe.farbe(Color(0.06, 0.06, 0.07), 0.9)
 	for s in [-1.0, 1.0]:
-		var fuss := _ort(mx + s * 2.4, 0, 0.34)
-		bau.block(fuss + Vector3(0, 2.1, 0), Vector3(0.62, 4.2, 0.62), _rahmen, true)
-		bau.block(fuss + Vector3(0, 2.0, 0.315), Vector3(0.1, 3.2, 0.02), _blau, false, 0.0, false)
-		bau.block(fuss + Vector3(0, 0.5, 0.32), Vector3(0.42, 0.5, 0.03), Stoffe.warnstreifen(), false, 0.0, false)
-		bau.block(fuss + Vector3(0, 4.25, 0), Vector3(0.74, 0.1, 0.74), _dunkel, false, 0.0, false)
-		_rohr(fuss + Vector3(0, 4.3, 0.1), _ort(mx + s * 1.9, 4.5, 2.2), 0.05, Stoffe.farbe(Color(0.08, 0.08, 0.09), 0.9))
-	# Lichtring: Rahmen an vier Stangen, darunter Leuchtfelder, in der Mitte die Lampe
-	var ring := _ort(mx, 4.5, 2.2)
-	var hell := Stoffe.leucht(Color(0.85, 0.92, 1.0), 2.2)
-	for s in [-1.9, 1.9]:
-		bau.block(ring + Vector3(0, 0, s), Vector3(3.96, 0.16, 0.16), _dunkel, false, 0.0, false)
-		bau.block(ring + Vector3(s, 0, 0), Vector3(0.16, 0.16, 3.96), _dunkel, false, 0.0, false)
-		bau.block(ring + Vector3(0, -0.09, s), Vector3(3.2, 0.03, 0.1), hell, false, 0.0, false)
-		bau.block(ring + Vector3(s, -0.09, 0), Vector3(0.1, 0.03, 3.2), hell, false, 0.0, false)
-	for x in [-1.9, 1.9]:
-		for z in [-1.9, 1.9]:
-			_rohr(ring + Vector3(x, 0, z), ring + Vector3(x, float(_raum.hoehe) - 4.5, z), 0.03, _dunkel)
-	licht.haengelampe(ring + Vector3(0, 0.1, 0), true, false, 8.0, 62.0)
-	_schild("ANZUGRAUM", _wand("n", mx, 5.3) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.013, Color(0.85, 0.82, 0.72, 0.75))
-	_leuchtkasten("AUSGABE · PRÜFUNG · AUFRÜSTUNG", _wand("n", mx, 3.3), Vector3(0, 0, 1), 4.4, Color(1.0, 0.55, 0.2), 0.4)
+		_rohr(_ort(mx + s * 0.2, 4.5, GERUEST_ABSTAND - 0.5), _ort(mx + s * 0.2, h, GERUEST_ABSTAND - 1.2), 0.05, gummi)
+		_rohr(_ort(mx + s * 1.28, 4.6, GERUEST_ABSTAND - 0.7), _ort(mx + s * 1.1, h, GERUEST_ABSTAND - 1.6), 0.045, gummi)
+	_schild("ANZUGRAUM", _wand("n", mx, 5.75) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.013, Color(0.85, 0.82, 0.72, 0.75))
+	_leuchtkasten("AUSGABE · PRÜFUNG · AUFRÜSTUNG", _wand("n", mx, 3.95), Vector3(0, 0, 1), 4.4, Color(1.0, 0.55, 0.2), 0.4)
 
 
-## Sechs Glasröhren an West- und Ostwand: Anzüge im Schwebelicht. Röhre 4 ist leer, in Röhre 6 hängt der Anzug schief.
-func _roehren() -> void:
-	var nr := 0
-	for seite in ["w", "o"]:
-		var s := 1.0 if seite == "w" else -1.0
-		var glut: StandardMaterial3D = Stoffe.leucht(Color(0.35, 0.95, 0.85), 1.5)
-		for z in [1.7, 4.1, 6.5]:
-			nr += 1
-			var fuss := _ort(s * 1.15, 0, z)
-			var leer := nr == 4
-			var farbe: Material = Stoffe.leucht(Color(1.0, 0.15, 0.08), 2.2) if leer else glut
-			_glasroehre(fuss, 0.62, 3.0)
-			bau.zylinder(fuss + Vector3(0, 0.31, 0), 0.52, 0.03, farbe, Vector3.UP, false, 16)
-			bau.zylinder(fuss + Vector3(0, 2.74, 0), 0.52, 0.03, farbe, Vector3.UP, false, 16)
-			_fertig_schild("%02d" % nr, fuss + Vector3(s * 0.75, 0.16, 0), Vector3(s, 0, 0), 0.0024, Color(0.9, 0.85, 0.6))
-			_rohr(fuss + Vector3(-s * 0.3, 2.9, 0), fuss + Vector3(-s * 1.1, 4.0, 0), 0.06, _dunkel)
-			if leer:
-				bau.block(fuss + Vector3(s * 0.9, 0.012, 0.5), Vector3(0.5, 0.01, 0.34), Stoffe.glas(Color(0.8, 0.9, 0.95, 0.4)), false, 25.0, false)
-				continue
-			_schutzanzug(fuss + Vector3(0, 0.36, 0), 90.0 * s + (22.0 if nr == 6 else 0.0), Color(0.3, 1.0, 0.45) if nr != 2 else Color(1.0, 0.7, 0.1))
-		_glimmen(_ort(s * 2.3, 1.9, 4.1), Color(0.35, 0.95, 0.85), 2.6, 8.0, glut, 0.25)
-		_rohr(_ort(s * 0.05, 4.0, 0.6), _ort(s * 0.05, 4.0, 7.6), 0.09, _dunkel)
+## Vier Röhren an der Nordwand: die Anzüge der Stufen Mark II bis V hinter Milchglas, bis die Stufe erreicht ist
+## (Anzugstation.mark_setzen). Jede zeigt den Anzug mit allen Ausbausätzen bis zu ihrer Stufe.
+func _mark_roehren() -> void:
+	var mx := _r.size.x / 2.0
+	var station := bunker.anzugstation
+	for stufe: int in MARK_ORTE:
+		var fuss := _ort(mx + float(MARK_ORTE[stufe]), 0, 1.2)
+		var glas := StandardMaterial3D.new()
+		glas.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glas.cull_mode = BaseMaterial3D.CULL_DISABLED
+		glas.metallic_specular = 0.9
+		var ring := Stoffe.leucht(Anzugstation.ROEHRE_GESPERRT, 1.1)
+		var glut := Stoffe.leucht(Color(1.0, 0.5, 0.14) if stufe < 4 else (Color(0.4, 0.9, 1.0) if stufe == 4 else Color(1.0, 0.25, 0.1)), 0.5)
+		var roehre := _req("anzug_roehre", fuss, 0.0, {"glas-roehre": glas, "leucht-roehre": ring}, true, Vector3.ONE,
+			AABB(Vector3(-0.86, 0, -0.86), Vector3(1.72, 3.15, 1.72)))
+		if roehre:
+			roehre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # das Glas wirft sonst einen vollen Schatten
+		_req("anzug_puppe", fuss + Vector3(0, 0.0, 0), 0.0, {}, false)
+		for satz in range(2, stufe + 1):
+			_req("anzug_mark%d" % satz, fuss, 0.0, {"leucht-mark": glut}, false)
+		_fertig_schild(MARK_NAMEN[stufe], fuss + Vector3(0, 0.2, 0.812), Vector3(0, 0, 1), 0.0011, Color(0.9, 0.85, 0.6))
+		station.roehre_anmelden(stufe, glas, ring, glut)
+	# Sammelrohr über den Röhren, je Paar ein Glimmen in der Farbe der Röhren
+	for s in [-1.0, 1.0]:
+		_rohr(_ort(mx + s * 2.6, 3.76, 0.3), _ort(mx + s * 7.0, 3.76, 0.3), 0.08, _dunkel)
+		_glimmen(_ort(mx + s * 4.8, 1.9, 2.5), Color(0.9, 0.5, 0.35), 2.0, 7.0, null, 0.3)
 
 
-## Prüfstand an der Südwand im Westen: Tisch mit Handschuhkasten, darin ein Anzugarm, Messschirm, Werkzeug.
-func _pruefstand() -> void:
-	var m := _ort(3.2, 0, -0.5)
-	bau.block(m + Vector3(0, 0.45, 0), Vector3(3.0, 0.9, 0.9), _rahmen, true)
-	bau.block(m + Vector3(0, 0.92, 0), Vector3(3.06, 0.05, 0.96), _blech, false, 0.0, false)
-	bau.block(m + Vector3(-0.6, 1.3, 0), Vector3(1.2, 0.7, 0.7), Stoffe.glas(Color(0.7, 0.85, 0.9, 0.16)), false, 0.0, false)
-	for x in [-1.2, 0.0]:
-		bau.block(m + Vector3(x, 1.3, 0), Vector3(0.04, 0.74, 0.74), _rahmen, false, 0.0, false)
-	bau.block(m + Vector3(-0.6, 1.06, 0), Vector3(0.8, 0.16, 0.18), Stoffe.farbe(ORANGE, 0.7), false, 0.0, false)
-	bau.block(m + Vector3(-0.12, 1.07, 0), Vector3(0.22, 0.2, 0.2), _dunkel, false, 0.0, false)
-	bau.block(m + Vector3(0.8, 1.4, 0.2), Vector3(0.9, 0.6, 0.08), _dunkel, false, 0.0, false)
-	bau.block(m + Vector3(0.8, 1.4, 0.155), Vector3(0.8, 0.5, 0.01), Stoffe.leucht(Color(0.25, 0.9, 0.5), 1.2), false, 0.0, false)
-	_werkzeugtafel(_wand("s", 3.2, 2.3) + Vector3(0, 0, -0.02), Vector3(0, 0, -1))
-	_schild("PRÜFSTAND", _wand("s", 3.2, 3.2) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.005, Color(0.9, 0.86, 0.7, 0.85), "email")
+## Prüfstrecke im Westen: Bahn mit drei Lichttoren und Prallwand (Zeitmessung), an der Südwand der Schubstand.
+func _pruefstrecke() -> void:
+	var strecke := Pruefstrecke.new()
+	bunker.add_child(strecke)
+	strecke.aufstellen(bau, bunker, _ort(BAHN_X, 0, BAHN_START), Vector3(0, 0, -1), bau.ebene, -1.0, BAHN_X)
+	bunker.anker["pruefstrecke"] = strecke
+	var stand := Schubstand.new()
+	bunker.add_child(stand)
+	stand.aufstellen(bau, bunker, _wand("s", 6.7), Vector3(0, 0, -1), bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
+	bunker.anker["schubstand"] = stand
+	_schild("PRÜFSTRECKE · SCHUBDÜSEN", _wand("w", 7.5, 5.2) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0075, Color(0.85, 0.82, 0.72, 0.75))
+	_schild("ERST BREMSEN, DANN DIE WAND.", _wand("w", 4.2, 1.7) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0028, Color(0.9, 0.86, 0.7, 0.75), "email")
+	_schild("SCHUBSTAND · NICHT IN DEN STRAHL TRETEN", _wand("s", 6.7, 2.75) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0028, Color(0.9, 0.86, 0.7, 0.8), "email")
+	_werkzeugtafel(_wand("s", 3.2, 1.9) + Vector3(0, 0, -0.02), Vector3(0, 0, -1))
+	# Brandspuren vor der Strahlhaube
+	_fleck(_ort(4.4, 0, -1.5), Vector2(1.6, 1.0), 20.0)
 
 
-## Sauerstoffflaschen im Gestell an der Südwand im Osten, darüber ein Brett mit Helmen.
-func _sauerstoff() -> void:
-	var m := _ort(-3.2, 0, -0.32)
-	var weiss := Stoffe.farbe(Color(0.8, 0.8, 0.76), 0.5)
-	var kappe := Stoffe.farbe(Color(0.15, 0.3, 0.6), 0.5)
-	for i in 7:
-		var x := -1.35 + i * 0.45
-		bau.zylinder(m + Vector3(x, 0.75, 0), 0.15, 1.3, weiss, Vector3.UP, false, 12)
-		bau.zylinder(m + Vector3(x, 1.47, 0), 0.07, 0.14, kappe, Vector3.UP, false, 10)
-	for y in [0.5, 1.15]:
-		bau.block(m + Vector3(0, y, -0.2), Vector3(3.2, 0.06, 0.04), _rahmen, false, 0.0, false)
-	for x in [-1.62, 1.62]:
-		bau.block(m + Vector3(x, 0.8, 0), Vector3(0.06, 1.6, 0.56), _rahmen, false, 0.0, false)
-	bau.block(m + Vector3(0, 0.05, 0), Vector3(3.3, 0.1, 0.6), _dunkel, false, 0.0, false)
-	bau.block(m + Vector3(0, 2.0, 0.08), Vector3(3.3, 0.05, 0.42), _blech, false, 0.0, false)
-	for i in 4:
-		var h := m + Vector3(-1.2 + i * 0.8, 2.2, 0.08)
-		bau.block(h, Vector3(0.34, 0.34, 0.32), Stoffe.farbe(Color(0.82, 0.8, 0.74), 0.6), false, (i - 1.5) * 9.0, false)
-		bau.block(h + Vector3(0, 0.02, -0.165), Vector3(0.26, 0.16, 0.01), Stoffe.metall(Color(0.05, 0.07, 0.09), 0.15, 0.9), false, 0.0, false)
-	bau.kollision(Transform3D(Basis.IDENTITY, m + Vector3(0, 0.9, 0)), Vector3(3.3, 1.8, 0.6))
-	_schild("O₂", m + Vector3(0, 2.9, 0.29), Vector3(0, 0, -1), 0.012, Color(0.6, 0.75, 0.95, 0.8), "druck")
+## Drohnen-Dock an der Ostwand: Die Schulterdrohne lädt im Ring und schaut dem nach, der vorbeikommt.
+func _drohnendock() -> void:
+	var dock := Drohnendock.new()
+	bunker.add_child(dock)
+	dock.aufstellen(bau, bunker, _wand("o", 5.0), Vector3(-1, 0, 0), bau.ebene)
+	bunker.anker["drohnendock"] = dock
+	_leuchtkasten("DROHNEN-DOCK", _wand("o", 5.0, 3.25), Vector3(-1, 0, 0), 2.2, Color(0.45, 0.85, 1.0), 0.36)
+	_schild("SCHULTERDROHNE · PROTOTYP 3", _wand("o", 5.0, 2.86) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0024, Color(0.9, 0.86, 0.7, 0.8), "email")
+	bau.block(_ort(-1.0, 0.01, 5.0), Vector3(2.0, 0.016, 2.2), Stoffe.riffelblech(Color(0.12, 0.13, 0.14)), false, 0.0, false)
+	for z in [-1.1, 1.1]:
+		bau.block(_ort(-1.0, 0.014, 5.0 + z), Vector3(2.0, 0.02, 0.1), Stoffe.warnstreifen(), false, 0.0, false)
+	_glimmen(_ort(-1.6, 2.1, 5.0), Color(0.5, 0.88, 1.0), 3.0, 6.5, null, 0.3)
+	# Spinde der Schicht und die Bank zum Anlegen
+	_spinde(_wand("o", 9.0), Vector3(-1, 0, 0))
+	_spinde(_wand("o", 11.0), Vector3(-1, 0, 0), true)
 
 
-## Bank mit Stiefeln und Helm; daneben einer, der es nicht mehr in den Anzug geschafft hat.
-func _bank_und_gefallener() -> void:
-	var m := _ort(4.4, 0, 8.0)
-	bau.block(m + Vector3(0, 0.44, 0), Vector3(2.8, 0.06, 0.5), Stoffe.holz(Color(0.4, 0.3, 0.2)), false)
-	for x in [-1.2, 1.2]:
-		bau.block(m + Vector3(x, 0.21, 0), Vector3(0.06, 0.42, 0.46), _rahmen, false, 0.0, false)
-	bau.kollision(Transform3D(Basis.IDENTITY, m + Vector3(0, 0.24, 0)), Vector3(2.8, 0.48, 0.5))
-	for i in 3:
-		for s in [-0.12, 0.12]:
-			bau.block(m + Vector3(-1.0 + i * 0.5 + s, 0.6, 0.02), Vector3(0.16, 0.26, 0.3), _dunkel, false, i * 7.0, false)
-	bau.block(m + Vector3(0.95, 0.64, 0), Vector3(0.34, 0.34, 0.32), Stoffe.farbe(Color(0.82, 0.8, 0.74), 0.6), false, 25.0, false)
-	var g := _ort(-4.2, 0, 8.4)
-	var anzug := Stoffe.farbe(ORANGE, 0.7)
-	bau.block(g + Vector3(0, 0.14, 0), Vector3(0.55, 0.26, 0.75), anzug, false, 35.0, false)
-	bau.block(g + Vector3(-0.5, 0.11, 0.55), Vector3(0.22, 0.2, 0.8), anzug, false, 60.0, false)
-	bau.block(g + Vector3(-0.1, 0.11, 0.75), Vector3(0.22, 0.2, 0.8), anzug, false, 20.0, false)
-	bau.block(g + Vector3(0.5, 0.1, -0.35), Vector3(0.18, 0.18, 0.7), anzug, false, 80.0, false)
-	bau.block(g + Vector3(0.9, 0.17, -0.9), Vector3(0.34, 0.34, 0.32), Stoffe.farbe(Color(0.82, 0.8, 0.74), 0.6), false, 130.0, false)
-	bau.modell(PROPS + "blood_3.gltf", g + Vector3(0.2, 0.0, -0.1), 70.0, 1.1, false)
+## Sauerstoffgestell mit Hauben an der Südwand im Osten, daneben an der Ostwand die Bank zum Anlegen.
+func _sauerstoff_und_bank() -> void:
+	_req("anzug_sauerstoff", _wand("s", -5.4), 180.0)
+	_schild("O₂", _wand("s", -5.4, 3.2) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.012, Color(0.6, 0.75, 0.95, 0.8), "druck")
+	_req("hallenbank", _ort(-2.2, 0, 10.0), 90.0)
+	_schild("ANZUG ZU? VISIER ZU? DANN ERST DIE TÜR.", _wand("s", _r.size.x / 2.0, 3.5) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0036, Color(0.9, 0.86, 0.7, 0.75), "email")
+	_schalter(_wand("s", _r.size.x / 2.0 + 2.6, 1.35), Vector3(0, 0, -1), BunkerPlan.WERKSTATT)
 
 
-## Unter der Decke hängt ein Anzug am Wartungskran: Man läuft darunter durch.
+## Unter der Decke läuft ein Wartungskran quer durch den Raum, am Haken hängt ein Anzug: Man läuft darunter durch.
 func _anzug_am_kran() -> void:
 	var h: float = _raum.hoehe
 	var mx := _r.size.x / 2.0
-	bau.block(_ort(mx, h - 0.5, 6.6), Vector3(_r.size.x, 0.22, 0.18), _stahl, false)
-	var haken := _ort(mx + 0.6, h - 0.75, 6.6)
-	bau.block(haken, Vector3(0.5, 0.3, 0.5), Stoffe.farbe(Color(0.72, 0.56, 0.1), 0.6), false, 0.0, false)
-	_rohr(haken, haken + Vector3(0, -0.6, 0), 0.02, _dunkel)
-	_schutzanzug(haken + Vector3(0, -2.85, 0), 168.0, Color(1.0, 0.15, 0.08))
+	bau.block(_ort(mx, h - 0.5, 10.2), Vector3(_r.size.x, 0.24, 0.2), _stahl, false)
+	var haken := _ort(mx + 4.4, h - 0.78, 10.2)
+	bau.block(haken, Vector3(0.6, 0.32, 0.5), Stoffe.farbe(Color(0.72, 0.56, 0.1), 0.6), false, 0.0, false)
+	_rohr(haken, haken + Vector3(0, -1.2, 0), 0.02, _dunkel)
+	_req("anzug_puppe", haken + Vector3(0, -3.56, 0), 164.0, {}, false)
 
 
+## Lichtstimmung: kaltes Arbeitslicht aus dem Lichtring über dem Gerüst, Neon über der Prüfstrecke und im Osten,
+## dazu das Glimmen der Röhren und des Docks. Nur der Strahler im Ring wirft Schatten.
 func _licht_anzugraum() -> void:
 	var h: float = _raum.hoehe
-	licht.neonroehre(_ort(4.6, h - 0.3, 8.4), false, false, true, true, Color(0.82, 0.92, 1.0), 4.5, 15.0)
-	licht.neonroehre(_ort(-4.6, h - 0.3, 8.4), false, false, false, true, Color(0.82, 0.92, 1.0), 4.5, 15.0)
-	licht.notlampe(_wand("s", 6.0, 3.2) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))
-	_schild("ANZUG ZU? VISIER ZU? DANN ERST DIE TÜR.", _wand("s", _r.size.x / 2.0, 3.4) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0036, Color(0.9, 0.86, 0.7, 0.75), "email")
+	var mx := _r.size.x / 2.0
+	var ring := _ort(mx, 5.2, GERUEST_ABSTAND)
+	_req("anzug_lichtring", ring, 0.0, {}, false)
+	var birne := Requisit.leuchtstoff("anzug_lichtring", "leucht-birne")
+	_strahler(ring + Vector3(0, 0.2, 0), _ort(mx, 0, GERUEST_ABSTAND), 9.0, 58.0, Color(0.85, 0.93, 1.0), true, true, birne)
+	_glimmen(ring + Vector3(0, -0.6, 0), Color(0.85, 0.93, 1.0), 1.4, 9.0, null, 0.0)
+	licht.neonroehre(_ort(BAHN_X, h - 0.4, 4.5), false, false, false, true, Color(0.82, 0.92, 1.0), 4.0, 13.0)
+	licht.neonroehre(_ort(BAHN_X, h - 0.4, 10.0), false, false, true, true, Color(0.82, 0.92, 1.0), 4.0, 13.0)
+	licht.neonroehre(_ort(-3.4, h - 0.4, 10.0), false, false, false, true, Color(0.82, 0.92, 1.0), 4.0, 13.0)
+	licht.neonroehre(_ort(6.7, h - 0.4, -2.2), true, false, false, true, Color(0.82, 0.92, 1.0), 3.4, 11.0)
+	licht.neonroehre(_ort(-5.4, h - 0.4, -2.2), true, false, false, true, Color(0.82, 0.92, 1.0), 3.4, 11.0)
+	# die Prallwand steht im Kegel eines Strahlers ohne Schatten
+	_strahler(_ort(BAHN_X, 5.4, 4.4), _ort(BAHN_X, 1.2, 0.9), 6.0, 34.0, Color(1.0, 0.9, 0.75), true, false)
+	licht.notlampe(_wand("s", _r.size.x / 2.0 - 2.6, 3.2) + Vector3(0, 0, -0.07), Vector3(0, 0, -1))

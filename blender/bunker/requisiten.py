@@ -24,6 +24,7 @@ import technik  # noqa: E402,F401
 import oben  # noqa: E402,F401
 import chef  # noqa: E402,F401
 import anzug  # noqa: E402,F401
+import anzugraum  # noqa: E402,F401
 import stimmwerk  # noqa: E402,F401
 import grube  # noqa: E402,F401
 import stationen  # noqa: E402,F401
