@@ -3588,6 +3588,12 @@ func teste_ruestwerk(b: Bunker, w: Waffe) -> void:
 	sp.velocity = Vector3.ZERO
 	sp.reset_physics_interpolation()
 	await warte(0.3)
+	# Der Grubenplan führt ins Rüstwerk, sobald die Waffe am Stimmwerk ausgereizt ist oder eine Mutation offen hat
+	var lotse := Grubenplan.new(b)
+	lotse.ort = sp.global_position
+	pruefe(lotse._ruestziel() and lotse.kapitel == "RÜSTWERK" and lotse.ziel.distance_to(rw.global_position) < 8.0,
+		"Grubenplan: Ziel im Rüstwerk bei Stufe %d (%s)" % [sp.waffe.stufe if sp.waffe else -1, lotse.titel])
+	lotse.free()
 	var kauf := rw.kauf
 	var strom := rw.strom_da
 	rw.strom_da = func() -> bool: return false

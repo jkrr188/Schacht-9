@@ -806,7 +806,7 @@ func _ruestwerk_zeigen(b: Bunker, sp: Spieler, wert: String, wahl: Dictionary) -
 	if not wahl.has("ansichten"):
 		var liste: Array[String] = []
 		for a: Array in [["werk", 1.4, 5.6, 14.0, 4.0], ["nah", -2.6, 3.4, -37.0, 6.0], ["schmelze", -1.0, 3.6, 62.0, 2.0], ["pult", 2.4, 1.3, -72.0, -4.0],
-				["wand", 0.5, -1.5, 0.0, 6.0], ["stand", -3.6, 3.4, 162.0, 6.0], ["raum", 7.6, 8.8, 38.0, 6.0]]:
+				["wand", 0.5, -1.5, 0.0, 6.0], ["stand", -3.6, 3.4, 162.0, 6.0], ["raum", 0.0, 9.0, 0.0, 3.0]]:
 			liste.append("ruestwerk_%s:%.2f:%.2f:%.1f:%.1f:%.2f" % [a[0], m.x + a[1], m.z + a[2], a[3], a[4], m.y])
 		wahl["ansichten"] = ";".join(liste)
 	rw.strom_da = func() -> bool: return true

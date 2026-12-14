@@ -1739,6 +1739,7 @@ const TEXTE := {
 	"%s %s · nur im Rüstwerk der Zeche": "%s %s · only at the Forge in the colliery",
 	"Ab Stufe IV im Rüstwerk der Zeche": "From level IV at the Forge in the colliery",
 	"Rüstwerk": "Forge",
+	"STUFE I BIS III · AB IV: RÜSTWERK, GRUBENWEHR": "LEVELS I TO III · FROM IV: FORGE, MINE RESCUE",
 	"Rüstwerk · Stufe IV bis X": "Forge · levels IV to X",
 	"Das Rüstwerk arbeitet": "The Forge is working",
 	"Relikte stimmt nur das Stimmwerk": "Relics are tuned at the Resonance Chamber only",
