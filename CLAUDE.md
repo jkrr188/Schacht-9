@@ -268,3 +268,13 @@ Jeder Handel ist eine Karte „Du gibst → Du bekommst“ mit Bildern statt Tex
 Bilder in `markt/marktbilder.gd`, Unbekanntes zeichnet `Skillbilder`). Karten sind Knöpfe ohne Text, ihr Titel steht im Meta `titel`
 (Tests klicken danach, der Fokus kehrt nach dem Neuaufbau dorthin zurück). Neues Angebot: Karte mit `a.karte(…, a.tausch(gibt, kriegt, knapp))`,
 neues Bild als Zweig in `zeichnen` (marktbilder.gd). Sichtkontrolle: `foto.gd markt=waren|tauschtisch|runde|druck`.
+Der Markt ist die **Tiefe Börse**: Halle 25 × 20 m im alten Wetterschacht (Raum `markt`, Boden 3,2 m über der Zeche, südlich des
+Wetterkanals, darum der Stollen vom Schachttor an der Hängebank). `Boersenbau` (`markt/boersenbau.gd`, erbt `Zechenbau`) baut sie für
+`Nebenraeume._markt`: Käfig „die Grube“ mit Tribünen, drei Buden aus Grubenwagen (`BUDEN`: Ware, Bajo, Aufträge, je ein Kaufpunkt auf
+eine Seite des Klub-Menüs), der Stuhl (Implantate aus `Langnacht.TECH`), Kopfgeld-Tafel, Tresortür (dahinter kommt der Pokerraum),
+Lichterketten. Modelle in `blender/bunker/boerse.py`. Die `Toruhr` (`markt/toruhr.gd`, Zahlen ohne Szene in `Boerse`) lässt das Tor
+`Boerse.TOR_ZEIT` offen, läuft nur, solange jemand in der Halle steht und die Regie läuft, wirft dann hinaus und sperrt den Einlass
+bis zur nächsten Welle. Räume, die sich auf einer Etage berühren, bekommen von selbst einen Durchgang: Die Halle berührt darum
+keinen. `Nebenraeume._im_markt` prüft auch die Höhe (darüber liegt die Chefetage). `Boersenbau` setzt `nr` am Ende von `bauen` auf
+null (sonst Kreis mit `Nebenraeume.boerse`, Lecks beim Beenden). Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued toruhr=45`
+(im Kompatibilitäts-Renderer reichen die Lampen je Objekt nicht: fürs Foto `rendering/limits/opengl/max_lights_per_object=48` in einer `override.cfg`).
