@@ -55,7 +55,7 @@ func alles() -> void:
 	var hupe := Kaufpunkt.new()
 	hupe.einrichten("Hupen", 0, null, 2.2)
 	bunker.add_child(hupe)
-	hupe.global_position = lok + Vector3(0, 1.3, 1.2)
+	hupe.global_position = lok + Vector3(0.82, 1.3, 0.2)
 	hupe.benutzt.connect(bunker.krach.bind(hupe.global_position, "hupe", 24.0))
 	_werkstatt(h, stahl, schiene, holz)
 	# Ladegestell an der Ostwand: die Akkus hängen noch am Strom

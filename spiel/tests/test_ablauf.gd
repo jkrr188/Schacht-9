@@ -1295,7 +1295,7 @@ func teste_finale_allein() -> void:
 		ader._bis_brut = 1.0e9
 		await warte(0.2)
 	pruefe(ader.tot, "der letzte Treffer zerschlägt das Herz")
-	pruefe(await warte_bis(func(): return c.logik.finale == Chor.Finale.WAHL, 10.0) and c.scharfpunkt.aktiv and c.praemienpunkt.aktiv,
+	pruefe(await warte_bis(func(): return c.logik.finale == Chor.Finale.WAHL, 10.0) and c.scharfpunkt.aktiv and c.praemienpunkt.aktiv and c.dauerpunkt.aktiv,
 		"nach ihrem Ende: Bombe oder Prämie")
 	pruefe(c.zuendung != null, "die Bombe hängt an der Haspel")
 	Engine.time_scale = 4.0
@@ -1515,6 +1515,29 @@ func teste_nebenraeume_allein() -> void:
 	b.regie.statistik.zeit = Regie.ABHOLUNG - 0.1
 	b.regie._physics_process(0.2)
 	pruefe(b.regie.ausfahrt and n.labor.aktiv, "Abholung und Forschung")
+	var chor := b.chor
+	chor._finale_aufbauen()
+	chor.logik.kapitel = 4
+	chor.logik.finale = Chor.Finale.WAHL
+	chor.dauerpunkt.aktiv = true
+	pruefe(chor.weiterarbeiten() and not chor.weiterarbeiten() and n.dauerschicht and chor.uebernimmt_sieg() and not b.regie.endkampf, "Dauerschicht genau einmal wählen")
+	b.regie.laeuft = true
+	pruefe(n.verschluss.benutzen(sp) and not n.verschluss.benutzen(sp) and b.regie._bis_naechster >= 9, "Sperre nur einmal je Welle")
+	sp.global_position = BunkerPlan.START
+	n.schicht_tick(20)
+	pruefe(n.phase == 1, "Außerhalb pausiert die Verteidigung")
+	sp.global_position = n.verschluss.global_position
+	n.schicht_tick(16)
+	for i in 8:
+		n._echo(null, &"")
+	pruefe(n.relais.aktiv and n.relais.benutzen(sp) and not n.relais.aktiv and n.durchgang == 1, "Echos einmalig abliefern")
+	for runde in [2,3]:
+		b.regie.welle += 1
+		pruefe(n.verschluss.benutzen(sp), "Echo-Auftrag wiederholbar")
+		n.schicht_tick(31)
+		for j in n.echos:
+			n._echo(null, &"")
+		pruefe(n.relais.benutzen(sp) and n.durchgang == runde, "Steigendes Echo-Ziel")
 	var bonus := sp.schaden_faktor
 	pruefe(n.labor.benutzen(sp) and sp.schaden_faktor > bonus, "Forschung")
 	sp.global_position = BunkerPlan.START
@@ -5299,14 +5322,14 @@ func teste_spielgefuehl(b: Bunker) -> void:
 	await warte(Lichtmesser.TAKT + 0.1)
 	pruefe(sp.rutscht() and sp._duckt, "beim Rutschen ist man unten")
 	pruefe(not sp.tarnung.duckt, "Rutschen zählt für die Zombies nicht als Ducken")
-	pruefe(sp.fov_zusatz() > 1.0, "Sichtfeld wird beim Rutschen weiter")
+	pruefe(is_equal_approx(sp.fov_zusatz(),Einstellungen.sichtfeld_versatz()), "Sichtfeld bleibt beim Rutschen stabil")
 	pruefe(await warte_bis(func(): return not sp.rutscht(), 2.0), "Rutschen endet von selbst")
 	pruefe(await warte_bis(func(): return sp.kann_springen() or not sp.is_on_floor(), 0.3), "nach dem Rutschen kann man springen")
 	sp.velocity = Vector3.ZERO
 	pruefe(not sp.rutschen_starten(), "im Stehen rutscht man nicht")
 	# Erschütterung bei Schlägen klingt ab
 	sp.schaden_nehmen(1.0, sp.global_position + Vector3.RIGHT)
-	pruefe(sp.erschuetterung() > 0.2, "Schlag lässt das Bild beben")
+	pruefe(sp.erschuetterung() > 0.0 and sp.erschuetterung() <= 0.15, "Leichter Schlag bewegt die Kamera nur schwach")
 	await warte(1.0)
 	pruefe(sp.erschuetterung() == 0.0, "Beben klingt ab")
 	# Hitstop: ein Kill hält die Welt kurz an, danach läuft sie im alten Tempo weiter
@@ -7471,13 +7494,17 @@ func teste_bunkerlebt(b: Bunker) -> void:
 	Steuerung.herausforderungen = profil
 	profil.abschuesse[w.serie] = 49
 	w.abschuss()
-	pruefe(profil.rang(w.serie)==1 and w.ziffern.text=="000050","Prestige und Zähler ab 50")
+	pruefe(profil.rang(w.serie)==1 and w.ziffern.text=="000050" and b.hud._meisterstand.text.begins_with("P1  /  50 KILLS"),"Prestige und Zähler ab 50")
+	pruefe(profil.modul(w.serie)==1,"Erstes Modul automatisch aktiv")
+	w.meisterwechsel()
+	w.meisterwechsel()
+	pruefe(profil.modul(w.serie)==3,"Alle drei Module bei 50")
 	w.zaehler_wechseln()
 	var cfg := ConfigFile.new()
 	profil.speichern(cfg)
 	var neu := Herausforderungen.new()
 	neu.laden(cfg)
-	pruefe(not w.zaehler.visible and neu.ohne_zaehler.has(w.serie) and neu.rang(w.serie)==1,"Zählermodul und Rang bleiben gespeichert")
+	pruefe(not w.zaehler.visible and neu.ohne_zaehler.has(w.serie) and neu.modul(w.serie)==3 and neu.rang(w.serie)==1,"Zählermodul und Rang bleiben gespeichert")
 	Steuerung.herausforderungen = alt
 	w._zaehler_neu()
 	var cam := Einstellungen.bodycam

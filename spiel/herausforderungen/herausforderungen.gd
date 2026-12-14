@@ -81,6 +81,43 @@ var erledigt: Array[String] = []   ## Herausforderungen, deren Belohnung schon a
 var waffenlack := {}
 var abschuesse := {}
 var ohne_zaehler := {}
+var kopfserie := {}
+var meisterwahl := {}
+const FREIGABEN := [0,10,25,50]
+const NAMEN_MODUL := ["Standard","Relais","Fokus","Drall"]
+const NAMES_MODULE := ["Standard","Relay","Focus","Spin"]
+
+func modul(id: String) -> int:
+	var n := int(abschuesse.get(id,0))
+	var index := int(meisterwahl.get(id,1 if n>=10 else 0))
+	return index if index in range(4) and n >= FREIGABEN[index] else 0
+
+func wechseln(id: String) -> void:
+	var j := (modul(id)+1)%4
+	meisterwahl[id] = j if int(abschuesse.get(id,0)) >= FREIGABEN[j] else 0
+
+func staerke(id: String) -> int:
+	return 5+rang(id)
+
+func modultext(id: String) -> String:
+	var m := modul(id)
+	var titel: String = (NAMES_MODULE if Sprache.englisch() else NAMEN_MODUL)[m]
+	if m == 0:
+		return titel
+	var beschreibung := ["","reload time","spread","recoil"] if Sprache.englisch() else ["","Ladezeit","Streuung","Rückstoß"]
+	return "%s · −%d%% %s" % [titel,staerke(id),beschreibung[m]]
+
+func fortschritt(id: String) -> String:
+	var n := int(abschuesse.get(id,0))
+	var naechstes := ""
+	for i in range(1,4):
+		if n < FREIGABEN[i]:
+			naechstes = (NAMES_MODULE if Sprache.englisch() else NAMEN_MODUL)[i]+" @ "+str(FREIGABEN[i])
+			break
+	if naechstes == "":
+		naechstes = "P%d @ %d" % [rang(id)+1,PRESTIGE[rang(id)]] if rang(id)<PRESTIGE.size() else "MAX"
+	return "P%d   ·   %d KILLS   ·   %d HS   ›   %s" % [rang(id),n,int(kopfserie.get(id,0)),naechstes]
+
 const PRESTIGE := [50,150,350,750,1500]
 const METALL := ["9cbabe","cd8250","d9ecf4","ffcb62","52f5df","ff5044"]
 
@@ -291,6 +328,17 @@ func laden(cfg: ConfigFile) -> void:
 				erledigt.append(id)
 	abschuesse.clear()
 	ohne_zaehler.clear()
+	kopfserie.clear()
+	meisterwahl.clear()
+	for key in ["kopfserie","meisterwahl"]:
+		var liste: Variant = cfg.get_value(ABSCHNITT,key,{})
+		if liste is Dictionary:
+			for id in liste:
+				if id is String and liste[id] is int:
+					if key == "kopfserie":
+						kopfserie[id] = maxi(0,liste[id])
+					elif liste[id] in range(4):
+						meisterwahl[id] = liste[id]
 	var stand: Variant = cfg.get_value(ABSCHNITT,"abschuesse",{})
 	if stand is Dictionary:
 		for id in stand:
@@ -315,6 +363,8 @@ func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT, "werte", werte.duplicate())
 	cfg.set_value(ABSCHNITT, "erledigt", Array(erledigt))
 	cfg.set_value(ABSCHNITT, "lackierung", lackierung)
+	cfg.set_value(ABSCHNITT,"kopfserie",kopfserie.duplicate())
+	cfg.set_value(ABSCHNITT,"meisterwahl",meisterwahl.duplicate())
 	cfg.set_value(ABSCHNITT,"abschuesse",abschuesse.duplicate())
 	cfg.set_value(ABSCHNITT,"ohne_zaehler",ohne_zaehler.keys())
 	cfg.set_value(ABSCHNITT, "waffenlack", waffenlack.duplicate())

@@ -31,9 +31,10 @@ func _grubenbild() -> void:
 	_schild("SCHACHT 9 · ALLE SOHLEN", mitte + Vector3(0, 4.55, 0.04), Vector3(0, 0, 1), 0.0034, Color(0.85, 0.82, 0.7, 0.85), "messing")
 	# Hebel des Schachtverschlusses: zu (unten), die Plombe ist ab
 	var hebel := Vector3(32.2, _y, -16.6)
+	bunker.anker["verschluss"] = hebel + Vector3(0,1.1,0.55)
 	_req("schachtverschluss", hebel, 0.0, {}, true, Vector3.ONE, AABB(Vector3(-0.45, 0, -0.4), Vector3(0.9, 1.2, 0.8)))
 	_schild("SCHACHTVERSCHLUSS", hebel + Vector3(0, 1.5, 0.42), Vector3(0, 0, 1), 0.0022, Color(0.95, 0.85, 0.5, 0.9), "email")
-	_schild("NUR AUF BEFEHL DER DIREKTION", hebel + Vector3(0, 1.32, 0.42), Vector3(0, 0, 1), 0.0014, Color(0.95, 0.85, 0.5, 0.9), "email")
+	_schild("NOTHALT  /  9 S", hebel + Vector3(0, 1.32, 0.42), Vector3(0, 0, 1), 0.0014, Color(0.95, 0.85, 0.5, 0.9), "email")
 	_strahler(hebel + Vector3(0, 4.6, 1.6), hebel + Vector3(0, 1.0, 0), 3.5, 26.0, Color(1.0, 0.5, 0.35))
 
 

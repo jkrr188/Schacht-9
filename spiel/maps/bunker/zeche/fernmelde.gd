@@ -121,6 +121,7 @@ func _nachrichten() -> void:
 func _sender() -> void:
 	var h: float = _raum.hoehe
 	var sender := Vector3(19.6, _y, 27.6)
+	bunker.anker["relais9"] = sender + Vector3(0,1.25,1.1)
 	bau.block(sender + Vector3(0, 0.35, 0), Vector3(3.4, 0.7, 2.0), _dunkel, true)
 	bau.block(sender + Vector3(0, 0.72, 0), Vector3(3.5, 0.05, 2.1), Stoffe.warnstreifen(), false, 0.0, false)
 	for i in 4:

@@ -125,6 +125,8 @@ func _process(delta: float) -> void:
 	_leeren()
 	if b.regie is RunRegie:
 		_run(b.regie as RunRegie)
+	elif b.nebenraeume and b.nebenraeume.dauerschicht:
+		_echoauftrag()
 	elif b.chor and b.chor.aktiv and not b.chor.logik.gebaut_fertig():
 		_chor(b.chor)
 	elif b.klub and not _einstieg_fertig():
@@ -191,8 +193,35 @@ func _laden(d: Dictionary) -> void:
 	schritte = d.schritte
 
 
+func _echoauftrag() -> void:
+	var n := b.nebenraeume
+	kapitel = "ECHO  /  %02d" % (n.durchgang+1)
+	warum = txt("Forschen im Schwarzmarkt · Ausstieg in der Startschleuse", "Research at the market · Extract at the airlock")
+	ziel = n.verschluss.global_position
+	match n.phase:
+		0:
+			titel = txt("Grubenwarte · Schachtverschluss", "Control room · Shaft lock")
+			hinweis = txt("In der Welle sperren · dann 10 m Umkreis halten", "Seal during a wave · stay within 10 m")
+			if not b.regie.laeuft or b.regie.welle == n.halt_welle:
+				hinweis = txt("Nächste Welle am Hebel starten lassen", "Wait for the next wave at the lever")
+		1:
+			titel = txt("Grubenwarte halten · %d s", "Hold control room · %d s") % ceili(n.halten)
+			hinweis = txt("Nur während der Welle · im Umkreis von 10 m", "During waves only · within 10 m")
+		2:
+			ziel = Vector3.INF
+			titel = txt("Noch %d Echos", "%d echoes left") % n.echos
+			hinweis = txt("Erledige Zombies auf beliebiger Etage", "Kill zombies on any floor")
+		3:
+			ziel = n.relais.global_position
+			titel = txt("Fernmeldezentrale · Sender", "Communications · Transmitter")
+			hinweis = txt("Echos übertragen und Lohn abholen", "Transmit echoes to collect pay")
+
+
 ## Nebenher: zuerst, was am Ort zu tun ist (Rückgabe true), sonst ein Auftrag weiter weg (false).
 func _nebenher() -> bool:
+	if b.nebenraeume and b.regie.ausfahrt and not b.nebenraeume.dauerschicht and b.nebenraeume.verschluss:
+		_echoauftrag()
+		return false
 	_ortsaufgabe()
 	if titel != "":
 		kapitel = txt("HIER", "HERE")
@@ -496,7 +525,7 @@ func _finale(c: Chorwerk) -> void:
 	var sek := ceili(l.ausfahrt)
 	schritte = [[txt("Hinab zum Herzen der Ader", "Down to the heart of the vein"), FERTIG if f > F.HERZ else JETZT],
 		[txt("Die Mutterader", "The mother vein"), FERTIG if f > F.ADER else (JETZT if f == F.ADER else OFFEN)],
-		[txt("Bombe oder Prämie", "Bomb or bonus"), FERTIG if f > F.WAHL else (JETZT if f == F.WAHL else OFFEN)],
+		[txt("Bombe · Dauerschicht · Prämie", "Bomb · Endless · Bonus"), FERTIG if f > F.WAHL else (JETZT if f == F.WAHL else OFFEN)],
 		[txt("Ausfahrt · %d s", "Extraction · %d s") % sek if f == F.AUSFAHRT else txt("Ausfahrt", "Extraction"),
 			JETZT if f == F.AUSFAHRT else (FERTIG if f > F.AUSFAHRT else OFFEN)]]
 	match f:
@@ -513,10 +542,10 @@ func _finale(c: Chorwerk) -> void:
 			warum = txt("Zerschlagt das Herz, dann kann die Bombe hinein.", "Shatter the heart, then the bomb can go in.")
 			hinweis = txt("Knoten zerschießen, Pulsen ausweichen.", "Shoot the nodes, dodge the pulses.")
 		F.WAHL:
-			titel = txt("Bombe oder Prämie", "Bomb or bonus")
+			titel = txt("Bombe · Dauerschicht · Prämie", "Bomb · Endless · Bonus")
 			warum = txt("Scharf heißt neunzig Sekunden bis zum Korb. Die Werksleitung zahlt, wenn sie kalt bleibt.",
 				"Armed means ninety seconds to the cage. Management pays if it stays cold.")
-			hinweis = txt("%s an der Haspel · scharf machen oder Prämie", "%s at the hoist · arm it or take the bonus") % taste
+			hinweis = txt("%s mittig oben für Endlosspiel", "%s at top center for endless play") % taste
 			if c.scharfpunkt != null:
 				ziel = c.scharfpunkt.global_position
 		F.AUSFAHRT:

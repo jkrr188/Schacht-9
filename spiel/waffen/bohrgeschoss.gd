@@ -61,7 +61,7 @@ func _physics_process(delta: float) -> void:
 		var tot: bool = ziel.treffer(menge, zone_name, treffer.position, _richtung)
 		var w := _waffe.get_ref() as Waffe
 		if tot and ziel is Zombie and w:
-			w.abschuss()
+			w.abschuss(zone_name == &"kopf")
 		if is_instance_valid(w):
 			Wirkung.ausloesen(w, ziel, menge, zone_name, treffer.position, _richtung, tot)
 			w.getroffen.emit(Waffe.KILL if tot else (Waffe.KOPF if zone_name == &"kopf" else Waffe.TREFFER))

@@ -48,6 +48,7 @@ var _marker_art := 0
 var _marker_serie := 0                 ## Treffer kurz hintereinander: der Marker geht etwas weiter auf
 var _munition: Label
 var _reserve: Label
+var _meisterstand: Label
 var _waffen_name: Label
 var _granate: Label   ## Handgranaten am Gürtel (G)
 var _hieb: Label      ## Nahkampfwaffe (V)
@@ -122,6 +123,7 @@ func verbinden_partie(b: Bunker) -> void:
 	add_child(plan.etagenkarte)
 	add_child(Zielleiste.new(b, plan))
 	_bunker = b
+	_munition_neu(waffe.magazin.inhalt, waffe.magazin.reserve)
 	_punkte.visible = true
 	_welle.visible = true
 	_punkte.text = str(b.konto.stand)
@@ -225,6 +227,13 @@ func _ready() -> void:
 	_reserve.offset_right = -40
 	_reserve.offset_bottom = -70
 	_reserve.modulate = Color(1, 1, 1, 0.6)
+	_meisterstand = _label(15, HORIZONTAL_ALIGNMENT_RIGHT)
+	_meisterstand.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_meisterstand.offset_left = -400
+	_meisterstand.offset_right = -44
+	_meisterstand.offset_top = -33
+	_meisterstand.offset_bottom = -10
+	_meisterstand.modulate = Color(0.7,0.87,0.84,0.85)
 	_waffen_name = _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
 	_waffen_name.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_waffen_name.offset_left = -400
@@ -539,7 +548,9 @@ func _welle_puls() -> void:
 
 
 func _verletzt(_menge: float, von: Vector3) -> void:
-	_blitz = 0.6
+	if _bunker and _bunker.grusel and _spieler and _spieler.gesundheit.wert < _spieler.gesundheit.maximum*0.33:
+		_bunker.grusel.bildrauschen(0.45,0.52)
+	_blitz = 0.45
 	_schlaege.append({"von": von, "zeit": 1.2})
 
 
@@ -683,6 +694,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _munition_neu(inhalt: int, reserve: int) -> void:
 	if is_instance_valid(waffe):
 		_waffen_name.text = waffe.anzeige_name()
+		if _bunker and not Steuerung.frei:
+			var h := Steuerung.herausforderungen
+			var n := int(h.abschuesse.get(waffe.serie,0))
+			_meisterstand.text = "P%d  /  %d KILLS    [%s]" % [h.rang(waffe.serie),n,Steuerung.taste("inspizieren")]
+		else:
+			_meisterstand.text = ""
 		_waffen_name.modulate = Color.WHITE if waffe.resonanz == "" else Resonanz.farbe_von(waffe.resonanz).lerp(Color.WHITE, 0.35)
 	_munition.text = str(inhalt)
 	_reserve.text = "/ %d" % reserve

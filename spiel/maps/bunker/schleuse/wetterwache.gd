@@ -50,7 +50,7 @@ func anbauen(b: Bunker, s: Schott, ebene: int) -> Wetterwache:
 			Geheimtuer._teil(self, Vector3(px, s.hoehe - 0.25, z + seite * 0.13), Vector3(0.08, 0.08, 0.03), licht, ebene, false)
 			_wolken.append(_wolke(Vector3(px - x * 0.12, s.hoehe - 0.3, z + seite * 0.14), seite, ebene))
 		# Notschott-Hebel rechts neben dem Rahmen (aus Sicht dieser Seite)
-		var hx := seite * (s.breite / 2.0 + 0.62)
+		var hx := seite * (s.breite / 2.0 - 0.12)
 		Geheimtuer._teil(self, Vector3(hx, 1.3, z - seite * 0.05), Vector3(0.22, 0.5, 0.1), dunkel, ebene, false)
 		var griff := Geheimtuer._teil(self, Vector3(hx, 1.42, z + seite * 0.04), Vector3(0.05, 0.36, 0.05), rot, ebene, false)
 		griff.rotation.z = deg_to_rad(-22.0 * seite)
@@ -214,6 +214,7 @@ func _lampen_setzen() -> void:
 		# die Lampe auf Seite „seite“ zählt die andere Seite
 		lampen[i].zielen(global_position, -vorne * seite)
 		lampen[i].aktiv = offen
+		hebel[i].aktiv = schott.offen and not bunker.regie is RunRegie
 	var an := offen and bereit()
 	for l in _bereit:
 		l.emission_energy_multiplier = 2.5 if an else 0.1
