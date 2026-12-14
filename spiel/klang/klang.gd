@@ -202,6 +202,14 @@ static func maschine(art: String) -> AudioStream:
 	return strom
 
 
+## Rüstwerk der Grubenwehr (Ruestklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet.
+static func ruest(art: String) -> AudioStream:
+	var strom := datei_unter(Ruestklang.pfad(art))
+	if strom == null:
+		strom = _hole(StringName("ruest_" + art), func(): return Ruestklang.rechnen(art))
+	return strom
+
+
 ## Geheimquest „Die letzte Schicht“ (Questklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet.
 static func quest(art: String) -> AudioStream:
 	var strom := datei_unter(Questklang.pfad(art))
