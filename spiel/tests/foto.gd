@@ -295,10 +295,16 @@ func _init() -> void:
 	if szene is Bunker and wahl.has("quest"):
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and wahl.has("chor"):
-		# Geschichte „Der Chor“: chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|verstaerker (nummer=0..2)|wahl|ausfahrt, pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
+		# Geschichte „Der Chor“: chor=funk (Grubenfunk, die Geschichte schläft noch)|turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|verstaerker (nummer=0..2)|wahl|ausfahrt, pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
 		var c := (szene as Bunker).chor
 		(szene as Bunker).nebenraeume.startwahl[0].aktiv = false
+		if String(wahl.chor) != "funk":
+			c.annehmen()   # die Geschichte ist freiwillig; chor=funk zeigt den Grubenfunk, solange sie noch schläft
 		match String(wahl.chor):
+			"funk":
+				var f := c.funkgeraet.global_position
+				spieler.global_position = Vector3(f.x + 0.35, 0.05, f.z - 1.7)
+				spieler._blick = Vector2(168.0, 2.0)
 			"turbine":
 				c.vorspulen(Chor.Schritt.TURBINE)
 				c.logik.turbine = Chor.TURBINE_DAUER * 0.62
@@ -368,7 +374,8 @@ func _init() -> void:
 		for kind in (szene as Bunker).hud.get_children():
 			if kind is Chorpegel:
 				kind._gezeigt = -1.0   # gleich auf dem echten Stand, nicht hinterherlaufend
-		c.funk(String(wahl.get("funk", "turbine")))
+		if String(wahl.chor) != "funk" or wahl.has("funk"):
+			c.funk(String(wahl.get("funk", "turbine")))
 	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte")):
 		await _werk_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("telefon") or wahl.has("kamera") or wahl.has("fernschreiben")):

@@ -475,6 +475,8 @@ func _auswahl(sp: Spieler, i: int) -> void:
 	if bunker.nacht: bunker.nacht.ausruesten(i)
 	if Steuerung.guide and bunker.chor != null and bunker.chor.aktiv and not bunker.chor.logik.gebaut_fertig():
 		bunker.hud.ansage(Sprache.t("Hauptschalter · Turbinenhalle"), GLUT)   # Kapitel 1 der Geschichte (quest/chorwerk.gd)
+	elif Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.chor != null and bunker.chor.schlaeft():
+		bunker.hud.ansage(Sprache.t("Schichtmarke · Markenbrett"), GLUT)   # freie Schicht: die Geschichte wartet am Grubenfunk
 	elif Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
 		bunker.hud.ansage(Sprache.t("Band 1 · Einfahrt"), GLUT)
 		Tonband.sprechen(bunker, "Gold marks your next objective. Find the recorder here. The crystal remembers voices. The machines run on them.")

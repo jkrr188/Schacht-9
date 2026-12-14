@@ -3407,7 +3407,7 @@ func teste_chor() -> void:
 	pruefe(Chorwerk.ende_text(Chor.Ende.SCHWEIGT).contains(str(Chor.ZAEHLWERK)), "das Zählwerk zeigt 5")
 	pruefe(Chor.sender_resonanz("", 0, "echo") == ["echo", 1], "ohne Resonanz stimmt der Sender Stufe I")
 	pruefe(Chor.sender_resonanz("zeitriss", 1, "echo") == ["zeitriss", 2], "mit Resonanz eine Stufe höher, dieselbe Art")
-	pruefe(Chor.sender_resonanz("zeitriss", Resonanz.STUFEN, "echo").is_empty(), "volle Resonanz: nichts zu stimmen")
+	pruefe(Chor.sender_resonanz("zeitriss", 4, "echo") == ["zeitriss", 5] and Chor.sender_resonanz("zeitriss", Waffenleiter.STUFEN, "echo").is_empty(), "eine Stufe der Waffenleiter mehr, auf Stufe X nichts zu stimmen")
 	for kennung: String in Chorwerk.FUNK:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
 
