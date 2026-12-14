@@ -9,6 +9,7 @@ extends SceneTree
 ##   godot --headless --path spiel --script res://klang/backen.gd -- grusel      nur die Gruselklänge
 ##   godot --headless --path spiel --script res://klang/backen.gd -- quest       nur die Klänge der Geheimquest
 ##   godot --headless --path spiel --script res://klang/backen.gd -- elite       nur die Klänge der Elite (Kristallpanzer)
+##   godot --headless --path spiel --script res://klang/backen.gd -- anzug       nur die Klänge des Anzugraums
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
@@ -37,6 +38,12 @@ func _init() -> void:
 		for art in Questklang.ARTEN:
 			Questklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Questklang.pfad(art)))
 		print("Questklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
+	if "anzug" in OS.get_cmdline_user_args():
+		for art in Anzugklang.ARTEN:
+			Anzugklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Anzugklang.pfad(art)))
+		print("Anzugklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 		quit()
 		return
 	if "maschinen" in OS.get_cmdline_user_args():
@@ -76,6 +83,9 @@ func _init() -> void:
 	for art in Eliteklang.ARTEN:
 		Eliteklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Eliteklang.pfad(art)))
 		print("elite_%s gebacken" % art)
+	for art in Anzugklang.ARTEN:
+		Anzugklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Anzugklang.pfad(art)))
+		print("anzug_%s gebacken" % art)
 	for art in Schussklang.ARTEN:
 		for v in Schussklang.VARIANTEN:
 			var wav := Schussklang.rechnen(art, v)

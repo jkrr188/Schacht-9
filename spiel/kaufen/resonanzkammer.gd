@@ -8,15 +8,19 @@ extends Node3D
 ##   2. Anschlag: beide Hämmer schlagen die Gabel an, sie schwingt sichtbar und singt in ihrem eigenen Ton (STIMMTON),
 ##      eine Druckwelle läuft über den Sockel, Staub rieselt.
 ##   3. Einschwingen: der Pegel steigt, Bögen springen von den Zinken auf die Waffe, die Glut frisst sich ins Metall.
-##   4. Stufe I: ein letzter heller Ton, die Ziffer „I“ leuchtet auf. Stufe II: zwei weitere, härtere Schläge, die Zinken
-##      glühen weiß, der Strahler schießt bis zur Decke, der Pegel läuft über und die Kammer schwingt über: eine Druckwelle
-##      wirft Zombies in der Nähe zurück, die Ziffer „II“ erscheint.
-##   5. Ausgabe: die Waffe schwebt zurück und kommt aufgeladen in die Hand (Waffe.resonanz_setzen).
+##   4. Kleine Show: ein letzter heller Ton, die Ziffer der Stufe leuchtet auf. Große Show (Mutationen auf III, VI, IX,
+##      das Entfesseln auf V und Stufe X, siehe GROSS): zwei weitere, härtere Schläge, die Zinken glühen weiß, der
+##      Strahler schießt bis zur Decke, der Pegel läuft über und die Kammer schwingt über: eine Druckwelle wirft Zombies
+##      in der Nähe zurück.
+##   5. Ausgabe: die Waffe schwebt zurück und kommt aufgeladen in die Hand (Waffe.stufe_setzen).
+## Bezahlt wird am Pult mit Rohkristallen nach der Waffenleiter (magie/waffenleiter.gd, Kaufpunkte: Resonanzwahl);
+## Relikte behalten ihre zwei Stufen für Punkte.
 ## Das Ganze ist laut (Tarnung.laerm). Im Bunker läuft sie nur mit Strom (strom_da). Lokales +Z zeigt zum Spieler.
 
 signal fertig(waffe: Waffe)
 
 const RUHE_FARBE := Color(0.55, 0.6, 0.75)
+const GROSS := [3, 5, 6, 9, 10]                    ## Stufen der Waffenleiter mit der großen Show
 const DAUER := [0.0, 4.0, 5.8]                     ## Dauer der Show je Stufe (Sekunden, bis die Waffe zurück ist)
 const SCHLAEGE := [[], [0.9], [0.9, 2.15, 3.2]]    ## Zeitpunkte der Hammerschläge je Stufe
 const WUCHT := [[], [1.0], [1.0, 1.25, 1.6]]
@@ -300,8 +304,15 @@ func spieler_von() -> Spieler:
 
 # --- Auftrag ---------------------------------------------------------------------------------------------------------
 
+## Welche Show eine Stufe der Waffenleiter bekommt: 2 = die große mit drei Schlägen, Strahl und Überschwingen (Mutationen
+## auf III, VI, IX, das Entfesseln auf V und Stufe X), sonst 1 = ein Schlag.
+static func schau(stufe: int) -> int:
+	return 2 if stufe in GROSS else 1
+
+
+## Dauer der Show für eine Stufe der Waffenleiter.
 static func dauer(stufe: int) -> float:
-	return DAUER[clampi(stufe, 1, Resonanz.STUFEN)]
+	return DAUER[schau(stufe)]
 
 
 ## Warum es gerade nicht geht ("" = geht).
@@ -321,20 +332,25 @@ func hindernis_fuer(w: Waffe, stufe: int) -> String:
 	return ""
 
 
-## Die Show (siehe oben). Die Waffe ist so lange weg; am Ende kommt sie mit art und stufe zurück.
-func aufladen(sp: Spieler, art: String, stufe: int) -> void:
+## Die Show (siehe oben). Die Waffe ist so lange weg; am Ende kommt sie mit art und der Stufe ziel der Waffenleiter
+## zurück (Relikte: I oder II), mutation = was auf III, VI oder IX gewählt wurde. Gleiche Stufe mit anderer Resonanz
+## stimmt die Waffe nur um (kleine Show).
+func aufladen(sp: Spieler, art: String, ziel: int, mutation := "") -> void:
 	var w := sp.waffe
-	if w == null or hindernis_fuer(w, stufe) != "" or not Resonanz.ARTEN.has(art):
+	if w == null or hindernis_fuer(w, ziel) != "" or not Resonanz.ARTEN.has(art):
 		return
-	stufe = clampi(stufe, 1, Resonanz.STUFEN)
+	var relikt := Waffe.SIEGEL.has(w.relikt)
+	ziel = clampi(ziel, 1, Resonanz.STUFEN if relikt else Waffenleiter.STUFEN)
+	var stufe := ziel if relikt else (1 if ziel == w.stufe else schau(ziel))   # ab hier: Nummer der Show
+	var form := ziel if relikt else Waffenleiter.effekt(ziel)
 	beschaeftigt = true
-	stufe_laeuft = stufe
+	stufe_laeuft = ziel
 	schlaege = 0
 	w.in_kammer = true
 	w.nachladen_abbrechen()
 	var farbe := Resonanz.farbe_von(art)
-	_auftrag = {"waffe": weakref(w), "spieler": weakref(sp), "art": art, "stufe": stufe, "farbe": farbe}
-	_schwebe_bauen(w, farbe, stufe)
+	_auftrag = {"waffe": weakref(w), "spieler": weakref(sp), "art": art, "stufe": stufe, "ziel": ziel, "mutation": mutation, "farbe": farbe}
+	_schwebe_bauen(w, farbe, form)
 	# Farben setzen
 	_licht.light_color = farbe
 	_wellen_stoff.albedo_color = Color(farbe.r * 1.6, farbe.g * 1.6, farbe.b * 1.6, 0.0)
@@ -492,7 +508,7 @@ func _finale() -> void:
 	var art: String = _auftrag.get("art", "echo")
 	_glut_kraft = 1.0
 	_pegel_ziel = 1.0
-	_ziffer.text = Resonanz.ROEMISCH[stufe]
+	_ziffer.text = Waffenleiter.roemisch(int(_auftrag.get("ziel", stufe)))
 	_ziffer.modulate = farbe.lerp(Color.WHITE, 0.35 + 0.3 * float(stufe - 1))
 	_ziffer.visible = true
 	_ziffer.scale = Vector3.ONE * 0.2
@@ -575,7 +591,7 @@ func _ende() -> void:
 	t.tween_interval(0.6)
 	t.tween_property(_ziffer, "modulate:a", 0.0, 0.9)
 	if is_instance_valid(w):
-		w.resonanz_setzen(art, stufe)
+		w.stufe_setzen(art, int(_auftrag.get("ziel", stufe)), String(_auftrag.get("mutation", "")))
 		w.in_kammer = false
 		if is_inside_tree():
 			Effekte.klang_bei(get_parent(), Klang.resonanz_klang("blitz"), global_position + Vector3(0, 1.5, 0), 0.0)

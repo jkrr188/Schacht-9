@@ -123,6 +123,7 @@ func verbinden_partie(b: Bunker) -> void:
 	plan.etagenkarte = preload("res://ui/etagenkarte.gd").new(plan)
 	add_child(plan.etagenkarte)
 	add_child(Zielleiste.new(b, plan))
+	add_child(Kampfzeiger.new(b))   # Serie und Ausraster, nur Zeichen (ui/kampfzeiger.gd)
 	if Steuerung.modus==Steuerung.WELLEN:
 		terminal = Armterminal.new()
 		add_child(terminal)

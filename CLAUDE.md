@@ -140,7 +140,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Der Direktor hat Schacht 9 zum Sender umgebaut, um 06:00 singt die Mutterader. Der Chor-Pegel (`ui/chorpegel.gd`, oben
   am Rand) steigt mit jeder geschafften Welle und fällt mit jedem Kapitel; er macht Wellen größer (`Chor.anzahl` im
   Signal `welle_beginnt`) und Gegner zäher (`Regie.chor_werte`, wer `zombie_werte` überschreibt, ruft es mit). Voll =
-  Chorwelle (Sprinter), danach fällt er auf `NACH_CHORWELLE`. Kapitel 1 „Blackout“: `strom_abfangen`, der Hauptschalter
+  Chorwelle (Sprinter), danach fällt er auf `NACH_CHORWELLE`. Die Geschichte ist freiwillig: Sie schläft
+  (`Chorwerk.schlaeft()`, `bereit` ohne `aktiv`), bis jemand am `Grubenfunk` in der Schachthalle abhebt (`annehmen`);
+  vorher kein Pegel, kein Funk, der Hauptschalter gibt direkt Strom, die Leiste zeigt `Grubenplan._frei`. Kapitel 1 „Blackout“: `strom_abfangen`, der Hauptschalter
   fährt die Turbine an (halten in der Turbinenhalle), dann Strom und Obersteiger; Belohnung `Lokwerkstatt.verschenken`.
   Lejla funkt Text (`Chorwerk.FUNK`, jede Zeile in `Englisch.TEXTE`) in der Zielleiste; keine Systemstimme
   (`Tonband.SYSTEMSTIMME`). Der Boss kommt nur, wenn die Regie läuft. Neue Kapitel als Schritte in `Chor`, Ziele in
@@ -151,10 +153,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   in der Leiste verdrängen. Kapitel 3 „Der Sender“ (`Chor.Sender`): `Sendemast` (`quest/sendemast.gd`) steht immer in
   der Direktion (`Chefetage._direktion`, Anker `sendemast`), das Chorwerk weckt ihn; Pulse treffen, wer die Kristallsäule
   sieht (`Sendemast.deckung`), drei Verstärker zerschießen, dann der Gastgeber als Direktor; Belohnung über
-  `Chorwerk.sender_stimmt` (Resonanz eine Stufe höher). Finale „Herz + Ausfahrt“ (`Chor.Finale`, `Chor.Ende`): Mutterader
+  `Chorwerk.sender_stimmt` (eine Stufe der Waffenleiter mehr). Finale „Herz + Ausfahrt“ (`Chor.Finale`, `Chor.Ende`): Mutterader
   über `Questwerk.ader_wecken`, Wahl an der Haspel (scharf oder Prämie), 90 s bis alle auf der Zeche sind, drei Enden über
   `Regie.sieg` mit `statistik.ende_titel`/`ende_farbe`; `Chorwerk.uebernimmt_sieg` hält den Sieg der letzten Schicht zurück.
-  Test mit eigenem Bunker: `nur=finale_allein`. Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|wahl|ausfahrt pegel=0.6 funk=halb`.
+  Test mit eigenem Bunker: `nur=finale_allein`. Sichtkontrolle: `foto.gd chor=funk|turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|wahl|ausfahrt pegel=0.6 funk=halb`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur
@@ -171,6 +173,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   nebenher aus und setzt `kapitel`, `titel`, `warum`, `schritte` ([Text, OFFEN/JETZT/FERTIG], höchstens vier); die
   `Zielleiste` (`ui/zielleiste.gd`) zeichnet sie links mit Richtung und Ring am Ziel. Aktion „ziel“ (Tab) schaltet
   Geschichte → Nebenher → aus, „karte“ (M) öffnet den Plan. Keine festen F-Tasten für Ziele; neue Ziele als Zweig dort.
+  Serie (`Schichtwerk.serie`) und Ausraster-Ladung der Waffe zeigt der `Kampfzeiger` (`ui/kampfzeiger.gd`) unten in der Mitte
+  als Zeichen ohne Text; Sichtkontrolle: `foto.gd kampf=12:0.7`.
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.
@@ -244,6 +248,16 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   auf den Schlagenden (wie `Waffe.schiesst`); Tafeln zum Nehmen sind `Nahkampftafel` (`kaufen/`).
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der
   Resonanz der Waffe in der Hand). Der Knall ist als Schussklang-Art „explosion“ gebacken. Sichtkontrolle: `foto.gd wirkung=granate zeitlupe=0.03`.
+- Waffenleiter (`magie/waffenleiter.gd`, Zahlen ohne Szene): Jede Waffe steigt von Stufe I bis X (`Waffe.stufe`, gesetzt über
+  `Waffe.stufe_setzen(art, stufe, mutation)`), bezahlt mit Rohkristallen (`KRISTALLE`, Stufe X dazu ein Bosskern), Schaden nach
+  `SCHADEN`. Die sechs Resonanzen sind die Art der Waffe; `Waffe.resonanz_stufe` ist nur noch ihre Form (1 = Stufe I–IV, 2 = ab V,
+  `Waffenleiter.effekt`), `resonanz_setzen(art, 1|2)` bleibt für Editor, Karten und Belohnungen (Stufe I bzw. mindestens V). Auf
+  III, VI und IX wählt man eine Mutation (`MUTATIONEN`, `Waffe.mutationen`, `hat_mutation`), ihre Wirkung steht in `magie/mutation.gd`
+  (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird am Stimmpult (`kaufen/resonanzwahl.gd`, Menü
+  `kaufen/mutationswahl.gd`); die Zahlen der Leiter sind gemeinsame Zahlen des Umbaus „Langzeitspaß“. Relikte behalten ihre zwei
+  Stufen für Punkte. Die Stufen gehören in einer Partie zur Waffenart des Spielers: `Arsenal.gemerkt` hebt Stufe, Resonanz und
+  Mutationen einer abgegebenen Waffe auf und gibt sie zurück, wenn er dieselbe Art wieder nimmt (`tausch_hinweis` für Kaufpunkte).
+  Sichtkontrolle: `foto.gd pult=0 mutation=0`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

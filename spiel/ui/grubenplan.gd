@@ -129,6 +129,8 @@ func _process(delta: float) -> void:
 		_echoauftrag()
 	elif b.chor and b.chor.aktiv and not b.chor.logik.gebaut_fertig():
 		_chor(b.chor)
+	elif b.chor and b.chor.schlaeft():
+		_frei()
 	elif b.klub and not _einstieg_fertig():
 		_einstieg()
 	elif b.quest and b.quest.aktiv:
@@ -345,6 +347,42 @@ func _einstieg() -> void:
 		hinweis = txt("%s · Wähle einen Startbonus", "%s · Choose a starting perk") % taste
 		ziel = brett.to_global(Markenbrett.HAKEN)
 		_weg(BunkerPlan.bereich_nahe(ziel))
+
+
+## Freie Schicht: Niemand hat Lejlas Funkruf angenommen, die Geschichte schläft (Chorwerk.schlaeft). Die Leiste führt
+## nur durch den Anfang (Kiste, Marke, Strom) und nennt den Grubenfunk als freiwilligen letzten Punkt, ohne Wegweiser.
+func _frei() -> void:
+	var taste := Steuerung.taste("benutzen")
+	kapitel = txt("FREIE SCHICHT", "OPEN SHIFT")
+	var kiste := not b.nebenraeume.startwahl[0].aktiv
+	var marke := b.schicht.marke != ""
+	var strom := b.licht.strom
+	schritte = [[txt("Startkiste wählen", "Pick a supply case"), FERTIG if kiste else JETZT],
+		[txt("Schichtmarke am Brett", "Shift token at the board"), FERTIG if marke else (JETZT if kiste else OFFEN)],
+		[txt("Strom für die Grube", "Power for the mine"), FERTIG if strom else (JETZT if kiste and marke else OFFEN)],
+		[txt("Grubenfunk · Lejlas Ruf (freiwillig)", "Mine radio · Lejla's call (optional)"), OFFEN]]
+	if not kiste:
+		titel = txt("Eine Startkiste wählen", "Pick one supply case")
+		hinweis = txt("%s · Heilung, Bonuspunkte oder Frost", "%s · Healing, bonus points or frost") % taste
+		ziel = b.nebenraeume.startwahl[1].global_position
+	elif not marke:
+		var brett: Markenbrett = b.anker.markenbrett
+		titel = txt("Schichtmarke nehmen", "Take a shift token")
+		hinweis = txt("%s · Wähle einen Startbonus", "%s · Choose a starting perk") % taste
+		ziel = brett.to_global(Markenbrett.HAKEN)
+		_weg(BunkerPlan.bereich_nahe(ziel))
+	elif not strom:
+		titel = txt("Strom für die Grube", "Power for the mine")
+		warum = txt("Ohne Strom kein Licht, kein Korb, keine Bahn.", "No power means no light, no cage, no railcar.")
+		hinweis = txt("%s · Hauptschalter in der Turbinenhalle", "%s · Main switch in the turbine hall") % taste
+		ziel = b.licht.generator
+		_weg(BunkerPlan.TURBINE)
+	else:
+		titel = txt("Halte durch · Welle %d", "Hold out · wave %d") % maxi(1, b.regie.welle)
+		warum = txt("Sammle Kristalle, bau Waffe und Anzug aus. Wie weit kommst du?",
+			"Gather crystals, upgrade weapon and suit. How far can you get?")
+		hinweis = txt("Der Grubenfunk in der Schachthalle blinkt. Abheben, wenn du die Geschichte willst.",
+			"The mine radio in the shaft hall is blinking. Pick up if you want the story.")
 
 
 ## Geschichte „Der Chor“, Kapitel 1 „Blackout“ (quest/chorwerk.gd): Strom für die Grube, dann der Obersteiger.

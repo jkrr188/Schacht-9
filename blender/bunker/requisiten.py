@@ -24,6 +24,7 @@ import technik  # noqa: E402,F401
 import oben  # noqa: E402,F401
 import chef  # noqa: E402,F401
 import anzug  # noqa: E402,F401
+import anzugraum  # noqa: E402,F401
 import stimmwerk  # noqa: E402,F401
 import grube  # noqa: E402,F401
 import stationen  # noqa: E402,F401
@@ -32,6 +33,7 @@ import maschinen  # noqa: E402,F401
 import schilder  # noqa: E402,F401
 import quest  # noqa: E402,F401
 import zeche  # noqa: E402,F401
+import ruestwerk  # noqa: E402,F401
 from stoffe import MODELLE  # noqa: E402
 
 # --- Ausgabe ---------------------------------------------------------------------------------------------------------
