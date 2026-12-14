@@ -4,6 +4,8 @@ extends Node3D
 ## Wechseln mit Mausrad oder 1/2. Eine neue Waffe (Wandkauf, Waffenwand) kommt in einen freien Platz,
 ## sonst ersetzt sie die Waffe in der Hand; eine Waffe, die man schon hat, bekommt volle Munition.
 ## Dazu die Liste aller Waffen fürs Menü (Startwaffe) und die Waffenwand.
+## Stufen der Waffenleiter gehören in einer Partie zur Waffenart des Spielers: Wer eine Waffe mit Stufen abgibt (Wand,
+## Rohrpost), bekommt Stufe, Resonanz und Mutationen zurück, sobald er dieselbe Art wieder nimmt (gemerkt, je Spieler).
 
 signal gewechselt(waffe: Waffe)
 
@@ -21,6 +23,7 @@ var waffen: Array[Waffe] = []
 var aktiv := -1
 var spieler: Spieler
 var kamera: Camera3D
+var gemerkt := {}   ## Kennung der Waffe → {art, stufe, mutationen}: Stufen abgegebener Waffen dieser Partie
 
 
 static func startwahl(frei: bool) -> Array:
@@ -67,6 +70,48 @@ func waffe_mit(d: WaffenDaten) -> Waffe:
 	return waffen[i] if i >= 0 else null
 
 
+## Die Waffe, die einer neuen weichen müsste (alle Plätze voll, er trägt sie noch nicht); sonst null.
+func weicht(d: WaffenDaten) -> Waffe:
+	var platz := platz_fuer(namen(), aktiv, kennung(d), PLAETZE + int(spieler.anzug.hat("rueckenhalfter")))
+	if platz >= waffen.size() or kennung(waffen[platz].daten) == kennung(d):
+		return null
+	return waffen[platz]
+
+
+## Stufe der Waffenleiter, die für diese Waffenart gemerkt ist (0 = keine).
+func gemerkte_stufe(d: WaffenDaten) -> int:
+	return int(gemerkt.get(kennung(d), {}).get("stufe", 0))
+
+
+## Hinweis für Kaufpunkte, die eine Waffe geben: was beim Tausch mit den Stufen passiert ("" = nichts zu sagen).
+func tausch_hinweis(d: WaffenDaten) -> String:
+	var teile: PackedStringArray = []
+	var stufe := gemerkte_stufe(d)
+	if stufe > 0 and not hat(d):
+		teile.append(Sprache.t("kommt mit Stufe %s zurück") % Waffenleiter.roemisch(stufe))
+	var alt := weicht(d)
+	if alt and alt.relikt == "" and alt.stufe > 0:
+		teile.append(Sprache.t("Stufe %s bleibt gemerkt") % Waffenleiter.roemisch(alt.stufe))
+	return " · ".join(teile)
+
+
+func _merken(w: Waffe) -> void:
+	if w.relikt != "" or w.stufe <= 0:
+		return
+	gemerkt[kennung(w.daten)] = {"art": w.resonanz, "stufe": w.stufe, "mutationen": w.mutationen.duplicate()}
+	Steuerung.melden(Sprache.t("%s · Stufe %s bleibt gemerkt") % [Sprache.t(w.daten.name), Waffenleiter.roemisch(w.stufe)])
+
+
+func _erinnern(w: Waffe) -> void:
+	var id := kennung(w.daten)
+	if w.relikt != "" or not gemerkt.has(id):
+		return
+	var e: Dictionary = gemerkt[id]
+	gemerkt.erase(id)
+	w.mutationen = Waffenleiter.mutationen_bereinigen(e.mutationen, int(e.stufe))
+	w.stufe_setzen(String(e.art), int(e.stufe))
+
+
 func in_der_hand() -> Waffe:
 	return waffen[aktiv] if aktiv >= 0 and aktiv < waffen.size() else null
 
@@ -92,12 +137,14 @@ func geben(d: WaffenDaten, ziehen := true, relikt := "") -> Waffe:
 	w.einrichten(d, spieler, kamera)
 	if platz < waffen.size():
 		var alt := waffen[platz]
+		_merken(alt)
 		waffen[platz] = w
 		alt.nachladen_abbrechen()
 		alt.queue_free()
 		aktiv = -1
 	else:
 		waffen.append(w)
+	_erinnern(w)
 	_zeigen(platz, ziehen)
 	return w
 
