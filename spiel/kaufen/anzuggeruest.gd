@@ -24,7 +24,7 @@ const WINKEL := [45.0, 135.0, 225.0, 315.0]
 const WERKZEUGE := ["schweisser", "greifer", "taster", "schrauber"]
 const HOEHEN := [1.42, 1.12, 1.62, 1.02]   ## dort setzt jedes Werkzeug am Körper an
 const RADIUS := 1.25                       ## wer so nah an der Mitte steht, steht im Gerüst
-const ABSTAND := 0.42                      ## so weit vom Körper bleiben die Werkzeuge
+const ABSTAND := 0.55                      ## so weit vom Körper bleiben die Werkzeuge
 const SAEULE := 1.78
 const MARK_MAX := 5
 const DAUER := 2.8
@@ -269,7 +269,8 @@ func _arme_stellen() -> void:
 		var arm := _arme[i]
 		var gier: Node3D = arm.gier
 		var richtung: Vector3 = arm.richtung
-		var ziel := _kunde + richtung * ABSTAND + Vector3(0, HOEHEN[i], 0)
+		# die Werkzeuge kommen schräg von vorn und hinten (wer nach vorn oder hinten schaut, sieht zwei vor sich)
+		var ziel := _kunde + Vector3(richtung.x * 0.5, 0, richtung.z).normalized() * ABSTAND + Vector3(0, HOEHEN[i], 0)
 		if laeuft:
 			ziel += Vector3(sin(_zeit * 6.1 + i * 2.0) * 0.04, sin(_zeit * 4.3 + i * 1.3) * 0.09, cos(_zeit * 5.2 + i) * 0.04)
 		var winkel := greifen(gier.position + Vector3(0, -SCHULTER, 0), ziel)

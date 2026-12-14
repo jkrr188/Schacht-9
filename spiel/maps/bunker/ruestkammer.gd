@@ -332,7 +332,6 @@ func _pruefstrecke() -> void:
 	_schild("PRÜFSTRECKE · SCHUBDÜSEN", _wand("w", 7.5, 5.2) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0075, Color(0.85, 0.82, 0.72, 0.75))
 	_schild("ERST BREMSEN, DANN DIE WAND.", _wand("w", 4.2, 1.7) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0028, Color(0.9, 0.86, 0.7, 0.75), "email")
 	_schild("SCHUBSTAND · NICHT IN DEN STRAHL TRETEN", _wand("s", 6.7, 2.75) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0028, Color(0.9, 0.86, 0.7, 0.8), "email")
-	_werkzeugtafel(_wand("s", 3.2, 1.9) + Vector3(0, 0, -0.02), Vector3(0, 0, -1))
 	# Brandspuren vor der Strahlhaube
 	_fleck(_ort(4.4, 0, -1.5), Vector2(1.6, 1.0), 20.0)
 
@@ -343,8 +342,8 @@ func _drohnendock() -> void:
 	bunker.add_child(dock)
 	dock.aufstellen(bau, bunker, _wand("o", 5.0), Vector3(-1, 0, 0), bau.ebene)
 	bunker.anker["drohnendock"] = dock
-	_leuchtkasten("DROHNEN-DOCK", _wand("o", 5.0, 3.25), Vector3(-1, 0, 0), 2.2, Color(0.45, 0.85, 1.0), 0.36)
-	_schild("SCHULTERDROHNE · PROTOTYP 3", _wand("o", 5.0, 2.86) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0024, Color(0.9, 0.86, 0.7, 0.8), "email")
+	_leuchtkasten("DROHNEN-DOCK", _wand("o", 5.0, 3.85), Vector3(-1, 0, 0), 2.2, Color(0.45, 0.85, 1.0), 0.36)
+	_schild("SCHULTERDROHNE · PROTOTYP 3", _wand("o", 5.0, 3.4) + Vector3(-0.03, 0, 0), Vector3(-1, 0, 0), 0.0024, Color(0.9, 0.86, 0.7, 0.8), "email")
 	bau.block(_ort(-1.0, 0.01, 5.0), Vector3(2.0, 0.016, 2.2), Stoffe.riffelblech(Color(0.12, 0.13, 0.14)), false, 0.0, false)
 	for z in [-1.1, 1.1]:
 		bau.block(_ort(-1.0, 0.014, 5.0 + z), Vector3(2.0, 0.02, 0.1), Stoffe.warnstreifen(), false, 0.0, false)
