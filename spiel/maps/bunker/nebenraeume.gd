@@ -111,6 +111,8 @@ func _senden(_sp: Spieler) -> void:
 		extra = " +1 KEY" if Sprache.englisch() else " +1 Schlüssel"
 	elif durchgang % 3 == 0:
 		wert += 3000
+	if bunker.nacht and bunker.nacht.stufe >= 3:
+		wert *= 2
 	bunker.konto.gutschrift(wert)
 	bunker.hud.ansage("ECHO %d   /   +%d%s" % [durchgang, wert, extra], TUERKIS)
 
@@ -535,6 +537,12 @@ func _markt() -> void:
 	_req("fernschreiber", m + Vector3(3.5, 0, 2.5), 180, {}, false)
 	_req("flaschenwand", m + Vector3(0, 0, 3.9), 180, {}, false)
 	if Steuerung.modus == Steuerung.WELLEN:
+		_leuchtkasten("09   /   VIP",m+Vector3(3.5,2.1,2.36),Vector3.FORWARD,1.45,TUERKIS)
+		var vip := _punkt(m+Vector3(3.5,1.28,1.95),"09 · VIP / DEFCON")
+		vip.pruefung = func(_sp: Spieler) -> String:
+			if bunker.klub.ruf >= 4 or bunker.regie.statistik.zeit >= 3600: return ""
+			return "4 deals with Bajo" if Sprache.englisch() else "4 Geschäfte mit Bajo"
+		vip.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"null"))
 		var bajo := preload("res://assets/bunker/bajo.glb").instantiate() as Node3D
 		bunker.add_child(bajo)
 		bajo.position = m + Vector3(0,0,3.04)

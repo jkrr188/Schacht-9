@@ -183,6 +183,12 @@ func _spawne(art := "") -> bool:
 		werte = Spezialgegner.werte(art, werte)
 	if art == "" and Steuerung.modus == Steuerung.WELLEN and welle >= 8 and _zufall.randf() < minf(0.13,0.055+(welle-8)*0.005):
 		werte["chortraeger"] = true
+	if bunker.nacht and art == "":
+		var nacht := bunker.nacht
+		var risiko := 0.07 * nacht.stufe + (0.12 if 4 in nacht.teile else 0.0)
+		if risiko > 0 and _zufall.randf() < risiko:
+			werte["chortraeger"] = true
+			werte.tempo *= 1.12
 	var z := Zombie.new().einrichten(zombie_werte(werte))
 	Spezialgegner.ausstatten(z)
 	bunker.add_child(z)

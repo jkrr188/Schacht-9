@@ -175,6 +175,20 @@ func _zaehler_neu() -> void:
 	zaehler.visible = not h.ohne_zaehler.has(serie)
 	ziffern.text = "%06d" % int(h.abschuesse.get(serie,0))
 	ziffern.modulate = Color(Herausforderungen.METALL[h.rang(serie)])
+	var n := int(h.abschuesse.get(serie,0))
+	var marke := zaehler.get_node_or_null("Siegel") as Label3D
+	if n >= 50:
+		if not marke:
+			marke = ziffern.duplicate() as Label3D
+			marke.name = "Siegel"
+			marke.position.y -= 0.008
+			marke.pixel_size *= 0.52
+			zaehler.add_child(marke)
+		marke.text = "SCHACHT IX  /  X" if n>=10000 else ("REVISOR" if h.pruefung(serie) else "IX   /   P%d" % h.rang(serie))
+		marke.modulate = Color("dda570") if n < 750 else Color("58f3cf")
+		marke.visible = true
+	elif marke:
+		marke.hide()
 
 func zaehler_wechseln() -> void:
 	var h := Steuerung.herausforderungen
@@ -226,7 +240,10 @@ func abschuss(kopf := false) -> void:
 	Steuerung._bestwerte_offen = true
 	_zaehler_neu()
 	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
-	if neu and b.hud and n != 50:
+	if n in [150,350,750,1500,3000,5000,10000] and b.hud:
+		var preis := {150:"FOUNDRY",350:"INSPECT II",750:"SIGIL",1500:"BLACK SITE",3000:"TRIAL · 300 HS",5000:"EVENT HORIZON",10000:"MASTER X"}
+		b.hud.ansage("%s  /  %s  /  %d" % [anzeige_name(),preis[n],n],ziffern.modulate)
+	elif neu and b.hud and n != 50:
 		b.hud.ansage("%s   /   PRESTIGE %d" % [anzeige_name(),h.rang(serie)],ziffern.modulate)
 		Effekte.klang_bei(b,Klang.kaufen(),spieler.global_position,-6.0)
 
@@ -575,7 +592,7 @@ func _schuss_strahlen() -> void:
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
 		if relikt != "" and gegner is Zombie and welt is Bunker:
 			_siegel_treffer(welt, gegner, e, tot)
-		if tot and _lack_id in ["kern", "reaktor", "stoersignal"]:
+		if tot and (_lack_id in ["kern", "reaktor", "stoersignal","meister3"] or int(Steuerung.herausforderungen.abschuesse.get(serie,0))>=10000):
 			_lack_aufleuchten(Color(1.0, 1.7, 1.9) if _lack_id == "reaktor" else Color(1.85, 1.24, 1.0), 0.55)
 		if sonder == "zerleger" and tot:
 			Wirkung.zerlegen(welt, gegner, e.punkt, e.menge)
@@ -1010,9 +1027,16 @@ func _bewegung(delta: float) -> void:
 	var ziel_rot := Vector3(0, deg_to_rad(3.5) * (1.0 - zielen), 0).lerp(ROT_SPRINT, sprint)
 	if inspektion > 0:
 		var t := 2.8-inspektion
+		var rekord := int(Steuerung.herausforderungen.abschuesse.get(serie,0))
 		var schau := smoothstep(0.0,0.42,t)*smoothstep(0.0,0.48,inspektion)
 		ziel_pos = ziel_pos.lerp(Vector3(0.065,-0.063,-0.31),schau)
 		ziel_rot = ziel_rot.lerp(Vector3(0.13,0.95+sin(t*2.7)*0.18,-0.19+sin(t*3.5)*0.13),schau)
+		if rekord >= 350:
+			ziel_rot.z += schau*sin(t*3.1)*0.34
+			ziel_pos.z += schau*0.042
+		if rekord >= 750 and zaehler:
+			var marke := zaehler.get_node_or_null("Siegel") as Label3D
+			if marke: marke.modulate = Color("53afac").lerp(Color("f2dfb6"),0.5+0.5*sin(t*5))
 	position = position.lerp(ziel_pos, 1.0 - exp(-delta * 14.0))
 	rotation = rotation.lerp(ziel_rot, 1.0 - exp(-delta * 10.0))
 	var haltung := spieler.haltung

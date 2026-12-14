@@ -79,6 +79,7 @@ const WEGTRETEN := 0.6
 
 var leben := 100.0
 var max_leben := 100.0
+var zeitlupe := 0.0
 var tempo := 1.2
 var gang := Wellen.Gang.SCHLURFEN
 var schaden := 40.0
@@ -285,6 +286,9 @@ func _aufgetaucht() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if zeitlupe > 0:
+		zeitlupe -= delta
+		delta *= 0.45
 	_uhr += delta
 	_wucht = maxf(_wucht - WUCHT_ABBAU * delta, 0.0)
 	if _sturm_bis > 0.0 and _uhr >= _sturm_bis:
@@ -532,6 +536,7 @@ func _haken_pruefen(delta: float, zum_spieler: Vector3) -> void:
 ## Dem Weg des Agenten folgen (Ausweichen übernimmt _bewegen) und merken, ob er vorankommt.
 ## Haken schlagen und Wegtreten (wenn er festhängt) lenken seitlich ab.
 func _laufen(delta: float, wie_schnell: float) -> void:
+	if zeitlupe > 0: wie_schnell *= 0.45
 	wie_schnell *= bremse
 	if _ruht:
 		_gehen()

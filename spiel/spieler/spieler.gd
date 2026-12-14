@@ -57,6 +57,8 @@ var sicht_geduckt := 1.0         ## … und geduckt noch einmal
 var marke := ""                  ## Marke von der Markentafel (schicht/marken.gd), "" = keine
 var schub_bis := -1.0            ## Notfallinjektor: bis zu dieser Spielzeit (tarnung.uhr) schneller
 var _letzter_treffer := -100.0   ## Spielzeit des letzten Schlags (Panzerplatte)
+var nacht: Langnacht
+var phantom_bis := 0.0
 var gesundheit := Gesundheit.new()
 var granaten := Granaten.new()   ## Handgranaten (G) und Resonanzkerne (Q) am Gürtel
 var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)
@@ -338,7 +340,7 @@ func tarnung_messen() -> void:
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
 	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]) + eigenlicht, _duckt and not rutschen.aktiv, horizontal_tempo())
 	tarnung.sichtbarkeit *= sicht_faktor * (sicht_geduckt if tarnung.duckt else 1.0)
-	if platz != null and platz.verbirgt:
+	if phantom_bis > tarnung.uhr or (platz != null and platz.verbirgt):
 		tarnung.sichtbarkeit = 0.0
 
 
@@ -377,6 +379,8 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 	_spiele(Klang.spieler_treffer(), -4.0, randf_range(0.9, 1.05))
 	verletzt.emit(menge, von)
 	if toedlich:
+		if nacht and nacht.retten():
+			return
 		if anzug.injektor_bereit:
 			anzug.injektor_bereit = false
 			gesundheit.tot = false

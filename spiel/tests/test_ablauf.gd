@@ -66,6 +66,7 @@ func _alle() -> void:
 
 
 func _alle_teile() -> void:
+	await teste_langnacht()
 	teste_grundriss()
 	teste_etagen()
 	teste_kaufpunkt()
@@ -5461,6 +5462,20 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	pruefe(ed != null and ed.is_inside_tree(), "„Anpassen“ öffnet den Waffeneditor")
 	if ed == null:
 		return
+	var altbestand := Steuerung.herausforderungen
+	Steuerung.herausforderungen = Herausforderungen.new()
+	for id in Arsenal.ALLE+Arsenal.SONDER:
+		Steuerung.herausforderungen.abschuesse[id] = 150
+	ed._sammlung()
+	await process_frame
+	pruefe(ed.sammlung.get("eintraege").size()==13,"Archiv mit 13 Modellen")
+	ed.sammlung.call("_wechsel",1)
+	ed.sammlung.call("_wechsel",1)
+	pruefe(ed.sammlung.get("seite")==2,"Archiv blättert bis zum letzten Modell")
+	ed.sammlung.call("_wechsel",0)
+	await process_frame
+	Steuerung.herausforderungen = altbestand
+	pruefe(ed._rahmen.visible,"Vorschau nach Archiv wieder sichtbar")
 	pruefe(ed.get_index() < m._schalter.get_index(), "Schalter bleibt über dem Editor sichtbar")
 	pruefe(ed.vorschau != null and ed.vorschau.daten.name == Steuerung.startwaffe_daten().name, "Editor zeigt die Startwaffe in 3D")
 	# alle Waffen aus Arsenal.ALLE (neue kommen von selbst dazu)
@@ -7567,3 +7582,84 @@ func teste_wegweiser(b: Bunker) -> void:
 	Steuerung.guide = vorher
 	leiste.free()
 	plan.free()
+
+
+func teste_langnacht() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await scene_changed
+	var b := current_scene as Bunker
+	b.regie.set_physics_process(false)
+	var n := b.nacht
+	var sp := b.spieler
+	await warte_bis(func(): return not b._backt and b.navigation_bereit(),120)
+	await warte(0.5)
+	b.konto.stand = 70000
+	b.klub.betreten(sp,"bajo")
+	b.klub.menue("null")
+	pruefe(b.klub.liste.get_child_count()==10,"Sektor 09 vollständig")
+	b.klub._einkauf(7)
+	b.klub._einkauf(8)
+	pruefe(n.jagd and n.zielpunkt.aktiv,"Bajos Aufträge")
+	b.klub.zu()
+	pruefe(n.zielpunkt.benutzen(sp) and not n.zielpunkt.aktiv,"Archiv abgeben")
+	n.expedition()
+	pruefe(not n.zielpunkt.aktiv,"Kein unbegrenzter Archivlohn")
+	pruefe(n.kaufen(0) and not n.kaufen(0) and n.kaufen(1) and n.kaufen(2) and not n.kaufen(3),"Maximal drei Implantate, keine Duplikate")
+	n._treffer(3,Vector3.ZERO)
+	sp.tarnung_messen()
+	pruefe(sp.tarnung.sichtbarkeit == 0,"Phantom")
+	sp.schaden_nehmen(10000,sp.global_position)
+	pruefe(not sp.tot and sp.gesundheit.wert==45 and not n.retten(),"Lazarus einmal")
+	n.teile.clear()
+	pruefe(n.kaufen(3) and n.kaufen(4) and n.kaufen(5),"Zweite Ausrüstung")
+	n.schmuggel()
+	var konto := b.konto.stand
+	n.schmuggel()
+	pruefe(konto == b.konto.stand,"Schmuggel limitiert")
+	b.licht.strom = true
+	for i in 6:
+		n.spuk(i)
+	pruefe(n.blackout>0,"Blackout ausgelöst")
+	n._physics_process(10.0)
+	pruefe(n.dunkel.is_empty(),"Blackout zurückgesetzt")
+	b.regie.statistik.zeit = 3599
+	pruefe(not n.aktivieren(),"DEFCON vor 60 Minuten gesperrt")
+	b.regie.statistik.zeit = 3600
+	pruefe(n.aktivieren() and not n.aktivieren(),"DEFCON optional und einmalig")
+	b.regie.laeuft = true
+	b.regie.welle = 12
+	n._chef(0.1)
+	pruefe(is_instance_valid(n.direktor),"Revisor erscheint")
+	if is_instance_valid(n.direktor):
+		n._chef(7)
+		pruefe(n.warnung.is_finite(),"Revisor warnt vor Puls")
+		n._kill(n.direktor,&"kopf")
+		pruefe(n.zielpunkt.aktiv and n.direktorakte,"Privatlabor nach DEFCON")
+		var lp := sp.gesundheit.maximum
+		n._bergen(sp)
+		n._bergen(sp)
+		pruefe(sp.gesundheit.maximum==lp+25,"Akte nur einmal")
+	b.klub.ruf = 4
+	pruefe(n.vip_kaufen() and not n.vip_kaufen(),"VIP-Schlüssel limitiert")
+	b.regie.statistik.zeit = 5400
+	for i in 3: n._physics_process(0.1)
+	pruefe(n.stufe==3,"Endlosphase ab 90 Minuten")
+	var h := Steuerung.herausforderungen
+	var id := "dienstpistole"
+	pruefe(h.siegel9 and h.lack_offen(id,4),"Obsidian freigeschaltet")
+	h.abschuesse[id] = 10000
+	h.kopfserie[id] = 300
+	pruefe(h.pruefung(id),"Meisterprüfung")
+	for i in range(1,5):
+		h.lack_weiter(id)
+		pruefe(h.finish(id)==i and Waffenoptik._lack_textur(Waffenoptik.lackierung(id)) != null,"Meisterlack %d" % i)
+	var cfg := ConfigFile.new()
+	h.speichern(cfg)
+	var neu := Herausforderungen.new()
+	neu.laden(cfg)
+	pruefe(neu.finish(id)==4 and neu.pruefung(id),"Trophäen gespeichert")
+	Steuerung.herausforderungen = Herausforderungen.new()
+	b.queue_free()
+	await process_frame

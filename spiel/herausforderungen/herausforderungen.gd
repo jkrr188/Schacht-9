@@ -81,6 +81,8 @@ var erledigt: Array[String] = []   ## Herausforderungen, deren Belohnung schon a
 var waffenlack := {}
 var abschuesse := {}
 var ohne_zaehler := {}
+var siegel9 := false
+var meisterlack := {}
 var kopfserie := {}
 var meisterwahl := {}
 const FREIGABEN := [0,10,25,50]
@@ -116,6 +118,11 @@ func fortschritt(id: String) -> String:
 			break
 	if naechstes == "":
 		naechstes = "P%d @ %d" % [rang(id)+1,PRESTIGE[rang(id)]] if rang(id)<PRESTIGE.size() else "MAX"
+		if n >= 1500:
+			if n < 3000: naechstes = "TRIAL @ 3000"
+			elif not pruefung(id): naechstes = "TRIAL · 300 HS"
+			elif n < 5000: naechstes = "HORIZON @ 5000"
+			elif n < 10000: naechstes = "X @ 10000"
 	return "P%d   ·   %d KILLS   ·   %d HS   ›   %s" % [rang(id),n,int(kopfserie.get(id,0)),naechstes]
 
 const PRESTIGE := [50,150,350,750,1500]
@@ -313,6 +320,13 @@ static func quelle(lack: String) -> String:
 # --- Speichern ----------------------------------------------------------------------------------
 
 func laden(cfg: ConfigFile) -> void:
+	siegel9 = cfg.get_value(ABSCHNITT,"siegel9",false) == true
+	meisterlack.clear()
+	var ausbau: Variant = cfg.get_value(ABSCHNITT,"meisterlack",{})
+	if ausbau is Dictionary:
+		for id in ausbau:
+			if id is String and ausbau[id] is int:
+				meisterlack[id] = clampi(ausbau[id],0,4)
 	werte = {}
 	erledigt = []
 	var gespeichert: Variant = cfg.get_value(ABSCHNITT, "werte", {})
@@ -360,6 +374,8 @@ func laden(cfg: ConfigFile) -> void:
 
 
 func speichern(cfg: ConfigFile) -> void:
+	cfg.set_value(ABSCHNITT,"siegel9",siegel9)
+	cfg.set_value(ABSCHNITT,"meisterlack",meisterlack.duplicate())
 	cfg.set_value(ABSCHNITT, "werte", werte.duplicate())
 	cfg.set_value(ABSCHNITT, "erledigt", Array(erledigt))
 	cfg.set_value(ABSCHNITT, "lackierung", lackierung)
@@ -368,3 +384,27 @@ func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT,"abschuesse",abschuesse.duplicate())
 	cfg.set_value(ABSCHNITT,"ohne_zaehler",ohne_zaehler.keys())
 	cfg.set_value(ABSCHNITT, "waffenlack", waffenlack.duplicate())
+
+
+const FINISH := ["Original","Foundry","Black Site","Event Horizon","Obsidian"]
+func lack_offen(id: String, stufe: int) -> bool:
+	if stufe == 4:
+		return siegel9
+	return stufe in range(4) and int(abschuesse.get(id,0)) >= [0,150,1500,5000][stufe]
+
+
+func finish(id: String) -> int:
+	var stufe := int(meisterlack.get(id,0))
+	return stufe if lack_offen(id,stufe) else 0
+
+
+func lack_weiter(id: String) -> void:
+	for i in range(1,6):
+		var j := (finish(id)+i)%5
+		if lack_offen(id,j):
+			meisterlack[id] = j
+			return
+
+
+func pruefung(id: String) -> bool:
+	return int(abschuesse.get(id,0)) >= 3000 and int(kopfserie.get(id,0)) >= 300
