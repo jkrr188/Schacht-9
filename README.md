@@ -228,7 +228,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Zeche** (`maps/bunker/zeche/`, `doku/zeche.md`): Die mittlere Etage ist die alte Zechenverwaltung über der Grube,
   später zum Bunker ausgebaut. Zehn Bereiche um die Hängebank, jeder mit eigenem Stil: Hängebank (Schachtgerüst,
   Kreiselwipper, Anschlägerbude), Lohnhalle (Schalter mit Glas, Markenkontrolle, Bahnsteig der Zechenbahn), Wagenhalle
-  (Brückenkran, Drehscheibe, gesperrte Zahnradrampe zur Grube), Grubenwehr (Geräteregale, Einsatztafel), Markscheiderei
+  (Brückenkran, Drehscheibe, gesperrte Zahnradrampe zur Grube), Grubenwehr (das Rüstwerk: Waffen von Stufe IV bis X, Mutationspult, Wand der Meisterstücke, Prüfstand), Markscheiderei
   (Rollregale, Leuchttisch, der Grubenriss zum Vernichten), Grubenwarte (Grubenbild, Steuerpult, Lagebild, Ausweis beim
   Schichtleiter), Fernmeldezentrale (Handvermittlung, Fernschreiber, Nachrichtenzentrale, Röhrensender), Wetterwarte
   (Hauptgrubenlüfter in der Wand), Werkschutz (Arrestzellen, Wache hinter Panzerglas, Sicherungskasten) und dahinter die
@@ -495,7 +495,7 @@ spiel/
 │   │                     und die der Etagen (wuehler.gd, glueher.gd, schildtraeger.gd, peiler.gd, porzellangast.gd, sommelier.gd, wurfflasche.gd)
 │   └── boss/             Endboss des Runs: Reaktorwesen (reaktorwesen.gd: Ansturm, Stampfer, Helfer); Etagen-Bosse: Tabelle (bosse.gd), Gemeinsames (bossverhalten.gd),
 │                         grubenvogt.gd, schaltwaerter.gd, gastgeber.gd (Trugbilder: trugbild.gd)
-├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd)
+├── kaufen/               Punktekonto (konto.gd), Kaufpunkte, die man mit E benutzt (kaufpunkt.gd), Wandkauf und Waffenwand (wandkauf.gd), Werkbank (werkbank.gd, aufsatzkauf.gd), Resonanzkammer (resonanzkammer.gd, stimmpult.gd, resonanzwahl.gd), Rüstwerk der Grubenwehr (ruestwerk.gd, ruestkauf.gd, mutationspult.gd, pruefstand.gd)
 ├── schicht/              Schicht in der Kristallgrube: Marken/Rollen (grubenmarken.gd), Zweige und Ausbauten (zweige.gd), Wirkung (schichtwerk.gd), Stationsmaschine mit Show und Ausgabe (stationsmaschine.gd), Markenbrett (markenbrett.gd)
 ├── quest/                Geheimquest „Die letzte Schicht“: Zahlen und Logik (letzte_schicht.gd), Ablauf (questwerk.gd), Aufstellen (questbau.gd), Tonband, Stellrad, Klangstab, Haspel, Mutterader mit Adernknoten und Kristallsaat
 ├── grusel/               Grusel der Kristallgrube: Zahlen und Logik (grusel.gd), Regie für Lauernde, Schreckmomente, Ereignisse und Strom-Show (grubengrusel.gd), Wächter am lauernden Zombie (lauern.gd), Steinschlag, Grubengas, Kristallsingen, Wasser (grubenereignis.gd); Verwaltungs-Grusel der Zeche (verwaltung.gd, zechengrusel.gd, telefon.gd, fernschreiber.gd)
