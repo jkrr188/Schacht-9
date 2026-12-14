@@ -213,6 +213,13 @@ func takt_setzen(neu: int) -> void:
 
 func _process(delta: float) -> void:
 	_zeit += delta
+	if is_instance_valid(_waffe):
+		takt = _waffe.takt
+		geladen = _waffe.sonder_geladen
+		if Sonderschuss.art(_waffe) == "schwarm":
+			var ruhe := Engine.get_physics_frames() - _waffe._letzter_schuss > int(Endbilder.SCHWARM_PAUSE * Engine.physics_ticks_per_second)
+			drall = move_toward(drall, 0.0 if ruhe else 0.35 + 0.65 * (Endbilder.schwarm_faktor(takt) - 1.0) / Endbilder.SCHWARM_TEMPO,
+				delta * (1.2 if ruhe else 6.0))
 	_stoss = maxf(_stoss - delta * 5.0, 0.0)
 	_hitze = maxf(_hitze - delta * 0.22, 0.0)
 	_stellen(1.0 - exp(-delta * 14.0))

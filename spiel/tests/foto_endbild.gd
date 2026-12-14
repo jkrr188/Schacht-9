@@ -60,9 +60,6 @@ func _fotos(ordner: String, wahl: Dictionary) -> void:
 	for kennung in String(wahl.get("waffe", "pumpgun")).split(","):
 		for blick in blicke:
 			var waffen: Array[Waffe] = []
-			var reihe := stufen if wahl.has("breit") else PackedStringArray()
-			for stufe in (reihe if not reihe.is_empty() else PackedStringArray([""])):
-				pass
 			var gruppen: Array = [stufen] if wahl.has("breit") else Array(stufen).map(func(s): return [s])
 			for gruppe: Array in gruppen:
 				for w in waffen:
@@ -82,16 +79,18 @@ func _fotos(ordner: String, wahl: Dictionary) -> void:
 						w.stufe_setzen(art, stufe)
 					elif stufe > 0:
 						w.stufe = stufe
-						w._endbild_zeigen()
+						w._anbau_zeigen()
 					if wahl.has("takt") and is_instance_valid(w._endbild):
 						w._endbild.takt_setzen(int(wahl.takt))
 					waffen.append(w)
 					hoehe = 0.16 * gruppe.size()
 				var b: Array = BLICKE.get(blick, BLICKE.seite)
-				var laenge: float = waffen[0]._vorn + 0.22
+				var kasten: AABB = Bau.umriss(waffen[0]._modell)
+				var skala: float = waffen[0].daten.skala
+				var laenge: float = kasten.size.x * skala + 0.08
 				kamera.size = maxf(hoehe + 0.06, laenge * 9.0 / 16.0 * 1.12) if wahl.has("breit") else laenge * 9.0 / 16.0 * 1.15
 				var dreh := Basis.from_euler(Vector3(deg_to_rad(-b[1].y), deg_to_rad(b[1].x), 0))
-				var ziel := Vector3(0.0, 0.0, -waffen[0]._vorn * 0.42)
+				var ziel := Vector3(0.0, (kasten.get_center().y + 0.05) * skala, -kasten.get_center().x * skala)
 				kamera.global_position = ziel + dreh * Vector3(0, 0, 2.0)
 				kamera.look_at(ziel)
 				var zeit := float(wahl.get("zeit", "0.4"))

@@ -105,6 +105,11 @@ var _netz_ganz: Mesh                   ## das Netz mit allen Teilen
 var _laserpunkt: MeshInstance3D
 var _resonanzbahn: Node3D
 var _optik: ResonanzOptik            ## Bauteil, Schussspur und Klang der Resonanz (magie/resonanzoptik.gd)
+var _endbild: Endbild                ## eigene Ausbauteile der Waffe ab Stufe IV, VII, X (waffen/endbild.gd)
+var takt := 0                        ## Endbild: Register der Schrotorgel, Trefferserie der Stempeluhr, Schüsse im Dauerfeuer
+var sonder_geladen := false          ## Endbild: der Sonderschuss wartet (Schichtende: Bohrschuss)
+var _letzter_schuss := -1000         ## Physikbild des letzten Schusses (Dauerfeuer der Hornisse)
+var _traf := -1                      ## bester Treffer des letzten Schusses (-1 = daneben)
 var _laser_takt := 0.0
 var _laser_treffer: Dictionary = {}
 static var _modellmasse: Dictionary = {}
@@ -463,10 +468,12 @@ func schiessen() -> bool:
 		if magazin.kann_nachladen():
 			nachladen()
 		return false
-	_abklingen = 1.0 / (werte.feuerrate * rausch_faktor())
+	_abklingen = 1.0 / (werte.feuerrate * rausch_faktor() * Sonderschuss.feuerrate(self))
 	var charakter: Vector3 = CHARAKTER.get(relikt,Vector3.ONE)
-	_audio.pitch_scale = randf_range(0.95, 1.05) * charakter.x
+	_audio.pitch_scale = randf_range(0.95, 1.05) * charakter.x * Sonderschuss.tonhoehe(self)
 	_audio.play()
+	if is_instance_valid(_endbild):
+		_endbild.schuss()
 	_blitz_zeit = 0.045
 	if _lack_id == "glut":
 		_lack_aufleuchten(Color(1.7, 1.24, 1.0), 0.22)
@@ -490,6 +497,7 @@ func _durchladen() -> void:
 		return
 	_pump = 1.0
 	_spiele_klein(Klang.pumpe(), randf_range(0.96, 1.04))
+	Sonderschuss.durchgeladen(self)
 	Effekte.huelse(get_tree().current_scene, _auswurf.global_transform, kamera.global_basis.x)
 
 
@@ -515,20 +523,31 @@ static func streuen(achse: Vector3, grad: float, quer: Vector3, hoch: Vector3) -
 ## Ein Schuss: eine Kugel oder eine Ladung Schrot. Treffer derselben Ladung auf denselben Gegner werden
 ## zusammengezählt, damit er einen Treffer mit dem ganzen Schaden bekommt (eine Zahl, ein Blutspritzer, Punkte einmal).
 func _schuss_strahlen() -> void:
+	# Endbild auf Stufe X: Der Sonderschuss stellt die Werte für genau diesen Schuss (Register, Bohrschuss)
+	var sonst := werte
+	werte = Sonderschuss.werte_fuer(self)
+	_traf = -1
+	var mitte := _strahlen()
+	werte = sonst
+	Sonderschuss.nach(self, _traf >= 0, kamera.global_position, mitte)
+
+
+## Verteilt die Treffer eines Schusses und gibt seine Richtung zurück.
+func _strahlen() -> Vector3:
 	var raum := get_world_3d().direct_space_state
 	var start := kamera.global_position
 	var b := kamera.global_basis
-	var mitte := streuen(-b.z, streuung_grad(), b.x, b.y)
+	var mitte := Sonderschuss.richtung(self, start, streuen(-b.z, streuung_grad(), b.x, b.y))
 	var welt := get_tree().current_scene
 	var sonder := Arsenal.kennung(daten) if daten.art == "sonder" else ""
 	if sonder == "bohrkopf":
 		var bohrer := Bohrgeschoss.new()
 		welt.add_child(bohrer)
 		bohrer.starten(self, start, mitte)
-		return
+		return mitte
 	var getroffene := {}   ## Kennung des Gegners → {gegner, menge, zone, punkt, richtung}
 	var einschlaege := 0
-	var bohrt := hat_mutation("bohrer")   ## Mutation: volle Wucht hinter jedem Zombie
+	var bohrt := hat_mutation("bohrer") or sonder_geladen   ## Mutation bzw. Bohrschuss: volle Wucht hinter jedem Zombie
 	var spur_ende := start + mitte * 60.0   ## Resonanz: Ende der Schussspur (Treffpunkt der Mitte)
 	for i in maxi(werte.schrot, 1):
 		var richtung := mitte if werte.schrot <= 1 else streuen(mitte, werte.schrot_streuung, b.x, b.y)
@@ -617,8 +636,9 @@ func _schuss_strahlen() -> void:
 		Effekte.schadenszahl(welt, e.punkt, e.menge, kopf)
 		beste = maxi(beste, KILL if tot else (KOPF if kopf else TREFFER))
 	schiesst = null
+	_traf = beste
 	if beste < 0:
-		return
+		return mitte
 	getroffen.emit(beste)
 	match beste:
 		KILL:
@@ -627,6 +647,7 @@ func _schuss_strahlen() -> void:
 			_spiele_klein(Klang.kopfschuss(), randf_range(0.97, 1.05))
 		_:
 			_spiele_klein(Klang.treffer(), randf_range(0.95, 1.1))
+	return mitte
 
 
 func nachladen() -> void:
@@ -756,7 +777,7 @@ func aufsaetze_setzen(liste: Array) -> void:
 func anzeige_name() -> String:
 	if SIEGEL.has(relikt):
 		return "%s · %s %s" % [Sprache.t(relikt), Sprache.t(SIEGEL[relikt]), Resonanz.ROEMISCH[resonanz_stufe]]
-	return Waffenleiter.waffen_name(daten.name, resonanz, stufe)
+	return Endbilder.anzeige(Arsenal.kennung(daten), daten.name, resonanz, stufe, takt)
 
 
 ## Lädt die Waffe mit einer Resonanz in ihrer Form I oder II auf (Waffeneditor, Karten, Belohnungen, Relikte).
@@ -831,6 +852,8 @@ func _stufe_anwenden(art: String, neu: int) -> void:
 	rausch = 0
 	ausraster = 0
 	_ausraster_bis = 0
+	takt = 0
+	sonder_geladen = false
 	if SIEGEL.has(relikt):
 		_netz_ganz = Reliquiar.netz(relikt,maxi(1,resonanz_stufe))
 	_werte_neu()
@@ -849,6 +872,7 @@ func _werte_neu() -> void:
 		Waffenleiter.verstaerken(werte, resonanz, stufe)
 		if hat_mutation("bohrer"):
 			werte.durchschlag += Waffenleiter.BOHRER_DURCHSCHLAG
+		werte.klang = Endbilder.klang(Arsenal.kennung(daten), stufe, werte.klang)   # ab Stufe V der eigene Klang der Waffe
 	_meisterwerte()
 	werte.schaden *= (1.0+0.05*haertung)*(0.91 if fehler else 1.0)
 	if resonanz != "":
@@ -918,6 +942,8 @@ func _resonanz_zeigen() -> void:
 	_optik.einrichten(self, quer)
 	_resonanzbahn.add_child(_optik)
 	_optik.glut_an(_modell, daten.skala)
+	if is_instance_valid(_endbild) and is_instance_valid(_optik._aufsatz):
+		_optik._aufsatz.visible = false   # das Endbild ersetzt den Resonator; Glut, Bahnen, Spur und Klang bleiben
 
 
 ## Setzt die Modelle der Aufsätze an die Waffe und verschiebt Mündung und Visierlinie.
@@ -940,6 +966,8 @@ func _anbau_zeigen() -> void:
 	_magazin_block = null
 	# Das Magazin hängt für sich im Magazinhalter, damit die Hand es beim Nachladen herausziehen kann
 	var verdeckt := Halterungen.verdeckt(kennung, aufsaetze)
+	var ausbau := Endbilder.ausbau(stufe) if relikt.is_empty() and Endbild.gibt_es(kennung, Endbilder.ausbau(stufe)) else 0
+	verdeckt.append_array(Endbild.verdeckt(kennung, ausbau))
 	var magazin_form: Dictionary = (Halterungen.WAFFEN[kennung] as Dictionary).get("magazin", {}) if halterung else {}
 	var magazin_art: String = magazin_form.get("art", "")
 	var magazin_punkt := Vector3.INF
@@ -971,6 +999,8 @@ func _anbau_zeigen() -> void:
 			not pistole, magazin_punkt, EBENE_WAFFE)
 	for id in aufsaetze:
 		var platz := Aufsaetze.platz_von(id)
+		if not Endbild.zeigt_aufsatz(kennung, ausbau, platz):
+			continue   # dort sitzt das Endbild der Waffe: Der Aufsatz wirkt weiter, man sieht ihn nicht mehr
 		var orte: Array[Vector3] = Halterungen.orte(kennung, id) if halterung else []
 		if orte.is_empty():
 			orte = [Vector3.INF]
@@ -1004,7 +1034,15 @@ func _anbau_zeigen() -> void:
 				_magazin_halter.add_child(m)   # wandert beim Nachladen mit der Hand
 			else:
 				_anbau.add_child(m)
+	var neue_muendung := Endbild.muendung(kennung, ausbau)
+	if neue_muendung != Vector2.INF:
+		var vorn := am_modell * Vector3(neue_muendung.x, neue_muendung.y, 0.0)
+		muendung_z = minf(muendung_z, vorn.z)
+		_muendung.position.y = vorn.y
+	else:
+		_muendung.position.y = _muendung_y
 	_muendung.position.z = muendung_z - 0.08 * daten.skala
+	_endbild_zeigen(ausbau)
 	_blitz_quad.size = Vector2(0.13, 0.13) * (1.6 if daten.ist_schrot() else 1.0) * (0.35 if gedaempft() else 1.0)
 	if aufsaetze.has("laser") and _laserpunkt == null:
 		_laserpunkt = MeshInstance3D.new()
@@ -1044,6 +1082,25 @@ func _anbau_zeigen() -> void:
 		_laserpunkt = null
 		_laserstrahl.queue_free()
 		_laserstrahl = null
+
+
+## Hängt die Ausbauteile des Endbilds an die Waffe (Endbild), wenn sich der Ausbau geändert hat; die Farbe der Kristalle
+## folgt der Resonanz. Ab dem ersten Ausbau trägt die Waffe ihre eigenen Teile statt des Resonators aller Waffen.
+func _endbild_zeigen(ausbau: int) -> void:
+	var farbe := Resonanz.farbe_von(resonanz) if resonanz != "" else Color(1.0, 0.75, 0.4)
+	if is_instance_valid(_endbild) and _endbild.ausbau == ausbau and _endbild.farbe == farbe:
+		return
+	if is_instance_valid(_endbild):
+		_halter.remove_child(_endbild)
+		_endbild.queue_free()
+	_endbild = null
+	if ausbau <= 0:
+		return
+	_endbild = Endbild.new()
+	_endbild.transform = _modell.transform
+	_halter.add_child(_endbild)
+	_endbild.einrichten(self, Arsenal.kennung(daten), ausbau, farbe)
+	_endbild.takt_setzen(takt)
 
 
 ## Punkt am Modell (Modelleinheiten wie in Halterungen) in Weltkoordinaten (Marken im Waffeneditor).
