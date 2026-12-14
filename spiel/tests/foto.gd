@@ -61,6 +61,9 @@ extends SceneTree
 ##            telefon=lohnhalle (vor das Telefon des Raums, es klingelt; telefon=lohnhalle:ohr hebt ab, Untertitel läuft;
 ##            telefonweite=1.6) · kamera=0.6 (vor einen Kameraschirm der Zeche, Gestalt so weit heran; kameraweite=1.2)
 ##            fernschreiben=1 (vor den Fernschreiber, er druckt; fernschreiben=2 liest es auch)
+##            anzugraum=show:1.4 (Anzuggerüst mitten in der Show, Sekunde; show:1.4:innen = man steht selbst darin) ·
+##            anzugraum=schub (Probelauf am Schubstand) · anzugraum=dock (vor der Schulterdrohne) · anzugraum=lauf (Lauf
+##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -192,6 +195,8 @@ func _init() -> void:
 		return
 	if wahl.has("schleuse") and szene is Bunker:
 		await _schleuse_zeigen(szene as Bunker, wahl)
+	if wahl.has("anzugraum") and szene is Bunker:
+		await _anzugraum_zeigen(szene as Bunker, spieler, wahl)
 	if wahl.has("kammer") and szene is Bunker:
 		# Geheimkammer: kammer=1 tippt den Code (Tür offen), kammer=pad zeigt das Zahlenpad mit zwei getippten Stellen
 		var schloss := (szene as Bunker).zahlenschloss
@@ -800,6 +805,65 @@ func _pult_blick(b: Bunker, i: int, weite: float) -> String:
 	var hin := kristall - auge
 	return "pult_%d:%.2f:%.2f:%.1f:%.1f:%.2f" % [i, da.x, da.z, rad_to_deg(atan2(-hin.x, -hin.z)),
 		rad_to_deg(asin(hin.normalized().y)), k.global_position.y]
+
+
+## Anzugraum (_anzugraum_zeigen): Der Spieler steht passend (ohne ansichten=), die Show hält an der gewünschten Stelle.
+func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
+	var t := String(wahl.anzugraum).split(":")
+	var station := b.anzugstation
+	var g := station.geruest.global_position
+	var auge := g + Vector3(1.3, 0, 3.7)
+	var ziel := g
+	var nick := 6.0
+	spieler.global_position = g + Vector3(0, 0.05, 3.0)   # der Bereich muss wach sein
+	spieler.reset_physics_interpolation()
+	for i in 6:
+		await process_frame
+	match t[0]:
+		"show":
+			if t.size() > 2 and t[2] == "innen":
+				auge = g + Vector3(0.1, 0, 0.2)
+				ziel = g + Vector3(0.15, 0, -3.0)
+				nick = 4.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			await process_frame
+			station.geruest.aufruesten(spieler, "foto")
+			station.geruest.vorspulen(float(t[1]) if t.size() > 1 else 1.4)
+		"mark":
+			station.mark_setzen(int(t[1]) if t.size() > 1 else 3)
+			auge = g + Vector3(0, 0, 6.0)
+		"schub":
+			var stand: Schubstand = b.anker.schubstand
+			auge = stand.global_position + Vector3(1.6, 0, -3.3)
+			ziel = stand.global_position + Vector3(-0.4, 0, -0.5)
+			nick = -2.0
+			stand.zuenden()
+			stand.vorspulen(0.7)
+		"dock":
+			var dock: Drohnendock = b.anker.drohnendock
+			auge = dock.global_position + Vector3(-2.7, 0, 1.0)
+			ziel = dock.global_position + Vector3(0, 0, 0.1)
+			nick = 4.0
+		"lauf":
+			var strecke: Pruefstrecke = b.anker.pruefstrecke
+			auge = strecke.to_global(Vector3(0.6, 0, 2.4))
+			ziel = strecke.to_global(Vector3(0, 0, -6.0))
+			nick = 3.0
+			strecke.set_physics_process(false)
+			for i in 30:
+				strecke.messen(Vector3(0, 1.6, 0.6 - i * 0.2), 0.047)
+	if not wahl.has("ansichten"):
+		var hin := ziel - auge
+		wahl["ansichten"] = "anzugraum_%s:%.2f:%.2f:%.1f:%.1f" % [t[0], auge.x, auge.z, rad_to_deg(atan2(-hin.x, -hin.z)), nick]
+	if t[0] == "dock":
+		# die Drohne braucht einen Augenblick, bis sie schwebt und herschaut
+		spieler.global_position = auge + Vector3(0, 0.05, 0)
+		spieler.reset_physics_interpolation()
+		var dock: Drohnendock = b.anker.drohnendock
+		for i in 40:
+			dock._process(0.1)
+		dock.set_process(false)
 
 
 ## Sicher raus (maps/bunker/schleuse/): schleuse=schott (Schott zur Brecherhalle offen, drei Zombies dahinter, Lampe rot),

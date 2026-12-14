@@ -318,6 +318,7 @@ func teste_bunker() -> void:
 	await teste_tiefenschicht(b)
 	await teste_rohrpost_und_anzug(b)
 	await teste_kopflampe_und_schild(b)
+	await teste_anzugraum(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
 	await teste_chefetage(b)
@@ -4813,6 +4814,77 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return st._injektor_stoff.emission_energy_multiplier < 0.5, 1.0),
 		"verbrauchter Injektor leuchtet am Anzug nicht mehr")
 	await teste_anzug_am_koerper(sp)
+
+
+## Anzugraum: Anzuggerüst (Show beim Laden des Prallschilds), Mark-Leiter und Röhren, Schubstand, Drohnen-Dock,
+## Prüfstrecke (die Zeitmessung selbst prüft test_logik).
+func teste_anzugraum(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var g := st.geruest if st else null
+	pruefe(g != null and b.anker.get("anzuggeruest") == g, "vor der Anzugstation steht das Anzuggerüst")
+	if g == null:
+		return
+	var karte := b.get_world_3d().navigation_map
+	var mitte := g.global_position
+	var nah := NavigationServer3D.map_get_closest_point(karte, mitte)
+	pruefe(Vector2(nah.x - mitte.x, nah.z - mitte.z).length() < 0.3, "die Plattform des Gerüsts ist begehbar")
+	sp.global_position = mitte + Vector3(0.2, 0.05, 0.1)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	pruefe(g.im_geruest(sp) and not g.laeuft, "wer auf der Plattform steht, steht im Gerüst")
+	pruefe(st.schildkauf.global_position.distance_to(mitte + Vector3(0, 1.3, 0)) < 0.1, "der Prallschild wird im Gerüst geladen")
+	sp.anzug.schild = 0
+	b.konto.gutschrift(Anzug.SCHILD_PREIS)
+	pruefe(st.schildkauf.benutzen(sp) and g.laeuft, "beim Laden des Schilds beginnt die Show der Werkzeugarme")
+	pruefe(not g.aufruesten(sp), "solange sie läuft, beginnt keine zweite")
+	pruefe(await warte_bis(func(): return g._auszug > 0.95, 2.0), "die Arme fahren an den Anzug aus")
+	var spitze := g._werkzeug_ort(0)
+	pruefe(Vector2(spitze.x - sp.global_position.x, spitze.z - sp.global_position.z).length() < 1.0 and spitze.y < 2.0,
+		"der Schweißer arbeitet am Anzug dessen, der im Gerüst steht")
+	pruefe(await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0) and is_zero_approx(g._auszug), "nach der Show hängen die Arme wieder gefaltet unter dem Ring")
+	# Mark-Leiter und Röhren (Haken für Mark II bis V)
+	pruefe(st.mark == 1 and st._roehren.size() == 4 and not st.roehre_frei(2), "vier Röhren zeigen Mark II bis V hinter Milchglas")
+	st.mark_setzen(3)
+	var klar: StandardMaterial3D = st._roehren[3].glas
+	var milch: StandardMaterial3D = st._roehren[4].glas
+	pruefe(g.mark == 3 and klar.albedo_color.a < 0.2 and milch.albedo_color.a > 0.4, "mark_setzen(3): Leiter bis III, Röhren II und III werden klar")
+	pruefe(g._lampen[2].emission_energy_multiplier > 2.0 and is_zero_approx(g._lampen[4].emission_energy_multiplier), "die Mark-Leiter leuchtet bis zur Stufe")
+	st.mark_setzen(1)
+	pruefe(g.markkauf != null and not g.markkauf.aktiv, "der Kaufpunkt für die Aufrüstung wartet abgeschaltet auf Mark II")
+	# Schubstand: Probelauf, dann kühlen die Düsen
+	var stand: Schubstand = b.anker.get("schubstand")
+	pruefe(stand != null and stand.bereit() and stand.kauf.benutzen(sp) and stand.laeuft, "Probelauf am Schubstand zündet")
+	if stand:
+		pruefe(not stand.bereit() and stand.kauf.hindernis(sp) == "Düsen kühlen ab", "danach kühlen die Düsen")
+		pruefe(await warte_bis(func(): return not stand.laeuft, Schubstand.DAUER + 1.0), "der Strahl reißt nach dem Probelauf ab")
+		stand._zeit = Schubstand.DAUER + Schubstand.KUEHLEN
+		pruefe(stand.bereit(), "nach dem Kühlen ist er wieder bereit")
+	# Drohnen-Dock und Prüfstrecke
+	var dock: Drohnendock = b.anker.get("drohnendock")
+	pruefe(dock != null and dock.drohne != null and not dock.kauf.aktiv, "die Schulterdrohne sitzt im Dock (noch ohne Kauf)")
+	if dock:
+		sp.global_position = dock.to_global(Vector3(0, 0.05, 2.5))
+		sp.reset_physics_interpolation()
+		pruefe(await warte_bis(func(): return dock.wach and dock._hub > 0.5, 3.0), "kommt jemand näher, hebt die Drohne ab")
+		dock.abgeben()
+		pruefe(not dock.drohne.visible, "abgeben() nimmt die Drohne aus dem Dock")
+		dock.zurueck()
+	var strecke: Pruefstrecke = b.anker.get("pruefstrecke")
+	pruefe(strecke != null and (BunkerPlan.raum("anzugraum").rechteck as Rect2).has_point(Vector2(strecke.ziel_ort().x, strecke.ziel_ort().z)),
+		"die Prüfstrecke liegt ganz im Anzugraum")
+	if strecke:
+		var weg := NavigationServer3D.map_get_path(karte, mitte, strecke.ziel_ort() + Vector3(0, 0, 1.0), true)
+		pruefe(weg.size() >= 2 and weg[weg.size() - 1].distance_to(strecke.ziel_ort() + Vector3(0, 0, 1.0)) < 0.8, "vom Gerüst führt ein Weg auf die Prüfstrecke")
+		sp.global_position = strecke.start_ort() + Vector3(0, 0.05, 0)
+		sp.reset_physics_interpolation()
+		await warte(0.1)
+		var schritt := (strecke.ziel_ort() - strecke.start_ort()) / 20.0
+		for i in 24:
+			sp.global_position += schritt
+			sp.reset_physics_interpolation()
+			await warte(0.05)
+		pruefe(strecke.bestzeit > 0.5 and not strecke.laeuft, "ein Lauf durch die Tore steht als Bestzeit auf der Tafel (%.2f s)" % strecke.bestzeit)
 
 
 ## Kopflampe als Anzugmodul (am Helm, ohne Akku, die Hand greift an den Kopf, Zombies sehen das Licht) und Prallschild
