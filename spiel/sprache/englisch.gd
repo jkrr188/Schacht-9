@@ -1694,6 +1694,8 @@ const TEXTE := {
 	"Nimm erst, was in der Ausgabe liegt": "Take what's in the tray first",
 	"Beide Meisterstücke sind gefertigt": "Both masterpieces are made",
 	"Zu wenig Rohkristalle": "Not enough raw crystals",
+	"Serie %d · +%d Rohkristall": "Streak %d · +%d raw crystal",
+	"Serie gerissen (%d)": "Streak broken (%d)",
 	"Meisterstück fertigen": "Make a masterpiece",
 	" · %d Rohkristalle": " · %d raw crystals",
 	"Rohkristalle einwerfen: %s": "Feed raw crystals: %s",

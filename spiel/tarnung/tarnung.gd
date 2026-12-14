@@ -33,9 +33,9 @@ const LAERM_LANDUNG := 7.0
 const GENAU_ANTEIL := 0.35           ## wer näher als dieser Teil der Hörweite ist, weiß genau, wo der Spieler steht
 
 # --- Witterung ---------------------------------------------------------------------------------
-const WITTERUNG_WEIT := 14.0         ## Umkreis um den Spieler, in dem Zombies ohne Spur herumstreifen …
+const WITTERUNG_WEIT := 12.0         ## Umkreis um den Spieler, in dem Zombies ohne Spur herumstreifen …
 const WITTERUNG_ENG := 2.5           ## … und wie eng er nach WITTERUNG_DAUER Sekunden unentdeckt geworden ist
-const WITTERUNG_DAUER := 150.0       ## wird erst gegen Ende spürbar enger (quadratisch)
+const WITTERUNG_DAUER := 60.0        ## wird erst gegen Ende spürbar enger (quadratisch); wer sich versteckt, hat sie bald am Hals
 const WITTERUNG_INNEN := 0.6         ## Ziele liegen nicht näher als dieser Anteil des Umkreises: vorbei, nicht hin
 
 ## Stufen für die Anzeige im HUD (nach Sichtbarkeit)

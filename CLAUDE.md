@@ -105,7 +105,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Meisterstücke (`Zweige.AUSBAUTEN`, zwei je Maschine, jedes mit einer Liste `wirkungen`) und Verbrauchsware von Bajo
   (`Zweige.DINGE`) ohne Szene, angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`; `hat()` fragt
   nach einer Wirkung). Meisterstücke kosten Punkte und Rohkristalle, Dinge nur Rohkristalle; Rohkristalle kommen aus
-  `Druse`n (Ebene 4, wachsen jede Welle nach) und von Zombies der Grube (`Rohkristall`, `Schichtwerk.funde_an`).
+  `Druse`n (Ebene 4, wachsen jede Welle nach) und von Zombies auf allen Etagen (`Rohkristall`, `Schichtwerk.fund_fuer`:
+  Zahlen `Zweige.FUND_*`, Pechschutz, Serie ohne eigenen Treffer `Zweige.SERIE`; Tests schalten mit `Schichtwerk.funde_an` ab).
+  Wellen laufen in drei Phasen (`Wellen.phase`: Anfahren, Horde, Elite); die gemeinsamen Zahlen des Umbaus „Langzeitspaß“
+  (Anzahl, Leben, Funde) prüft `teste_kristalle` in `test_logik.gd` gegen die Zielwerte.
   Eine neue Wirkung bekommt ihre Zahl in `Zweige` als Konstante, ihren Platz in den `wirkungen` eines Meisterstücks und ihre
   Wirkung im Schichtwerk (sofort in `_wirkung_anwenden`, sonst an `_kill`/`_verletzt`/`_welle_beginnt`); fremde Bereiche
   bekommen dafür nur eine Stellschraube (Faktor, `Anzug.zeichen`), keine Schicht-Logik. Die `Stationsmaschine` einer Station stellt `Grubenbau._maschine(zweig, ort,

@@ -925,6 +925,33 @@ func teste_schicht(b: Bunker) -> void:
 		pruefe(not druse.kaputt and druse.treffer == 0, "zur nächsten Welle ist sie nachgewachsen")
 	# Funde von Zombies: nur in der Grube, Bosse immer
 	pruefe(Zweige.FUND_BOSS >= 1 and Zweige.FUND_CHANCE > 0.0 and Zweige.FUND_SPEZIAL > Zweige.FUND_CHANCE, "Spezialgegner lassen öfter Rohkristalle fallen")
+	# Funde auf jeder Etage, Pechschutz und Serie ohne eigenen Treffer
+	var tasche := s.kristalle
+	Schichtwerk.funde_an = true
+	var oben := Zombie.new()
+	b.add_child(oben)
+	oben.global_position = Vector3(0, BunkerPlan.ETAGE_HOEHE + 0.2, 0)
+	s.ohne_fund = Zweige.FUND_PECH - 1
+	pruefe(BunkerPlan.etage_von(oben.global_position.y) == 1 and s.fund_fuer(oben, &"koerper") == 1 and s.ohne_fund == 0,
+		"auch auf der Zeche fällt ein Rohkristall, spätestens nach %d Kills ohne Fund" % Zweige.FUND_PECH)
+	oben.set_meta("elite", true)
+	pruefe(s.fund_fuer(oben) == Zweige.FUND_ELITE, "Elite-Zombies lassen immer einen fallen")
+	oben.boss = true
+	oben.spezial = Bosse.ETAGEN[1]
+	pruefe(s.fund_fuer(oben) == Zweige.FUND_BOSS, "der Boss der Etage lässt %d fallen" % Zweige.FUND_BOSS)
+	oben.spezial = "schichtfuehrer"
+	pruefe(s.fund_fuer(oben) == Zweige.FUND_ZWISCHENBOSS, "ein Schichtführer weniger")
+	oben.free()
+	s.serie = 0
+	var bonus := 0
+	for i in Zweige.serie_voll():
+		bonus += s._serie_weiter()
+	pruefe(s.serie == Zweige.serie_voll() and bonus == 4, "%d Kills ohne eigenen Treffer bringen 1 + 1 + 2 Rohkristalle (%d)" % [Zweige.serie_voll(), bonus])
+	s._serie_reisst()
+	pruefe(s.serie == 0 and s._serie_weiter() == 0, "ein Treffer am Spieler reißt die Serie")
+	Schichtwerk.funde_an = false
+	s.serie = 0
+	pruefe(s.kristalle == tasche, "die Probe hat nichts in die Tasche gelegt")
 	# Meisterstück: Punkte und Rohkristalle, die Show läuft, die äußeren Klappen gehen auf
 	sp.global_position = hammer.konsole.global_position + hammer.konsole.global_basis.z * 1.3 + Vector3(0, 0.05, 0)
 	sp.reset_physics_interpolation()
