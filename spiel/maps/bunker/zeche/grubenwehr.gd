@@ -43,7 +43,6 @@ func _werk() -> void:
 	bunker.anker["ruestwerk"] = rw
 	var birne := Requisit.leuchtstoff("ruestwerk_krone", "leucht-strahler")
 	_lampe(ort + Vector3(0, 3.3, 0), 2.6, 9.0, false, true, Color(1.0, 0.93, 0.82), birne)
-	_schild("RÜSTWERK", ort + Vector3(0, 0.955, 2.6 + 0.29), Vector3(0, 0, 1), 0.0016, MESSING, "messing")
 
 
 ## Schmelze an der Westwand, Bodenrinne bis zum Sockel; die Glut leuchtet ohne Netz.
@@ -60,7 +59,7 @@ func _schmelze() -> void:
 	for i in teile:
 		lagen.append(_lage(Vector3(quelle.x + lang * (i + 0.5), _y, MITTE.y), 0.0, Vector3(lang, 1, 1)))
 	_viele_req("schmelzrinne", lagen, {"leucht-fluss": rw.fluss})
-	_schein(wand + Vector3(2.1, 1.1, 0), Color(1.0, 0.5, 0.16), 2.2, 6.5)
+	_schein(wand + Vector3(2.2, 1.3, 0), Color(1.0, 0.5, 0.16), 3.2, 7.5)
 	_schild("SCHMELZE", wand + Vector3(1.18 + 0.045, 1.42, 1.12), Vector3(1, 0, 0), 0.0011, MESSING, "messing")
 	_brummen(wand + Vector3(0.8, 1.2, 0), "forceField_000.ogg", -20.0, 12.0, 0.5)
 
@@ -71,7 +70,7 @@ func _mutationspult() -> void:
 	bau.wurzel.add_child(pult)
 	pult.aufstellen(bau, Vector3(MITTE.x + 4.7, _y, MITTE.y), -90.0, bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
 	bunker.anker["mutationspult"] = pult
-	_schild("MUTATIONSPULT", Vector3(MITTE.x + 4.7 - 0.405, _y + 0.47 + 0.36, MITTE.y), Vector3(-1, 0, 0), 0.0012, MESSING, "messing")
+	_schild("MUTATIONSPULT", Vector3(MITTE.x + 4.7 - 0.335, _y + 0.47, MITTE.y), Vector3(-1, 0, 0), 0.0008, MESSING, "messing")
 
 
 ## Wand der Meisterstücke: sechs Vitrinen links, sieben rechts vom Einstieg in der Nordwand, je eine Waffe.
@@ -80,10 +79,10 @@ func _meisterstuecke() -> void:
 	var z: float = _r.position.y
 	for i in waffen.size():
 		var x := (-0.9 + VITRINE * (i + 0.5)) if i < 6 else (8.6 + VITRINE * (i - 6 + 0.5))
-		var licht := Ruestwerk._leucht(Meisterwand.WARM, 0.1)
+		var licht := Ruestwerk._leucht(Meisterwand.WARM, Meisterwand.RUHE)
 		_req("meistervitrine", Vector3(x, _y, z), 0.0, {"leucht-vitrine": licht}, false)
-		_schauwaffe(waffen[i], Vector3(x, _y + 1.84, z + 0.16), 0.0, 0.7)
 		var d := Arsenal.daten(waffen[i])
+		_meisterstueck(d, Vector3(x, _y + 1.84, z + 0.17))
 		var schild := _fertig_schild(Sprache.t(d.name).to_upper() if d else "", Vector3(x, _y + 1.03, z + 0.336), Vector3(0, 0, 1), 0.00075,
 			Color(0.5, 0.45, 0.35))
 		schild.shaded = false
@@ -93,6 +92,21 @@ func _meisterstuecke() -> void:
 	for x: float in [-0.9 + VITRINE * 3.0, 8.6 + VITRINE * 3.5]:
 		_schild("MEISTERSTÜCKE", Vector3(x, _y + 3.0, z + 0.03), Vector3(0, 0, 1), 0.0034, MESSING, "messing")
 		_glimmen(Vector3(x, _y + 2.3, z + 1.3), Meisterwand.WARM, 0.9, 6.0)
+
+
+## Die Waffe in ihrer Vitrine: das Modell der entfesselten Waffe, auf 0,7 m Länge gebracht, ohne Schatten.
+func _meisterstueck(d: WaffenDaten, ort: Vector3) -> void:
+	if d == null:
+		return
+	var m := Waffe.modell_bauen(d, "", 2)
+	var box := Bau.umriss(m)
+	var s := minf(0.7 / maxf(box.size.x, 0.05), 0.5 / maxf(box.size.y, 0.05))
+	m.scale = Vector3.ONE * s
+	m.position = ort - box.get_center() * s
+	bau.wurzel.add_child(m)
+	for n in m.find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).layers = bau.ebene
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Prüfstand in der Südwestecke: Panzerplatte vor der Südwand, Anzeige darüber.
@@ -117,10 +131,8 @@ func _einsatztafel() -> void:
 		var p := wand + Vector3(0.07, 0, -c)
 		_schild(trupps[i][0], p + Vector3(0, 2.05, 0), Vector3(1, 0, 0), 0.0012, Color(0.92, 0.92, 0.88, 0.85), "kreide")
 		_schild(trupps[i][1], p + Vector3(0, 1.45, 0), Vector3(1, 0, 0), 0.0014, ROT if i < 3 else Color(0.5, 0.9, 0.5, 0.9), "kreide")
-	var zeile := _fertig_schild("", wand + Vector3(0.07, 1.2, 0.9), Vector3(1, 0, 0), 0.0008, Color(0.5, 0.9, 0.5, 0.9))
+	var zeile := _fertig_schild("", wand + Vector3(0.07, 1.22, -0.9), Vector3(1, 0, 0), 0.00055, Color(0.5, 0.9, 0.5, 0.9))
 	zeile.font = Schilder.schrift("kreide")
-	zeile.width = 480.0
-	zeile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wand_meister.tafel = zeile
 	_schild("GRUBENWEHR · EINSATZTAFEL", wand + Vector3(0.05, 2.62, 0), Vector3(1, 0, 0), 0.0022, Color(0.92, 0.9, 0.85, 0.9), "email")
 	_notiz("einsatz", _wand("w", 16.4, 1.5), Vector3(1, 0, 0))

@@ -149,7 +149,7 @@ func _zeigen(w: Waffe) -> void:
 		var id := wahl[i] if i < wahl.size() else ""
 		var f: Color = FARBEN.get(id, LEER)
 		_proben[i].emission = f
-		_proben[i].emission_energy_multiplier = 2.6 if id != "" else 0.4
+		_proben[i].emission_energy_multiplier = 1.5 if id != "" else 0.4
 		_schilder[i].text = Waffenleiter.mutation_name(id).to_upper() if id != "" else "—"
 		_schilder[i].modulate = f.lerp(Color.WHITE, 0.4) if id != "" else Color(0.4, 0.38, 0.45)
 	_licht.light_color = FARBEN.get(wahl[1], LEER) if wahl.size() > 1 else LEER

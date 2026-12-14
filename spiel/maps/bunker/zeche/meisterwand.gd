@@ -5,6 +5,7 @@ extends Node3D
 ## Schild steht die Stufe. Dieselbe Meldung trägt die Waffe des Trupps auf der Einsatztafel ein.
 
 const WARM := Color(1.0, 0.8, 0.5)
+const RUHE := 0.3        ## Leuchtkraft einer Vitrine, deren Waffe noch nicht gebaut ist
 const GOLD := Color(1.0, 0.72, 0.25)
 
 var lichter := {}       ## Kennung → StandardMaterial3D der Lichtleiste
@@ -25,14 +26,14 @@ func eintragen(w: Waffe) -> void:
 	var stufe := maxi(w.stufe, int(stufen.get(kennung, 0)))
 	stufen[kennung] = stufe
 	if tafel:
-		tafel.text = "%s %s" % [Sprache.t(w.daten.name).to_upper(), Waffenleiter.roemisch(w.stufe)]
+		tafel.text = "%s\n%s %s" % [Sprache.t(w.daten.name).to_upper(), Resonanz.name_von(w.resonanz).to_upper(), Waffenleiter.roemisch(w.stufe)]
 	if not lichter.has(kennung):
 		return
 	var licht: StandardMaterial3D = lichter[kennung]
 	var voll := stufe >= Waffenleiter.STUFEN
 	licht.emission = GOLD if voll else WARM
 	licht.emission_energy_multiplier = 5.0
-	create_tween().tween_property(licht, "emission_energy_multiplier", 0.8 + 0.22 * stufe, 1.0)
+	create_tween().tween_property(licht, "emission_energy_multiplier", 1.2 + 0.25 * stufe, 1.0)
 	var schild: Label3D = schilder[kennung]
 	schild.text = "%s · %s" % [Sprache.t(w.daten.name).to_upper(), Waffenleiter.roemisch(stufe)]
 	schild.modulate = GOLD if voll else Color(0.95, 0.85, 0.6)
