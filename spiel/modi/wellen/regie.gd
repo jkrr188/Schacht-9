@@ -2,7 +2,8 @@ class_name Regie
 extends Node
 ## Führt Regie im Wellen-Modus: zählt Wellen hoch, schickt Zombies aus den Einstiegen der offenen
 ## Bereiche, verbucht Punkte und meldet das Ende der Partie. Welche Zombies kommen, hängt von der Etage des Einstiegs
-## ab (ZombieKoerper.ETAGEN, Spezialgegner mit „etage“); in Bosswellen (Wellen.ist_bosswelle) bricht der Boss der
+## ab (ZombieKoerper.ETAGEN, Spezialgegner mit „etage“), ab Wellen.ELITE_AB mischt sie Elite mit Kristallpanzer
+## darunter (gegner/elite/elite.gd); in Bosswellen (Wellen.ist_bosswelle) bricht der Boss der
 ## Etage herein, auf der der Spieler gerade steht (gegner/boss/bosse.gd), und ruft unterwegs Helfer.
 
 signal welle_beginnt(nummer: int)
@@ -180,9 +181,13 @@ func _spawne(art := "") -> bool:
 		art = ["glueher", "schildtraeger", "schreier"][etage]
 	if art != "":
 		werte = Spezialgegner.werte(art, werte)
-	if art == "" and Steuerung.modus == Steuerung.WELLEN and welle >= 8 and _zufall.randf() < minf(0.13,0.055+(welle-8)*0.005):
+	# Elite mit Kristallpanzer (gegner/elite/): ab Wellen.ELITE_AB ein Anteil der gewöhnlichen Zombies
+	var elite := Elite.waehlen(welle, _zufall) if art == "" else ""
+	if elite != "":
+		werte = Elite.werte(elite, werte, welle)
+	if art == "" and elite == "" and Steuerung.modus == Steuerung.WELLEN and welle >= 8 and _zufall.randf() < minf(0.13,0.055+(welle-8)*0.005):
 		werte["chortraeger"] = true
-	if bunker.nacht and art == "":
+	if bunker.nacht and art == "" and elite == "":
 		var nacht := bunker.nacht
 		var risiko := 0.07 * nacht.stufe + (0.12 if 4 in nacht.teile else 0.0)
 		if risiko > 0 and _zufall.randf() < risiko:
@@ -190,9 +195,14 @@ func _spawne(art := "") -> bool:
 			werte.tempo *= 1.12
 	var z := Zombie.new().einrichten(zombie_werte(werte))
 	Spezialgegner.ausstatten(z)
+	Elite.ausstatten(z, elite)
 	bunker.add_child(z)
 	z.auftauchen(e)
 	anmelden(z)
+	if elite != "" and not _gesehen.has(elite):
+		_gesehen[elite] = true
+		bunker.hud.ansage(Elite.ansage(elite), Elite.FARBE)
+		Effekte.klang_bei(bunker, Klang.elite("auftritt"), e.ausgang + Vector3(0, 1.2, 0), 5.0)
 	if welle==1 and bunker.nacht: bunker.nacht.markieren(z)
 	if art != "" and not _gesehen.has(art):
 		_gesehen[art] = true

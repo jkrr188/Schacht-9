@@ -166,6 +166,7 @@ var chortraeger := false
 var _gerufen := false
 var chor_bis := 0.0
 var krone: MeshInstance3D
+var panzer: Kristallpanzer        ## Elite (gegner/elite/): mindert Treffer, solange der Kristallpanzer sitzt
 static var _splitternetz: ArrayMesh
 var _sturm_bis := 0.0
 var _sturm_davor := {}
@@ -916,6 +917,8 @@ func treffer(menge: float, zone: StringName, punkt: Vector3, richtung: Vector3) 
 	if zustand == Zustand.TOT:
 		return false
 	schlafen(false)   # getroffen (Granate, Resonanz durch die Wand): Glieder und Tod brauchen die sichtbare Figur
+	if panzer != null:
+		menge = panzer.mindern(menge, zone, punkt, richtung)
 	leben -= menge
 	var toedlich := leben <= 0.0
 	var schrot := schrot_nah()
