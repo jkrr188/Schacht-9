@@ -39,6 +39,7 @@ func _alle() -> void:
 	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
+	teste_waffenleiter()
 	teste_resonanz_wirkungen()
 	teste_sprache()
 	teste_ausruestung()
@@ -501,6 +502,75 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 		m.free()
 
 
+## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.
+func teste_waffenleiter() -> void:
+	pruefe(Waffenleiter.STUFEN == 10 and Waffenleiter.KRISTALLE == [2, 3, 5, 7, 9, 12, 15, 19, 24, 30] and Waffenleiter.kristalle_bis(10) == 126,
+		"zehn Stufen, zusammen 126 Rohkristalle")
+	pruefe(Waffenleiter.SCHADEN == [1.5, 2.0, 2.4, 3.0, 3.8, 4.6, 5.6, 7.0, 8.4, 10.0], "Schaden je Stufe")
+	for n in range(2, 11):
+		var plus := Waffenleiter.schaden_faktor(n) / Waffenleiter.schaden_faktor(n - 1)
+		pruefe(plus >= 1.19 and plus <= 1.34 and Waffenleiter.kristalle(n) > Waffenleiter.kristalle(n - 1), "Stufe %d: +%d %% Schaden, teurer als die vorige" % [n, roundi((plus - 1.0) * 100.0)])
+	pruefe(Waffenleiter.bosskerne(10) == 1 and Waffenleiter.bosskerne(9) == 0, "nur Stufe X braucht einen Bosskern")
+	pruefe(Waffenleiter.effekt(0) == 0 and Waffenleiter.effekt(1) == 1 and Waffenleiter.effekt(4) == 1 and Waffenleiter.effekt(5) == 2 and Waffenleiter.effekt(10) == 2,
+		"Resonanz: I bis IV gestimmt, ab V entfesselt")
+	pruefe(Waffenleiter.aus_effekt(1) == 1 and Waffenleiter.aus_effekt(1, 3) == 3 and Waffenleiter.aus_effekt(2) == 5 and Waffenleiter.aus_effekt(2, 8) == 8
+		and Waffenleiter.aus_effekt(0, 8) == 0, "altes Resonanz I/II wird Stufe I bzw. mindestens V")
+	pruefe(Waffenleiter.roemisch(4) == "IV" and Waffenleiter.roemisch(9) == "IX" and Waffenleiter.roemisch(10) == "X", "römische Ziffern")
+	pruefe(Waffenleiter.waffen_name("Sturmgewehr", "singularitaet", 7) == "Sturmgewehr · Singularität VII" and Waffenleiter.waffen_name("Revolver", "", 0) == "Revolver",
+		"Name der Waffe mit Stufe")
+	# Mutationen: drei Plätze, je drei zur Wahl
+	pruefe(Waffenleiter.MUTATIONEN.size() == 9 and Waffenleiter.platz_auf(3) == 0 and Waffenleiter.platz_auf(6) == 1 and Waffenleiter.platz_auf(9) == 2
+		and Waffenleiter.platz_auf(5) == -1, "neun Mutationen auf Stufe III, VI und IX")
+	for platz in 3:
+		var wahl := Waffenleiter.wahl(platz)
+		pruefe(wahl.size() == 3 and Englisch.TEXTE.has(Waffenleiter.PLAETZE[platz]), "Platz %d: drei zur Wahl (%s)" % [platz, ", ".join(wahl)])
+	for id: String in Waffenleiter.MUTATIONEN:
+		var m: Dictionary = Waffenleiter.MUTATIONEN[id]
+		pruefe(Englisch.TEXTE.has(m.name) and Englisch.TEXTE.has(m.info), "%s hat Name und Beschreibung in beiden Sprachen" % id)
+	pruefe(Waffenleiter.mutationen_bereinigen(["bohrer", "rausch", "zwilling"], 6) == ["bohrer", "rausch", ""], "Mutationen über der Stufe fallen weg")
+	pruefe(Waffenleiter.mutationen_bereinigen(["rausch", "quatsch"], 10) == ["", "", ""], "falscher Platz und Unbekanntes fallen weg")
+	# Angebot der Kammer
+	var a := Waffenleiter.angebot("", 0, "echo")
+	pruefe(a.stufe == 1 and a.kristalle == 2 and not a.umstimmen, "ohne Resonanz: Stufe I für 2")
+	a = Waffenleiter.angebot("echo", 2, "echo")
+	pruefe(a.stufe == 3 and a.kristalle == 5 and a.platz == 0, "gleiche Resonanz: nächste Stufe, auf III mit Mutation")
+	a = Waffenleiter.angebot("echo", 7, "zeitriss")
+	pruefe(a.stufe == 7 and a.umstimmen and a.kristalle == Waffenleiter.UMSTIMMEN and a.platz == -1, "andere Resonanz: nur umstimmen, die Stufe bleibt")
+	pruefe(Waffenleiter.angebot("echo", 10, "echo").stufe == 0, "nach X ist Schluss")
+	# Werte
+	var mp := Arsenal.daten("maschinenpistole")
+	var w1 := Aufsaetze.werte(mp, [])
+	Waffenleiter.verstaerken(w1, "echo", 1)
+	pruefe(is_equal_approx(w1.schaden, mp.schaden * 1.5) and w1.magazin == mp.magazin and w1.klang != "resonanz", "Stufe I: Schaden × 1,5")
+	var w5 := Aufsaetze.werte(mp, [])
+	Waffenleiter.verstaerken(w5, "echo", 5)
+	pruefe(is_equal_approx(w5.schaden, mp.schaden * 3.8) and w5.magazin == ceili(mp.magazin * 1.2) and w5.klang == "resonanz", "Stufe V: × 3,8, Magazin +20 %, eigener Schussklang")
+	var w10 := Aufsaetze.werte(mp, [])
+	Waffenleiter.verstaerken(w10, "echo", 14)
+	pruefe(is_equal_approx(w10.schaden, mp.schaden * 10.0) and w10.magazin == ceili(mp.magazin * 1.5) and w10.reserve == ceili(mp.reserve * 1.5), "Stufe X: × 10, Magazin und Reserve +50 %")
+	pruefe(is_equal_approx(Waffenleiter.rausch_faktor(2), 1.0 + 2 * Waffenleiter.RAUSCH_JE_KILL) and is_equal_approx(Waffenleiter.rausch_faktor(9), Waffenleiter.rausch_faktor(Waffenleiter.RAUSCH_STAPEL)),
+		"Rausch stapelt bis fünf")
+	var stand := 0
+	var los := false
+	for i in Waffenleiter.AUSRASTER_KILLS:
+		var r := Waffenleiter.ausraster_laden(stand)
+		stand = r[0]
+		los = r[1]
+	pruefe(los and stand == 0, "Ausraster nach 20 Kills, dann wieder von vorn")
+	# Gegenprobe der Balance (gemeinsame Zahlen, Balance v2): Leben eines normalen Zombies = 60 + 18·(min(w,10)−1), ab
+	# Welle 11 × 1,06 je Welle; Stufe n hat man etwa in Welle 2n+1. Auf erwarteter Stufe fällt er durch 2 Körpertreffer
+	# Sturmgewehr bzw. höchstens 3 MP; ohne Stufe braucht das Sturmgewehr in Welle 10 schon 6, in Welle 20 schon 10.
+	var leben := func(welle: int) -> float:
+		return (60.0 + 18.0 * (mini(welle, 10) - 1)) * pow(1.06, maxi(welle - 10, 0))
+	var sg := Arsenal.daten("sturmgewehr")
+	for n in range(1, 11):
+		var hp: float = leben.call(2 * n + 1)
+		var treffer_sg := ceili(hp / (sg.schaden * Waffenleiter.schaden_faktor(n)))
+		var treffer_mp := ceili(hp / (mp.schaden * Waffenleiter.schaden_faktor(n)))
+		pruefe(treffer_sg == 2 and treffer_mp >= 2 and treffer_mp <= 3, "Stufe %d in Welle %d: Sturmgewehr %d, MP %d Körpertreffer" % [n, 2 * n + 1, treffer_sg, treffer_mp])
+	pruefe(ceili(float(leben.call(10)) / sg.schaden) == 6 and ceili(float(leben.call(20)) / sg.schaden) == 10, "ohne Stufe: 6 Treffer in Welle 10, 10 in Welle 20")
+
+
 func teste_resonanz() -> void:
 	pruefe(Resonanz.ARTEN.size() == 6, "sechs Resonanzen")
 	var farben := {}
@@ -515,7 +585,8 @@ func teste_resonanz() -> void:
 	pruefe(Resonanz.stufe_begrenzen(3) == 2 and Resonanz.stufe_begrenzen(1) == 1 and Resonanz.stufe_begrenzen(0) == 0, "alte Stufe III wird II")
 	for art: String in Resonanz.ARTEN:
 		pruefe(Resonanz.zwei_name(art) != "" and Resonanz.zwei_info(art) != "", "%s: Stufe II hat einen eigenen Effekt mit Namen" % art)
-	pruefe(Resonanzkammer.dauer(2) > Resonanzkammer.dauer(1) and Resonanzkammer.dauer(1) >= 3.0, "Stufe II dauert in der Kammer länger")
+	pruefe(Resonanzkammer.dauer(3) > Resonanzkammer.dauer(1) and Resonanzkammer.dauer(1) >= 3.0 and Resonanzkammer.schau(2) == 1
+		and Resonanzkammer.schau(5) == 2 and Resonanzkammer.schau(10) == 2, "große Show auf III, V, VI, IX und X dauert länger")
 	for art: String in Resonanz.ARTEN:
 		pruefe(Resonanzkammer.STIMMTON.has(art), "%s hat einen eigenen Ton im Stimmwerk" % art)
 	for art: String in Kammerklang.ARTEN:
@@ -527,7 +598,7 @@ func teste_resonanz() -> void:
 	var w := Aufsaetze.werte(mp, [])
 	Resonanz.verstaerken(w, "echo", 1)
 	pruefe(is_equal_approx(w.schaden, mp.schaden * 2.25) and w.magazin > mp.magazin and w.reserve > mp.reserve and w.klang != "resonanz",
-		"Stufe I: mehr als doppelter Schaden, mehr Munition")
+		"Relikt-Stufe I: mehr als doppelter Schaden, mehr Munition")
 	var w2 := Aufsaetze.werte(mp, [])
 	Resonanz.verstaerken(w2, "echo", 2)
 	pruefe(w2.schaden > w.schaden * 1.3 and w2.magazin > w.magazin and w2.klang == "resonanz" and Klang.SCHUSS.has("resonanz"),
@@ -702,9 +773,66 @@ func teste_etagen_gegner() -> void:
 	pruefe(h.erreicht("vorgesetzte") and not h.erreicht("betriebsrat"), "Herausforderung: einen Etagen-Boss besiegt")
 
 
+## Rohkristalle einer ganzen Partie (allein, Normal, 35 % Kopfschuss-Kills): gewürfelt mit den echten Zahlen, gegen die
+## Zielwerte des Plans Langzeitspaß (kumuliert etwa 70 bis Welle 10, etwa 250 bis Welle 20).
+func teste_kristalle() -> void:
+	pruefe(Zweige.serie_bonus(5) == 1 and Zweige.serie_bonus(10) == 1 and Zweige.serie_bonus(20) == 2 and Zweige.serie_bonus(7) == 0,
+		"Serie: 5, 10, 20 Kills ohne eigenen Treffer bringen 1, 1, 2 Rohkristalle")
+	nahe(Zweige.fund_chance(&"koerper"), Zweige.FUND_CHANCE, "Fund nach einem Körpertreffer")
+	nahe(Zweige.fund_chance(&"kopf"), Zweige.FUND_KOPF, "Kopfschüsse bringen öfter einen Rohkristall")
+	nahe(Zweige.fund_chance(&"koerper", Zweige.FUND_PECH - 1), 1.0, "Pechschutz: spätestens der %d. Kill bringt einen" % Zweige.FUND_PECH)
+	var zufall := RandomNumberGenerator.new()
+	var summen := {10: 0.0, 20: 0.0}
+	var partien := 40
+	for partie in partien:
+		zufall.seed = 100 + partie
+		var kum := 0
+		var ohne := 0
+		for w in range(1, 21):
+			var n := Wellen.anzahl_mit_boss(w)
+			var elite := roundi(n * Wellen.elite_anteil(w))
+			for i in n:
+				if i < elite:
+					kum += Zweige.FUND_ELITE
+				elif zufall.randf() < Spezialgegner.anteil(w):
+					kum += 1 if zufall.randf() < Zweige.FUND_SPEZIAL else 0
+				elif zufall.randf() < Zweige.fund_chance(&"kopf" if zufall.randf() < 0.35 else &"koerper", ohne):
+					kum += 1
+					ohne = 0
+				else:
+					ohne += 1
+			kum += 2 if w >= 3 else 1          # Serien im Schnitt
+			kum += Zweige.DRUSE_KRISTALLE     # eine Druse je Welle, wer hingeht
+			if Wellen.ist_bosswelle(w):
+				kum += Zweige.FUND_BOSS
+			elif Wellen.ist_zwischenwelle(w):
+				kum += Zweige.FUND_ZWISCHENBOSS
+			if summen.has(w):
+				summen[w] += kum
+	var bis10: float = summen[10] / partien
+	var bis20: float = summen[20] / partien
+	pruefe(bis10 > 55.0 and bis10 < 85.0, "bis Welle 10 kommen etwa 70 Rohkristalle zusammen (%.0f)" % bis10)
+	pruefe(bis20 > 210.0 and bis20 < 290.0, "bis Welle 20 kommen etwa 250 Rohkristalle zusammen (%.0f)" % bis20)
+
+
 func teste_wellen(p: WaffenDaten) -> void:
-	pruefe(Wellen.anzahl(1) == 6 and Wellen.anzahl(10) == 35, "Zombies pro Welle laut Tabelle")
-	pruefe(Wellen.anzahl(11) == 38 and Wellen.anzahl(20) == 65, "ab Welle 11 drei mehr pro Welle")
+	pruefe(Wellen.anzahl(1) == 8 and Wellen.anzahl(7) == 30, "Zombies pro Welle laut Tabelle (Anfahren)")
+	pruefe(Wellen.anzahl(8) == 36 and Wellen.anzahl(10) == 48 and Wellen.anzahl(14) == 72, "Horde: sechs mehr pro Welle")
+	pruefe(Wellen.anzahl(15) == 76 and Wellen.anzahl(20) == 96 and Wellen.anzahl(30) == 136, "Elite: vier mehr pro Welle")
+	pruefe(Wellen.phase(1) == Wellen.Phase.ANFAHREN and Wellen.phase(7) == Wellen.Phase.ANFAHREN and Wellen.phase(8) == Wellen.Phase.HORDE
+		and Wellen.phase(14) == Wellen.Phase.HORDE and Wellen.phase(15) == Wellen.Phase.ELITE, "drei Phasen: Anfahren 1–7, Horde 8–14, Elite ab 15")
+	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL, 7) == 28 and Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL, 8) == 40
+		and Wellen.max_gleichzeitig(Wellen.Stufe.LEICHT, 8) == 34 and Wellen.max_gleichzeitig(Wellen.Stufe.SCHWER, 20) == 46, "gleichzeitig: 28 beim Anfahren, 40 in der Horde")
+	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL) == 20, "ohne Welle gefragt (Run, Geschichte) bleibt die alte Obergrenze")
+	nahe(Wellen.leben(10, Wellen.Stufe.NORMAL), 222.0, "Welle 10: 222 Leben statt 285")
+	nahe(Wellen.leben(20, Wellen.Stufe.NORMAL), 398.0, "Welle 20: 398 Leben statt 615")
+	nahe(Wellen.elite_anteil(14), 0.0, "vor Welle 15 keine Elite")
+	nahe(Wellen.elite_anteil(15), 0.04, "Welle 15: 4 % Elite")
+	nahe(Wellen.elite_anteil(40), 0.12, "Elite höchstens 12 %")
+	# Regel 3 des Plans: Ohne Upgrade wird es eng, mit der erwarteten Stufe fällt ein Zombie durch zwei, drei Körpertreffer
+	var gewehr: WaffenDaten = load("res://waffen/daten/sturmgewehr.tres")
+	pruefe(ceili(Wellen.leben(10, Wellen.Stufe.NORMAL) / gewehr.schaden) == 6 and ceili(Wellen.leben(20, Wellen.Stufe.NORMAL) / gewehr.schaden) == 10,
+		"Sturmgewehr ohne Upgrade: 6 Körpertreffer in Welle 10, 10 in Welle 20")
 	pruefe(Wellen.anzahl(0) == 0, "Welle 0 hat keine Zombies")
 	var kopfschuss := Schaden.berechne(p, &"kopf", 10.0)
 	for stufe in Wellen.Stufe.values():
@@ -724,13 +852,17 @@ func teste_wellen(p: WaffenDaten) -> void:
 		for stufe in Wellen.Stufe.values():
 			var a := Wellen.anteile(w, stufe)
 			nahe(a.x + a.y + a.z, 1.0, "Anteile der Gangarten ergeben 1 (Welle %d)" % w)
-	pruefe(Wellen.gang(1, Wellen.Stufe.NORMAL, 0.99) == Wellen.Gang.SCHLURFEN, "Welle 1: alle schlurfen")
+	pruefe(Wellen.gang(1, Wellen.Stufe.NORMAL, 0.99) == Wellen.Gang.TRABEN and Wellen.gang(1, Wellen.Stufe.NORMAL, 0.1) == Wellen.Gang.SCHLURFEN,
+		"Welle 1: Schlurfen und Traben gemischt")
 	pruefe(Wellen.gang(12, Wellen.Stufe.NORMAL, 0.99) == Wellen.Gang.RENNEN, "Welle 12: es wird gerannt")
-	pruefe(Wellen.gang(5, Wellen.Stufe.LEICHT, 0.99) == Wellen.Gang.SCHLURFEN, "Leicht: Welle 5 noch gemütlich")
-	pruefe(Wellen.tempo(Wellen.Gang.RENNEN, 1.0) < Spieler.TEMPO_SPRINT, "Rennende sind langsamer als der sprintende Spieler")
+	pruefe(Wellen.gang(3, Wellen.Stufe.LEICHT, 0.99) == Wellen.Gang.SCHLURFEN, "Leicht: Welle 3 noch gemütlich")
+	pruefe(Wellen.tempo(Wellen.Gang.RENNEN, 1.0, 20) < Spieler.TEMPO_SPRINT, "Rennende sind langsamer als der sprintende Spieler")
+	pruefe(Wellen.tempo(Wellen.Gang.RENNEN, 0.0, Wellen.HORDE_AB) > Spieler.TEMPO_GEHEN and Wellen.tempo(Wellen.Gang.RENNEN, 0.0, 3) < Spieler.TEMPO_GEHEN,
+		"ab der Horde sind Renner schneller, als der Spieler geht")
 	pruefe(Wellen.tempo(Wellen.Gang.SCHLURFEN, 0.0) > 0.5, "Schlurfer bewegen sich")
-	pruefe(Wellen.abstand(1) > Wellen.abstand(8) and Wellen.abstand(40) >= 0.5, "Zombies rücken mit den Wellen dichter nach")
+	pruefe(Wellen.abstand(1) > Wellen.abstand(8) and Wellen.abstand(40) >= 0.35, "Zombies rücken mit den Wellen dichter nach")
 	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.LEICHT) < Wellen.max_gleichzeitig(Wellen.Stufe.SCHWER), "Schwer: mehr gleichzeitig")
+	teste_kristalle()
 
 
 ## Englisch: Platzhalter passen zu den deutschen Texten, umschalten wirkt, Deutsch ist Standard und kommt zurück.
@@ -1092,7 +1224,8 @@ func teste_tarnung() -> void:
 	pruefe(a.anzeige(6.1) == Tarnung.ENTDECKT, "„Entdeckt“ geht allem vor")
 	# Witterung: Zombies ohne Spur streifen um den Spieler herum, nicht auf ihn zu, und erst spät enger
 	nahe(Tarnung.witterung_radius(0.0), Tarnung.WITTERUNG_WEIT, "Witterung anfangs weit")
-	pruefe(Tarnung.witterung_radius(60.0) > 11.0, "nach einer Minute unentdeckt noch weit (%.1f m)" % Tarnung.witterung_radius(60.0))
+	pruefe(Tarnung.witterung_radius(20.0) > 10.0, "nach 20 Sekunden unentdeckt noch weit (%.1f m)" % Tarnung.witterung_radius(20.0))
+	pruefe(Tarnung.witterung_radius(45.0) < 7.0, "nach 45 Sekunden schon deutlich enger (%.1f m)" % Tarnung.witterung_radius(45.0))
 	nahe(Tarnung.witterung_radius(Tarnung.WITTERUNG_DAUER * 2.0), Tarnung.WITTERUNG_ENG, "nach langem Verstecken eng")
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 7
@@ -2704,7 +2837,7 @@ func teste_schicht() -> void:
 	pruefe(w.has("stahlmantel") and w.has("spitzgeschoss") and w.has("widerhall") and w.has("klangstoss") and not w.has("aderlass"), "Wirkungen der gefertigten Meisterstücke")
 	pruefe(Zweige.hindernis("blut", [], false, false) == "" and Zweige.hindernis("blut", [], true, false) == "Die Maschine läuft", "läuft die Maschine, wartet man")
 	pruefe(Zweige.hindernis("blut", [], false, true) == "Nimm erst, was in der Ausgabe liegt", "erst nehmen")
-	pruefe(Zweige.hindernis("blut", [], false, false, 2) == "Zu wenig Rohkristalle" and Zweige.hindernis("blut", [], false, false, 3) == "", "ohne Rohkristalle kein Meisterstück")
+	pruefe(Zweige.hindernis("blut", [], false, false, Zweige.KRISTALLE[0] - 1) == "Zu wenig Rohkristalle" and Zweige.hindernis("blut", [], false, false, Zweige.KRISTALLE[0]) == "", "ohne Rohkristalle kein Meisterstück")
 	pruefe(Zweige.hindernis("blut", Zweige.vorrat("blut"), false, false) == "Beide Meisterstücke sind gefertigt" and Zweige.hindernis("x", [], false, false) == "-", "fertig")
 	pruefe(Zweige.ding_hindernis("schatten", false, false, 1) == "" and Zweige.ding_hindernis("blut", false, false, 2) == "Zu wenig Rohkristalle", "der Trichter will Rohkristalle")
 	pruefe(Zweige.ding_hindernis("eisen", true, false, 9) == "Die Maschine läuft" and Zweige.ding_hindernis("eisen", false, true, 9) != "", "der Trichter wartet auf die Maschine")

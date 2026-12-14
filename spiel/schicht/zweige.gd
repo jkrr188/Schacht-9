@@ -21,7 +21,7 @@ extends RefCounted
 
 const PREIS := 2000              ## erstes Meisterstück an einer Maschine …
 const PREIS_SCHRITT := 1500      ## … das zweite kostet so viel mehr
-const KRISTALLE := [3, 5]        ## Rohkristalle für das erste und das zweite Meisterstück
+const KRISTALLE := [5, 9]        ## Rohkristalle für das erste und das zweite Meisterstück
 const WAHL := 2                  ## so viele Meisterstücke hat jede Maschine
 const REIHENFOLGE := ["eisen", "klang", "blut", "glut", "strom", "schatten"]
 
@@ -86,12 +86,19 @@ const DINGE := {
 	"schatten": {"name": "Rußbeutel", "text": "60 Sekunden halb so gut zu sehen", "kristalle": 1, "modell": "ding_russbeutel"},
 }
 
-## Rohkristalle: Drusen und Zombies der Grube
+## Rohkristalle: Drusen der Grube und Zombies auf allen Etagen (Plan Langzeitspaß: Kristall ist der Motor)
 const DRUSE_TREFFER := 3         ## so viele Schüsse oder Schläge, bis eine Druse bricht …
 const DRUSE_KRISTALLE := 1       ## … dann fällt so viel heraus; zur nächsten Welle wächst sie nach
-const FUND_CHANCE := 0.07        ## so oft lässt ein Zombie der Grube einen Rohkristall fallen …
-const FUND_SPEZIAL := 0.5        ## … ein Spezialgegner so oft …
-const FUND_BOSS := 3             ## … ein Boss immer so viele
+const FUND_CHANCE := 0.06        ## so oft lässt ein Zombie einen Rohkristall fallen …
+const FUND_KOPF := 0.14          ## … nach einem Kopfschuss so oft …
+const FUND_PECH := 30            ## … und spätestens der so vielte Kill ohne Fund bringt einen (keine Durststrecken)
+const FUND_SPEZIAL := 0.5        ## ein Spezialgegner so oft …
+const FUND_ELITE := 1            ## … ein Elite-Zombie (Meta „elite“, gegner/) immer so viele …
+const FUND_BOSS := 8             ## … der Boss einer Etage so viele …
+const FUND_ZWISCHENBOSS := 4     ## … und die Bosse dazwischen (Schichtführer, Obersteiger)
+## Serie: Kills am Stück, ohne selbst getroffen zu werden. Bei so vielen Kills gibt es so viele Rohkristalle obendrauf;
+## nach dem letzten Eintrag beginnt sie von vorn. Ein Treffer am Spieler setzt sie auf null.
+const SERIE := [[5, 1], [10, 1], [20, 2]]
 const KRISTALLPATRONEN := 1.5    ## Schaden mal diesem …
 const KRISTALLPATRONEN_DAUER := 40.0
 const RUSSBEUTEL := 0.5          ## Sichtbarkeit mal diesem …
@@ -180,6 +187,26 @@ static func stufe(zweig: String, gekauft: Array) -> int:
 static func preis(zweig: String, gekauft: Array, nachlass := 0.0) -> int:
 	var roh := PREIS + PREIS_SCHRITT * mini(stufe(zweig, gekauft), WAHL - 1)
 	return int(round(roh * (1.0 - clampf(nachlass, 0.0, 0.9)) / 50.0)) * 50
+
+
+## Chance auf einen Rohkristall von einem normalen Zombie; ohne_fund = Kills seit dem letzten Fund.
+static func fund_chance(zone: StringName, ohne_fund := 0) -> float:
+	if ohne_fund >= FUND_PECH - 1:
+		return 1.0
+	return FUND_KOPF if zone == &"kopf" else FUND_CHANCE
+
+
+## Rohkristalle obendrauf, wenn die Serie gerade diese Länge erreicht (sonst 0).
+static func serie_bonus(laenge: int) -> int:
+	for s in SERIE:
+		if laenge == s[0]:
+			return s[1]
+	return 0
+
+
+## Länge, bei der die Serie von vorn beginnt.
+static func serie_voll() -> int:
+	return SERIE[-1][0]
 
 
 ## Rohkristalle für das nächste Meisterstück der Maschine.

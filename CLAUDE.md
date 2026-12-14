@@ -105,7 +105,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Meisterstücke (`Zweige.AUSBAUTEN`, zwei je Maschine, jedes mit einer Liste `wirkungen`) und Verbrauchsware von Bajo
   (`Zweige.DINGE`) ohne Szene, angewendet vom `Schichtwerk` (`bunker.schicht`, Marke auch in `Spieler.marke`; `hat()` fragt
   nach einer Wirkung). Meisterstücke kosten Punkte und Rohkristalle, Dinge nur Rohkristalle; Rohkristalle kommen aus
-  `Druse`n (Ebene 4, wachsen jede Welle nach) und von Zombies der Grube (`Rohkristall`, `Schichtwerk.funde_an`).
+  `Druse`n (Ebene 4, wachsen jede Welle nach) und von Zombies auf allen Etagen (`Rohkristall`, `Schichtwerk.fund_fuer`:
+  Zahlen `Zweige.FUND_*`, Pechschutz, Serie ohne eigenen Treffer `Zweige.SERIE`; Tests schalten mit `Schichtwerk.funde_an` ab).
+  Wellen laufen in drei Phasen (`Wellen.phase`: Anfahren, Horde, Elite); die gemeinsamen Zahlen des Umbaus „Langzeitspaß“
+  (Anzahl, Leben, Funde) prüft `teste_kristalle` in `test_logik.gd` gegen die Zielwerte.
   Eine neue Wirkung bekommt ihre Zahl in `Zweige` als Konstante, ihren Platz in den `wirkungen` eines Meisterstücks und ihre
   Wirkung im Schichtwerk (sofort in `_wirkung_anwenden`, sonst an `_kill`/`_verletzt`/`_welle_beginnt`); fremde Bereiche
   bekommen dafür nur eine Stellschraube (Faktor, `Anzug.zeichen`), keine Schicht-Logik. Die `Stationsmaschine` einer Station stellt `Grubenbau._maschine(zweig, ort,
@@ -235,6 +238,14 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   auf den Schlagenden (wie `Waffe.schiesst`); Tafeln zum Nehmen sind `Nahkampftafel` (`kaufen/`).
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der
   Resonanz der Waffe in der Hand). Der Knall ist als Schussklang-Art „explosion“ gebacken. Sichtkontrolle: `foto.gd wirkung=granate zeitlupe=0.03`.
+- Waffenleiter (`magie/waffenleiter.gd`, Zahlen ohne Szene): Jede Waffe steigt von Stufe I bis X (`Waffe.stufe`, gesetzt über
+  `Waffe.stufe_setzen(art, stufe, mutation)`), bezahlt mit Rohkristallen (`KRISTALLE`, Stufe X dazu ein Bosskern), Schaden nach
+  `SCHADEN`. Die sechs Resonanzen sind die Art der Waffe; `Waffe.resonanz_stufe` ist nur noch ihre Form (1 = Stufe I–IV, 2 = ab V,
+  `Waffenleiter.effekt`), `resonanz_setzen(art, 1|2)` bleibt für Editor, Karten und Belohnungen (Stufe I bzw. mindestens V). Auf
+  III, VI und IX wählt man eine Mutation (`MUTATIONEN`, `Waffe.mutationen`, `hat_mutation`), ihre Wirkung steht in `magie/mutation.gd`
+  (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird am Stimmpult (`kaufen/resonanzwahl.gd`, Menü
+  `kaufen/mutationswahl.gd`); die Zahlen der Leiter sind gemeinsame Zahlen des Umbaus „Langzeitspaß“. Relikte behalten ihre zwei
+  Stufen für Punkte. Sichtkontrolle: `foto.gd pult=0 mutation=0`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

@@ -80,7 +80,7 @@ func _physics_process(delta: float) -> void:
 		if _boss_in < 0.0 and not boss_rufen(_boss_art):
 			_boss_in = 0.5   # gerade kein Einstieg frei: gleich noch mal
 	_helfer_schicken(delta)
-	if zu_spawnen > 0 and _bis_naechster <= 0.0 and lebend.size() < Wellen.max_gleichzeitig(stufe):
+	if zu_spawnen > 0 and _bis_naechster <= 0.0 and lebend.size() < Wellen.max_gleichzeitig(stufe, welle):
 		if _spawne():
 			zu_spawnen -= 1
 			_bis_naechster = Wellen.abstand(welle) * _zufall.randf_range(0.7, 1.3)
@@ -112,8 +112,7 @@ func _naechste_welle() -> void:
 		_boss_in = BOSS_NACH
 	sonderwelle = ""
 	if Steuerung.modus == Steuerung.WELLEN and welle >= 6 and not Wellen.ist_bosswelle(welle):
-		# Mehr Nachschub, gleiches Limit gleichzeitig aktiver Gegner.
-		zu_spawnen += ceili(zu_spawnen * minf(0.35, 0.02 * (welle - 5)))
+		# (der frühere Zuschlag auf den Nachschub steckt jetzt in Wellen.ANZAHL)
 		if welle % 5 == 2:
 			sonderwelle = "HETZJAGD" if welle % 10 == 7 else "STIMMENFANG"
 			bunker.hud.ansage(tr("HETZJAGD · Sprinter") if sonderwelle == "HETZJAGD" else tr("STIMMENFANG · Horcher und Schreier"), Color("ff9158"))
@@ -170,7 +169,7 @@ func _spawne(art := "") -> bool:
 		"sorte": ZombieKoerper.zufall_etage(_zufall, etage),
 		"verwest": etage == 0,   # die Belegschaft der Kristallgrube ist verwest und zerfetzt
 		"leben": Wellen.leben(welle, stufe),
-		"tempo": Wellen.tempo(gangart, _zufall.randf()),
+		"tempo": Wellen.tempo(gangart, _zufall.randf(), welle),
 		"gang": gangart,
 		"schaden": Wellen.schaden(stufe),
 		"ziel": bunker.spieler,

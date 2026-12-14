@@ -51,7 +51,13 @@ var stimmung := -1
 var klubteile: Array[int] = []
 var relikt := ""  ## Individueller Name der geborgenen Variante für diese Partie.
 var resonanz := ""               ## Resonanz aus der Resonanzkammer (magie/resonanz.gd), "" = keine
-var resonanz_stufe := 0
+var resonanz_stufe := 0           ## Form der Resonanz: 1 gestimmt, 2 entfesselt (folgt aus stufe, Waffenleiter.effekt)
+var stufe := 0                    ## Waffenstufe 0 bis X (magie/waffenleiter.gd); Relikte: ihre Stufe I oder II
+var mutationen: Array[String] = ["", "", ""]   ## gewählte Mutation je Platz (Stufe III, VI, IX)
+var rausch := 0                   ## Mutation Rausch: Stapel aus Kills
+var ausraster := 0                ## Mutation auf Platz 2: Kills seit dem letzten Ausraster
+var _rausch_bis := 0              ## Physikbild, an dem der Rausch verfliegt
+var _ausraster_bis := 0           ## Physikbild, bis zu dem Zwilling bzw. Kernschmelze laufen
 var in_kammer := false           ## liegt gerade in der Resonanzkammer: nicht in der Hand, schießt nicht
 var ruht := false                ## die Hände sind woanders (Bordgeschütz der Grubenbahn): nicht im Bild, schießt nicht
 var magazin: Magazin
@@ -457,7 +463,7 @@ func schiessen() -> bool:
 		if magazin.kann_nachladen():
 			nachladen()
 		return false
-	_abklingen = 1.0 / werte.feuerrate
+	_abklingen = 1.0 / (werte.feuerrate * rausch_faktor())
 	var charakter: Vector3 = CHARAKTER.get(relikt,Vector3.ONE)
 	_audio.pitch_scale = randf_range(0.95, 1.05) * charakter.x
 	_audio.play()
@@ -522,6 +528,7 @@ func _schuss_strahlen() -> void:
 		return
 	var getroffene := {}   ## Kennung des Gegners → {gegner, menge, zone, punkt, richtung}
 	var einschlaege := 0
+	var bohrt := hat_mutation("bohrer")   ## Mutation: volle Wucht hinter jedem Zombie
 	var spur_ende := start + mitte * 60.0   ## Resonanz: Ende der Schussspur (Treffpunkt der Mitte)
 	for i in maxi(werte.schrot, 1):
 		var richtung := mitte if werte.schrot <= 1 else streuen(mitte, werte.schrot_streuung, b.x, b.y)
@@ -561,7 +568,9 @@ func _schuss_strahlen() -> void:
 			var kennung: int = gegner.get_instance_id()
 			if durch.has(kennung):
 				continue   # weitere Zone desselben Zombies: zählt nicht noch einmal
-			var menge := Schaden.nach_durchschlag(Schaden.berechne(werte, zone, start.distance_to(punkt)), durch.size())
+			var menge := Schaden.berechne(werte, zone, start.distance_to(punkt))
+			if not bohrt:
+				menge = Schaden.nach_durchschlag(menge, durch.size())
 			durch[kennung] = true
 			if not getroffene.has(kennung):
 				getroffene[kennung] = {"gegner": gegner, "menge": 0.0, "zone": zone, "punkt": punkt, "richtung": richtung}
@@ -590,6 +599,8 @@ func _schuss_strahlen() -> void:
 			abschuss(kopf)
 		if resonanz != "":
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
+			if stufe >= Waffenleiter.MUTATION_AUF[0] and relikt == "":
+				Mutation.treffer(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
 		if relikt != "" and gegner is Zombie and welt is Bunker:
 			_siegel_treffer(welt, gegner, e, tot)
 		if tot and (_lack_id in ["kern", "reaktor", "stoersignal","meister3"] or int(Steuerung.herausforderungen.abschuesse.get(serie,0))>=10000):
@@ -745,16 +756,81 @@ func aufsaetze_setzen(liste: Array) -> void:
 func anzeige_name() -> String:
 	if SIEGEL.has(relikt):
 		return "%s · %s %s" % [Sprache.t(relikt), Sprache.t(SIEGEL[relikt]), Resonanz.ROEMISCH[resonanz_stufe]]
-	return Resonanz.waffen_name(daten.name, resonanz, resonanz_stufe)
+	return Waffenleiter.waffen_name(daten.name, resonanz, stufe)
 
 
-## Lädt die Waffe mit einer Resonanz auf (Kammer oder Waffeneditor). Füllt dabei die Munition auf.
-func resonanz_setzen(art: String, stufe: int) -> void:
+## Lädt die Waffe mit einer Resonanz in ihrer Form I oder II auf (Waffeneditor, Karten, Belohnungen, Relikte).
+## Auf der Leiter heißt das Stufe I bzw. mindestens Stufe V (Waffenleiter.aus_effekt). Füllt die Munition auf.
+func resonanz_setzen(art: String, form: int) -> void:
+	if SIEGEL.has(relikt):
+		_stufe_anwenden(art, Resonanz.stufe_begrenzen(form))
+	else:
+		_stufe_anwenden(art, Waffenleiter.aus_effekt(Resonanz.stufe_begrenzen(form), stufe if art == resonanz else 0))
+
+
+## Setzt die Waffe auf eine Stufe der Leiter (I bis X) mit dieser Resonanz; mutation = was auf dieser Stufe gewählt
+## wurde (nur III, VI, IX). Mutationen über der neuen Stufe fallen weg. Füllt die Munition auf.
+func stufe_setzen(art: String, neu: int, mutation := "") -> void:
+	if SIEGEL.has(relikt):
+		_stufe_anwenden(art, Resonanz.stufe_begrenzen(neu))
+		return
+	neu = Waffenleiter.begrenzen(neu)
+	var platz := Waffenleiter.platz_auf(neu)
+	var liste: Array = mutationen.duplicate()
+	if platz >= 0 and mutation != "":
+		liste[platz] = mutation
+	mutationen = Waffenleiter.mutationen_bereinigen(liste, neu if Resonanz.ARTEN.has(art) else 0)
+	_stufe_anwenden(art, neu)
+
+
+## Trägt die Waffe diese Mutation (gewählt und Stufe erreicht)?
+func hat_mutation(id: String) -> bool:
+	return stufe >= Waffenleiter.MUTATION_AUF[0] and id in mutationen
+
+
+## Mutation Rausch: ein Kill mehr im Stapel, die Uhr beginnt neu.
+func rausch_melden() -> void:
+	rausch = mini(rausch + 1, Waffenleiter.RAUSCH_STAPEL)
+	_rausch_bis = Engine.get_physics_frames() + int(Waffenleiter.RAUSCH_DAUER * Engine.physics_ticks_per_second)
+
+
+## Feuerrate im Rausch (1.0 ohne).
+func rausch_faktor() -> float:
+	if rausch <= 0:
+		return 1.0
+	if Engine.get_physics_frames() > _rausch_bis:
+		rausch = 0
+		return 1.0
+	return Waffenleiter.rausch_faktor(rausch)
+
+
+## Zählt einen Kill für den Ausraster; true, wenn er jetzt losgeht (Zwilling und Kernschmelze laufen dann eine Weile).
+func ausraster_kill() -> bool:
+	var r := Waffenleiter.ausraster_laden(ausraster)
+	ausraster = r[0]
+	if not r[1]:
+		return false
+	var dauer: float = {"zwilling": Waffenleiter.ZWILLING_DAUER, "kernschmelze": Waffenleiter.KERNSCHMELZE_DAUER}.get(mutationen[2], 0.0)
+	_ausraster_bis = Engine.get_physics_frames() + int(dauer * Engine.physics_ticks_per_second)
+	return true
+
+
+func ausraster_laeuft() -> bool:
+	return Engine.get_physics_frames() < _ausraster_bis
+
+
+func _stufe_anwenden(art: String, neu: int) -> void:
 	nachladen_abbrechen()
 	if has_meta(Wirkung.PAUSE_META):
 		remove_meta(Wirkung.PAUSE_META)
-	resonanz = art if Resonanz.ARTEN.has(art) and stufe > 0 else ""
-	resonanz_stufe = Resonanz.stufe_begrenzen(stufe) if resonanz != "" else 0
+	resonanz = art if Resonanz.ARTEN.has(art) and neu > 0 else ""
+	stufe = neu if resonanz != "" else 0
+	resonanz_stufe = stufe if SIEGEL.has(relikt) else Waffenleiter.effekt(stufe)
+	if stufe <= 0:
+		mutationen = ["", "", ""]
+	rausch = 0
+	ausraster = 0
+	_ausraster_bis = 0
 	if SIEGEL.has(relikt):
 		_netz_ganz = Reliquiar.netz(relikt,maxi(1,resonanz_stufe))
 	_werte_neu()
@@ -767,7 +843,12 @@ func resonanz_setzen(art: String, stufe: int) -> void:
 ## Werte aus Daten, Aufsätzen und Resonanz neu rechnen; Magazin, Klang und Aussehen passen sich an.
 func _werte_neu() -> void:
 	werte = Aufsaetze.werte(daten, aufsaetze)
-	Resonanz.verstaerken(werte, resonanz, resonanz_stufe)
+	if SIEGEL.has(relikt):
+		Resonanz.verstaerken(werte, resonanz, resonanz_stufe)
+	else:
+		Waffenleiter.verstaerken(werte, resonanz, stufe)
+		if hat_mutation("bohrer"):
+			werte.durchschlag += Waffenleiter.BOHRER_DURCHSCHLAG
 	_meisterwerte()
 	werte.schaden *= (1.0+0.05*haertung)*(0.91 if fehler else 1.0)
 	if resonanz != "":
