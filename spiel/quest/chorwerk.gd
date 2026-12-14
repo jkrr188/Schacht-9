@@ -4,6 +4,8 @@ extends Node
 ## (lauter mit jeder Welle, leiser mit jedem Kapitel), dreht über Stellschrauben an der Regie (Anzahl je Welle,
 ## Gegnerleben über Regie.zombie_werte) und führt die Kapitel. Lejla funkt dazu von der Hängebank (Text in der
 ## Zielleiste, kein Sprecher). Nur im Wellenmodus; Run und Geisterschicht haben ihre eigene Regie.
+## Die Geschichte ist freiwillig: Sie wartet (bereit), bis jemand am Grubenfunk in der Schachthalle Lejlas Ruf annimmt
+## (annehmen). Vorher gibt es keinen Pegel, keinen Funk und kein Ziel, und der Hauptschalter schaltet den Strom direkt.
 ## Steht außerhalb des Raumschlafs: Die Turbine darf nicht mit der Turbinenhalle einschlafen.
 
 signal geaendert
@@ -11,9 +13,11 @@ signal geaendert
 const FARBE := Color(1.0, 0.45, 0.6)          ## Farbe des Chors (Pegel, Ansagen)
 const LEJLA := Color(0.35, 0.86, 0.75)
 const FUNK_DAUER := 9.0
+const FUNK_ORT := Vector2(5.0, 0.141)         ## Grubenfunk: Meter von der Westwand der Schachthalle, Tiefe der Wandvorlage
 
 ## Was Lejla funkt (deutsch; jede Zeile steht auch in Englisch.TEXTE).
 const FUNK := {
+	"start_strom": "Lejla hier, Funkstelle Hängebank. Licht habt ihr schon, gut. Aber das hat ihn geweckt: Da kommt was die Fahrten hoch.",
 	"start": "Lejla hier, Funkstelle Hängebank. Der Korb ist weg, ihr seid unten und blind. Turbinenhalle, Hauptschalter. Dann reden wir.",
 	"turbine": "Die Turbine läuft an. Das hört die ganze Grube. Haltet die Halle, bis sie oben ist!",
 	"halb": "Halb oben! Auf meinem Pult gehen die ersten Lampen an. Nicht raus aus der Halle!",
@@ -53,13 +57,15 @@ const FUNK := {
 
 var bunker: Bunker
 var logik := Chor.new()
-var aktiv := false
+var bereit := false                     ## Wellenmodus: Die Geschichte gibt es, sie wartet am Grubenfunk
+var aktiv := false                      ## sie läuft: Jemand hat Lejlas Ruf angenommen (annehmen)
+var funkgeraet: Grubenfunk              ## der Apparat in der Schachthalle
 var obersteiger: Zombie
 var funk_text := ""                     ## was Lejla gerade funkt (Zielleiste)
 var funk_bis := 0                       ## bis dahin steht es da (Millisekunden der Uhr, nur Anzeige)
 
 var _zufall := RandomNumberGenerator.new()
-var _start_in := 3.0                    ## Sekunden bis zum ersten Funkspruch
+var _start_in := -1.0                   ## Sekunden bis zum nächsten Funkspruch, der sagt, was ansteht
 var _bis_nachschub := 1.0
 var _bis_laerm := 0.0
 var _boss_in := -1.0
@@ -91,17 +97,54 @@ var _dreissig := false
 func einrichten(b: Bunker) -> Chorwerk:
 	bunker = b
 	_zufall.randomize()
-	aktiv = Steuerung.modus == Steuerung.WELLEN
-	if not aktiv:
+	bereit = Steuerung.modus == Steuerung.WELLEN
+	if not bereit:
 		return self
-	b.strom_abfangen = true   # der Hauptschalter fährt erst die Turbine an (turbine_starten)
 	b.stromhebel_gezogen.connect(turbine_starten)
 	b.licht.strom_ist_an.connect(_strom_da)
 	b.regie.welle_beginnt.connect(_welle_beginnt)
 	b.regie.welle_endet.connect(_welle_endet)
 	if b.hud != null:
 		b.hud.add_child(Chorpegel.new(self))
+	_funk_aufstellen()
 	return self
+
+
+## Der Grubenfunk hängt an der Wandvorlage der Südwand der Schachthalle (Fuellort._lisenen), neben dem Markenbrett.
+func _funk_aufstellen() -> void:
+	var raum := BunkerPlan.raum("eingang")
+	var r: Rect2 = raum.rechteck
+	funkgeraet = Grubenfunk.new().bauen(bunker, Bunker.ebene_von(raum.bereich))
+	funkgeraet.position = Vector3(r.position.x + FUNK_ORT.x, float(raum.y) + Grubenfunk.HOEHE, r.end.y - FUNK_ORT.y)
+	funkgeraet.rotation.y = PI
+	bunker.add_child(funkgeraet)
+	funkgeraet.abgehoben.connect(annehmen)
+
+
+## Schläft die Geschichte noch (es gibt sie, aber niemand hat Lejlas Ruf angenommen)?
+func schlaeft() -> bool:
+	return bereit and not aktiv
+
+
+## Jemand nimmt Lejlas Ruf an: Ab jetzt läuft die Geschichte (Pegel, Funk, Ziele). Brennt das Licht schon, fällt die
+## Turbine weg und der Obersteiger kommt gleich; sonst fährt der Hauptschalter ab jetzt erst die Turbine an.
+func annehmen(_sp: Spieler = null) -> bool:
+	if not bereit or aktiv or bunker.regie.vorbei:
+		return false
+	aktiv = true
+	if funkgeraet != null:
+		funkgeraet.angenommen()
+	if bunker.licht.strom:
+		logik.schritt = Chor.Schritt.OBERSTEIGER
+		logik.turbine = Chor.TURBINE_DAUER
+		_boss_in = Chor.BOSS_NACH
+		funk("start_strom")
+	else:
+		bunker.strom_abfangen = true   # der Hauptschalter fährt erst die Turbine an (turbine_starten)
+		funk("start")
+	_ansage(tr("DER CHOR · Kapitel 1 · Blackout"), LEJLA)
+	geaendert.emit()
+	return true
 
 
 func _process(delta: float) -> void:
@@ -179,6 +222,8 @@ func _ansage(text: String, farbe := FARBE) -> void:
 # --- Pegel -----------------------------------------------------------------------------------------------------------
 
 func _welle_beginnt(_nummer: int) -> void:
+	if not aktiv:
+		return   # ohne Geschichte kein Chor: Die Wellen laufen, wie die Regie sie stellt
 	var regie := bunker.regie
 	if logik.welle():
 		regie.sonderwelle = "HETZJAGD"   # alle sprinten
@@ -191,6 +236,8 @@ func _welle_beginnt(_nummer: int) -> void:
 
 
 func _welle_endet(_nummer: int) -> void:
+	if not aktiv:
+		return
 	var war_chor := logik.chorwelle
 	logik.welle_vorbei()
 	if war_chor:
@@ -213,6 +260,9 @@ func zombie_werte(werte: Dictionary) -> Dictionary:
 
 ## Hauptschalter in der Turbinenhalle umgelegt: Die Turbine läuft an, der Lärm lockt alles an.
 func turbine_starten() -> void:
+	if not aktiv:
+		bunker.licht.strom_an()
+		return
 	if not logik.schalter_umlegen():
 		bunker.licht.strom_an()   # schon geschafft (oder kein Kapitel 1 mehr): einfach Strom
 		return
@@ -280,6 +330,8 @@ func turbine_fertig() -> void:
 
 
 func _strom_da() -> void:
+	if not aktiv:
+		return   # freie Schicht: Strom ist einfach Strom
 	# Strom auf anderem Weg (Tests, freier Modus): Kapitel 1 überspringt die Turbine nicht, zählt aber mit
 	if logik.schritt == Chor.Schritt.SCHALTER or logik.schritt == Chor.Schritt.TURBINE:
 		logik.schritt = Chor.Schritt.OBERSTEIGER
@@ -322,9 +374,16 @@ func obersteiger_besiegt() -> bool:
 	return aktiv and logik.kapitel > 1
 
 
+## Für Tests und foto.gd: Wer vorspult, hat Lejlas Ruf angenommen.
+func _wach() -> bool:
+	if not aktiv:
+		annehmen()
+	return aktiv
+
+
 ## Spult Kapitel 1 vor (Tests, foto.gd): bis = Chor.Schritt, bei OBERSTEIGER steht die Turbine voll.
 func vorspulen(bis: int) -> void:
-	if not aktiv:
+	if not _wach():
 		return
 	if bis >= Chor.Schritt.TURBINE and logik.schritt == Chor.Schritt.SCHALTER:
 		turbine_starten()
@@ -335,7 +394,7 @@ func vorspulen(bis: int) -> void:
 
 ## Spult bis Kapitel 2 vor (Tests, foto.gd): Kapitel 1 gilt als geschafft, Kapitel 2 bis zum Schritt bis (Chor.Festung).
 func vorspulen_festung(bis: int) -> void:
-	if not aktiv:
+	if not _wach():
 		return
 	if logik.kapitel == 1:
 		logik.schritt = Chor.Schritt.OBERSTEIGER
@@ -625,7 +684,7 @@ func _betriebsfuehrer_tot(_z: Zombie, _zone: StringName) -> void:
 ## Spult bis Kapitel 3 vor (Tests, foto.gd): Kapitel 1 und 2 gelten als geschafft, Kapitel 3 bis zum Schritt bis
 ## (Chor.Sender).
 func vorspulen_sender(bis: int) -> void:
-	if not aktiv:
+	if not _wach():
 		return
 	if logik.kapitel < 3:
 		logik.schritt = Chor.Schritt.FERTIG
@@ -840,7 +899,7 @@ func sender_stimmt(sp: Spieler) -> String:
 ## Spult bis Kapitel 4 vor (Tests, foto.gd): Kapitel 1 bis 3 gelten als geschafft, Kapitel 4 bis zum Schritt bis
 ## (Chor.Finale). Die Ader wird dabei nicht geweckt (ADER zählt nur den Schritt).
 func vorspulen_finale(bis: int) -> void:
-	if not aktiv:
+	if not _wach():
 		return
 	if logik.kapitel < 4:
 		logik.schritt = Chor.Schritt.FERTIG
@@ -990,6 +1049,7 @@ func weiterarbeiten() -> bool:
 	logik.finale = Chor.Finale.ENDE
 	logik.kapitel_geschafft()
 	aktiv = false
+	bereit = false   # erzählt ist erzählt: Die Dauerschicht weckt die Geschichte nicht noch einmal
 	bunker.regie.welle_beginnt.disconnect(_welle_beginnt)
 	bunker.regie.welle_endet.disconnect(_welle_endet)
 	bunker.regie.endkampf = false

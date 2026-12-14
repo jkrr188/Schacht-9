@@ -1257,7 +1257,7 @@ func teste_finale_allein() -> void:
 	change_scene_to_file("res://maps/bunker/bunker.tscn")
 	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
 	var b := current_scene as Bunker
-	pruefe(b != null and b.chor != null and b.chor.aktiv, "Bunker fürs Finale lädt")
+	pruefe(b != null and b.chor != null and b.chor.bereit, "Bunker fürs Finale lädt")
 	if b == null or b.chor == null:
 		return
 	await warte_bis(b.navigation_bereit, 60.0)
@@ -1267,6 +1267,11 @@ func teste_finale_allein() -> void:
 	var sp := b.spieler
 	sp.gesundheit.wert = 1.0e9
 	sp.gesundheit.rate = 0.0
+	# Freie Schicht: Der Hauptschalter gibt gleich Strom; wer danach abhebt, bekommt Kapitel 1 ohne Turbine
+	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
+		if k.text == "Strom einschalten":
+			pruefe(c.schlaeft() and k.benutzen(sp) and b.licht.strom and c.logik.schritt == Chor.Schritt.SCHALTER, "freie Schicht: der Hauptschalter schaltet den Strom direkt")
+	pruefe(c.annehmen() and c.logik.schritt == Chor.Schritt.OBERSTEIGER and c._boss_in > 0.0 and not b.strom_abfangen, "mit Strom abgehoben: gleich der Obersteiger")
 	c.vorspulen_finale(Chor.Finale.HERZ)
 	var plan: Grubenplan = _grubenplan(b)
 	if plan != null:
@@ -1517,6 +1522,7 @@ func teste_nebenraeume_allein() -> void:
 	b.regie._physics_process(0.2)
 	pruefe(b.regie.ausfahrt and n.labor.aktiv, "Abholung und Forschung")
 	var chor := b.chor
+	chor.annehmen()
 	chor._finale_aufbauen()
 	chor.logik.kapitel = 4
 	chor.logik.finale = Chor.Finale.WAHL
@@ -3650,9 +3656,32 @@ func teste_strom(b: Bunker) -> void:
 	pruefe(not b.licht.strom, "am Anfang kein Strom")
 	var an := [false]
 	b.licht.strom_ist_an.connect(func(): an[0] = true)
-	pruefe(hebel.benutzen(b.spieler), "Hebel lässt sich ziehen")
 	var c := b.chor
-	pruefe(c != null and c.aktiv and b.strom_abfangen, "Geschichte „Der Chor“ läuft im Wellenmodus")
+	# Die Geschichte ist freiwillig: Sie schläft, bis jemand am Grubenfunk Lejlas Ruf annimmt
+	pruefe(c != null and c.bereit and c.schlaeft() and not b.strom_abfangen, "Geschichte „Der Chor“ wartet im Wellenmodus am Grubenfunk")
+	if c != null and c.schlaeft():
+		var bild: Chorpegel = null
+		for kind in b.hud.get_children():
+			if kind is Chorpegel:
+				bild = kind
+		pruefe(bild != null and not bild.zeigt() and not c.funk_laeuft() and not c.dringend(), "freie Schicht: kein Pegel, kein Funk")
+		var pegel := c.logik.pegel
+		var soll := b.regie.zu_spawnen
+		c._welle_endet(97)
+		c._welle_beginnt(98)
+		pruefe(is_equal_approx(c.logik.pegel, pegel) and b.regie.zu_spawnen == soll and b.regie.sonderwelle != "HETZJAGD"
+			and is_equal_approx(float(c.zombie_werte({"leben": 100.0}).leben), 100.0), "freie Schicht: Wellen drehen nicht am Chor")
+		var frei: Grubenplan = _grubenplan(b)
+		if frei != null:
+			frei.rest = 0.0
+			frei._process(0.0)
+			pruefe(not frei.kapitel.contains("BLACKOUT") and not frei.titel.contains("Tonband"), "freie Schicht: die Leiste nennt kein Kapitel (%s · %s)" % [frei.kapitel, frei.titel])
+		var funk := c.funkgeraet
+		pruefe(funk != null and funk.ruft and funk.punkt.aktiv and BunkerPlan.bereich_von(funk.global_position) == BunkerPlan.EINGANG, "der Grubenfunk hängt in der Schachthalle und ruft")
+		pruefe(funk != null and funk.punkt.benutzen(b.spieler) and c.aktiv and b.strom_abfangen and not funk.ruft and not funk.punkt.aktiv,
+			"abheben: die Geschichte beginnt, der Hauptschalter gehört jetzt zu Kapitel 1")
+		pruefe(c.funk_laeuft() and not c.annehmen(), "Lejla meldet sich, ein zweites Mal geht nicht")
+	pruefe(hebel.benutzen(b.spieler), "Hebel lässt sich ziehen")
 	if c != null and c.aktiv:
 		# Kapitel 1 „Blackout“: Der Hauptschalter fährt erst die Turbine an
 		pruefe(c.logik.schritt == Chor.Schritt.TURBINE and not b.licht.strom and not hebel.aktiv, "Hauptschalter: die Turbine läuft an, noch kein Strom")
@@ -7554,14 +7583,17 @@ func teste_wegweiser(b: Bunker) -> void:
 	pruefe(plan.ziel==b.nebenraeume.startwahl[1].global_position,"Weg zur Startkiste")
 	# solange Kapitel 1 der Geschichte „Der Chor“ offen ist, führt es (sonst der Schichtbeginn mit drei Schritten)
 	var chor := b.chor != null and b.chor.aktiv and not b.chor.logik.gebaut_fertig()
+	var frei := b.chor != null and b.chor.schlaeft()   # freie Schicht: Kiste, Marke, Strom, Grubenfunk (freiwillig)
 	var geschichte := b.licht.generator if chor else b.quest.baender[0].global_position
-	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == (4 if chor else 3) and plan.schritte[0][1] == Grubenplan.JETZT,
+	if frei:
+		geschichte = (b.anker.markenbrett as Markenbrett).to_global(Markenbrett.HAKEN)
+	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == (4 if chor or frei else 3) and plan.schritte[0][1] == Grubenplan.JETZT,
 		"die Leiste zeigt den Anfang mit seinen Schritten (%s)" % [plan.schritte])
 	pruefe(leiste.inhalt().sichtbar and String(leiste.inhalt().titel) != "", "die Zielleiste ist zu sehen")
 	pruefe(not plan.visible, "der Grubenplan ist ab Werk zu")
 	b.nebenraeume.startwahl[0].aktiv = false
 	plan._process(1)
-	pruefe(plan.ziel==geschichte or (chor and plan.ziel.is_finite() and plan.titel != ""),"nach der Kiste zum Hauptschalter (über das nächste Schott) bzw. zum Tonband")
+	pruefe(plan.ziel==geschichte or ((chor or frei) and plan.ziel.is_finite() and plan.titel != ""),"nach der Kiste zum Hauptschalter (über das nächste Schott) bzw. zum Tonband")
 	geschichte = plan.ziel
 	pruefe(plan.schritte[0][1] == Grubenplan.FERTIG and plan.schritte[1][1] == Grubenplan.JETZT, "Startkiste abgehakt, der nächste Schritt ist dran")
 	if plan.neben_titel != "":

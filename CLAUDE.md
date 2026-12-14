@@ -137,7 +137,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Der Direktor hat Schacht 9 zum Sender umgebaut, um 06:00 singt die Mutterader. Der Chor-Pegel (`ui/chorpegel.gd`, oben
   am Rand) steigt mit jeder geschafften Welle und fällt mit jedem Kapitel; er macht Wellen größer (`Chor.anzahl` im
   Signal `welle_beginnt`) und Gegner zäher (`Regie.chor_werte`, wer `zombie_werte` überschreibt, ruft es mit). Voll =
-  Chorwelle (Sprinter), danach fällt er auf `NACH_CHORWELLE`. Kapitel 1 „Blackout“: `strom_abfangen`, der Hauptschalter
+  Chorwelle (Sprinter), danach fällt er auf `NACH_CHORWELLE`. Die Geschichte ist freiwillig: Sie schläft
+  (`Chorwerk.schlaeft()`, `bereit` ohne `aktiv`), bis jemand am `Grubenfunk` in der Schachthalle abhebt (`annehmen`);
+  vorher kein Pegel, kein Funk, der Hauptschalter gibt direkt Strom, die Leiste zeigt `Grubenplan._frei`. Kapitel 1 „Blackout“: `strom_abfangen`, der Hauptschalter
   fährt die Turbine an (halten in der Turbinenhalle), dann Strom und Obersteiger; Belohnung `Lokwerkstatt.verschenken`.
   Lejla funkt Text (`Chorwerk.FUNK`, jede Zeile in `Englisch.TEXTE`) in der Zielleiste; keine Systemstimme
   (`Tonband.SYSTEMSTIMME`). Der Boss kommt nur, wenn die Regie läuft. Neue Kapitel als Schritte in `Chor`, Ziele in
@@ -151,7 +153,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Chorwerk.sender_stimmt` (Resonanz eine Stufe höher). Finale „Herz + Ausfahrt“ (`Chor.Finale`, `Chor.Ende`): Mutterader
   über `Questwerk.ader_wecken`, Wahl an der Haspel (scharf oder Prämie), 90 s bis alle auf der Zeche sind, drei Enden über
   `Regie.sieg` mit `statistik.ende_titel`/`ende_farbe`; `Chorwerk.uebernimmt_sieg` hält den Sieg der letzten Schicht zurück.
-  Test mit eigenem Bunker: `nur=finale_allein`. Sichtkontrolle: `foto.gd chor=turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|wahl|ausfahrt pegel=0.6 funk=halb`.
+  Test mit eigenem Bunker: `nur=finale_allein`. Sichtkontrolle: `foto.gd chor=funk|turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|wahl|ausfahrt pegel=0.6 funk=halb`.
 - Run (`modi/runs/`, `doku/run-modus.md`): `Run.ABSCHNITTE` ist der Standardweg, `Run.ABZWEIGE` die zweite Möglichkeit je
   Etappe, `Run.WEGE` die Schotte je Herkunft. Die `RunRegie` merkt sich den gewählten Abschnitt je Etappe in `route`
   (`abschnitt_von()`), nie direkt `Run.abschnitt(abschnitt)` fragen. Im Run meldet der Stromhebel nur
