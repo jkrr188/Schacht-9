@@ -6,7 +6,7 @@ extends Control
 ## Die Zahlen stehen in Marks und im Anzug. Erscheint erst ab Mark II (Anzugtechnik hängt es an).
 
 const LINKS := 44.0
-const UNTEN := 300.0                   ## Oberkante über dem unteren Rand (über der Modulleiste)
+const UNTEN := 372.0                   ## Oberkante über dem unteren Rand (über der Modulleiste)
 const RAUTE := 17.0
 const BALKEN := Vector2(11.0, 26.0)
 const DUNKEL := Color(0.08, 0.1, 0.12, 0.72)
@@ -83,8 +83,11 @@ func _draw() -> void:
 		var weit := size.length() / 2.0
 		for w in _winkel:
 			var r := Vector2(cos(w), sin(w))
-			var aussen := weit * (0.98 - 0.1 * (1.0 - _fahrt))
-			draw_line(m + r * aussen, m + r * aussen * (0.74 + 0.1 * sin(w * 7.0)), Color(Marks.FARBE.lerp(Color.WHITE, 0.5), 0.35 * _fahrt), 2.0, true)
+			var aussen := weit * (1.0 - 0.12 * (1.0 - _fahrt))
+			var innen := aussen * (0.52 + 0.14 * sin(w * 7.0))
+			var hell := Marks.FARBE.lerp(Color.WHITE, 0.6)
+			draw_polygon(PackedVector2Array([m + r * aussen + r.orthogonal() * 5.0, m + r * aussen - r.orthogonal() * 5.0, m + r * innen]),
+				PackedColorArray([Color(hell, 0.75 * _fahrt), Color(hell, 0.75 * _fahrt), Color(hell, 0.0)]))
 	if _stampf > 0.0:
 		draw_arc(size / 2.0, size.y * (0.75 - 0.3 * _stampf), 0, TAU, 96, Color(Marks.FARBE, 0.22 * _stampf), 6.0 * _stampf + 1.0, true)
 

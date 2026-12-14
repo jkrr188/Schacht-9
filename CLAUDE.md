@@ -230,6 +230,14 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   an den Kopf). Der Prallschild ist kein Modul, sondern Ladungen (`Anzug.schild`, an der Station gekauft): `Spieler.schaden_nehmen`
   fragt zuerst `Anzug.schild_faengt`, das Bild macht `spieler/prallschild.gd` (Shader-Hülle um die Kamera, Ebene der Waffe).
   Sichtkontrolle: `foto.gd module=panzerplatte,kopflampe schild=1|2|3 helm=1`.
+- Anzug Mark II bis V (`doku/anzug-marks.md`): Stufen, Kosten und alle Zahlen ohne Szene in `Marks` (`spieler/marks.gd`,
+  `GEBAUT` = bis zu welcher Stufe kaufbar), die Stufe steht in `Anzug.mark` (`mark_setzen`, Signal `mark_gestiegen`). Was eine
+  Stufe am Spieler tut, baut `Anzugtechnik` an (Kind des Spielers, eigenes HUD-Zeichen `ui/anzugzeiger.gd` je Spieler); der
+  Spieler selbst bekommt nur Stellschrauben (`duesen.tick`/`gelandet`, `unverwundbar_bis`). Gekauft wird am `Markkauf` an der
+  Mark-Leiter des Anzuggerüsts (Punkte, Rohkristalle, Bosskern; die Stufe sitzt erst nach der Show, `Anzugstation._mark_fertig`).
+  Mark II = `Schubduesen` (Doppeltipp oder Aktion „schub“, in der Luft einmal, Ducken in der Luft = Sturzflug, Landung stampft:
+  `Stampfring`, `Zombie.wegblasen`); Nachbrenner über die Prüfstrecke (`Anzugstation.technik_anschliessen`). Tests legen die
+  Technik mit `sp.technik.ablegen()` wieder ab. Sichtkontrolle: `foto.gd anzugraum=duesen|stampf`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.

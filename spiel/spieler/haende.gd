@@ -438,20 +438,23 @@ func _schubduesen() -> void:
 	flamme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flamme.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flamme.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	flamme.albedo_color = Color(Marks.FARBE.lerp(Color.WHITE, 0.4), 0.85)
+	flamme.albedo_color = Color(Marks.FARBE.lerp(Color(0.2, 0.5, 1.0), 0.4), 0.7)
 	for halter: Node3D in [_module_l, _module_r]:
 		var s := -1.0 if halter == _module_l else 1.0
 		var teil := _teil(halter, "schubduese")
-		var x := s * 0.062
-		_kasten(teil, Vector3(0.03, 0.05, 0.2), Vector3(x, 0.0, 0.3), stahl, _ebene)          # Gondel
-		_kasten(teil, Vector3(0.034, 0.012, 0.05), Vector3(x, 0.0, 0.215), dunkel, _ebene)       # Einlass vorn
-		_kasten(teil, Vector3(0.008, 0.03, 0.09), Vector3(x + s * 0.016, 0.0, 0.28), _duesen_glut, _ebene)   # Brennkammer-Fenster
-		for z in [0.34, 0.36, 0.38]:
-			_kasten(teil, Vector3(0.038, 0.058, 0.007), Vector3(x, 0.0, z), dunkel, _ebene)     # Kühlrippen
-		_kasten(teil, Vector3(0.042, 0.062, 0.03), Vector3(x, 0.0, 0.41), kupfer, _ebene)       # Düsenring
-		_kasten(teil, Vector3(0.026, 0.044, 0.012), Vector3(x, 0.0, 0.428), _duesen_glut, _ebene)
-		_kasten(teil, Vector3(0.1, 0.012, 0.022), Vector3(s * 0.02, 0.05, 0.3), stahl, _ebene)   # Spange über den Ärmel
-		var f := _kasten(teil, Vector3(0.022, 0.036, 0.3), Vector3(x, 0.0, 0.58), flamme, _ebene)
+		# oben auf der Außenkante des Unterarms: so sieht man sie über Kimme und Korn hinweg
+		var x := s * 0.058
+		var y := 0.034
+		_kasten(teil, Vector3(0.034, 0.046, 0.15), Vector3(x, y, 0.085), stahl, _ebene)            # Gondel
+		_kasten(teil, Vector3(0.038, 0.014, 0.03), Vector3(x, y, 0.002), dunkel, _ebene)          # Einlass vorn
+		_kasten(teil, Vector3(0.012, 0.005, 0.085), Vector3(x, y + 0.024, 0.070), _duesen_glut, _ebene)   # Brennkammer-Fenster oben
+		_kasten(teil, Vector3(0.005, 0.016, 0.085), Vector3(x + s * 0.018, y + 0.004, 0.070), _duesen_glut, _ebene)   # … und außen
+		for z in [0.13, 0.143, 0.156]:
+			_kasten(teil, Vector3(0.042, 0.054, 0.006), Vector3(x, y, z), dunkel, _ebene)        # Kühlrippen
+		_kasten(teil, Vector3(0.046, 0.058, 0.024), Vector3(x, y, 0.177), kupfer, _ebene)        # Düsenring
+		_kasten(teil, Vector3(0.03, 0.04, 0.008), Vector3(x, y, 0.191), _duesen_glut, _ebene)
+		_kasten(teil, Vector3(0.1, 0.01, 0.02), Vector3(s * 0.01, 0.052, 0.110), stahl, _ebene)  # Spange über den Ärmel
+		var f := _kasten(teil, Vector3(0.024, 0.032, 0.26), Vector3(x, y, 0.325), flamme, _ebene)
 		f.visible = false
 		_duesen_flammen.append(f)
 

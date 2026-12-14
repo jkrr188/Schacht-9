@@ -64,6 +64,7 @@ extends SceneTree
 ##            anzugraum=show:1.4 (Anzuggerüst mitten in der Show, Sekunde; show:1.4:innen = man steht selbst darin) ·
 ##            anzugraum=schub (Probelauf am Schubstand) · anzugraum=dock (vor der Schulterdrohne) · anzugraum=lauf (Lauf
 ##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
+##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -845,6 +846,27 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 			auge = dock.global_position + Vector3(-2.7, 0, 1.0)
 			ziel = dock.global_position + Vector3(0, 0, 0.1)
 			nick = 4.0
+		"duesen", "stampf":
+			# Mark II: duesen = Blick über die Ärmel beim Schub (Flammen, Fahrtstriche, HUD), stampf = Druckring von außen
+			var strecke2: Pruefstrecke = b.anker.pruefstrecke
+			spieler.anzug.mark_setzen(2)
+			station.mark_setzen(2)
+			auge = strecke2.to_global(Vector3(0.0, 0, 1.6))
+			ziel = strecke2.to_global(Vector3(0, 0, -6.0))
+			nick = -4.0
+			spieler.duesen.set_process(false)
+			spieler.anzug.schub = 1.35
+			if t[0] == "duesen":
+				spieler.anzug.schub_feuer = 0.85
+				spieler.anzug.geschoben.emit(false)
+			else:
+				auge = strecke2.to_global(Vector3(2.6, 0, 1.5))
+				ziel = strecke2.to_global(Vector3(0, -1.2, -3.0))
+				nick = -14.0
+				var ring := Stampfring.zeigen(b, strecke2.to_global(Vector3(0, 0, -3.0)), Marks.stampf_radius(1.0))
+				ring._process(0.2)
+				ring.set_process(false)
+				Effekte.lichtblitz(b, strecke2.to_global(Vector3(0, 0.4, -3.0)), Marks.FARBE, 4.0, 7.0, 30.0)
 		"lauf":
 			var strecke: Pruefstrecke = b.anker.pruefstrecke
 			auge = strecke.to_global(Vector3(0.6, 0, 2.4))
