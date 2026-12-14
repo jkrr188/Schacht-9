@@ -8,8 +8,8 @@ Mark-Leiter an der rechten Säule schauen, benutzen. Die Werkzeugarme bauen den 
 |---|---|---|---|---|---|
 | Mark II | Schubdüsen | 10 | 3000 | – | gebaut |
 | Mark III | Schulterdrohne | 20 | 6000 | – | gebaut |
-| Mark IV | Schildkuppel | 35 | 10000 | – | offen |
-| Mark V | Überladung | 60 | – | 1 | offen |
+| Mark IV | Schildkuppel | 35 | 10000 | – | gebaut |
+| Mark V | Überladung | 60 | – | 1 | gebaut |
 
 ## Aufbau im Code
 
@@ -44,4 +44,19 @@ Mark-Leiter an der rechten Säule schauen, benutzen. Die Werkzeugarme bauen den 
   Befehl 20 s. Das HUD zeigt die Drohne mit Ladering neben den Schub-Balken.
 - Varianten (Heil-, Flammendrohne) sind noch nicht gebaut.
 
-Sichtkontrolle: `foto.gd anzugraum=drohne`, `foto.gd anzugraum=duesen` (Ich-Sicht beim Schub) und `anzugraum=stampf` (Druckring).
+## Mark IV: Schildkuppel (`spieler/schildkuppel.gd`)
+
+- **Taste „Schildkuppel“ halten** (ab Werk N, 0,35 s): Eine Wabenkuppel mit 3,2 m Radius steht fünf Sekunden an der
+  Stelle. Wer darin steht, auch Mitspieler, den trifft kein Schlag. Zombies, die hineinlaufen, prallen am Rand ab.
+  Hinausschießen geht. Danach lädt sie 45 s.
+- Bild: der Waben-Shader des Prallschilds auf einer Halbkugel, Ring am Boden. Am rechten Handrücken sitzt der Geber.
+
+## Mark V: Überladung (`spieler/ueberladung.gd`)
+
+- Kills mit der Waffe in der Hand laden sie (40 Kills). Der Ring um die Mark-Raute im HUD füllt sich und pulst, wenn
+  sie bereit ist.
+- **Taste „Überladung zünden“** (ab Werk mittlere Maustaste): zehn echte Sekunden Zeitlupe (die Welt läuft halb so
+  schnell, der Träger läuft normal), um den Träger brennt blaues Feuer (4,5 m, Schaden im Takt, wächst mit der Welle)
+  und die Waffe in der Hand verbraucht keine Munition. Im Koop gilt die Zeitlupe für alle.
+
+Sichtkontrolle: `foto.gd anzugraum=drohne|kuppel|ueber`, `foto.gd anzugraum=duesen` (Ich-Sicht beim Schub) und `anzugraum=stampf` (Druckring).

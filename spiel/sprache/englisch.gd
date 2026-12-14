@@ -694,6 +694,8 @@ const TEXTE := {
 	"Mark III · Schulterdrohne: markiert und schießt von selbst, {drohne} schickt sie zum Angriff": "Mark III · Shoulder drone: marks and shoots on its own, {drohne} sends it to attack",
 	"Schildkuppel: halten (Anzug Mark IV)": "Shield dome: hold (Suit Mark IV)",
 	"Mark IV · Schildkuppel: {kuppel} halten, fünf Sekunden trifft drinnen kein Schlag": "Mark IV · Shield dome: hold {kuppel}, for five seconds no hit lands inside",
+	"Überladung zünden (Anzug Mark V)": "Trigger Overload (Suit Mark V)",
+	"Mark V · Überladung: Kills laden sie, {ueberladung} zündet zehn Sekunden Zeitlupe, blaues Feuer und Munition ohne Ende": "Mark V · Overload: kills charge it, {ueberladung} triggers ten seconds of slow motion, blue fire and endless ammo",
 	"Schubdüsen (Anzug Mark II) · auch Doppeltipp auf eine Richtung": "Thrusters (Suit Mark II) · also double-tap a direction",
 	"BESTZEIT": "BEST",
 	"ZIEL": "FINISH",

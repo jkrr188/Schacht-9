@@ -322,7 +322,7 @@ func _module_pruefen(delta: float) -> void:
 		_kuppel_glut.emission_energy_multiplier = 0.3 + 1.8 * anzug.kuppel_bereit + 6.0 * anzug.kuppel_halten + (5.0 if anzug.kuppel_rest > 0.0 else 0.0)
 	if _duesen_glut:
 		# Düsen an den Ärmeln: glimmen nach Ladung, flammen beim Schub auf
-		_duesen_feuer = anzug.schub_feuer
+		_duesen_feuer = maxf(anzug.schub_feuer, 0.45 if anzug.ueber_rest > 0.0 else 0.0)   # Überladung: die Düsen brennen mit
 		var ladung := clampf(anzug.schub / maxf(float(anzug.schub_ladungen), 1.0), 0.0, 1.0)
 		_duesen_glut.emission_energy_multiplier = 0.5 + 1.6 * ladung + 9.0 * _duesen_feuer
 		for f in _duesen_flammen:

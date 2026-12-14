@@ -12,7 +12,7 @@ const ZIFFERN := ["", "I", "II", "III", "IV", "V"]
 const KRISTALLE := [0, 0, 10, 20, 35, 60]
 const PUNKTE := [0, 0, 3000, 6000, 10000, 0]
 const BOSSKERNE := [0, 0, 0, 0, 0, 1]
-const GEBAUT := 4                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
+const GEBAUT := 5                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
 const FARBE := Color(0.45, 0.8, 1.0)   ## Düsenblau: Flammen, Zeichen im HUD, Glut an den Ärmeln
 
 # --- Mark II: Schubdüsen ------------------------------------------------------------------------------------
@@ -57,6 +57,21 @@ const KUPPEL_LADEN := 45.0             ## Sekunden, bis die nächste geht (zähl
 const KUPPEL_STOSS := 7.0              ## so schnell fliegen Zombies vom Rand zurück
 const KUPPEL_TAKT := 0.4               ## ein Zombie prallt höchstens so oft ab
 const KUPPEL_LAERM := 18.0
+
+# --- Mark V: Überladung -------------------------------------------------------------------------------------
+const UEBER_KILLS := 40                ## so viele Kills laden sie voll
+const UEBER_DAUER := 10.0              ## echte Sekunden
+const UEBER_ZEIT := 0.5                ## so langsam läuft die Welt (Engine.time_scale), der Träger läuft normal
+const UEBER_RADIUS := 4.5              ## so weit brennt das blaue Feuer
+const UEBER_TAKT := 0.5                ## echte Sekunden zwischen zwei Brandtreffern
+const UEBER_BRAND := 30.0
+const UEBER_BRAND_JE_WELLE := 6.0
+const UEBER_LAERM := 30.0
+const UEBER_FARBE := Color(0.3, 0.6, 1.0)
+
+
+static func ueber_brand(welle: int) -> float:
+	return UEBER_BRAND + UEBER_BRAND_JE_WELLE * maxi(welle - 1, 0)
 
 
 static func drohne_schaden(welle: int) -> float:

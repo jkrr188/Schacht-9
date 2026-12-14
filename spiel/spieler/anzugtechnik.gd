@@ -10,6 +10,7 @@ var duesen: Schubduesen
 var zeiger: Anzugzeiger
 var drohne: Schulterdrohne
 var kuppel: Schildkuppel          ## die stehende Schildkuppel (Mark IV), sonst null
+var ueber: Ueberladung            ## Überladung (Mark V), sonst null
 var kuppel_taste := false         ## hält die Kuppel-Taste von außen (Tests)
 var drohne_start := Vector3.INF   ## von dort fliegt die Drohne los (Dock im Anzugraum), sonst vom Spieler
 
@@ -36,6 +37,9 @@ func _stufe(stufe: int) -> void:
 		add_child(duesen)
 		sp.duesen = duesen
 		sp.anzug.schub = float(sp.anzug.schub_ladungen)
+	if stufe >= 5 and ueber == null:
+		ueber = Ueberladung.new().einrichten(sp)
+		add_child(ueber)
 	if stufe >= 3 and drohne == null and sp.is_inside_tree():
 		var start := drohne_start if drohne_start != Vector3.INF else sp.global_position + Vector3(0, 1.9, 0)
 		drohne = Schulterdrohne.new().einrichten(sp, start)
@@ -96,6 +100,11 @@ func ablegen() -> void:
 	drohne = null
 	sp.anzug.drohne_bereit = 1.0
 	sp.anzug.drohne_sturm = false
+	if ueber:
+		ueber.beenden()
+		ueber.queue_free()
+	ueber = null
+	sp.anzug.ueber_ladung = 0.0
 	if kuppel and is_instance_valid(kuppel):
 		kuppel.queue_free()
 	kuppel = null

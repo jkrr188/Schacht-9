@@ -15,13 +15,15 @@ extends RefCounted
 ##   drohnenschuss – Schuss der Schulterdrohne (Mark III): trockener, heller Schlag mit kurzem Zischen
 ##   drohnenbefehl – sie nimmt den Angriffsbefehl an: zwei schnelle steigende Töne, die Rotoren heulen auf
 ##   kuppel     – Schildkuppel (Mark IV): ein Feld schlägt auf, summt fünf Sekunden und bricht mit einem Knacken zusammen
+##   ueberladung – Überladung (Mark V): ein Heulen steigt, dann schlägt es dumpf durch und brennt nach
+##   ueberladung_ende – sie reißt ab: fallender Ton, Relais klackt
 ##   tor        – Lichtschranke: ein kurzer Ton
 ##   ziel       – Zeit gestoppt: zwei helle Töne, der zweite höher
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
-	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "kuppel": 5.3, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
+	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "kuppel": 5.3, "ueberladung": 2.4, "ueberladung_ende": 0.9, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
 
 
 static func pfad(art: String) -> String:
@@ -90,6 +92,27 @@ static func rechnen(art: String) -> AudioStreamWAV:
 					+ rausch * 0.05 + sin(TAU * lerpf(300.0, 1500.0, auf) * t) * 0.3 * (1.0 - smoothstep(0.0, 0.35, t))) * steht * zittern
 			Bahnklang._stoss(p, 5.0, 180.0, 0.7, 40.0, z)
 			Bahnklang._blech(p, 5.0, 1700.0, 0.2, 30.0)
+		"ueberladung":
+			var ph := 0.0
+			var r := 0.0
+			var r2 := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				ph += lerpf(90.0, 880.0, pow(clampf(t / 0.7, 0.0, 1.0), 2.0)) / RATE
+				var heulen := (sin(TAU * ph) * 0.4 + sin(TAU * ph * 1.5) * 0.2) * smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.66, 0.74, t))
+				r += (z.randf_range(-1.0, 1.0) - r) * 0.5
+				r2 += (r - r2) * 0.03
+				var feuer := (r - r2) * 0.5 * smoothstep(0.7, 0.8, t) * pow(maxf(1.0 - (t - 0.7) / (dauer - 0.7), 0.0), 1.5)
+				p[i] += heulen + feuer + r2 * 2.0 * smoothstep(0.7, 0.75, t) * exp(-(t - 0.7) * 3.0)
+			Bahnklang._stoss(p, 0.7, 48.0, 1.2, 6.0, z)
+			Bahnklang._blech(p, 0.72, 230.0, 0.3, 8.0)
+		"ueberladung_ende":
+			var ph2 := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				ph2 += lerpf(620.0, 70.0, smoothstep(0.0, 0.6, t)) / RATE
+				p[i] += (sin(TAU * ph2) * 0.45 + sin(TAU * ph2 * 2.0) * 0.15) * (1.0 - smoothstep(0.4, 0.62, t)) * smoothstep(0.0, 0.01, t)
+			Bahnklang._stoss(p, 0.64, 300.0, 0.6, 60.0, z)
 		"duese":
 			_duese(p, z, dauer)
 		"stampfer":

@@ -607,6 +607,8 @@ func fov_zusatz() -> float:
 
 ## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.
 func _getroffen(art: int) -> void:
+	if art == Waffe.KILL and technik and technik.ueber:
+		technik.ueber.kill()   # Überladung (Mark V) lädt mit jedem Kill
 	if art == Waffe.KILL and not tot:
 		Trefferpause.ausloesen(get_tree())
 		_kamera_feder.stoss(Vector3(6.0, 0.0, randf_range(-1.0, 1.0) * 10.0))

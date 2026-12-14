@@ -15,6 +15,7 @@ const STRICHE := 22
 
 var sp: Spieler
 var _stampf := 0.0
+var _zeit := 0.0                       ## echte Zeit (läuft in der Zeitlupe normal weiter)
 var _winkel := PackedFloat32Array()
 var _schrift: Font
 
@@ -43,12 +44,13 @@ func _geschoben(_luft: bool) -> void:
 func stand() -> Dictionary:
 	var a := sp.anzug
 	return {"mark": a.mark, "voll": int(floor(a.schub + 0.001)), "plaetze": a.schub_ladungen, "sichtbar": visible and a.mark >= 2,
-		"kuppel": a.mark >= 4, "kuppel_bereit": a.kuppel_bereit >= 1.0, "drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0}
+		"ueber": a.mark >= 5, "ueber_voll": a.ueber_ladung >= 1.0, "ueber_laeuft": a.ueber_rest > 0.0, "kuppel": a.mark >= 4, "kuppel_bereit": a.kuppel_bereit >= 1.0, "drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0}
 
 
 func _process(delta: float) -> void:
 	visible = is_instance_valid(sp) and not sp.tot
 	_stampf = maxf(_stampf - delta * 2.5, 0.0)
+	_zeit += delta / maxf(Engine.time_scale, 0.05)
 	queue_redraw()
 
 
@@ -105,6 +107,17 @@ func _draw() -> void:
 		draw_line(k + Vector2(-11.0, 1.0), k + Vector2(11.0, 1.0), kf if voll else RAND, 1.5, true)
 		if a.kuppel_halten > 0.0:
 			draw_arc(k + Vector2(0, -4.0), 15.0, -PI / 2.0, -PI / 2.0 + TAU * a.kuppel_halten, 40, Color.WHITE, 2.4, true)
+	# Überladung (Mark V): Ring um die Raute füllt sich mit Kills, pulst voll geladen; läuft sie, zählt er herunter
+	# und am Bildrand züngeln blaue Flammen
+	if a.mark >= 5:
+		var uf := Marks.UEBER_FARBE.lerp(Color.WHITE, 0.3)
+		if a.ueber_rest > 0.0:
+			draw_arc(mitte, RAUTE + 6.0, -PI / 2.0, -PI / 2.0 + TAU * a.ueber_rest / Marks.UEBER_DAUER, 48, Color.WHITE, 3.0, true)
+			_flammen(a.ueber_rest)
+		elif a.ueber_ladung >= 1.0:
+			draw_arc(mitte, RAUTE + 6.0 + 2.0 * sin(_zeit * 6.0), 0, TAU, 48, uf.lerp(Color.WHITE, 0.5 + 0.5 * sin(_zeit * 6.0)), 3.0, true)
+		elif a.ueber_ladung > 0.0:
+			draw_arc(mitte, RAUTE + 6.0, -PI / 2.0, -PI / 2.0 + TAU * a.ueber_ladung, 48, Color(uf, 0.85), 2.2, true)
 	# Fahrtstriche vom Rand zur Mitte, Stoßring beim Stampfer
 	if _fahrt > 0.0 and _winkel.size() == STRICHE:
 		var m := size / 2.0
@@ -118,6 +131,24 @@ func _draw() -> void:
 				PackedColorArray([Color(hell, 0.75 * _fahrt), Color(hell, 0.75 * _fahrt), Color(hell, 0.0)]))
 	if _stampf > 0.0:
 		draw_arc(size / 2.0, size.y * (0.75 - 0.3 * _stampf), 0, TAU, 96, Color(Marks.FARBE, 0.22 * _stampf), 6.0 * _stampf + 1.0, true)
+
+
+## Blaue Flammen am unteren und seitlichen Bildrand, solange die Überladung läuft (in der letzten Sekunde blasser).
+func _flammen(rest: float) -> void:
+	var stark := clampf(rest, 0.0, 1.0)
+	var blau := Marks.UEBER_FARBE
+	var n := 26
+	for i in n:
+		var x := size.x * (i + 0.5) / n
+		var hoch := size.y * (0.1 + 0.07 * sin(_zeit * 5.0 + i * 1.7) + 0.05 * sin(_zeit * 8.3 + i * 0.6)) * (1.4 - absf(i - n / 2.0) / n)
+		var halb := size.x / n * 0.8
+		draw_polygon(PackedVector2Array([Vector2(x - halb, size.y), Vector2(x + halb, size.y), Vector2(x + sin(_zeit * 4.0 + i) * 12.0, size.y - hoch)]),
+			PackedColorArray([Color(blau, 0.42 * stark), Color(blau, 0.42 * stark), Color(blau.lerp(Color.WHITE, 0.6), 0.0)]))
+	for s in [0.0, 1.0]:
+		var x0: float = size.x * s
+		var innen: float = size.x * (0.07 if s == 0.0 else 0.93)
+		draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x0, size.y), Vector2(innen, size.y), Vector2(innen, 0)]),
+			PackedColorArray([Color(blau, 0.3 * stark), Color(blau, 0.3 * stark), Color(blau, 0.0), Color(blau, 0.0)]))
 
 
 func _balken(o: Vector2, fuell: float) -> PackedVector2Array:

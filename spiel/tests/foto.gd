@@ -64,7 +64,7 @@ extends SceneTree
 ##            anzugraum=show:1.4 (Anzuggerüst mitten in der Show, Sekunde; show:1.4:innen = man steht selbst darin) ·
 ##            anzugraum=schub (Probelauf am Schubstand) · anzugraum=dock (vor der Schulterdrohne) · anzugraum=lauf (Lauf
 ##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
-##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss) · anzugraum=kuppel (Mark IV)
+##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss) · anzugraum=kuppel (Mark IV) · anzugraum=ueber (Mark V: Überladung läuft)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -908,6 +908,28 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 			kuppel._stoff.set_shader_parameter("treffer_richtung", Vector3(-1, 0.3, 0.2).normalized())
 			kuppel._stoff.set_shader_parameter("treffer_alter", 0.12)
 			kuppel.set_physics_process(false)
+		"ueber":
+			# Mark V: Überladung läuft (blaue Flammen am Rand, Ring um die Raute, Zombie brennt)
+			var bahn5: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn5.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn5.to_global(Vector3(0, 0, -6.0))
+			nick = 0.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.technik.drohne_start = spieler.global_position + Vector3(0.6, 1.9, -0.7)
+			spieler.anzug.mark_setzen(5)
+			station.mark_setzen(5)
+			var z5 := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z5)
+			z5.global_position = bahn5.to_global(Vector3(0.3, 0, -1.6))
+			z5._aufgetaucht()
+			spieler.anzug.ueber_ladung = 1.0
+			spieler.technik.ueber.zuenden()
+			for i in 12:
+				spieler.technik.ueber._process(0.05)
+			Engine.time_scale = 1.0
+			spieler.technik.ueber.set_process(false)
 		"lauf":
 			var strecke: Pruefstrecke = b.anker.pruefstrecke
 			auge = strecke.to_global(Vector3(0.6, 0, 2.4))

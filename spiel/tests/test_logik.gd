@@ -1203,8 +1203,6 @@ func teste_marks() -> void:
 	for i in range(1, Marks.MAX + 1):
 		pruefe(Englisch.TEXTE.has(Marks.NAMEN[i]) and (i < 2 or Englisch.TEXTE.has(Markkauf.BESCHREIBUNG[i])), "Mark %d: Name und Beschreibung auch englisch" % i)
 	pruefe(Marks.hindernis(Marks.MAX) != "" and Marks.hindernis(1) == "" and Marks.GEBAUT >= 2, "Mark II ist freigegeben, über Mark V geht nichts")
-	if Marks.GEBAUT < Marks.MAX:
-		pruefe(Marks.hindernis(Marks.GEBAUT) != "", "was noch nicht gebaut ist, lässt sich nicht kaufen")
 	var a := Anzug.new()
 	var stufen: Array[int] = []
 	a.mark_gestiegen.connect(func(s: int): stufen.append(s))
@@ -1243,6 +1241,11 @@ func teste_marks() -> void:
 	pruefe(Marks.GEBAUT >= 4 and is_equal_approx(Marks.KUPPEL_DAUER, 5.0) and Marks.KUPPEL_RADIUS >= 3.0, "Mark IV: die Kuppel steht fünf Sekunden und fasst vier")
 	pruefe(Marks.KUPPEL_LADEN > Marks.KUPPEL_DAUER * 4.0 and Marks.KUPPEL_HALTEN > 0.2, "sie lädt lange und zündet nicht bei einem versehentlichen Tippen")
 	pruefe(Steuerung.BELEGUNG.has("kuppel") and Belegung.NAMEN.has("kuppel") and Englisch.TEXTE.has(Belegung.NAMEN.kuppel) and Anzugklang.ARTEN.has("kuppel"), "Taste und Klang der Kuppel")
+	# Überladung
+	pruefe(Marks.GEBAUT == Marks.MAX and Marks.hindernis(4) == "" and is_equal_approx(Marks.UEBER_DAUER, 10.0) and Marks.UEBER_ZEIT < 0.8, "Mark V: zehn Sekunden Zeitlupe")
+	pruefe(Marks.ueber_brand(20) > Marks.ueber_brand(1) and Marks.UEBER_KILLS >= 20, "das Feuer wächst mit den Wellen, die Ladung braucht viele Kills")
+	pruefe(Steuerung.MAUS.has("ueberladung") and Belegung.NAMEN.has("ueberladung") and Englisch.TEXTE.has(Belegung.NAMEN.ueberladung)
+		and Anzugklang.ARTEN.has("ueberladung") and Anzugklang.ARTEN.has("ueberladung_ende"), "Taste und Klänge der Überladung")
 	pruefe(Steuerung.BELEGUNG.has("drohne") and Belegung.NAMEN.has("drohne") and Englisch.TEXTE.has(Belegung.NAMEN.drohne), "der Angriffsbefehl ist frei belegbar")
 	pruefe(Anzugklang.ARTEN.has("drohnenschuss") and Anzugklang.ARTEN.has("drohnenbefehl"), "Schuss und Befehl der Drohne haben ihren Klang")
 

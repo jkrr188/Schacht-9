@@ -5002,6 +5002,7 @@ func teste_mark2(b: Bunker) -> void:
 	pruefe(sp.anzug.schub_ladungen == Marks.NACHBRENNER and sp.technik.zeiger.stand().plaetze == Marks.NACHBRENNER, "schnell genug: Nachbrenner, drei Ladungen")
 	await teste_mark3(b)
 	await teste_mark4(b)
+	await teste_mark5(b)
 	# aufräumen: spätere Teile laufen wieder mit Mark I
 	var dock_ende: Drohnendock = b.anker.get("drohnendock")
 	if dock_ende:
@@ -5126,6 +5127,65 @@ func teste_mark4(b: Bunker) -> void:
 	k = null
 	pruefe(await warte_bis(func(): return not is_instance_id_valid(kuppel_id), Marks.KUPPEL_DAUER + 1.0), "nach fünf Sekunden fällt sie zusammen")
 	pruefe(sp.anzug.kuppel_bereit < 0.3 and not sp.technik.kuppel_zuenden(), "danach lädt sie")
+	z.queue_free()
+	await warte(0.1)
+
+
+## Mark V (Überladung): Kauf mit Bosskern, Kills laden, Zünden bringt Zeitlupe, blaues Feuer und Munition ohne Ende,
+## nach zehn echten Sekunden ist alles wie vorher. Läuft nach teste_mark4.
+func teste_mark5(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var g := st.geruest
+	var kauf := g.markkauf
+	var mitte := g.global_position
+	var reliquien: Variant = b.nebenraeume.reliquien if b.nebenraeume else null
+	if reliquien == null:
+		return
+	var kerne_vorher: int = reliquien.kerne
+	sp.global_position = mitte + Vector3(0.1, 0.05, 0.1)
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0)
+	b.schicht.kristalle = Marks.KRISTALLE[5]
+	reliquien.kerne = 0
+	pruefe(kauf.hindernis(sp) == "Bosskern fehlt" and kauf.kosten == 0, "Mark V braucht einen Bosskern (und keine Punkte)")
+	reliquien.kerne = 1
+	pruefe(kauf.benutzen(sp) and reliquien.kerne == 0 and b.schicht.kristalle == 0, "Mark V kostet %d Rohkristalle und einen Bosskern" % Marks.KRISTALLE[5])
+	pruefe(await warte_bis(func(): return sp.anzug.mark == 5, Anzuggeruest.DAUER + 1.0) and st.roehre_frei(5), "nach der Show trägt der Anzug Mark V")
+	reliquien.kerne = kerne_vorher
+	pruefe(kauf.hindernis(sp) == "Anzug ist voll ausgebaut", "mehr als Mark V gibt es nicht")
+	var u := sp.technik.ueber
+	pruefe(u != null and sp.technik.zeiger.stand().ueber and not u.zuenden(), "die Überladung ist eingebaut, aber noch leer")
+	if u == null:
+		return
+	sp.global_position = mitte + Vector3(0, 0.05, 3.2)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	for i in Marks.UEBER_KILLS - 1:
+		sp._getroffen(Waffe.KILL)
+	pruefe(sp.anzug.ueber_ladung < 1.0 and not u.zuenden(), "ein Kill fehlt noch")
+	sp._getroffen(Waffe.KILL)
+	pruefe(sp.anzug.ueber_ladung >= 1.0 and sp.technik.zeiger.stand().ueber_voll, "%d Kills laden sie voll" % Marks.UEBER_KILLS)
+	await warte(0.3)   # die Trefferpause der Kills ist vorbei
+	var z := Zombie.new().einrichten({"leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+	b.add_child(z)
+	z.global_position = sp.global_position + Vector3(0, 0, 2.5)
+	z._aufgetaucht()
+	await warte(0.2)
+	var tempo_vorher := sp.tempo_faktor
+	var leben := z.leben
+	pruefe(u.zuenden() and u.aktiv and is_equal_approx(Engine.time_scale, Marks.UEBER_ZEIT), "gezündet: Die Welt läuft in Zeitlupe")
+	pruefe(sp.tempo_faktor > tempo_vorher * 1.5 and is_zero_approx(sp.anzug.ueber_ladung) and not u.zuenden(), "der Träger läuft so schnell wie sonst, die Ladung ist verbraucht")
+	if sp.waffe and sp.waffe.magazin:
+		sp.waffe.magazin.inhalt = 1
+		await warte(0.1)
+		pruefe(sp.waffe.magazin.inhalt == sp.waffe.magazin.groesse, "die Waffe verbraucht keine Munition")
+	pruefe(await warte_bis(func(): return u.gebrannt >= 2, 3.0) and z.leben <= leben - Marks.ueber_brand(1) * 2.0 + 1.0,
+		"wer nah steht, brennt im blauen Feuer (%.0f Schaden)" % (leben - z.leben))
+	pruefe(sp.technik.zeiger.stand().ueber_laeuft, "das HUD zeigt die laufende Überladung")
+	pruefe(await warte_bis(func(): return not u.aktiv, Marks.UEBER_DAUER + 3.0), "nach zehn Sekunden reißt sie ab")
+	pruefe(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(sp.tempo_faktor, tempo_vorher) and is_zero_approx(sp.anzug.ueber_rest), "Zeit und Tempo sind wieder wie vorher")
 	z.queue_free()
 	await warte(0.1)
 
