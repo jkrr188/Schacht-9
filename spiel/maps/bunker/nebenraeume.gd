@@ -708,7 +708,8 @@ func sperrpunkte(ort: Vector3) -> Array[Vector3]:
 
 
 func _im_markt(ort: Vector3) -> bool:
-	return ort.y > BunkerPlan.ETAGE_HOEHE + 2.5 and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(ort.x, ort.z))
+	var markt := BunkerPlan.raum("markt")   # über der Halle liegt die Chefetage: auch die Höhe zählt
+	return ort.y > float(markt.y) - 0.7 and ort.y < float(markt.y) + float(markt.hoehe) and (markt.rechteck as Rect2).has_point(Vector2(ort.x, ort.z))
 
 
 func _seite(sp: Spieler, innen: bool) -> String:

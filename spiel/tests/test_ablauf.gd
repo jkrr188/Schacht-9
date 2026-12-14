@@ -190,8 +190,9 @@ func teste_grundriss() -> void:
 	# jeder Raum ist über Durchgänge von der Schachthalle aus erreichbar; zur Hängebank führt der Förderkorb
 	var oben := raeume.find(BunkerPlan.raum("haengebank"))
 	var chef := raeume.find(BunkerPlan.raum("empfang"))
-	var erreicht := {0: true, oben: true, chef: true}
-	var offen := [0, oben, chef]
+	var markt := raeume.find(BunkerPlan.raum("markt"))   # Tiefe Börse: nur mit dem Lastenaufzug
+	var erreicht := {0: true, oben: true, chef: true, markt: true}
+	var offen := [0, oben, chef, markt]
 	while not offen.is_empty():
 		var i: int = offen.pop_back()
 		for seite in BunkerPlan.seiten(raeume[i].rechteck):
@@ -282,7 +283,7 @@ func teste_bunker() -> void:
 	if b == null:
 		return
 	var radios := b.find_children("*", "Radio", true, false)
-	pruefe(radios.size() == 6 and radios.all(func(r: Radio) -> bool: return not r.an and not r.is_processing()), "die Radios schweigen, bis jemand sie einschaltet")
+	pruefe(radios.size() == 7 and radios.all(func(r: Radio) -> bool: return not r.an and not r.is_processing()), "die Radios schweigen, bis jemand sie einschaltet")
 	pruefe(await warte_bis(b.navigation_bereit, 60.0), "Navigationsnetz wird gebacken")
 	pruefe(b.schotte.size() == BunkerPlan.SCHOTTE.size(), "alle Schotte stehen (%d)" % b.schotte.size())
 	pruefe(b.einstiege.size() == BunkerPlan.EINSTIEGE.size(), "alle Einstiege stehen (%d)" % b.einstiege.size())
