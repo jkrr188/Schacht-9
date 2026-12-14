@@ -54,6 +54,8 @@ signal mark_gestiegen(stufe: int)
 ## Schubdüsen (Mark II): gezündet (luft = in der Luft), die Landung hat gestampft (wucht 0..1)
 signal geschoben(luft: bool)
 signal gestampft(wucht: float)
+## Schildkuppel (Mark IV) steht
+signal kuppel_gezuendet
 
 var plaetze := PLAETZE            ## der Skilltree (Anzugtasche) kann einen dazugeben
 var belegt: Array[String] = []
@@ -64,6 +66,9 @@ var schub_ladungen := Marks.SCHUB_LADUNGEN   ## Schubdüsen: so viele Schübe fa
 var schub := 0.0                  ## … und so viele sind gerade geladen (für HUD und Hände)
 var drohne_bereit := 1.0          ## Schulterdrohne (Mark III): 1 = der Angriffsbefehl ist geladen
 var drohne_sturm := false         ## … sie ist gerade auf Befehl unterwegs
+var kuppel_bereit := 1.0          ## Schildkuppel (Mark IV): 1 = geladen
+var kuppel_halten := 0.0          ## … so weit ist die Taste schon gehalten (0..1)
+var kuppel_rest := 0.0            ## … so lange steht die Kuppel noch (Sekunden)
 var schub_feuer := 0.0            ## 1 beim Zünden, klingt in einer Drittelsekunde ab (Flammen am Ärmel, Fahrtstriche, Sog)
 var lampe_an := false             ## Kopflampe brennt gerade (für das HUD)
 var uhr := ""

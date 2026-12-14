@@ -222,6 +222,8 @@ func _mark_fertig(art: String) -> void:
 			if schubstand:
 				schubstand.zuenden()
 			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark II · Schubdüsen: Richtung doppelt tippen oder {schub}, in der Luft ducken = Sturzflug")))
+		4:
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark IV · Schildkuppel: {kuppel} halten, fünf Sekunden trifft drinnen kein Schlag")))
 		3:
 			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark III · Schulterdrohne: markiert und schießt von selbst, {drohne} schickt sie zum Angriff")))
 

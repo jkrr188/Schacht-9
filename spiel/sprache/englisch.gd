@@ -692,6 +692,8 @@ const TEXTE := {
 	"Prüfstrecke: %s · Nachbrenner ab %s": "Test track: %s · afterburner from %s",
 	"Schulterdrohne: Angriffsbefehl (Anzug Mark III)": "Shoulder drone: attack order (Suit Mark III)",
 	"Mark III · Schulterdrohne: markiert und schießt von selbst, {drohne} schickt sie zum Angriff": "Mark III · Shoulder drone: marks and shoots on its own, {drohne} sends it to attack",
+	"Schildkuppel: halten (Anzug Mark IV)": "Shield dome: hold (Suit Mark IV)",
+	"Mark IV · Schildkuppel: {kuppel} halten, fünf Sekunden trifft drinnen kein Schlag": "Mark IV · Shield dome: hold {kuppel}, for five seconds no hit lands inside",
 	"Schubdüsen (Anzug Mark II) · auch Doppeltipp auf eine Richtung": "Thrusters (Suit Mark II) · also double-tap a direction",
 	"BESTZEIT": "BEST",
 	"ZIEL": "FINISH",

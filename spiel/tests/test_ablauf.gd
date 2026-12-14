@@ -5001,6 +5001,7 @@ func teste_mark2(b: Bunker) -> void:
 	st._strecke_gemessen(Marks.PRUEF_ZEIT - 0.05)
 	pruefe(sp.anzug.schub_ladungen == Marks.NACHBRENNER and sp.technik.zeiger.stand().plaetze == Marks.NACHBRENNER, "schnell genug: Nachbrenner, drei Ladungen")
 	await teste_mark3(b)
+	await teste_mark4(b)
 	# aufräumen: spätere Teile laufen wieder mit Mark I
 	var dock_ende: Drohnendock = b.anker.get("drohnendock")
 	if dock_ende:
@@ -5073,6 +5074,60 @@ func teste_mark3(b: Bunker) -> void:
 	z.queue_free()
 	await warte(0.3)
 	pruefe(d.markiert.is_empty() and not d._rauten[0].visible, "ohne Zombies keine Raute")
+
+
+## Mark IV (Schildkuppel): Kauf, Taste halten zündet, drinnen trifft kein Schlag, Zombies prallen am Rand ab, nach
+## fünf Sekunden fällt sie zusammen und lädt. Läuft nach teste_mark3 (Mark III sitzt, die Regie ruht).
+func teste_mark4(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var g := st.geruest
+	var kauf := g.markkauf
+	var mitte := g.global_position
+	sp.global_position = mitte + Vector3(0.1, 0.05, 0.1)
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0)
+	b.konto.gutschrift(Marks.PUNKTE[4])
+	b.schicht.kristalle = Marks.KRISTALLE[4]
+	pruefe(kauf.benutzen(sp) and b.schicht.kristalle == 0, "Mark IV kostet %d Rohkristalle und %d Punkte" % [Marks.KRISTALLE[4], Marks.PUNKTE[4]])
+	pruefe(await warte_bis(func(): return sp.anzug.mark == 4, Anzuggeruest.DAUER + 1.0) and st.roehre_frei(4), "nach der Show trägt der Anzug Mark IV")
+	pruefe(sp.technik.zeiger.stand().kuppel and sp.technik.zeiger.stand().kuppel_bereit, "das HUD zeigt die geladene Kuppel")
+	sp.global_position = mitte + Vector3(0, 0.05, 3.2)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	# Taste halten zündet (kurz tippen nicht)
+	sp.technik.kuppel_taste = true
+	await warte(Marks.KUPPEL_HALTEN * 0.4)
+	pruefe(sp.technik.kuppel == null and sp.anzug.kuppel_halten > 0.1, "kurz gedrückt: Die Kuppel lädt erst an")
+	pruefe(await warte_bis(func(): return sp.technik.kuppel != null, 1.0), "gehalten: Die Kuppel steht")
+	sp.technik.kuppel_taste = false
+	var k := sp.technik.kuppel
+	if k == null:
+		return
+	pruefe(k.drin(sp.global_position) and is_zero_approx(sp.anzug.kuppel_bereit) and not sp.technik.kuppel_zuenden(), "sie steht um den Spieler, eine zweite geht nicht")
+	await warte(0.2)
+	var leben := sp.gesundheit.wert
+	sp.schaden_nehmen(40.0, sp.global_position + Vector3(1, 0, 0))
+	pruefe(is_equal_approx(sp.gesundheit.wert, leben), "in der Kuppel trifft kein Schlag")
+	var z := Zombie.new().einrichten({"leben": 5000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+	b.add_child(z)
+	z.global_position = k.global_position + Vector3(0.6, 0, 1.6)
+	z._aufgetaucht()
+	pruefe(await warte_bis(func(): return k.abgeprallt > 0 and not k.drin(z.global_position), 2.0),
+		"ein Zombie in der Kuppel prallt ab und fliegt hinaus (%.1f m)" % z.global_position.distance_to(k.global_position))
+	sp.global_position = k.global_position + Vector3(0, 0.05, -(Marks.KUPPEL_RADIUS + 1.5))
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	sp.schaden_nehmen(10.0, sp.global_position + Vector3(1, 0, 0))
+	pruefe(sp.gesundheit.wert < leben, "draußen trifft es wieder")
+	sp.gesundheit.heilen(100.0)
+	var kuppel_id := k.get_instance_id()
+	k = null
+	pruefe(await warte_bis(func(): return not is_instance_id_valid(kuppel_id), Marks.KUPPEL_DAUER + 1.0), "nach fünf Sekunden fällt sie zusammen")
+	pruefe(sp.anzug.kuppel_bereit < 0.3 and not sp.technik.kuppel_zuenden(), "danach lädt sie")
+	z.queue_free()
+	await warte(0.1)
 
 
 ## Kopflampe als Anzugmodul (am Helm, ohne Akku, die Hand greift an den Kopf, Zombies sehen das Licht) und Prallschild

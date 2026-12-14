@@ -14,13 +14,14 @@ extends RefCounted
 ##   stampfer   – Landung mit Schubdüsen: schwerer Schlag in den Boden, Blech scheppert, Druck rollt aus
 ##   drohnenschuss – Schuss der Schulterdrohne (Mark III): trockener, heller Schlag mit kurzem Zischen
 ##   drohnenbefehl – sie nimmt den Angriffsbefehl an: zwei schnelle steigende Töne, die Rotoren heulen auf
+##   kuppel     – Schildkuppel (Mark IV): ein Feld schlägt auf, summt fünf Sekunden und bricht mit einem Knacken zusammen
 ##   tor        – Lichtschranke: ein kurzer Ton
 ##   ziel       – Zeit gestoppt: zwei helle Töne, der zweite höher
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
-	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
+	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "kuppel": 5.3, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
 
 
 static func pfad(art: String) -> String:
@@ -74,6 +75,21 @@ static func rechnen(art: String) -> AudioStreamWAV:
 				var t := float(i) / RATE
 				phase += lerpf(180.0, 420.0, smoothstep(0.15, dauer, t)) / RATE
 				p[i] += (sin(TAU * phase) * 0.3 + sin(TAU * phase * 2.02) * 0.2) * smoothstep(0.15, 0.3, t) * (1.0 - smoothstep(dauer - 0.2, dauer, t))
+		"kuppel":
+			Bahnklang._stoss(p, 0.0, 60.0, 1.0, 9.0, z)
+			var ph := 0.0
+			var rausch := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				var auf := smoothstep(0.0, 0.3, t)
+				ph += lerpf(40.0, 118.0, auf) / RATE
+				var steht := auf * (1.0 - smoothstep(4.9, 5.1, t))
+				var zittern := 1.0 if t < 4.0 else 0.7 + 0.3 * signf(sin(TAU * 19.0 * t))
+				rausch += (z.randf_range(-1.0, 1.0) - rausch) * 0.5
+				p[i] += (sin(TAU * ph) * 0.4 + sin(TAU * ph * 2.01) * 0.22 + sin(TAU * ph * 5.03) * 0.08 * (0.6 + 0.4 * sin(TAU * 3.1 * t))
+					+ rausch * 0.05 + sin(TAU * lerpf(300.0, 1500.0, auf) * t) * 0.3 * (1.0 - smoothstep(0.0, 0.35, t))) * steht * zittern
+			Bahnklang._stoss(p, 5.0, 180.0, 0.7, 40.0, z)
+			Bahnklang._blech(p, 5.0, 1700.0, 0.2, 30.0)
 		"duese":
 			_duese(p, z, dauer)
 		"stampfer":

@@ -64,7 +64,7 @@ extends SceneTree
 ##            anzugraum=show:1.4 (Anzuggerüst mitten in der Show, Sekunde; show:1.4:innen = man steht selbst darin) ·
 ##            anzugraum=schub (Probelauf am Schubstand) · anzugraum=dock (vor der Schulterdrohne) · anzugraum=lauf (Lauf
 ##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
-##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss)
+##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss) · anzugraum=kuppel (Mark IV)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -890,6 +890,24 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 			d.schiessen()
 			d._spur_zeit = 99.0
 			d.set_process(false)
+		"kuppel":
+			# Mark IV: die Schildkuppel von außen, ein Zombie am Rand
+			var ort := g + Vector3(0, 0, 4.6)
+			auge = ort + Vector3(4.6, 0, 3.6)
+			ziel = ort + Vector3(0, -0.3, 0)
+			nick = -4.0
+			b.regie.set_physics_process(false)
+			var kuppel := Schildkuppel.aufbauen(b, ort, null)
+			var zk := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 5000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(zk)
+			zk.global_position = ort + Vector3(-Marks.KUPPEL_RADIUS - 0.5, 0, 0.6)
+			zk._aufgetaucht()
+			for i in 30:
+				kuppel._physics_process(0.02)
+			kuppel._treffer = 0.12
+			kuppel._stoff.set_shader_parameter("treffer_richtung", Vector3(-1, 0.3, 0.2).normalized())
+			kuppel._stoff.set_shader_parameter("treffer_alter", 0.12)
+			kuppel.set_physics_process(false)
 		"lauf":
 			var strecke: Pruefstrecke = b.anker.pruefstrecke
 			auge = strecke.to_global(Vector3(0.6, 0, 2.4))

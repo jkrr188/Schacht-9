@@ -9,6 +9,8 @@ var sp: Spieler
 var duesen: Schubduesen
 var zeiger: Anzugzeiger
 var drohne: Schulterdrohne
+var kuppel: Schildkuppel          ## die stehende Schildkuppel (Mark IV), sonst null
+var kuppel_taste := false         ## hält die Kuppel-Taste von außen (Tests)
 var drohne_start := Vector3.INF   ## von dort fliegt die Drohne los (Dock im Anzugraum), sonst vom Spieler
 
 
@@ -41,7 +43,38 @@ func _stufe(stufe: int) -> void:
 		sp.anzug.drohne_bereit = 1.0
 
 
+## Zündet die Schildkuppel am Ort des Spielers. false, solange sie lädt oder noch eine steht.
+func kuppel_zuenden() -> bool:
+	var a := sp.anzug
+	if a.mark < 4 or sp.tot or a.kuppel_bereit < 1.0 or not sp.is_inside_tree():
+		return false
+	a.kuppel_bereit = 0.0
+	a.kuppel_halten = 0.0
+	kuppel = Schildkuppel.aufbauen(sp.get_parent(), sp.global_position, sp)
+	sp.erschuettern(0.15)
+	a.kuppel_gezuendet.emit()
+	return true
+
+
+func _kuppel_tick(delta: float) -> void:
+	var a := sp.anzug
+	var steht := kuppel != null and is_instance_valid(kuppel)
+	a.kuppel_rest = kuppel.rest if steht else 0.0
+	a.kuppel_bereit = minf(a.kuppel_bereit + delta / Marks.KUPPEL_LADEN, 1.0)
+	var haelt := not sp.tot and (kuppel_taste or (Steuerung.ist_gefangen() and Input.is_action_pressed("kuppel")))
+	if haelt and a.kuppel_bereit >= 1.0:
+		a.kuppel_halten += delta / Marks.KUPPEL_HALTEN
+		if a.kuppel_halten >= 1.0:
+			kuppel_zuenden()
+	else:
+		if haelt and Input.is_action_just_pressed("kuppel"):
+			sp._spiele(Klang.absage(), -14.0, 1.3)
+		a.kuppel_halten = 0.0
+
+
 func _process(_delta: float) -> void:
+	if sp.anzug.mark >= 4:
+		_kuppel_tick(_delta)
 	if drohne and is_instance_valid(drohne) and Steuerung.ist_gefangen() and Input.is_action_just_pressed("drohne"):
 		if not drohne.befehlen():
 			sp._spiele(Klang.absage(), -14.0, 1.3)
@@ -63,6 +96,12 @@ func ablegen() -> void:
 	drohne = null
 	sp.anzug.drohne_bereit = 1.0
 	sp.anzug.drohne_sturm = false
+	if kuppel and is_instance_valid(kuppel):
+		kuppel.queue_free()
+	kuppel = null
+	sp.anzug.kuppel_bereit = 1.0
+	sp.anzug.kuppel_halten = 0.0
+	sp.anzug.kuppel_rest = 0.0
 	if zeiger:
 		zeiger.get_parent().queue_free()
 	zeiger = null

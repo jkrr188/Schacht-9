@@ -1239,6 +1239,10 @@ func teste_marks() -> void:
 	pruefe(Marks.drohne_schaden(10) > Marks.drohne_schaden(1) and is_equal_approx(Marks.drohne_schaden(1), Marks.DROHNE_SCHADEN), "die Drohne wird mit den Wellen stärker")
 	pruefe(Marks.DROHNE_TAKT_STURM < Marks.DROHNE_TAKT * 0.5 and Marks.DROHNE_LADEN > Marks.DROHNE_STURM, "auf Befehl feuert sie viel schneller, danach lädt sie länger als der Angriff dauert")
 	pruefe(Marks.drohne_schaden(1) / Marks.DROHNE_TAKT < 40.0, "von der Schulter ersetzt sie keine Waffe (%.0f Schaden/s)" % (Marks.drohne_schaden(1) / Marks.DROHNE_TAKT))
+	# Schildkuppel
+	pruefe(Marks.GEBAUT >= 4 and is_equal_approx(Marks.KUPPEL_DAUER, 5.0) and Marks.KUPPEL_RADIUS >= 3.0, "Mark IV: die Kuppel steht fünf Sekunden und fasst vier")
+	pruefe(Marks.KUPPEL_LADEN > Marks.KUPPEL_DAUER * 4.0 and Marks.KUPPEL_HALTEN > 0.2, "sie lädt lange und zündet nicht bei einem versehentlichen Tippen")
+	pruefe(Steuerung.BELEGUNG.has("kuppel") and Belegung.NAMEN.has("kuppel") and Englisch.TEXTE.has(Belegung.NAMEN.kuppel) and Anzugklang.ARTEN.has("kuppel"), "Taste und Klang der Kuppel")
 	pruefe(Steuerung.BELEGUNG.has("drohne") and Belegung.NAMEN.has("drohne") and Englisch.TEXTE.has(Belegung.NAMEN.drohne), "der Angriffsbefehl ist frei belegbar")
 	pruefe(Anzugklang.ARTEN.has("drohnenschuss") and Anzugklang.ARTEN.has("drohnenbefehl"), "Schuss und Befehl der Drohne haben ihren Klang")
 

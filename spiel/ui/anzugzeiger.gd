@@ -43,7 +43,7 @@ func _geschoben(_luft: bool) -> void:
 func stand() -> Dictionary:
 	var a := sp.anzug
 	return {"mark": a.mark, "voll": int(floor(a.schub + 0.001)), "plaetze": a.schub_ladungen, "sichtbar": visible and a.mark >= 2,
-		"drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0}
+		"kuppel": a.mark >= 4, "kuppel_bereit": a.kuppel_bereit >= 1.0, "drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0}
 
 
 func _process(delta: float) -> void:
@@ -90,6 +90,21 @@ func _draw() -> void:
 		for s in [-1.0, 1.0]:
 			draw_line(d + Vector2(s * 4.0, 0), d + Vector2(s * 10.0, 0), RAND, 1.5, true)
 			draw_line(d + Vector2(s * 10.0 - 3.5, -3.5), d + Vector2(s * 10.0 + 3.5, -3.5), df, 1.5, true)
+	# Schildkuppel (Mark IV): ein Bogen über einer Linie; füllt sich beim Laden, beim Halten und läuft ab, solange sie steht
+	if a.mark >= 4:
+		var k := mitte + Vector2(RAUTE + 12.0 + a.schub_ladungen * (BALKEN.x + 6.0) + 60.0, 4.0)
+		var kf := Marks.FARBE
+		draw_circle(k + Vector2(0, -4.0), 15.0, DUNKEL)
+		var anteil := a.kuppel_bereit
+		if a.kuppel_rest > 0.0:
+			anteil = a.kuppel_rest / Marks.KUPPEL_DAUER
+			kf = Color(0.6, 1.0, 1.0)
+		var voll := a.kuppel_bereit >= 1.0 or a.kuppel_rest > 0.0
+		draw_arc(k, 10.0, PI, TAU, 24, RAND, 1.2, true)
+		draw_arc(k, 10.0, PI, PI + PI * anteil, 24, kf if voll else Color(kf, 0.5), 2.6, true)
+		draw_line(k + Vector2(-11.0, 1.0), k + Vector2(11.0, 1.0), kf if voll else RAND, 1.5, true)
+		if a.kuppel_halten > 0.0:
+			draw_arc(k + Vector2(0, -4.0), 15.0, -PI / 2.0, -PI / 2.0 + TAU * a.kuppel_halten, 40, Color.WHITE, 2.4, true)
 	# Fahrtstriche vom Rand zur Mitte, Stoßring beim Stampfer
 	if _fahrt > 0.0 and _winkel.size() == STRICHE:
 		var m := size / 2.0

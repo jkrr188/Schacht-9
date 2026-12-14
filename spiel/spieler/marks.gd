@@ -12,7 +12,7 @@ const ZIFFERN := ["", "I", "II", "III", "IV", "V"]
 const KRISTALLE := [0, 0, 10, 20, 35, 60]
 const PUNKTE := [0, 0, 3000, 6000, 10000, 0]
 const BOSSKERNE := [0, 0, 0, 0, 0, 1]
-const GEBAUT := 3                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
+const GEBAUT := 4                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
 const FARBE := Color(0.45, 0.8, 1.0)   ## Düsenblau: Flammen, Zeichen im HUD, Glut an den Ärmeln
 
 # --- Mark II: Schubdüsen ------------------------------------------------------------------------------------
@@ -48,6 +48,15 @@ const DROHNE_LADEN := 20.0             ## danach lädt sie so lange, bis der nä
 const DROHNE_TEMPO := 16.0             ## m/s im Anflug
 const DROHNE_BEFEHL_WEITE := 30.0      ## so weit reicht der Befehl
 const DROHNE_LEINE := 40.0             ## weiter weg vom Spieler bricht sie ab und kommt zurück
+
+# --- Mark IV: Schildkuppel ----------------------------------------------------------------------------------
+const KUPPEL_HALTEN := 0.35            ## so lange muss man die Taste halten, bis sie zündet
+const KUPPEL_DAUER := 5.0
+const KUPPEL_RADIUS := 3.2             ## Platz für vier
+const KUPPEL_LADEN := 45.0             ## Sekunden, bis die nächste geht (zählt ab dem Zünden)
+const KUPPEL_STOSS := 7.0              ## so schnell fliegen Zombies vom Rand zurück
+const KUPPEL_TAKT := 0.4               ## ein Zombie prallt höchstens so oft ab
+const KUPPEL_LAERM := 18.0
 
 
 static func drohne_schaden(welle: int) -> float:

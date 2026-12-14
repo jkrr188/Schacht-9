@@ -53,6 +53,7 @@ var _module_l: Node3D                         ## Anbauten je Hand (werden bei je
 var _module_r: Node3D
 var _ebene := 2
 var _glut_handschuh: StandardMaterial3D       ## Leuchtstreifen des Schnelllade-Handschuhs
+var _kuppel_glut: StandardMaterial3D           ## Kuppelgeber (Mark IV) auf dem rechten Unterarm
 var _duesen_glut: StandardMaterial3D           ## Schubdüsen (Mark II): Brennkammer-Fenster an beiden Ärmeln
 var _duesen_flammen: Array[MeshInstance3D] = []
 var _duesen_feuer := 0.0
@@ -316,6 +317,9 @@ func _module_pruefen(delta: float) -> void:
 		_glut_handschuh.emission_energy_multiplier = lerpf(_glut_handschuh.emission_energy_multiplier, ziel_glut, 1.0 - exp(-delta * 10.0))
 	if _geber_glut:
 		_geber_glut.emission_energy_multiplier = 1.2 + 0.8 * sin(Time.get_ticks_msec() * 0.004)
+	if _kuppel_glut:
+		# Kuppelgeber: glimmt nach Ladung, strahlt, solange die Kuppel steht oder die Taste gehalten wird
+		_kuppel_glut.emission_energy_multiplier = 0.3 + 1.8 * anzug.kuppel_bereit + 6.0 * anzug.kuppel_halten + (5.0 if anzug.kuppel_rest > 0.0 else 0.0)
 	if _duesen_glut:
 		# Düsen an den Ärmeln: glimmen nach Ladung, flammen beim Schub auf
 		_duesen_feuer = anzug.schub_feuer
@@ -353,12 +357,15 @@ func _module_anbauen() -> void:
 	_geber_glut = null
 	_duesen_glut = null
 	_duesen_flammen.clear()
+	_kuppel_glut = null
 	if anzug == null:
 		return
 	if anzug.schild > 0:
 		_schildgeber()
 	if anzug.mark >= 2:
 		_schubduesen()
+	if anzug.mark >= 4:
+		_kuppelgeber()
 	if anzug.forschung > 0:
 		var sockel := _teil(_module_r, "versuchsreihe")
 		_kasten(sockel, Vector3(0.104,0.11,0.088),Vector3(0,0,0.12),Stoffe.dunkel(),_ebene)
@@ -425,6 +432,19 @@ func _module_anbauen() -> void:
 		var punkt := _kasten(rechner, Vector3(0.004, 0.009, 0.009), Vector3(-0.059, 0.016 - (i % 3) * 0.015, 0.098 + (i / 3) * 0.022),
 			Stoffe.leucht(f, 2.5), _ebene)
 		punkt.name = "punkt_%s" % anzug.belegt[i]
+
+
+## Kuppelgeber (Mark IV): auf dem rechten Handrücken ein flacher Sockel mit Feldlinse und drei Abstrahlrippen.
+func _kuppelgeber() -> void:
+	var teil := _teil(_module_r, "kuppelgeber")
+	var gehaeuse := Werkstoffe.stoff("platte", Color(0.16, 0.18, 0.2), DICHTE, 0.6, 0.5)
+	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9)
+	_kuppel_glut = Stoffe.leucht(Schildkuppel.FARBE, 1.5)
+	_kasten(teil, Vector3(0.06, 0.016, 0.07), Vector3(-0.004, 0.058, 0.07), gehaeuse, _ebene)
+	_kasten(teil, Vector3(0.034, 0.012, 0.034), Vector3(-0.004, 0.07, 0.07), kupfer, _ebene)
+	_kasten(teil, Vector3(0.022, 0.006, 0.022), Vector3(-0.004, 0.078, 0.07), _kuppel_glut, _ebene)
+	for z in [0.045, 0.07, 0.095]:
+		_kasten(teil, Vector3(0.004, 0.012, 0.012), Vector3(-0.038, 0.062, z), _kuppel_glut, _ebene)
 
 
 ## Schubdüsen (Mark II): an der Außenseite beider Unterarme eine Düsengondel mit Kühlrippen, Brennkammer-Fenster und
