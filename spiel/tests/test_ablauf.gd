@@ -4833,7 +4833,7 @@ func teste_anzugraum(b: Bunker) -> void:
 	pruefe(Vector2(nah.x - mitte.x, nah.z - mitte.z).length() < 0.3, "die Plattform des Gerüsts ist begehbar")
 	sp.global_position = mitte + Vector3(0.2, 0.05, 0.1)
 	sp.reset_physics_interpolation()
-	await warte(0.2)
+	await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0)   # der Test davor hat den Schild geladen
 	pruefe(g.im_geruest(sp) and not g.laeuft, "wer auf der Plattform steht, steht im Gerüst")
 	pruefe(st.schildkauf.global_position.distance_to(mitte + Vector3(0, 1.3, 0)) < 0.1, "der Prallschild wird im Gerüst geladen")
 	sp.anzug.schild = 0
@@ -4845,6 +4845,8 @@ func teste_anzugraum(b: Bunker) -> void:
 	pruefe(Vector2(spitze.x - sp.global_position.x, spitze.z - sp.global_position.z).length() < 1.0 and spitze.y < 2.0,
 		"der Schweißer arbeitet am Anzug dessen, der im Gerüst steht")
 	pruefe(await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0) and is_zero_approx(g._auszug), "nach der Show hängen die Arme wieder gefaltet unter dem Ring")
+	sp.anzug.schild = 0   # spätere Teile rechnen ohne Schild
+	st.verbinden(sp.anzug)
 	# Mark-Leiter und Röhren (Haken für Mark II bis V)
 	pruefe(st.mark == 1 and st._roehren.size() == 4 and not st.roehre_frei(2), "vier Röhren zeigen Mark II bis V hinter Milchglas")
 	st.mark_setzen(3)

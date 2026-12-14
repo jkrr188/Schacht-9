@@ -230,6 +230,13 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   an den Kopf). Der Prallschild ist kein Modul, sondern Ladungen (`Anzug.schild`, an der Station gekauft): `Spieler.schaden_nehmen`
   fragt zuerst `Anzug.schild_faengt`, das Bild macht `spieler/prallschild.gd` (Shader-Hülle um die Kamera, Ebene der Waffe).
   Sichtkontrolle: `foto.gd module=panzerplatte,kopflampe schild=1|2|3 helm=1`.
+- Anzugraum (hinter der Rüstkammer, `maps/bunker/ruestkammer.gd`, Modelle `blender/bunker/anzugraum.py`, Klänge `klang/anzugklang.gd`,
+  `backen.gd -- anzug`): Vor der Anzugstation steht das `Anzuggeruest` (`kaufen/anzuggeruest.gd`, `anzugstation.geruest`): vier
+  Werkzeugarme aus zwei Gliedern (Winkel aus `Anzuggeruest.greifen`), Show über `aufruesten(spieler, art)` → `show_fertig`; dort lädt man
+  den Prallschild. Haken für Mark II–V: `Anzugstation.mark_setzen(stufe)` (Mark-Leiter, Röhren an der Nordwand über `roehre_anmelden`),
+  `geruest.markkauf` und `Drohnendock.kauf` (Kaufpunkte, noch `aktiv = false`), `Drohnendock.abgeben()`, `Schubstand.zuenden()`,
+  `Pruefstrecke` (Zeitmessung in `messen(ort, delta)`, Signale `gestartet`/`gemessen`). Alle hängen in `bunker.anker`
+  (`anzuggeruest`, `drohnendock`, `pruefstrecke`, `schubstand`). Sichtkontrolle: `foto.gd anzugraum=show:1.5|show:1.2:innen|schub|dock|lauf|mark:3`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
