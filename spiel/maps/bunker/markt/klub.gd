@@ -362,6 +362,10 @@ func menue(wo: String, text := "", gut := true) -> void:
 	set_process(false)
 	_melden(text,1 if gut else -1)
 	match wo:
+		"null":
+			_nullmarkt()
+		"alarm9":
+			_alarm9()
 		"bajo":
 			_handel()
 		"waren":
@@ -376,7 +380,11 @@ func menue(wo: String, text := "", gut := true) -> void:
 
 
 func _handel() -> void:
+
 	_seite("Bajo",spruch,"bajo")
+	var illegal := a.knopf("SEKTOR 09","kern",Auslage.KERN,false,17)
+	_verbinden(illegal,menue.bind("null"))
+	knoepfe.add_child(illegal)
 	var kr: int = b.schicht.kristalle
 	var kerne := b.nebenraeume.reliquien.kerne if b.nebenraeume and b.nebenraeume.reliquien else 0
 	var g := _gitter(2)
@@ -911,3 +919,59 @@ func _stopp() -> void:
 	b.schicht.kristall_nehmen(n)
 	ergebnis = {"art": "druck", "wert": wert/100.0, "platzt": false, "n": n}
 	menue("casino",tr("Auszahlung · %d Rohkristalle") % n)
+
+
+func _nullmarkt() -> void:
+	var n := b.nacht
+	var satz := "Brate, three implants. After that, even the dead call you family." if Sprache.englisch() else "Brate, drei Implantate. Danach sagt sogar der Chor Familie zu dir."
+	if n.teile.size() == 3:
+		satz = "Jebiga. They know your name now." if Sprache.englisch() else "Jebiga. Jetzt kennen sie deinen Namen."
+	_seite("SEKTOR 09",satz,"",true)
+	_knopf(("DEFCON 9   /   60 MIN" if not n.defcon else "DEFCON 9   /   ONLINE"),menue.bind("alarm9"))
+	if ruf >= 4:
+		_knopf(n.text("VIP · Universalschlüssel","VIP · Master key")+"  /  4800" if n.vip != n.runde() and b.nebenraeume.schluessel_noetig() else "VIP  /  SOLD OUT",_einkauf.bind(9))
+	var lager := n.text("Schmuggel","Contraband")+"  ·  1700  /  "+n.text("Einmal je 5 Wellen","Once per 5 waves")
+	_knopf(lager if n.paket != n.runde() else "SOLD OUT",_einkauf.bind(6))
+	_knopf(n.text("Kopfgeld · 3 Spezialgegner","Bounty · 3 specials")+"  +3200  ·  %d/3" % n.beute,_einkauf.bind(7))
+	_knopf(n.text("Archiv bergen","Recover archive")+("  +25 HP  /  " if n.direktorakte and n.zielpunkt.aktiv else "  +2000  /  ")+(n.zielraum if n.zielpunkt.aktiv else ("SOLD OUT" if n.letzte_lieferung==n.runde() else "TAB")),_einkauf.bind(8))
+	for j in 6:
+		var i := (j+n.runde())%6
+		var tech: String = (n.EN if Sprache.englisch() else n.TECH)[i]
+		var details: String = (n.EN_INFO if Sprache.englisch() else n.DE_INFO)[i]
+		var preis := "✓" if i in n.teile else str(n.preis(i))
+		_knopf(("%s   /   %s   ·   %s" % [tech,preis,details]),_einkauf.bind(i))
+
+
+func _einkauf(i: int) -> void:
+	var n := b.nacht
+	if i == 9:
+		var erfolg := ruf >= 4 and n.vip_kaufen()
+		menue("null","+1 KEY" if erfolg else n.text("Nicht verfügbar","Unavailable"),erfolg)
+	elif i == 6:
+		menue("null",n.schmuggel())
+	elif i == 7:
+		if not n.jagd:
+			n.jagd = true
+			n.beute = 0
+		menue("null",n.text("Kopfgeld aktiv","Bounty active"))
+	elif i == 8:
+		n.expedition()
+		menue("null",n.zielraum if n.zielpunkt.aktiv else "SOLD OUT")
+	else:
+		var ok := n.kaufen(i)
+		menue("null",("%d / 3" % n.teile.size()) if ok else n.text("Prüfe Punkte und freie Plätze","Check funds and free slots"),ok)
+
+
+func _alarm9() -> void:
+	var n := b.nacht
+	_seite("DEFCON 9",n.text("Bis zur Extraction aktiv. Der Revisor jagt dich.","Active until extraction. The Auditor hunts you."),"",true)
+	if n.defcon:
+		_knopf("OBSIDIAN" if n.gewonnen else "ONLINE",menue.bind("null"))
+	elif b.regie.statistik.zeit < 3600:
+		_knopf("60 MIN  /  %02d:%02d" % [int(b.regie.statistik.zeit)/60,int(b.regie.statistik.zeit)%60],menue.bind("null"))
+	else:
+		_knopf(n.text("Bestätigen · Revisor rufen","Confirm · Summon Auditor"),func():
+			if n.aktivieren():
+				zu()
+			else:
+				menue("null",n.text("Erst Finale beenden","Finish the finale first"),false))

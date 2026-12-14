@@ -219,6 +219,12 @@ func _echoauftrag() -> void:
 
 ## Nebenher: zuerst, was am Ort zu tun ist (Rückgabe true), sonst ein Auftrag weiter weg (false).
 func _nebenher() -> bool:
+	if b.nacht and b.nacht.zielpunkt.aktiv:
+		kapitel = "BAJO"
+		ziel = b.nacht.zielpunkt.global_position
+		titel = txt("Archiv bergen","Recover archive")
+		hinweis = b.nacht.zielraum+("   /   +25 HP" if b.nacht.direktorakte else "   /   +2000")
+		return ort.distance_squared_to(ziel) < 36
 	if b.nebenraeume and b.regie.ausfahrt and not b.nebenraeume.dauerschicht and b.nebenraeume.verschluss:
 		_echoauftrag()
 		return false

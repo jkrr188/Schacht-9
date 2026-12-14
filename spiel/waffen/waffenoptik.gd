@@ -87,13 +87,15 @@ static var _lacke: Dictionary = {}   ## Lackierung → Texture2D
 ## Die gewählte Lackierung (Kennung aus Herausforderungen.LACKIERUNGEN).
 static func lackierung(kennung := "") -> String:
 	var h = Steuerung.herausforderungen
+	if h and h.finish(kennung)>0:
+		return "meister%d" % h.finish(kennung)
 	return h.lack_fuer(kennung) if h else Herausforderungen.WERK   # frei: auch nach Moduswechsel
 
 
 ## Lackschicht einer Lackierung: liegt über den Lackflächen der Maske (Detail-Ebene). Bilder aus Tarnmuster (gebacken).
 static func _lack_textur(id: String) -> Texture2D:
 	if not _lacke.has(id):
-		_lacke[id] = Tarnmuster.textur(id)
+		_lacke[id] = _meisterlack(id.right(1).to_int()) if id.begins_with("meister") else Tarnmuster.textur(id)
 	return _lacke[id]
 
 
@@ -191,3 +193,32 @@ static func _motiv_uv(felder: Array, kennung: String, box: AABB) -> PackedVector
 			u = 0.5 + p.z / box.size.z
 		uv[i] = Vector2(pingpong(u, 1.0), pingpong(v, 1.0)) * 0.98 + Vector2.ONE * 0.01
 	return uv
+
+
+## UV2-Kacheln im vorhandenen Material. Einmalig beim ersten Ausrüsten erzeugt.
+static func _meisterlack(n: int) -> Texture2D:
+	var bild := Image.create(128,128,false,Image.FORMAT_RGB8)
+	var farben: Array = [
+		[],["242b29","57615b","c18b39"],["0b1014","252c32","a83c25"],
+		["070d18","214058","70ede7"],["121013","302829","e1ad62"]][n]
+	var palette := [Color(farben[0]),Color(farben[1]),Color(farben[2])]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 987+n
+	for y in 128:
+		for x in 128:
+			var u := TAU*x/128.0
+			var v := TAU*y/128.0
+			var band := sin(3*u+v+sin(v*4)+sin(u*2+v)*0.7)
+			var k := 0
+			match n:
+				1:
+					k = 1 if (x+y/2)%32<15 else 0
+					if (x+y)%64<4: k = 2
+				2:
+					k = 1 if (x/16+y/32)%2==0 else 0
+					if x%64 in [6,9] and y%32<21: k = 2
+				3: k = 2 if absf(band)<0.065 else int(band>0.35)
+				4: k = 2 if absf(band+0.18*sin(9*v))<0.042 else int(cos(u+v*2)>0.5)
+			bild.set_pixel(x,y,palette[k]*rng.randf_range(0.78,1.05))
+	bild.generate_mipmaps()
+	return ImageTexture.create_from_image(bild)

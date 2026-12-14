@@ -38,6 +38,7 @@ var foerderkorb: Foerderkorb   ## fährt zwischen Schachthalle und Hängebank (m
 var ausweis_punkt: Kaufpunkt   ## Ausweis der Bunkerleitung im Leitstand (im Run gibt ihn erst der Notruf frei)
 var geheimtueren: Array[Geheimtuer] = []   ## versteckte Türen (Bücherregal vor dem Pokerraum); zu = Wand im Navigationsnetz
 const Klub = preload("res://maps/bunker/markt/klub.gd")
+var nacht: Langnacht
 var klub: Klub
 var nebenraeume: Nebenraeume
 var zahlenschloss: Zahlenschloss
@@ -173,6 +174,9 @@ func _ready() -> void:
 		klub = Klub.new()
 		add_child(klub)
 		klub.starten(self)
+		nacht = Langnacht.new()
+		add_child(nacht)
+		nacht.starten(self)
 	licht.strom_ist_an.connect(_strom_ist_an)
 	if Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)

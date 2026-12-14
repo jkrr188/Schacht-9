@@ -12,7 +12,7 @@ signal geschlossen
 
 const LINKS := 380.0                 ## Breite der Waffenliste links (Pixel)
 const RECHTS := 540.0                ## Breite der Spalte mit den Plätzen rechts
-const OBEN := 170.0                  ## darüber: Name der Waffe (und rechts der Schalter des Menüs)
+const OBEN := 212.0                  ## darüber: Name der Waffe (und rechts der Schalter des Menüs)
 const UNTEN := 250.0                 ## darunter: Werte
 const PENDEL := 0.35                 ## so weit schwenkt die Waffe von selbst hin und her (Bogenmaß), solange niemand zieht
 const KAMERA := Vector3(0.0, 0.32, 3.6)
@@ -62,6 +62,8 @@ var _optionen_titel: Label
 var _optionen_liste: VBoxContainer
 var _resonanz_info: Label
 var _waffen_info: Label
+var sammlung: Control
+var _finish: Button
 var _meister: Button
 var _werte_zeilen := {}              ## Feld → [Label Wert, Label Unterschied, Balken]
 var _schrot_hinweis: Label
@@ -116,6 +118,7 @@ func _startfokus() -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(sammlung): return
 	if not _ziehen:
 		_pendel += delta * 0.45
 	if _dreher == null:
@@ -144,6 +147,10 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		if is_instance_valid(sammlung):
+			sammlung.queue_free()
+			get_viewport().set_input_as_handled()
+			return
 		schliessen()
 		get_viewport().set_input_as_handled()
 
@@ -200,6 +207,7 @@ func stufe_setzen(stufe: int) -> void:
 func tarnung_setzen(id: String) -> bool:
 	var ok := Steuerung.herausforderungen.setze_lackierung(id, kennung)
 	if ok:
+		Steuerung.herausforderungen.meisterlack.erase(kennung)
 		Steuerung._speichern()
 		_waffe_laden()
 	_tarnungen_zeigen(id)
@@ -272,6 +280,9 @@ func modus_gewechselt() -> void:
 
 func _meisterstand() -> void:
 	var h := Steuerung.herausforderungen
+	_finish.text = "FINISH   /   "+h.FINISH[h.finish(kennung)]+"   ›"
+	_finish.disabled = not (h.lack_offen(kennung,1) or h.siegel9)
+	_finish.tooltip_text = "150 Foundry · 1500 Black Site · 5000 Event Horizon · DEFCON 9 Obsidian"
 	_meister.text = "%s   /   %s   ›" % [h.fortschritt(kennung),h.modultext(kennung)]
 	_meister.disabled = int(h.abschuesse.get(kennung,0)) < 10
 	_meister.tooltip_text = "10 Relay · 25 Focus · 50 Spin · click to switch" if Sprache.englisch() else "10 Relais · 25 Fokus · 50 Drall · zum Wechseln klicken"
@@ -615,7 +626,8 @@ func _links() -> void:
 	standard.custom_minimum_size = Vector2(28, 28)
 	standard.add_theme_font_size_override("font_size", 14)
 	standard.pressed.connect(func():
-		if Steuerung.herausforderungen.waffenlack.erase(kennung):
+		if Steuerung.herausforderungen.meisterlack.erase(kennung) or Steuerung.herausforderungen.waffenlack.has(kennung):
+			Steuerung.herausforderungen.waffenlack.erase(kennung)
 			Steuerung._speichern()
 			_waffe_laden())
 	felder.add_child(standard)
@@ -656,6 +668,19 @@ func _mitte() -> void:
 	_meister = menue._knopf("",15,Vector2(0,34))
 	_meister.pressed.connect(_modul_weiter)
 	kopf.add_child(_meister)
+	_finish = menue._knopf("",15,Vector2(0,32))
+	_finish.pressed.connect(func():
+		Steuerung.herausforderungen.lack_weiter(kennung)
+		Steuerung._speichern()
+		_waffe_laden())
+	var galerieleiste := HBoxContainer.new()
+	kopf.add_child(galerieleiste)
+	_finish.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	galerieleiste.add_child(_finish)
+	var galerie := menue._knopf("Archive" if Sprache.englisch() else "Sammlung",15,Vector2(110,32))
+	galerieleiste.add_child(galerie)
+	galerie.pressed.connect(_sammlung)
+
 	var fuss := VBoxContainer.new()
 	fuss.anchor_top = 1.0
 	fuss.anchor_bottom = 1.0
@@ -701,6 +726,14 @@ func _mitte() -> void:
 
 
 ## Rechts: sechs Plätze als Kacheln, darunter die Aufsätze des gewählten Platzes, dann die Resonanz.
+func _sammlung() -> void:
+	if is_instance_valid(sammlung): return
+	sammlung = preload("res://ui/sammlung.gd").new()
+	add_child(sammlung)
+	_rahmen.hide()
+	sammlung.tree_exited.connect(_rahmen.show)
+
+
 func _rechts() -> void:
 	var spalte := VBoxContainer.new()
 	spalte.anchor_left = 1.0
