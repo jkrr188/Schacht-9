@@ -9,7 +9,7 @@ extends Node3D
 ##   dreh      dreht sich um die Laufachse x, schneller mit jedem Schuss (Laufbündel, Trommel, Förderwalze)
 ##   lauf      wie dreh, aber langsam im Leerlauf (Zahnräder, Lüfter)
 ##   pump      fährt beim Durchladen mit dem Vorderschaft zurück
-##   balg      wird bei jedem Schuss längs x zusammengedrückt und füllt sich wieder
+##   balg      wird bei jedem Schuss um sein Gelenk flachgedrückt und füllt sich wieder
 ##   stoss     schlägt bei jedem Schuss kurz zurück (Verschluss, Stempel)
 ##   zeiger    dreht sich um die Querachse z nach dem Takt der Waffe (Stempeluhr: STEMPEL_TREFFER Schritte je Umlauf)
 ##   zug       rastet längs x je Takt eine Stufe weiter (Registerzug)
@@ -44,10 +44,11 @@ const BAU := {
 
 const STAHL := Color(0.2, 0.21, 0.225)
 const STOFFE := {
-	"stahl": ["stahl", Color(0.2, 0.21, 0.225), 0.5, 0.75],
+	"stahl": ["stahl", Color(0.15, 0.15, 0.16), 0.55, 0.75],
+	"zinn": ["stahl", Color(0.6, 0.61, 0.6), 0.3, 0.9],
 	"dunkel": ["stahl", Color(0.1, 0.105, 0.115), 0.62, 0.6],
 	"hell": ["stahl", Color(0.5, 0.51, 0.53), 0.38, 0.85],
-	"messing": ["stahl", Color(0.72, 0.52, 0.2), 0.36, 0.9],
+	"messing": ["stahl", Color(0.62, 0.44, 0.17), 0.38, 0.9],
 	"kupfer": ["stahl", Color(0.66, 0.34, 0.2), 0.42, 0.9],
 	"holz": ["holz", Color(0.46, 0.27, 0.14), 0.72, 0.0],
 	"leder": ["gummi", Color(0.3, 0.16, 0.09), 0.86, 0.0],
@@ -238,7 +239,7 @@ func _stellen(naeher: float) -> void:
 	for e in _pump:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - float(bau.get("pump", 0.3)) * sin(zurueck * PI)
 	for k in _balg:
-		k.scale.x = 1.0 - 0.38 * ease(_stoss, 0.6)
+		k.scale.y = 1.0 - 0.45 * ease(_stoss, 0.6)
 	for e in _stossteile:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - 0.07 * _stoss
 	var schritte := Endbilder.REGISTER.size() if not _zug.is_empty() else Endbilder.STEMPEL_TREFFER
