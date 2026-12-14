@@ -64,7 +64,8 @@ func ader() -> Schwachstelle:
 func mindern(menge: float, _zone: StringName, punkt: Vector3, richtung: Vector3) -> float:
 	if gebrochen or _offen or zombie == null:
 		return menge
-	var stufe := Elite.waffenstufe(Waffe.schiesst)
+	var hand: Waffe = zombie.ziel.waffe if is_instance_valid(zombie.ziel) else null
+	var stufe := Elite.waffenstufe(Waffe.schiesst, hand)
 	var hinten := Elite.von_hinten(zombie.global_basis.z, richtung)
 	var rest := Elite.durch(menge, stufe, hinten)
 	if rest < menge:

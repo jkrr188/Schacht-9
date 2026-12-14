@@ -228,7 +228,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
 - Elite (`gegner/elite/`, ab `Wellen.ELITE_AB`): Zahlen und Rechenlogik ohne Szene in `Elite` (`ARTEN`: Panzerhauer,
   Splitterläufer, Drusenkoloss; Anteil und Leben stehen bei den Wellen), der `Kristallpanzer` hängt als Node am Zombie
   (`Zombie.panzer`, `mindern` vor jedem Treffer): 70 % weg, solange die Waffe unter Stufe VI ist (`Elite.waffenstufe`
-  liest das Feld `stufe` der Waffe in `Waffe.schiesst`; ohne Schütze 0). Treffer von hinten zählen voll, die offene Ader
+  liest das Feld `stufe` der Waffe in `Waffe.schiesst`; ohne Schützen, also Granate, Kern, Echo, zählt die Waffe in der Hand,
+  die Grubenbahn über `Elite.stufe_quelle` als VI, Relikte als VI bzw. X). Treffer von hinten zählen voll, die offene Ader
   im Rücken ist die `Schwachstelle` „ader“ (zerschossen = Panzer platzt ab, `brechen`). Panzerteile in `blender/gegner.py`
   (Stoffe „kristall-…“ bekommen `Montur.kristall_stoff`), Klänge in `klang/eliteklang.gd` (`backen.gd -- elite`). Die Regie
   mischt sie nur ein (`Elite.waehlen` in `_spawne`). Tests stellen die Stufe mit `Elite.stufe_fest`.

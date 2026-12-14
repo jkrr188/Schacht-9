@@ -3540,6 +3540,23 @@ func teste_elite() -> void:
 	pruefe(not Elite.von_hinten(blick, Vector3.UP), "von oben (ohne Richtung) hält er")
 	# Waffenstufe: Feld „stufe“ der Waffenleiter, sonst die Resonanzstufe; ohne Schütze 0
 	pruefe(Elite.waffenstufe(null) == 0, "ohne Waffe Stufe 0")
+	# ohne Schützen (Granate, Kern, Echo) zählt die Waffe in der Hand, die Bahn als VI, Relikte als VI bzw. X
+	var hand := Waffe.new()
+	hand.stufe = 8
+	pruefe(Elite.waffenstufe(null, hand) == 8, "Granate und Echo zählen mit der Stufe der Waffe in der Hand")
+	var schuetze := Waffe.new()
+	schuetze.stufe = 3
+	pruefe(Elite.waffenstufe(schuetze, hand) == 3, "wer schießt, zählt mit seiner eigenen Stufe")
+	schuetze.relikt = "Null Kelvin"
+	schuetze.stufe = 1
+	pruefe(Elite.waffenstufe(schuetze) == 6, "Relikt Stufe 1 zählt als VI und bricht den Panzer")
+	schuetze.stufe = 2
+	pruefe(Elite.waffenstufe(schuetze) == 10, "Relikt Stufe 2 zählt als X")
+	Elite.stufe_quelle = Elite.BAHN
+	pruefe(Elite.waffenstufe(null) == 6 and Elite.BAHN >= Elite.BRICHT_AB, "die Grubenbahn zählt als Stufe VI")
+	Elite.stufe_quelle = -1
+	hand.free()
+	schuetze.free()
 	Elite.stufe_fest = 7
 	pruefe(Elite.waffenstufe(null) == 7, "die Stellschraube legt die Stufe fest")
 	Elite.stufe_fest = -1

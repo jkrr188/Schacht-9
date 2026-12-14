@@ -17,6 +17,8 @@ const RUECKEN := 0.5           ## Kosinus: Kugeln, die so weit von hinten kommen
 const ADER_LEBEN := 0.3        ## so viel Schaden (Anteil am Leben) hält die offene Ader aus, dann platzt der Panzer ab
 const ADER_FAKTOR := 1.5       ## Treffer in die Ader zählen so viel stärker
 const BETAEUBT := 1.4          ## so lange steht er nach dem Bruch benommen
+const RELIKT := [6, 10]        ## Relikte: ihre Stufe 1 bzw. 2 zählt gegen den Panzer als diese Stufe der Leiter
+const BAHN := 6                ## Rammstoß und Bordgeschütz der Grubenbahn zählen als diese Stufe
 const FARBE := Color(0.45, 0.9, 1.0)
 const FARBE_ADER := Color(1.0, 0.45, 0.1)
 
@@ -31,6 +33,8 @@ const ARTEN := {
 
 ## Stellschraube für Tests und Fotos: ≥ 0 = jede Waffe gilt als diese Stufe.
 static var stufe_fest := -1
+## Stellschraube für Treffer ohne Waffe: ≥ 0 = der laufende Treffer zählt als diese Stufe (Grubenbahn: BAHN).
+static var stufe_quelle := -1
 
 
 ## Würfelt für einen neuen Zombie der Welle: "" = keiner, sonst die Art.
@@ -99,15 +103,27 @@ static func ausstatten(z: Zombie, art: String) -> Kristallpanzer:
 	return p
 
 
-## Stufe der Waffe auf der Waffenleiter (0–10). Kein Schütze (Granate, Bahn, Echo einer Resonanz) = 0.
-static func waffenstufe(waffe: Object) -> int:
+## Stufe gegen den Panzer (0–10). waffe = die Waffe, die gerade trifft (Waffe.schiesst); trifft etwas ohne Schützen
+## (Handgranate, Resonanzkern, Echo einer Resonanz, Nahkampf), zählt die Waffe in der Hand des Spielers (hand).
+## Die Grubenbahn setzt für ihre Treffer stufe_quelle. Relikte stehen nicht auf der Leiter: Stufe 1 zählt als
+## RELIKT[0], Stufe 2 als RELIKT[1].
+static func waffenstufe(waffe: Object, hand: Object = null) -> int:
 	if stufe_fest >= 0:
 		return stufe_fest
+	if stufe_quelle >= 0:
+		return stufe_quelle
+	if waffe == null or not is_instance_valid(waffe):
+		waffe = hand
 	if waffe == null or not is_instance_valid(waffe):
 		return 0
+	var stufe := 0
 	if "stufe" in waffe:
-		return int(waffe.get("stufe"))
-	return int(waffe.get("resonanz_stufe")) if "resonanz_stufe" in waffe else 0
+		stufe = int(waffe.get("stufe"))
+	elif "resonanz_stufe" in waffe:
+		stufe = int(waffe.get("resonanz_stufe"))
+	if "relikt" in waffe and String(waffe.get("relikt")) != "":
+		return RELIKT[clampi(stufe, 1, RELIKT.size()) - 1]
+	return stufe
 
 
 ## Kommt die Kugel (Flugrichtung) von hinten? blick = wohin der Zombie schaut.
