@@ -319,6 +319,7 @@ func teste_bunker() -> void:
 	await teste_tiefenschicht(b)
 	await teste_rohrpost_und_anzug(b)
 	await teste_kopflampe_und_schild(b)
+	await teste_anzugraum(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
 	await teste_chefetage(b)
@@ -1285,7 +1286,7 @@ func teste_finale_allein() -> void:
 	change_scene_to_file("res://maps/bunker/bunker.tscn")
 	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
 	var b := current_scene as Bunker
-	pruefe(b != null and b.chor != null and b.chor.aktiv, "Bunker fürs Finale lädt")
+	pruefe(b != null and b.chor != null and b.chor.bereit, "Bunker fürs Finale lädt")
 	if b == null or b.chor == null:
 		return
 	await warte_bis(b.navigation_bereit, 60.0)
@@ -1295,6 +1296,11 @@ func teste_finale_allein() -> void:
 	var sp := b.spieler
 	sp.gesundheit.wert = 1.0e9
 	sp.gesundheit.rate = 0.0
+	# Freie Schicht: Der Hauptschalter gibt gleich Strom; wer danach abhebt, bekommt Kapitel 1 ohne Turbine
+	for k in b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE):
+		if k.text == "Strom einschalten":
+			pruefe(c.schlaeft() and k.benutzen(sp) and b.licht.strom and c.logik.schritt == Chor.Schritt.SCHALTER, "freie Schicht: der Hauptschalter schaltet den Strom direkt")
+	pruefe(c.annehmen() and c.logik.schritt == Chor.Schritt.OBERSTEIGER and c._boss_in > 0.0 and not b.strom_abfangen, "mit Strom abgehoben: gleich der Obersteiger")
 	c.vorspulen_finale(Chor.Finale.HERZ)
 	var plan: Grubenplan = _grubenplan(b)
 	if plan != null:
@@ -1545,6 +1551,7 @@ func teste_nebenraeume_allein() -> void:
 	b.regie._physics_process(0.2)
 	pruefe(b.regie.ausfahrt and n.labor.aktiv, "Abholung und Forschung")
 	var chor := b.chor
+	chor.annehmen()
 	chor._finale_aufbauen()
 	chor.logik.kapitel = 4
 	chor.logik.finale = Chor.Finale.WAHL
@@ -3807,6 +3814,30 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher   # die Statistik am Ende zählt nur den Kill aus teste_welle
 	k.strom_da = strom
 	b.regie.set_physics_process(true)
+	# Waffentausch: Stufe, Resonanz und Mutationen bleiben für die Waffenart gemerkt und kommen mit ihr zurück
+	var ars := sp.arsenal
+	var eigene := Arsenal.kennung(sp.waffe.daten)
+	var fremde: Array = Arsenal.ALLE.filter(func(id: String): return id not in ars.namen())
+	while ars.weicht(Arsenal.daten(fremde[0])) == null:
+		ars.geben(Arsenal.daten(fremde.pop_front()), false)   # freie Plätze füllen
+	ars.wechseln(ars.namen().find(eigene))
+	sp.waffe.stufe_setzen("echo", 5)
+	sp.waffe.stufe_setzen("echo", 6, "rausch")
+	var tafel := Wandkauf.new().fuer_waffe(Arsenal.daten(fremde[0]), null)
+	b.add_child(tafel)
+	tafel.vorbereiten(sp)
+	pruefe(tafel.text.ends_with("Stufe VI bleibt gemerkt"), "die Tafel sagt, dass die Stufe gemerkt bleibt (%s)" % tafel.text)
+	pruefe(tafel.benutzen(sp) and ars.gemerkte_stufe(Arsenal.daten(eigene)) == 6 and sp.waffe.stufe == 0 and not ars.hat(Arsenal.daten(eigene)),
+		"Tausch an der Wand: Stufe VI ist für die Waffenart gemerkt")
+	var zurueck := Wandkauf.new().fuer_waffe(Arsenal.daten(eigene), null)
+	b.add_child(zurueck)
+	zurueck.vorbereiten(sp)
+	pruefe(zurueck.text.contains("kommt mit Stufe VI zurück"), "ihre Tafel kündigt die Stufe an (%s)" % zurueck.text)
+	pruefe(zurueck.benutzen(sp) and sp.waffe.stufe == 6 and sp.waffe.resonanz == "echo" and sp.waffe.hat_mutation("rausch") and sp.waffe.resonanz_stufe == 2
+		and ars.gemerkte_stufe(Arsenal.daten(eigene)) == 0, "dieselbe Art wieder genommen: Echo VI mit Rausch ist zurück (%s)" % sp.waffe.anzeige_name())
+	sp.waffe.resonanz_setzen("", 0)
+	tafel.queue_free()
+	zurueck.queue_free()
 
 
 func teste_strom(b: Bunker) -> void:
@@ -3820,9 +3851,32 @@ func teste_strom(b: Bunker) -> void:
 	pruefe(not b.licht.strom, "am Anfang kein Strom")
 	var an := [false]
 	b.licht.strom_ist_an.connect(func(): an[0] = true)
-	pruefe(hebel.benutzen(b.spieler), "Hebel lässt sich ziehen")
 	var c := b.chor
-	pruefe(c != null and c.aktiv and b.strom_abfangen, "Geschichte „Der Chor“ läuft im Wellenmodus")
+	# Die Geschichte ist freiwillig: Sie schläft, bis jemand am Grubenfunk Lejlas Ruf annimmt
+	pruefe(c != null and c.bereit and c.schlaeft() and not b.strom_abfangen, "Geschichte „Der Chor“ wartet im Wellenmodus am Grubenfunk")
+	if c != null and c.schlaeft():
+		var bild: Chorpegel = null
+		for kind in b.hud.get_children():
+			if kind is Chorpegel:
+				bild = kind
+		pruefe(bild != null and not bild.zeigt() and not c.funk_laeuft() and not c.dringend(), "freie Schicht: kein Pegel, kein Funk")
+		var pegel := c.logik.pegel
+		var soll := b.regie.zu_spawnen
+		c._welle_endet(97)
+		c._welle_beginnt(98)
+		pruefe(is_equal_approx(c.logik.pegel, pegel) and b.regie.zu_spawnen == soll and b.regie.sonderwelle != "HETZJAGD"
+			and is_equal_approx(float(c.zombie_werte({"leben": 100.0}).leben), 100.0), "freie Schicht: Wellen drehen nicht am Chor")
+		var frei: Grubenplan = _grubenplan(b)
+		if frei != null:
+			frei.rest = 0.0
+			frei._process(0.0)
+			pruefe(not frei.kapitel.contains("BLACKOUT") and not frei.titel.contains("Tonband"), "freie Schicht: die Leiste nennt kein Kapitel (%s · %s)" % [frei.kapitel, frei.titel])
+		var funk := c.funkgeraet
+		pruefe(funk != null and funk.ruft and funk.punkt.aktiv and BunkerPlan.bereich_von(funk.global_position) == BunkerPlan.EINGANG, "der Grubenfunk hängt in der Schachthalle und ruft")
+		pruefe(funk != null and funk.punkt.benutzen(b.spieler) and c.aktiv and b.strom_abfangen and not funk.ruft and not funk.punkt.aktiv,
+			"abheben: die Geschichte beginnt, der Hauptschalter gehört jetzt zu Kapitel 1")
+		pruefe(c.funk_laeuft() and not c.annehmen(), "Lejla meldet sich, ein zweites Mal geht nicht")
+	pruefe(hebel.benutzen(b.spieler), "Hebel lässt sich ziehen")
 	if c != null and c.aktiv:
 		# Kapitel 1 „Blackout“: Der Hauptschalter fährt erst die Turbine an
 		pruefe(c.logik.schritt == Chor.Schritt.TURBINE and not b.licht.strom and not hebel.aktiv, "Hauptschalter: die Turbine läuft an, noch kein Strom")
@@ -4029,7 +4083,7 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 	pruefe(mast.rest() == 0 and mast.stumm and c.logik.sender == Chor.Sender.DIREKTOR, "alle drei zerschossen: der Mast schweigt")
 	var w := sp.waffe
 	var alt_art := w.resonanz if w != null else ""
-	var alt_stufe := w.resonanz_stufe if w != null else 0
+	var alt_stufe := w.stufe if w != null else 0
 	pruefe(await warte_bis(func(): return is_instance_valid(c.direktor), 12.0), "der Direktor steigt aus dem Mast")
 	if is_instance_valid(c.direktor):
 		pruefe(c.direktor.spezial == "gastgeber" and c.direktor.boss, "er ist der Gastgeber, ein Boss")
@@ -4044,8 +4098,8 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 	pruefe(c.logik.kapitel == 4 and not c.logik.gebaut_fertig() and c.scharfpunkt != null and not c.scharfpunkt.aktiv, "Kapitel 3 ist geschafft, die Wahl fürs Finale wartet")
 	c.logik.finale = Chor.Finale.ENDE   # das Finale prüft teste_finale_allein mit eigenem Bunker
 	if w != null:
-		pruefe(w.resonanz_stufe > alt_stufe or alt_stufe >= Resonanz.STUFEN, "Belohnung: der Sender stimmt die Waffe (%s)" % w.anzeige_name())
-		w.resonanz_setzen(alt_art, alt_stufe)
+		pruefe(w.stufe == alt_stufe + 1 or alt_stufe >= Waffenleiter.STUFEN, "Belohnung: der Sender hebt die Waffe um eine Stufe (%s)" % w.anzeige_name())
+		w.stufe_setzen(alt_art, alt_stufe)
 	sp.global_position = vorher
 	sp.reset_physics_interpolation()
 
@@ -4839,6 +4893,77 @@ func teste_rohrpost_und_anzug(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return st._injektor_stoff.emission_energy_multiplier < 0.5, 1.0),
 		"verbrauchter Injektor leuchtet am Anzug nicht mehr")
 	await teste_anzug_am_koerper(sp)
+
+
+## Anzugraum: Anzuggerüst (Show beim Laden des Prallschilds), Mark-Leiter und Röhren, Schubstand, Drohnen-Dock,
+## Prüfstrecke (die Zeitmessung selbst prüft test_logik).
+func teste_anzugraum(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var g := st.geruest if st else null
+	pruefe(g != null and b.anker.get("anzuggeruest") == g, "vor der Anzugstation steht das Anzuggerüst")
+	if g == null:
+		return
+	var karte := b.get_world_3d().navigation_map
+	var mitte := g.global_position
+	var nah := NavigationServer3D.map_get_closest_point(karte, mitte)
+	pruefe(Vector2(nah.x - mitte.x, nah.z - mitte.z).length() < 0.3, "die Plattform des Gerüsts ist begehbar")
+	sp.global_position = mitte + Vector3(0.2, 0.05, 0.1)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	pruefe(g.im_geruest(sp) and not g.laeuft, "wer auf der Plattform steht, steht im Gerüst")
+	pruefe(st.schildkauf.global_position.distance_to(mitte + Vector3(0, 1.3, 0)) < 0.1, "der Prallschild wird im Gerüst geladen")
+	sp.anzug.schild = 0
+	b.konto.gutschrift(Anzug.SCHILD_PREIS)
+	pruefe(st.schildkauf.benutzen(sp) and g.laeuft, "beim Laden des Schilds beginnt die Show der Werkzeugarme")
+	pruefe(not g.aufruesten(sp), "solange sie läuft, beginnt keine zweite")
+	pruefe(await warte_bis(func(): return g._auszug > 0.95, 2.0), "die Arme fahren an den Anzug aus")
+	var spitze := g._werkzeug_ort(0)
+	pruefe(Vector2(spitze.x - sp.global_position.x, spitze.z - sp.global_position.z).length() < 1.0 and spitze.y < 2.0,
+		"der Schweißer arbeitet am Anzug dessen, der im Gerüst steht")
+	pruefe(await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0) and is_zero_approx(g._auszug), "nach der Show hängen die Arme wieder gefaltet unter dem Ring")
+	# Mark-Leiter und Röhren (Haken für Mark II bis V)
+	pruefe(st.mark == 1 and st._roehren.size() == 4 and not st.roehre_frei(2), "vier Röhren zeigen Mark II bis V hinter Milchglas")
+	st.mark_setzen(3)
+	var klar: StandardMaterial3D = st._roehren[3].glas
+	var milch: StandardMaterial3D = st._roehren[4].glas
+	pruefe(g.mark == 3 and klar.albedo_color.a < 0.2 and milch.albedo_color.a > 0.4, "mark_setzen(3): Leiter bis III, Röhren II und III werden klar")
+	pruefe(g._lampen[2].emission_energy_multiplier > 2.0 and is_zero_approx(g._lampen[4].emission_energy_multiplier), "die Mark-Leiter leuchtet bis zur Stufe")
+	st.mark_setzen(1)
+	pruefe(g.markkauf != null and not g.markkauf.aktiv, "der Kaufpunkt für die Aufrüstung wartet abgeschaltet auf Mark II")
+	# Schubstand: Probelauf, dann kühlen die Düsen
+	var stand: Schubstand = b.anker.get("schubstand")
+	pruefe(stand != null and stand.bereit() and stand.kauf.benutzen(sp) and stand.laeuft, "Probelauf am Schubstand zündet")
+	if stand:
+		pruefe(not stand.bereit() and stand.kauf.hindernis(sp) == "Düsen kühlen ab", "danach kühlen die Düsen")
+		pruefe(await warte_bis(func(): return not stand.laeuft, Schubstand.DAUER + 1.0), "der Strahl reißt nach dem Probelauf ab")
+		stand._zeit = Schubstand.DAUER + Schubstand.KUEHLEN
+		pruefe(stand.bereit(), "nach dem Kühlen ist er wieder bereit")
+	# Drohnen-Dock und Prüfstrecke
+	var dock: Drohnendock = b.anker.get("drohnendock")
+	pruefe(dock != null and dock.drohne != null and not dock.kauf.aktiv, "die Schulterdrohne sitzt im Dock (noch ohne Kauf)")
+	if dock:
+		sp.global_position = dock.to_global(Vector3(0, 0.05, 2.5))
+		sp.reset_physics_interpolation()
+		pruefe(await warte_bis(func(): return dock.wach and dock._hub > 0.5, 3.0), "kommt jemand näher, hebt die Drohne ab")
+		dock.abgeben()
+		pruefe(not dock.drohne.visible, "abgeben() nimmt die Drohne aus dem Dock")
+		dock.zurueck()
+	var strecke: Pruefstrecke = b.anker.get("pruefstrecke")
+	pruefe(strecke != null and (BunkerPlan.raum("anzugraum").rechteck as Rect2).has_point(Vector2(strecke.ziel_ort().x, strecke.ziel_ort().z)),
+		"die Prüfstrecke liegt ganz im Anzugraum")
+	if strecke:
+		var weg := NavigationServer3D.map_get_path(karte, mitte, strecke.ziel_ort() + Vector3(0, 0, 1.0), true)
+		pruefe(weg.size() >= 2 and weg[weg.size() - 1].distance_to(strecke.ziel_ort() + Vector3(0, 0, 1.0)) < 0.8, "vom Gerüst führt ein Weg auf die Prüfstrecke")
+		sp.global_position = strecke.start_ort() + Vector3(0, 0.05, 0)
+		sp.reset_physics_interpolation()
+		await warte(0.1)
+		var schritt := (strecke.ziel_ort() - strecke.start_ort()) / 20.0
+		for i in 24:
+			sp.global_position += schritt
+			sp.reset_physics_interpolation()
+			await warte(0.05)
+		pruefe(strecke.bestzeit > 0.5 and not strecke.laeuft, "ein Lauf durch die Tore steht als Bestzeit auf der Tafel (%.2f s)" % strecke.bestzeit)
 
 
 ## Kopflampe als Anzugmodul (am Helm, ohne Akku, die Hand greift an den Kopf, Zombies sehen das Licht) und Prallschild
@@ -7714,6 +7839,7 @@ func teste_bunkerlebt(b: Bunker) -> void:
 
 
 func teste_wegweiser(b: Bunker) -> void:
+	_teste_kampfzeiger(b)
 	var plan := Grubenplan.new(b)
 	b.hud.add_child(plan)
 	var leiste := Zielleiste.new(b, plan)
@@ -7724,14 +7850,17 @@ func teste_wegweiser(b: Bunker) -> void:
 	pruefe(plan.ziel==b.nebenraeume.startwahl[1].global_position,"Weg zur Startkiste")
 	# solange Kapitel 1 der Geschichte „Der Chor“ offen ist, führt es (sonst der Schichtbeginn mit drei Schritten)
 	var chor := b.chor != null and b.chor.aktiv and not b.chor.logik.gebaut_fertig()
+	var frei := b.chor != null and b.chor.schlaeft()   # freie Schicht: Kiste, Marke, Strom, Grubenfunk (freiwillig)
 	var geschichte := b.licht.generator if chor else b.quest.baender[0].global_position
-	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == (4 if chor else 3) and plan.schritte[0][1] == Grubenplan.JETZT,
+	if frei:
+		geschichte = (b.anker.markenbrett as Markenbrett).to_global(Markenbrett.HAKEN)
+	pruefe(plan.kapitel.length() > 0 and plan.schritte.size() == (4 if chor or frei else 3) and plan.schritte[0][1] == Grubenplan.JETZT,
 		"die Leiste zeigt den Anfang mit seinen Schritten (%s)" % [plan.schritte])
 	pruefe(leiste.inhalt().sichtbar and String(leiste.inhalt().titel) != "", "die Zielleiste ist zu sehen")
 	pruefe(not plan.visible, "der Grubenplan ist ab Werk zu")
 	b.nebenraeume.startwahl[0].aktiv = false
 	plan._process(1)
-	pruefe(plan.ziel==geschichte or (chor and plan.ziel.is_finite() and plan.titel != ""),"nach der Kiste zum Hauptschalter (über das nächste Schott) bzw. zum Tonband")
+	pruefe(plan.ziel==geschichte or ((chor or frei) and plan.ziel.is_finite() and plan.titel != ""),"nach der Kiste zum Hauptschalter (über das nächste Schott) bzw. zum Tonband")
 	geschichte = plan.ziel
 	pruefe(plan.schritte[0][1] == Grubenplan.FERTIG and plan.schritte[1][1] == Grubenplan.JETZT, "Startkiste abgehakt, der nächste Schritt ist dran")
 	if plan.neben_titel != "":
@@ -7873,3 +8002,39 @@ func teste_langnacht() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	b.queue_free()
 	await process_frame
+
+
+## Serie und Ausraster als Zeichen unten in der Mitte (ui/kampfzeiger.gd): nur zu sehen, wenn es etwas zu zeigen gibt.
+func _teste_kampfzeiger(b: Bunker) -> void:
+	var zeiger: Kampfzeiger = null
+	for kind in b.hud.get_children():
+		if kind is Kampfzeiger:
+			zeiger = kind
+	pruefe(zeiger != null, "der Kampfzeiger hängt im HUD")
+	if zeiger == null:
+		return
+	var s := b.schicht
+	var w := b.spieler.waffe
+	var alt := {"serie": s.serie, "art": w.resonanz, "stufe": w.stufe, "mutationen": w.mutationen.duplicate(), "ausraster": w.ausraster}
+	s.serie = 0
+	pruefe(not zeiger.stand().serie_sichtbar and not zeiger.stand().ausraster_sichtbar, "ohne Serie und ohne Ausraster zeigt er nichts")
+	s.serie = int(Zweige.SERIE[1][0]) + 2
+	var st := zeiger.stand()
+	pruefe(st.serie_sichtbar and st.serie == s.serie and st.rauten == 2, "Serie: Striche bis zum Stand, zwei Rauten erreicht (%s)" % [st])
+	s.serie = Zweige.serie_voll() + 3
+	pruefe(zeiger.stand().serie == 3 and zeiger.stand().rauten == 0, "nach der vollen Serie zählt die Anzeige von vorn")
+	var ausraster := ""
+	for id: String in Waffenleiter.MUTATIONEN:
+		if int(Waffenleiter.MUTATIONEN[id].platz) == 2:
+			ausraster = id
+	w.stufe_setzen("echo", int(Waffenleiter.MUTATION_AUF[2]), ausraster)
+	w.ausraster = Waffenleiter.AUSRASTER_KILLS / 2
+	st = zeiger.stand()
+	pruefe(st.ausraster_sichtbar and is_equal_approx(float(st.ausraster), 0.5), "Ausraster: der Ring ist halb geladen (%s)" % [st])
+	zeiger._process(0.1)
+	zeiger.queue_redraw()
+	w.stufe_setzen(String(alt.art), int(alt.stufe))
+	w.mutationen.assign(alt.mutationen)
+	w.ausraster = int(alt.ausraster)
+	s.serie = int(alt.serie)
+	pruefe(not zeiger.stand().ausraster_sichtbar, "ohne Mutation auf Stufe IX kein Ring")
