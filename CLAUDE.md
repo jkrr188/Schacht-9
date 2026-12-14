@@ -243,7 +243,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   III, VI und IX wählt man eine Mutation (`MUTATIONEN`, `Waffe.mutationen`, `hat_mutation`), ihre Wirkung steht in `magie/mutation.gd`
   (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird am Stimmpult (`kaufen/resonanzwahl.gd`, Menü
   `kaufen/mutationswahl.gd`); die Zahlen der Leiter sind gemeinsame Zahlen des Umbaus „Langzeitspaß“. Relikte behalten ihre zwei
-  Stufen für Punkte. Sichtkontrolle: `foto.gd pult=0 mutation=0`.
+  Stufen für Punkte. Die Stufen gehören in einer Partie zur Waffenart des Spielers: `Arsenal.gemerkt` hebt Stufe, Resonanz und
+  Mutationen einer abgegebenen Waffe auf und gibt sie zurück, wenn er dieselbe Art wieder nimmt (`tausch_hinweis` für Kaufpunkte).
+  Sichtkontrolle: `foto.gd pult=0 mutation=0`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

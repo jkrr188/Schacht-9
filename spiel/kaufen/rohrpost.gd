@@ -101,11 +101,13 @@ func nehmen(sp: Spieler) -> void:
 	if angebot == "":
 		return
 	_lauf.kill()
+	var hinweis := ""   # Stufen der Waffenleiter bleiben für die abgegebene Waffenart gemerkt (Arsenal.gemerkt)
 	if angebot in Nahkampf.ALLE:
 		sp.nahkampf.geben(angebot, false)
 	else:
+		hinweis = sp.arsenal.tausch_hinweis(Arsenal.daten(angebot))
 		sp.arsenal.geben(Arsenal.daten(angebot))
-	Steuerung.melden(Sprache.t("Rohrpost · %s") % Sprache.t(name_von(angebot)))
+	Steuerung.melden(Sprache.t("Rohrpost · %s") % Sprache.t(name_von(angebot)) + ("" if hinweis == "" else " · " + hinweis))
 	_abschliessen()
 
 

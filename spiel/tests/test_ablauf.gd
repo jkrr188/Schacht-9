@@ -3728,6 +3728,30 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher   # die Statistik am Ende zählt nur den Kill aus teste_welle
 	k.strom_da = strom
 	b.regie.set_physics_process(true)
+	# Waffentausch: Stufe, Resonanz und Mutationen bleiben für die Waffenart gemerkt und kommen mit ihr zurück
+	var ars := sp.arsenal
+	var eigene := Arsenal.kennung(sp.waffe.daten)
+	var fremde: Array = Arsenal.ALLE.filter(func(id: String): return id not in ars.namen())
+	while ars.weicht(Arsenal.daten(fremde[0])) == null:
+		ars.geben(Arsenal.daten(fremde.pop_front()), false)   # freie Plätze füllen
+	ars.wechseln(ars.namen().find(eigene))
+	sp.waffe.stufe_setzen("echo", 5)
+	sp.waffe.stufe_setzen("echo", 6, "rausch")
+	var tafel := Wandkauf.new().fuer_waffe(Arsenal.daten(fremde[0]), null)
+	b.add_child(tafel)
+	tafel.vorbereiten(sp)
+	pruefe(tafel.text.ends_with("Stufe VI bleibt gemerkt"), "die Tafel sagt, dass die Stufe gemerkt bleibt (%s)" % tafel.text)
+	pruefe(tafel.benutzen(sp) and ars.gemerkte_stufe(Arsenal.daten(eigene)) == 6 and sp.waffe.stufe == 0 and not ars.hat(Arsenal.daten(eigene)),
+		"Tausch an der Wand: Stufe VI ist für die Waffenart gemerkt")
+	var zurueck := Wandkauf.new().fuer_waffe(Arsenal.daten(eigene), null)
+	b.add_child(zurueck)
+	zurueck.vorbereiten(sp)
+	pruefe(zurueck.text.contains("kommt mit Stufe VI zurück"), "ihre Tafel kündigt die Stufe an (%s)" % zurueck.text)
+	pruefe(zurueck.benutzen(sp) and sp.waffe.stufe == 6 and sp.waffe.resonanz == "echo" and sp.waffe.hat_mutation("rausch") and sp.waffe.resonanz_stufe == 2
+		and ars.gemerkte_stufe(Arsenal.daten(eigene)) == 0, "dieselbe Art wieder genommen: Echo VI mit Rausch ist zurück (%s)" % sp.waffe.anzeige_name())
+	sp.waffe.resonanz_setzen("", 0)
+	tafel.queue_free()
+	zurueck.queue_free()
 
 
 func teste_strom(b: Bunker) -> void:
