@@ -87,6 +87,7 @@ func _fotos(ordner: String, wahl: Dictionary) -> void:
 					hoehe = abstand * gruppe.size()
 				var b: Array = BLICKE.get(blick, BLICKE.seite)
 				var kasten: AABB = Bau.umriss(waffen[0]._modell)
+				kasten = kasten.expand(Vector3(kasten.end.x + 0.75, kasten.get_center().y, 0.0))   # Ausbauteile ragen vorn über den Lauf hinaus
 				var skala: float = waffen[0].daten.skala
 				var laenge: float = kasten.size.x * skala + 0.08
 				kamera.size = maxf(hoehe + 0.06, laenge * 9.0 / 16.0 * 1.12) if wahl.has("breit") else laenge * 9.0 / 16.0 * 1.15

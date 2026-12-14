@@ -391,7 +391,7 @@ def kristallader(w):
 
 
 def stempeluhr(w):
-    """Ausbau 3: Stempeluhr links am Gehäuse (Zeiger = Trefferserie), darüber der Kartenschlitz mit der Stempelkarte."""
+    """Ausbau 3: Stempeluhr links am Gehäuse (Zeiger = Trefferserie), daneben der Kartenschlitz mit der Stempelkarte."""
     mx, my, z = 0.3, 0.1, -0.205
     w.bolzen(mx, my, z - 0.03, 0.2, 0.06, "messing", n=28, kopf=0.012)                    # Gehäuse der Uhr
     w.bolzen(mx, my, z - 0.062, 0.168, 0.008, "email", n=28)                              # Zifferblatt
@@ -408,11 +408,12 @@ def stempeluhr(w):
              z=z - 0.076, fase=0.0)
     w.bolzen(mx, my, z - 0.078, 0.022, 0.014, "messing", n=10, kopf=0.004)
     w.gruppe("fest")
-    # Kartenschlitz über der Uhr, die Karte schlägt bei jedem Schuss
-    w.kasten(0.12, 0.48, 0.3, 0.42, 0.07, "dunkel", z=z - 0.03, fase=0.012)
+    # Kartenschlitz neben der Uhr, die Karte schlägt bei jedem Schuss
+    # (neben der Uhr und unter der Visierlinie, sonst steht die Karte beim Zielen im Bild)
+    w.kasten(0.56, 0.92, 0.1, 0.22, 0.07, "dunkel", z=z - 0.03, fase=0.012)
     w.gruppe("stoss", (0.0, 0.0, 0.0))
-    w.kasten(0.16, 0.44, 0.4, 0.5, 0.012, "email", z=z - 0.03, fase=0.002)
-    w.kasten(0.2, 0.4, 0.44, 0.46, 0.014, "rot", z=z - 0.03, fase=0.0)
+    w.kasten(0.6, 0.88, 0.2, 0.3, 0.012, "email", z=z - 0.03, fase=0.002)
+    w.kasten(0.64, 0.84, 0.24, 0.26, 0.014, "rot", z=z - 0.03, fase=0.0)
     w.gruppe("fest")
 
 
