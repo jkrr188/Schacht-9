@@ -7,7 +7,8 @@ schaltet oder umgefärbt wird, ist ein eigener Stoff:
     stoff-markise (Tuch der Bude, je Bude eine Farbe) · leucht-bude (Hängelampe) · leucht-auslage (Licht im Wagenbauch) ·
     leucht-kette (Birne der Lichterkette) · leucht-kaefig (Lampe im Käfigdach) · leucht-ecke-rot / leucht-ecke-blau
     (Lampen über den beiden Toren und am Wettstand) · leucht-stuhl, leucht-implantat (der Stuhl) · leucht-warnung
-    (Tor-Uhr, Tresortür).
+    (Tor-Uhr, Tresortür) · leucht-bar (Rückwand der Bar) · leucht-kasse (Wechselstube) · leucht-presse
+    (Kristallkammer der Übertaktung).
 """
 
 from __future__ import annotations
@@ -43,6 +44,10 @@ L_BLAU = Stoff("leucht-ecke-blau", (0.2, 0.55, 1.0), 0.3, 0.0, 1.8)
 L_STUHL = Stoff("leucht-stuhl", (0.7, 0.45, 1.0), 0.3, 0.0, 2.0)
 L_IMPLANTAT = Stoff("leucht-implantat", (0.5, 1.0, 0.8), 0.3, 0.0, 1.6)
 L_WARN = Stoff("leucht-warnung", (1.0, 0.2, 0.08), 0.3, 0.0, 2.0)
+
+L_BAR = Stoff("leucht-bar", (1.0, 0.55, 0.15), 0.3, 0.0, 1.6)
+L_KASSE = Stoff("leucht-kasse", (0.55, 0.95, 1.0), 0.3, 0.0, 1.6)
+L_PRESSE = Stoff("leucht-presse", (1.0, 0.5, 0.15), 0.3, 0.0, 2.2)
 
 KAEFIG_RADIUS = 3.6      ## dieselbe Zahl in boersenbau.gd (Kollision, Wege der Kämpfer)
 TOR_WINKEL = 11.0        ## halbe Breite eines Tors in Grad
@@ -490,3 +495,151 @@ def boerse_tresortuer():
     K(m, 0.5, 0.16, 0.16, 0, 2.86, 0.1, STAHL_DUNKEL, 0.012)
     K(m, 0.36, 0.09, 0.03, 0, 2.86, 0.19, L_WARN, 0.006)
     m.fertig(verdeckung=0.7, boden=True, wand=0.0, weite=0.5, strahlen=20)
+
+
+# --- Bar, Wechselstube, Übertaktung ----------------------------------------------------------------------------------
+
+@modell
+def boerse_bar():
+    """Bar an der Wand, 4,4 m breit: Tresen aus Wagenblech mit Bohlenplatte und Fußstange (Vorderkante z = 1,5; Platte
+    auf 1,1), dahinter an der Wand (z = 0) das Flaschenbord vor einer leuchtenden Blechwand, Zapfhahn, vier Gläser
+    für die vier Drinks (x = −1,35 / −0,45 / 0,45 / 1,35), Blechdach an Ketten. Gäste stehen bei +z."""
+    m = Modell("boerse_bar")
+    K(m, 4.4, 1.04, 0.55, 0, 0, 1.2, WAGEN, 0.012, boden=True)
+    for i in range(9):
+        K(m, 0.05, 1.0, 0.03, -2.0 + i * 0.5, 0.02, 1.48, WAGEN_ALT, 0.008, boden=True)
+        if i < 8:
+            _niete(m, -1.75 + i * 0.5, 0.9, 1.478)
+    K(m, 4.6, 0.07, 0.75, 0, 1.04, 1.2, HOLZ, 0.012, boden=True)
+    K(m, 4.62, 0.035, 0.03, 0, 1.075, 1.58, MESSING, 0.006)
+    m.rohr([G(-2.1, 0.22, 1.62), G(2.1, 0.22, 1.62)], 0.022, MESSING, 8)
+    for x in (-2.0, -0.7, 0.7, 2.0):
+        m.rohr([G(x, 0.22, 1.62), G(x, 0.22, 1.48)], 0.014, MESSING, 6)
+    for i, x in enumerate((-1.35, -0.45, 0.45, 1.35)):
+        m.zylinder(0.045, 0.13, G(x, 1.11, 1.25), GLAS, 10, radius_oben=0.055)
+        K(m, 0.2, 0.012, 0.14, x, 1.11, 1.02, SCHIEFER, 0.002, boden=True, dreh=(-60, 0, 0))
+    # Zapfsäule und Kasse
+    m.zylinder(0.06, 0.34, G(1.95, 1.11, 1.1), MESSING, 12, fase=0.01)
+    m.rohr([G(1.95, 1.4, 1.1), G(1.95, 1.4, 1.26), G(1.95, 1.33, 1.26)], 0.014, MESSING, 6)
+    K(m, 0.03, 0.14, 0.03, 1.95, 1.45, 1.1, HOLZ_DUNKEL, 0.008, boden=True)
+    # Rückwand: leuchtendes Blech, zwei Borde mit Flaschen, Rahmen aus Grubenholz
+    K(m, 4.2, 1.5, 0.03, 0, 1.0, 0.03, L_BAR, 0.0, boden=True)
+    K(m, 4.4, 1.0, 0.36, 0, 0, 0.18, HOLZ_DUNKEL, 0.012, boden=True)
+    for i in range(6):
+        K(m, 0.62, 0.74, 0.02, -1.75 + i * 0.7, 0.12, 0.365, HOLZ, 0.012, boden=True)
+    for y in (1.0, 1.5, 2.0):
+        K(m, 4.3, 0.035, 0.24, 0, y, 0.14, HOLZ, 0.006, boden=True)
+    for y in (1.035, 1.535):
+        x = -2.05
+        while x < 2.0:
+            sorte = m.zufall.choice((FLASCHE_GRUEN, FLASCHE_BRAUN, FLASCHE_BRAUN, MESSING))
+            h = m.zufall.uniform(0.2, 0.3)
+            m.zylinder(0.036, h, G(x, y, 0.15), sorte, 10, fase=0.008)
+            m.zylinder(0.013, 0.09, G(x, y + h, 0.15), sorte, 8, fase=0.0)
+            x += m.zufall.uniform(0.1, 0.19)
+    for s in (-1, 1):
+        K(m, 0.14, 2.75, 0.14, s * 2.2, 0, 0.1, HOLZ_DUNKEL, 0.012, boden=True)
+    K(m, 4.7, 0.16, 0.16, 0, 2.6, 0.1, HOLZ_DUNKEL, 0.012, boden=True)
+    # Vordach aus Wellblech an zwei Ketten
+    K(m, 4.8, 0.03, 1.9, 0, 2.95, 0.95, ROST, 0.004, dreh=(8, 0, 0))
+    for i in range(16):
+        K(m, 0.06, 0.045, 1.9, -2.33 + i * 0.31, 2.965, 0.95, WAGEN_ALT, 0.014, dreh=(8, 0, 0))
+    for s in (-1, 1):
+        m.rohr([G(s * 2.2, 2.74, 0.12), G(s * 2.2, 2.84, 1.8)], 0.012, STAHL, 6)
+    for x in (-1.3, 0.0, 1.3):
+        m.rohr([G(x, 2.85, 1.3), G(x, 2.5, 1.3)], 0.006, SCHWARZ, 4)
+        m.zylinder(0.14, 0.09, G(x, 2.42, 1.3), LACK_GRUEN, 14, radius_oben=0.04)
+        m.kugel(0.04, G(x, 2.41, 1.3), L_BUDE, 8)
+    m.fertig(verdeckung=0.7, boden=True, wand=0.0, weite=0.5, strahlen=24)
+
+
+@modell
+def boerse_wechselstube():
+    """Wechselstube: Kassenhäuschen aus Stahlblech an der Wand (2,0 breit, 1,3 tief, 2,7 hoch), Schalterfenster mit
+    Gitterstäben und Durchreiche (Mitte y = 1,3; z = 1,3), Kurstafel darüber (Mitte y = 2,25; z = 1,33; 1,5 × 0,5),
+    innen kaltes Licht, Waage und Kristallschale auf dem Brett, Panzerschrank. Kunden stehen bei +z."""
+    m = Modell("boerse_wechselstube")
+    K(m, 2.0, 2.6, 0.05, 0, 0, 1.28, WAGEN, 0.01, boden=True)
+    for s in (-1, 1):
+        K(m, 0.05, 2.6, 1.3, s * 0.98, 0, 0.65, WAGEN, 0.01, boden=True)
+        K(m, 0.09, 2.66, 0.09, s * 0.98, 0, 1.28, STAHL_DUNKEL, 0.01, boden=True)
+        for y in (0.25, 0.9, 1.9, 2.45):
+            _niete(m, s * 0.9, y, 1.31)
+    K(m, 2.12, 0.07, 1.42, 0, 2.6, 0.68, ROST, 0.01, boden=True)
+    # Fenster: dunkle Öffnung mit Licht dahinter, Stäbe, Brett
+    K(m, 1.3, 0.85, 0.02, 0, 0.95, 1.315, L_KASSE, 0.0, boden=True)
+    K(m, 1.42, 0.08, 0.08, 0, 1.8, 1.31, STAHL_DUNKEL, 0.008, boden=True)
+    K(m, 1.42, 0.08, 0.08, 0, 0.9, 1.31, STAHL_DUNKEL, 0.008, boden=True)
+    for i in range(7):
+        if i == 3:
+            m.zylinder(0.012, 0.5, G(0, 1.3, 1.32), STAHL_HELL, 6)
+            continue
+        m.zylinder(0.012, 0.86, G(-0.54 + i * 0.18, 0.95, 1.32), STAHL_HELL, 6)
+    K(m, 1.5, 0.05, 0.42, 0, 0.92, 1.42, HOLZ, 0.008, boden=True)
+    m.zylinder(0.13, 0.03, G(-0.35, 0.97, 1.48), MESSING, 16, radius_oben=0.16)
+    for k in range(3):
+        K(m, 0.05, 0.07, 0.05, -0.38 + k * 0.04, 0.99, 1.47 + (k % 2) * 0.03, L_KASSE, 0.012, boden=True, dreh=(0, 30 * k, 0))
+    # Waage
+    K(m, 0.2, 0.03, 0.1, 0.35, 0.97, 1.46, MESSING, 0.006, boden=True)
+    m.zylinder(0.01, 0.2, G(0.35, 1.0, 1.46), MESSING, 6)
+    K(m, 0.3, 0.012, 0.012, 0.35, 1.2, 1.46, MESSING, 0.002)
+    for s in (-1, 1):
+        m.zylinder(0.05, 0.008, G(0.35 + s * 0.14, 1.1, 1.46), MESSING, 10)
+        m.rohr([G(0.35 + s * 0.14, 1.2, 1.46), G(0.35 + s * 0.14, 1.11, 1.46)], 0.003, STAHL, 4)
+    # Kurstafel
+    K(m, 1.6, 0.6, 0.04, 0, 1.95, 1.31, HOLZ_DUNKEL, 0.008, boden=True)
+    K(m, 1.5, 0.5, 0.01, 0, 2.0, 1.332, SCHIEFER, 0.0, boden=True)
+    m.rohr([G(0, 2.67, 1.2), G(0, 2.85, 1.45), G(0, 2.75, 1.65)], 0.014, STAHL, 6, glatt=3)
+    m.zylinder(0.14, 0.09, G(0, 2.64, 1.65), LACK_GRUEN, 14, radius_oben=0.04)
+    m.kugel(0.04, G(0, 2.63, 1.65), L_BUDE, 8)
+    m.fertig(verdeckung=0.7, boden=True, wand=0.0, weite=0.5, strahlen=24)
+
+
+@modell
+def boerse_presse():
+    """Übertaktung: Kristallpresse, 3,3 m hoch. Gussrahmen mit zwei Säulen (x = ±0,8), Amboss mit Waffenmulde auf 1,0,
+    oben der Zylinder; der Stempel ist ein eigenes Teil (fährt von y = 2,1 auf 1,3). Links die Kristallkammer hinter
+    Glas (leucht-presse), rechts Pult mit Hebel und Manometer (Mitte x = 1,35; y = 1,35). Warnstreifen am Sockel.
+    Bediener steht bei +z."""
+    m = Modell("boerse_presse")
+    K(m, 2.4, 0.3, 1.5, 0, 0, 0, STAHL_DUNKEL, 0.02, boden=True)
+    for x in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        K(m, 0.25, 0.26, 0.01, x, 0.02, 0.755, LACK_GELB if int(x * 2) % 2 == 0 else SCHWARZ, 0.0, boden=True)
+    K(m, 1.2, 0.7, 1.0, 0, 0.3, 0, WAGEN, 0.03, boden=True)
+    K(m, 0.9, 0.08, 0.7, 0, 1.0, 0, STAHL_HELL, 0.012, boden=True)
+    K(m, 0.7, 0.03, 0.16, 0, 1.08, 0.0, SCHWARZ, 0.006, boden=True)
+    for s in (-1, 1):
+        m.zylinder(0.11, 2.5, G(s * 0.8, 0.3, 0), STAHL_HELL, 16, fase=0.01)
+        m.zylinder(0.17, 0.14, G(s * 0.8, 0.3, 0), STAHL_DUNKEL, 16, fase=0.02)
+        m.zylinder(0.17, 0.14, G(s * 0.8, 2.56, 0), STAHL_DUNKEL, 16, fase=0.02)
+    K(m, 2.1, 0.5, 1.0, 0, 2.7, 0, WAGEN, 0.04, boden=True)
+    for x in (-0.85, -0.55, 0.55, 0.85):
+        _niete(m, x, 2.95, 0.505)
+    m.zylinder(0.3, 0.35, G(0, 2.35, 0), STAHL_DUNKEL, 20, fase=0.02)
+    m.zylinder(0.24, 0.3, G(0, 3.2, 0), STAHL_DUNKEL, 18, fase=0.03)
+    m.rohr([G(0.2, 3.4, 0), G(0.9, 3.4, 0), G(1.35, 3.0, -0.2), G(1.35, 1.6, -0.3)], 0.035, KUPFER, 8, glatt=3)
+    # Kristallkammer links
+    K(m, 0.5, 1.1, 0.5, -1.45, 0.3, 0.2, STAHL_DUNKEL, 0.02, boden=True)
+    K(m, 0.36, 0.7, 0.02, -1.45, 0.55, 0.455, L_PRESSE, 0.0, boden=True)
+    for i in range(4):
+        K(m, 0.02, 0.74, 0.03, -1.6 + i * 0.1, 0.53, 0.47, STAHL, 0.004, boden=True)
+    m.rohr([G(-1.45, 1.4, 0.2), G(-1.45, 1.7, 0.2), G(-0.9, 1.9, 0.1)], 0.03, KUPFER, 8, glatt=3)
+    # Pult rechts
+    K(m, 0.5, 1.15, 0.45, 1.35, 0.3, 0.25, WAGEN, 0.02, boden=True)
+    K(m, 0.46, 0.04, 0.42, 1.35, 1.44, 0.27, STAHL_DUNKEL, 0.008, boden=True, dreh=(18, 0, 0))
+    _uhr(m, 1.35, 1.75, 0.2, 0.13)
+    m.rohr([G(1.35, 1.45, -0.1), G(1.35, 1.62, -0.05)], 0.018, STAHL, 6)
+    K(m, 0.04, 0.04, 0.24, 1.2, 1.5, 0.38, STAHL_HELL, 0.006, dreh=(-40, 0, 0))
+    m.kugel(0.04, G(1.2, 1.6, 0.47), LACK_ROT, 10)
+    m.kugel(0.03, G(1.5, 1.52, 0.38), L_WARN, 8)
+    m.fertig(verdeckung=0.7, boden=True, weite=0.5, strahlen=24)
+
+
+@modell
+def boerse_presse_stempel():
+    """Stempel der Presse: Kolbenstange und Stempelplatte, Ursprung an der Unterkante der Platte."""
+    m = Modell("boerse_presse_stempel")
+    K(m, 0.8, 0.14, 0.6, 0, 0, 0, STAHL_HELL, 0.015, boden=True)
+    K(m, 1.5, 0.1, 0.3, 0, 0.14, 0, STAHL_DUNKEL, 0.012, boden=True)
+    m.zylinder(0.12, 1.2, G(0, 0.24, 0), CHROM, 16, fase=0.0)
+    m.fertig(verdeckung=0.3, boden=False, strahlen=10)

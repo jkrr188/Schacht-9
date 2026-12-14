@@ -397,7 +397,7 @@ func _handel() -> void:
 		b.konto.stand < 150,_geruecht)
 	var laeuft := lieferung >= 0
 	_angebot(g,"Rohrpost-Bestellung",tr("Bestellung läuft bereits") if laeuft else tr("Kommt zur nächsten Welle an die Rohrpost."),"rohrpost",
-		Auslage.MESSING,[_p(1400)],[_k(4)],b.konto.stand < 1400,_bestellen,laeuft)
+		Auslage.MESSING,[_p(_postpreis())],[_k(4)],b.konto.stand < _postpreis(),_bestellen,laeuft)
 	if kr < 2 and meldung.get_child_count() == 0:
 		_melden(tr("Siegel 09 · ohne Kristalle? Auftrag annehmen oder Rohrpost bestellen."),0)
 
@@ -657,10 +657,21 @@ func _lohn() -> void:
 	_melden(tr("Abgemacht."),1,[["punkte",Auslage.PUNKTE,"+1500",Auslage.BEKOMMEN],["stern",Auslage.STERN,"+2",Auslage.BEKOMMEN]])
 
 
+## Die Rohrpost liefert vier Kristalle zum Kurs der Wechselstube (Boerse.wechselpreis) und zählt dort mit.
+func _werk() -> Boersenwerk:
+	return b.nebenraeume.boerse.werk if b.nebenraeume and b.nebenraeume.boerse else null
+
+
+func _postpreis() -> int:
+	return Boerse.wechselpreis_fuer(_werk().gewechselt if _werk() else 0,4)
+
+
 func _bestellen() -> void:
 	if lieferung >= 0:
 		menue("bajo",tr("Bestellung läuft bereits"),false)
-	elif b.konto.ausgeben(1400):
+	elif b.konto.ausgeben(_postpreis()):
+		if _werk():
+			_werk().gewechselt += 4
 		lieferung = b.regie.welle+1
 		menue("bajo",tr("Nächste Welle an der Rohrpost abholen."))
 	else:

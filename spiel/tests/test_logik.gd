@@ -3470,9 +3470,34 @@ func teste_boerse() -> void:
 	pruefe(Boerse.warnung(61.0, 59.9) == 60 and Boerse.warnung(59.9, 59.0) == 0 and Boerse.warnung(10.1, 9.9) == 10 and Boerse.warnung(240.0, 239.0) == 0,
 		"Warnungen bei 60, 30 und 10 Sekunden, jede einmal")
 	for t: String in ["Das Tor hält noch %d Sekunden", "Das Tor ist auf. Bajo wirft dich raus.", "Tor zu · ab nächster Welle", "Bajos Ware", "Bajos Aufträge",
-			"Der Stuhl · Implantate", "Kopfgeld annehmen · 3 Spezialgegner für 3200 Punkte", "Kopfgeld läuft · %d / 3", "DAS TOR HÄLT", "WARE", "AUFTRÄGE",
+			"Der Stuhl · Implantate", "Kopfgeld für die nächste Welle annehmen", "Kopfgeld läuft · %d / %d", "WECHSELSTUBE", "ÜBERTAKTUNG", "Übertakten auf %s · %d ◆ · %d %% platzen", "Wetterschnaps", "Kopfjäger", "DAS TOR HÄLT", "WARE", "AUFTRÄGE",
 			"DER STUHL", "drei Stück. raus geht keins.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT"]:
 		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
+	# Wechselstube: 2000 für den ersten, jeder weitere 250 mehr
+	pruefe(Boerse.wechselpreis(0) == 2000 and Boerse.wechselpreis(1) == 2250 and Boerse.wechselpreis(4) == 3000, "Kurs der Wechselstube steigt je Kristall um 250")
+	pruefe(Boerse.wechselpreis_fuer(0, 4) == 9500 and Boerse.wechselpreis_fuer(4, 4) == 13500, "die Rohrpost zahlt denselben Kurs für vier am Stück")
+	# Übertaktung: XI, XII, XIII für 40, 55, 70 Kristalle, 15, 25, 35 % platzen
+	pruefe(Boerse.uebertakt_max() == 3 and Boerse.uebertakt_kristalle(0) == 40 and Boerse.uebertakt_kristalle(1) == 55 and Boerse.uebertakt_kristalle(2) == 70
+		and Boerse.uebertakt_kristalle(3) == 0, "Übertaktung kostet 40, 55, 70 Kristalle")
+	pruefe(Boerse.platzt(0, 0.149) and not Boerse.platzt(0, 0.151) and Boerse.platzt(1, 0.249) and not Boerse.platzt(2, 0.351), "sie platzt zu 15, 25 und 35 %")
+	pruefe(is_equal_approx(Boerse.uebertakt_schaden(0), 1.0) and Boerse.uebertakt_schaden(1) > 1.15 and Boerse.uebertakt_schaden(3) > Boerse.uebertakt_schaden(2)
+		and Boerse.uebertakt_schaden(2) > Boerse.uebertakt_schaden(1), "jede Stufe über X schlägt härter zu")
+	pruefe(Boerse.UEBERTAKT_FALL == 8 and Boerse.UEBERTAKT_ROEMISCH[3] == "XIII", "geplatzt fällt sie auf VIII, Ende ist XIII")
+	# Bar
+	for id: String in Boerse.DRINKS:
+		var d: Dictionary = Boerse.DRINKS[id]
+		pruefe(Englisch.TEXTE.has(String(d.name)) and Englisch.TEXTE.has(String(d.zeile)) and int(d.kristalle) >= 1, "Drink „%s“ ist übersetzt und kostet Kristalle" % d.name)
+	pruefe(Boerse.drink("steiger").schaden > 1.0 and Boerse.drink("wetterschnaps").tempo > 1.0 and Boerse.drink("flinke_finger").nachladen < 1.0, "drei Drinks, drei Wirkungen")
+	pruefe(Boerse.drink("hausbrand", 0.1) == Boerse.KATER and Boerse.KATER.tempo < 1.0, "Hausbrand: Pech ist der Kater")
+	pruefe(is_equal_approx(Boerse.drink("hausbrand", 0.31).tempo, 1.24) and is_equal_approx(Boerse.drink("hausbrand", 0.6).schaden, 1.4)
+		and is_equal_approx(Boerse.drink("hausbrand", 0.99).nachladen, 0.6), "Hausbrand: Glück ist ein anderer Drink doppelt stark")
+	# Kopfgeld
+	var arten := {}
+	for w in 6:
+		var s: Dictionary = Boerse.kopfgeld(w)
+		arten[s.id] = true
+		pruefe(Englisch.TEXTE.has(String(s.name)) and Englisch.TEXTE.has(String(s.zeile)) and int(s.lohn) > Boerse.KOPFGELD_PFAND, "Steckbrief „%s“ lohnt sich" % s.name)
+	pruefe(arten.size() == Boerse.KOPFGELD.size(), "jede Welle hängt ein anderer Steckbrief aus")
 
 
 func teste_schleusen() -> void:

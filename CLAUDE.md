@@ -276,5 +276,9 @@ Lichterketten. Modelle in `blender/bunker/boerse.py`. Die `Toruhr` (`markt/toruh
 `Boerse.TOR_ZEIT` offen, läuft nur, solange jemand in der Halle steht und die Regie läuft, wirft dann hinaus und sperrt den Einlass
 bis zur nächsten Welle. Räume, die sich auf einer Etage berühren, bekommen von selbst einen Durchgang: Die Halle berührt darum
 keinen. `Nebenraeume._im_markt` prüft auch die Höhe (darüber liegt die Chefetage). `Boersenbau` setzt `nr` am Ende von `bauen` auf
-null (sonst Kreis mit `Nebenraeume.boerse`, Lecks beim Beenden). Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued toruhr=45`
+null (sonst Kreis mit `Nebenraeume.boerse`, Lecks beim Beenden). Geschäfte ohne Menü führt das `Boersenwerk`
+(`markt/boersenwerk.gd`, `boerse.werk`, nur im Wellenmodus, Zahlen in `Boerse`): Wechselstube (`wechselpreis`, Bajos Rohrpost zahlt
+denselben Kurs), Bar (ein Drink bis zum Ende der nächsten Welle über `sprint_faktor`/`schaden_faktor`/`nachlade_faktor`), Presse
+(`Waffe.uebertakt` 0–3 über Stufe X, `uebertakt_setzen`, platzt = zurück auf `UEBERTAKT_FALL`) und das Kopfgeld für die nächste
+Welle (Steckbrief je Welle, Pfand). Tests würfeln nicht (`werk.wurf_fest`). Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse toruhr=45`
 (im Kompatibilitäts-Renderer reichen die Lampen je Objekt nicht: fürs Foto `rendering/limits/opengl/max_lights_per_object=48` in einer `override.cfg`).

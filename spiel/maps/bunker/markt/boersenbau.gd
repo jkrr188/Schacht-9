@@ -33,6 +33,13 @@ var stuhl: Kaufpunkt
 var kopfgeld: Kaufpunkt
 var heilung: Kaufpunkt
 var wetttafel: Label3D
+var werk: Boersenwerk          ## Wechselstube, Bar, Presse, Kopfgeld je Welle (nur im Wellenmodus)
+var wechsel: Kaufpunkt
+var drinks := {}               ## Kennung → Kaufpunkt
+var presse: Kaufpunkt
+var kurstafel: Label3D
+var steckbrief: Label3D
+var _stempel: Node3D
 
 
 func bauen(n: Nebenraeume) -> void:
@@ -44,7 +51,13 @@ func bauen(n: Nebenraeume) -> void:
 	_grube()
 	_buden()
 	_stuhl()
+	if Steuerung.modus == Steuerung.WELLEN:
+		werk = Boersenwerk.new().einrichten(bunker)
+		bunker.add_child(werk)
 	_kopfgeld()
+	_wechselstube()
+	_bar()
+	_presse()
 	_tresor()
 	_ketten()
 	nr = null   # nur für den Bau: Nebenraeume hält die Börse, nicht umgekehrt (sonst bleibt beides im Speicher)
@@ -206,15 +219,117 @@ func _kopfgeld() -> void:
 		_schild("GESUCHT", wand + Vector3(x, 1.72, -0.052), Vector3.FORWARD, 0.0009, tinte, "druck")
 		_schild(namen[i], wand + Vector3(x, 1.1, -0.052), Vector3.FORWARD, 0.00058, tinte, "druck")
 	_schein(wand + Vector3(0, 2.3, -1.1), GLUEHEN, 2.4, 6.0)
-	if Steuerung.modus != Steuerung.WELLEN:
+	if werk == null:
 		return
-	kopfgeld = _punkt(wand + Vector3(0, 1.35, -0.4), Sprache.t("Kopfgeld annehmen · 3 Spezialgegner für 3200 Punkte"), 0, 2.2)
-	kopfgeld.pruefung = func(_sp: Spieler) -> String:
-		return (Sprache.t("Kopfgeld läuft · %d / 3") % bunker.nacht.beute) if bunker.nacht.jagd else ""
-	kopfgeld.benutzt.connect(func(_sp: Spieler):
-		bunker.nacht.jagd = true
-		bunker.nacht.beute = 0
-		bunker.hud.ansage(Sprache.t("Kopfgeld läuft · %d / 3") % 0, Color(0.95, 0.85, 0.6)))
+	steckbrief = _tafeltext("", wand + Vector3(0, 0.84, -0.3), Vector3.FORWARD, 0.0011, Color(0.95, 0.85, 0.6))
+	kopfgeld = _punkt(wand + Vector3(0, 1.35, -0.4), Sprache.t("Kopfgeld für die nächste Welle annehmen"), 0, 2.2)
+	kopfgeld.pruefung = func(_sp: Spieler) -> String: return werk.kopfgeld_hindernis()
+	kopfgeld.benutzt.connect(func(sp: Spieler):
+		werk.kopfgeld_annehmen(sp)
+		tafeln())
+
+
+## Eine Zeile Kreide, die sich im Spiel ändert (Kurs, Steckbrief): Label3D in der Schrift der Schilder.
+func _tafeltext(text: String, ort: Vector3, normale: Vector3, groesse: float, farbe: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 96
+	l.pixel_size = groesse
+	l.layers = bau.ebene
+	l.shaded = false
+	l.double_sided = false
+	Schilder.gestalten(l, "kreide", farbe)
+	bunker.add_child(l)
+	l.position = ort
+	l.rotation.y = atan2(normale.x, normale.z)
+	return l
+
+
+## Wechselstube an der Südwand: Punkte gegen Rohkristalle, der Kurs steigt mit jedem Kristall (Boerse.wechselpreis).
+func _wechselstube() -> void:
+	var wand := _wand("s", _r.size.x / 2.0 - 1.5)
+	_req("boerse_wechselstube", wand, 180.0, {"leucht-kasse": Stoffe.leucht(Color(0.35, 0.8, 0.9), 0.7)}, true, Vector3.ONE, AABB(Vector3(-1.0, 0, 0), Vector3(2.0, 2.7, 1.5)))
+	_schild("WECHSELSTUBE", wand + Vector3(0, 3.65, -0.03), Vector3.FORWARD, 0.0021, Color(0.6, 0.95, 1.0, 0.9), "schablone")
+	_schein(wand + Vector3(0, 2.2, -2.2), Color(0.6, 0.9, 1.0), 2.2, 5.5)
+	if werk == null:
+		return
+	kurstafel = _tafeltext("", wand + Vector3(0, 2.25, -1.345), Vector3.FORWARD, 0.0015, KREIDE)
+	wechsel = _punkt(wand + Vector3(0, 1.3, -1.6), Sprache.t("1 Rohkristall kaufen"), 0, 2.1)
+	wechsel.pruefung = func(_sp: Spieler) -> String:
+		return "" if bunker.konto.stand >= werk.wechselpreis() else Sprache.t("Zu wenig Punkte · %d") % werk.wechselpreis()
+	wechsel.benutzt.connect(func(sp: Spieler):
+		werk.wechseln(sp)
+		tafeln())
+	tafeln()
+
+
+## Kurstafel der Wechselstube und Steckbrief der Kopfgeld-Tafel neu schreiben.
+func tafeln() -> void:
+	if werk == null:
+		return
+	if kurstafel:
+		kurstafel.text = Sprache.t("KURS  %d P") % werk.wechselpreis()
+		if wechsel:
+			wechsel.text = Sprache.t("1 Rohkristall kaufen · %d Punkte") % werk.wechselpreis()
+	if steckbrief:
+		var s: Dictionary = werk.steckbrief if not werk.steckbrief.is_empty() else werk.aushang()
+		steckbrief.text = "%s · %s · +%d" % [Sprache.t(String(s.name)), Sprache.t(String(s.zeile)) % int(s.ziel), int(s.lohn)]
+
+
+## Bar an der Südwand: vier Drinks, jeder ein Glas auf dem Tresen. Einer wirkt bis zum Ende der nächsten Welle.
+func _bar() -> void:
+	var wand := _wand("s", _r.size.x / 2.0 + 5.6)
+	_req("boerse_bar", wand, 180.0, {"leucht-bar": Stoffe.leucht(Color(1.0, 0.5, 0.15), 0.8)}, true, Vector3.ONE, AABB(Vector3(-2.3, 0, 0), Vector3(4.6, 2.3, 1.6)))   # hoch genug, dass auf dem Tresen kein Navigationsnetz entsteht
+	for x: float in [-1.9, 0.0, 1.9]:
+		_req("barhocker", wand + Vector3(x, 0, -2.15), x * 40.0)
+	_schild("BAR", wand + Vector3(0, 3.5, -0.4), Vector3.FORWARD, 0.0042, Color(1.0, 0.6, 0.25, 0.95), "hand")
+	_schild("einer reicht. bis nach der Welle.", wand + Vector3(0, 3.08, -0.4), Vector3.FORWARD, 0.0015, KREIDE, "kreide")
+	_schein(wand + Vector3(0, 2.2, -2.3), Color(1.0, 0.6, 0.25), 2.6, 6.5)
+	if werk == null:
+		return
+	var i := 0
+	for id: String in Boerse.DRINKS:
+		var d: Dictionary = Boerse.DRINKS[id]
+		var x := 1.35 - i * 0.9     # das Modell steht um 180° gedreht
+		var k := _punkt(wand + Vector3(x, 1.25, -1.7), "%s · %s · %d ◆" % [Sprache.t(String(d.name)), Sprache.t(String(d.zeile)), int(d.kristalle)], 0, 1.7)
+		k.pruefung = func(_sp: Spieler) -> String: return werk.durst(id)
+		k.benutzt.connect(func(sp: Spieler): werk.trinken(sp, id))
+		drinks[id] = k
+		i += 1
+
+
+## Übertaktung an der Westwand: die Kristallpresse treibt eine Waffe über Stufe X (Boerse.UEBERTAKT_*), sie kann platzen.
+func _presse() -> void:
+	var wand := _wand("w", 9.8)
+	var ort := wand + Vector3(1.2, 0, 0)
+	_req("boerse_presse", ort, 90.0, {}, true, Vector3.ONE, AABB(Vector3(-1.7, 0, -0.75), Vector3(3.4, 3.3, 1.5)))
+	_stempel = Requisit.teil("boerse_presse_stempel", {}, bau.ebene)
+	bunker.add_child(_stempel)
+	_stempel.position = ort + Vector3(0, 2.1, 0)
+	_stempel.rotation.y = PI / 2.0
+	_schild("ÜBERTAKTUNG", ort + Vector3(0.52, 2.95, 0), Vector3.RIGHT, 0.0019, Color(1.0, 0.72, 0.3, 0.95), "schablone")
+	_schein(ort + Vector3(1.6, 2.4, 0), Color(1.0, 0.5, 0.15), 3.0, 6.5)
+	if werk == null:
+		return
+	presse = _punkt(ort + Vector3(0.9, 1.3, -1.35), Sprache.t("Übertakten"), 0, 2.2)
+	presse.pruefung = func(sp: Spieler) -> String:
+		var grund := werk.presse_hindernis(sp.waffe)
+		if grund == "":
+			presse.text = Sprache.t("Übertakten auf %s · %d ◆ · %d %% platzen") % [Boerse.UEBERTAKT_ROEMISCH[sp.waffe.uebertakt + 1],
+					Boerse.uebertakt_kristalle(sp.waffe.uebertakt), roundi(Boerse.uebertakt_risiko(sp.waffe.uebertakt) * 100.0)]
+		return grund
+	presse.benutzt.connect(func(sp: Spieler): werk.uebertakten(sp))
+	werk.uebertaktet.connect(_presse_show)
+
+
+func _presse_show(_w: Waffe, geplatzt: bool) -> void:
+	if not is_instance_valid(_stempel):
+		return
+	var oben := _stempel.position.y
+	var t := _stempel.create_tween()
+	t.tween_property(_stempel, "position:y", oben - 0.8, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(_stempel, "position:y", oben, 0.9 if not geplatzt else 0.3).set_trans(Tween.TRANS_SINE)
+	Effekte.klang_bei(bunker, Kleinklang.blech(), _stempel.global_position, 2.0 if geplatzt else -2.0, 0.6 if geplatzt else 0.8)
 
 
 ## Tresortür zum Pokerraum (kommt mit den Spieltischen) und Bajos Spieltisch davor.

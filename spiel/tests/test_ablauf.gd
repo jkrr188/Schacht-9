@@ -7534,7 +7534,12 @@ func teste_klub(b: Bunker) -> void:
 	var punkte := b.konto.stand
 	await _klub_klick(b,"Annehmen")
 	pruefe(b.schicht.kristalle == 3 and k.ruf == 1 and b.konto.stand == punkte+preis+125, "Tausch und Ruf")
+	var kasse := b.konto.stand
+	b.konto.stand = 9500
 	k._bestellen()
+	pruefe(b.konto.stand == 0 and b.nebenraeume.boerse.werk.gewechselt == 4, "die Rohrpost kostet den Kurs der Wechselstube und zählt dort mit")
+	b.konto.stand = kasse
+	b.nebenraeume.boerse.werk.gewechselt = 0
 	k._welle(b.regie.welle)
 	pruefe(k.post == null, "noch keine Lieferung")
 	k._welle(b.regie.welle+1)
@@ -7665,9 +7670,7 @@ func teste_boerse(b: Bunker) -> void:
 	await _am_tisch(b, bau.stuhl.global_position + Vector3(-1.2, -1.25, 1.0), bau.stuhl.global_position, bau.stuhl)
 	pruefe(k.feld.visible and k.seite == "null", "der Stuhl öffnet die Implantate")
 	k.zu()
-	pruefe(not b.nacht.jagd and bau.kopfgeld.benutzen(sp) and b.nacht.jagd, "Kopfgeld-Tafel startet die Jagd")
-	pruefe(not bau.kopfgeld.benutzen(sp), "ein Kopfgeld zur selben Zeit")
-	b.nacht.jagd = false
+	await teste_boersenwerk(b)
 	sp.gesundheit.wert = sp.gesundheit.maximum * 0.5
 	pruefe(bau.heilung.benutzen(sp) and sp.gesundheit.anteil() >= 1.0, "Medizin am Stuhl heilt voll")
 	# Tor-Uhr
@@ -7691,6 +7694,94 @@ func teste_boerse(b: Bunker) -> void:
 	b.regie.laeuft = laeuft
 	_spieler_hin(sp, m + Boersenbau.ANKUNFT, 1.0, false)
 	await warte(0.2)
+
+
+## Wechselstube, Bar, Übertaktung und Kopfgeld für die nächste Welle (Zahlen prüft test_logik).
+func teste_boersenwerk(b: Bunker) -> void:
+	var bau := b.nebenraeume.boerse
+	var werk := bau.werk
+	var sp := b.spieler
+	var kasse := b.konto.stand
+	var steine: int = b.schicht.kristalle
+	pruefe(werk != null and bau.wechsel != null and bau.presse != null and bau.drinks.size() == 4, "Wechselstube, Presse und vier Drinks stehen in der Halle")
+	if werk == null:
+		return
+	# Wechselstube
+	b.konto.stand = 4300
+	b.schicht.kristalle = 0
+	pruefe(bau.wechsel.benutzen(sp) and b.konto.stand == 2300 and b.schicht.kristalle == 1, "der erste Kristall kostet 2000 Punkte")
+	pruefe(bau.kurstafel.text.contains("2250") and bau.wechsel.benutzen(sp) and b.konto.stand == 50 and b.schicht.kristalle == 2, "der zweite 2250, die Tafel zeigt den Kurs")
+	pruefe(not bau.wechsel.benutzen(sp) and b.schicht.kristalle == 2, "ohne Punkte kein Kristall")
+	werk.gewechselt = 0
+	bau.tafeln()
+	# Bar
+	b.schicht.kristalle = 10
+	var schaden := sp.schaden_faktor
+	var welle: int = b.regie.welle
+	pruefe(bau.drinks.steiger.benutzen(sp) and is_equal_approx(sp.schaden_faktor, schaden * 1.2) and b.schicht.kristalle == 7, "Schwarzer Steiger: +20 % Schaden für 3 Kristalle")
+	pruefe(not bau.drinks.wetterschnaps.benutzen(sp) and b.schicht.kristalle == 7, "nur ein Drink zur selben Zeit")
+	werk._welle(werk.glas_bis)
+	pruefe(not werk.glas.is_empty(), "der Drink hält die Welle durch")
+	werk._welle(werk.glas_bis + 1)
+	pruefe(werk.glas.is_empty() and is_equal_approx(sp.schaden_faktor, schaden), "mit der Welle danach ist er weg")
+	var sprint := sp.sprint_faktor
+	werk.wurf_fest = 0.1
+	pruefe(bau.drinks.hausbrand.benutzen(sp) and is_equal_approx(sp.sprint_faktor, sprint * 0.9), "Hausbrand mit Pech: Kater")
+	werk.ausnuechtern()
+	pruefe(is_equal_approx(sp.sprint_faktor, sprint), "nüchtern wie vorher")
+	# Übertaktung
+	var w := sp.waffe
+	var art := w.resonanz
+	var stufe := w.stufe
+	var mut: Array[String] = w.mutationen.duplicate()
+	var relikt := w.relikt      # die Presse nimmt keine Relikte: für die Probe gilt die Waffe als gewöhnlich
+	pruefe(relikt == "" or werk.presse_hindernis(w) != "", "Relikte nimmt die Presse nicht")
+	w.relikt = ""
+	w.stufe_setzen("echo", 9)
+	b.schicht.kristalle = 200
+	pruefe(werk.presse_hindernis(w) != "" and not bau.presse.benutzen(sp), "unter Stufe X nimmt die Presse nichts")
+	w.stufe_setzen("echo", 10)
+	var grund := w.werte.schaden
+	werk.wurf_fest = 0.9
+	pruefe(bau.presse.benutzen(sp) and w.uebertakt == 1 and b.schicht.kristalle == 160 and is_equal_approx(w.werte.schaden, grund * Boerse.uebertakt_schaden(1)),
+		"Übertaktung auf XI: 40 Kristalle, mehr Schaden")
+	pruefe(bau.presse.benutzen(sp) and bau.presse.benutzen(sp) and w.uebertakt == 3 and b.schicht.kristalle == 35, "XII und XIII für 55 und 70")
+	pruefe(werk.presse_hindernis(w) != "", "über XIII geht nichts")
+	sp.arsenal._merken(w)
+	pruefe(int(sp.arsenal.gemerkt[Arsenal.kennung(w.daten)].uebertakt) == 3, "die Übertaktung bleibt bei der Waffenart gemerkt")
+	sp.arsenal.gemerkt.erase(Arsenal.kennung(w.daten))
+	w.uebertakt_setzen(1)
+	b.schicht.kristalle = 60
+	werk.wurf_fest = 0.0
+	pruefe(not werk.uebertakten(sp) and w.stufe == Boerse.UEBERTAKT_FALL and w.uebertakt == 0 and b.schicht.kristalle == 5, "geplatzt: zurück auf VIII, Kristalle weg")
+	await warte(1.4)
+	w.relikt = relikt
+	w.mutationen = mut
+	w.stufe_setzen(art, stufe)
+	# Kopfgeld für die nächste Welle
+	werk.wurf_fest = -1.0
+	b.schicht.kristalle = 3
+	var brief := werk.aushang()
+	pruefe(bau.steckbrief.text.contains(tr(String(brief.name))), "der Steckbrief hängt an der Tafel")
+	pruefe(bau.kopfgeld.benutzen(sp) and b.schicht.kristalle == 2 and werk.steckbrief == brief and werk.steckbrief_welle == welle + 1, "Kopfgeld kostet ein Pfand und gilt für die nächste Welle")
+	pruefe(not bau.kopfgeld.benutzen(sp), "ein Kopfgeld zur selben Zeit")
+	werk.erlegt = int(brief.ziel) - 1
+	var echte: int = b.regie.welle
+	b.regie.welle = welle + 1
+	var puppe := Zombie.new()
+	puppe.spezial = "probe"
+	Nahkampf.schlaegt = sp.nahkampf
+	werk._kill(puppe, &"kopf")
+	Nahkampf.schlaegt = null
+	puppe.free()
+	pruefe(werk.steckbrief.is_empty() and b.schicht.kristalle == 2 + int(brief.lohn) + Boerse.KOPFGELD_PFAND, "geschafft: Lohn und Pfand in Kristallen")
+	b.regie.welle = echte
+	b.schicht.kristalle = 1
+	werk.kopfgeld_annehmen(sp)
+	werk._welle(werk.steckbrief_welle + 1)
+	pruefe(werk.steckbrief.is_empty() and b.schicht.kristalle == 0, "nicht geschafft: Pfand weg")
+	b.schicht.kristalle = steine
+	b.konto.stand = kasse
 
 
 func teste_notnetz(b: Bunker) -> void:

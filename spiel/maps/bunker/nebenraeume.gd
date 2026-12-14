@@ -487,6 +487,9 @@ func _auswahl(sp: Spieler, i: int) -> void:
 func start() -> void:
 	bunker.regie.welle_beginnt.connect(reliquien._wechsel)
 	boerse.uhr.starten()
+	if boerse.werk:
+		boerse.werk.starten()
+		bunker.regie.welle_beginnt.connect(func(_n: int): boerse.tafeln())
 	if Steuerung.modus == Steuerung.WELLEN:
 		bunker.regie.boss_besiegt.connect(reliquien.bosskern)
 		bunker.resonanzkammer.etagensiege = reliquien.anzahl_siege

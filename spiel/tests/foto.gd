@@ -30,7 +30,7 @@ extends SceneTree
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
 ##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde|farben|druck (Klub 09:
 ##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde, Rot oder Schwarz, Grubendruck)
-##            boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued (Tiefe Börse, toruhr=45 stellt die Tor-Uhr)
+##            boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse (Tiefe Börse, toruhr=45 stellt die Tor-Uhr)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
@@ -170,7 +170,9 @@ func _init() -> void:
 		var blicke := {"halle": [Vector3(-1.5,2.2,-8.6),Vector3(2.5,1.6,2.0)], "tor": [Vector3(0.6,0,-4.6),Vector3(0,3.0,-9.8)],
 			"grube": [Vector3(-6.6,0,0.8),Vector3(0,1.9,0.8)], "buden": [Vector3(4.6,0,-1.5),Vector3(10.6,1.5,2.4)],
 			"stuhl": [Vector3(8.9,0,-4.3),Vector3(10.2,1.3,-7.4)], "kopfgeld": [Vector3(-6.5,0,5.6),Vector3(-7.5,1.5,9.8)],
-			"tresor": [Vector3(-6.6,0,-5.0),Vector3(-12.6,1.4,-6.2)], "sued": [Vector3(1.5,2.2,8.8),Vector3(-1.0,1.8,-2.0)]}
+			"tresor": [Vector3(-6.6,0,-5.0),Vector3(-12.6,1.4,-6.2)], "sued": [Vector3(1.5,2.2,8.8),Vector3(-1.0,1.8,-2.0)],
+			"bar": [Vector3(3.6,0,4.2),Vector3(5.6,1.5,9.8)], "wechsel": [Vector3(-0.2,0,5.4),Vector3(-1.5,1.5,9.8)],
+			"presse": [Vector3(-7.2,0,1.6),Vector3(-11.6,1.6,0.0)]}
 		var blick: Array = blicke.get(String(wahl.boerse), blicke.halle)
 		_quest_hin(spieler,m+blick[0],m+blick[1])
 		if wahl.has("toruhr"):

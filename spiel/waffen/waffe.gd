@@ -54,6 +54,7 @@ var resonanz := ""               ## Resonanz aus der Resonanzkammer (magie/reson
 var resonanz_stufe := 0           ## Form der Resonanz: 1 gestimmt, 2 entfesselt (folgt aus stufe, Waffenleiter.effekt)
 var stufe := 0                    ## Waffenstufe 0 bis X (magie/waffenleiter.gd); Relikte: ihre Stufe I oder II
 var mutationen: Array[String] = ["", "", ""]   ## gewählte Mutation je Platz (Stufe III, VI, IX)
+var uebertakt := 0                ## Stufen über X aus der Presse der Tiefen Börse (0 bis 3, Zahlen in Boerse)
 var rausch := 0                   ## Mutation Rausch: Stapel aus Kills
 var ausraster := 0                ## Mutation auf Platz 2: Kills seit dem letzten Ausraster
 var _rausch_bis := 0              ## Physikbild, an dem der Rausch verfliegt
@@ -804,6 +805,12 @@ func stufe_setzen(art: String, neu: int, mutation := "") -> void:
 	_stufe_anwenden(art, neu)
 
 
+## Übertaktung aus der Presse der Tiefen Börse: nur auf Stufe X, der Schaden steigt nach Boerse.UEBERTAKT_SCHADEN.
+func uebertakt_setzen(neu: int) -> void:
+	uebertakt = clampi(neu, 0, Boerse.uebertakt_max()) if stufe >= Waffenleiter.STUFEN and not SIEGEL.has(relikt) else 0
+	_werte_neu()
+
+
 ## Trägt die Waffe diese Mutation (gewählt und Stufe erreicht)?
 func hat_mutation(id: String) -> bool:
 	return stufe >= Waffenleiter.MUTATION_AUF[0] and id in mutationen
@@ -849,6 +856,8 @@ func _stufe_anwenden(art: String, neu: int) -> void:
 	resonanz_stufe = stufe if SIEGEL.has(relikt) else Waffenleiter.effekt(stufe)
 	if stufe <= 0:
 		mutationen = ["", "", ""]
+	if stufe < Waffenleiter.STUFEN:
+		uebertakt = 0
 	rausch = 0
 	ausraster = 0
 	_ausraster_bis = 0
@@ -875,6 +884,7 @@ func _werte_neu() -> void:
 		werte.klang = Endbilder.klang(Arsenal.kennung(daten), stufe, werte.klang)   # ab Stufe V der eigene Klang der Waffe
 	_meisterwerte()
 	werte.schaden *= (1.0+0.05*haertung)*(0.91 if fehler else 1.0)
+	werte.schaden *= Boerse.uebertakt_schaden(uebertakt)
 	if resonanz != "":
 		match stimmung:
 			0: werte.schaden *= 1.12

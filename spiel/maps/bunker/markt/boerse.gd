@@ -28,3 +28,95 @@ static func warnung(vorher: float, rest: float) -> int:
 		if vorher > w and rest <= w:
 			return w
 	return 0
+
+
+## Wechselstube: Punkte gegen Rohkristalle. Der erste kostet WECHSEL_ERSTER, jeder weitere der Partie WECHSEL_MEHR mehr
+## (gemeinsame Zahl des Umbaus „Langzeitspaß“). Bajos Rohrpost-Bestellung rechnet mit demselben Kurs.
+const WECHSEL_ERSTER := 2000
+const WECHSEL_MEHR := 250
+
+
+## Preis des nächsten Kristalls, wenn in dieser Partie schon so viele gewechselt wurden.
+static func wechselpreis(gewechselt: int) -> int:
+	return WECHSEL_ERSTER + WECHSEL_MEHR * maxi(0, gewechselt)
+
+
+## Preis für mehrere Kristalle am Stück (Rohrpost).
+static func wechselpreis_fuer(gewechselt: int, anzahl: int) -> int:
+	var summe := 0
+	for i in anzahl:
+		summe += wechselpreis(gewechselt + i)
+	return summe
+
+
+## Übertaktung: Eine Waffe auf Stufe X geht in der Presse noch drei Stufen höher (XI, XII, XIII). Jeder Versuch kostet
+## Kristalle und kann sie platzen lassen: Dann fällt sie auf UEBERTAKT_FALL zurück, die Kristalle sind weg.
+const UEBERTAKT_KRISTALLE := [40, 55, 70]
+const UEBERTAKT_RISIKO := [0.15, 0.25, 0.35]
+const UEBERTAKT_SCHADEN := [1.2, 1.45, 1.75]    ## × Schaden gegenüber Stufe X
+const UEBERTAKT_FALL := 8
+const UEBERTAKT_ROEMISCH := ["X", "XI", "XII", "XIII"]
+
+
+static func uebertakt_max() -> int:
+	return UEBERTAKT_KRISTALLE.size()
+
+
+## Kristalle für den Schritt von takt auf takt + 1 (0 = geht nicht höher).
+static func uebertakt_kristalle(takt: int) -> int:
+	return int(UEBERTAKT_KRISTALLE[takt]) if takt >= 0 and takt < uebertakt_max() else 0
+
+
+static func uebertakt_risiko(takt: int) -> float:
+	return float(UEBERTAKT_RISIKO[takt]) if takt >= 0 and takt < uebertakt_max() else 1.0
+
+
+static func uebertakt_schaden(takt: int) -> float:
+	return float(UEBERTAKT_SCHADEN[clampi(takt, 1, uebertakt_max()) - 1]) if takt > 0 else 1.0
+
+
+## Platzt die Waffe bei diesem Wurf (0 bis 1)?
+static func platzt(takt: int, wurf: float) -> bool:
+	return wurf < uebertakt_risiko(takt)
+
+
+## Bar: Ein Drink wirkt bis zum Ende der nächsten Welle, immer nur einer. „hausbrand“ ist blind: einer der drei
+## anderen in doppelter Stärke oder der Kater.
+const DRINKS := {
+	"wetterschnaps": {"name": "Wetterschnaps", "zeile": "+12 % Sprint", "kristalle": 2, "tempo": 1.12, "farbe": Color(0.55, 0.85, 1.0)},
+	"steiger": {"name": "Schwarzer Steiger", "zeile": "+20 % Schaden", "kristalle": 3, "schaden": 1.2, "farbe": Color(1.0, 0.45, 0.2)},
+	"flinke_finger": {"name": "Flinke Finger", "zeile": "20 % schneller nachladen", "kristalle": 2, "nachladen": 0.8, "farbe": Color(0.6, 1.0, 0.5)},
+	"hausbrand": {"name": "Bajos Hausbrand", "zeile": "Blind: doppelt stark oder Kater", "kristalle": 1, "farbe": Color(0.9, 0.75, 0.3)},
+}
+const KATER := {"name": "Kater", "zeile": "−10 % Sprint", "tempo": 0.9, "farbe": Color(0.6, 0.6, 0.55)}
+const HAUSBRAND_KATER := 0.3    ## Anteil der Würfe, die im Kater enden
+
+
+## Was im Glas ist: die Wirkung (tempo, schaden, nachladen als Faktoren, name, zeile). Der Hausbrand würfelt.
+static func drink(id: String, wurf := 0.0) -> Dictionary:
+	if id != "hausbrand":
+		return DRINKS.get(id, {})
+	if wurf < HAUSBRAND_KATER:
+		return KATER
+	var andere := ["wetterschnaps", "steiger", "flinke_finger"]
+	var d: Dictionary = DRINKS[andere[mini(2, int((wurf - HAUSBRAND_KATER) / (1.0 - HAUSBRAND_KATER) * 3.0))]]
+	var stark := {"name": d.name, "zeile": "doppelt", "farbe": d.farbe}
+	for was: String in ["tempo", "schaden", "nachladen"]:
+		if d.has(was):
+			stark[was] = 1.0 + (float(d[was]) - 1.0) * 2.0
+	return stark
+
+
+## Kopfgeld für die nächste Welle: Wer annimmt, hinterlegt KOPFGELD_PFAND. Geschafft in der Welle = Lohn sofort,
+## sonst ist das Pfand weg. Die Tafel zeigt je Welle einen anderen Steckbrief.
+const KOPFGELD_PFAND := 1
+const KOPFGELD := [
+	{"id": "kopf", "name": "Kopfjäger", "zeile": "%d Kopfschüsse", "ziel": 12, "lohn": 5},
+	{"id": "spezial", "name": "Sonderfall", "zeile": "%d Spezialgegner", "ziel": 2, "lohn": 6},
+	{"id": "nah", "name": "Handarbeit", "zeile": "%d im Nahkampf", "ziel": 6, "lohn": 5},
+]
+
+
+## Steckbrief, der für diese Welle aushängt.
+static func kopfgeld(welle: int) -> Dictionary:
+	return KOPFGELD[posmod(welle, KOPFGELD.size())]
