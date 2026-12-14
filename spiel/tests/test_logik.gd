@@ -50,6 +50,7 @@ func _alle() -> void:
 	teste_schicht()
 	teste_werk()
 	teste_anzugraum()
+	teste_marks()
 	teste_schleusen()
 	teste_verwaltung()
 	teste_grusel()
@@ -1190,6 +1191,49 @@ func teste_anzugraum() -> void:
 	for text: String in Ruestkammer.MARK_NAMEN.values():
 		pruefe(Englisch.TEXTE.has(text), "%s auf Englisch" % text)
 	pruefe(Englisch.TEXTE.has("Schubdüsen zünden (Probelauf)") and Englisch.TEXTE.has("Düsen kühlen ab"), "Schubstand auf Englisch")
+
+
+## Anzug Mark II bis V: Kosten (gemeinsame Zahlen), Stufen nur aufwärts, Doppeltipp, Schub und Stampfer der Schubdüsen.
+func teste_marks() -> void:
+	pruefe(Marks.KRISTALLE.slice(2) == [10, 20, 35, 60] and Marks.PUNKTE.slice(2) == [3000, 6000, 10000, 0] and Marks.BOSSKERNE[5] == 1,
+		"Mark II bis V kosten 10/20/35/60 Rohkristalle, dazu Punkte, Mark V einen Bosskern")
+	pruefe(Marks.kosten(2) == {"kristalle": 10, "punkte": 3000, "bosskerne": 0} and int(Marks.kosten(1).kristalle) == 0 and int(Marks.kosten(6).punkte) == 0,
+		"kosten(stufe) gibt alle drei Preise, außerhalb nichts")
+	pruefe(Marks.NAMEN.size() == Marks.MAX + 1 and Marks.ZIFFERN.size() == Marks.MAX + 1 and Marks.titel(2).begins_with("Mark II · "), "jede Stufe hat Ziffer und Namen")
+	for i in range(1, Marks.MAX + 1):
+		pruefe(Englisch.TEXTE.has(Marks.NAMEN[i]) and (i < 2 or Englisch.TEXTE.has(Markkauf.BESCHREIBUNG[i])), "Mark %d: Name und Beschreibung auch englisch" % i)
+	pruefe(Marks.hindernis(Marks.MAX) != "" and Marks.hindernis(1) == "" and Marks.GEBAUT >= 2, "Mark II ist freigegeben, über Mark V geht nichts")
+	if Marks.GEBAUT < Marks.MAX:
+		pruefe(Marks.hindernis(Marks.GEBAUT) != "", "was noch nicht gebaut ist, lässt sich nicht kaufen")
+	var a := Anzug.new()
+	var stufen: Array[int] = []
+	a.mark_gestiegen.connect(func(s: int): stufen.append(s))
+	pruefe(a.mark == 1 and a.mark_setzen(2) and not a.mark_setzen(2) and not a.mark_setzen(1) and a.mark == 2 and stufen == [2], "die Stufe steigt nur aufwärts und meldet sich einmal")
+	pruefe(a.mark_setzen(9) and a.mark == Marks.MAX, "mehr als Mark V gibt es nicht")
+	# Doppeltipp
+	var d := Marks.Doppeltipp.new()
+	pruefe(not d.tipp(2, 1.0) and d.tipp(2, 1.0 + Marks.DOPPELTIPP * 0.8), "zweimal dieselbe Richtung kurz hintereinander = Doppeltipp")
+	pruefe(not d.tipp(2, 1.3), "ein dritter Druck zählt wieder als erster")
+	pruefe(not d.tipp(3, 1.35) and not d.tipp(2, 1.4), "andere Richtung dazwischen: kein Doppeltipp")
+	pruefe(not d.tipp(0, 5.0) and not d.tipp(0, 5.0 + Marks.DOPPELTIPP * 1.5), "zu langsam getippt: kein Doppeltipp")
+	# Schub: deutlich schneller als der Sprint, trägt knapp drei Meter, endet mit Schwung
+	var weg := 0.0
+	var t := 0.0
+	while t < Marks.SCHUB_DAUER:
+		weg += Marks.schub_tempo(t) / 60.0
+		t += 1.0 / 60.0
+	pruefe(weg > 2.4 and weg < 3.8, "ein Schub trägt etwa drei Meter (%.2f m)" % weg)
+	pruefe(Marks.schub_tempo(0.0) > Spieler.TEMPO_SPRINT * 2.0 and is_equal_approx(Marks.schub_tempo(Marks.SCHUB_DAUER), Marks.SCHUB_ENDE), "er beginnt schnell und endet mit Schwung")
+	pruefe(Marks.SCHUB_SCHUTZ >= Marks.SCHUB_DAUER and Marks.SCHUB_LADUNGEN == 2 and Marks.NACHBRENNER == 3, "der Schutz hält den ganzen Schub, zwei Ladungen, mit Nachbrenner drei")
+	pruefe(Pruefstrecke.LAENGE / Spieler.TEMPO_SPRINT > Marks.PRUEF_ZEIT, "die Prüfstrecke ist zu Fuß nicht unter der Zeit des Nachbrenners zu schaffen")
+	# Stampfer
+	pruefe(is_zero_approx(Marks.stampf_wucht(Marks.STAMPF_AB - 0.1)) and Marks.stampf_wucht(Marks.STAMPF_AB) > 0.2 and is_equal_approx(Marks.stampf_wucht(Marks.STURZ), 1.0),
+		"sanfte Landung stampft nicht, der Sturzflug mit voller Wucht")
+	pruefe(Marks.stampf_radius(1.0) > Marks.stampf_radius(0.3), "mehr Wucht, größerer Umkreis")
+	pruefe(Marks.stampf_schaden(1.0, 0.0) == Marks.STAMPF_SCHADEN.y and Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) - 0.01) < Marks.STAMPF_SCHADEN.y * 0.4
+		and is_zero_approx(Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) + 0.1)), "Schaden fällt zum Rand auf ein Drittel, dahinter nichts")
+	pruefe(Steuerung.BELEGUNG.has("schub") and Belegung.NAMEN.has("schub") and Englisch.TEXTE.has(Belegung.NAMEN.schub), "die Taste der Schubdüsen ist frei belegbar")
+	pruefe(Anzugklang.ARTEN.has("duese") and Anzugklang.ARTEN.has("stampfer"), "Düse und Stampfer haben ihren Klang")
 
 
 ## Anzug: Kopflampe als Modul, Prallschild (Ladungen, Nachglühen, Bruch), Griff an den Helm.

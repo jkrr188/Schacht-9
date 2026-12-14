@@ -319,6 +319,7 @@ func teste_bunker() -> void:
 	await teste_rohrpost_und_anzug(b)
 	await teste_kopflampe_und_schild(b)
 	await teste_anzugraum(b)
+	await teste_mark2(b)
 	await teste_spielgefuehl(b)
 	await teste_foerderkorb(b)
 	await teste_chefetage(b)
@@ -4831,7 +4832,7 @@ func teste_anzugraum(b: Bunker) -> void:
 	pruefe(Vector2(nah.x - mitte.x, nah.z - mitte.z).length() < 0.3, "die Plattform des Gerüsts ist begehbar")
 	sp.global_position = mitte + Vector3(0.2, 0.05, 0.1)
 	sp.reset_physics_interpolation()
-	await warte(0.2)
+	await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0)   # der Test davor hat den Schild geladen
 	pruefe(g.im_geruest(sp) and not g.laeuft, "wer auf der Plattform steht, steht im Gerüst")
 	pruefe(st.schildkauf.global_position.distance_to(mitte + Vector3(0, 1.3, 0)) < 0.1, "der Prallschild wird im Gerüst geladen")
 	sp.anzug.schild = 0
@@ -4843,6 +4844,8 @@ func teste_anzugraum(b: Bunker) -> void:
 	pruefe(Vector2(spitze.x - sp.global_position.x, spitze.z - sp.global_position.z).length() < 1.0 and spitze.y < 2.0,
 		"der Schweißer arbeitet am Anzug dessen, der im Gerüst steht")
 	pruefe(await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0) and is_zero_approx(g._auszug), "nach der Show hängen die Arme wieder gefaltet unter dem Ring")
+	sp.anzug.schild = 0   # spätere Teile rechnen ohne Schild
+	st.verbinden(sp.anzug)
 	# Mark-Leiter und Röhren (Haken für Mark II bis V)
 	pruefe(st.mark == 1 and st._roehren.size() == 4 and not st.roehre_frei(2), "vier Röhren zeigen Mark II bis V hinter Milchglas")
 	st.mark_setzen(3)
@@ -4851,7 +4854,7 @@ func teste_anzugraum(b: Bunker) -> void:
 	pruefe(g.mark == 3 and klar.albedo_color.a < 0.2 and milch.albedo_color.a > 0.4, "mark_setzen(3): Leiter bis III, Röhren II und III werden klar")
 	pruefe(g._lampen[2].emission_energy_multiplier > 2.0 and is_zero_approx(g._lampen[4].emission_energy_multiplier), "die Mark-Leiter leuchtet bis zur Stufe")
 	st.mark_setzen(1)
-	pruefe(g.markkauf != null and not g.markkauf.aktiv, "der Kaufpunkt für die Aufrüstung wartet abgeschaltet auf Mark II")
+	pruefe(g.markkauf != null and g.markkauf.aktiv and g.markkauf.global_position.distance_to(mitte) < 2.6, "der Kaufpunkt für die Aufrüstung hängt an der Mark-Leiter")
 	# Schubstand: Probelauf, dann kühlen die Düsen
 	var stand: Schubstand = b.anker.get("schubstand")
 	pruefe(stand != null and stand.bereit() and stand.kauf.benutzen(sp) and stand.laeuft, "Probelauf am Schubstand zündet")
@@ -4885,6 +4888,122 @@ func teste_anzugraum(b: Bunker) -> void:
 			sp.reset_physics_interpolation()
 			await warte(0.05)
 		pruefe(strecke.bestzeit > 0.5 and not strecke.laeuft, "ein Lauf durch die Tore steht als Bestzeit auf der Tafel (%.2f s)" % strecke.bestzeit)
+
+
+## Mark II (Schubdüsen): Kauf im Gerüst mit Punkten und Rohkristallen, Show, dann Ausweichsprung (mit Schutz),
+## Schub in der Luft, Sturzflug mit Stampfer, Nachbrenner auf der Prüfstrecke, Zeichen im HUD und Düsen an den Ärmeln.
+func teste_mark2(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var g := st.geruest if st else null
+	if g == null or b.schicht == null:
+		return
+	var kauf := g.markkauf
+	var mitte := g.global_position
+	var kristalle_vorher := b.schicht.kristalle
+	var punkte_vorher: int = b.konto.stand
+	sp.global_position = mitte + Vector3(0, 0.05, 3.0)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	b.konto.gutschrift(Marks.PUNKTE[2])
+	b.schicht.kristalle = Marks.KRISTALLE[2]
+	pruefe(kauf.hindernis(sp) == "Stell dich ins Gerüst" and kauf.text.contains("Mark II") and kauf.kosten == Marks.PUNKTE[2], "Mark II kauft man im Gerüst stehend (%s)" % kauf.text)
+	sp.global_position = mitte + Vector3(0.1, 0.05, 0.1)
+	sp.reset_physics_interpolation()
+	await warte(0.2)
+	b.schicht.kristalle = Marks.KRISTALLE[2] - 1
+	pruefe(kauf.hindernis(sp) == "Zu wenig Rohkristalle" and not kauf.benutzen(sp), "ohne genug Rohkristalle gibt es die Stufe nicht")
+	b.schicht.kristalle = Marks.KRISTALLE[2] + 2
+	var stand: Schubstand = b.anker.get("schubstand")
+	if stand:
+		stand._zeit = Schubstand.DAUER + Schubstand.KUEHLEN
+	var punkte: int = b.konto.stand
+	pruefe(kauf.benutzen(sp) and g.laeuft and sp.anzug.mark == 1, "bezahlt: Die Werkzeugarme bauen die Düsen an, die Stufe sitzt erst danach")
+	pruefe(b.schicht.kristalle == 2 and b.konto.stand == punkte - Marks.PUNKTE[2], "Mark II kostet %d Rohkristalle und %d Punkte" % [Marks.KRISTALLE[2], Marks.PUNKTE[2]])
+	pruefe(kauf.hindernis(sp) == "Das Gerüst arbeitet", "während der Show kauft niemand")
+	pruefe(await warte_bis(func(): return sp.anzug.mark == 2, Anzuggeruest.DAUER + 1.0), "nach der Show trägt der Anzug Mark II")
+	pruefe(st.mark == 2 and g.mark == 2 and st.roehre_frei(2) and not st.roehre_frei(3), "Leiter und Röhre zeigen Mark II")
+	pruefe(sp.duesen != null and sp.technik.zeiger != null and sp.technik.zeiger.stand().voll == Marks.SCHUB_LADUNGEN, "Schubdüsen sind angebaut, das HUD zeigt zwei volle Ladungen")
+	pruefe(stand == null or stand.laeuft, "der Schubstand zündet zur Feier einen Probelauf")
+	pruefe(kauf.hindernis(sp) == Marks.hindernis(2) and kauf.text.contains("Mark III"), "als Nächstes steht Mark III an der Leiter")
+	if sp.duesen == null:
+		return
+	await warte(0.3)
+	pruefe(sp.waffe == null or sp.waffe._haende == null or sp.waffe._haende.anbauten().has("schubduese"), "an beiden Ärmeln sitzen die Düsen")
+	# Ausweichsprung am Boden: trägt weit, kostet eine Ladung, kein Schlag trifft
+	sp.global_position = mitte + Vector3(0, 0.05, 2.2)
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	var start := sp.global_position
+	var leben := sp.gesundheit.wert
+	var schild := sp.anzug.schild
+	sp.anzug.schild = 0
+	pruefe(sp.duesen.zuenden(Vector3(0, 0, 1)) and sp.duesen.aktiv and sp.anzug.schub < 1.5, "Schub zündet und kostet eine Ladung")
+	sp.schaden_nehmen(30.0, start + Vector3(1, 0, 0))
+	pruefe(is_equal_approx(sp.gesundheit.wert, leben), "im Ausweichsprung trifft kein Schlag")
+	await warte(0.45)
+	var weit := sp.global_position.z - start.z
+	pruefe(weit > 2.4 and absf(sp.global_position.x - start.x) < 0.5, "der Ausweichsprung trägt gut zwei Meter in seine Richtung (%.2f m)" % weit)
+	pruefe(not sp.duesen.aktiv and sp.horizontal_tempo() < Marks.SCHUB_TEMPO * 0.5, "danach läuft man normal weiter")
+	sp.schaden_nehmen(5.0, start)
+	pruefe(sp.gesundheit.wert < leben, "nach dem Schub trifft es wieder")
+	sp.gesundheit.heilen(100.0)
+	sp.anzug.schub = 1.0
+	pruefe(sp.duesen.zuenden(Vector3(0, 0, -1)), "zweite Ladung zündet")
+	await warte(0.3)
+	pruefe(not sp.duesen.zuenden(Vector3(0, 0, 1)), "ohne Ladung kein Schub")
+	var leer := sp.anzug.schub
+	await warte(0.5)
+	pruefe(sp.anzug.schub > leer + 0.1, "die Ladungen füllen sich von selbst")
+	# In der Luft noch einmal, dann Sturzflug: Die Landung stampft Zombies um
+	b.regie.set_physics_process(false)
+	sp.global_position = mitte + Vector3(0, 0.05, 2.6)
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	var z := Zombie.new().einrichten({"leben": 1000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+	b.add_child(z)
+	z.global_position = sp.global_position + Vector3(2.0, 0, 0.6)
+	z._aufgetaucht()
+	await warte(0.2)
+	var z_leben := z.leben
+	var z_ort := z.global_position
+	sp.anzug.schub = 2.0
+	var wuchten: Array[float] = []
+	var merken := func(w: float): wuchten.append(w)
+	sp.anzug.gestampft.connect(merken)
+	sp.springen()
+	await warte(0.2)
+	pruefe(not sp.is_on_floor() and sp.duesen.zuenden(Vector3(0, 0, 1)) and not sp.duesen.zuenden(Vector3(0, 0, -1)), "in der Luft geht genau ein Schub")
+	await warte(0.12)
+	pruefe(sp.duesen.sturzflug() and sp.velocity.y <= -Marks.STURZ + 0.5, "in der Luft ducken: Sturzflug")
+	pruefe(await warte_bis(func(): return wuchten.size() > 0, 2.0) and wuchten[0] > 0.8, "die Landung stampft mit voller Wucht")
+	await warte(0.25)
+	pruefe(z.leben < z_leben and Vector2(z.global_position.x - sp.global_position.x, z.global_position.z - sp.global_position.z).length() > 2.0,
+		"der Zombie daneben nimmt Schaden und fliegt weg (%.0f Schaden)" % (z_leben - z.leben))
+	sp.anzug.gestampft.disconnect(merken)
+	sp.springen()
+	await warte(1.0)
+	pruefe(wuchten.size() == 1, "ein gewöhnlicher Sprung stampft nicht")
+	z.queue_free()
+	# Nachbrenner: Prüfstrecke unter der Zeit
+	st._strecke_gemessen(Marks.PRUEF_ZEIT + 0.3)
+	pruefe(sp.anzug.schub_ladungen == Marks.SCHUB_LADUNGEN, "zu langsam auf der Prüfstrecke: kein Nachbrenner")
+	st._strecke_gemessen(Marks.PRUEF_ZEIT - 0.05)
+	pruefe(sp.anzug.schub_ladungen == Marks.NACHBRENNER and sp.technik.zeiger.stand().plaetze == Marks.NACHBRENNER, "schnell genug: Nachbrenner, drei Ladungen")
+	# aufräumen: spätere Teile laufen wieder mit Mark I
+	if stand:
+		stand._zeit = Schubstand.DAUER + Schubstand.KUEHLEN
+	sp.technik.ablegen()
+	st.mark = 1
+	st.mark_setzen(1)
+	sp.anzug.schild = schild
+	sp.gesundheit.heilen(200.0)
+	b.schicht.kristalle = kristalle_vorher
+	b.konto.stand = punkte_vorher
+	b.regie.set_physics_process(true)
+	await warte(0.1)
 
 
 ## Kopflampe als Anzugmodul (am Helm, ohne Akku, die Hand greift an den Kopf, Zombies sehen das Licht) und Prallschild

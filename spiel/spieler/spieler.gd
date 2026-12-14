@@ -68,6 +68,9 @@ var lichtmesser: Lichtmesser
 var eigenlicht := 0.0             ## Licht, das der Spieler selbst trägt und das Zombies sehen (Kopflampe)
 var kopflampe: Kopflampe          ## Lampe am Helm: Anzugmodul oder Geisterschicht (sonst null)
 var prallschild: Prallschild      ## Prallschild im Bild (entsteht beim ersten Laden)
+var technik: Anzugtechnik         ## Mark II bis V (spieler/anzugtechnik.gd): baut je Stufe ihre Technik an
+var duesen: Schubduesen           ## Schubdüsen (Mark II), sonst null
+var unverwundbar_bis := -1.0      ## Stellschraube: bis zu dieser Spielzeit trifft kein Schlag (Ausweichsprung)
 var tot := false
 ## Kaufpunkt, auf den der Spieler gerade schaut und der nah genug ist (oder null)
 var kaufpunkt: Kaufpunkt
@@ -149,6 +152,8 @@ func _ready() -> void:
 	lichtmesser = Lichtmesser.new()
 	add_child(lichtmesser)
 	anzug.schild_geladen.connect(_schild_geladen)
+	technik = Anzugtechnik.new().einrichten(self)
+	add_child(technik)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -249,6 +254,8 @@ func _physics_process(delta: float) -> void:
 		_duckt = ducken   # Rutschen ist gerade zu Ende gegangen: wieder stehen, wenn Ducken nicht gehalten wird
 		var rate := (BESCHLEUNIGUNG if richtung != Vector3.ZERO else BREMSEN) if is_on_floor() else LUFTSTEUERUNG
 		horizontal = horizontal.lerp(ziel, 1.0 - exp(-rate * delta))
+	if duesen:
+		horizontal = duesen.tick(delta, eingabe, steuert, _blick.x, horizontal)   # Schubdüsen: der Schub bestimmt das Tempo
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	_boden_zeit = 0.0 if is_on_floor() else _boden_zeit + delta
@@ -267,6 +274,8 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and not _war_am_boden:
 		_landung = clampf(-fall / 8.0, 0.0, 1.0)
 		haltung.landen(_landung)
+		if duesen:
+			duesen.gelandet(fall)
 		if fall < -7.5:
 			erschuettern(0.15 + clampf((-fall - 7.5) / 10.0, 0.0, 0.45))
 		if fall < -4.0:
@@ -359,7 +368,7 @@ func granate_werfen(art: String) -> Granate:
 
 ## Schlag eines Zombies. von = Ort des Angreifers (für die Richtungsanzeige im HUD).
 func schaden_nehmen(menge: float, von: Vector3) -> void:
-	if tot or menge <= 0.0:
+	if tot or menge <= 0.0 or tarnung.uhr < unverwundbar_bis:
 		return
 	# Prallschild: fängt den Schlag ganz ab und stößt den Schlagenden zurück
 	if anzug.schild_faengt(tarnung.uhr, von):
@@ -593,7 +602,7 @@ func _zittern(delta: float) -> Vector3:
 ## Festes Sichtfeld nach Einstellung, beim Zielen gilt die Optik.
 func fov_zusatz() -> float:
 	var zielt := waffe.zielen if waffe else 0.0
-	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt)
+	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt) + (technik.fov() if technik else 0.0)
 
 
 ## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.

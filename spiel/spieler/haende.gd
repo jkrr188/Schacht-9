@@ -53,6 +53,9 @@ var _module_l: Node3D                         ## Anbauten je Hand (werden bei je
 var _module_r: Node3D
 var _ebene := 2
 var _glut_handschuh: StandardMaterial3D       ## Leuchtstreifen des Schnelllade-Handschuhs
+var _duesen_glut: StandardMaterial3D           ## Schubdüsen (Mark II): Brennkammer-Fenster an beiden Ärmeln
+var _duesen_flammen: Array[MeshInstance3D] = []
+var _duesen_feuer := 0.0
 var _platten: Array[StandardMaterial3D] = []  ## Panzerschienen (blitzen auf, wenn sie einen Schlag abfangen)
 var _fuellung: MeshInstance3D                 ## Injektor-Kartusche
 var _fuellstand := 1.0
@@ -297,6 +300,7 @@ func _module_pruefen(delta: float) -> void:
 		return
 	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
 	stand += "|%d|%d|%s|%s" % [anzug.implantate.size(),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
+	stand += "|m%d" % anzug.mark
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
@@ -312,6 +316,14 @@ func _module_pruefen(delta: float) -> void:
 		_glut_handschuh.emission_energy_multiplier = lerpf(_glut_handschuh.emission_energy_multiplier, ziel_glut, 1.0 - exp(-delta * 10.0))
 	if _geber_glut:
 		_geber_glut.emission_energy_multiplier = 1.2 + 0.8 * sin(Time.get_ticks_msec() * 0.004)
+	if _duesen_glut:
+		# Düsen an den Ärmeln: glimmen nach Ladung, flammen beim Schub auf
+		_duesen_feuer = anzug.schub_feuer
+		var ladung := clampf(anzug.schub / maxf(float(anzug.schub_ladungen), 1.0), 0.0, 1.0)
+		_duesen_glut.emission_energy_multiplier = 0.5 + 1.6 * ladung + 9.0 * _duesen_feuer
+		for f in _duesen_flammen:
+			f.visible = _duesen_feuer > 0.05
+			f.scale = Vector3(1, 1, _duesen_feuer * randf_range(0.8, 1.2))
 	if _blitz > 0.0:
 		_blitz = maxf(_blitz - delta * 2.5, 0.0)
 		for m in _platten:
@@ -339,10 +351,14 @@ func _module_anbauen() -> void:
 	_fuellung = null
 	_zellen.clear()
 	_geber_glut = null
+	_duesen_glut = null
+	_duesen_flammen.clear()
 	if anzug == null:
 		return
 	if anzug.schild > 0:
 		_schildgeber()
+	if anzug.mark >= 2:
+		_schubduesen()
 	if anzug.forschung > 0:
 		var sockel := _teil(_module_r, "versuchsreihe")
 		_kasten(sockel, Vector3(0.104,0.11,0.088),Vector3(0,0,0.12),Stoffe.dunkel(),_ebene)
@@ -409,6 +425,35 @@ func _module_anbauen() -> void:
 		var punkt := _kasten(rechner, Vector3(0.004, 0.009, 0.009), Vector3(-0.059, 0.016 - (i % 3) * 0.015, 0.098 + (i / 3) * 0.022),
 			Stoffe.leucht(f, 2.5), _ebene)
 		punkt.name = "punkt_%s" % anzug.belegt[i]
+
+
+## Schubdüsen (Mark II): an der Außenseite beider Unterarme eine Düsengondel mit Kühlrippen, Brennkammer-Fenster und
+## einer Düse, die nach hinten zeigt. Das Fenster glimmt nach Ladung; beim Schub schlägt eine blaue Flamme heraus.
+func _schubduesen() -> void:
+	var stahl := Werkstoffe.stoff("platte", Color(0.17, 0.18, 0.2), DICHTE, 0.75, 0.38)
+	var dunkel := Werkstoffe.stoff("gummi", Color(0.05, 0.055, 0.06), DICHTE)
+	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9)
+	_duesen_glut = Stoffe.leucht(Marks.FARBE, 1.5)
+	var flamme := StandardMaterial3D.new()
+	flamme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flamme.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flamme.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flamme.albedo_color = Color(Marks.FARBE.lerp(Color.WHITE, 0.4), 0.85)
+	for halter: Node3D in [_module_l, _module_r]:
+		var s := -1.0 if halter == _module_l else 1.0
+		var teil := _teil(halter, "schubduese")
+		var x := s * 0.062
+		_kasten(teil, Vector3(0.03, 0.05, 0.2), Vector3(x, 0.0, 0.3), stahl, _ebene)          # Gondel
+		_kasten(teil, Vector3(0.034, 0.012, 0.05), Vector3(x, 0.0, 0.215), dunkel, _ebene)       # Einlass vorn
+		_kasten(teil, Vector3(0.008, 0.03, 0.09), Vector3(x + s * 0.016, 0.0, 0.28), _duesen_glut, _ebene)   # Brennkammer-Fenster
+		for z in [0.34, 0.36, 0.38]:
+			_kasten(teil, Vector3(0.038, 0.058, 0.007), Vector3(x, 0.0, z), dunkel, _ebene)     # Kühlrippen
+		_kasten(teil, Vector3(0.042, 0.062, 0.03), Vector3(x, 0.0, 0.41), kupfer, _ebene)       # Düsenring
+		_kasten(teil, Vector3(0.026, 0.044, 0.012), Vector3(x, 0.0, 0.428), _duesen_glut, _ebene)
+		_kasten(teil, Vector3(0.1, 0.012, 0.022), Vector3(s * 0.02, 0.05, 0.3), stahl, _ebene)   # Spange über den Ärmel
+		var f := _kasten(teil, Vector3(0.022, 0.036, 0.3), Vector3(x, 0.0, 0.58), flamme, _ebene)
+		f.visible = false
+		_duesen_flammen.append(f)
 
 
 ## Schildgeber auf dem linken Handrücken: flaches Gehäuse über Manschette und Unterarm, vorn eine Feldlinse, oben eine

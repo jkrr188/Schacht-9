@@ -10,13 +10,15 @@ extends RefCounted
 ##   erkannt    – jemand tritt ins Gerüst: ein leiser, steigender Ton
 ##   schub      – Probelauf der Schubdüsen: Zündschlag, dann faucht der Strahl und reißt ab
 ##   drohne     – die Schulterdrohne hebt ab: zwei Rotoren laufen hoch und pendeln sich ein
+##   duese      – Schubdüsen am Anzug (Mark II): kurzer Zündschlag, ein heller Strahl reißt sofort wieder ab
+##   stampfer   – Landung mit Schubdüsen: schwerer Schlag in den Boden, Blech scheppert, Druck rollt aus
 ##   tor        – Lichtschranke: ein kurzer Ton
 ##   ziel       – Zeit gestoppt: zwei helle Töne, der zweite höher
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
-	"schub": 2.2, "drohne": 1.6, "tor": 0.18, "ziel": 0.6}
+	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "tor": 0.18, "ziel": 0.6}
 
 
 static func pfad(art: String) -> String:
@@ -54,12 +56,51 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			_schub(p, z, dauer)
 		"drohne":
 			_drohne(p, dauer)
+		"duese":
+			_duese(p, z, dauer)
+		"stampfer":
+			_stampfer(p, z, dauer)
 		"ziel":
 			_ton(p, 0.0, 880.0, 0.22)
 			_ton(p, 0.26, 1318.5, 0.3)
 		_:
 			_ton(p, 0.0, 1046.5, 0.16)
 	return Stimme._zu_wav(Stimme._normieren(p, 0.85))
+
+
+## Schubdüse am Anzug: Zündschlag, dann ein heller Strahl (gefiltertes Rauschen, dessen Farbe schnell fällt) über
+## einem kurzen tiefen Druck. Alles in einer halben Sekunde vorbei.
+static func _duese(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	Bahnklang._stoss(p, 0.0, 95.0, 0.8, 30.0, z)
+	var a := 0.0
+	var b := 0.0
+	var phase := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var huelle := smoothstep(0.0, 0.012, t) * pow(maxf(1.0 - t / dauer, 0.0), 1.7)
+		var hell := lerpf(0.85, 0.18, smoothstep(0.0, dauer * 0.8, t))
+		a += (z.randf_range(-1.0, 1.0) - a) * hell
+		b += (a - b) * 0.06
+		phase += lerpf(210.0, 70.0, smoothstep(0.0, dauer, t)) / RATE
+		p[i] += ((a - b) * 0.9 + sin(TAU * phase) * 0.35 * (1.0 - smoothstep(0.0, 0.3, t))) * huelle
+
+
+## Stampfer: ein tiefer Schlag (Sinus, der schnell fällt), Geröll und Blech darüber, dann rollt der Druck aus.
+static func _stampfer(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	var phase := 0.0
+	var a := 0.0
+	var b := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		phase += lerpf(120.0, 34.0, smoothstep(0.0, 0.22, t)) / RATE
+		var schlag := sin(TAU * phase) * exp(-t * 5.5)
+		a += (z.randf_range(-1.0, 1.0) - a) * 0.35
+		b += (a - b) * 0.04
+		var geroell := (a - b) * exp(-t * 9.0) * 0.7 + b * exp(-t * 3.2) * 1.4
+		p[i] += (schlag * 1.1 + geroell) * smoothstep(0.0, 0.004, t) * (1.0 - smoothstep(dauer - 0.2, dauer, t))
+	Bahnklang._stoss(p, 0.0, 70.0, 1.0, 14.0, z)
+	Bahnklang._blech(p, 0.02, 310.0, 0.3, 16.0)
+	Bahnklang._blech(p, 0.09, 760.0, 0.14, 22.0)
 
 
 ## Reiner Signalton mit weichem Ein- und Ausklang (Lichtschranke, Zeittafel).

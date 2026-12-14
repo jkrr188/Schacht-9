@@ -15,7 +15,7 @@ const PAD := 2
 const GETEILT := [["benutzen", "nachladen"]]
 ## Belegbare Aktionen in der Reihenfolge der Seite, je Gruppe (Titel, Aktionen).
 const GRUPPEN := [
-	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken", "lehne_l", "lehne_r"]],
+	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken", "schub", "lehne_l", "lehne_r"]],
 	["Kampf", ["schiessen", "zielen", "nachladen", "nahkampf", "granate", "kern"]],
 	["Waffen", ["inspizieren", "meistermodul", "zaehler", "waffe_weiter", "waffe_zurueck", "waffe_1", "waffe_2", "waffe_3"]],
 	["Bunker", ["benutzen", "korb_runter", "lampe", "ziel", "karte", "uebersicht", "sammelpunkt","armterminal","schichtpuls"]],
@@ -29,6 +29,7 @@ const NAMEN := {
 	"waffe_3": "Waffe 3", "benutzen": "Benutzen · Korb hoch", "korb_runter": "Förderkorb runter",
 	"lehne_l": "Zielen · links lehnen", "lehne_r": "Zielen · rechts lehnen",
 	"lampe": "Kopflampe (Geisterschicht)",
+	"schub": "Schubdüsen (Anzug Mark II) · auch Doppeltipp auf eine Richtung",
 	"armterminal": "Armterminal", "schichtpuls": "Schichtpuls", "sammelpunkt": "Sammelpunkt", "uebersicht": "Etagenkarte", "inspizieren": "Inspizieren", "meistermodul": "Meistermodul", "zaehler": "Killcounter",
 	"ziel": "Ziel wechseln (Geschichte · Nebenher · aus)", "karte": "Grubenplan",
 	"blick_hoch": "Blick hoch", "blick_runter": "Blick runter", "blick_links": "Blick links", "blick_rechts": "Blick rechts",

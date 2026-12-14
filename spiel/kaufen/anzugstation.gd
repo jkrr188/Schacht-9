@@ -49,6 +49,9 @@ const ROEHRE_FREI := Color(0.35, 0.95, 0.85)
 var kaeufe: Array[Modulkauf] = []
 var geruest: Anzuggeruest                  ## steht vor der Station (nur im Anzugraum), sonst null
 var mark := 1                              ## Stufe des Anzugs, die Station und Gerüst zeigen (Mark I bis V)
+var schubstand: Schubstand                 ## zündet mit Mark II einen Probelauf (technik_anschliessen)
+var _mark_kunde: Spieler                   ## an wessen Anzug das Gerüst gerade eine Stufe baut
+var _mark_ziel := 2
 var _roehren := {}                         ## Stufe → {glas, ring, glut}: Stoffe der Röhre an der Wand
 var _maske := 0xFFFFF
 var _mit_schrank := false
@@ -153,6 +156,7 @@ func verbinden(anzug: Anzug) -> void:
 		_anzug.schild_zerbrochen.disconnect(_schild_zerbrochen)
 	_anzug = anzug
 	if _anzug:
+		mark_setzen(maxi(mark, _anzug.mark))
 		_anzug.eingesetzt.connect(_eingesetzt)
 		_anzug.schild_geladen.connect(_schild_geladen)
 		_anzug.schild_getroffen.connect(_schild_getroffen)
@@ -174,7 +178,59 @@ func geruest_bauen(bau: Bau, abstand: float) -> Anzuggeruest:
 	geruest.mark_setzen(mark)
 	schildkauf.position = geruest.position + Vector3(0, 1.3, 0)
 	schildkauf.reichweite = 1.8
+	geruest.markkauf.konto = schildkauf.konto
+	geruest.markkauf.aktiv = true
+	geruest.markkauf.benutzt.connect(_mark_gekauft)
+	geruest.show_fertig.connect(_mark_fertig)
 	return geruest
+
+
+## Schubstand und Prüfstrecke des Anzugraums anschließen (Mark II): Mit dem Ausbausatz zündet der Stand einen
+## Probelauf, und wer die Strecke mit Schubdüsen unter Marks.PRUEF_ZEIT schafft, bekommt den Nachbrenner.
+func technik_anschliessen(stand: Schubstand, strecke: Pruefstrecke) -> void:
+	schubstand = stand
+	if strecke:
+		strecke.gemessen.connect(_strecke_gemessen)
+
+
+## Die nächste Stufe ist bezahlt: Die Werkzeugarme bauen den Ausbausatz an, die Stufe sitzt erst nach der Show.
+func _mark_gekauft(sp: Spieler) -> void:
+	_mark_kunde = sp
+	_mark_ziel = sp.anzug.mark + 1
+	geruest.aufruesten(sp, "mark")
+	if is_inside_tree():
+		Effekte.klang_bei(get_parent(), Klang.kaufen(), geruest.markkauf.global_position, -4.0)
+
+
+func _mark_fertig(art: String) -> void:
+	if art != "mark" or not is_instance_valid(_mark_kunde):
+		return
+	var sp := _mark_kunde
+	_mark_kunde = null
+	if not sp.anzug.mark_setzen(_mark_ziel):
+		return
+	mark_setzen(sp.anzug.mark)
+	match sp.anzug.mark:
+		2:
+			if schubstand:
+				schubstand.zuenden()
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark II · Schubdüsen: Richtung doppelt tippen oder {schub}, in der Luft ducken = Sturzflug")))
+
+
+## Die Prüfstrecke hat eine Zeit gestoppt: mit Schubdüsen schnell genug = Nachbrenner (eine Ladung mehr), einmal.
+func _strecke_gemessen(zeit: float) -> void:
+	var b := get_tree().current_scene as Bunker if is_inside_tree() else null
+	var sp: Spieler = b.spieler if b else null
+	if not is_instance_valid(sp) or sp.anzug.mark < 2 or sp.anzug.schub_ladungen >= Marks.NACHBRENNER:
+		return
+	if zeit <= Marks.PRUEF_ZEIT:
+		sp.anzug.schub_ladungen = Marks.NACHBRENNER
+		sp.anzug.schub = float(Marks.NACHBRENNER)
+		if schubstand:
+			schubstand.zuenden()
+		Steuerung.melden(tr("Prüfstrecke bestanden · Nachbrenner eingebaut: drei Schübe"))
+	else:
+		Steuerung.melden(tr("Prüfstrecke: %s · Nachbrenner ab %s") % [Pruefstrecke.zeit_text(zeit), Pruefstrecke.zeit_text(Marks.PRUEF_ZEIT)])
 
 
 ## Eine Röhre an der Wand zeigt den Anzug einer Stufe (Mark II bis V): Milchglas und rotes Licht, bis die Stufe

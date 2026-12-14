@@ -1,0 +1,97 @@
+class_name Marks
+extends RefCounted
+## Die Stufen des Anzugs, Mark I bis V: Zahlen und Regeln ohne Szene. Jede Mark gibt eine neue Bewegung oder Taste
+## (nicht nur Prozente): II Schubdüsen (Ausweichsprung, in der Luft noch einmal, Landen stampft Zombies um),
+## III Schulterdrohne, IV Schildkuppel, V Überladung. Gekauft wird im Anzuggerüst (kaufen/markkauf.gd), bezahlt mit
+## Rohkristallen und Punkten, Mark V dazu mit einem Bosskern. Die Stufe steht in Anzug.mark; was sie am Spieler tut,
+## führt Anzugtechnik (spieler/anzugtechnik.gd). Kosten sind gemeinsame Zahlen des Umbaus „Langzeitspaß“.
+
+const MAX := 5
+const NAMEN := ["", "Schutzanzug", "Schubdüsen", "Schulterdrohne", "Schildkuppel", "Überladung"]
+const ZIFFERN := ["", "I", "II", "III", "IV", "V"]
+const KRISTALLE := [0, 0, 10, 20, 35, 60]
+const PUNKTE := [0, 0, 3000, 6000, 10000, 0]
+const BOSSKERNE := [0, 0, 0, 0, 0, 1]
+const GEBAUT := 2                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
+const FARBE := Color(0.45, 0.8, 1.0)   ## Düsenblau: Flammen, Zeichen im HUD, Glut an den Ärmeln
+
+# --- Mark II: Schubdüsen ------------------------------------------------------------------------------------
+const DOPPELTIPP := 0.28               ## zweimal dieselbe Richtung in dieser Zeit = Ausweichsprung
+const SCHUB_TEMPO := 17.0              ## m/s am Anfang des Schubs …
+const SCHUB_ENDE := 7.5                ## … und an seinem Ende (so viel Schwung bleibt)
+const SCHUB_DAUER := 0.22
+const SCHUB_LADUNGEN := 2
+const SCHUB_NACHLADEN := 2.4           ## Sekunden je Ladung (eine nach der anderen)
+const SCHUB_SCHUTZ := 0.3              ## so lange nach dem Zünden trifft kein Schlag
+const SCHUB_HUB := 2.4                 ## in der Luft hebt der Schub etwas an (m/s nach oben, mindestens)
+const SCHUB_LAERM := 12.0
+const STURZ := 19.0                    ## Sturzflug (in der Luft ducken): so schnell nach unten
+const STURZ_HOEHE := 0.9               ## so lange (Sekunden × Fall) muss man schon in der Luft sein: 0,15 s
+const STAMPF_AB := 6.5                 ## ab dieser Fallgeschwindigkeit stampft die Landung nach einem Schub in der Luft
+const STAMPF_VOLL := 16.0              ## … und ab dieser mit voller Wucht
+const STAMPF_RADIUS := Vector2(2.6, 4.6)     ## Umkreis bei schwacher und voller Wucht
+const STAMPF_SCHADEN := Vector2(30.0, 90.0)  ## Schaden in der Mitte (fällt zum Rand auf ein Drittel)
+const STAMPF_STOSS := Vector2(5.0, 9.0)      ## so schnell fliegen sie weg (Zombie.wegblasen)
+const STAMPF_LAERM := 26.0
+const NACHBRENNER := 3                 ## Ladungen mit Nachbrenner (Prüfstrecke unter PRUEF_ZEIT)
+const PRUEF_ZEIT := 1.05               ## Sekunden über die Prüfstrecke: zu Fuß (7 m/s) nicht zu schaffen, mit zwei Schüben schon
+
+
+## Was Stufe stufe kostet: {kristalle, punkte, bosskerne}.
+static func kosten(stufe: int) -> Dictionary:
+	if stufe < 2 or stufe > MAX:
+		return {"kristalle": 0, "punkte": 0, "bosskerne": 0}
+	return {"kristalle": int(KRISTALLE[stufe]), "punkte": int(PUNKTE[stufe]), "bosskerne": int(BOSSKERNE[stufe])}
+
+
+## „Mark II · Schubdüsen“
+static func titel(stufe: int) -> String:
+	var s := clampi(stufe, 1, MAX)
+	return "Mark %s · %s" % [ZIFFERN[s], Sprache.t(NAMEN[s])]
+
+
+## Warum man von mark aus die nächste Stufe (noch) nicht bekommt ("" = geht).
+static func hindernis(mark: int) -> String:
+	if mark >= MAX:
+		return "Anzug ist voll ausgebaut"
+	if mark + 1 > GEBAUT:
+		return "Dieser Ausbausatz ist noch nicht freigegeben"
+	return ""
+
+
+## Tempo des Schubs nach zeit Sekunden: fällt weich von SCHUB_TEMPO auf SCHUB_ENDE.
+static func schub_tempo(zeit: float) -> float:
+	var t := clampf(zeit / SCHUB_DAUER, 0.0, 1.0)
+	return lerpf(SCHUB_TEMPO, SCHUB_ENDE, t * t)
+
+
+## Wucht einer Landung, 0..1 (0 = stampft nicht). fall = Fallgeschwindigkeit beim Aufsetzen (positiv).
+static func stampf_wucht(fall: float) -> float:
+	if fall < STAMPF_AB:
+		return 0.0
+	return clampf(inverse_lerp(STAMPF_AB, STAMPF_VOLL, fall), 0.0, 1.0) * 0.75 + 0.25
+
+
+static func stampf_radius(wucht: float) -> float:
+	return lerpf(STAMPF_RADIUS.x, STAMPF_RADIUS.y, clampf(wucht, 0.0, 1.0))
+
+
+## Schaden des Stampfers im abstand von der Mitte (0 außerhalb des Umkreises).
+static func stampf_schaden(wucht: float, abstand: float) -> float:
+	var r := stampf_radius(wucht)
+	if wucht <= 0.0 or abstand > r:
+		return 0.0
+	return roundf(lerpf(STAMPF_SCHADEN.x, STAMPF_SCHADEN.y, wucht) * lerpf(1.0, 1.0 / 3.0, abstand / r))
+
+
+## Erkennt den Doppeltipp: tipp(richtung, jetzt) bei jedem frischen Druck einer Richtung (0 vor, 1 zurück, 2 links,
+## 3 rechts); true beim zweiten Druck derselben Richtung innerhalb von DOPPELTIPP. Ein dritter zählt wieder als erster.
+class Doppeltipp:
+	var _richtung := -1
+	var _zeit := -10.0
+
+	func tipp(richtung: int, jetzt: float) -> bool:
+		var doppelt := richtung == _richtung and jetzt - _zeit <= Marks.DOPPELTIPP
+		_richtung = -1 if doppelt else richtung
+		_zeit = jetzt
+		return doppelt

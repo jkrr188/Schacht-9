@@ -1,0 +1,97 @@
+class_name Anzugzeiger
+extends Control
+## Zeichen der Anzugstufe im HUD, unten links über den Modulen: eine Raute mit der Mark-Ziffer, daneben je Technik
+## ihr Zeichen ohne Text. Mark II: ein schräger Balken je Schub-Ladung (voll = Düsenblau, lädt = füllt sich von unten),
+## der beim Zünden aufblitzt. Beim Schub ziehen kurz Fahrtstriche vom Bildrand zur Mitte. Rechnet nichts selbst:
+## Die Zahlen stehen in Marks und im Anzug. Erscheint erst ab Mark II (Anzugtechnik hängt es an).
+
+const LINKS := 44.0
+const UNTEN := 300.0                   ## Oberkante über dem unteren Rand (über der Modulleiste)
+const RAUTE := 17.0
+const BALKEN := Vector2(11.0, 26.0)
+const DUNKEL := Color(0.08, 0.1, 0.12, 0.72)
+const RAND := Color(0.93, 0.91, 0.86, 0.55)
+const STRICHE := 22
+
+var sp: Spieler
+var _stampf := 0.0
+var _winkel := PackedFloat32Array()
+var _schrift: Font
+
+
+func einrichten(spieler: Spieler) -> Anzugzeiger:
+	sp = spieler
+	sp.anzug.geschoben.connect(_geschoben)
+	_geschoben(false)
+	sp.anzug.gestampft.connect(func(_wucht: float): _stampf = 1.0)
+	return self
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_schrift = Schilder.schrift("druck")
+
+
+func _geschoben(_luft: bool) -> void:
+	_winkel.resize(STRICHE)
+	for i in STRICHE:
+		_winkel[i] = TAU * (i + randf()) / STRICHE
+
+
+## Was gerade zu sehen ist (für Tests): Stufe, volle Ladungen, Platz für Ladungen.
+func stand() -> Dictionary:
+	var a := sp.anzug
+	return {"mark": a.mark, "voll": int(floor(a.schub + 0.001)), "plaetze": a.schub_ladungen, "sichtbar": visible and a.mark >= 2}
+
+
+func _process(delta: float) -> void:
+	visible = is_instance_valid(sp) and not sp.tot
+	_stampf = maxf(_stampf - delta * 2.5, 0.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not is_instance_valid(sp):
+		return
+	var a := sp.anzug
+	var mitte := Vector2(LINKS + RAUTE, size.y - UNTEN)
+	var _fahrt := a.schub_feuer
+	var farbe := Marks.FARBE.lerp(Color.WHITE, _fahrt * 0.7)
+	# Raute mit der Stufe
+	var raute := PackedVector2Array([mitte + Vector2(0, -RAUTE), mitte + Vector2(RAUTE, 0), mitte + Vector2(0, RAUTE), mitte + Vector2(-RAUTE, 0)])
+	draw_colored_polygon(raute, DUNKEL)
+	raute.append(raute[0])
+	draw_polyline(raute, farbe, 2.0, true)
+	var ziffer: String = Marks.ZIFFERN[clampi(a.mark, 1, Marks.MAX)]
+	var breite := _schrift.get_string_size(ziffer, HORIZONTAL_ALIGNMENT_CENTER, -1, 15).x
+	draw_string(_schrift, mitte + Vector2(-breite / 2.0, 5.5), ziffer, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.95, 0.94, 0.9))
+	# Schub-Ladungen: schräge Balken, die sich von unten füllen
+	for i in a.schub_ladungen:
+		var fuell := clampf(a.schub - i, 0.0, 1.0)
+		var o := mitte + Vector2(RAUTE + 12.0 + i * (BALKEN.x + 6.0), -BALKEN.y / 2.0)
+		draw_colored_polygon(_balken(o, 1.0), DUNKEL)
+		if fuell > 0.0:
+			var f := farbe if fuell >= 1.0 else Color(Marks.FARBE, 0.45)
+			draw_colored_polygon(_balken(o, fuell), f)
+		var rand := _balken(o, 1.0)
+		rand.append(rand[0])
+		draw_polyline(rand, RAND if fuell < 1.0 else farbe, 1.2, true)
+	# Fahrtstriche vom Rand zur Mitte, Stoßring beim Stampfer
+	if _fahrt > 0.0 and _winkel.size() == STRICHE:
+		var m := size / 2.0
+		var weit := size.length() / 2.0
+		for w in _winkel:
+			var r := Vector2(cos(w), sin(w))
+			var aussen := weit * (0.98 - 0.1 * (1.0 - _fahrt))
+			draw_line(m + r * aussen, m + r * aussen * (0.74 + 0.1 * sin(w * 7.0)), Color(Marks.FARBE.lerp(Color.WHITE, 0.5), 0.35 * _fahrt), 2.0, true)
+	if _stampf > 0.0:
+		draw_arc(size / 2.0, size.y * (0.75 - 0.3 * _stampf), 0, TAU, 96, Color(Marks.FARBE, 0.22 * _stampf), 6.0 * _stampf + 1.0, true)
+
+
+func _balken(o: Vector2, fuell: float) -> PackedVector2Array:
+	var schraeg := 5.0
+	var oben := BALKEN.y * (1.0 - fuell)
+	var s := schraeg * (1.0 - fuell)
+	return PackedVector2Array([o + Vector2(schraeg - s, oben), o + Vector2(schraeg - s + BALKEN.x, oben),
+		o + Vector2(BALKEN.x, BALKEN.y), o + Vector2(0, BALKEN.y)])

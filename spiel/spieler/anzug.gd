@@ -49,11 +49,20 @@ signal schild_getroffen(rest: int, von: Vector3)
 signal schild_zerbrochen(von: Vector3)
 ## die linke Hand greift an den Helm (Kopflampe schalten)
 signal helmgriff
+## der Anzug hat eine neue Stufe (Mark II bis V, spieler/marks.gd)
+signal mark_gestiegen(stufe: int)
+## Schubdüsen (Mark II): gezündet (luft = in der Luft), die Landung hat gestampft (wucht 0..1)
+signal geschoben(luft: bool)
+signal gestampft(wucht: float)
 
 var plaetze := PLAETZE            ## der Skilltree (Anzugtasche) kann einen dazugeben
 var belegt: Array[String] = []
 var injektor_bereit := false
 var schild := 0                   ## Ladungen des Prallschilds
+var mark := 1                     ## Stufe des Anzugs (Mark I bis V), gekauft im Anzuggerüst
+var schub_ladungen := Marks.SCHUB_LADUNGEN   ## Schubdüsen: so viele Schübe fasst der Tank (Nachbrenner: drei)
+var schub := 0.0                  ## … und so viele sind gerade geladen (für HUD und Hände)
+var schub_feuer := 0.0            ## 1 beim Zünden, klingt in einer Drittelsekunde ab (Flammen am Ärmel, Fahrtstriche, Sog)
 var lampe_an := false             ## Kopflampe brennt gerade (für das HUD)
 var uhr := ""
 var pulsfarbe := Color("637979")
@@ -85,6 +94,16 @@ func einsetzen(id: String) -> bool:
 	if id == "injektor":
 		injektor_bereit = true
 	eingesetzt.emit(id)
+	return true
+
+
+## Hebt den Anzug auf Stufe stufe (nur aufwärts). false, wenn er sie schon hat.
+func mark_setzen(stufe: int) -> bool:
+	var neu := clampi(stufe, 1, Marks.MAX)
+	if neu <= mark:
+		return false
+	mark = neu
+	mark_gestiegen.emit(mark)
 	return true
 
 
