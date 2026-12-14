@@ -80,6 +80,7 @@ var direktor: Zombie
 var _sekunde := -1
 var _getroffen_gefunkt := false
 # Kapitel 4
+var dauerpunkt: Kaufpunkt
 var scharfpunkt: Kaufpunkt              ## an der Haspel: Bombe scharf machen
 var praemienpunkt: Kaufpunkt            ## an der Haspel: Prämie der Werksleitung
 var zuendung: Kristallfracht            ## die scharfe Bombe an der Haspel
@@ -846,7 +847,7 @@ func vorspulen_finale(bis: int) -> void:
 
 ## Übernimmt das Chorwerk das Ende der Partie (dann ruft die letzte Schicht keinen eigenen Sieg aus)?
 func uebernimmt_sieg() -> bool:
-	return aktiv and logik.kapitel >= 4
+	return (aktiv and logik.kapitel >= 4) or bunker.nebenraeume.dauerschicht
 
 
 ## Die Wahl an der Haspel (erst sichtbar, wenn das Herz zerschlagen ist).
@@ -865,7 +866,21 @@ func _finale_aufbauen() -> void:
 		var mitte := BunkerPlan.krater_mitte()
 		var hin := (Vector3(mitte.x, ort.y, mitte.z) - rand).normalized()
 		ort = rand + hin * 1.5
+		# Der Ursprung der Haspel liegt unter dem begehbaren Inselboden.
+		ort.y = BunkerPlan.raum("krater").y
 		quer = hin.cross(Vector3.UP).normalized()
+	dauerpunkt = Kaufpunkt.new().einrichten("Endless · Stay underground" if Sprache.englisch() else "Dauerschicht · Im Bunker bleiben", 0, null, 2.4)
+	bunker.add_child(dauerpunkt)
+	dauerpunkt.global_position = ort + Vector3.UP * 1.7
+	dauerpunkt.aktiv = false
+	dauerpunkt.hide()
+	var schild := Label3D.new()
+	schild.text = "∞  ENDLESS" if Sprache.englisch() else "∞  DAUERSCHICHT"
+	schild.pixel_size = 0.0016
+	schild.modulate = FARBE
+	schild.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	dauerpunkt.add_child(schild)
+	dauerpunkt.benutzt.connect(func(_sp: Spieler) -> void: weiterarbeiten())
 	scharfpunkt = Kaufpunkt.new().einrichten("Bombe scharf machen", 0, null, 2.0)
 	bunker.add_child(scharfpunkt)
 	scharfpunkt.global_position = ort + quer * 0.8 + Vector3(0, 1.1, 0)
@@ -948,13 +963,37 @@ func ader_gefallen() -> bool:
 	if scharfpunkt != null:
 		scharfpunkt.aktiv = true
 		praemienpunkt.aktiv = true
-	_ansage(tr("Das Herz liegt offen · Bombe scharf machen oder Prämie nehmen"), FARBE)
+		dauerpunkt.aktiv = true
+		dauerpunkt.show()
+	_ansage("Bomb · Endless · Bonus" if Sprache.englisch() else "Bombe · Dauerschicht · Prämie", FARBE)
 	funk("wahl")
 	geaendert.emit()
 	return true
 
 
+func weiterarbeiten() -> bool:
+	if not aktiv or logik.kapitel != 4 or logik.finale != Chor.Finale.WAHL or not dauerpunkt or not dauerpunkt.aktiv:
+		return false
+	_wahl_weg()
+	logik.finale = Chor.Finale.ENDE
+	logik.kapitel_geschafft()
+	aktiv = false
+	bunker.regie.welle_beginnt.disconnect(_welle_beginnt)
+	bunker.regie.welle_endet.disconnect(_welle_endet)
+	bunker.regie.endkampf = false
+	bunker.nebenraeume.dauerschicht = true
+	if not bunker.regie.ausfahrt:
+		bunker.regie.ausfahrt = true
+		bunker.nebenraeume.freigeben()
+	_ansage("Endless · Control room on the middle floor" if Sprache.englisch() else "Dauerschicht · Grubenwarte auf der mittleren Etage", FARBE)
+	geaendert.emit()
+	return true
+
+
 func _wahl_weg() -> void:
+	if dauerpunkt:
+		dauerpunkt.aktiv = false
+		dauerpunkt.hide()
 	if scharfpunkt != null:
 		scharfpunkt.aktiv = false
 		praemienpunkt.aktiv = false

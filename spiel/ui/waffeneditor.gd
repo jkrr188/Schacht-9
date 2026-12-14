@@ -62,6 +62,7 @@ var _optionen_titel: Label
 var _optionen_liste: VBoxContainer
 var _resonanz_info: Label
 var _waffen_info: Label
+var _meister: Button
 var _werte_zeilen := {}              ## Feld → [Label Wert, Label Unterschied, Balken]
 var _schrot_hinweis: Label
 var _modus_hinweis: Label
@@ -269,6 +270,20 @@ func modus_gewechselt() -> void:
 	_waffe_laden()
 
 
+func _meisterstand() -> void:
+	var h := Steuerung.herausforderungen
+	_meister.text = "%s   /   %s   ›" % [h.fortschritt(kennung),h.modultext(kennung)]
+	_meister.disabled = int(h.abschuesse.get(kennung,0)) < 10
+	_meister.tooltip_text = "10 Relay · 25 Focus · 50 Spin · click to switch" if Sprache.englisch() else "10 Relais · 25 Fokus · 50 Drall · zum Wechseln klicken"
+
+
+func _modul_weiter() -> void:
+	Steuerung.herausforderungen.wechseln(kennung)
+	Steuerung._speichern()
+	_meisterstand()
+	_uebernehmen(false)
+
+
 func _waffe_laden() -> void:
 	eintrag = Steuerung.ausruestung_von(kennung)
 	if vorschau:
@@ -283,6 +298,7 @@ func _waffe_laden() -> void:
 	var d := vorschau.daten
 	waffen_name.text = d.name
 	_waffen_info.text = d.beschreibung
+	_meisterstand()
 	_sonder_gruppe.visible = Steuerung.frei
 	for k: String in waffen_knoepfe:
 		var b: Button = waffen_knoepfe[k]
@@ -637,6 +653,9 @@ func _mitte() -> void:
 	_waffen_info = menue._text("", 18, Color(1, 1, 1, 0.5))
 	_waffen_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kopf.add_child(_waffen_info)
+	_meister = menue._knopf("",15,Vector2(0,34))
+	_meister.pressed.connect(_modul_weiter)
+	kopf.add_child(_meister)
 	var fuss := VBoxContainer.new()
 	fuss.anchor_top = 1.0
 	fuss.anchor_bottom = 1.0

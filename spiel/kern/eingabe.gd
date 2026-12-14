@@ -15,7 +15,7 @@ const BELEGUNG := {
 	"nachladen": [KEY_R], "benutzen": [KEY_E], "vollbild": [KEY_F11], "pause": [KEY_ESCAPE], "grafik": [KEY_F2],
 	"szene": [KEY_F3], "messwerte": [KEY_F4], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
 	"granate": [KEY_G], "kern": [KEY_Q], "korb_runter": [KEY_F], "nahkampf": [KEY_V], "lampe": [KEY_T],
-	"ziel": [KEY_B], "uebersicht": [KEY_TAB], "inspizieren": [KEY_I], "zaehler": [KEY_K], "sammelpunkt": [KEY_P], "karte": [KEY_M],
+	"ziel": [KEY_B], "uebersicht": [KEY_TAB], "inspizieren": [KEY_I], "meistermodul": [KEY_J], "zaehler": [KEY_K], "sammelpunkt": [KEY_P], "karte": [KEY_M],
 }
 ## Diese Tasten zählen nach dem aufgedruckten Zeichen (deutsches Layout: + neben Ü, - neben .)
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}

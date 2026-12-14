@@ -128,6 +128,7 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 	add_child(_halter)
 	_baue_modell()
 	serie = Arsenal.kennung(daten) if relikt.is_empty() else "relikt/"+relikt
+	_meisterwerte()
 	if spieler != null and not serie.is_empty():
 		_zaehler_bauen()
 	_anbau_zeigen()
@@ -182,15 +183,50 @@ func zaehler_wechseln() -> void:
 	_zaehler_neu()
 	Steuerung._bestwerte_offen = true
 
-func abschuss() -> void:
+func _meisterwerte() -> void:
+	var h := Steuerung.herausforderungen
+	var faktor := 1.0-float(h.staerke(serie))/100.0
+	match h.modul(serie):
+		1: werte.nachladezeit *= faktor
+		2: werte.streuung_visier *= faktor
+		3: werte.rueckstoss_seite *= faktor
+
+
+func meisterwechsel() -> void:
+	var h := Steuerung.herausforderungen
+	var b := get_tree().current_scene as Bunker
+	if int(h.abschuesse.get(serie,0)) < 10:
+		if b: b.hud.ansage("10 KILLS   /   "+h.fortschritt(serie))
+		return
+	h.wechseln(serie)
+	Steuerung._bestwerte_offen = true
+	_werte_neu()
+	if b: b.hud.ansage(h.modultext(serie))
+
+
+func abschuss(kopf := false) -> void:
 	var b := get_tree().current_scene as Bunker
 	if not b or b.spieler != spieler or serie.is_empty() or Steuerung.frei:
 		return
 	var h := Steuerung.herausforderungen
+	if kopf:
+		h.kopfserie[serie] = int(h.kopfserie.get(serie,0))+1
 	var neu := h.verbuchen(serie)
+	var n := int(h.abschuesse[serie])
+	if neu or n == 10:
+		_werte_neu()
+	if n in [10,25,50] and b.hud:
+		var j := Herausforderungen.FREIGABEN.find(n)
+		var titel: String = (Herausforderungen.NAMES_MODULE if Sprache.englisch() else Herausforderungen.NAMEN_MODUL)[j]
+		b.hud.ansage("%s  ·  %s   [%s → %s]" % [anzeige_name(),titel,Steuerung.taste("inspizieren"),Steuerung.taste("meistermodul")])
+	if n%25 == 0:
+		b.konto.gutschrift(250)
+		if not neu and n>25:
+			b.hud.ansage("%s   ·   %d KILLS   +250" % [anzeige_name(),n])
 	Steuerung._bestwerte_offen = true
 	_zaehler_neu()
-	if neu and b.hud:
+	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
+	if neu and b.hud and n != 50:
 		b.hud.ansage("%s   /   PRESTIGE %d" % [anzeige_name(),h.rang(serie)],ziffern.modulate)
 		Effekte.klang_bei(b,Klang.kaufen(),spieler.global_position,-6.0)
 
@@ -200,12 +236,10 @@ func pruefschau() -> void:
 	inspektion = 2.8
 	var h := Steuerung.herausforderungen
 	var rang := h.rang(serie)
-	var fortschritt := str(h.abschuesse.get(serie,0))
-	if rang < Herausforderungen.PRESTIGE.size():
-		fortschritt += " / %d" % Herausforderungen.PRESTIGE[rang]
 	var b := get_tree().current_scene as Bunker
 	if b and b.hud:
-		b.hud.ansage("PRESTIGE %d   ·   %s KILLS   ·   [%s] COUNTER" % [rang,fortschritt,Steuerung.taste("zaehler")],Color(Herausforderungen.METALL[rang]))
+		b.hud.ansage("%s   [%s] %s   [%s] Counter" % [h.fortschritt(serie),Steuerung.taste("meistermodul"),h.modultext(serie),Steuerung.taste("zaehler")],Color(Herausforderungen.METALL[rang]))
+
 
 func _baue_modell() -> void:
 	_modell = modell_bauen(daten,relikt)
@@ -357,6 +391,8 @@ func _process(delta: float) -> void:
 	elif Steuerung.ist_gefangen():
 		if Input.is_action_just_pressed("inspizieren"):
 			pruefschau()
+		if inspektion > 0 and Input.is_action_just_pressed("meistermodul"):
+			meisterwechsel()
 		if inspektion > 0 and Input.is_action_just_pressed("zaehler"):
 			zaehler_wechseln()
 	_bewegung(delta)
@@ -534,7 +570,7 @@ func _schuss_strahlen() -> void:
 		var kopf: bool = e.zone == &"kopf"
 		var tot: bool = gegner.treffer(e.menge, e.zone, e.punkt, e.richtung)
 		if tot and gegner is Zombie:
-			abschuss()
+			abschuss(kopf)
 		if resonanz != "":
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
 		if relikt != "" and gegner is Zombie and welt is Bunker:
@@ -715,6 +751,7 @@ func resonanz_setzen(art: String, stufe: int) -> void:
 func _werte_neu() -> void:
 	werte = Aufsaetze.werte(daten, aufsaetze)
 	Resonanz.verstaerken(werte, resonanz, resonanz_stufe)
+	_meisterwerte()
 	werte.schaden *= (1.0+0.05*haertung)*(0.91 if fehler else 1.0)
 	if resonanz != "":
 		match stimmung:

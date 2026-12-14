@@ -31,9 +31,6 @@ const ERHOLUNG_PAUSE := 0.14   ## nach dieser Feuerpause holt der Blick den Rüc
 const ERHOLUNG_ANTEIL := 0.7   ## Teil des bleibenden Rückstoßes, der zurückgeholt wird
 const ERHOLUNG_TEMPO := 7.0    ## 1/s
 const RUECKSTOSS_ROLLEN := 0.35   ## Grad Rollen der Kamera je Grad Rückstoß nach oben
-const FOV_SPRINT := 5.0        ## Grad mehr Sichtfeld beim Sprinten
-const FOV_RUTSCHEN := 9.0
-const RUTSCH_NEIGUNG := 4.5    ## Grad, so weit kippt die Kamera beim Rutschen
 const ZITTERN_MAX := Vector3(2.4, 2.4, 3.2)   ## Grad bei voller Erschütterung (Nick, Gier, Rollen)
 const EBENE_SPERRE := 16       ## unsichtbare Sperren nur für den Spieler (Schüsse und Zombies gehen hindurch)
 const ANTEIL_BLEIBT := 0.35   ## Teil des Rückstoßes, der die Blickrichtung dauerhaft hebt
@@ -80,14 +77,12 @@ var _rueckzug := Vector2.ZERO     ## bleibender Rückstoß, den der Blick nach d
 var _seit_rueckstoss := 10.0
 var _trauma := 0.0                ## Erschütterung 0..1, wirkt im Quadrat
 var _zitter_zeit := 0.0
-var _fov := 0.0                   ## Zusatz-Sichtfeld (Sprint, Rutschen), geglättet
 var _blick_dreh := Vector2.ZERO   ## Blickdrehung seit dem letzten Bild (für die Waffenhaltung)
 var _boden_zeit := 0.0            ## Zeit seit dem letzten Bodenkontakt
 var _sprung_wunsch := 0.0
 var _duckt := false
 var _form: CapsuleShape3D
 var _schwerkraft: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var _neigung := 0.0
 var _landung := 0.0
 var _war_am_boden := true
 var _kopf_hoehe := KOPF_STEHEN
@@ -98,7 +93,6 @@ var _messen := 0.0
 var _kauf_suche := 0.0
 var _wurf_pause := 0.0
 var _pad_voll := 0.0              ## so lange liegt der rechte Stick schon waagerecht am Anschlag (Gamepad.blick)
-var _kamera_rollen := 0.0
 var _sprint_fest := false         ## Gamepad: L3 rastet den Sprint ein, bis man langsamer wird oder sich duckt
 
 
@@ -288,7 +282,6 @@ func _physics_process(delta: float) -> void:
 				var rennt := tempo >= TEMPO_SPRINT * 0.8
 				_spiele(Klang.schritt(), -15.0 if rennt else -20.0, randf_range(0.9, 1.1), _schritte)
 				Tarnung.laerm(get_tree(), global_position, (Tarnung.LAERM_SPRINT if rennt else Tarnung.LAERM_GEHEN) * _trittlautstaerke())
-	_neigung = lerpf(_neigung, -eingabe.x * 1.2, 1.0 - exp(-delta * 8.0))
 
 
 func _process(delta: float) -> void:
@@ -325,23 +318,15 @@ func _process(delta: float) -> void:
 	var wipp := clampf(horizontal_tempo() / TEMPO_GEHEN, 0.0, 1.6) * lerpf(1.0, 0.25, zielt) * (1.0 - rutsch) if am_boden() else 0.0
 	_kopf_hoehe = lerpf(_kopf_hoehe, hoehe, 1.0 - exp(-delta * (2.5 if tot else (16.0 if rutschen.aktiv else 12.0))))
 	var fuesse := get_global_transform_interpolated().origin
-	kopf.global_position = fuesse + Vector3(0, _kopf_hoehe - absf(sin(schritt_phase)) * 0.035 * wipp - ease(_landung, 0.5) * 0.08, 0)
+	kopf.global_position = fuesse + Vector3(0, _kopf_hoehe - absf(sin(schritt_phase)) * 0.009 * wipp - ease(_landung, 0.5) * 0.032, 0)
 	kopf.rotation_degrees = Vector3(_blick.y + stoss.x + zittern.x, _blick.x + stoss.y + zittern.y, 0.0)
 	kamera.position.x = 0.32 * _lehnen
-	var rollen := 0.0
-	if Einstellungen.bodycam and not tot and platz == null:
-		rollen = (sin(schritt_phase*0.5+0.42)*0.46*wipp+clampf(_blick_dreh.x*0.16,-0.75,0.75))*(1.0-zielt)
-	_kamera_rollen = lerpf(_kamera_rollen,rollen,1.0-exp(-delta*9.5))
-	kamera.rotation_degrees.z = _kamera_rollen -9.0 * _lehnen + _neigung + sin(schritt_phase * 0.5) * 0.35 * wipp + stoss.z + zittern.z \
-		+ RUTSCH_NEIGUNG * rutsch + (_todes_neigung if tot else 0.0)
+	# Die Horizontale bleibt beim Laufen stabil. Nur bewusstes Lehnen kippt die Sicht.
+	kamera.rotation_degrees.z = -9.0 * _lehnen + stoss.z + zittern.z + (_todes_neigung if tot else 0.0)
 	# Waffenhaltung und Sichtfeld folgen der Bewegung
 	var lokal := Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * Vector3(velocity.x, 0.0, velocity.z)
 	haltung.tick(delta, _blick_dreh, lokal, am_boden(), zielt, 1.0 if sprintet() else 0.0, rutsch, schritt_phase)
 	_blick_dreh = Vector2.ZERO
-	var fov_ziel := (FOV_SPRINT if sprintet() else 0.0) + FOV_RUTSCHEN * rutsch
-	if Einstellungen.bodycam and platz == null:
-		fov_ziel += 2.4*smoothstep(0.5,TEMPO_SPRINT,horizontal_tempo())
-	_fov = lerpf(_fov, 0.0 if tot else fov_ziel, 1.0 - exp(-delta * 7.0))
 
 
 var _todes_neigung := 0.0
@@ -386,8 +371,8 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 	var toedlich := gesundheit.schaden(menge)
 	# Kopf ruckt vom Schlag weg, das Bild bebt, die Waffe wird zur Seite gestoßen
 	var seite := clampf((Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * (von - global_position)).x, -1.0, 1.0)
-	_kamera_feder.versetzen(Vector3(randf_range(2.0, 3.5), randf_range(-2.5, 2.5), -seite * randf_range(2.0, 3.5)))
-	erschuettern(clampf(0.22 + menge / 120.0, 0.0, 0.6))
+	_kamera_feder.versetzen(Vector3(randf_range(0.55, 1.0), randf_range(-0.5, 0.5), -seite * 0.35))
+	erschuettern(clampf(0.1 + menge / 240.0, 0.0, 0.28))
 	haltung.stoss(-seite)
 	_spiele(Klang.spieler_treffer(), -4.0, randf_range(0.9, 1.05))
 	verletzt.emit(menge, von)
@@ -505,7 +490,6 @@ func _mitfahren(delta: float) -> void:
 	_war_am_boden = true
 	_form.height = move_toward(_form.height, 1.8, delta * 4.0)
 	get_child(0).position.y = _form.height / 2.0
-	_neigung = lerpf(_neigung, 0.0, 1.0 - exp(-delta * 8.0))
 
 
 ## Steht der Spieler (auf dem Boden oder auf einem Platz)? Für Waffenhaltung und Streuung.
@@ -602,10 +586,10 @@ func _zittern(delta: float) -> Vector3:
 	return welle / 1.5 * ZITTERN_MAX * _trauma * _trauma
 
 
-## Zusätzliches Sichtfeld (Grad) beim Sprinten und Rutschen und aus den Einstellungen; beim Zielen keins.
+## Festes Sichtfeld nach Einstellung, beim Zielen gilt die Optik.
 func fov_zusatz() -> float:
 	var zielt := waffe.zielen if waffe else 0.0
-	return (_fov + Einstellungen.sichtfeld_versatz()) * (1.0 - zielt)
+	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt)
 
 
 ## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.

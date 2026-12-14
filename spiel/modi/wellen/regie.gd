@@ -65,6 +65,8 @@ func _physics_process(delta: float) -> void:
 	if not ausfahrt and statistik.zeit >= ABHOLUNG and Steuerung.modus == Steuerung.WELLEN:
 		ausfahrt = true
 		bunker.nebenraeume.freigeben()
+	if ausfahrt and not endkampf and Steuerung.modus == Steuerung.WELLEN:
+		bunker.nebenraeume.schicht_tick(delta)
 	if endkampf:
 		return   # das Finale der Geheimquest gehört der Mutterader und ihrer Brut
 	if not laeuft:

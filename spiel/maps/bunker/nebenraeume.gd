@@ -50,6 +50,71 @@ var sprungziele: Array = []           ## [Ort der Station, Ziel]
 var _stoss_ab := {}                   ## Ort (Ziel bzw. Tür) → Spielzeit, ab der der Druckstoß wieder bläst
 
 
+var dauerschicht := false
+var verschluss: Kaufpunkt
+var relais: Kaufpunkt
+var durchgang := 0
+var halt_welle := -1
+var halten := 0.0
+var echos := 0
+var phase := 0  # 0 bereit, 1 halten, 2 Echos sammeln, 3 senden
+
+
+func _sperren(_sp: Spieler) -> void:
+	var r := bunker.regie
+	halt_welle = r.welle
+	r._bis_naechster = maxf(r._bis_naechster, 9.0)
+	Effekte.klang_bei(bunker, Kleinklang.knack(), verschluss.global_position, -6.0)
+	if r.ausfahrt and phase == 0:
+		verschluss.text = "Stop reinforcements · 9 s" if Sprache.englisch() else "Nachschub sperren · 9 s"
+		phase = 1
+		halten = minf(30.0, 15.0 + durchgang * 3)
+		echos = mini(30, 8 + durchgang * 3)
+		Tarnung.laerm(bunker.get_tree(), verschluss.global_position, 40)
+	bunker.hud.ansage("Reinforcements blocked · 9 s" if Sprache.englisch() else "Nachschub gestoppt · 9 s", TUERKIS)
+
+
+func schicht_tick(delta: float) -> void:
+	if phase != 1 or not bunker.regie.laeuft:
+		return
+	var abstand := bunker.spieler.global_position - verschluss.global_position
+	if absf(abstand.y) > 3 or abstand.length_squared() > 100:
+		return
+	halten -= delta
+	if halten <= 0:
+		phase = 2
+		bunker.hud.ansage("Collect echoes anywhere" if Sprache.englisch() else "Sammle Echos auf allen Etagen", TUERKIS)
+
+
+func _echo(_z: Zombie, _zone: StringName) -> void:
+	if phase != 2 or bunker.regie.endkampf:
+		return
+	echos -= 1
+	if echos == 0:
+		phase = 3
+		relais.aktiv = true
+		bunker.hud.ansage("Transmit at communications" if Sprache.englisch() else "Echos in der Fernmeldezentrale senden", TUERKIS)
+
+
+func _senden(_sp: Spieler) -> void:
+	if phase != 3:
+		return
+	relais.aktiv = false
+	phase = 0
+	durchgang += 1
+	verschluss.text = "Echo contract · Stop reinforcements" if Sprache.englisch() else "Echo-Auftrag · Nachschub sperren"
+	var wert := 2500 + mini(10, durchgang) * 500
+	var extra := ""
+	if durchgang % 3 == 0 and schluessel_noetig():
+		schluessel += 1
+		_preise()
+		extra = " +1 KEY" if Sprache.englisch() else " +1 Schlüssel"
+	elif durchgang % 3 == 0:
+		wert += 3000
+	bunker.konto.gutschrift(wert)
+	bunker.hud.ansage("ECHO %d   /   +%d%s" % [durchgang, wert, extra], TUERKIS)
+
+
 func bauen() -> void:
 	reliquien = Reliquien.new(bunker)
 	for id: String in KAMMERN:
@@ -62,6 +127,16 @@ func bauen() -> void:
 	_markt()
 	reliquien.markt()
 	if Steuerung.modus == Steuerung.WELLEN:
+		verschluss = _punkt(bunker.anker.verschluss, "Stop reinforcements · 9 s" if Sprache.englisch() else "Nachschub sperren · 9 s")
+		verschluss.pruefung = func(_sp: Spieler) -> String:
+			var r := bunker.regie
+			if r.endkampf or not r.laeuft or halt_welle == r.welle:
+				return "Ready next wave" if Sprache.englisch() else "Ab nächster Welle bereit"
+			return ""
+		verschluss.benutzt.connect(_sperren)
+		relais = _punkt(bunker.anker.relais9, "Transmit echoes" if Sprache.englisch() else "Echos übertragen")
+		relais.aktiv = false
+		relais.benutzt.connect(_senden)
 		notnetz = Notnetz.new(bunker)
 		notnetz.bauen()
 	if Steuerung.modus == Steuerung.WELLEN:
@@ -338,6 +413,9 @@ func _schleuse() -> void:
 
 
 func freigeben() -> void:
+	if not bunker.regie.kill.is_connected(_echo):
+		bunker.regie.kill.connect(_echo)
+	verschluss.text = "Echo contract · Stop reinforcements" if Sprache.englisch() else "Echo-Auftrag · Nachschub sperren"
 	bunker.hud.ansage(Sprache.t("Extraction · Startschleuse  /  Weiterforschen · Schwarzmarkt"), TUERKIS)
 	if labor:
 		labor.aktiv = true
@@ -348,6 +426,8 @@ func freigeben() -> void:
 func _abfahrt_frei(sp: Spieler) -> String:
 	if not bunker.regie.ausfahrt:
 		return "Extraction ab 35 Minuten"
+	if bunker.chor and bunker.chor.aktiv and bunker.chor.logik.finale in [Chor.Finale.AUSFAHRT, Chor.Finale.ENDE]:
+		return "Finale in progress" if Sprache.englisch() else "Finale läuft"
 	if bunker.regie.endkampf or sp.platz != null:
 		return "Erst Kampf beenden oder absteigen"
 	ausgang.text = "Bestätigen · Runde beenden" if bunker.regie.statistik.zeit < bestaetigen_bis else "Extraction anfordern"
