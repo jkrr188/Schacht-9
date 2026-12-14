@@ -530,7 +530,7 @@ def ehrennadel():
 RAUCH = Stoff("kristall-rauch", (0.07, 0.13, 0.2), 0.18, 0.5)
 RAUCH_HELL = Stoff("kristall-hell", (0.2, 0.42, 0.55), 0.12, 0.4)
 EIS = Stoff("kristall-eis", (0.5, 0.82, 0.92), 0.1, 0.3)
-WUNDE = Stoff("leucht-wunde", (1.0, 0.4, 0.06), 0.3, 0.0, 4.5)
+WUNDE = Stoff("leucht-wunde", (1.0, 0.33, 0.04), 0.3, 0.0, 2.2)
 KRUSTE = Stoff("kruste", (0.045, 0.04, 0.045), 0.9)
 
 
@@ -664,8 +664,12 @@ def splitterkamm():
     _naht(m, (0, -k - 0.045, -0.02), (0, -k - 0.045, -0.2), 0.012)
     _schuppe(m, (0.2, 0.36, 0.07), (0, 0.0, k + 0.015), (0, 0, 0))
     for i, (y, lang, neig) in enumerate(((-0.17, 0.26, -24), (-0.08, 0.38, -36), (0.02, 0.5, -48), (0.1, 0.44, -58), (0.17, 0.3, -70))):
-        m.kasten((0.03, 0.11, lang), (0.0, y + math.sin(math.radians(-neig)) * lang * 0.5, k + 0.03 + math.cos(math.radians(neig)) * lang * 0.5),
+        m.kasten((0.05, 0.11, lang), (0.0, y + math.sin(math.radians(-neig)) * lang * 0.5, k + 0.03 + math.cos(math.radians(neig)) * lang * 0.5),
                  EIS if i == 2 else RAUCH_HELL, fase=0.013, dreh=(neig, 0, 0), segmente=1)
+    # zwei Seitenklingen fächern den Kamm auf, damit er auch von vorn liest
+    for sx in (-1, 1):
+        m.kasten((0.04, 0.1, 0.34), (sx * 0.14, 0.04, k + 0.15), RAUCH_HELL, fase=0.015, dreh=(-40, sx * 30, 0), segmente=1)
+        m.kasten((0.035, 0.09, 0.24), (sx * 0.2, 0.0, k + 0.07), RAUCH, fase=0.013, dreh=(-34, sx * 52, 0), segmente=1)
     m.fertig(verdeckung=0.5, boden=False)
 
 

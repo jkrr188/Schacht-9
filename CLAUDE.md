@@ -221,6 +221,14 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   keine Glieder ab, die Regie zieht ihn nie zurück, sondern setzt ihn näher. Behaviors hängen vor `add_child` am Zombie:
   Aufbau mit `call_deferred`, weil `Zombie._ready` erst danach läuft. Sichtkontrolle: `foto.gd gegner=grubenvogt,wuehler
   gegnerraum=kantine strom=1` (gegnerdreh=180 von hinten, gegnerzug=1 mit Angriffen).
+- Elite (`gegner/elite/`, ab `Wellen.ELITE_AB`): Zahlen und Rechenlogik ohne Szene in `Elite` (`ARTEN`: Panzerhauer,
+  Splitterläufer, Drusenkoloss; Anteil und Leben stehen bei den Wellen), der `Kristallpanzer` hängt als Node am Zombie
+  (`Zombie.panzer`, `mindern` vor jedem Treffer): 70 % weg, solange die Waffe unter Stufe VI ist (`Elite.waffenstufe`
+  liest das Feld `stufe` der Waffe in `Waffe.schiesst`; ohne Schütze 0). Treffer von hinten zählen voll, die offene Ader
+  im Rücken ist die `Schwachstelle` „ader“ (zerschossen = Panzer platzt ab, `brechen`). Panzerteile in `blender/gegner.py`
+  (Stoffe „kristall-…“ bekommen `Montur.kristall_stoff`), Klänge in `klang/eliteklang.gd` (`backen.gd -- elite`). Die Regie
+  mischt sie nur ein (`Elite.waehlen` in `_spawne`). Tests stellen die Stufe mit `Elite.stufe_fest`.
+  Sichtkontrolle: `foto.gd gegner=panzerhauer,splitterlaeufer,drusenkoloss panzer=abprall|durch|bruch gegnerdreh=180`.
 - Anzug (`spieler/anzug.gd`, Station `kaufen/anzugstation.gd`, Modelle `blender/bunker/anzug.py`): Das Modul „kopflampe“ setzt die
   `Kopflampe` der Geisterschicht ohne Akku und stärker an den Helm (`Spieler.kopflampe`, die linke Hand greift über `Anzug.helmgriff`
   an den Kopf). Der Prallschild ist kein Modul, sondern Ladungen (`Anzug.schild`, an der Station gekauft): `Spieler.schaden_nehmen`

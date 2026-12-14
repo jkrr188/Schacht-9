@@ -90,6 +90,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_etagen_gegner_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_elite_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_rudel_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_zerlegen_im_testraum()
@@ -7730,3 +7732,83 @@ func teste_langnacht() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	b.queue_free()
 	await process_frame
+
+
+## Elite im Testraum (gegner/elite/): Der Kristallpanzer mindert Treffer von vorn, von hinten und ab Stufe VI nicht;
+## die offene Ader im Rücken ist eine Schwachstelle, und ist sie zerschossen, platzt der Panzer ab.
+## Einzeln: … -- nur=elite_im_testraum
+func teste_elite_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	for art: String in Elite.ARTEN:
+		var werte := Elite.werte(art, {"sorte": "kumpel", "leben": 300.0, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp}, 20)
+		var z := Zombie.new().einrichten(werte)
+		var panzer := Elite.ausstatten(z, art)
+		raum.add_child(z)
+		z.global_position = Vector3(0, 0.05, 4.0)
+		z.rotation.y = PI   # schaut zum Spieler (nach −z)
+		z.reset_physics_interpolation()
+		z._aufgetaucht()
+		z.set_physics_process(false)
+		for i in 3:
+			await physics_frame
+		pruefe(z.panzer == panzer and z.get_meta("elite", "") == art, "%s trägt den Panzer und ist als Elite markiert" % art)
+		pruefe(z._figur.ausruestung.size() == Montur.SORTEN[art].size(), "%s: alle Stücke sitzen (%d)" % [art, z._figur.ausruestung.size()])
+		var ader := panzer.ader()
+		pruefe(ader != null and absf(ader.max_leben - z.max_leben * Elite.ADER_LEBEN) < 0.01, "%s: die Ader hält 30 %% seines Lebens" % art)
+		var brust := z.global_position + Vector3(0, 1.2, 0)
+		var blick := z.global_basis.z
+		var vorher := z.leben
+		z.treffer(100.0, &"koerper", brust, -blick)
+		pruefe(absf(vorher - z.leben - 30.0) < 0.01 and panzer.abgeprallt == 1, "%s: von vorn kommen 30 von 100 durch (%.1f)" % [art, vorher - z.leben])
+		vorher = z.leben
+		z.treffer(100.0, &"kopf", brust, -blick)
+		pruefe(absf(vorher - z.leben - 30.0) < 0.01, "%s: auch der Kopf steckt unter Kristall" % art)
+		vorher = z.leben
+		z.treffer(100.0, &"koerper", brust, blick)
+		pruefe(absf(vorher - z.leben - 100.0) < 0.01, "%s: von hinten zählt der Treffer voll" % art)
+		Elite.stufe_fest = Elite.BRICHT_AB
+		vorher = z.leben
+		z.treffer(100.0, &"koerper", brust, -blick)
+		pruefe(absf(vorher - z.leben - 100.0) < 0.01 and panzer.durchschlagen == 1, "%s: Stufe VI schlägt durch" % art)
+		Elite.stufe_fest = -1
+		# die Ader: von hinten ist sie das Erste, was eine Kugel trifft; ein Schuss darauf zählt stärker
+		vorher = z.leben
+		if ader:
+			var mitte := (ader.get_child(0) as Node3D).global_position
+			var abfrage := PhysicsRayQueryParameters3D.create(mitte - blick * 3.0, mitte + blick * 0.5, Waffe.MASKE_SCHUSS, [sp.get_rid()])
+			abfrage.collide_with_areas = true
+			var t := raum.get_world_3d().direct_space_state.intersect_ray(abfrage)
+			pruefe(t.get("collider") == ader, "%s: von hinten gezielt trifft die Kugel die Ader (%s)" % [art, t.get("collider")])
+			Schiessding.melden(ader, mitte, blick, 40.0)
+		pruefe(absf(vorher - z.leben - 40.0 * Elite.ADER_FAKTOR) < 0.01 and not panzer.gebrochen, "%s: Treffer in die Ader zählt anderthalbfach (%.1f)" % [art, vorher - z.leben])
+		z.leben = z.max_leben * 10.0   # er soll das Zerschießen der Ader überleben
+		if ader:
+			Schiessding.melden(ader, ader.global_position, blick, ader.leben + 1.0)
+		for i in 3:
+			await physics_frame
+		var sichtbar := 0
+		for stueck in z._figur.ausruestung:
+			if is_instance_valid(stueck) and stueck.visible:
+				sichtbar += 1
+		pruefe(panzer.gebrochen and sichtbar == 0 and not z.ist_tot(), "%s: die Ader ist zerschossen, der Panzer platzt ab (%d Stücke noch dran)" % [art, sichtbar])
+		vorher = z.leben
+		z.treffer(100.0, &"koerper", brust, -blick)
+		pruefe(absf(vorher - z.leben - 100.0) < 0.01, "%s: ohne Panzer zählt auch von vorn alles" % art)
+		z.zurueckziehen()
+		for i in 3:
+			await physics_frame
+	for k in raum.get_children():
+		if k is RigidBody3D and String(k.name).begins_with("Montur"):
+			k.queue_free()
+	for i in 3:
+		await physics_frame
