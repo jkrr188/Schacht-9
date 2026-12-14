@@ -343,7 +343,7 @@ func direktor_gefallen() -> bool:
 static func sender_resonanz(art_jetzt: String, stufe_jetzt: int, art_neu: String) -> Array:
 	if art_jetzt == "" or stufe_jetzt <= 0:
 		return [art_neu, 1]
-	if stufe_jetzt >= Resonanz.STUFEN:
+	if stufe_jetzt >= Waffenleiter.STUFEN:
 		return []
 	return [art_jetzt, stufe_jetzt + 1]
 

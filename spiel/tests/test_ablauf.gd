@@ -3979,7 +3979,7 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 	pruefe(mast.rest() == 0 and mast.stumm and c.logik.sender == Chor.Sender.DIREKTOR, "alle drei zerschossen: der Mast schweigt")
 	var w := sp.waffe
 	var alt_art := w.resonanz if w != null else ""
-	var alt_stufe := w.resonanz_stufe if w != null else 0
+	var alt_stufe := w.stufe if w != null else 0
 	pruefe(await warte_bis(func(): return is_instance_valid(c.direktor), 12.0), "der Direktor steigt aus dem Mast")
 	if is_instance_valid(c.direktor):
 		pruefe(c.direktor.spezial == "gastgeber" and c.direktor.boss, "er ist der Gastgeber, ein Boss")
@@ -3994,8 +3994,8 @@ func _teste_sender(b: Bunker, c: Chorwerk) -> void:
 	pruefe(c.logik.kapitel == 4 and not c.logik.gebaut_fertig() and c.scharfpunkt != null and not c.scharfpunkt.aktiv, "Kapitel 3 ist geschafft, die Wahl fürs Finale wartet")
 	c.logik.finale = Chor.Finale.ENDE   # das Finale prüft teste_finale_allein mit eigenem Bunker
 	if w != null:
-		pruefe(w.resonanz_stufe > alt_stufe or alt_stufe >= Resonanz.STUFEN, "Belohnung: der Sender stimmt die Waffe (%s)" % w.anzeige_name())
-		w.resonanz_setzen(alt_art, alt_stufe)
+		pruefe(w.stufe == alt_stufe + 1 or alt_stufe >= Waffenleiter.STUFEN, "Belohnung: der Sender hebt die Waffe um eine Stufe (%s)" % w.anzeige_name())
+		w.stufe_setzen(alt_art, alt_stufe)
 	sp.global_position = vorher
 	sp.reset_physics_interpolation()
 

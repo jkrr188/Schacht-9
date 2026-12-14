@@ -883,11 +883,13 @@ func sender_stimmt(sp: Spieler) -> String:
 		return ""
 	var w := sp.waffe
 	var arten := Resonanz.ARTEN.keys()
-	var neu := Chor.sender_resonanz(w.resonanz, w.resonanz_stufe, String(arten[_zufall.randi() % arten.size()]))
-	if neu.is_empty():
-		bunker.konto.gutschrift(int(Resonanz.PREISE[Resonanz.STUFEN - 1]) / 2)
+	var neu := Chor.sender_resonanz(w.resonanz, w.stufe, String(arten[_zufall.randi() % arten.size()]))
+	var vorher := w.stufe
+	if not neu.is_empty():
+		w.stufe_setzen(String(neu[0]), int(neu[1]))   # eine Stufe der Waffenleiter (magie/waffenleiter.gd) umsonst
+	if w.stufe <= vorher:
+		bunker.konto.gutschrift(int(Resonanz.PREISE[Resonanz.STUFEN - 1]) / 2)   # schon ganz oben: Punkte statt Stufe
 		return w.anzeige_name()
-	w.resonanz_setzen(String(neu[0]), int(neu[1]))
 	var name := w.anzeige_name()
 	_ansage(tr("Der Sender stimmt deine Waffe · %s") % name, Resonanz.farbe_von(w.resonanz))
 	return name

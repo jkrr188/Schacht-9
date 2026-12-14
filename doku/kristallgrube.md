@@ -178,6 +178,10 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
 Der Direktor hat Schacht 9 zum Sender umgebaut. Um 06:00 singt die Mutterader über den Förderturm, und alles im Umkreis
 von 200 km wird zu dem, was unten herumläuft. Lejla funkt von der Hängebank (Text in der Zielleiste).
 
+- **Freiwillig**: Die Geschichte schläft, bis jemand am Grubenfunk in der Schachthalle (`quest/grubenfunk.gd`, an der
+  Wandvorlage neben dem Markenbrett) Lejlas Ruf annimmt (`Chorwerk.annehmen`). Vorher: kein Pegel, kein Funk, keine
+  Kapitelziele, die Wellen laufen wie von der Regie gestellt, der Hauptschalter gibt direkt Strom, die Zielleiste zeigt
+  „Freie Schicht“ (`Grubenplan._frei`). Wer mit Strom abhebt, bekommt Kapitel 1 ohne Turbine (gleich der Obersteiger).
 - **Chor-Pegel** (oben am Rand, `ui/chorpegel.gd`): Start 02:48, jede geschaffte Welle +5 %, jedes Kapitel −25 %.
   Über dem Startwert bis +40 % Gegner je Welle und +60 % Leben. Voll (06:00) = Chorwelle: alle sprinten, +50 % Gegner,
   danach fällt der Pegel auf 85 %. Keine Niederlage, nur Druck.

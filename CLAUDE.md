@@ -153,7 +153,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   in der Leiste verdrängen. Kapitel 3 „Der Sender“ (`Chor.Sender`): `Sendemast` (`quest/sendemast.gd`) steht immer in
   der Direktion (`Chefetage._direktion`, Anker `sendemast`), das Chorwerk weckt ihn; Pulse treffen, wer die Kristallsäule
   sieht (`Sendemast.deckung`), drei Verstärker zerschießen, dann der Gastgeber als Direktor; Belohnung über
-  `Chorwerk.sender_stimmt` (Resonanz eine Stufe höher). Finale „Herz + Ausfahrt“ (`Chor.Finale`, `Chor.Ende`): Mutterader
+  `Chorwerk.sender_stimmt` (eine Stufe der Waffenleiter mehr). Finale „Herz + Ausfahrt“ (`Chor.Finale`, `Chor.Ende`): Mutterader
   über `Questwerk.ader_wecken`, Wahl an der Haspel (scharf oder Prämie), 90 s bis alle auf der Zeche sind, drei Enden über
   `Regie.sieg` mit `statistik.ende_titel`/`ende_farbe`; `Chorwerk.uebernimmt_sieg` hält den Sieg der letzten Schicht zurück.
   Test mit eigenem Bunker: `nur=finale_allein`. Sichtkontrolle: `foto.gd chor=funk|turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|wahl|ausfahrt pegel=0.6 funk=halb`.
