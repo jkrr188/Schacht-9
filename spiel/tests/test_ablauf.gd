@@ -7664,6 +7664,7 @@ func teste_bunkerlebt(b: Bunker) -> void:
 
 
 func teste_wegweiser(b: Bunker) -> void:
+	_teste_kampfzeiger(b)
 	var plan := Grubenplan.new(b)
 	b.hud.add_child(plan)
 	var leiste := Zielleiste.new(b, plan)
@@ -7826,3 +7827,39 @@ func teste_langnacht() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	b.queue_free()
 	await process_frame
+
+
+## Serie und Ausraster als Zeichen unten in der Mitte (ui/kampfzeiger.gd): nur zu sehen, wenn es etwas zu zeigen gibt.
+func _teste_kampfzeiger(b: Bunker) -> void:
+	var zeiger: Kampfzeiger = null
+	for kind in b.hud.get_children():
+		if kind is Kampfzeiger:
+			zeiger = kind
+	pruefe(zeiger != null, "der Kampfzeiger hängt im HUD")
+	if zeiger == null:
+		return
+	var s := b.schicht
+	var w := b.spieler.waffe
+	var alt := {"serie": s.serie, "art": w.resonanz, "stufe": w.stufe, "mutationen": w.mutationen.duplicate(), "ausraster": w.ausraster}
+	s.serie = 0
+	pruefe(not zeiger.stand().serie_sichtbar and not zeiger.stand().ausraster_sichtbar, "ohne Serie und ohne Ausraster zeigt er nichts")
+	s.serie = int(Zweige.SERIE[1][0]) + 2
+	var st := zeiger.stand()
+	pruefe(st.serie_sichtbar and st.serie == s.serie and st.rauten == 2, "Serie: Striche bis zum Stand, zwei Rauten erreicht (%s)" % [st])
+	s.serie = Zweige.serie_voll() + 3
+	pruefe(zeiger.stand().serie == 3 and zeiger.stand().rauten == 0, "nach der vollen Serie zählt die Anzeige von vorn")
+	var ausraster := ""
+	for id: String in Waffenleiter.MUTATIONEN:
+		if int(Waffenleiter.MUTATIONEN[id].platz) == 2:
+			ausraster = id
+	w.stufe_setzen("echo", int(Waffenleiter.MUTATION_AUF[2]), ausraster)
+	w.ausraster = Waffenleiter.AUSRASTER_KILLS / 2
+	st = zeiger.stand()
+	pruefe(st.ausraster_sichtbar and is_equal_approx(float(st.ausraster), 0.5), "Ausraster: der Ring ist halb geladen (%s)" % [st])
+	zeiger._process(0.1)
+	zeiger.queue_redraw()
+	w.stufe_setzen(String(alt.art), int(alt.stufe))
+	w.mutationen.assign(alt.mutationen)
+	w.ausraster = int(alt.ausraster)
+	s.serie = int(alt.serie)
+	pruefe(not zeiger.stand().ausraster_sichtbar, "ohne Mutation auf Stufe IX kein Ring")

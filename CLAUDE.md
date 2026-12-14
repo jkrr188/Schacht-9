@@ -173,6 +173,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   nebenher aus und setzt `kapitel`, `titel`, `warum`, `schritte` ([Text, OFFEN/JETZT/FERTIG], höchstens vier); die
   `Zielleiste` (`ui/zielleiste.gd`) zeichnet sie links mit Richtung und Ring am Ziel. Aktion „ziel“ (Tab) schaltet
   Geschichte → Nebenher → aus, „karte“ (M) öffnet den Plan. Keine festen F-Tasten für Ziele; neue Ziele als Zweig dort.
+  Serie (`Schichtwerk.serie`) und Ausraster-Ladung der Waffe zeigt der `Kampfzeiger` (`ui/kampfzeiger.gd`) unten in der Mitte
+  als Zeichen ohne Text; Sichtkontrolle: `foto.gd kampf=12:0.7`.
 - Startszene ist das Hauptmenü (`ui/menue.tscn`); F3 führt aus jeder Map dorthin zurück. Eine neue Map bekommt einen Pfad in
   `Steuerung` (`kern/eingabe.gd`) und einen Eintrag in `Hauptmenue.EINTRAEGE`. Die Maus fängt der Spieler beim Start (`Steuerung.fangen`).
 - Kollisionsebene 16 (`Spieler.EBENE_SPERRE`) sind Sperren nur für den Spieler (Geländer der Zombie-Grube); Schüsse und Zombies gehen durch.

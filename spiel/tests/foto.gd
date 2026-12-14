@@ -294,6 +294,17 @@ func _init() -> void:
 		await _grusel_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and wahl.has("quest"):
 		await _quest_zeigen(szene as Bunker, spieler, wahl)
+	if szene is Bunker and wahl.has("kampf"):
+		# Kampfzeiger (ui/kampfzeiger.gd): kampf=serie:ladung, z. B. kampf=12:0.7 (Serie 12, Ausraster zu 70 % geladen)
+		var teile := String(wahl.kampf).split(":")
+		(szene as Bunker).schicht.serie = int(teile[0])
+		if teile.size() > 1:
+			spieler.waffe.stufe_setzen("ueberspannung", 9, "zwilling")
+			spieler.waffe.ausraster = int(float(teile[1]) * Waffenleiter.AUSRASTER_KILLS)
+		for kind in (szene as Bunker).hud.get_children():
+			if kind is Kampfzeiger:
+				kind._deckung = 1.0
+				kind._ladung = kind.ladung()
 	if szene is Bunker and wahl.has("chor"):
 		# Geschichte „Der Chor“: chor=funk (Grubenfunk, die Geschichte schläft noch)|turbine|boss|chorwelle|laden|fahrt|warte|mast|laden3|direktor|verstaerker (nummer=0..2)|wahl|ausfahrt, pegel=0.6, funk=start (Kennung aus Chorwerk.FUNK)
 		var c := (szene as Bunker).chor
