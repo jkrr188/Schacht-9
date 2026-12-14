@@ -24,6 +24,7 @@ extends SceneTree
 ##            wirkung=nova (Seelennova: drei Seelenlichter, Leben tief) · stimmwerk=echo:2 (Resonanzkammer arbeitet; stimmzeit=2.5
 ##            Sekunden in die Show, dann steht alles still; ohne ansichten= Fotos von vorn, blicke=abstand,seite,nick;…)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
+##            mutation=0 (Wahlmenü der Mutationen: 0 = Stufe III, 1 = VI, 2 = IX)
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
@@ -274,6 +275,10 @@ func _init() -> void:
 		await _stimmwerk_zeigen(szene as Bunker, spieler, String(wahl.stimmwerk), float(wahl.get("stimmzeit", "2.5")), wahl)
 	if wahl.has("pult") and szene is Bunker and not wahl.has("ansichten"):
 		wahl["ansichten"] = _pult_blick(szene as Bunker, int(wahl.pult), float(wahl.get("pultweite", "1.0")))
+	if wahl.has("mutation"):
+		# mutation=0|1|2: Wahlmenü der Mutationen (Waffenleiter Stufe III, VI, IX), am besten mit pult=0
+		var platz := clampi(int(wahl.mutation), 0, 2)
+		szene.add_child(Mutationswahl.new().zeigen(platz, Waffenleiter.MUTATION_AUF[platz], Resonanz.farbe_von(Resonanz.ARTEN.keys()[platz])))
 	if wahl.has("wirkung"):
 		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))

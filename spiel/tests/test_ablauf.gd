@@ -1470,7 +1470,7 @@ func teste_nebenraeume_allein() -> void:
 			b.resonanzkammer.strom_da = func(): return true
 			var punkte := b.konto.stand
 			pruefe(wahl.benutzen(sp) and b.konto.stand == punkte-25000, "Relikt II bezahlen")
-			await warte(Resonanzkammer.dauer(2) + 0.8)
+			await warte(Resonanzkammer.DAUER[2] + 0.8)
 			b.resonanzkammer.strom_da = strom
 			pruefe(sp.waffe.resonanz_stufe == 2 and not sp.waffe.in_kammer, "Relikt II ausgegeben")
 		else:
@@ -3590,40 +3590,104 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	for lebend: Zombie in b.regie.lebend.duplicate():
 		lebend.zurueckziehen()
 	sp.gesundheit.wert = sp.gesundheit.maximum
-	pruefe(wahl.hindernis(sp) == "" and wahl.kosten == 5000 and wahl.text.begins_with("Singularität I für"), "Singularität I kostet 5000 (%s)" % wahl.text)
+	# Waffenleiter: bezahlt wird mit Rohkristallen, Stufe I kostet 2
+	var kasse := b.schicht.kristalle
+	b.schicht.kristalle = 0
+	pruefe(wahl.hindernis(sp) == "Zu wenig Rohkristalle", "ohne Rohkristalle keine Stufe (%s)" % wahl.hindernis(sp))
+	b.schicht.kristalle = 100
+	pruefe(wahl.hindernis(sp) == "" and wahl.kosten == 0 and wahl.kristalle == Waffenleiter.kristalle(1) and wahl.text.begins_with("Singularität I für")
+		and wahl.text.contains("Rohkristalle"), "Singularität I kostet 2 Rohkristalle und keine Punkte (%s)" % wahl.text)
 	var stand := b.konto.stand
 	var schaden := w.werte.schaden
-	pruefe(wahl.benutzen(sp) and b.konto.stand == stand - 5000, "Singularität gekauft")
+	pruefe(wahl.benutzen(sp) and b.konto.stand == stand and b.schicht.kristalle == 98, "Singularität gekauft (%d Rohkristalle übrig)" % b.schicht.kristalle)
 	pruefe(pult.entladung(0) > 0.9, "der Kristall entlädt sich in die Waffe")
 	pruefe(w.in_kammer and not w.kann_schiessen(), "Waffe liegt in der Kammer und schießt nicht")
 	pruefe(wahl.hindernis(sp) == "Die Kammer arbeitet", "währenddessen kein zweiter Auftrag")
 	pruefe(k.stufe_laeuft == 1 and k._schwebe != null and k._glut != null, "Stimmwerk: die Waffe schwebt mit Glut zwischen den Zinken")
 	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.dauer(1) + 2.0), "Waffe kommt zurück")
 	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[1].size(), "Stufe I: ein Hammerschlag (%d)" % k.schlaege)
-	pruefe(w.resonanz == "singularitaet" and w.resonanz_stufe == 1 and w.werte.schaden >= schaden * 1.9, "aufgeladen: Singularität I, doppelter Schaden")
+	pruefe(w.resonanz == "singularitaet" and w.stufe == 1 and w.resonanz_stufe == 1 and is_equal_approx(w.werte.schaden, schaden * 1.5),
+		"aufgeladen: Singularität I, Schaden × 1,5")
 	pruefe(w._optik != null and w._optik._glut != null, "die aufgeladene Waffe glüht")
 	await process_frame
 	await process_frame
 	pruefe(w.anzeige_name().ends_with("Singularität I") and b.hud._waffen_name.text == w.anzeige_name(), "HUD zeigt den neuen Namen")
 	pruefe(w.hat_aufsatz("schalldaempfer"), "Aufsätze bleiben bei der Resonanz")
 	wahl.hindernis(sp)
-	pruefe(wahl.kosten == Resonanz.preis(2) and wahl.text.begins_with("Singularität II") and wahl.text.ends_with(Resonanz.zwei_name("singularitaet")),
-		"danach wird Stufe II mit ihrem Effekt angeboten (%s)" % wahl.text)
-	# Stufe II: drei Schläge, Strahl und Überschwingen, das Zombies in der Nähe wegwirft
+	pruefe(wahl.stufe == 2 and wahl.kristalle == Waffenleiter.kristalle(2) and wahl.text.begins_with("Singularität II"),
+		"danach wird Stufe II angeboten (%s)" % wahl.text)
+	k.wahlen[1].hindernis(sp)
+	pruefe(k.wahlen[1].umstimmen and k.wahlen[1].stufe == 1 and k.wahlen[1].kristalle == Waffenleiter.UMSTIMMEN,
+		"ein anderer Kristall stimmt die Waffe nur um (%s)" % k.wahlen[1].text)
+	# Stufe III: erst die Mutation wählen, bezahlt wird mit der Wahl; große Show mit drei Schlägen, Strahl und Überschwingen
+	w.stufe_setzen("singularitaet", 2)
 	var nah := _sucher(b, sp, k.global_position + k.global_basis * Vector3(2.5, 0, 0.5))
 	nah.leben = 1.0e7
 	nah.set_physics_process(false)
 	pruefe(k.ueberschwingen() >= 1 and nah._stoss.length() > 1.0, "das Überschwingen wirft Zombies in der Nähe weg")
 	nah._stoss = Vector3.ZERO
-	stand = b.konto.stand
-	pruefe(wahl.benutzen(sp) and b.konto.stand == stand - Resonanz.preis(2) and k.stufe_laeuft == 2, "Singularität II gekauft")
-	pruefe(await warte_bis(func(): return k._strahl.visible, Resonanzkammer.dauer(2)), "Stufe II: Strahl auf die Waffe")
-	pruefe(await warte_bis(func(): return nah._stoss.length() > 1.0, Resonanzkammer.dauer(2)), "das Finale wirft den Zombie neben der Kammer weg")
-	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.dauer(2) + 2.0), "Waffe kommt nach Stufe II zurück")
-	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[2].size() and w.resonanz_stufe == 2, "Stufe II: drei Hammerschläge (%d)" % k.schlaege)
-	nah.queue_free()
 	wahl.hindernis(sp)
-	pruefe(wahl.stufe == 0 and wahl.hindernis(sp) == "Schon höchste Stufe", "über Stufe II geht es nicht")
+	pruefe(wahl.stufe == 3 and wahl.platz == 0 and wahl.text.ends_with("Rohkristalle") and wahl.text.contains("Mutation"), "Stufe III bietet eine Mutation an (%s)" % wahl.text)
+	b.schicht.kristalle = 50
+	pruefe(wahl.benutzen(sp) and Mutationswahl.offen != null and b.schicht.kristalle == 50 and not k.beschaeftigt, "E öffnet die Wahl der Mutation, noch ist nichts bezahlt")
+	await process_frame
+	pruefe(Mutationswahl.offen.knoepfe.size() == 3 and wahl.hindernis(sp) != "", "drei Karten zur Wahl, solange kein zweiter Auftrag")
+	Mutationswahl.offen.schliessen()
+	await process_frame
+	pruefe(Mutationswahl.offen == null and b.schicht.kristalle == 50 and w.stufe == 2, "Schließen kostet nichts")
+	pruefe(wahl.benutzen(sp) and Mutationswahl.offen != null, "noch einmal geöffnet")
+	await process_frame
+	Mutationswahl.offen.waehlen("ueberschlag")
+	pruefe(b.schicht.kristalle == 50 - Waffenleiter.kristalle(3) and k.stufe_laeuft == 3, "Überschlag gewählt: 5 Rohkristalle, die Kammer läuft")
+	pruefe(await warte_bis(func(): return k._strahl.visible, Resonanzkammer.dauer(3)), "Stufe III: Strahl auf die Waffe")
+	pruefe(await warte_bis(func(): return nah._stoss.length() > 1.0, Resonanzkammer.dauer(3)), "das Finale wirft den Zombie neben der Kammer weg")
+	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.dauer(3) + 2.0), "Waffe kommt nach Stufe III zurück")
+	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[2].size() and w.stufe == 3 and w.hat_mutation("ueberschlag") and w.anzeige_name().ends_with("Singularität III"),
+		"Stufe III: drei Hammerschläge, die Waffe trägt Überschlag (%s)" % w.anzeige_name())
+	nah.queue_free()
+	# Stufe X braucht einen Bosskern, danach ist Schluss
+	w.stufe_setzen("singularitaet", 9)
+	pruefe(w.hat_mutation("ueberschlag") and w.resonanz_stufe == 2, "höhere Stufen behalten die Mutation, ab V ist die Resonanz entfesselt")
+	var kerne: int = b.nebenraeume.reliquien.kerne
+	b.nebenraeume.reliquien.kerne = 0
+	pruefe(wahl.hindernis(sp) == "Bosskern fehlt" and wahl.stufe == 10 and wahl.kristalle == 30, "Stufe X: 30 Rohkristalle und ein Bosskern (%s)" % wahl.text)
+	b.nebenraeume.reliquien.kerne = 1
+	pruefe(wahl.hindernis(sp) == "" and wahl.bezahlen() and b.nebenraeume.reliquien.kerne == 0, "mit Bosskern geht es, er wird eingezogen")
+	b.nebenraeume.reliquien.kerne = kerne
+	w.stufe_setzen("singularitaet", 10)
+	wahl.hindernis(sp)
+	pruefe(wahl.stufe == 0 and wahl.hindernis(sp) == "Schon höchste Stufe", "über Stufe X geht es nicht")
+	b.schicht.kristalle = kasse
+	# Mutationen im Spiel: Überschlag trifft den Nachbarn, Rausch und Chorschrei zählen Kills
+	var opfer := _sucher(b, sp, sp.global_position + Vector3(3, 0, 0))
+	var nachbar := _sucher(b, sp, sp.global_position + Vector3(3, 0, 1.5))
+	opfer.leben = 1.0e7
+	nachbar.leben = 1.0e7
+	opfer.set_physics_process(false)
+	nachbar.set_physics_process(false)
+	var leben_vorher := nachbar.leben
+	Mutation.treffer(w, opfer, 100.0, &"koerper", opfer.global_position + Vector3(0, 1, 0), Vector3.RIGHT, false)
+	pruefe(is_equal_approx(leben_vorher - nachbar.leben, 100.0 * Waffenleiter.UEBERSCHLAG_ANTEIL), "Überschlag: 40 %% springen auf den Nachbarn (%.0f)" % (leben_vorher - nachbar.leben))
+	w.mutationen = ["bohrer", "rausch", "chorschrei"]
+	w._werte_neu()
+	pruefe(w.werte.durchschlag >= Waffenleiter.BOHRER_DURCHSCHLAG, "Bohrer: mehr Durchschlag (%d)" % w.werte.durchschlag)
+	w.ausraster = Waffenleiter.AUSRASTER_KILLS - 1
+	leben_vorher = nachbar.leben
+	Mutation.treffer(w, opfer, 100.0, &"koerper", opfer.global_position + Vector3(0, 1, 0), Vector3.RIGHT, true)
+	pruefe(w.rausch == 1 and w.rausch_faktor() > 1.0, "Rausch: ein Kill lässt sie schneller feuern (× %.2f)" % w.rausch_faktor())
+	pruefe(w.ausraster == 0 and nachbar.leben < leben_vorher, "Chorschrei: der 20. Kill schreit, der Nachbar nimmt Schaden (%.0f)" % (leben_vorher - nachbar.leben))
+	await warte(Waffenleiter.RAUSCH_DAUER + 0.3)
+	pruefe(is_equal_approx(w.rausch_faktor(), 1.0), "der Rausch verfliegt ohne Kill")
+	w.mutationen = ["", "", "zwilling"]
+	w.ausraster = Waffenleiter.AUSRASTER_KILLS - 1
+	Mutation.treffer(w, opfer, 50.0, &"koerper", opfer.global_position + Vector3(0, 1, 0), Vector3.RIGHT, true)
+	pruefe(w.ausraster_laeuft(), "Zwilling: der 20. Kill ruft ihn")
+	leben_vorher = opfer.leben
+	Mutation.treffer(w, opfer, 50.0, &"koerper", opfer.global_position + Vector3(0, 1, 0), Vector3.RIGHT, false)
+	pruefe(await warte_bis(func(): return opfer.leben < leben_vorher, 1.5), "… und er schießt den Treffer nach")
+	opfer.queue_free()
+	nachbar.queue_free()
+	_resonanzen_abraeumen()
 	w.resonanz_setzen("singularitaet", 3)
 	pruefe(w.resonanz_stufe == 2, "alte Stufe III wird zu II")
 	# Effekte im Spiel: jede Resonanz an einem Zombie auslösen, ohne Fehler

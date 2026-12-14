@@ -39,6 +39,7 @@ func _alle() -> void:
 	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
+	teste_waffenleiter()
 	teste_resonanz_wirkungen()
 	teste_sprache()
 	teste_ausruestung()
@@ -501,6 +502,75 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 		m.free()
 
 
+## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.
+func teste_waffenleiter() -> void:
+	pruefe(Waffenleiter.STUFEN == 10 and Waffenleiter.KRISTALLE == [2, 3, 5, 7, 9, 12, 15, 19, 24, 30] and Waffenleiter.kristalle_bis(10) == 126,
+		"zehn Stufen, zusammen 126 Rohkristalle")
+	pruefe(Waffenleiter.SCHADEN == [1.5, 2.0, 2.4, 3.0, 3.8, 4.6, 5.6, 7.0, 8.4, 10.0], "Schaden je Stufe")
+	for n in range(2, 11):
+		var plus := Waffenleiter.schaden_faktor(n) / Waffenleiter.schaden_faktor(n - 1)
+		pruefe(plus >= 1.19 and plus <= 1.34 and Waffenleiter.kristalle(n) > Waffenleiter.kristalle(n - 1), "Stufe %d: +%d %% Schaden, teurer als die vorige" % [n, roundi((plus - 1.0) * 100.0)])
+	pruefe(Waffenleiter.bosskerne(10) == 1 and Waffenleiter.bosskerne(9) == 0, "nur Stufe X braucht einen Bosskern")
+	pruefe(Waffenleiter.effekt(0) == 0 and Waffenleiter.effekt(1) == 1 and Waffenleiter.effekt(4) == 1 and Waffenleiter.effekt(5) == 2 and Waffenleiter.effekt(10) == 2,
+		"Resonanz: I bis IV gestimmt, ab V entfesselt")
+	pruefe(Waffenleiter.aus_effekt(1) == 1 and Waffenleiter.aus_effekt(1, 3) == 3 and Waffenleiter.aus_effekt(2) == 5 and Waffenleiter.aus_effekt(2, 8) == 8
+		and Waffenleiter.aus_effekt(0, 8) == 0, "altes Resonanz I/II wird Stufe I bzw. mindestens V")
+	pruefe(Waffenleiter.roemisch(4) == "IV" and Waffenleiter.roemisch(9) == "IX" and Waffenleiter.roemisch(10) == "X", "römische Ziffern")
+	pruefe(Waffenleiter.waffen_name("Sturmgewehr", "singularitaet", 7) == "Sturmgewehr · Singularität VII" and Waffenleiter.waffen_name("Revolver", "", 0) == "Revolver",
+		"Name der Waffe mit Stufe")
+	# Mutationen: drei Plätze, je drei zur Wahl
+	pruefe(Waffenleiter.MUTATIONEN.size() == 9 and Waffenleiter.platz_auf(3) == 0 and Waffenleiter.platz_auf(6) == 1 and Waffenleiter.platz_auf(9) == 2
+		and Waffenleiter.platz_auf(5) == -1, "neun Mutationen auf Stufe III, VI und IX")
+	for platz in 3:
+		var wahl := Waffenleiter.wahl(platz)
+		pruefe(wahl.size() == 3 and Englisch.TEXTE.has(Waffenleiter.PLAETZE[platz]), "Platz %d: drei zur Wahl (%s)" % [platz, ", ".join(wahl)])
+	for id: String in Waffenleiter.MUTATIONEN:
+		var m: Dictionary = Waffenleiter.MUTATIONEN[id]
+		pruefe(Englisch.TEXTE.has(m.name) and Englisch.TEXTE.has(m.info), "%s hat Name und Beschreibung in beiden Sprachen" % id)
+	pruefe(Waffenleiter.mutationen_bereinigen(["bohrer", "rausch", "zwilling"], 6) == ["bohrer", "rausch", ""], "Mutationen über der Stufe fallen weg")
+	pruefe(Waffenleiter.mutationen_bereinigen(["rausch", "quatsch"], 10) == ["", "", ""], "falscher Platz und Unbekanntes fallen weg")
+	# Angebot der Kammer
+	var a := Waffenleiter.angebot("", 0, "echo")
+	pruefe(a.stufe == 1 and a.kristalle == 2 and not a.umstimmen, "ohne Resonanz: Stufe I für 2")
+	a = Waffenleiter.angebot("echo", 2, "echo")
+	pruefe(a.stufe == 3 and a.kristalle == 5 and a.platz == 0, "gleiche Resonanz: nächste Stufe, auf III mit Mutation")
+	a = Waffenleiter.angebot("echo", 7, "zeitriss")
+	pruefe(a.stufe == 7 and a.umstimmen and a.kristalle == Waffenleiter.UMSTIMMEN and a.platz == -1, "andere Resonanz: nur umstimmen, die Stufe bleibt")
+	pruefe(Waffenleiter.angebot("echo", 10, "echo").stufe == 0, "nach X ist Schluss")
+	# Werte
+	var mp := Arsenal.daten("maschinenpistole")
+	var w1 := Aufsaetze.werte(mp, [])
+	Waffenleiter.verstaerken(w1, "echo", 1)
+	pruefe(is_equal_approx(w1.schaden, mp.schaden * 1.5) and w1.magazin == mp.magazin and w1.klang != "resonanz", "Stufe I: Schaden × 1,5")
+	var w5 := Aufsaetze.werte(mp, [])
+	Waffenleiter.verstaerken(w5, "echo", 5)
+	pruefe(is_equal_approx(w5.schaden, mp.schaden * 3.8) and w5.magazin == ceili(mp.magazin * 1.2) and w5.klang == "resonanz", "Stufe V: × 3,8, Magazin +20 %, eigener Schussklang")
+	var w10 := Aufsaetze.werte(mp, [])
+	Waffenleiter.verstaerken(w10, "echo", 14)
+	pruefe(is_equal_approx(w10.schaden, mp.schaden * 10.0) and w10.magazin == ceili(mp.magazin * 1.5) and w10.reserve == ceili(mp.reserve * 1.5), "Stufe X: × 10, Magazin und Reserve +50 %")
+	pruefe(is_equal_approx(Waffenleiter.rausch_faktor(2), 1.0 + 2 * Waffenleiter.RAUSCH_JE_KILL) and is_equal_approx(Waffenleiter.rausch_faktor(9), Waffenleiter.rausch_faktor(Waffenleiter.RAUSCH_STAPEL)),
+		"Rausch stapelt bis fünf")
+	var stand := 0
+	var los := false
+	for i in Waffenleiter.AUSRASTER_KILLS:
+		var r := Waffenleiter.ausraster_laden(stand)
+		stand = r[0]
+		los = r[1]
+	pruefe(los and stand == 0, "Ausraster nach 20 Kills, dann wieder von vorn")
+	# Gegenprobe der Balance (gemeinsame Zahlen, Balance v2): Leben eines normalen Zombies = 60 + 18·(min(w,10)−1), ab
+	# Welle 11 × 1,06 je Welle; Stufe n hat man etwa in Welle 2n+1. Auf erwarteter Stufe fällt er durch 2 Körpertreffer
+	# Sturmgewehr bzw. höchstens 3 MP; ohne Stufe braucht das Sturmgewehr in Welle 10 schon 6, in Welle 20 schon 10.
+	var leben := func(welle: int) -> float:
+		return (60.0 + 18.0 * (mini(welle, 10) - 1)) * pow(1.06, maxi(welle - 10, 0))
+	var sg := Arsenal.daten("sturmgewehr")
+	for n in range(1, 11):
+		var hp: float = leben.call(2 * n + 1)
+		var treffer_sg := ceili(hp / (sg.schaden * Waffenleiter.schaden_faktor(n)))
+		var treffer_mp := ceili(hp / (mp.schaden * Waffenleiter.schaden_faktor(n)))
+		pruefe(treffer_sg == 2 and treffer_mp >= 2 and treffer_mp <= 3, "Stufe %d in Welle %d: Sturmgewehr %d, MP %d Körpertreffer" % [n, 2 * n + 1, treffer_sg, treffer_mp])
+	pruefe(ceili(float(leben.call(10)) / sg.schaden) == 6 and ceili(float(leben.call(20)) / sg.schaden) == 10, "ohne Stufe: 6 Treffer in Welle 10, 10 in Welle 20")
+
+
 func teste_resonanz() -> void:
 	pruefe(Resonanz.ARTEN.size() == 6, "sechs Resonanzen")
 	var farben := {}
@@ -515,7 +585,8 @@ func teste_resonanz() -> void:
 	pruefe(Resonanz.stufe_begrenzen(3) == 2 and Resonanz.stufe_begrenzen(1) == 1 and Resonanz.stufe_begrenzen(0) == 0, "alte Stufe III wird II")
 	for art: String in Resonanz.ARTEN:
 		pruefe(Resonanz.zwei_name(art) != "" and Resonanz.zwei_info(art) != "", "%s: Stufe II hat einen eigenen Effekt mit Namen" % art)
-	pruefe(Resonanzkammer.dauer(2) > Resonanzkammer.dauer(1) and Resonanzkammer.dauer(1) >= 3.0, "Stufe II dauert in der Kammer länger")
+	pruefe(Resonanzkammer.dauer(3) > Resonanzkammer.dauer(1) and Resonanzkammer.dauer(1) >= 3.0 and Resonanzkammer.schau(2) == 1
+		and Resonanzkammer.schau(5) == 2 and Resonanzkammer.schau(10) == 2, "große Show auf III, V, VI, IX und X dauert länger")
 	for art: String in Resonanz.ARTEN:
 		pruefe(Resonanzkammer.STIMMTON.has(art), "%s hat einen eigenen Ton im Stimmwerk" % art)
 	for art: String in Kammerklang.ARTEN:
@@ -527,7 +598,7 @@ func teste_resonanz() -> void:
 	var w := Aufsaetze.werte(mp, [])
 	Resonanz.verstaerken(w, "echo", 1)
 	pruefe(is_equal_approx(w.schaden, mp.schaden * 2.25) and w.magazin > mp.magazin and w.reserve > mp.reserve and w.klang != "resonanz",
-		"Stufe I: mehr als doppelter Schaden, mehr Munition")
+		"Relikt-Stufe I: mehr als doppelter Schaden, mehr Munition")
 	var w2 := Aufsaetze.werte(mp, [])
 	Resonanz.verstaerken(w2, "echo", 2)
 	pruefe(w2.schaden > w.schaden * 1.3 and w2.magazin > w.magazin and w2.klang == "resonanz" and Klang.SCHUSS.has("resonanz"),
