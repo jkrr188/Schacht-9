@@ -21,12 +21,13 @@ from werkzeug import Modell, Stoff
 from anzug import KUPFER
 from anzugraum import G, K, VORN, RECHTS, ZIFFER, _niete, _uhr
 
-ROST = Stoff("stahl-rost", (0.27, 0.15, 0.09), 0.85, 0.4)
+ROST = Stoff("stahl-rost", (0.36, 0.2, 0.12), 0.8, 0.4)
 WAGEN = Stoff("lack-wagen", (0.16, 0.2, 0.19), 0.6, 0.55)
 WAGEN_ALT = Stoff("lack-wagenalt", (0.33, 0.19, 0.1), 0.7, 0.45)
 MARKISE = Stoff("stoff-markise", (0.5, 0.12, 0.08), 0.95, eigen=True)
 TUCH = Stoff("stoff-tuch", (0.62, 0.56, 0.42), 0.95)
-SAND = Stoff("farbe-sand", (0.3, 0.24, 0.18), 1.0)
+KAEFIGROT = Stoff("farbe-kaefigrot", (0.55, 0.17, 0.1), 0.7)
+SAND = Stoff("farbe-sand", (0.42, 0.34, 0.25), 1.0)
 BLUT = Stoff("farbe-blut", (0.15, 0.02, 0.02), 0.55)
 SCHIEFER = Stoff("farbe-schiefer", (0.05, 0.06, 0.06), 0.9)
 POLSTER_ROT = Stoff("farbe-polsterrot", (0.27, 0.05, 0.05), 0.5)
@@ -193,10 +194,13 @@ def boerse_kaefig():
     m.zylinder(R - 0.1, 0.05, G(0, 0, 0), SAND, 40, fase=0.0)
     for x, z, r in ((0.6, -0.4, 0.55), (-1.1, 0.8, 0.38), (1.5, 1.2, 0.3), (-0.3, -1.7, 0.42), (-1.9, -0.6, 0.24)):
         m.zylinder(r, 0.004, G(x, 0.05, z), BLUT, 12, fase=0.0)
-    profil = [(R - 0.12, 0.0), (R + 0.16, 0.0), (R + 0.16, 0.86), (R + 0.1, 0.96), (R - 0.06, 0.96), (R - 0.12, 0.86),
-              (R - 0.12, 0.0)]
     for start in (T, 180 + T):
-        m.drehteil(profil, (0, 0, 0), ROST, 26, (0, 0, start), bogen=180 - 2 * T)
+        teile = 26
+        breite = 2 * (R + 0.16) * math.sin(math.radians((180 - 2 * T) / teile / 2)) + 0.012
+        for i in range(teile):
+            a = start + (180 - 2 * T) * (i + 0.5) / teile
+            _rad(m, breite, 0.28, 0.88, a, R + 0.02, 0.0, KAEFIGROT if i % 13 not in (0, 12) else WARN, 0.004)
+            _rad(m, breite, 0.2, 0.09, a, R + 0.01, 0.87, STAHL_DUNKEL, 0.01)
         n = 12
         for i in range(n + 1):
             a = start + (180 - 2 * T) * i / n
@@ -245,7 +249,7 @@ def boerse_kaefig():
         _rad(m, 0.6, 0.2, 0.24, a, rt + 0.02, 2.52, STAHL_DUNKEL, 0.012)
         _rad(m, 0.44, 0.03, 0.14, a, rt + 0.135, 2.57, lampe, 0.004)
         _rad(m, 0.44, 0.03, 0.14, a, rt - 0.095, 2.57, lampe, 0.004)
-    m.fertig(verdeckung=0.6, boden=True, weite=0.6, strahlen=12)
+    m.fertig(verdeckung=0.4, boden=True, weite=0.5, strahlen=12)
 
 
 @modell

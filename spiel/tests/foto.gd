@@ -30,6 +30,7 @@ extends SceneTree
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
 ##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde|farben|druck (Klub 09:
 ##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde, Rot oder Schwarz, Grubendruck)
+##            boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued (Tiefe Börse, toruhr=45 stellt die Tor-Uhr)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
 ##            0..1; hiebart=spalten wählt den Schlag aus Schwung.ARTEN) · hiebziel=1 (Zombie vor dem Spieler, Schlag läuft
@@ -162,10 +163,28 @@ func _init() -> void:
 			if t.name == "Siegel_" + String(wahl.kammertuer):
 				t.oeffnen()
 				t.fahrt.custom_step(Geheimtuer.DAUER + 0.1)
+	if wahl.has("boerse") and szene is Bunker:
+		# Tiefe Börse (markt/boersenbau.gd): boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor, toruhr=45 stellt die Uhr
+		var b := szene as Bunker
+		var m := b.nebenraeume._ziel("markt")
+		var blicke := {"halle": [Vector3(-1.5,2.2,-8.6),Vector3(2.5,1.6,2.0)], "tor": [Vector3(0.6,0,-4.6),Vector3(0,3.0,-9.8)],
+			"grube": [Vector3(-6.6,0,0.8),Vector3(0,1.9,0.8)], "buden": [Vector3(4.6,0,-1.5),Vector3(10.6,1.5,2.4)],
+			"stuhl": [Vector3(8.9,0,-4.3),Vector3(10.2,1.3,-7.4)], "kopfgeld": [Vector3(-6.5,0,5.6),Vector3(-7.5,1.5,9.8)],
+			"tresor": [Vector3(-6.6,0,-5.0),Vector3(-12.6,1.4,-6.2)], "sued": [Vector3(1.5,2.2,8.8),Vector3(-1.0,1.8,-2.0)]}
+		var blick: Array = blicke.get(String(wahl.boerse), blicke.halle)
+		_quest_hin(spieler,m+blick[0],m+blick[1])
+		if wahl.has("toruhr"):
+			b.nebenraeume.boerse.uhr.rest = float(wahl.toruhr)
+			b.nebenraeume.boerse.uhr._zeigen()
+		for i in 12:
+			await process_frame
+		get_root().get_texture().get_image().save_png("%s/boerse_%s.png" % [ordner,wahl.boerse])
+		quit()
+		return
 	if wahl.has("markt") and szene is Bunker:
 		var b := szene as Bunker
 		var m := b.nebenraeume._ziel("markt")
-		_quest_hin(spieler,m+Vector3(0,0,0.42),m+Vector3(0,1.52,3.04))
+		_quest_hin(spieler,m+Vector3(7.6,0,1.6),m+Vector3(11.5,1.5,1.6))
 		for i in 6:
 			await process_frame
 		if wahl.markt != "schieber":

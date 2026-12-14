@@ -312,6 +312,9 @@ func _stil(raum: Dictionary) -> Dictionary:
 		"waffenkammer", "gang_waffenkammer":   # Tresorraum aus Stahl
 			return {"wand": Stoffe.paneel(Color(0.25, 0.26, 0.25), 1.2, 0.45, 0.7), "sockel": Stoffe.riffelblech(Color(0.16, 0.17, 0.17)), "hoehe": 0.9,
 				"streifen": true, "band": Color(0.85, 0.15, 0.1), "decke": Stoffe.paneel(Color(0.16, 0.17, 0.17), 1.2, 0.5, 0.6)}
+		"markt":                       # Tiefe Börse im alten Wetterschacht: rußiger Klinker über geteertem Beton
+			return {"wand": Stoffe.ziegel(Color(0.2, 0.1, 0.08)), "sockel": Stoffe.schalbeton(Color(0.2, 0.2, 0.19)), "hoehe": 1.2, "streifen": false,
+				"decke": Stoffe.metall(Color(0.07, 0.07, 0.075), 0.8, 0.5)}
 		"empfang":
 			return {"wand": Stoffe.beton(Color(0.5, 0.46, 0.38), 0.6, 0.3), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.7, "streifen": true}
 		"konferenz", "gang_konferenz":

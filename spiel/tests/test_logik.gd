@@ -51,6 +51,7 @@ func _alle() -> void:
 	teste_werk()
 	teste_anzugraum()
 	teste_schleusen()
+	teste_boerse()
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
@@ -3459,6 +3460,19 @@ func teste_chor() -> void:
 	pruefe(Chor.sender_resonanz("zeitriss", 4, "echo") == ["zeitriss", 5] and Chor.sender_resonanz("zeitriss", Waffenleiter.STUFEN, "echo").is_empty(), "eine Stufe der Waffenleiter mehr, auf Stufe X nichts zu stimmen")
 	for kennung: String in Chorwerk.FUNK:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
+
+
+## Tiefe Börse (maps/bunker/markt/boerse.gd): Tor-Uhr.
+func teste_boerse() -> void:
+	pruefe(Boerse.uhrtext(240.0) == "4:00" and Boerse.uhrtext(59.2) == "1:00" and Boerse.uhrtext(9.0) == "0:09" and Boerse.uhrtext(-3.0) == "0:00", "Anzeige der Tor-Uhr")
+	pruefe(is_zero_approx(Boerse.zeiger(Boerse.TOR_ZEIT)) and is_equal_approx(Boerse.zeiger(0.0), -TAU) and is_equal_approx(Boerse.zeiger(60.0), -TAU * 0.75),
+		"der Zeiger läuft einmal im Uhrzeigersinn herum, die letzte Minute ist das letzte Viertel")
+	pruefe(Boerse.warnung(61.0, 59.9) == 60 and Boerse.warnung(59.9, 59.0) == 0 and Boerse.warnung(10.1, 9.9) == 10 and Boerse.warnung(240.0, 239.0) == 0,
+		"Warnungen bei 60, 30 und 10 Sekunden, jede einmal")
+	for t: String in ["Das Tor hält noch %d Sekunden", "Das Tor ist auf. Bajo wirft dich raus.", "Tor zu · ab nächster Welle", "Bajos Ware", "Bajos Aufträge",
+			"Der Stuhl · Implantate", "Kopfgeld annehmen · 3 Spezialgegner für 3200 Punkte", "Kopfgeld läuft · %d / 3", "DAS TOR HÄLT", "WARE", "AUFTRÄGE",
+			"DER STUHL", "drei Stück. raus geht keins.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT"]:
+		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
 
 
 func teste_schleusen() -> void:

@@ -1510,8 +1510,9 @@ func teste_nebenraeume_allein() -> void:
 	pruefe(weg.is_empty() or weg[-1].distance_to(markt) > 1, "Markt isoliert")
 	sp.global_position = n.rueckweg
 	pruefe(n.einlass.benutzen(sp) and sp.platz == n.korb and not n.einlass.aktiv,"Lastenaufzug belegt")
-	pruefe(await warte_bis(func(): return sp.platz == null,5.0) and sp.position.distance_to(markt)<2,"Fahrt in den Markt")
+	pruefe(await warte_bis(func(): return sp.platz == null,9.0) and sp.position.distance_to(markt+Boersenbau.ANKUNFT)<2,"Fahrt in den Markt")
 	await teste_klub(b)
+	await teste_boerse(b)
 	teste_notnetz(b)
 	var laden := n.reliquien
 	var alt := laden.zuletzt
@@ -7520,7 +7521,8 @@ func teste_klub(b: Bunker) -> void:
 	root.size = Vector2i(1280,720)
 	b.schicht.kristalle = 5
 	var markt := b.nebenraeume._ziel("markt")
-	await _am_tisch(b,markt+Vector3(0,0,1.22),markt+Vector3(0,1.7,3.04),b.nebenraeume.tresen)
+	var bude := markt+Vector3(Boersenbau.BUDEN_X,0,float(Boersenbau.BUDEN[1][1]))
+	await _am_tisch(b,bude+Vector3(-1.9,0,0),b.nebenraeume.tresen.global_position,b.nebenraeume.tresen)
 	pruefe(k.feld.visible and k.besucht, "Bajo begrüßt den Spieler")
 	await _klub_klick(b,"Tauschtisch")
 	var preis := k.angebot
@@ -7539,7 +7541,7 @@ func teste_klub(b: Bunker) -> void:
 	pruefe(k.stand == 0, "Markt zählt nicht zur Brecherhalle")
 	k.auftrag = -1
 	root.size = Vector2i(800,450)
-	await _am_tisch(b,markt+Vector3(0,0,-0.83),markt+Vector3(-1.75,0.82,-0.83),b.nebenraeume.casino)
+	await _am_tisch(b,markt+Boersenbau.SPIELTISCH+Vector3(1.75,0,0),markt+Boersenbau.SPIELTISCH+Vector3(0,0.82,0),b.nebenraeume.casino)
 	punkte = b.konto.stand
 	await _klub_klick(b,"Blackjack")
 	pruefe(k.hand.size()==2 and k.stapel.size()==48 and b.konto.stand==punkte-250,"Blackjack gibt vier Karten")
@@ -7641,6 +7643,51 @@ func _klub_klick(b: Bunker, titel: String) -> void:
 				await process_frame
 			return
 	pruefe(false,"Knopf fehlt · "+titel)
+
+
+## Tiefe Börse (markt/boersenbau.gd): Die Buden öffnen ihre Seite im Klub, der Stuhl die Implantate, die Kopfgeld-Tafel
+## startet die Jagd; die Tor-Uhr läuft nur in der Halle, wirft am Ende hinaus und hält das Tor bis zur nächsten Welle zu.
+func teste_boerse(b: Bunker) -> void:
+	var n := b.nebenraeume
+	var bau := n.boerse
+	var sp := b.spieler
+	var k := b.klub
+	var m := n._ziel("markt")
+	pruefe((BunkerPlan.raum("markt").rechteck as Rect2).size.x > 24.0 and (BunkerPlan.raum("markt").rechteck as Rect2).size.y > 19.0, "die Börse ist eine Halle von 25 × 20 m")
+	for kennung: String in ["waren", "jobs"]:
+		var punkt: Kaufpunkt = bau.buden[kennung]
+		await _am_tisch(b, punkt.global_position + Vector3(-1.6, -1.5, 0), punkt.global_position, punkt)
+		pruefe(k.feld.visible and k.seite == kennung, "Bude öffnet die Seite „%s“" % kennung)
+		k.zu()
+	await _am_tisch(b, bau.stuhl.global_position + Vector3(-1.2, -1.25, 1.0), bau.stuhl.global_position, bau.stuhl)
+	pruefe(k.feld.visible and k.seite == "null", "der Stuhl öffnet die Implantate")
+	k.zu()
+	pruefe(not b.nacht.jagd and bau.kopfgeld.benutzen(sp) and b.nacht.jagd, "Kopfgeld-Tafel startet die Jagd")
+	pruefe(not bau.kopfgeld.benutzen(sp), "ein Kopfgeld zur selben Zeit")
+	b.nacht.jagd = false
+	sp.gesundheit.wert = sp.gesundheit.maximum * 0.5
+	pruefe(bau.heilung.benutzen(sp) and sp.gesundheit.anteil() >= 1.0, "Medizin am Stuhl heilt voll")
+	# Tor-Uhr
+	var uhr := bau.uhr
+	var laeuft := b.regie.laeuft
+	b.regie.laeuft = true
+	_spieler_hin(sp, n.rueckweg, 1.0, false)
+	uhr.rest = 100.0
+	await warte(0.4)
+	pruefe(is_equal_approx(uhr.rest, 100.0), "die Uhr steht, solange niemand in der Halle ist")
+	_spieler_hin(sp, m + Boersenbau.ANKUNFT, 1.0, false)
+	await warte(1.0)
+	pruefe(uhr.rest < 99.5 and uhr.rest > 98.0, "in der Halle läuft sie in Spielzeit (%.2f)" % uhr.rest)
+	pruefe(not uhr.gesperrt() and uhr._anzeige.text == Boerse.uhrtext(uhr.rest), "Anzeige unter der Uhr")
+	uhr.rest = 0.3
+	pruefe(await warte_bis(func(): return sp.global_position.distance_to(n.rueckweg) < 1.0, 2.0), "abgelaufen: Bajo wirft hinaus zur Hängebank")
+	pruefe(uhr.gesperrt() and n.einlass.hindernis(sp) != "", "das Tor bleibt zu (%s)" % n.einlass.hindernis(sp))
+	uhr._welle(b.regie.welle + 1)
+	uhr.zu_bis = b.regie.welle
+	pruefe(not uhr.gesperrt() and is_equal_approx(uhr.rest, Boerse.TOR_ZEIT), "die nächste Welle zieht die Uhr neu auf")
+	b.regie.laeuft = laeuft
+	_spieler_hin(sp, m + Boersenbau.ANKUNFT, 1.0, false)
+	await warte(0.2)
 
 
 func teste_notnetz(b: Bunker) -> void:

@@ -33,11 +33,13 @@ var osttor: Geheimtuer
 const Notnetz := preload("res://maps/bunker/markt/notnetz.gd")
 var notnetz: Notnetz
 var tresen: Kaufpunkt
+var boerse: Boersenbau
 var casino: Kaufpunkt
 var rueckpunkt: Kaufpunkt
 var einlass: Kaufpunkt
 var korb: Platz
 var rolltor: MeshInstance3D
+var schachttor: MeshInstance3D
 var rueckweg: Vector3
 var blenden: Array[MeshInstance3D] = []
 # Sicher raus (schleuse/): Kammertüren, Ausgänge des Markts und Stationen des Resonanzsprungs
@@ -143,10 +145,10 @@ func bauen() -> void:
 		notnetz.bauen()
 	if Steuerung.modus == Steuerung.WELLEN:
 		_in("markt")
-		var ort := _wand("o", 4.05) + Vector3.LEFT*0.45
-		_leuchtkasten("R&D   /   35 MIN",ort+Vector3.UP*2.35,Vector3.LEFT,2.15,TUERKIS)
-		_req("steuerpult",ort,-90,{},false,Vector3.ONE*0.65)
-		labor = _punkt(ort + Vector3.UP*1.25 + Vector3.LEFT*0.35,"Impuls · +8 % Grundschaden",6000)
+		var ort := _wand("n", 23.0) + Vector3.BACK*0.45
+		_leuchtkasten("R&D   /   35 MIN",ort+Vector3.UP*2.35,Vector3.BACK,2.15,TUERKIS)
+		_req("steuerpult",ort,0,{},false,Vector3.ONE*0.65)
+		labor = _punkt(ort + Vector3.UP*1.25 + Vector3.BACK*0.35,"Impuls · +8 % Grundschaden",6000)
 		labor.aktiv = false
 		labor.benutzt.connect(_forschen)
 	_schleuse()
@@ -484,6 +486,7 @@ func _auswahl(sp: Spieler, i: int) -> void:
 
 func start() -> void:
 	bunker.regie.welle_beginnt.connect(reliquien._wechsel)
+	boerse.uhr.starten()
 	if Steuerung.modus == Steuerung.WELLEN:
 		bunker.regie.boss_besiegt.connect(reliquien.bosskern)
 		bunker.resonanzkammer.etagensiege = reliquien.anzahl_siege
@@ -525,55 +528,34 @@ func _markt() -> void:
 		for z in [-0.73,0.73]:
 			aufbau.block(Vector3(x,0.46,z),Vector3(0.07,0.92,0.07),_stahl,false)
 	einlass = _punkt(wand + Vector3(0, 1.4, -0.5), "Marktschleuse betreten")
+	# Oben in der Wand das Schachttor: dahinter der Stollen unter dem Wetterkanal hindurch zur Tiefen Börse.
+	var oben := wand + Vector3(0, float(BunkerPlan.raum("markt").y) - _y, 0)
+	schachttor = bau.block(oben + Vector3(0, 1.32, -0.07), Vector3(2.16, 2.64, 0.11), Stoffe.wellblech(Color("354142")), false)
+	bau.block(oben + Vector3(0, 2.86, -0.1), Vector3(2.7, 0.44, 0.2), _stahl, false)
+	bau.block(oben + Vector3(0, -0.07, -0.55), Vector3(2.3, 0.14, 1.1), Stoffe.riffelblech(Color(0.16, 0.17, 0.17)), false)
 	# Die Händlerloge sitzt oberhalb der geschlossenen Aufzugswand.
 	bau.block(_wand("s",14,1.6)+Vector3.BACK*0.18,Vector3(11.2,3.2,0.36),Stoffe.wellblech(Color("263333")))
 	for x in [8.5,10.3,17.7,19.5]:
 		bau.block(_wand("s",x,3.9),Vector3(0.22,7.8,0.35),_stahl,false)
 	_leuchtkasten("KLUB 09    /    FREIHAFEN",_wand("s",14,7.28),Vector3.FORWARD,8,TUERKIS,0.72)
+	# Die Halle selbst baut Boersenbau (markt/): Tor, Grube, Buden, Stuhl, Kopfgeld, Tresortür, Lichterketten.
+	boerse = Boersenbau.new(bunker)
+	boerse.bauen(self)
 	_in("markt")
-	for x in [2.26,8.94]:
-		bau.block(_wand("n",x,2),Vector3(4.52,4,0.18),Stoffe.glas(Color(0.08,0.24,0.3,0.48)))
-	rolltor = bau.block(_wand("n",5.6,1.32),Vector3(2.16,2.64,0.11),Stoffe.wellblech(Color("354142")),false)
-	bau.block(_wand("n",5.6,3.32),Vector3(2.16,1.36,0.18),_stahl)
-	# Die Fahrgäste sitzen während der Fahrt fest. Der Spalt bleibt für Fußgänger gesperrt.
-	bau.kollision(rolltor.transform,Vector3(2.16,2.64,0.11))
-	for x in [0.1, 1.8, 4.4, 6.8, 9.4, 11.1]:
-		bau.block(_wand("n", x, 2), Vector3(0.15, 4, 0.25), _stahl, false)
-	var m := _mitte()
-	einlass.pruefung = _seite.bind(false)
-	einlass.benutzt.connect(_aufzug.bind(m + Vector3(0, 0.1, -1.5)))
-	_schein(m + Vector3.UP * 2.85, TUERKIS, 2.6, 8)
-	_leuchtkasten("NO CREDIT", _wand("s", 5.6, 3), Vector3.FORWARD, 6.7, TUERKIS)
-	_schluesselautomat(_wand("s", 2.3) + Vector3.FORWARD * 0.25, Vector3.FORWARD)
-	_req("bar_tresen", m + Vector3(0, 0, 2.4), 180)
-	_req("fernschreiber", m + Vector3(3.5, 0, 2.5), 180, {}, false)
-	_req("flaschenwand", m + Vector3(0, 0, 3.9), 180, {}, false)
-	if Steuerung.modus == Steuerung.WELLEN:
-		_leuchtkasten("09   /   VIP",m+Vector3(3.5,2.1,2.36),Vector3.FORWARD,1.45,TUERKIS)
-		var vip := _punkt(m+Vector3(3.5,1.28,1.95),"09 · VIP / DEFCON")
-		vip.pruefung = func(_sp: Spieler) -> String:
-			if bunker.klub.ruf >= 4 or bunker.regie.statistik.zeit >= 3600: return ""
-			return "4 deals with Bajo" if Sprache.englisch() else "4 Geschäfte mit Bajo"
-		vip.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"null"))
-		var bajo := preload("res://assets/bunker/bajo.glb").instantiate() as Node3D
-		bunker.add_child(bajo)
-		bajo.position = m + Vector3(0,0,3.04)
-		bajo.rotation.y = PI
-		_leuchtkasten("KLUB 09   /   SAMO ZA ČLANOVE",m+Vector3(0,2.77,2.48),Vector3.FORWARD,4.3,GLUT)
-		_leuchtkasten("BAJO   /   09",m+Vector3(0,0.82,1.88),Vector3.FORWARD,1.34,TUERKIS,0.26)
-		for teil in bajo.find_children("*","MeshInstance3D",true,false):
-			teil.layers = bau.ebene
-		tresen = _punkt(m + Vector3(0,1.64,2.52),Sprache.t("Bajo · Handel und Aufträge"))
-		tresen.reichweite = 3.45
-		tresen.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"bajo"))
-		_spieltisch(m + Vector3(-1.75,0,-0.83))
-	_leuchtkasten("MEDIZIN", m + Vector3(1.69, 1.48, 2.3), Vector3.FORWARD, 1.7, GLUT)
-	var heilung := _punkt(m + Vector3(1.69, 1.3, 2), "Vollständig heilen", 100)
-	heilung.pruefung = func(sp: Spieler): return "Gesund" if sp.gesundheit.anteil() >= 1.0 else ""
-	heilung.benutzt.connect(func(sp: Spieler): sp.gesundheit.heilen(sp.gesundheit.maximum))
-	bunker.munitionsschrank(_wand("o", 4.2), Vector3.LEFT)
-	_ausgang(3.1, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
-	_ausgang(8.1, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
+	einlass.pruefung = _einlass_frei
+	einlass.benutzt.connect(_aufzug.bind(_mitte() + Boersenbau.ANKUNFT))
+	_schluesselautomat(_wand("n", 1.5) + Vector3.BACK * 0.25, Vector3.BACK)
+	bunker.munitionsschrank(_wand("n", 20.0), Vector3.BACK)
+	_ausgang(8.4, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
+	_ausgang(16.8, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
+
+
+## Der Lastenaufzug fährt nicht, solange das Tor der Börse zu ist (Tor-Uhr abgelaufen, bis zur nächsten Welle).
+func _einlass_frei(sp: Spieler) -> String:
+	var grund := _seite(sp, false)
+	if grund == "" and boerse.uhr.gesperrt():
+		return "Tor zu · ab nächster Welle"
+	return grund
 
 
 ## Mitte des Filzes statt eines schwebenden Punkts am Rand. Von allen Seiten bedienbar.
@@ -664,17 +646,21 @@ func _aufzug(sp: Spieler, ziel: Vector3) -> void:
 	einlass.aktiv = false
 	var unten := korb.position
 	var oben := Vector3(unten.x,ziel.y,unten.z)
-	var tor := rolltor.position
+	var tore := [schachttor, rolltor]
+	var zu := [schachttor.position, rolltor.position]
+	var stollen := oben.distance_to(ziel) / 4.2     # Fahrt durch den Stollen unter dem Wetterkanal
 	Effekte.klang_bei(bunker,Klang.schott(),unten,-8,0.72)
 	var fahrt := korb.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	fahrt.tween_interval(Platz.EINSTIEG)
 	fahrt.tween_property(korb,"position",oben,1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	fahrt.parallel().tween_property(rolltor,"position",tor+Vector3.UP*2.5,0.85).set_delay(0.95)
-	fahrt.tween_property(korb,"position",ziel,0.91).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for i in 2:
+		fahrt.parallel().tween_property(tore[i],"position",zu[i]+Vector3.UP*2.5,0.85).set_delay(0.95)
+	fahrt.tween_property(korb,"position",ziel,stollen).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	fahrt.tween_callback(korb.raeumen.bind(ziel))
-	fahrt.tween_property(korb,"position",oben,0.8)
-	fahrt.tween_property(rolltor,"position",tor,0.65)
-	fahrt.parallel().tween_property(korb,"position",unten,1.25)
+	fahrt.tween_property(korb,"position",oben,stollen)
+	for i in 2:
+		fahrt.parallel().tween_property(tore[i],"position",zu[i],0.65).set_delay(maxf(0.0,stollen-0.65) if i == 0 else 0.4)
+	fahrt.tween_property(korb,"position",unten,1.25)
 	fahrt.tween_callback(einlass.set.bind("aktiv",true))
 
 
