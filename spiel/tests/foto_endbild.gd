@@ -66,12 +66,13 @@ func _fotos(ordner: String, wahl: Dictionary) -> void:
 					w.queue_free()
 				waffen.clear()
 				var hoehe := 0.0
+				var abstand := float(wahl.get("abstand", "0.2"))
 				for i in gruppe.size():
 					var w := Waffe.new()
 					welt.add_child(w)
 					w.einrichten(Arsenal.daten(kennung), null, null)
 					w.set_process(false)
-					w.position = Vector3(0, 0.16 * ((gruppe.size() - 1) / 2.0 - i), 0)
+					w.position = Vector3(0, abstand * ((gruppe.size() - 1) / 2.0 - i), 0)
 					for licht in w._lichter:
 						licht.visible = false
 					var stufe := int(gruppe[i])
@@ -83,7 +84,7 @@ func _fotos(ordner: String, wahl: Dictionary) -> void:
 					if wahl.has("takt") and is_instance_valid(w._endbild):
 						w._endbild.takt_setzen(int(wahl.takt))
 					waffen.append(w)
-					hoehe = 0.16 * gruppe.size()
+					hoehe = abstand * gruppe.size()
 				var b: Array = BLICKE.get(blick, BLICKE.seite)
 				var kasten: AABB = Bau.umriss(waffen[0]._modell)
 				var skala: float = waffen[0].daten.skala

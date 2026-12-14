@@ -23,22 +23,23 @@ const DICHTE := 9.0     ## Kacheln der Werkstoffe je Modelleinheit (wie die Aufs
 ## Was ein Ausbau am Modell der Waffe ändert (Liste je Waffe: Ausbau 1, 2, 3).
 ##   weg: Rechtecke der Seitenansicht, deren Teile aus dem Modell verschwinden (wie Halterungen: Mitte des Teils zählt)
 ##   ersetzt: Plätze der Werkbank, deren Aufsatz man nicht mehr sieht (seine Werte bleiben)
+##   magazin_weg: das Magazin des Modells verschwindet (Rechteck aus Halterungen) ·
 ##   muendung: neue Mündung (x, y) in Modelleinheiten · zug: Weg des Registerzugs je Takt · pump: Weg beim Durchladen
 const BAU := {
 	"pumpgun": [
-		{"ersetzt": ["lauf"]},
-		{"ersetzt": ["lauf"]},
-		{"ersetzt": ["lauf"], "zug": 0.11},
+		{"ersetzt": ["lauf", "magazin"]},
+		{"ersetzt": ["lauf", "magazin"]},
+		{"ersetzt": ["lauf", "magazin"], "zug": 0.11},
 	],
 	"maschinenpistole": [
 		{"ersetzt": ["magazin"]},
-		{"ersetzt": ["magazin", "lauf"]},
-		{"ersetzt": ["magazin", "lauf"]},
+		{"ersetzt": ["magazin"], "magazin_weg": true},
+		{"ersetzt": ["magazin", "lauf"], "magazin_weg": true, "muendung": Vector2(3.02, 0.18)},
 	],
 	"sturmgewehr": [
-		{"ersetzt": ["lauf", "unterlauf"]},
-		{"ersetzt": ["lauf", "unterlauf"]},
-		{"ersetzt": ["lauf", "unterlauf", "magazin"]},
+		{"ersetzt": ["lauf"], "muendung": Vector2(3.34, 0.16)},
+		{"ersetzt": ["lauf"], "muendung": Vector2(3.34, 0.16)},
+		{"ersetzt": ["lauf", "magazin"], "muendung": Vector2(3.34, 0.16), "magazin_weg": true},
 	],
 }
 
@@ -105,8 +106,11 @@ static func _bau(waffe: String, stufe_ausbau: int) -> Dictionary:
 ## Teile des Waffenmodells, die dieser Ausbau ersetzt (Rechtecke der Seitenansicht, siehe Halterungen.ohne_teile).
 static func verdeckt(waffe: String, stufe_ausbau: int) -> Array[Rect2]:
 	var aus: Array[Rect2] = []
-	for r: Rect2 in _bau(waffe, stufe_ausbau).get("weg", []):
+	var bau := _bau(waffe, stufe_ausbau)
+	for r: Rect2 in bau.get("weg", []):
 		aus.append(r)
+	if bau.get("magazin_weg", false) and Halterungen.hat(waffe):
+		aus.append((Halterungen.WAFFEN[waffe] as Dictionary).magazin.teil)
 	return aus
 
 
@@ -243,7 +247,7 @@ func _stellen(naeher: float) -> void:
 	for e in _stossteile:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - 0.07 * _stoss
 	var schritte := Endbilder.REGISTER.size() if not _zug.is_empty() else Endbilder.STEMPEL_TREFFER
-	var ziel_winkel := -TAU * (1.0 if geladen else float(takt) / Endbilder.STEMPEL_TREFFER)
+	var ziel_winkel := TAU * (1.0 if geladen else float(takt) / Endbilder.STEMPEL_TREFFER)
 	_zeiger_winkel = lerp_angle(_zeiger_winkel, ziel_winkel, naeher)
 	for k in _zeiger:
 		k.rotation.z = _zeiger_winkel
