@@ -21,7 +21,7 @@ extends RefCounted
 
 const PREIS := 2000              ## erstes Meisterstück an einer Maschine …
 const PREIS_SCHRITT := 1500      ## … das zweite kostet so viel mehr
-const KRISTALLE := [3, 5]        ## Rohkristalle für das erste und das zweite Meisterstück
+const KRISTALLE := [5, 9]        ## Rohkristalle für das erste und das zweite Meisterstück
 const WAHL := 2                  ## so viele Meisterstücke hat jede Maschine
 const REIHENFOLGE := ["eisen", "klang", "blut", "glut", "strom", "schatten"]
 

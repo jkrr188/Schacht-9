@@ -2766,7 +2766,7 @@ func teste_schicht() -> void:
 	pruefe(w.has("stahlmantel") and w.has("spitzgeschoss") and w.has("widerhall") and w.has("klangstoss") and not w.has("aderlass"), "Wirkungen der gefertigten Meisterstücke")
 	pruefe(Zweige.hindernis("blut", [], false, false) == "" and Zweige.hindernis("blut", [], true, false) == "Die Maschine läuft", "läuft die Maschine, wartet man")
 	pruefe(Zweige.hindernis("blut", [], false, true) == "Nimm erst, was in der Ausgabe liegt", "erst nehmen")
-	pruefe(Zweige.hindernis("blut", [], false, false, 2) == "Zu wenig Rohkristalle" and Zweige.hindernis("blut", [], false, false, 3) == "", "ohne Rohkristalle kein Meisterstück")
+	pruefe(Zweige.hindernis("blut", [], false, false, Zweige.KRISTALLE[0] - 1) == "Zu wenig Rohkristalle" and Zweige.hindernis("blut", [], false, false, Zweige.KRISTALLE[0]) == "", "ohne Rohkristalle kein Meisterstück")
 	pruefe(Zweige.hindernis("blut", Zweige.vorrat("blut"), false, false) == "Beide Meisterstücke sind gefertigt" and Zweige.hindernis("x", [], false, false) == "-", "fertig")
 	pruefe(Zweige.ding_hindernis("schatten", false, false, 1) == "" and Zweige.ding_hindernis("blut", false, false, 2) == "Zu wenig Rohkristalle", "der Trichter will Rohkristalle")
 	pruefe(Zweige.ding_hindernis("eisen", true, false, 9) == "Die Maschine läuft" and Zweige.ding_hindernis("eisen", false, true, 9) != "", "der Trichter wartet auf die Maschine")
