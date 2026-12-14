@@ -221,7 +221,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   zusammengelegtes Netz je Stück); Einträge mit „ziel“ sind `Schwachstelle`n (Area3D auf Ebene 4 ohne „zone“: Waffen melden sie
   über `Schiessding.melden`, das Schild hält). Licht am Gegner nur über `Gegnerlicht` (Bereichsebene, aus im Raumschlaf).
   Etagen-Bosse: Zahlen in `Bosse` (`gegner/boss/bosse.gd`), Verhalten erbt `Bossverhalten` (Helfer, Schwachstellen, Lichter);
-  Bosswellen ab `Wellen.BOSS_AB` jede `BOSS_ALLE`-te Welle in `Regie.boss_rufen` (`bosswellen_an`, im Run aus). `Zombie.boss`:
+  Bosswellen ab `Wellen.BOSS_AB` jede `BOSS_ALLE`-te Welle in `Regie.boss_rufen` (`bosswellen_an`, im Run aus). Bossleben hängt an der
+  Waffenleiter (`Bosse.leiter_faktor(welle)`: etwa 12 s Dauerfeuer bei erwarteter Stufe, auch Zwischen- und Quest-Bosse; Koop über `Bosse.spieler`). `Zombie.boss`:
   keine Glieder ab, die Regie zieht ihn nie zurück, sondern setzt ihn näher. Behaviors hängen vor `add_child` am Zombie:
   Aufbau mit `call_deferred`, weil `Zombie._ready` erst danach läuft. Sichtkontrolle: `foto.gd gegner=grubenvogt,wuehler
   gegnerraum=kantine strom=1` (gegnerdreh=180 von hinten, gegnerzug=1 mit Angriffen).

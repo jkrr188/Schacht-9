@@ -761,10 +761,30 @@ func teste_etagen_gegner() -> void:
 	pruefe(Bosse.fuer_etage(7) == Bosse.ETAGEN[-1] and Bosse.fuer_etage(-1) == Bosse.ETAGEN[0], "Etage außerhalb: nächster Boss")
 	var w := Bosse.werte("grubenvogt", Wellen.Stufe.NORMAL, Wellen.BOSS_AB, null)
 	pruefe(w.boss == true and w.spezial == "grubenvogt" and w.sorte == "grubenvogt", "Werte des Bosses: Sorte, Art, Boss")
-	nahe(w.leben, float(Bosse.ARTEN.grubenvogt.leben), "erste Bosswelle auf Normal: Grundleben")
-	pruefe(Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 2) > Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 1)
-		and Bosse.leben("gastgeber", Wellen.Stufe.LEICHT, 1) < Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 1),
+	nahe(w.leben, roundf(float(Bosse.ARTEN.grubenvogt.leben) * Bosse.leiter_faktor(Wellen.BOSS_AB)), "erste Bosswelle auf Normal: Grundleben mal Leiter")
+	pruefe(Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 10) > Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 5)
+		and Bosse.leben("gastgeber", Wellen.Stufe.LEICHT, 5) < Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 5),
 		"Bossleben: mehr mit jeder Bosswelle, weniger auf Leicht")
+	# Bossleben hängt an der Waffenleiter: bei erwarteter Stufe 9 bis 15 s Dauerfeuer eines Sturmgewehrs
+	var ziel_faktor := {5: 3.3, 10: 5.0, 15: 9.5, 20: 14.0, 25: 17.0}
+	for welle: int in ziel_faktor:
+		var f := Bosse.leiter_faktor(welle)
+		pruefe(absf(f - float(ziel_faktor[welle])) < float(ziel_faktor[welle]) * 0.06, "Welle %d: Faktor etwa %.1f (ist %.2f)" % [welle, ziel_faktor[welle], f])
+		var dps := Bosse.BEZUG_DPS * Waffenleiter.schaden_faktor(Bosse.erwartete_stufe(welle))
+		for art: String in Bosse.ETAGEN:
+			var zeit := Bosse.leben(art, Wellen.Stufe.NORMAL, welle) / dps
+			pruefe(zeit >= 9.0 and zeit <= 15.0, "%s in Welle %d: %.1f s Dauerfeuer bei erwarteter Stufe" % [art, welle, zeit])
+		pruefe(Bosse.leben("grubenvogt", Wellen.Stufe.NORMAL, welle) / Bosse.BEZUG_DPS > 24.0, "Welle %d: ohne Ausbau wird der Boss zur Wand" % welle)
+	pruefe(Bosse.erwartete_stufe(1) == 0 and Bosse.erwartete_stufe(3) == 1 and Bosse.erwartete_stufe(13) == 6 and Bosse.erwartete_stufe(40) == 10,
+		"erwartete Stufe: n etwa in Welle 2n + 1")
+	nahe(Bosse.leiter_faktor(30) - Bosse.leiter_faktor(25), Bosse.NACH_LEITER, "nach Stufe X wächst der Faktor um 3 je Bosswelle")
+	nahe(Bosse.leiter_faktor(35) - Bosse.leiter_faktor(25), 2.0 * Bosse.NACH_LEITER, "… und weiter")
+	pruefe(Bosse.leben("schichtfuehrer", Wellen.Stufe.NORMAL, 8) > Bosse.leben("schichtfuehrer", Wellen.Stufe.NORMAL, 3), "Zwischenbosse folgen derselben Leiter")
+	nahe(Bosse.koop_faktor(1), 1.0, "allein: kein Zuschlag")
+	nahe(Bosse.koop_faktor(4), 3.25, "zu viert: Leben × 3,25")
+	Bosse.spieler = 2
+	nahe(Bosse.leben("grubenvogt", Wellen.Stufe.NORMAL, 5), roundf(3000.0 * Bosse.leiter_faktor(5) * 1.75), "Stellschraube Koop wirkt")
+	Bosse.spieler = 1
 	pruefe(not Wellen.ist_bosswelle(4) and Wellen.ist_bosswelle(5) and not Wellen.ist_bosswelle(6) and Wellen.ist_bosswelle(10)
 		and Wellen.ist_bosswelle(15), "Bosswellen: 5, 10, 15 …")
 	pruefe(Wellen.bossnummer(4) == 0 and Wellen.bossnummer(5) == 1 and Wellen.bossnummer(9) == 1 and Wellen.bossnummer(10) == 2,

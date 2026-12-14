@@ -15,7 +15,13 @@ extends RefCounted
 const ETAGEN := ["grubenvogt", "betriebsfuehrer", "gastgeber"]
 const PUNKTE := 500                 ## Gutschrift für den Sieg
 const SPLITTER := 5                 ## so viele Kernsplitter lässt er fallen
-const MEHR_LEBEN := 0.6             ## jede weitere Bosswelle: so viel mehr Leben (Anteil)
+## Bossleben wandert mit der Waffenleiter (magie/waffenleiter.gd): Bei erwarteter Waffenstufe hält ein Boss etwa
+## STANDZEIT Sekunden reinem Dauerfeuer eines Sturmgewehrs stand (im Spiel 25 bis 40 s Kampf); ohne Ausbau wird er zur Wand.
+const STANDZEIT := 12.4             ## Sekunden Dauerfeuer bei erwarteter Stufe, bezogen auf BEZUG_LEBEN
+const BEZUG_DPS := 400.0            ## Schaden je Sekunde eines Sturmgewehrs ohne Stufe
+const BEZUG_LEBEN := 3000.0         ## Grundleben, auf das sich die Standzeit bezieht (Grubenvogt)
+const NACH_LEITER := 3.0            ## ist die Leiter ausgereizt (Stufe X): so viel mehr Faktor je weitere Bosswelle
+const KOOP_LEBEN := 0.75            ## Koop: so viel mehr Leben je weiterem Spieler
 const ARTEN := {
 	"grubenvogt": {
 		"name": "Der Grubenvogt", "titel": "Herr der unteren Sohle",
@@ -72,20 +78,46 @@ static func fuer_etage(etage: int) -> String:
 	return ETAGEN[clampi(etage, 0, ETAGEN.size() - 1)]
 
 
-## Leben auf dieser Schwierigkeit in der nummer-ten Bosswelle der Partie (ab 1).
-static func leben(art: String, stufe: int, nummer := 1) -> float:
+## Stellschraube für Koop: so viele Spieler sind in der Partie (Leben × koop_faktor).
+static var spieler := 1
+
+
+## Waffenstufe, die man in dieser Welle erwarten darf (gemeinsame Zahl des Plans: Stufe n etwa in Welle 2n + 1).
+static func erwartete_stufe(welle: int) -> int:
+	return clampi(floori((welle - 1) / 2.0), 0, Waffenleiter.SCHADEN.size())
+
+
+## Faktor auf das Grundleben einer Art für einen Boss, der in dieser Welle erscheint: aus dem Schaden der erwarteten
+## Waffenstufe gerechnet, wandert also mit der Leiter mit. Ist die Leiter ausgereizt, wächst er je weiterer Bosswelle
+## um NACH_LEITER. Ergibt für die Bosswellen 5 / 10 / 15 / 20 / 25 etwa 3,3 / 5 / 9,3 / 13,9 / 16,5.
+static func leiter_faktor(welle: int) -> float:
+	var stufe := erwartete_stufe(welle)
+	var faktor := STANDZEIT * BEZUG_DPS * Waffenleiter.schaden_faktor(stufe) / BEZUG_LEBEN
+	# erste Bosswelle, in der Stufe X erwartet ist (Welle 25); danach reizt nur noch Übertaktung
+	var voll := ceili((2.0 * Waffenleiter.SCHADEN.size() + 1.0) / Wellen.BOSS_ALLE) * Wellen.BOSS_ALLE
+	if welle > voll:
+		faktor += NACH_LEITER * floorf(float(welle - voll) / Wellen.BOSS_ALLE)
+	return faktor
+
+
+static func koop_faktor(anzahl: int) -> float:
+	return 1.0 + KOOP_LEBEN * (maxi(anzahl, 1) - 1)
+
+
+## Leben auf dieser Schwierigkeit für einen Boss, der in dieser Welle erscheint (auch Zwischen- und Quest-Bosse).
+static func leben(art: String, stufe: int, welle := Wellen.BOSS_AB) -> float:
 	var basis := float(ARTEN[art].leben) * float(Wellen.LEBEN_FAKTOR[stufe])
-	return roundf(basis * (1.0 + MEHR_LEBEN * (maxi(nummer, 1) - 1)))
+	return roundf(basis * leiter_faktor(welle) * koop_faktor(spieler))
 
 
-## Werte für Zombie.einrichten. welle: in welcher Welle er kommt (für die Zahl der Bosswelle).
+## Werte für Zombie.einrichten. welle: in welcher Welle er kommt (sein Leben folgt der Waffenleiter, leiter_faktor).
 static func werte(art: String, stufe: int, welle: int, ziel: Spieler) -> Dictionary:
 	var d: Dictionary = ARTEN[art]
 	return {
 		"sorte": art,
 		"spezial": art,
 		"boss": true,
-		"leben": leben(art, stufe, Wellen.bossnummer(welle)),
+		"leben": leben(art, stufe, welle),
 		"schaden": float(d.schaden) * float(Wellen.SCHADEN_FAKTOR[stufe]),
 		"tempo": float(d.tempo),
 		"gang": int(d.gang),
