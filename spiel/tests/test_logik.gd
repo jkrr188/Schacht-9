@@ -40,6 +40,7 @@ func _alle() -> void:
 	teste_aufsaetze()
 	teste_resonanz()
 	teste_waffenleiter()
+	teste_endbilder()
 	teste_resonanz_wirkungen()
 	teste_sprache()
 	teste_ausruestung()
@@ -500,6 +501,63 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 		var m := Waffe.modell_bauen(d)
 		pruefe(not m.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s hat ein eigenes Modell" % id)
 		m.free()
+
+
+## Endbilder der Waffen (waffen/endbilder.gd): Ausbau auf IV, VII, X, eigener Klang ab V, Name und Sonderschuss auf X.
+func teste_endbilder() -> void:
+	pruefe(Endbilder.ausbau(0) == 0 and Endbilder.ausbau(3) == 0 and Endbilder.ausbau(4) == 1 and Endbilder.ausbau(6) == 1 and Endbilder.ausbau(7) == 2
+		and Endbilder.ausbau(9) == 2 and Endbilder.ausbau(10) == 3, "Ausbau ab Stufe IV, VII und X")
+	for kennung: String in Endbilder.WAFFEN:
+		var e: Dictionary = Endbilder.WAFFEN[kennung]
+		pruefe(kennung in Arsenal.ALLE or kennung in Arsenal.SONDER, "Endbild %s gehört zu einer Waffe" % kennung)
+		pruefe(Englisch.TEXTE.has(e.name) and Englisch.TEXTE.has(e.info), "%s: Name und Beschreibung in beiden Sprachen" % e.name)
+		pruefe(Schussklang.ARTEN.has(e.klang), "%s hat seinen eigenen Schussklang" % e.name)
+		for a in [1, 2, 3]:
+			pruefe(Endbild.gibt_es(kennung, a), "%s: Modell für Ausbau %d liegt in assets/waffen/endbild" % [e.name, a])
+		pruefe(Endbild.BAU.has(kennung) and (Endbild.BAU[kennung] as Array).size() == 3, "%s: Anbau für drei Ausbaustufen beschrieben" % e.name)
+		pruefe(Endbilder.name_von(kennung, 9) == "" and Endbilder.name_von(kennung, 10) == e.name, "%s: Name erst auf Stufe X" % e.name)
+		pruefe(Endbilder.klang(kennung, 4, "resonanz") == "resonanz" and Endbilder.klang(kennung, 5, "resonanz") == e.klang, "%s: eigener Klang ab Stufe V" % e.name)
+		pruefe(Endbilder.sonder(kennung, 9) == "" and Endbilder.sonder(kennung, 10) == e.sonder, "%s: Sonderschuss erst auf Stufe X" % e.name)
+	for r: String in Endbilder.REGISTER:
+		pruefe(Englisch.TEXTE.has(r), "Register %s in beiden Sprachen" % r)
+	pruefe(Endbilder.klang("revolver", 10, "resonanz") == "resonanz" and Endbilder.name_von("revolver", 10) == "", "Waffe ohne Endbild bleibt, wie sie ist")
+	pruefe(Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 9) == "Sturmgewehr · Singularität IX"
+		and Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 10) == "Schichtende · Singularität X", "auf Stufe X trägt die Waffe ihren Namen")
+	pruefe(Endbilder.anzeige("pumpgun", "Pumpgun", "echo", 10, 1) == "Die Schrotorgel · Echo X · Schlag", "die Schrotorgel nennt ihr Register")
+	# Schrotorgel
+	pruefe(Endbilder.register_weiter(0) == 1 and Endbilder.register_weiter(2) == 0, "Register laufen im Kreis")
+	var pumpe := Aufsaetze.werte(Arsenal.daten("pumpgun"), [])
+	var faecher := Endbilder.schuss_werte(pumpe, "register", 0, false)
+	var schlag := Endbilder.schuss_werte(pumpe, "register", 1, false)
+	var welle := Endbilder.schuss_werte(pumpe, "register", 2, false)
+	pruefe(faecher.schrot == roundi(pumpe.schrot * 1.5) and faecher.schrot_streuung > pumpe.schrot_streuung, "Fächer: mehr Kugeln, breiter")
+	pruefe(schlag.schrot == pumpe.schrot and schlag.schrot_streuung < pumpe.schrot_streuung * 0.5 and schlag.durchschlag == pumpe.durchschlag + 2
+		and schlag.reichweite_voll > pumpe.reichweite_voll, "Schlag: eng, weit, durchschlägt")
+	pruefe(welle.schrot == pumpe.schrot and is_equal_approx(welle.schrot_streuung, pumpe.schrot_streuung), "Druckwelle: der Schuss selbst bleibt")
+	pruefe(pumpe.schrot == 8 and Endbilder.schuss_werte(pumpe, "", 0, false) == pumpe, "die Werte der Waffe bleiben unberührt")
+	pruefe(Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(1, 0, -4)) and not Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, -9))
+		and not Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(4, 0, -1)) and not Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, 3)),
+		"Druckwelle trifft nur den Kegel vor der Mündung")
+	# Hornisse
+	pruefe(is_equal_approx(Endbilder.schwarm_faktor(0), 1.0) and is_equal_approx(Endbilder.schwarm_faktor(12), 1.3) and is_equal_approx(Endbilder.schwarm_faktor(99), 1.6),
+		"Hornisse: Dauerfeuer bis +60 %")
+	var koepfe: Array[Vector3] = [Vector3(0.5, 0, -10), Vector3(3, 0, -10), Vector3(0.1, 0, -50)]
+	var hin := Endbilder.kopf_suchen(Vector3.ZERO, Vector3.FORWARD, koepfe)
+	pruefe(hin.is_equal_approx(Vector3(0.5, 0, -10).normalized()), "Hornisse: Kugel biegt zum Kopf im Kegel")
+	pruefe(Endbilder.kopf_suchen(Vector3.ZERO, Vector3.FORWARD, [Vector3(3, 0, -10)] as Array[Vector3]) == Vector3.FORWARD, "kein Kopf im Kegel: Richtung bleibt")
+	# Schichtende
+	var serie := 0
+	var geladen := false
+	for i in Endbilder.STEMPEL_TREFFER:
+		var r := Endbilder.stempeln(serie, true)
+		serie = r[0]
+		geladen = r[1]
+	pruefe(geladen and serie == 0, "Stempeluhr: zwölf Treffer in Folge laden den Bohrschuss")
+	pruefe(Endbilder.stempeln(7, false) == [0, false] and Endbilder.stempeln(3, true) == [4, false], "ein Fehlschuss stellt die Uhr auf null")
+	var gewehr := Aufsaetze.werte(Arsenal.daten("sturmgewehr"), [])
+	var bohr := Endbilder.schuss_werte(gewehr, "stempel", 0, true)
+	pruefe(is_equal_approx(bohr.schaden, gewehr.schaden * Endbilder.BOHRSCHUSS_SCHADEN) and bohr.durchschlag >= 12 and Endbilder.schuss_werte(gewehr, "stempel", 5, false) == gewehr,
+		"Bohrschuss: fünffacher Schaden durch alle hindurch, sonst normale Schüsse")
 
 
 ## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.

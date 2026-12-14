@@ -8,6 +8,7 @@ extends SceneTree
 ##   godot --headless --path spiel --script res://klang/backen.gd -- maschinen   nur die Stationsmaschinen
 ##   godot --headless --path spiel --script res://klang/backen.gd -- grusel      nur die Gruselklänge
 ##   godot --headless --path spiel --script res://klang/backen.gd -- quest       nur die Klänge der Geheimquest
+##   godot --headless --path spiel --script res://klang/backen.gd -- endbild     nur die Schussklänge der Waffen-Endbilder
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
@@ -18,6 +19,14 @@ func _init() -> void:
 		for art in Bahnklang.ARTEN:
 			Bahnklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Bahnklang.pfad(art)))
 		print("Bahnklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
+	if "endbild" in OS.get_cmdline_user_args():
+		for kennung: String in Endbilder.WAFFEN:
+			for v in Schussklang.VARIANTEN:
+				var art: String = Endbilder.WAFFEN[kennung].klang
+				Schussklang.rechnen(art, v).save_to_wav(ProjectSettings.globalize_path(Schussklang.pfad(art, v)))
+		print("Klänge der Endbilder fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 		quit()
 		return
 	if "grusel" in OS.get_cmdline_user_args():

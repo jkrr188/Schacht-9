@@ -11,6 +11,8 @@ extends SceneTree
 ##            greift gerade an den Helm)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            resonanz=zeitriss:2 (in einer Map: Resonanz an der Waffe in der Hand)
+##            waffenstufe=10 (Waffe in der Hand auf Stufe I bis X: Endbild ab IV, VII, X; takt=1 Register bzw. Trefferserie,
+##            geladen=1 Sonderschuss wartet; Werkstattfotos ohne Map: tests/foto_endbild.gd)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
@@ -230,6 +232,12 @@ func _init() -> void:
 	if wahl.has("resonanz"):   # Resonanz an der Waffe in der Hand (resonanz=zeitriss:2)
 		var teile := String(wahl.resonanz).split(":")
 		spieler.waffe.resonanz_setzen(teile[0], int(teile[1]) if teile.size() > 1 else 1)
+	if wahl.has("waffenstufe"):   # Waffenstufe I bis X (Endbild ab IV, VII, X); Art aus resonanz=, sonst Singularität
+		var art := String(wahl.get("resonanz", "singularitaet")).split(":")[0]
+		spieler.waffe.stufe_setzen(art, int(wahl.waffenstufe))
+		if wahl.has("takt"):
+			spieler.waffe.takt = int(wahl.takt)
+			spieler.waffe.sonder_geladen = wahl.has("geladen")
 	if wahl.has("zielen"):
 		spieler.waffe.zielen = 1.0
 		spieler.waffe.set_process(false)
