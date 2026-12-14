@@ -12,7 +12,7 @@ const ZIFFERN := ["", "I", "II", "III", "IV", "V"]
 const KRISTALLE := [0, 0, 10, 20, 35, 60]
 const PUNKTE := [0, 0, 3000, 6000, 10000, 0]
 const BOSSKERNE := [0, 0, 0, 0, 0, 1]
-const GEBAUT := 2                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
+const GEBAUT := 3                      ## bis zu dieser Stufe ist die Technik im Spiel (wächst mit jedem Schritt)
 const FARBE := Color(0.45, 0.8, 1.0)   ## Düsenblau: Flammen, Zeichen im HUD, Glut an den Ärmeln
 
 # --- Mark II: Schubdüsen ------------------------------------------------------------------------------------
@@ -35,6 +35,23 @@ const STAMPF_STOSS := Vector2(5.0, 9.0)      ## so schnell fliegen sie weg (Zomb
 const STAMPF_LAERM := 26.0
 const NACHBRENNER := 3                 ## Ladungen mit Nachbrenner (Prüfstrecke unter PRUEF_ZEIT)
 const PRUEF_ZEIT := 1.05               ## Sekunden über die Prüfstrecke: zu Fuß (7 m/s) nicht zu schaffen, mit zwei Schüben schon
+
+# --- Mark III: Schulterdrohne -------------------------------------------------------------------------------
+const DROHNE_WEITE := 15.0             ## so weit sieht und schießt sie
+const DROHNE_MARKEN := 3               ## so viele Zombies markiert sie zugleich
+const DROHNE_TAKT := 1.3               ## Sekunden zwischen zwei Schüssen von der Schulter …
+const DROHNE_TAKT_STURM := 0.32        ## … und nach dem Angriffsbefehl
+const DROHNE_SCHADEN := 34.0
+const DROHNE_SCHADEN_JE_WELLE := 5.0
+const DROHNE_STURM := 8.0              ## so lange hält sie nach dem Befehl die Stellung
+const DROHNE_LADEN := 20.0             ## danach lädt sie so lange, bis der nächste Befehl geht
+const DROHNE_TEMPO := 16.0             ## m/s im Anflug
+const DROHNE_BEFEHL_WEITE := 30.0      ## so weit reicht der Befehl
+const DROHNE_LEINE := 40.0             ## weiter weg vom Spieler bricht sie ab und kommt zurück
+
+
+static func drohne_schaden(welle: int) -> float:
+	return DROHNE_SCHADEN + DROHNE_SCHADEN_JE_WELLE * maxi(welle - 1, 0)
 
 
 ## Was Stufe stufe kostet: {kristalle, punkte, bosskerne}.

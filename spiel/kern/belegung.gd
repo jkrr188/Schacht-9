@@ -16,7 +16,7 @@ const GETEILT := [["benutzen", "nachladen"]]
 ## Belegbare Aktionen in der Reihenfolge der Seite, je Gruppe (Titel, Aktionen).
 const GRUPPEN := [
 	["Bewegung", ["vor", "zurueck", "links", "rechts", "springen", "sprinten", "ducken", "schub", "lehne_l", "lehne_r"]],
-	["Kampf", ["schiessen", "zielen", "nachladen", "nahkampf", "granate", "kern"]],
+	["Kampf", ["schiessen", "zielen", "nachladen", "nahkampf", "granate", "kern", "drohne"]],
 	["Waffen", ["inspizieren", "meistermodul", "zaehler", "waffe_weiter", "waffe_zurueck", "waffe_1", "waffe_2", "waffe_3"]],
 	["Bunker", ["benutzen", "korb_runter", "lampe", "ziel", "karte", "uebersicht", "sammelpunkt","armterminal","schichtpuls"]],
 	["Umsehen", ["blick_hoch", "blick_runter", "blick_links", "blick_rechts"]],
@@ -29,6 +29,7 @@ const NAMEN := {
 	"waffe_3": "Waffe 3", "benutzen": "Benutzen · Korb hoch", "korb_runter": "Förderkorb runter",
 	"lehne_l": "Zielen · links lehnen", "lehne_r": "Zielen · rechts lehnen",
 	"lampe": "Kopflampe (Geisterschicht)",
+	"drohne": "Schulterdrohne: Angriffsbefehl (Anzug Mark III)",
 	"schub": "Schubdüsen (Anzug Mark II) · auch Doppeltipp auf eine Richtung",
 	"armterminal": "Armterminal", "schichtpuls": "Schichtpuls", "sammelpunkt": "Sammelpunkt", "uebersicht": "Etagenkarte", "inspizieren": "Inspizieren", "meistermodul": "Meistermodul", "zaehler": "Killcounter",
 	"ziel": "Ziel wechseln (Geschichte · Nebenher · aus)", "karte": "Grubenplan",

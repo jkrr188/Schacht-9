@@ -8,6 +8,8 @@ extends Node
 var sp: Spieler
 var duesen: Schubduesen
 var zeiger: Anzugzeiger
+var drohne: Schulterdrohne
+var drohne_start := Vector3.INF   ## von dort fliegt die Drohne los (Dock im Anzugraum), sonst vom Spieler
 
 
 func einrichten(spieler: Spieler) -> Anzugtechnik:
@@ -32,6 +34,17 @@ func _stufe(stufe: int) -> void:
 		add_child(duesen)
 		sp.duesen = duesen
 		sp.anzug.schub = float(sp.anzug.schub_ladungen)
+	if stufe >= 3 and drohne == null and sp.is_inside_tree():
+		var start := drohne_start if drohne_start != Vector3.INF else sp.global_position + Vector3(0, 1.9, 0)
+		drohne = Schulterdrohne.new().einrichten(sp, start)
+		sp.get_parent().add_child(drohne)
+		sp.anzug.drohne_bereit = 1.0
+
+
+func _process(_delta: float) -> void:
+	if drohne and is_instance_valid(drohne) and Steuerung.ist_gefangen() and Input.is_action_just_pressed("drohne"):
+		if not drohne.befehlen():
+			sp._spiele(Klang.absage(), -14.0, 1.3)
 
 
 ## So viel weiter ist das Sichtfeld gerade (Grad): der Sog des Schubs.
@@ -45,6 +58,11 @@ func ablegen() -> void:
 		duesen.queue_free()
 	duesen = null
 	sp.duesen = null
+	if drohne and is_instance_valid(drohne):
+		drohne.queue_free()
+	drohne = null
+	sp.anzug.drohne_bereit = 1.0
+	sp.anzug.drohne_sturm = false
 	if zeiger:
 		zeiger.get_parent().queue_free()
 	zeiger = null

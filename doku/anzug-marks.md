@@ -7,7 +7,7 @@ Mark-Leiter an der rechten Säule schauen, benutzen. Die Werkzeugarme bauen den 
 | Stufe | Technik | Rohkristalle | Punkte | Bosskern | Stand |
 |---|---|---|---|---|---|
 | Mark II | Schubdüsen | 10 | 3000 | – | gebaut |
-| Mark III | Schulterdrohne | 20 | 6000 | – | offen |
+| Mark III | Schulterdrohne | 20 | 6000 | – | gebaut |
 | Mark IV | Schildkuppel | 35 | 10000 | – | offen |
 | Mark V | Überladung | 60 | – | 1 | offen |
 
@@ -34,4 +34,14 @@ Mark-Leiter an der rechten Säule schauen, benutzen. Die Werkzeugarme bauen den 
 - **Nachbrenner:** Wer die Prüfstrecke im Anzugraum mit Schubdüsen unter 1,05 s schafft, bekommt eine dritte Ladung.
 - Beim Kauf zündet der Schubstand einen Probelauf. Schub und Stampfer machen Lärm (Tarnung).
 
-Sichtkontrolle: `foto.gd anzugraum=duesen` (Ich-Sicht beim Schub) und `anzugraum=stampf` (Druckring).
+## Mark III: Schulterdrohne (`spieler/schulterdrohne.gd`)
+
+- Kommt beim Kauf aus dem Drohnen-Dock und schwebt über der rechten Schulter.
+- **Von selbst:** markiert bis zu drei Zombies in Sicht mit einer Raute, die man auch durch Wände sieht, und schießt
+  alle 1,3 s auf den nächsten. Der Schaden wächst mit der Welle.
+- **Neue Taste „Schulterdrohne: Angriffsbefehl“** (ab Werk Z): Die Drohne fliegt dorthin, wohin man schaut (ein Zombie
+  im Fadenkreuz wird ihr erstes Ziel), hält dort 8 s die Stellung und feuert viermal so schnell. Danach lädt der
+  Befehl 20 s. Das HUD zeigt die Drohne mit Ladering neben den Schub-Balken.
+- Varianten (Heil-, Flammendrohne) sind noch nicht gebaut.
+
+Sichtkontrolle: `foto.gd anzugraum=drohne`, `foto.gd anzugraum=duesen` (Ich-Sicht beim Schub) und `anzugraum=stampf` (Druckring).

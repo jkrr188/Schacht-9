@@ -207,6 +207,13 @@ func _mark_fertig(art: String) -> void:
 		return
 	var sp := _mark_kunde
 	_mark_kunde = null
+	if _mark_ziel == 3:
+		# die Drohne startet aus dem Dock und fliegt zur Schulter
+		var b := get_tree().current_scene as Bunker
+		var dock: Drohnendock = b.anker.get("drohnendock") if b else null
+		if dock:
+			sp.technik.drohne_start = dock.drohne.global_position
+			dock.abgeben()
 	if not sp.anzug.mark_setzen(_mark_ziel):
 		return
 	mark_setzen(sp.anzug.mark)
@@ -215,6 +222,8 @@ func _mark_fertig(art: String) -> void:
 			if schubstand:
 				schubstand.zuenden()
 			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark II · Schubdüsen: Richtung doppelt tippen oder {schub}, in der Luft ducken = Sturzflug")))
+		3:
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark III · Schulterdrohne: markiert und schießt von selbst, {drohne} schickt sie zum Angriff")))
 
 
 ## Die Prüfstrecke hat eine Zeit gestoppt: mit Schubdüsen schnell genug = Nachbrenner (eine Ladung mehr), einmal.

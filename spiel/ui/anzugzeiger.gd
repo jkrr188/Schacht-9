@@ -42,7 +42,8 @@ func _geschoben(_luft: bool) -> void:
 ## Was gerade zu sehen ist (für Tests): Stufe, volle Ladungen, Platz für Ladungen.
 func stand() -> Dictionary:
 	var a := sp.anzug
-	return {"mark": a.mark, "voll": int(floor(a.schub + 0.001)), "plaetze": a.schub_ladungen, "sichtbar": visible and a.mark >= 2}
+	return {"mark": a.mark, "voll": int(floor(a.schub + 0.001)), "plaetze": a.schub_ladungen, "sichtbar": visible and a.mark >= 2,
+		"drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0}
 
 
 func _process(delta: float) -> void:
@@ -77,6 +78,18 @@ func _draw() -> void:
 		var rand := _balken(o, 1.0)
 		rand.append(rand[0])
 		draw_polyline(rand, RAND if fuell < 1.0 else farbe, 1.2, true)
+	# Schulterdrohne (Mark III): ein Auge zwischen zwei Rotoren, darum ein Ring, der sich mit dem Befehl füllt
+	if a.mark >= 3:
+		var d := mitte + Vector2(RAUTE + 12.0 + a.schub_ladungen * (BALKEN.x + 6.0) + 20.0, 0)
+		var df := Color(1.0, 0.45, 0.15) if a.drohne_sturm else Marks.FARBE
+		draw_circle(d, 15.0, DUNKEL)
+		draw_arc(d, 15.0, 0, TAU, 40, RAND if a.drohne_bereit < 1.0 else df, 1.2, true)
+		if a.drohne_bereit < 1.0 and not a.drohne_sturm:
+			draw_arc(d, 15.0, -PI / 2.0, -PI / 2.0 + TAU * a.drohne_bereit, 40, Color(df, 0.8), 2.4, true)
+		draw_rect(Rect2(d + Vector2(-4.0, -3.0), Vector2(8.0, 6.0)), df if a.drohne_bereit >= 1.0 or a.drohne_sturm else Color(df, 0.4))
+		for s in [-1.0, 1.0]:
+			draw_line(d + Vector2(s * 4.0, 0), d + Vector2(s * 10.0, 0), RAND, 1.5, true)
+			draw_line(d + Vector2(s * 10.0 - 3.5, -3.5), d + Vector2(s * 10.0 + 3.5, -3.5), df, 1.5, true)
 	# Fahrtstriche vom Rand zur Mitte, Stoßring beim Stampfer
 	if _fahrt > 0.0 and _winkel.size() == STRICHE:
 		var m := size / 2.0

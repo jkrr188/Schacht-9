@@ -62,6 +62,8 @@ var schild := 0                   ## Ladungen des Prallschilds
 var mark := 1                     ## Stufe des Anzugs (Mark I bis V), gekauft im Anzuggerüst
 var schub_ladungen := Marks.SCHUB_LADUNGEN   ## Schubdüsen: so viele Schübe fasst der Tank (Nachbrenner: drei)
 var schub := 0.0                  ## … und so viele sind gerade geladen (für HUD und Hände)
+var drohne_bereit := 1.0          ## Schulterdrohne (Mark III): 1 = der Angriffsbefehl ist geladen
+var drohne_sturm := false         ## … sie ist gerade auf Befehl unterwegs
 var schub_feuer := 0.0            ## 1 beim Zünden, klingt in einer Drittelsekunde ab (Flammen am Ärmel, Fahrtstriche, Sog)
 var lampe_an := false             ## Kopflampe brennt gerade (für das HUD)
 var uhr := ""

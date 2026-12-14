@@ -4901,6 +4901,13 @@ func teste_mark2(b: Bunker) -> void:
 	var kauf := g.markkauf
 	var mitte := g.global_position
 	var kristalle_vorher := b.schicht.kristalle
+	var blick_vorher := sp._blick
+	# keine Welle mischt sich ein: Regie ruht, wer schon unterwegs ist, wird weggeräumt
+	b.regie.set_physics_process(false)
+	for k in b.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if k is Zombie:
+			_testzombie_weg(b, k as Zombie)
+	await warte(0.1)
 	var punkte_vorher: int = b.konto.stand
 	sp.global_position = mitte + Vector3(0, 0.05, 3.0)
 	sp.reset_physics_interpolation()
@@ -4925,7 +4932,8 @@ func teste_mark2(b: Bunker) -> void:
 	pruefe(st.mark == 2 and g.mark == 2 and st.roehre_frei(2) and not st.roehre_frei(3), "Leiter und Röhre zeigen Mark II")
 	pruefe(sp.duesen != null and sp.technik.zeiger != null and sp.technik.zeiger.stand().voll == Marks.SCHUB_LADUNGEN, "Schubdüsen sind angebaut, das HUD zeigt zwei volle Ladungen")
 	pruefe(stand == null or stand.laeuft, "der Schubstand zündet zur Feier einen Probelauf")
-	pruefe(kauf.hindernis(sp) == Marks.hindernis(2) and kauf.text.contains("Mark III"), "als Nächstes steht Mark III an der Leiter")
+	kauf.vorbereiten(sp)
+	pruefe(kauf.text.contains("Mark III"), "als Nächstes steht Mark III an der Leiter")
 	if sp.duesen == null:
 		return
 	await warte(0.3)
@@ -4992,10 +5000,15 @@ func teste_mark2(b: Bunker) -> void:
 	pruefe(sp.anzug.schub_ladungen == Marks.SCHUB_LADUNGEN, "zu langsam auf der Prüfstrecke: kein Nachbrenner")
 	st._strecke_gemessen(Marks.PRUEF_ZEIT - 0.05)
 	pruefe(sp.anzug.schub_ladungen == Marks.NACHBRENNER and sp.technik.zeiger.stand().plaetze == Marks.NACHBRENNER, "schnell genug: Nachbrenner, drei Ladungen")
+	await teste_mark3(b)
 	# aufräumen: spätere Teile laufen wieder mit Mark I
+	var dock_ende: Drohnendock = b.anker.get("drohnendock")
+	if dock_ende:
+		dock_ende.zurueck()
 	if stand:
 		stand._zeit = Schubstand.DAUER + Schubstand.KUEHLEN
 	sp.technik.ablegen()
+	sp._blick = blick_vorher
 	st.mark = 1
 	st.mark_setzen(1)
 	sp.anzug.schild = schild
@@ -5004,6 +5017,62 @@ func teste_mark2(b: Bunker) -> void:
 	b.konto.stand = punkte_vorher
 	b.regie.set_physics_process(true)
 	await warte(0.1)
+
+
+## Mark III (Schulterdrohne): Kauf im Gerüst, die Drohne kommt aus dem Dock zur Schulter, markiert und schießt von
+## selbst, der Angriffsbefehl schickt sie zum Ziel im Fadenkreuz, danach lädt sie. Läuft in teste_mark2 mit (Mark II sitzt).
+func teste_mark3(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var g := st.geruest
+	var kauf := g.markkauf
+	var mitte := g.global_position
+	var dock: Drohnendock = b.anker.get("drohnendock")
+	b.regie.set_physics_process(false)
+	sp.global_position = mitte + Vector3(0.1, 0.05, 0.1)
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte_bis(func(): return not g.laeuft, Anzuggeruest.DAUER + 1.0)
+	b.konto.gutschrift(Marks.PUNKTE[3])
+	b.schicht.kristalle = Marks.KRISTALLE[3]
+	pruefe(kauf.hindernis(sp) == "" and kauf.kosten == Marks.PUNKTE[3] and kauf.kristalle == Marks.KRISTALLE[3], "Mark III kostet %d Rohkristalle und %d Punkte" % [Marks.KRISTALLE[3], Marks.PUNKTE[3]])
+	pruefe(kauf.benutzen(sp) and b.schicht.kristalle == 0, "Mark III bezahlt, das Gerüst arbeitet")
+	pruefe(await warte_bis(func(): return sp.anzug.mark == 3, Anzuggeruest.DAUER + 1.0) and sp.technik.drohne != null, "nach der Show hat der Anzug die Schulterdrohne")
+	var d := sp.technik.drohne
+	if d == null:
+		return
+	pruefe(dock == null or (dock.abgegeben and not dock.drohne.visible), "sie hat das Dock verlassen")
+	kauf.vorbereiten(sp)
+	pruefe(st.roehre_frei(3) and sp.technik.zeiger.stand().drohne and kauf.text.contains("Mark IV"), "Röhre III ist klar, das HUD zeigt die Drohne, als Nächstes Mark IV")
+	sp.global_position = mitte + Vector3(0, 0.05, 3.0)
+	sp.reset_physics_interpolation()
+	pruefe(await warte_bis(func(): return d.global_position.distance_to(sp.global_position + Vector3(0, 1.8, 0)) < 1.6, 5.0),
+		"sie fliegt vom Dock zur Schulter (%.1f m)" % d.global_position.distance_to(sp.global_position))
+	# von selbst: markieren und schießen
+	var z := Zombie.new().einrichten({"leben": 5000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+	b.add_child(z)
+	z.global_position = sp.global_position + Vector3(0, 0, 5.0)
+	z._aufgetaucht()
+	var leben := z.leben
+	pruefe(await warte_bis(func(): return d.markiert.has(z) and d._rauten[0].visible, 2.0), "ein Zombie in Sicht bekommt die Raute")
+	pruefe(await warte_bis(func(): return d.treffer > 0, Marks.DROHNE_TAKT + 2.0) and z.leben <= leben - Marks.drohne_schaden(1) + 0.5,
+		"die Drohne schießt von der Schulter auf den Markierten (%.0f Schaden)" % (leben - z.leben))
+	# Angriffsbefehl auf das Ziel im Fadenkreuz
+	var hin := z.global_position + Vector3(0, 1.1, 0) - sp.kamera.global_position
+	sp._blick = Vector2(rad_to_deg(atan2(-hin.x, -hin.z)), rad_to_deg(atan2(hin.y, Vector2(hin.x, hin.z).length())))
+	await warte(0.2)
+	pruefe(d.befehlen() and d.lage == Schulterdrohne.Lage.ANFLUG and d._vorrang == z and sp.anzug.drohne_sturm, "Angriffsbefehl: Sie fliegt zum Zombie im Fadenkreuz")
+	pruefe(not d.befehlen(), "unterwegs nimmt sie keinen zweiten Befehl")
+	pruefe(await warte_bis(func(): return d.lage == Schulterdrohne.Lage.STURM, 3.0) and d.global_position.distance_to(z.global_position) < 5.0, "sie bezieht Stellung vor dem Ziel")
+	var vorher := d.treffer
+	await warte(1.5)
+	pruefe(d.treffer - vorher >= 3, "im Sturm feuert sie schnell (%d Schüsse in 1,5 s)" % (d.treffer - vorher))
+	pruefe(await warte_bis(func(): return d.lage == Schulterdrohne.Lage.SCHULTER, Marks.DROHNE_STURM + 5.0) and not sp.anzug.drohne_sturm, "danach kehrt sie zur Schulter zurück")
+	pruefe(sp.anzug.drohne_bereit < 0.5 and not d.befehlen() and not sp.technik.zeiger.stand().drohne_bereit, "der Befehl lädt erst wieder")
+	sp.anzug.drohne_bereit = 1.0
+	z.queue_free()
+	await warte(0.3)
+	pruefe(d.markiert.is_empty() and not d._rauten[0].visible, "ohne Zombies keine Raute")
 
 
 ## Kopflampe als Anzugmodul (am Helm, ohne Akku, die Hand greift an den Kopf, Zombies sehen das Licht) und Prallschild

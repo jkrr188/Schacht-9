@@ -12,13 +12,15 @@ extends RefCounted
 ##   drohne     – die Schulterdrohne hebt ab: zwei Rotoren laufen hoch und pendeln sich ein
 ##   duese      – Schubdüsen am Anzug (Mark II): kurzer Zündschlag, ein heller Strahl reißt sofort wieder ab
 ##   stampfer   – Landung mit Schubdüsen: schwerer Schlag in den Boden, Blech scheppert, Druck rollt aus
+##   drohnenschuss – Schuss der Schulterdrohne (Mark III): trockener, heller Schlag mit kurzem Zischen
+##   drohnenbefehl – sie nimmt den Angriffsbefehl an: zwei schnelle steigende Töne, die Rotoren heulen auf
 ##   tor        – Lichtschranke: ein kurzer Ton
 ##   ziel       – Zeit gestoppt: zwei helle Töne, der zweite höher
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
-	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "tor": 0.18, "ziel": 0.6}
+	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
 
 
 static func pfad(art: String) -> String:
@@ -56,6 +58,22 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			_schub(p, z, dauer)
 		"drohne":
 			_drohne(p, dauer)
+		"drohnenschuss":
+			Bahnklang._stoss(p, 0.0, 240.0, 0.9, 60.0, z)
+			Bahnklang._blech(p, 0.0, 2100.0, 0.25, 55.0)
+			var a := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				a += (z.randf_range(-1.0, 1.0) - a) * 0.9
+				p[i] += a * 0.5 * exp(-t * 38.0)
+		"drohnenbefehl":
+			_ton(p, 0.0, 1318.5, 0.09)
+			_ton(p, 0.1, 1760.0, 0.12)
+			var phase := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				phase += lerpf(180.0, 420.0, smoothstep(0.15, dauer, t)) / RATE
+				p[i] += (sin(TAU * phase) * 0.3 + sin(TAU * phase * 2.02) * 0.2) * smoothstep(0.15, 0.3, t) * (1.0 - smoothstep(dauer - 0.2, dauer, t))
 		"duese":
 			_duese(p, z, dauer)
 		"stampfer":

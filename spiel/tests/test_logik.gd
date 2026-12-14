@@ -1234,6 +1234,13 @@ func teste_marks() -> void:
 		and is_zero_approx(Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) + 0.1)), "Schaden fällt zum Rand auf ein Drittel, dahinter nichts")
 	pruefe(Steuerung.BELEGUNG.has("schub") and Belegung.NAMEN.has("schub") and Englisch.TEXTE.has(Belegung.NAMEN.schub), "die Taste der Schubdüsen ist frei belegbar")
 	pruefe(Anzugklang.ARTEN.has("duese") and Anzugklang.ARTEN.has("stampfer"), "Düse und Stampfer haben ihren Klang")
+	# Schulterdrohne
+	pruefe(Marks.GEBAUT >= 3 and Marks.hindernis(2) == "", "Mark III ist freigegeben")
+	pruefe(Marks.drohne_schaden(10) > Marks.drohne_schaden(1) and is_equal_approx(Marks.drohne_schaden(1), Marks.DROHNE_SCHADEN), "die Drohne wird mit den Wellen stärker")
+	pruefe(Marks.DROHNE_TAKT_STURM < Marks.DROHNE_TAKT * 0.5 and Marks.DROHNE_LADEN > Marks.DROHNE_STURM, "auf Befehl feuert sie viel schneller, danach lädt sie länger als der Angriff dauert")
+	pruefe(Marks.drohne_schaden(1) / Marks.DROHNE_TAKT < 40.0, "von der Schulter ersetzt sie keine Waffe (%.0f Schaden/s)" % (Marks.drohne_schaden(1) / Marks.DROHNE_TAKT))
+	pruefe(Steuerung.BELEGUNG.has("drohne") and Belegung.NAMEN.has("drohne") and Englisch.TEXTE.has(Belegung.NAMEN.drohne), "der Angriffsbefehl ist frei belegbar")
+	pruefe(Anzugklang.ARTEN.has("drohnenschuss") and Anzugklang.ARTEN.has("drohnenbefehl"), "Schuss und Befehl der Drohne haben ihren Klang")
 
 
 ## Anzug: Kopflampe als Modul, Prallschild (Ladungen, Nachglühen, Bruch), Griff an den Helm.

@@ -64,7 +64,7 @@ extends SceneTree
 ##            anzugraum=show:1.4 (Anzuggerüst mitten in der Show, Sekunde; show:1.4:innen = man steht selbst darin) ·
 ##            anzugraum=schub (Probelauf am Schubstand) · anzugraum=dock (vor der Schulterdrohne) · anzugraum=lauf (Lauf
 ##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
-##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring)
+##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -867,6 +867,29 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 				ring._process(0.2)
 				ring.set_process(false)
 				Effekte.lichtblitz(b, strecke2.to_global(Vector3(0, 0.4, -3.0)), Marks.FARBE, 4.0, 7.0, 30.0)
+		"drohne":
+			# Mark III: die Schulterdrohne am Bildrand, ein Zombie mit Raute, sie schießt
+			var bahn: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn.to_global(Vector3(0, 0, -6.0))
+			nick = 2.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler._blick = Vector2(rad_to_deg(atan2(-(ziel - auge).x, -(ziel - auge).z)), nick)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.technik.drohne_start = spieler.global_position + Vector3(0.6, 1.9, -0.7)
+			spieler.anzug.mark_setzen(3)
+			station.mark_setzen(3)
+			var z := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 5000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z)
+			z.global_position = bahn.to_global(Vector3(0.4, 0, -4.5))
+			z._aufgetaucht()
+			var d := spieler.technik.drohne
+			for i in 30:
+				d._process(0.05)
+			d.schiessen()
+			d._spur_zeit = 99.0
+			d.set_process(false)
 		"lauf":
 			var strecke: Pruefstrecke = b.anker.pruefstrecke
 			auge = strecke.to_global(Vector3(0.6, 0, 2.4))

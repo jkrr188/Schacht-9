@@ -690,6 +690,8 @@ const TEXTE := {
 	"Mark II · Schubdüsen: Richtung doppelt tippen oder {schub}, in der Luft ducken = Sturzflug": "Mark II · Thrusters: double-tap a direction or {schub}, crouch in mid-air = dive",
 	"Prüfstrecke bestanden · Nachbrenner eingebaut: drei Schübe": "Test track passed · afterburner fitted: three dashes",
 	"Prüfstrecke: %s · Nachbrenner ab %s": "Test track: %s · afterburner from %s",
+	"Schulterdrohne: Angriffsbefehl (Anzug Mark III)": "Shoulder drone: attack order (Suit Mark III)",
+	"Mark III · Schulterdrohne: markiert und schießt von selbst, {drohne} schickt sie zum Angriff": "Mark III · Shoulder drone: marks and shoots on its own, {drohne} sends it to attack",
 	"Schubdüsen (Anzug Mark II) · auch Doppeltipp auf eine Richtung": "Thrusters (Suit Mark II) · also double-tap a direction",
 	"BESTZEIT": "BEST",
 	"ZIEL": "FINISH",
