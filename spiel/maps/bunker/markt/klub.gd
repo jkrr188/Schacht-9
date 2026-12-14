@@ -924,6 +924,8 @@ func _stopp() -> void:
 func _nullmarkt() -> void:
 	var n := b.nacht
 	var satz := "Brate, three implants. After that, even the dead call you family." if Sprache.englisch() else "Brate, drei Implantate. Danach sagt sogar der Chor Familie zu dir."
+	if n.guthaben>0:
+		satz = "Jebiga. I buried you yesterday. 900 off." if Sprache.englisch() else "Jebiga. Ich hab dich gestern begraben. 900 Rabatt."
 	if n.teile.size() == 3:
 		satz = "Jebiga. They know your name now." if Sprache.englisch() else "Jebiga. Jetzt kennen sie deinen Namen."
 	_seite("SEKTOR 09",satz,"",true)

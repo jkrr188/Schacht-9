@@ -194,6 +194,7 @@ func _spawne(art := "") -> bool:
 	bunker.add_child(z)
 	z.auftauchen(e)
 	anmelden(z)
+	if welle==1 and bunker.nacht: bunker.nacht.markieren(z)
 	if art != "" and not _gesehen.has(art):
 		_gesehen[art] = true
 		spezial_erscheint.emit(art)

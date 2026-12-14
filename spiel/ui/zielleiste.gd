@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		_letzter_titel = titel
 		_seit = 0.0
 	_seit += delta
-	var ziel_deckung := 1.0 if _seit < RUHE else 0.55
+	var ziel_deckung := 1.0 if _seit < RUHE else 0.8
 	_deckung = move_toward(_deckung, ziel_deckung, delta * 0.8)
 	queue_redraw()
 
@@ -67,11 +67,11 @@ func _draw() -> void:
 	var a := _deckung
 	var y := OBEN
 	if plan.kapitel != "":
-		_s(SCHRIFT, Vector2(LINKS, y + 12), String(plan.kapitel).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, BREITE, 14, Color(Color("b9e86f"), a))
+		_s(SCHRIFT, Vector2(LINKS, y + 12), String(plan.kapitel).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, BREITE, 17, Color(Color("b9e86f"), a))
 		y += 20
 	y = _zeilen(String(plan.titel), y + 26, 28, Color(HELL, a), SCHRIFT, 2)
 	if plan.warum != "":
-		y = _zeilen(String(plan.warum), y + 27, 15, Color(GRAU, a * 0.95), get_theme_default_font(), 3)
+		y = _zeilen(String(plan.warum), y + 27, 18, Color(GRAU, a * 0.95), get_theme_default_font(), 3)
 	y += 6
 	for s: Array in plan.schritte:
 		var zustand: int = s[1]
@@ -82,14 +82,14 @@ func _draw() -> void:
 		else:
 			draw_rect(kasten, Color(farbe, a))
 		var font := SCHRIFT if zustand == Grubenplan.JETZT else get_theme_default_font()
-		_s(font, Vector2(LINKS + 20, y + 17), String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, BREITE - 20, 16, Color(farbe, a))
+		_s(font, Vector2(LINKS + 20, y + 17), String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, BREITE - 20, 18, Color(farbe, a))
 		if zustand == Grubenplan.FERTIG:
-			var breite := font.get_string_size(String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			var breite := font.get_string_size(String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			draw_line(Vector2(LINKS + 20, y + 11), Vector2(LINKS + 20 + breite, y + 11), Color(DUNKEL, a), 1.5)
 		y += 24
 	# Hinweis (was genau zu tun ist) und Richtung
 	if plan.hinweis != "":
-		y = _zeilen(String(plan.hinweis), y + 22, 17, Color(HELL, a), get_theme_default_font(), 2)
+		y = _zeilen(String(plan.hinweis), y + 22, 20, Color(HELL, a), get_theme_default_font(), 2)
 	y = _richtung(y + 8, a)
 	if plan.neben_titel != "" and not b.regie is RunRegie:
 		draw_line(Vector2(LINKS, y + 8), Vector2(LINKS + BREITE * 0.8, y + 8), Color(1, 1, 1, 0.13 * a), 1)
@@ -232,10 +232,10 @@ func _vorrat() -> void:
 	if teile.is_empty():
 		return
 	var unten := get_viewport_rect().size.y
-	_s(get_theme_default_font(), Vector2(46, unten - 312), "   ·   ".join(teile), HORIZONTAL_ALIGNMENT_LEFT, 900.0, 15, Color(GOLD, 0.85))
+	_s(get_theme_default_font(), Vector2(46, unten - 312), "   ·   ".join(teile), HORIZONTAL_ALIGNMENT_LEFT, 900.0, 18, Color(GOLD, 0.98))
 
 
 ## Schrift mit dunkler Kontur, damit sie auch vor hellen Lampen lesbar bleibt.
 func _s(font: Font, pos: Vector2, text: String, ausrichtung: HorizontalAlignment, breite: float, groesse: int, farbe: Color) -> void:
-	draw_string_outline(font, pos, text, ausrichtung, breite, groesse, 5, Color(0, 0, 0, 0.55 * farbe.a))
+	draw_string_outline(font, pos, text, ausrichtung, breite, groesse, 5, Color(0, 0, 0, 0.92 * farbe.a))
 	draw_string(font, pos, text, ausrichtung, breite, groesse, farbe)

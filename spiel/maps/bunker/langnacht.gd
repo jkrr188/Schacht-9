@@ -50,14 +50,17 @@ func runde() -> int:
 	return maxi(0,b.regie.welle-1)/5
 
 func preis(i: int) -> int:
-	return (2400 if i == runde()%6 else 3600) + teile.size()*1600
+	return (2400 if i == runde()%6 else 3600) + teile.size()*1600 - guthaben
 
 func kaufen(i: int) -> bool:
 	if i < 0 or i >= TECH.size() or teile.has(i) or teile.size() >= 3:
 		return false
 	if not b.konto.ausgeben(preis(i)):
 		return false
+	guthaben = 0
 	teile.append(i)
+	b.spieler.anzug.implantate.append(FARBEN[i])
+	b.hud.terminal.melden((EN if Sprache.englisch() else TECH)[i],(EN_INFO if Sprache.englisch() else DE_INFO)[i],FARBEN[i])
 	var g := b.spieler.gesundheit
 	if i == 2:
 		g.rate *= 0.5
@@ -148,6 +151,12 @@ func _treffer(_menge: float, _von: Vector3) -> void:
 		b.hud.ansage("CHRONOS  /  3 s")
 
 func _kill(z: Zombie, _zone: StringName) -> void:
+	if is_instance_valid(signal43) and z==signal43 and not gefunden:
+		gefunden = true
+		guthaben = 900
+		b.hud.terminal.melden("043   /   −900",text("Deine Uhr. Todeszeit 06:00. Noch vier Stunden. −900 auf das nächste Implantat bei Bajo.","Your watch. Death at 06:00. Four hours from now. Save 900 on your next implant at Bajo."))
+		Bossverhalten.ring(b,z.global_position,Color("79f6dc"),2.4,0.6)
+	if not b.spieler.tot: aufladen()
 	if 2 in teile and not b.spieler.tot:
 		b.spieler.gesundheit.heilen(4)
 	if jagd and not z.spezial.is_empty():
@@ -164,7 +173,7 @@ func _kill(z: Zombie, _zone: StringName) -> void:
 		b.konto.gutschrift(12000)
 		Steuerung.herausforderungen.siegel9 = true
 		Steuerung._bestwerte_offen = true
-		b.hud.ansage("DEFCON 9  /  +12000  /  OBSIDIAN")
+		b.hud.terminal.melden("OBSIDIAN   /   +12 000",text("Dauerhafter Meisterlack im Editor. Archivinhalte im Privatlabor bergen.","Permanent finish in the editor. Recover the file in the private lab."))
 		if not zielpunkt.aktiv:
 			expedition()
 
@@ -223,6 +232,10 @@ func _physics_process(dt: float) -> void:
 		return
 	var sp := b.spieler
 	var zeit: float = b.regie.statistik.zeit
+	if int(zeit)!=uhrzeit:
+		uhrzeit = int(zeit)
+		sp.anzug.uhr = b.hud.terminal.uhr()
+	sp.anzug.puls_voll = ladung>=soll
 	if blackout > 0:
 		blackout -= dt
 		if blackout <= 0:
@@ -358,3 +371,148 @@ func _bergen(_sp: Spieler) -> void:
 	b.klub.ruf += 1
 	b.hud.ansage("ARCHIVE  /  +2000")
 	if gewonnen and not akte_geborgen: expedition()
+
+
+const FARBEN := [Color("9cebc1"), Color("8baaff"), Color("ff6953"), Color("6ae9f5"), Color("eba565"), Color("d5d9ff")]
+var signal43: Zombie
+var gefunden := false
+var guthaben := 0
+var profil := -1
+var ladung := 0
+var soll := 3
+var gold_bis := 0.0
+var startgeist: Node3D
+var uhrzeit := -1
+
+func zustand(id: int) -> String:
+	if id==0 and gebraucht: return text("Verbraucht","Spent")
+	if id==5 and not anker.is_finite(): return text("Kein Anker","No anchor")
+	if id==1 and b.spieler.phantom_bis>b.spieler.tarnung.uhr: return text("Getarnt","Cloaked")
+	var zeit := ceili(float(bereit.get(id,0.0))-float(b.regie.statistik.zeit))
+	if zeit>0: return "%d s" % zeit
+	return text("Passiv","Passive") if id in [2,4] else text("Bereit","Ready")
+
+func profilname(i: int) -> String:
+	return ["PULSE", "GOLD RUSH", "RIFT"][i]
+
+func effekt() -> String:
+	match profil:
+		0: return text("Heilt 25 LP und lädt einen Schildstoß.","Heal 25 HP and gain one shield charge.")
+		1: return text("12 s lang +80 Punkte pro Kill.","+80 points per kill for 12 seconds.")
+		2: return text("Stoppt Gegner im Umkreis von 8 m für 3 s. Kein Boss.","Freeze nearby enemies within 8 m for 3 s. Excludes bosses.")
+	return text("Eine Kiste rechts vom Start wählen.","Pick one case on the right at spawn.")
+
+func status() -> String:
+	if profil<0: return text("Startkisten  →","Supply cases  →")
+	if gold_bis>b.regie.statistik.zeit: return "GOLD RUSH  ·  %d s" % ceili(gold_bis-b.regie.statistik.zeit)
+	return profilname(profil)+"  /  "+(("[%s] "%Steuerung.taste("schichtpuls"))+text("Bereit","Ready") if ladung>=soll else "%d / %d KILLS"%[ladung,soll])
+
+func ausruesten(i: int) -> void:
+	if profil>=0: return
+	profil = i
+	b.spieler.anzug.pulsfarbe = Armterminal.FARBEN[i]
+	b.hud.terminal.melden(profilname(i)+"  /  01",effekt()+"  "+text("3 Kills → [%s]","3 kills → [%s]")%Steuerung.taste("schichtpuls"),Armterminal.FARBEN[i])
+	if not b.regie.laeuft and b.regie.welle==0:
+		b.regie._pause = minf(b.regie._pause,5.0)
+	_geist_weg()
+
+func aufladen() -> void:
+	if profil<0: return
+	if gold_bis>b.regie.statistik.zeit: b.konto.gutschrift(80)
+	if ladung>=soll: return
+	ladung += 1
+	if ladung==soll:
+		b.hud.ansage(status(),Armterminal.FARBEN[profil])
+		Effekte.klang_bei(b,Klang.kaufen(),b.spieler.global_position,-8.0)
+
+func entladen() -> bool:
+	var sp := b.spieler
+	if profil<0 or ladung<soll or sp.tot or sp.platz!=null or b.regie.vorbei or b.klub.feld.visible or b.hud.terminal.plan.gross_offen:
+		return false
+	match profil:
+		0:
+			if sp.anzug.schild>=Anzug.SCHILD_LADUNGEN and sp.gesundheit.anteil()>=1.0:
+				b.hud.ansage(text("Schild und Leben voll","Shield and health full"))
+				return false
+			sp.gesundheit.heilen(25)
+			sp.anzug.schild_ladung()
+		1:
+			if gold_bis>b.regie.statistik.zeit: return false
+			gold_bis = b.regie.statistik.zeit+12
+		2:
+			var treffer := false
+			for z in b.regie.lebend:
+				if not z.boss and not z.ist_tot() and z.zustand!=Zombie.Zustand.AUFTAUCHEN and z.global_position.distance_squared_to(sp.global_position)<64 and z.sieht_frei(z.global_position+Vector3.UP):
+					z.festnieten(3)
+					treffer = true
+			if not treffer:
+				b.hud.ansage(text("Kein Gegner in 8 m","No enemy within 8 m"))
+				return false
+	ladung = 0
+	soll = 12
+	Bossverhalten.ring(b,sp.global_position,Armterminal.FARBEN[profil],8 if profil==2 else 3,0.65)
+	Effekte.klang_bei(b,Klang.schott_ende(),sp.global_position,-7,1.35)
+	b.hud.ansage(profilname(profil)+"   /   "+effekt(),Armterminal.FARBEN[profil])
+	return true
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("schichtpuls") and entladen():
+		get_viewport().set_input_as_handled()
+
+func einfahrt() -> void:
+	if not Grubengrusel.an: return
+	startgeist = preload("res://assets/bunker/bajo.glb").instantiate() as Node3D
+	b.add_child(startgeist)
+	startgeist.global_position = BunkerPlan.START + Vector3(0,0,-4.3)
+	for m: MeshInstance3D in startgeist.find_children("*","MeshInstance3D",true,false):
+		m.layers = Zombie.EBENE_ZOMBIE
+		m.material_override = Stoffe.leucht(Color("0c191b"),0.55)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var nummer := Label3D.new()
+	nummer.text = "043   /   "+text("DU","YOU")
+	nummer.pixel_size = 0.003
+	nummer.modulate = Color("98e5db")
+	nummer.position = Vector3(0,2.1,0)
+	nummer.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	startgeist.add_child(nummer)
+	var t := create_tween()
+	t.tween_interval(1.05)
+	t.tween_callback(func():
+		if is_instance_valid(startgeist):
+			Effekte.lichtblitz(b,startgeist.global_position+Vector3.UP*2+Vector3.FORWARD,Color("65dbda"),6,6,2.1)
+			Effekte.klang_bei(b,Klang.schott_ende(),startgeist.global_position,-9,0.45))
+	t.tween_interval(2.2)
+	t.tween_callback(_geist_weg)
+
+func _geist_weg() -> void:
+	if not is_instance_valid(startgeist): return
+	var p := startgeist.global_position
+	startgeist.queue_free()
+	startgeist = null
+	Bossverhalten.ring(b,p,Color("7eece1"),2.6,0.65)
+	b.grusel.schreck("fluestern")
+	for i in 3:
+		var ort := b.nebenraeume.startwahl[i].global_position
+		var bau := Bau.new(b)
+		bau.ebene = Zombie.EBENE_ZOMBIE
+		var licht := bau.block(p+Vector3.UP*1.3,Vector3.ONE*0.095,Stoffe.leucht(Armterminal.FARBEN[i],3),false)
+		var t := licht.create_tween()
+		t.tween_property(licht,"global_position",ort+Vector3.UP*0.5,0.65+0.12*i).set_trans(Tween.TRANS_SINE)
+		t.tween_callback(licht.queue_free)
+
+
+func markieren(z: Zombie) -> void:
+	if gefunden or is_instance_valid(signal43) or z.boss: return
+	signal43 = z
+	var kennung := Label3D.new()
+	kennung.text = "043   /   "+text("DEIN SIGNAL","YOUR SIGNAL")
+	kennung.position.y = z.groesse*2.15
+	kennung.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	kennung.modulate = Color("7dfadf")
+	kennung.font_size = 42
+	kennung.pixel_size = 0.003
+	kennung.layers = Zombie.EBENE_ZOMBIE
+	kennung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	z.add_child(kennung)
+	z.gestorben.connect(func(_z: Zombie,_zone: StringName): kennung.hide(),CONNECT_ONE_SHOT)
+	b.hud.ansage(text("Signal 043 bewegt sich · Finde den markierten Träger","Signal 043 is moving · Find the marked carrier"),Color("89ffee"))

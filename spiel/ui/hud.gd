@@ -60,6 +60,7 @@ var pause: Pausenmenue
 var _hilfe: Label
 var _meldung: Label
 var _spieler: Spieler
+var terminal: Armterminal
 var _bunker: Bunker
 var _punkte: Label
 var _punkte_plus: Label
@@ -122,6 +123,10 @@ func verbinden_partie(b: Bunker) -> void:
 	plan.etagenkarte = preload("res://ui/etagenkarte.gd").new(plan)
 	add_child(plan.etagenkarte)
 	add_child(Zielleiste.new(b, plan))
+	if Steuerung.modus==Steuerung.WELLEN:
+		terminal = Armterminal.new()
+		add_child(terminal)
+		terminal.starten(b,plan)
 	_bunker = b
 	_munition_neu(waffe.magazin.inhalt, waffe.magazin.reserve)
 	_punkte.visible = true
@@ -159,7 +164,16 @@ func _boss_verbinden(r: Regie) -> void:
 			var satz := tr(Bosse.ansage(z.spezial))
 			ansage(satz % tr(Bosse.name_von(z.spezial)) if satz.contains("%s") else satz, Bosse.farbe_von(z.spezial)))
 	r.boss_besiegt.connect(func(z: Zombie):
-		ansage(tr("%s ist besiegt") % tr(Bosse.name_von(z.spezial)), Color(0.5, 1.0, 0.55)))
+		if terminal:
+			var name := tr(Bosse.name_von(z.spezial))
+			if _bunker.nacht and z==_bunker.nacht.direktor: name = terminal.txt("Revisor","Auditor")
+			var punkte := Bosse.punkte_fuer(z.spezial)
+			var info := terminal.txt("Punkte für Ausrüstung und Upgrades.","Spend your points on gear and upgrades.")
+			if r.welle>=5 and z.spezial in Bosse.ETAGEN:
+				info = terminal.txt("+1 Bosskern · Im Geheimraum für ein Relikt einlösen oder bei Bajo gegen 6 Kristalle tauschen.","+1 boss core · Trade for a relic in a secret room or for 6 crystals at Bajo’s.")
+			terminal.melden("%s   /   +%d" % [name,punkte],info)
+		else:
+			ansage(tr("%s ist besiegt") % tr(Bosse.name_von(z.spezial)), Color(0.5, 1.0, 0.55)))
 	bossbalken = Bossbalken.new()
 	bossbalken.verbinden(r)
 	add_child(bossbalken)
@@ -198,7 +212,7 @@ func ansage(text: String, farbe := Color(0.95, 0.92, 0.82)) -> void:
 		_ansage_tween.kill()
 	_ansage_tween = create_tween()
 	_ansage_tween.tween_property(_ansage, "modulate:a", 1.0, 0.35)
-	_ansage_tween.tween_interval(2.4)
+	_ansage_tween.tween_interval(4.0)
 	_ansage_tween.tween_property(_ansage, "modulate:a", 0.0, 1.2)
 
 
@@ -227,14 +241,14 @@ func _ready() -> void:
 	_reserve.offset_right = -40
 	_reserve.offset_bottom = -70
 	_reserve.modulate = Color(1, 1, 1, 0.6)
-	_meisterstand = _label(15, HORIZONTAL_ALIGNMENT_RIGHT)
+	_meisterstand = _label(18, HORIZONTAL_ALIGNMENT_RIGHT)
 	_meisterstand.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_meisterstand.offset_left = -400
 	_meisterstand.offset_right = -44
 	_meisterstand.offset_top = -33
 	_meisterstand.offset_bottom = -10
 	_meisterstand.modulate = Color(0.7,0.87,0.84,0.85)
-	_waffen_name = _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
+	_waffen_name = _label(23, HORIZONTAL_ALIGNMENT_RIGHT)
 	_waffen_name.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_waffen_name.offset_left = -400
 	_waffen_name.offset_top = -60
@@ -318,10 +332,13 @@ func _ready() -> void:
 	_statistik.position = Vector2(20, 40)
 	_statistik.modulate = Color(1, 1, 1, 0.75)
 	_statistik.visible = false
-	_ansage = _label(54, HORIZONTAL_ALIGNMENT_CENTER)
+	_ansage = _label(36, HORIZONTAL_ALIGNMENT_CENTER)
 	_ansage.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_ansage.offset_left = -700
-	_ansage.offset_right = 700
+	_ansage.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ansage.anchor_left = 0.15
+	_ansage.anchor_right = 0.85
+	_ansage.offset_left = 0
+	_ansage.offset_right = 0
 	_ansage.offset_top = 170
 	_ansage.offset_bottom = 250
 	_ansage.modulate.a = 0.0
@@ -380,7 +397,7 @@ func _lage() -> String:
 func _label(groesse: int, ausrichtung: HorizontalAlignment) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", groesse)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.98))
 	l.add_theme_constant_override("outline_size", maxi(4, groesse / 6))
 	l.horizontal_alignment = ausrichtung
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE

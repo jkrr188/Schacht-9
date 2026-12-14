@@ -387,6 +387,11 @@ func _schleuse() -> void:
 		var titel: String = ["+10 Leben", "+250 Punkte", "+5 % Sprint"][i]
 		_leuchtkasten(titel, podest + Vector3(0, 0.79, 0.38), Vector3.BACK, 1.12, farbe, 0.24)
 		var k := _punkt(podest + Vector3.UP * 1.36, Sprache.t("Eine Startkiste wählen · %s") % Sprache.t(titel))
+		if Steuerung.modus==Steuerung.WELLEN:
+			var namen := ["PULSE", "GOLD RUSH", "RIFT"]
+			var effekt: String = (["Heal & shield","Bonus points","Freeze enemies"] if Sprache.englisch() else ["Heilung & Schild","Bonuspunkte","Gegner einfrieren"])[i]
+			_leuchtkasten(namen[i],podest+Vector3(0,1.98,0.12),Vector3.BACK,1.23,farbe,0.27)
+			k.text = "%s · %s · %s" % [namen[i],effekt,Sprache.t(titel)]
 		k.benutzt.connect(_auswahl.bind(i))
 		startwahl.append(k)
 	_leuchtkasten("01   /   WÄHLE EINE KISTE   →", p + Vector3(5.25, 2.45, 0.45), Vector3.BACK, 4.1, GLUT)
@@ -453,7 +458,7 @@ func _forschen(sp: Spieler) -> void:
 			sp.gesundheit.maximum += 8
 			sp.gesundheit.heilen(8)
 		0: sp.gesundheit.rate += 1.5
-	bunker.hud.ansage(Sprache.t("Versuchsreihe %d · %s") % [rang, Sprache.t(labor.text)], TUERKIS)
+	bunker.hud.terminal.melden(("R&D  /  %02d" % rang),Sprache.t(labor.text),TUERKIS)
 	labor.kosten += 2500
 	labor.text = ["Impuls · +8 % Grundschaden","Gewebe · +8 Leben","Serum · +1,5 Heilung/s"][rang % 3]
 
@@ -467,6 +472,7 @@ func _auswahl(sp: Spieler, i: int) -> void:
 			sp.gesundheit.heilen(10)
 		1: bunker.konto.gutschrift(250)
 		2: sp.sprint_faktor *= 1.05
+	if bunker.nacht: bunker.nacht.ausruesten(i)
 	if Steuerung.guide and bunker.chor != null and bunker.chor.aktiv and not bunker.chor.logik.gebaut_fertig():
 		bunker.hud.ansage(Sprache.t("Hauptschalter · Turbinenhalle"), GLUT)   # Kapitel 1 der Geschichte (quest/chorwerk.gd)
 	elif Steuerung.guide and Steuerung.modus == Steuerung.WELLEN and bunker.quest.logik.gehoert.is_empty():
@@ -491,6 +497,10 @@ func start() -> void:
 	bunker.add_child(torlaut)
 	torlaut.finished.connect(torlaut.queue_free)
 	torlaut.play()
+	if bunker.nacht:
+		bunker.nacht.einfahrt()
+		bunker.hud.ansage("42 went down. 43 signals returned.\nChoose one case on your right →" if Sprache.englisch() else "42 eingefahren. 43 Signale empfangen.\nWähle rechts eine Kiste →",GLUT)
+		return
 	bunker.hud.ansage(Sprache.t("Schicht 09 · 42 eingefahren. Keiner zurück.\nStartkisten rechts · 1 Schlüssel erhalten"), GLUT)
 
 
