@@ -2175,6 +2175,8 @@ const TEXTE := {
 	"Sammelpunkt": "Rally point",
 	"Inspizieren": "Inspect",
 	"Killcounter": "Kill counter",
+	"Armterminal": "Wrist terminal",
+	"Schichtpuls": "Shift pulse",
 	"Meistermodul": "Mastery module",
 	"Lejla hier, Funkstelle Hängebank. Der Korb ist weg, ihr seid unten und blind. Turbinenhalle, Hauptschalter. Dann reden wir.": "Lejla here, radio post at the pithead. The cage is gone, you are down there and blind. Turbine hall, main switch. Then we talk.",
 	"Die Turbine läuft an. Das hört die ganze Grube. Haltet die Halle, bis sie oben ist!": "The turbine is spinning up. The whole mine can hear it. Hold the hall until it is up to speed!",

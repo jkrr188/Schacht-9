@@ -41,7 +41,8 @@ func bosskern(z: Zombie) -> void:
 	for id: String in angebote:
 		_beschriften(id)
 	var info := "Relikt II an der Resonanzkammer verfügbar" if siege == 2 else "Im Geheimraum gegen ein Relikt tauschen"
-	bunker.hud.ansage(Sprache.t("Bosskern × %d · %s") % [kerne, Sprache.t(info)],Color("ffcd77"))
+	if siege==2 and bunker.hud.terminal:
+		bunker.hud.terminal.melden("RELIKT II" if not Sprache.englisch() else "RELIC II",Sprache.t(info))
 
 
 func _beschriften(id: String) -> void:
@@ -267,7 +268,10 @@ func _bergen(sp: Spieler, id: String, modell: Node3D) -> void:
 	Bossverhalten.ring(bunker,ort - Vector3.UP*0.25,farbe,1.35,0.42)
 	Effekte.lichtblitz(bunker,ort,farbe,3.8,3.1,0.38)
 	Effekte.klang_bei(bunker,Klang.resonanz_klang("schuss_"+d[2]),ort,-7.0,0.8)
-	bunker.hud.ansage(w.anzeige_name(),Resonanz.farbe_von(d[2]))
+	if bunker.hud.terminal:
+		bunker.hud.terminal.melden(w.anzeige_name(),Sprache.t(BONUS[id]),farbe)
+	else:
+		bunker.hud.ansage(w.anzeige_name(),Resonanz.farbe_von(d[2]))
 	Effekte.klang_bei(bunker,Klang.kaufen(),sp.global_position,-5)
 
 

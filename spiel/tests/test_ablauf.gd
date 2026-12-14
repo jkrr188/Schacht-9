@@ -7593,6 +7593,25 @@ func teste_langnacht() -> void:
 	b.regie.set_physics_process(false)
 	var n := b.nacht
 	var sp := b.spieler
+	var terminal := b.hud.terminal
+	pruefe(b.nebenraeume.startwahl[0].benutzen(sp) and not b.nebenraeume.startwahl[1].benutzen(sp),"Ein Schichtpuls je Run")
+	n.aufladen()
+	n.aufladen()
+	pruefe(not n.entladen(),"Puls braucht drei Kills")
+	n.aufladen()
+	pruefe(n.entladen() and sp.anzug.schild==1 and n.soll==12 and not n.entladen(),"Puls gibt einen Schildstoß, danach 12 Kills")
+	sp.anzug.schild = 0
+	terminal.melden("Fund","Effekt")
+	b.hud.ansage("Alarm")
+	pruefe(terminal.wartend.size()==2 and terminal.logbuch[0].titel=="Fund","Belohnungen bleiben in der Warteschlange")
+	Input.action_press("armterminal")
+	await process_frame
+	await process_frame
+	pruefe(terminal.offen,"Armterminal auf")
+	Input.action_release("armterminal")
+	await process_frame
+	await process_frame
+	pruefe(not terminal.offen and sp.anzug.uhr!="","Uhr läuft nach Schließen")
 	await warte_bis(func(): return not b._backt and b.navigation_bereit(),120)
 	await warte(0.5)
 	b.konto.stand = 70000
@@ -7606,7 +7625,28 @@ func teste_langnacht() -> void:
 	pruefe(n.zielpunkt.benutzen(sp) and not n.zielpunkt.aktiv,"Archiv abgeben")
 	n.expedition()
 	pruefe(not n.zielpunkt.aktiv,"Kein unbegrenzter Archivlohn")
+	var signalgeber := Zombie.new().einrichten({"ziel":sp})
+	b.add_child(signalgeber)
+	signalgeber.sofort_da(sp.global_position+Vector3.RIGHT*2)
+	n.markieren(signalgeber)
+	var preis := n.preis(0)
+	n._kill(signalgeber,&"koerper")
+	pruefe(n.gefunden and n.preis(0)==preis-900,"Signal 043 senkt den Implantatpreis")
+	n.profil = 1
+	n.ladung = n.soll
+	pruefe(n.entladen(),"Gold Rush aktivieren")
+	var vorher := b.konto.stand
+	n.aufladen()
+	pruefe(b.konto.stand==vorher+80,"Bonus pro Kill")
+	n.profil = 2
+	n.ladung = n.soll
+	pruefe(not n.entladen() and n.ladung==n.soll,"Rift ohne Ziel nicht verbraucht")
+	b.regie.lebend.append(signalgeber)
+	pruefe(n.entladen() and signalgeber._festgenietet>0,"Rift stoppt Gegner")
+	b.regie.lebend.erase(signalgeber)
+	signalgeber.queue_free()
 	pruefe(n.kaufen(0) and not n.kaufen(0) and n.kaufen(1) and n.kaufen(2) and not n.kaufen(3),"Maximal drei Implantate, keine Duplikate")
+	pruefe(n.guthaben==0,"Startgutschrift einmal einlösen")
 	n._treffer(3,Vector3.ZERO)
 	sp.tarnung_messen()
 	pruefe(sp.tarnung.sichtbarkeit == 0,"Phantom")

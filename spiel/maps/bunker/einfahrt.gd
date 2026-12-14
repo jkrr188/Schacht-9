@@ -1,19 +1,16 @@
 extends CanvasLayer
 ## Die erste Fahrt benutzt die echte Grube. Die Spielzeit steht bis zur Übergabe still.
-const DAUER := 50.0
+const TAKT := 4.5
+const DAUER := 3 * TAKT
 const FUNK := [
-	"Lejla here, radio post at the pithead. The cage is gone and you are down there. Listen, we do not have much time.",
-	"The director turned Shaft Nine into a transmitter. At six in the morning the mother lode sings from the headframe.",
-	"Everything within two hundred kilometres becomes what is crawling around down there. You are the last thing in between.",
-	"Every wave makes the choir louder. Every chapter you finish turns it back. Keep an eye on the level at the top.",
-	"First you need light. Grab a supply case, then the turbine hall: throw the main switch and hold the turbine."
+	"Lejla to Shaft Nine. Forty-two miners went down. Nobody came back.",
+	"At 06:00 the mine broadcasts the infection. Restore power so we can stop it.",
+	"Wait. I count forty-three signals. The last one is wearing your watch."
 ]
 const TEXTE := [
-	"Lejla hier, Funkstelle Hängebank. Der Korb ist weg, ihr seid unten. Hört zu, wir haben wenig Zeit.",
-	"Der Direktor hat Schacht 9 zum Sender umgebaut. Um sechs Uhr singt die Mutterader über den Förderturm.",
-	"Alles im Umkreis von 200 Kilometern wird dann zu dem, was bei euch unten rumläuft. Ihr seid das Letzte dazwischen.",
-	"Jede Welle macht den Chor lauter. Jedes Kapitel, das ihr schafft, dreht ihn zurück. Behaltet den Pegel oben im Blick.",
-	"Erst braucht ihr Licht. Nehmt eine Kiste, dann in die Turbinenhalle: Hauptschalter umlegen und die Turbine halten."
+	"Lejla an Schacht 9. 42 Bergleute sind eingefahren. Keiner kam zurück.",
+	"Um 06:00 sendet die Grube die Infektion. Wir brauchen Strom, um sie aufzuhalten.",
+	"Warte. Ich zähle 43 Signale. Das letzte trägt deine Uhr."
 ]
 var b: Bunker
 var kamera := Camera3D.new()
@@ -49,14 +46,14 @@ func abfahrt(bunker: Bunker) -> void:
 			rand.anchor_top = 0.84
 		else:
 			rand.anchor_bottom = 0.085
-	_zeile(nummer, 0.024, 17, Color("efb967"))
-	_zeile(text, 0.865, 23, Color("e6e2d7"))
+	_zeile(nummer, 0.024, 22, Color("efb967"))
+	_zeile(text, 0.865, 26, Color("e6e2d7"))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.anchor_top = 0.84
 	text.anchor_bottom = 0.934
 	var sprung := Label.new()
-	_zeile(sprung, 0.935, 14, Color("8ba3a2"))
-	sprung.text = "LEERTASTE  /  A     ·     ÜBERSPRINGEN"
+	_zeile(sprung, 0.935, 18, Color("8ba3a2"))
+	sprung.text = "SPACE  /  A     ·     SKIP" if Sprache.englisch() else "LEERTASTE  /  A     ·     ÜBERSPRINGEN"
 	add_child(schwarz)
 	schwarz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	schwarz.color = Color.BLACK
@@ -97,18 +94,16 @@ func _process(delta: float) -> void:
 		_uebergabe()
 		return
 	var m := BunkerPlan.krater_mitte()
-	var abschnitt := int(zeit / 10.0)
-	var szene: int = [0,1,2,1,0][abschnitt]
-	var von := abschnitt * 10.0
-	var bis := von + 10.0
-	var u := smoothstep(von, bis, zeit)
-	if abschnitt >= 3:
-		u = 1.0 - u
+	var abschnitt := int(zeit / TAKT)
+	var szene := abschnitt
+	var von := abschnitt * TAKT
+	var bis := von + TAKT
+	var u := 0.4 + 0.18*smoothstep(von,bis,zeit)
 	schwarz.color.a = 1.0 - smoothstep(0.0, 0.36, minf(zeit - von, bis - zeit))
 	if szene != schnitt:
 		schnitt = szene
-		nummer.text = ["SCHACHT   09     /     02:00     ·     NOTFAHRT", "SCHACHT 9     /     SENDER", "CHOR     /     06:00     ·     200 KM"][szene]
-		text.text = FUNK[abschnitt] if TranslationServer.get_locale().begins_with("en") else TEXTE[abschnitt]
+		nummer.text = ["S–09     /     02:00     ·     042", "06:00     /     200 KM", "043     /     "+("YOUR ID" if Sprache.englisch() else "DEINE KENNUNG")][szene]
+		text.text = FUNK[abschnitt] if Sprache.englisch() else TEXTE[abschnitt]
 		_ton(["spaceEngineLow_000", "impactMetal_heavy_001", "forceField_000"][szene], -10, 0.76)
 	match szene:
 		0:

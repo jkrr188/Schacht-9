@@ -310,6 +310,7 @@ func _obersteiger_tot(_z: Zombie, _zone: StringName) -> void:
 	if werkstatt != null:
 		werkstatt.verschenken("geschuetz")
 	_ansage(tr("KAPITEL 1 GESCHAFFT · der Chor wird leiser"), LEJLA)
+	bunker.hud.terminal.melden("01   /   +%d" % Chor.KAPITEL_PUNKTE, "Free turret upgrade. Park the cart under the depot crane." if Sprache.englisch() else "Gratis Geschütz für die Lore. Im Lokschuppen unter dem Kran parken.")
 	funk("fertig")
 	_festung_aufbauen()
 	_start_in = 12.0   # nach dem Kapitel funkt Lejla, was als Nächstes kommt
@@ -614,6 +615,7 @@ func _betriebsfuehrer_tot(_z: Zombie, _zone: StringName) -> void:
 	if warte != null and warte.wettertueren != null:
 		warte.wettertueren.kosten = 0
 	_ansage(tr("KAPITEL 2 GESCHAFFT · der Chor wird leiser"), LEJLA)
+	bunker.hud.terminal.melden("02   /   +%d" % Chor.KAPITEL_PUNKTE, "Free security alarms and ventilation doors. Activate them in the control room." if Sprache.englisch() else "Wachalarm und Wettertüren sind jetzt kostenlos. Nutze die Steuerung in der Grubenwarte.")
 	funk("fertig2")
 	_sender_aufbauen()
 	_start_in = 12.0
@@ -799,7 +801,17 @@ func _direktor_tot(_z: Zombie, _zone: StringName) -> void:
 	bunker.konto.gutschrift(Chor.KAPITEL_PUNKTE)
 	_ansage(tr("KAPITEL 3 GESCHAFFT · der Chor wird leiser"), LEJLA)
 	funk("fertig3")
-	sender_stimmt(bunker.spieler)
+	var w := bunker.spieler.waffe
+	var voll := w.resonanz_stufe>=Resonanz.STUFEN
+	var titel := sender_stimmt(bunker.spieler)
+	var bonus := Chor.KAPITEL_PUNKTE
+	var info := ""
+	if voll:
+		bonus += int(Resonanz.PREISE[Resonanz.STUFEN-1])/2
+		info = "Resonance already maxed. Compensation included." if Sprache.englisch() else "Resonanz bereits maximal. Ausgleich im Betrag enthalten."
+	elif Resonanz.ARTEN.has(w.resonanz):
+		info = Sprache.t(Resonanz.zwei_info(w.resonanz) if w.resonanz_stufe==2 else Resonanz.ARTEN[w.resonanz].info)
+	bunker.hud.terminal.melden("%s   /   +%d" % [titel,bonus],info)
 	_finale_aufbauen()
 	_start_in = 12.0
 	geaendert.emit()

@@ -47,6 +47,7 @@ var _patrone: MeshInstance3D
 var _ort_links := Vector3.ZERO
 var _lang := false
 var anzug: Anzug                              ## Module des Spielers (ohne: nackte Handschuhe, z. B. im Waffeneditor)
+var _uhr: Label3D
 var _module_stand := "-"
 var _module_l: Node3D                         ## Anbauten je Hand (werden bei jedem neuen Modul neu gebaut)
 var _module_r: Node3D
@@ -295,9 +296,12 @@ func _module_pruefen(delta: float) -> void:
 	if anzug == null or _module_l == null:
 		return
 	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
+	stand += "|%d|%d|%s|%s" % [anzug.implantate.size(),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
+	if is_instance_valid(_uhr) and _uhr.text!=anzug.uhr:
+		_uhr.text = anzug.uhr
 	var ziel := 1.0 if anzug.injektor_bereit else 0.0
 	_fuellstand = move_toward(_fuellstand, ziel, delta * (0.8 if ziel < _fuellstand else 0.5))
 	if _fuellung:
@@ -347,6 +351,8 @@ func _module_anbauen() -> void:
 			_kasten(sockel,Vector3(0.072,0.012,0.009),Vector3(0,0.061,0.096+i*0.024),Stoffe.leucht(farbe,1.7),_ebene)
 	if not anzug.zeichen.is_empty():
 		_meisterzeichen()
+	if anzug.uhr!="":
+		_armuhr()
 	if anzug.belegt.is_empty():
 		return
 	var stahl := Werkstoffe.stoff("platte", Color(0.2, 0.21, 0.22), DICHTE, 0.6, 0.6)
@@ -476,3 +482,24 @@ func _geber_bricht(_von: Vector3) -> void:
 ## Der Injektor hat gespritzt: die Kartusche leert sich sichtbar (Füllung folgt anzug.injektor_bereit).
 func _spritzt() -> void:
 	_blitz = maxf(_blitz, 0.5)
+
+
+func _armuhr() -> void:
+	var basis := _teil(_module_l,"chronometer")
+	var stahl := Stoffe.metall(Color("40484a"),0.48,0.68)
+	_kasten(basis,Vector3(0.108,0.108,0.071),Vector3(0,0,0.183),stahl,_ebene)
+	_kasten(basis,Vector3(0.077,0.012,0.055),Vector3(0,0.058,0.183),Stoffe.dunkel(),_ebene)
+	_uhr = Label3D.new()
+	_uhr.layers = _ebene
+	_uhr.position = Vector3(0,0.065,0.181)
+	_uhr.rotation.x = -PI/2
+	_uhr.font_size = 40
+	_uhr.pixel_size = 0.00047
+	_uhr.outline_size = 0
+	_uhr.modulate = anzug.pulsfarbe.lightened(0.35)
+	_uhr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	basis.add_child(_uhr)
+	_kasten(basis,Vector3(0.066,0.003,0.004),Vector3(0,0.065,0.206),Stoffe.leucht(anzug.pulsfarbe,2.4 if anzug.puls_voll else 0.55),_ebene)
+	for i in anzug.implantate.size():
+		var f := anzug.implantate[i]
+		_kasten(basis,Vector3(0.014,0.005,0.005),Vector3((i-1)*0.02,0.065,0.161),Stoffe.leucht(f,1.8),_ebene)

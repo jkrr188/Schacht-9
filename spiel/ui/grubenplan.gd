@@ -332,7 +332,7 @@ func _einstieg() -> void:
 		[txt("Schichtmarke am Brett", "Shift token at the board"), FERTIG if marke else (JETZT if kiste and band else OFFEN)]]
 	if not kiste:
 		titel = txt("Eine Startkiste wählen", "Pick one supply case")
-		hinweis = txt("%s · Leben, Punkte oder Tempo", "%s · Health, points or speed") % taste
+		hinweis = txt("%s · Heilung, Bonuspunkte oder Frost", "%s · Healing, bonus points or frost") % taste
 		ziel = b.nebenraeume.startwahl[1].global_position
 	elif not band:
 		titel = txt("Was geschah mit den 42?", "What happened to the 42?")
@@ -374,7 +374,7 @@ func _chor(c: Chorwerk) -> void:
 		titel = txt("Eine Startkiste wählen", "Pick one supply case")
 		warum = txt("Um 06:00 singt die Ader über den Förderturm. Bis dahin braucht ihr alles, was ihr kriegen könnt.",
 			"At 06:00 the vein sings from the headframe. Until then you need everything you can get.")
-		hinweis = txt("%s · Leben, Punkte oder Tempo", "%s · Health, points or speed") % taste
+		hinweis = txt("%s · Heilung, Bonuspunkte oder Frost", "%s · Healing, bonus points or frost") % taste
 		ziel = b.nebenraeume.startwahl[1].global_position
 		return
 	match l.schritt:
