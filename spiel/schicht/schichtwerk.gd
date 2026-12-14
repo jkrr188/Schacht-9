@@ -24,6 +24,8 @@ var kristalle_gefunden := 0               ## alle, die man in dieser Schicht auf
 static var funde_an := true               ## Zombies der Grube lassen Rohkristalle fallen (Tests und Fotos schalten ab)
 var marken_gehabt: Array[String] = []     ## Startausrüstung gibt es je Marke nur einmal
 var kills := 0
+var serie := 0                            ## Kills am Stück, ohne selbst getroffen zu werden (Zweige.SERIE)
+var ohne_fund := 0                        ## Kills seit dem letzten Rohkristall (Zweige.FUND_PECH)
 var stehauf_frei := true
 var widerhall_ab := 0.0
 var funken_ab := 0.0
@@ -261,7 +263,7 @@ func _kill(z: Zombie, zone: StringName) -> void:
 		return
 	kills += 1
 	var nahkampf := Nahkampf.art_des_treffers()
-	var fund := fund_fuer(z)
+	var fund := fund_fuer(z, zone) + _serie_weiter()
 	if fund > 0:
 		kristall_fallen.call_deferred(z.global_position + Vector3(0, 0.8, 0), fund)
 	if marke == "steiger":
@@ -330,6 +332,7 @@ func glutnest(ort: Vector3) -> void:
 
 
 func _verletzt(_menge: float, von: Vector3) -> void:
+	_serie_reisst()
 	var g := spieler.gesundheit
 	if g.tot:
 		# Stehauf: wie ein eingebauter Notfallinjektor, aber einmal je Welle (Spieler.schaden_nehmen fragt gleich danach)
@@ -493,14 +496,40 @@ func _rutschen() -> void:
 
 # --- Rohkristalle ---------------------------------------------------------------------------------
 
-## Wie viele Rohkristalle ein toter Zombie fallen lässt: nur in der Grube (Etage 0), Bosse immer, sonst gewürfelt.
-func fund_fuer(z: Zombie) -> int:
-	if not funde_an or z == null or BunkerPlan.etage_von(z.global_position.y) != 0:
+## Wie viele Rohkristalle ein toter Zombie fallen lässt, auf jeder Etage: Bosse und Elite immer, sonst gewürfelt
+## (Spezialgegner und Kopfschüsse öfter), spätestens nach FUND_PECH Kills ohne Fund.
+func fund_fuer(z: Zombie, zone: StringName = &"") -> int:
+	if not funde_an or z == null:
 		return 0
 	if z.boss:
-		return Zweige.FUND_BOSS
-	var chance := Zweige.FUND_SPEZIAL if z.spezial != "" else Zweige.FUND_CHANCE
-	return 1 if _zufall.randf() < chance else 0
+		return Zweige.FUND_BOSS if z.spezial in Bosse.ETAGEN else Zweige.FUND_ZWISCHENBOSS
+	if z.has_meta("elite"):
+		return Zweige.FUND_ELITE
+	if z.spezial != "":
+		return 1 if _zufall.randf() < Zweige.FUND_SPEZIAL else 0
+	if _zufall.randf() < Zweige.fund_chance(zone, ohne_fund):
+		ohne_fund = 0
+		return 1
+	ohne_fund += 1
+	return 0
+
+
+## Ein Kill mehr in der Serie. Gibt die Rohkristalle zurück, die es an dieser Stelle obendrauf gibt.
+func _serie_weiter() -> int:
+	if not funde_an:
+		return 0
+	serie += 1
+	var bonus := Zweige.serie_bonus((serie - 1) % Zweige.serie_voll() + 1)   # nach der vollen Serie zählt sie von vorn
+	if bonus > 0:
+		Steuerung.melden(tr("Serie %d · +%d Rohkristall") % [serie, bonus])
+	return bonus
+
+
+## Der Spieler wurde getroffen: Die Serie beginnt von vorn.
+func _serie_reisst() -> void:
+	if serie >= Zweige.SERIE[0][0]:
+		Steuerung.melden(tr("Serie gerissen (%d)") % serie)
+	serie = 0
 
 
 ## Legt anzahl Rohkristalle zum Aufsammeln an den Ort (sie springen auseinander und ziehen zum Spieler).

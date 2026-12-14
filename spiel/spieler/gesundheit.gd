@@ -1,10 +1,11 @@
 class_name Gesundheit
 extends RefCounted
-## Leben des Spielers: Schläge ziehen ab, nach kurzer Ruhe heilt es von selbst wieder voll.
+## Leben des Spielers: Schläge ziehen ab, nach einer Weile Ruhe heilt es von selbst wieder voll. Die Heilung kommt
+## spät und langsam (von 20 auf 100 dauert es knapp 8 Sekunden ohne Treffer): In der Horde heilt man sich nicht nebenbei.
 
 const MAX := 100.0
-const VERZOEGERUNG := 3.5   ## Sekunden ohne Treffer, bis die Heilung beginnt
-const RATE := 45.0          ## Leben pro Sekunde während der Heilung
+const VERZOEGERUNG := 5.0   ## Sekunden ohne Treffer, bis die Heilung beginnt
+const RATE := 25.0          ## Leben pro Sekunde während der Heilung
 
 var maximum := MAX
 var verzoegerung := VERZOEGERUNG   ## Stellschrauben der Schicht (Sanitäter, Schnelle Naht)

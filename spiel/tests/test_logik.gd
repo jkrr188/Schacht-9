@@ -702,9 +702,66 @@ func teste_etagen_gegner() -> void:
 	pruefe(h.erreicht("vorgesetzte") and not h.erreicht("betriebsrat"), "Herausforderung: einen Etagen-Boss besiegt")
 
 
+## Rohkristalle einer ganzen Partie (allein, Normal, 35 % Kopfschuss-Kills): gewürfelt mit den echten Zahlen, gegen die
+## Zielwerte des Plans Langzeitspaß (kumuliert etwa 70 bis Welle 10, etwa 250 bis Welle 20).
+func teste_kristalle() -> void:
+	pruefe(Zweige.serie_bonus(5) == 1 and Zweige.serie_bonus(10) == 1 and Zweige.serie_bonus(20) == 2 and Zweige.serie_bonus(7) == 0,
+		"Serie: 5, 10, 20 Kills ohne eigenen Treffer bringen 1, 1, 2 Rohkristalle")
+	nahe(Zweige.fund_chance(&"koerper"), Zweige.FUND_CHANCE, "Fund nach einem Körpertreffer")
+	nahe(Zweige.fund_chance(&"kopf"), Zweige.FUND_KOPF, "Kopfschüsse bringen öfter einen Rohkristall")
+	nahe(Zweige.fund_chance(&"koerper", Zweige.FUND_PECH - 1), 1.0, "Pechschutz: spätestens der %d. Kill bringt einen" % Zweige.FUND_PECH)
+	var zufall := RandomNumberGenerator.new()
+	var summen := {10: 0.0, 20: 0.0}
+	var partien := 40
+	for partie in partien:
+		zufall.seed = 100 + partie
+		var kum := 0
+		var ohne := 0
+		for w in range(1, 21):
+			var n := Wellen.anzahl_mit_boss(w)
+			var elite := roundi(n * Wellen.elite_anteil(w))
+			for i in n:
+				if i < elite:
+					kum += Zweige.FUND_ELITE
+				elif zufall.randf() < Spezialgegner.anteil(w):
+					kum += 1 if zufall.randf() < Zweige.FUND_SPEZIAL else 0
+				elif zufall.randf() < Zweige.fund_chance(&"kopf" if zufall.randf() < 0.35 else &"koerper", ohne):
+					kum += 1
+					ohne = 0
+				else:
+					ohne += 1
+			kum += 2 if w >= 3 else 1          # Serien im Schnitt
+			kum += Zweige.DRUSE_KRISTALLE     # eine Druse je Welle, wer hingeht
+			if Wellen.ist_bosswelle(w):
+				kum += Zweige.FUND_BOSS
+			elif Wellen.ist_zwischenwelle(w):
+				kum += Zweige.FUND_ZWISCHENBOSS
+			if summen.has(w):
+				summen[w] += kum
+	var bis10: float = summen[10] / partien
+	var bis20: float = summen[20] / partien
+	pruefe(bis10 > 55.0 and bis10 < 85.0, "bis Welle 10 kommen etwa 70 Rohkristalle zusammen (%.0f)" % bis10)
+	pruefe(bis20 > 210.0 and bis20 < 290.0, "bis Welle 20 kommen etwa 250 Rohkristalle zusammen (%.0f)" % bis20)
+
+
 func teste_wellen(p: WaffenDaten) -> void:
-	pruefe(Wellen.anzahl(1) == 6 and Wellen.anzahl(10) == 35, "Zombies pro Welle laut Tabelle")
-	pruefe(Wellen.anzahl(11) == 38 and Wellen.anzahl(20) == 65, "ab Welle 11 drei mehr pro Welle")
+	pruefe(Wellen.anzahl(1) == 8 and Wellen.anzahl(7) == 30, "Zombies pro Welle laut Tabelle (Anfahren)")
+	pruefe(Wellen.anzahl(8) == 36 and Wellen.anzahl(10) == 48 and Wellen.anzahl(14) == 72, "Horde: sechs mehr pro Welle")
+	pruefe(Wellen.anzahl(15) == 76 and Wellen.anzahl(20) == 96 and Wellen.anzahl(30) == 136, "Elite: vier mehr pro Welle")
+	pruefe(Wellen.phase(1) == Wellen.Phase.ANFAHREN and Wellen.phase(7) == Wellen.Phase.ANFAHREN and Wellen.phase(8) == Wellen.Phase.HORDE
+		and Wellen.phase(14) == Wellen.Phase.HORDE and Wellen.phase(15) == Wellen.Phase.ELITE, "drei Phasen: Anfahren 1–7, Horde 8–14, Elite ab 15")
+	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL, 7) == 28 and Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL, 8) == 40
+		and Wellen.max_gleichzeitig(Wellen.Stufe.LEICHT, 8) == 34 and Wellen.max_gleichzeitig(Wellen.Stufe.SCHWER, 20) == 46, "gleichzeitig: 28 beim Anfahren, 40 in der Horde")
+	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.NORMAL) == 20, "ohne Welle gefragt (Run, Geschichte) bleibt die alte Obergrenze")
+	nahe(Wellen.leben(10, Wellen.Stufe.NORMAL), 222.0, "Welle 10: 222 Leben statt 285")
+	nahe(Wellen.leben(20, Wellen.Stufe.NORMAL), 398.0, "Welle 20: 398 Leben statt 615")
+	nahe(Wellen.elite_anteil(14), 0.0, "vor Welle 15 keine Elite")
+	nahe(Wellen.elite_anteil(15), 0.04, "Welle 15: 4 % Elite")
+	nahe(Wellen.elite_anteil(40), 0.12, "Elite höchstens 12 %")
+	# Regel 3 des Plans: Ohne Upgrade wird es eng, mit der erwarteten Stufe fällt ein Zombie durch zwei, drei Körpertreffer
+	var gewehr: WaffenDaten = load("res://waffen/daten/sturmgewehr.tres")
+	pruefe(ceili(Wellen.leben(10, Wellen.Stufe.NORMAL) / gewehr.schaden) == 6 and ceili(Wellen.leben(20, Wellen.Stufe.NORMAL) / gewehr.schaden) == 10,
+		"Sturmgewehr ohne Upgrade: 6 Körpertreffer in Welle 10, 10 in Welle 20")
 	pruefe(Wellen.anzahl(0) == 0, "Welle 0 hat keine Zombies")
 	var kopfschuss := Schaden.berechne(p, &"kopf", 10.0)
 	for stufe in Wellen.Stufe.values():
@@ -724,13 +781,17 @@ func teste_wellen(p: WaffenDaten) -> void:
 		for stufe in Wellen.Stufe.values():
 			var a := Wellen.anteile(w, stufe)
 			nahe(a.x + a.y + a.z, 1.0, "Anteile der Gangarten ergeben 1 (Welle %d)" % w)
-	pruefe(Wellen.gang(1, Wellen.Stufe.NORMAL, 0.99) == Wellen.Gang.SCHLURFEN, "Welle 1: alle schlurfen")
+	pruefe(Wellen.gang(1, Wellen.Stufe.NORMAL, 0.99) == Wellen.Gang.TRABEN and Wellen.gang(1, Wellen.Stufe.NORMAL, 0.1) == Wellen.Gang.SCHLURFEN,
+		"Welle 1: Schlurfen und Traben gemischt")
 	pruefe(Wellen.gang(12, Wellen.Stufe.NORMAL, 0.99) == Wellen.Gang.RENNEN, "Welle 12: es wird gerannt")
-	pruefe(Wellen.gang(5, Wellen.Stufe.LEICHT, 0.99) == Wellen.Gang.SCHLURFEN, "Leicht: Welle 5 noch gemütlich")
-	pruefe(Wellen.tempo(Wellen.Gang.RENNEN, 1.0) < Spieler.TEMPO_SPRINT, "Rennende sind langsamer als der sprintende Spieler")
+	pruefe(Wellen.gang(3, Wellen.Stufe.LEICHT, 0.99) == Wellen.Gang.SCHLURFEN, "Leicht: Welle 3 noch gemütlich")
+	pruefe(Wellen.tempo(Wellen.Gang.RENNEN, 1.0, 20) < Spieler.TEMPO_SPRINT, "Rennende sind langsamer als der sprintende Spieler")
+	pruefe(Wellen.tempo(Wellen.Gang.RENNEN, 0.0, Wellen.HORDE_AB) > Spieler.TEMPO_GEHEN and Wellen.tempo(Wellen.Gang.RENNEN, 0.0, 3) < Spieler.TEMPO_GEHEN,
+		"ab der Horde sind Renner schneller, als der Spieler geht")
 	pruefe(Wellen.tempo(Wellen.Gang.SCHLURFEN, 0.0) > 0.5, "Schlurfer bewegen sich")
-	pruefe(Wellen.abstand(1) > Wellen.abstand(8) and Wellen.abstand(40) >= 0.5, "Zombies rücken mit den Wellen dichter nach")
+	pruefe(Wellen.abstand(1) > Wellen.abstand(8) and Wellen.abstand(40) >= 0.35, "Zombies rücken mit den Wellen dichter nach")
 	pruefe(Wellen.max_gleichzeitig(Wellen.Stufe.LEICHT) < Wellen.max_gleichzeitig(Wellen.Stufe.SCHWER), "Schwer: mehr gleichzeitig")
+	teste_kristalle()
 
 
 ## Englisch: Platzhalter passen zu den deutschen Texten, umschalten wirkt, Deutsch ist Standard und kommt zurück.
@@ -1092,7 +1153,8 @@ func teste_tarnung() -> void:
 	pruefe(a.anzeige(6.1) == Tarnung.ENTDECKT, "„Entdeckt“ geht allem vor")
 	# Witterung: Zombies ohne Spur streifen um den Spieler herum, nicht auf ihn zu, und erst spät enger
 	nahe(Tarnung.witterung_radius(0.0), Tarnung.WITTERUNG_WEIT, "Witterung anfangs weit")
-	pruefe(Tarnung.witterung_radius(60.0) > 11.0, "nach einer Minute unentdeckt noch weit (%.1f m)" % Tarnung.witterung_radius(60.0))
+	pruefe(Tarnung.witterung_radius(20.0) > 10.0, "nach 20 Sekunden unentdeckt noch weit (%.1f m)" % Tarnung.witterung_radius(20.0))
+	pruefe(Tarnung.witterung_radius(45.0) < 7.0, "nach 45 Sekunden schon deutlich enger (%.1f m)" % Tarnung.witterung_radius(45.0))
 	nahe(Tarnung.witterung_radius(Tarnung.WITTERUNG_DAUER * 2.0), Tarnung.WITTERUNG_ENG, "nach langem Verstecken eng")
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 7
