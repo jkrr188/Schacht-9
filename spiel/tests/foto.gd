@@ -39,7 +39,8 @@ extends SceneTree
 ##            gegnerraum=kantine (vorher in diesen Raum aus BunkerPlan.RAEUME_ROH, Blick nach Norden),
 ##            gegnerdreh=135 (Grad, um die sie sich vom Spieler weg drehen),
 ##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still),
-##            verwest=1 (verwest und zerfetzt wie in der Kristallgrube), lauern=liegt|steht|mix (Zombie.lauern))
+##            verwest=1 (verwest und zerfetzt wie in der Kristallgrube), lauern=liegt|steht|mix (Zombie.lauern);
+##            Elite: gegner=panzerhauer,splitterlaeufer,drusenkoloss mit panzer=abprall|durch|bruch (panzerzeit=0.12 s danach))
 ##            lauerer=x:z:gier:liegt;… oder lauerer=kaue:3 · ereignis=grubengas ereignisort=x:z ereigniszeit=3 ·
 ##            grubenlampe=1 (Grusel der Kristallgrube, _grusel_zeigen)
 ##            quest=band:2 (Tonband 2 läuft, mit Untertitel) · quest=haspel:0.6 (die Haspel läuft, Seil zu 60 % oben) ·
@@ -543,11 +544,17 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 			werte.schaden = 0.0
 		elif Spezialgegner.ARTEN.has(art):
 			werte = Spezialgegner.werte(art, werte)
+		elif Elite.ARTEN.has(art):
+			werte = Elite.werte(art, werte)
+			werte.leben = 1.0e6
 		var z := Zombie.new().einrichten(werte)
 		if Bosse.ARTEN.has(art):
 			Bosse.ausstatten(z, art, Wellen.Stufe.NORMAL)
 		else:
 			Spezialgegner.ausstatten(z)
+		var panzer := Elite.ausstatten(z, art)
+		if panzer and not w.has("gegnerzug"):
+			panzer.set_physics_process(false)
 		welt.add_child(z)
 		if not w.has("gegnerzug"):
 			for b in z.get_children():
@@ -566,6 +573,23 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 	var ende := Time.get_ticks_msec() + int(float(w.get("gegnerzeit", "1.5")) * 1000.0)
 	while Time.get_ticks_msec() < ende:
 		await process_frame
+	if w.has("panzer"):   # Elite: abprall = Kugeln prallen vorn ab, durch = schlagen durch (Stufe VI), bruch = Panzer platzt
+		for z in welt.get_children():
+			if z is Zombie and (z as Zombie).panzer != null:
+				var p: Kristallpanzer = (z as Zombie).panzer
+				var brust: Vector3 = (z as Zombie).global_position + Vector3(0, 1.25, 0) + (z as Zombie).global_basis.z * 0.3
+				match String(w.panzer):
+					"bruch":
+						p.brechen()
+					_:
+						Elite.stufe_fest = Elite.BRICHT_AB if String(w.panzer) == "durch" else 0
+						for k in 3:
+							p._funken_ab = 0.0
+							(z as Zombie).treffer(40.0, &"koerper", brust + Vector3(randf_range(-0.15, 0.15), randf_range(-0.2, 0.2), 0), -(z as Zombie).global_basis.z)
+						Elite.stufe_fest = -1
+		var nach := Time.get_ticks_msec() + int(float(w.get("panzerzeit", "0.12")) * 1000.0)
+		while Time.get_ticks_msec() < nach:
+			await process_frame
 
 
 ## Grusel der Kristallgrube: lauerer=x:z:gier:liegt|steht;… (Lauernde an diesen Orten, gier in Grad) oder

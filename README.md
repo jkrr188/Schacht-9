@@ -537,6 +537,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 | Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`, „etage“ für nur eine Etage), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` oder einer eigenen Klasse dort; Etagen-Bosse in `Bosse.ARTEN` mit Klasse in `gegner/boss/` (erbt `Bossverhalten`) |
+| Elite mit Kristallpanzer (späte Wellen) | Art als Zeile in `Elite.ARTEN` (`gegner/elite/elite.gd`, Faktoren so, dass der gewichtete Schnitt der Leben 1 bleibt), Körper in `ZombieKoerper.SORTEN`, Panzerteile in `Montur.SORTEN` (immer mit `kristallader` am Rücken, „ziel“ = „ader“), Verhalten des Panzers in `gegner/elite/kristallpanzer.gd`, Klänge in `klang/eliteklang.gd` |
 | Ausrüstung der Gegner (Helme, Werkzeug, Schilde) | Modell als `@modell`-Funktion in `blender/gegner.py` (`python3.13 blender/gegner.py <name>`, glb nach `assets/gegner/ausruestung/`), Platz am Körper in `Montur.SORTEN`; „ziel“ macht daraus eine `Schwachstelle` |
 | Magie, Skilltree | je ein eigener Ordner `magie/` und `skilltree/` |
 | Run-Modus | `modi/runs/` neben `modi/wellen/` und `modi/schiessbude/` |
