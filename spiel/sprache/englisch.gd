@@ -808,6 +808,7 @@ const TEXTE := {
 	"%s wieder geladen": "%s recharged",
 	"Kein Ausbau": "No upgrade",
 	"Erst einbauen": "Install first",
+	"Visier-Rand des Anzugs (ab Mark II)": "Suit visor frame (from Mark II)",
 	"Armschild: halten zum Blocken (Anzug ab Mark II)": "Arm shield: hold to block (suit Mark II and up)",
 	"Stell dich ins Gerüst": "Step into the rig",
 	"Mark II · Schubdüsen: Richtung doppelt tippen oder {schub}, in der Luft ducken = Sturzflug": "Mark II · Thrusters: double-tap a direction or {schub}, crouch in mid-air = dive",

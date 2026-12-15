@@ -93,3 +93,31 @@ quer vor der Brust (`Haende.HAND_BLOCK`, gesteuert über `Anzug.block`).
 - Platten mit einer Ladung des Prallschilds leuchten hell. Im HUD: Fächer und Energieleiste unter der Mark-Raute.
 
 Sichtkontrolle: `foto.gd anzugraum=schild:zu|offen|perfekt|leer[:mark[:ladungen]]`.
+
+## Anzug in der Ich-Sicht
+
+Was der Anzug kann, sieht man an den eigenen Armen. Die Teile sind Blender-Modelle aus `blender/bunker/anzugarm.py`
+(Maß der Hand aus `haende.gd`: +z zum Ellbogen, +y Handrücken), angebaut in `Haende._module_anbauen` über `_modell`.
+
+| Stufe / Modul | An den Armen | Lebt |
+|---|---|---|
+| Mark II | Düsen außen an beiden Unterarmen (`arm_duese`) | Brennkammer glüht mit der Ladung, Flamme beim Schub |
+| Mark III | Drohne schwebt rechts oben am Bildrand | (Schulterdrohne) |
+| Mark IV | Kuppelgeber rechts, Armschild mit 90 % | Geber glüht mit der Ladung |
+| Mark V | Kristalladern an Handschuhen und Ärmeln (`arm_kristallader`) | heller mit der Ladung der Überladung, gleißen, solange sie läuft |
+| Panzerplatte | Platten auf dem Handrücken, je Stufe mehr (`arm_handplatte`, `2`, `3`) | blitzen beim Abfangen, Dorne leuchten |
+| Injektor | Spritze am linken Handgelenk (`arm_spritze`, Kolben `arm_spritze_kolben`) | Kolben zeigt den Füllstand, federt nach dem Stich |
+
+**Show** (`spieler/armschau.gd`, `Anzugtechnik.schau_starten(arbeit)`): Beim Kauf einer Stufe oder des Prallschilds im Gerüst
+hebt man beide Arme ins Bild, zwei Werkzeugköpfe setzen an den Unterarmen an (Lichtbogen in den Fenstern
+`Anzuggeruest.BOGEN`, Funken), nach der Show des Gerüsts rasten die Teile ein und man dreht die Hände einmal nach außen
+und innen. Ein neues Modul für den Arm (Panzerplatte, Injektor) zeigt nur das Betrachten. Die `Armschau` hängt an der
+Kamera und hat eigene Hände wie der Nahkampf; solange sie läuft, ist die Waffe unten (`Spieler.arme_weg`, gelesen in
+`Waffe.nahkampf_weg`), man schießt und schlägt nicht, laufen und umsehen geht weiter.
+
+**Visier-Rand** (`ui/visierrand.gd`, neben dem Anzugzeiger): dünne Linien an den Bildkanten, je Stufe ein Teil mehr
+(`Visierrand.teile`: Eckwinkel, Peilskala, Schienen, Kristalllinien, die mit der Überladung heller werden). Abschaltbar in
+den Einstellungen (`Einstellungen.visier`, Schalter „Visier-Rand des Anzugs“).
+
+Sichtkontrolle: `foto.gd anzugraum=arme:<mark>[:zeit[:modulstufe]]` (zeit 1.5 = Werkzeug arbeitet, 3.56 und 4.22 = Hände
+gedreht), Test `teste_armschau`.

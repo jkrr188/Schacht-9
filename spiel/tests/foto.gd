@@ -1039,6 +1039,31 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 			await process_frame
 			station.geruest.aufruesten(spieler, "foto")
 			station.geruest.vorspulen(float(t[1]) if t.size() > 1 else 1.4)
+		"arme":
+			# Show in der Ich-Sicht: arme:<mark>[:zeit[:module]] (zeit in der Show, 3.2 = Hände betrachten)
+			auge = g + Vector3(0.0, 0, 0.1)
+			ziel = g + Vector3(0.1, 0, -3.0)
+			nick = -8.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.technik.drohne_start = spieler.global_position + Vector3(0.6, 1.9, -0.7)
+			var stufe8 := int(t[1]) if t.size() > 1 else 2
+			spieler.anzug.mark_setzen(stufe8)
+			station.mark_setzen(stufe8)
+			if t.size() > 3:
+				spieler.anzug.plaetze = 6
+				for id8: String in ["panzerplatte", "injektor"]:
+					spieler.modul_einsetzen(id8)
+					for i in int(t[3]) - 1:
+						spieler.anzug.aufwerten(id8)
+			await process_frame
+			var zeit8 := float(t[2]) if t.size() > 2 else 3.2
+			if zeit8 < Anzuggeruest.DAUER:
+				station.geruest.aufruesten(spieler, "foto")
+				station.geruest.vorspulen(zeit8)
+			spieler.technik.schau_starten(Anzuggeruest.DAUER)
+			spieler.technik.schau.vorspulen(zeit8)
 		"mark":
 			station.mark_setzen(int(t[1]) if t.size() > 1 else 3)
 			auge = g + Vector3(0, 0, 6.0)

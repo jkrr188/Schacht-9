@@ -1327,6 +1327,13 @@ func teste_anzugraum() -> void:
 
 ## Anzug Mark II bis V: Kosten (gemeinsame Zahlen), Stufen nur aufwärts, Doppeltipp, Schub und Stampfer der Schubdüsen.
 func teste_marks() -> void:
+	pruefe(Visierrand.teile(1).is_empty() and Visierrand.teile(2) == ["ecken"] and Visierrand.teile(5).size() == 4, "Visier-Rand: ab Mark II, je Stufe ein Teil mehr")
+	var schau := Armschau.new()
+	schau._arbeit = 2.8
+	pruefe(is_zero_approx(schau.oben(0.0)) and is_equal_approx(schau.oben(1.5), 1.0) and schau.oben(schau.dauer()) < 0.01, "Armschau: Arme hoch, am Ende wieder unten")
+	pruefe(is_zero_approx(schau.drehung(2.8)) and schau.drehung(2.8 + 0.4 * Armschau.BLICK) > 1.0 and schau.drehung(2.8 + 0.75 * Armschau.BLICK) < -0.3
+		and absf(schau.drehung(2.8 + Armschau.BLICK)) < 0.01, "Armschau: Hände drehen nach außen, nach innen und zurück")
+	schau.free()
 	pruefe(is_zero_approx(Marks.schild_block(1, false)) and is_equal_approx(Marks.schild_block(2, false), 0.7) and is_equal_approx(Marks.schild_block(4, false), 0.9)
 		and is_equal_approx(Marks.schild_block(5, true), 0.5) and is_equal_approx(Marks.schild_block(2, true), 0.5), "Armschild: 70 %, ab Mark IV 90 %, Elite und Bosse höchstens 50 %")
 	pruefe(Marks.schild_vorn(Vector3.FORWARD, Vector3(0, 0, -2)) and Marks.schild_vorn(Vector3.FORWARD, Vector3(1.6, 0, -1)) and not Marks.schild_vorn(Vector3.FORWARD, Vector3(2, 0, -1))

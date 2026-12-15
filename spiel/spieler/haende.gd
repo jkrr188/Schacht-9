@@ -29,6 +29,8 @@ const SCHILD_NABE := Vector3(-0.038, 0.0, 0.3)        ## Nabe des Armschilds au�
 const SCHILD_PLATTEN := 7
 const SCHILD_BOGEN := 210.0                           ## so weit fächern die Platten auf (Grad), Mitte nach oben
 const SCHILD_FELD := 0.33                             ## Radius des Kristallfelds (Maß der Hand)
+const SPRITZE_VORN := 0.246                           ## Spritze des Injektors: vorderes Ende der Füllung (Maß der Hand) …
+const SPRITZE_HUB := 0.104                            ## … und ihr voller Hub
 const HELMGRIFF := 0.55                       ## so lange dauert der Griff an den Helm (hin, tippen, zurück)
 
 ## Orte im Halter (Meter, Lauf nach -Z, Griff am Ursprung); setzt die Waffe in einrichten().
@@ -66,6 +68,10 @@ var _duesen_feuer := 0.0
 var _platten: Array[StandardMaterial3D] = []  ## Panzerschienen (blitzen auf, wenn sie einen Schlag abfangen)
 var _fuellung: MeshInstance3D                 ## Injektor-Kartusche
 var _fuellstand := 1.0
+var _kolben: MeshInstance3D                   ## … ihr Kolben (steht am Füllstand)
+var _pumpen := 0.0                            ## 1 direkt nach dem Stich: der Kolben federt nach
+var _dorne: Array[StandardMaterial3D] = []    ## Kristalldorne des Kristallpanzers (leuchten immer, blitzen mit)
+var _ader_stoff: StandardMaterial3D           ## Kristalladern (Mark V) an beiden Armen
 var _laedt := false
 var _blitz := 0.0
 var _griff := -1.0                            ## Zeit seit dem Griff an den Helm (< 0: keiner)
@@ -220,6 +226,16 @@ func stiel(delta: float, rechts: Vector3, achse_r: Vector3, links: Vector3, achs
 		_greifen(_links, links, achse_l, ellbogen_links, true)
 
 
+## Beide Hände frei im Raum (Armschau im Anzuggerüst): Faust, Ellbogen und Drehung um den Arm je Hand.
+func zeigen(delta: float, links: Vector3, ellbogen_l: Vector3, rollen_l: float, rechts: Vector3, ellbogen_r: Vector3, rollen_r: float) -> void:
+	_patrone.visible = false
+	_laedt = false
+	_module_pruefen(delta)
+	_ort_links = links
+	_ausrichten(_links, links, ellbogen_l, rollen_l)
+	_ausrichten(_rechts, rechts, ellbogen_r, rollen_r)
+
+
 ## Faust um einen Stiel: Unterarm zeigt zum Ellbogen, der Stiel läuft quer durch die Faust, der Daumen zum Kopf.
 func _greifen(hand: Node3D, ort: Vector3, achse: Vector3, ellbogen: Vector3, links: bool) -> void:
 	var z := (ellbogen - ort).normalized()
@@ -333,11 +349,28 @@ func _module_pruefen(delta: float) -> void:
 	_armschild_bewegen(delta)
 	if is_instance_valid(_uhr) and _uhr.text!=anzug.uhr:
 		_uhr.text = anzug.uhr
+	# Spritze: voll, solange der Injektor bereit ist; ab Stufe 2 füllt sie sich mit den Kills wieder
 	var ziel := 1.0 if anzug.injektor_bereit else 0.0
-	_fuellstand = move_toward(_fuellstand, ziel, delta * (0.8 if ziel < _fuellstand else 0.5))
+	var noetig: int = Anzug.SERUM_KILLS[clampi(anzug.stufe("injektor"), 0, Anzug.AUSBAU_MAX)]
+	if not anzug.injektor_bereit and noetig > 0:
+		ziel = 0.9 * anzug.injektor_kills / float(noetig)
+	_fuellstand = move_toward(_fuellstand, ziel, delta * (2.2 if ziel < _fuellstand else 0.5))
+	_pumpen = maxf(_pumpen - delta * 1.6, 0.0)
 	if _fuellung:
-		_fuellung.scale = Vector3(1, 1, maxf(_fuellstand, 0.02))
-		_fuellung.position.z = 0.355 - 0.055 * _fuellstand   # leert sich zur Hand hin
+		var stand_jetzt := clampf(_fuellstand + 0.06 * sin(_pumpen * TAU * 3.0) * _pumpen, 0.02, 1.0)   # nach dem Stich federt der Kolben nach
+		_fuellung.scale = Vector3(1, 1, stand_jetzt)
+		_fuellung.position.z = SPRITZE_VORN + SPRITZE_HUB * stand_jetzt / 2.0   # leert sich zur Hand hin
+		if _kolben and is_instance_valid(_kolben):
+			_kolben.position.z = SPRITZE_VORN + SPRITZE_HUB * stand_jetzt
+	if _ader_stoff:
+		# Kristalladern (Mark V): glimmen schwach, werden mit der Ladung heller, pulsen voll geladen, gleißen in der Überladung
+		var ladung := anzug.ueber_ladung
+		var puls := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
+		var hell := 0.35 + 2.2 * ladung + (1.6 * puls if ladung >= 1.0 else 0.0)
+		if anzug.ueber_rest > 0.0:
+			hell = 5.0 + 2.0 * puls
+		_ader_stoff.emission_energy_multiplier = hell
+		_ader_stoff.emission = Marks.UEBER_FARBE.lerp(Color.WHITE, 0.5 if anzug.ueber_rest > 0.0 else 0.15 * ladung)
 	if _glut_handschuh:
 		var ziel_glut := 6.0 if _laedt else 1.2
 		_glut_handschuh.emission_energy_multiplier = lerpf(_glut_handschuh.emission_energy_multiplier, ziel_glut, 1.0 - exp(-delta * 10.0))
@@ -357,7 +390,7 @@ func _module_pruefen(delta: float) -> void:
 	if _blitz > 0.0:
 		_blitz = maxf(_blitz - delta * 2.5, 0.0)
 		for m in _platten:
-			m.emission_energy_multiplier = 3.0 * _blitz
+			m.emission_energy_multiplier = 3.0 * _blitz + (1.8 if m in _dorne else 0.0)
 
 
 ## Module, die gerade eingebaut sind (zum Prüfen): Namen der Anbauten je Hand.
@@ -378,6 +411,9 @@ func _module_anbauen() -> void:
 			teil.queue_free()
 	_glut_handschuh = null
 	_platten.clear()
+	_dorne.clear()
+	_ader_stoff = null
+	_kolben = null
 	_fuellung = null
 	_zellen.clear()
 	_geber_glut = null
@@ -398,6 +434,8 @@ func _module_anbauen() -> void:
 		_schubduesen()
 	if anzug.mark >= 4:
 		_kuppelgeber()
+	if anzug.mark >= 5:
+		_kristalladern()
 	if anzug.forschung > 0:
 		var sockel := _teil(_module_r, "versuchsreihe")
 		_kasten(sockel, Vector3(0.104,0.11,0.088),Vector3(0,0,0.12),Stoffe.dunkel(),_ebene)
@@ -429,15 +467,18 @@ func _module_anbauen() -> void:
 					for x in [-0.036, 0.036]:
 						for z in [0.14, 0.28]:
 							_kasten(teil, Vector3(0.01, 0.008, 0.01), Vector3(x, 0.062, z), stahl, _ebene)
-					# Ausbau: Verbundpanzer bekommt eine Kristallader, der Kristallpanzer wächst in Splittern aus der Schiene
+					# auf dem Handrücken: je Stufe mehr (Platte, Fingerschalen und Schuppe, Kristalldorne)
 					var panzer := anzug.stufe(id)
+					var links := halter == _module_l
+					_modell(teil, "arm_handplatte", {}, links)
 					if panzer >= 2:
-						var ader := Stoffe.leucht(Anzug.AUSBAU_FARBE, 1.6 if panzer == 2 else 2.4)
-						_kasten(teil, Vector3(0.012, 0.006, 0.17), Vector3(0, 0.063, 0.21), ader, _ebene)
-						if panzer >= 3:
-							for k: Array in [[-0.026, 0.15, 0.034, 20.0], [0.024, 0.2, 0.046, -14.0], [-0.02, 0.255, 0.03, 26.0], [0.028, 0.29, 0.024, -22.0]]:
-								var splitter := _kasten(teil, Vector3(0.014, float(k[2]), 0.02), Vector3(float(k[0]), 0.06 + float(k[2]) * 0.4, float(k[1])), ader, _ebene)
-								splitter.rotation_degrees = Vector3(18.0, 35.0, float(k[3]))
+						_modell(teil, "arm_handplatte2", {}, links)
+						_kasten(teil, Vector3(0.012, 0.006, 0.17), Vector3(0, 0.063, 0.21), Stoffe.leucht(Anzug.AUSBAU_FARBE, 1.4), _ebene)
+					if panzer >= 3:
+						var dorn := Stoffe.leucht(Anzug.AUSBAU_FARBE, 1.8)
+						_platten.append(dorn)
+						_dorne.append(dorn)
+						_modell(teil, "arm_handplatte3", {"leucht-ader": dorn}, links)
 			"handschuh":   # Ladeclips am linken Unterarm, Leuchtstreifen über den Knöcheln
 				var teil := _teil(_module_l, id)
 				_glut_handschuh = Stoffe.leucht(farbe, 1.2)
@@ -451,23 +492,22 @@ func _module_anbauen() -> void:
 					var teil := _teil(halter, id)
 					_kasten(teil, Vector3(0.074, 0.012, 0.03), Vector3(0, -0.07, -0.03), Stoffe.farbe(Color(0.3, 0.36, 0.42), 0.95), _ebene)
 					_kasten(teil, Vector3(0.03, 0.006, 0.006), Vector3(0, -0.077, -0.03), Stoffe.leucht(farbe, 0.8), _ebene)
-			"injektor":   # Kartusche auf dem linken Unterarm: leuchtet grün, solange er bereit ist
+			"injektor":   # Spritze auf dem linken Unterarm: Füllung leuchtet, der Kolben steht am Füllstand und pumpt beim Stich
 				var teil := _teil(_module_l, id)
-				_kasten(teil, Vector3(0.042, 0.008, 0.15), Vector3(0, 0.046, 0.3), stahl, _ebene)
-				for z in [0.24, 0.36]:
-					_kasten(teil, Vector3(0.036, 0.036, 0.012), Vector3(0, 0.066, z), stahl, _ebene)
-				_kasten(teil, Vector3(0.03, 0.03, 0.108), Vector3(0, 0.066, 0.3), Stoffe.glas(), _ebene)
-				_kasten(teil, Vector3(0.008, 0.008, 0.04), Vector3(0, 0.06, 0.215), stahl, _ebene)
 				var serum := anzug.stufe(id)
-				if serum >= 2:   # Doppelinjektor: zweite Kartusche daneben; Kampfserum: violett und mit Druckring
-					farbe = farbe if serum == 2 else Anzug.SERUM_FARBE
-					_kasten(teil, Vector3(0.022, 0.022, 0.1), Vector3(0.034, 0.058, 0.3), Stoffe.leucht(farbe, 1.6), _ebene)
-					_kasten(teil, Vector3(0.028, 0.028, 0.012), Vector3(0.034, 0.058, 0.245), stahl, _ebene)
-					_kasten(teil, Vector3(0.028, 0.028, 0.012), Vector3(0.034, 0.058, 0.355), stahl, _ebene)
+				if serum >= 3:
+					farbe = Anzug.SERUM_FARBE
+				_modell(teil, "arm_spritze")
+				_fuellung = _kasten(teil, Vector3(0.024, 0.024, SPRITZE_HUB), Vector3(0, 0.066, SPRITZE_VORN + SPRITZE_HUB / 2.0), Stoffe.leucht(farbe, 2.5), _ebene)
+				_kolben = _modell(teil, "arm_spritze_kolben")
+				if _kolben:
+					_kolben.position = Vector3(0, 0.066, SPRITZE_VORN + SPRITZE_HUB)
+				if serum >= 2:   # Doppelinjektor: Vorratsampulle daneben; Kampfserum: violett mit Druckring
+					_kasten(teil, Vector3(0.016, 0.016, 0.09), Vector3(0.03, 0.056, 0.3), Stoffe.leucht(farbe, 1.6), _ebene)
+					_kasten(teil, Vector3(0.02, 0.02, 0.01), Vector3(0.03, 0.056, 0.25), stahl, _ebene)
+					_kasten(teil, Vector3(0.02, 0.02, 0.01), Vector3(0.03, 0.056, 0.35), stahl, _ebene)
 					if serum >= 3:
-						_kasten(teil, Vector3(0.05, 0.05, 0.01), Vector3(0, 0.066, 0.3), Stoffe.leucht(farbe, 2.2), _ebene)
-				_fuellung = _kasten(teil, Vector3(0.022, 0.022, 0.11), Vector3(0, 0.066, 0.315), Stoffe.leucht(farbe, 2.5), _ebene)
-				_fuellung.position.z = 0.3
+						_kasten(teil, Vector3(0.044, 0.044, 0.006), Vector3(0, 0.066, 0.3), Stoffe.leucht(farbe, 2.2), _ebene)
 				_fuellstand = 1.0 if anzug.injektor_bereit else 0.0
 			"rueckenhalfter":   # Riemen des Halfters über dem rechten Ärmel
 				var teil := _teil(_module_r, id)
@@ -599,6 +639,13 @@ func _geblockt(perfekt: bool, _von: Vector3) -> void:
 		_block_treffer = 1.0
 
 
+## Kristalladern (Mark V): aus beiden Handrücken wächst eine Ader den Ärmel hinauf (Blender: arm_kristallader).
+func _kristalladern() -> void:
+	_ader_stoff = Stoffe.leucht(Marks.UEBER_FARBE, 0.4)
+	for halter: Node3D in [_module_l, _module_r]:
+		_modell(_teil(halter, "kristallader"), "arm_kristallader", {"leucht-ader": _ader_stoff}, halter == _module_l)
+
+
 ## Kuppelgeber (Mark IV): auf dem rechten Handrücken ein flacher Sockel mit Feldlinse und drei Abstrahlrippen.
 func _kuppelgeber() -> void:
 	var teil := _teil(_module_r, "kuppelgeber")
@@ -627,18 +674,10 @@ func _schubduesen() -> void:
 	for halter: Node3D in [_module_l, _module_r]:
 		var s := -1.0 if halter == _module_l else 1.0
 		var teil := _teil(halter, "schubduese")
-		# oben auf der Außenkante des Unterarms: so sieht man sie über Kimme und Korn hinweg
+		# oben auf der Außenkante des Unterarms: so sieht man sie über Kimme und Korn hinweg (Blender: arm_duese)
 		var x := s * 0.058
 		var y := 0.034
-		_kasten(teil, Vector3(0.034, 0.046, 0.15), Vector3(x, y, 0.085), stahl, _ebene)            # Gondel
-		_kasten(teil, Vector3(0.038, 0.014, 0.03), Vector3(x, y, 0.002), dunkel, _ebene)          # Einlass vorn
-		_kasten(teil, Vector3(0.012, 0.005, 0.085), Vector3(x, y + 0.024, 0.070), _duesen_glut, _ebene)   # Brennkammer-Fenster oben
-		_kasten(teil, Vector3(0.005, 0.016, 0.085), Vector3(x + s * 0.018, y + 0.004, 0.070), _duesen_glut, _ebene)   # … und außen
-		for z in [0.13, 0.143, 0.156]:
-			_kasten(teil, Vector3(0.042, 0.054, 0.006), Vector3(x, y, z), dunkel, _ebene)        # Kühlrippen
-		_kasten(teil, Vector3(0.046, 0.058, 0.024), Vector3(x, y, 0.177), kupfer, _ebene)        # Düsenring
-		_kasten(teil, Vector3(0.03, 0.04, 0.008), Vector3(x, y, 0.191), _duesen_glut, _ebene)
-		_kasten(teil, Vector3(0.1, 0.01, 0.02), Vector3(s * 0.01, 0.052, 0.110), stahl, _ebene)  # Spange über den Ärmel
+		_modell(teil, "arm_duese", {"leucht-glut": _duesen_glut}, s < 0.0)
 		var f := _kasten(teil, Vector3(0.024, 0.032, 0.26), Vector3(x, y, 0.325), flamme, _ebene)
 		f.visible = false
 		_duesen_flammen.append(f)
@@ -689,6 +728,18 @@ func _meisterzeichen() -> void:
 		_kasten(teil, Vector3(0.011, 0.01, 0.011), Vector3(x, oben + 0.009, z), Stoffe.leucht(anzug.zeichen[i], 2.4), _ebene)
 
 
+## Hängt ein Blender-Teil (blender/bunker/anzugarm.py, gebaut für die rechte Hand) an: links gespiegelt.
+func _modell(an: Node3D, name: String, farben := {}, spiegeln := false) -> MeshInstance3D:
+	var netz := Requisit.teil(name, farben, _ebene)
+	if netz == null:
+		return null
+	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if spiegeln:
+		netz.scale.x = -1.0
+	an.add_child(netz)
+	return netz
+
+
 func _teil(halter: Node3D, id: String) -> Node3D:
 	var teil := Node3D.new()
 	teil.name = id
@@ -715,6 +766,7 @@ func _geber_bricht(_von: Vector3) -> void:
 ## Der Injektor hat gespritzt: die Kartusche leert sich sichtbar (Füllung folgt anzug.injektor_bereit).
 func _spritzt() -> void:
 	_blitz = maxf(_blitz, 0.5)
+	_pumpen = 1.0
 
 
 func _armuhr() -> void:

@@ -486,7 +486,9 @@ func kann_schiessen() -> bool:
 
 ## So weit ist die Waffe für den Nahkampf aus dem Bild (0 = in der Hand bereit, 1 = ganz unten).
 func nahkampf_weg() -> float:
-	return spieler.nahkampf.weg() if spieler and is_instance_valid(spieler.nahkampf) else 0.0
+	if spieler == null:
+		return 0.0
+	return maxf(spieler.nahkampf.weg() if is_instance_valid(spieler.nahkampf) else 0.0, spieler.arme_weg)
 
 
 ## Nach einem Wechsel: Waffe kommt von unten ins Bild und schießt erst, wenn sie oben ist.

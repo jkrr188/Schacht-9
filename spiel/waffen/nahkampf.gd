@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 		_nachlauf = 0.0
 		visible = false
 		return
-	if Steuerung.darf_schiessen() and not spieler.tot and Input.is_action_just_pressed("nahkampf"):
+	if Steuerung.darf_schiessen() and not spieler.tot and spieler.arme_weg <= 0.0 and Input.is_action_just_pressed("nahkampf"):
 		schlagen()
 	_ablauf(delta)
 
