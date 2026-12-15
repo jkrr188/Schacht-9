@@ -98,7 +98,7 @@ func tausch_hinweis(d: WaffenDaten) -> String:
 func _merken(w: Waffe) -> void:
 	if w.relikt != "" or w.stufe <= 0:
 		return
-	gemerkt[kennung(w.daten)] = {"art": w.resonanz, "stufe": w.stufe, "mutationen": w.mutationen.duplicate()}
+	gemerkt[kennung(w.daten)] = {"art": w.resonanz, "stufe": w.stufe, "mutationen": w.mutationen.duplicate(), "uebertakt": w.uebertakt}
 	Steuerung.melden(Sprache.t("%s · Stufe %s bleibt gemerkt") % [Sprache.t(w.daten.name), Waffenleiter.roemisch(w.stufe)])
 
 
@@ -110,6 +110,7 @@ func _erinnern(w: Waffe) -> void:
 	gemerkt.erase(id)
 	w.mutationen = Waffenleiter.mutationen_bereinigen(e.mutationen, int(e.stufe))
 	w.stufe_setzen(String(e.art), int(e.stufe))
+	w.uebertakt_setzen(int(e.get("uebertakt", 0)))
 
 
 func in_der_hand() -> Waffe:

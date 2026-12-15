@@ -76,8 +76,7 @@ func vip_kaufen() -> bool:
 	if b.klub.ruf < 4 or vip == runde() or not b.nebenraeume.schluessel_noetig() or not b.konto.ausgeben(4800):
 		return false
 	vip = runde()
-	b.nebenraeume.schluessel += 1
-	b.nebenraeume._preise()
+	b.nebenraeume.schluessel_fund()
 	return true
 
 func schmuggel() -> String:

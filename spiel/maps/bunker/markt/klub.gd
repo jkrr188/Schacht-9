@@ -15,6 +15,7 @@ var info := Label.new()
 var los := RandomNumberGenerator.new()
 var ruf := 0
 var besucht := false
+var hinten_frei := false   ## Eintritt ins Hinterzimmer bezahlt (Boerse.HINTERZIMMER, einmal je Partie)
 var seite := ""
 var feilschen := 0
 var angebot := 0
@@ -219,7 +220,7 @@ func _seite(wo: String, satz: String, offen := "", zurueck := false) -> void:
 	if offen != "":
 		reiter.show()
 		for r: Array in [["Handel","waage","bajo"],["Waren","kiste","waren"],["Aufträge","schaedel","jobs"],["Hinterzimmer","tuer","hinten"]]:
-			var zu_: bool = r[2] == "hinten" and Regeln.ruf(ruf) < 2
+			var zu_: bool = r[2] == "hinten" and not hinten_frei and b.schicht.kristalle < Boerse.HINTERZIMMER
 			var k := a.reiter(r[0],r[1],r[2] == offen,zu_)
 			_verbinden(k,_hinten if r[2] == "hinten" else menue.bind(r[2],"",true))
 			reiter.add_child(k)
@@ -397,7 +398,7 @@ func _handel() -> void:
 		b.konto.stand < 150,_geruecht)
 	var laeuft := lieferung >= 0
 	_angebot(g,"Rohrpost-Bestellung",tr("Bestellung läuft bereits") if laeuft else tr("Kommt zur nächsten Welle an die Rohrpost."),"rohrpost",
-		Auslage.MESSING,[_p(1400)],[_k(4)],b.konto.stand < 1400,_bestellen,laeuft)
+		Auslage.MESSING,[_p(_postpreis())],[_k(4)],b.konto.stand < _postpreis(),_bestellen,laeuft)
 	if kr < 2 and meldung.get_child_count() == 0:
 		_melden(tr("Siegel 09 · ohne Kristalle? Auftrag annehmen oder Rohrpost bestellen."),0)
 
@@ -590,9 +591,10 @@ func _geruecht() -> void:
 
 
 func _hinten() -> void:
-	if Regeln.ruf(ruf) < 2:
-		menue(seite if seite in ["bajo","waren","jobs"] else "bajo",tr("Vier Geschäfte. Dann reden wir."),false)
+	if not hinten_frei and not b.schicht.kristall_ausgeben(Boerse.HINTERZIMMER):
+		menue(seite if seite in ["bajo","waren","jobs"] else "bajo",tr("Hinterzimmer · einmalig %d Rohkristalle") % Boerse.HINTERZIMMER,false)
 	else:
+		hinten_frei = true
 		menue("hinten")
 
 
@@ -657,10 +659,21 @@ func _lohn() -> void:
 	_melden(tr("Abgemacht."),1,[["punkte",Auslage.PUNKTE,"+1500",Auslage.BEKOMMEN],["stern",Auslage.STERN,"+2",Auslage.BEKOMMEN]])
 
 
+## Die Rohrpost liefert vier Kristalle zum Kurs der Wechselstube (Boerse.wechselpreis) und zählt dort mit.
+func _werk() -> Boersenwerk:
+	return b.nebenraeume.boerse.werk if b.nebenraeume and b.nebenraeume.boerse else null
+
+
+func _postpreis() -> int:
+	return Boerse.wechselpreis_fuer(_werk().gewechselt if _werk() else 0,4)
+
+
 func _bestellen() -> void:
 	if lieferung >= 0:
 		menue("bajo",tr("Bestellung läuft bereits"),false)
-	elif b.konto.ausgeben(1400):
+	elif b.konto.ausgeben(_postpreis()):
+		if _werk():
+			_werk().gewechselt += 4
 		lieferung = b.regie.welle+1
 		menue("bajo",tr("Nächste Welle an der Rohrpost abholen."))
 	else:
@@ -712,9 +725,9 @@ func _casino() -> void:
 		return
 	_seite("Casino",tr("Die Bank gewinnt. Meistens."))
 	var g := _gitter(4)
-	var spiele := [["Blackjack",tr("Näher an 21 als die Bank"),"karte",Auslage.KNOCHEN,[_p(250)],[_p(500)],b.konto.stand < 250,_geben],
-		["Rot oder Schwarz",tr("Eine Karte, halbe Chance"),"rad",Color("c84a35"),[_p(200)],[_p(400)],b.konto.stand < 200,_farben],
-		["Versiegelte Kiste",tr("Meist 1, oft 2, selten 5 Rohkristalle"),"kiste",Auslage.MESSING,[_p(600)],[_k("1–5")],b.konto.stand < 600,_kiste],
+	var spiele := [["Blackjack",tr("Näher an 21 als die Bank"),"karte",Auslage.KNOCHEN,[_k(Boerse.BLACKJACK_EINSATZ)],[_k(2*Boerse.BLACKJACK_EINSATZ)],b.schicht.kristalle < Boerse.BLACKJACK_EINSATZ,_geben],
+		["Rot oder Schwarz",tr("Eine Karte, halbe Chance"),"rad",Color("c84a35"),[_k(Boerse.FARBE_EINSATZ)],[_k(Boerse.FARBE_GEWINN)],b.schicht.kristalle < Boerse.FARBE_EINSATZ,_farben],
+		["Versiegelte Kiste",tr("Meist 1, oft 2, selten 5 Rohkristalle"),"kiste",Auslage.MESSING,[_k(Boerse.KISTE_EINSATZ)],[_k("1–5")],b.schicht.kristalle < Boerse.KISTE_EINSATZ,_kiste],
 		["Grubendruck",tr("Ablassen, bevor es knallt"),"druck",Auslage.KNOCHEN,[_k(1)],[_k("1–4")],b.schicht.kristalle < 1,_druck]]
 	for s: Array in spiele:
 		var k := a.karte(s[0],s[1],s[2],s[3],a.tausch(s[4],s[5],s[6],"",""),true,"",s[6])
@@ -785,8 +798,8 @@ func _blatt(name: String, karten: Array, verdeckt: bool, breite: float) -> VBoxC
 
 
 func _geben() -> void:
-	if not b.konto.ausgeben(250):
-		menue("casino",tr("Zu wenig Punkte"),false)
+	if not b.schicht.kristall_ausgeben(Boerse.BLACKJACK_EINSATZ):
+		menue("casino",tr("Zu wenig Rohkristalle"),false)
 		return
 	stapel.clear()
 	for i in 52:
@@ -818,7 +831,7 @@ func _blackjack() -> void:
 	var halten := a.knopf("Halten","haken",Auslage.KRIEGT,false,22,260)
 	_verbinden(halten,_halten)
 	r.add_child(halten)
-	_melden(tr("Einsatz %d P · Gewinn bis %d P") % [250,500],0)
+	_melden(tr("Einsatz %d ◆ · Gewinn bis %d ◆") % [Boerse.BLACKJACK_EINSATZ,2*Boerse.BLACKJACK_EINSATZ],0)
 
 
 func _ziehen() -> void:
@@ -832,9 +845,10 @@ func _ziehen() -> void:
 func _halten() -> void:
 	while Regeln.wert(bank)<17:
 		bank.append(stapel.pop_back())
-	var gewinn := Regeln.auszahlung(hand,bank,250)
-	b.konto.gutschrift(gewinn)
-	var text := tr("Bank %d · Du %d · Auszahlung %d P") % [Regeln.wert(bank),Regeln.wert(hand),gewinn]
+	var gewinn := Regeln.auszahlung(hand,bank,Boerse.BLACKJACK_EINSATZ)
+	if gewinn > 0:
+		b.schicht.kristall_nehmen(gewinn)
+	var text := tr("Bank %d · Du %d · Auszahlung %d ◆") % [Regeln.wert(bank),Regeln.wert(hand),gewinn]
 	ergebnis = {"art": "blackjack", "hand": hand.duplicate(), "bank": bank.duplicate()}
 	hand.clear()
 	menue("casino",text,gewinn > 0)
@@ -842,30 +856,30 @@ func _halten() -> void:
 
 func _farben() -> void:
 	seite = "casino"
-	_seite("Rot oder Schwarz",tr("Farbe wählen · 200 Punkte Einsatz"),"",true)
+	_seite("Rot oder Schwarz",tr("Farbe wählen · %d Rohkristalle Einsatz") % Boerse.FARBE_EINSATZ,"",true)
 	var g := _gitter(2)
 	for i in 2:
-		var k := a.karte(["Rot","Schwarz"][i],"",["rot","schwarz"][i],[Color("e0483a"),Auslage.KNOCHEN][i],a.tausch([_p(200)],[_p(400)],
-			b.konto.stand < 200,"",""),true)
+		var k := a.karte(["Rot","Schwarz"][i],"",["rot","schwarz"][i],[Color("e0483a"),Auslage.KNOCHEN][i],a.tausch([_k(Boerse.FARBE_EINSATZ)],[_k(Boerse.FARBE_GEWINN)],
+			b.schicht.kristalle < Boerse.FARBE_EINSATZ,"",""),true)
 		_verbinden(k,_farbe.bind(i))
 		g.add_child(k)
 	_fokus()
 
 
 func _farbe(i: int) -> void:
-	if not b.konto.ausgeben(200):
-		menue("casino",tr("Zu wenig Punkte"),false)
+	if not b.schicht.kristall_ausgeben(Boerse.FARBE_EINSATZ):
+		menue("casino",tr("Zu wenig Rohkristalle"),false)
 		return
 	var karte := los.randi_range(0,1)
 	if karte == i:
-		b.konto.gutschrift(400)
+		b.schicht.kristall_nehmen(Boerse.FARBE_GEWINN)
 	ergebnis = {"art": "farbe", "karte": karte, "wahl": i}
-	menue("casino",(tr("Rot") if karte==0 else tr("Schwarz"))+" · %d P" % (400 if karte==i else 0),karte == i)
+	menue("casino",(tr("Rot") if karte==0 else tr("Schwarz"))+" · %d ◆" % (Boerse.FARBE_GEWINN if karte==i else 0),karte == i)
 
 
 func _kiste() -> void:
-	if not b.konto.ausgeben(600):
-		menue("casino",tr("Zu wenig Punkte"),false)
+	if not b.schicht.kristall_ausgeben(Boerse.KISTE_EINSATZ):
+		menue("casino",tr("Zu wenig Rohkristalle"),false)
 		return
 	var n := los.randi_range(1,100)
 	var fund := Regeln.kiste(n)

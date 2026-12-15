@@ -20,24 +20,24 @@ var hebel := {}
 var tueren: Array[Geheimtuer] = []
 var offen := {}
 var beute := {}
-var schluessel := 1
-var gekauft := 0
+var schluesselfunde := 0     ## so oft gab es schon Kristalle für einen alten Schlüsselfund (Boerse.SCHLUESSEL_FUNDE)
 var kills := 0
 var restladung := -1
 var generator: Kaufpunkt
 var echo_zellen: Array[MeshInstance3D] = []
 var rueckruf := {}
 var startwahl: Array[Kaufpunkt] = []
-var automaten: Array[Kaufpunkt] = []
 var osttor: Geheimtuer
 const Notnetz := preload("res://maps/bunker/markt/notnetz.gd")
 var notnetz: Notnetz
 var tresen: Kaufpunkt
+var boerse: Boersenbau
 var casino: Kaufpunkt
 var rueckpunkt: Kaufpunkt
 var einlass: Kaufpunkt
 var korb: Platz
 var rolltor: MeshInstance3D
+var schachttor: MeshInstance3D
 var rueckweg: Vector3
 var blenden: Array[MeshInstance3D] = []
 # Sicher raus (schleuse/): Kammertüren, Ausgänge des Markts und Stationen des Resonanzsprungs
@@ -106,9 +106,7 @@ func _senden(_sp: Spieler) -> void:
 	var wert := 2500 + mini(10, durchgang) * 500
 	var extra := ""
 	if durchgang % 3 == 0 and schluessel_noetig():
-		schluessel += 1
-		_preise()
-		extra = " +1 KEY" if Sprache.englisch() else " +1 Schlüssel"
+		extra = " +%d ◆" % schluessel_fund()
 	elif durchgang % 3 == 0:
 		wert += 3000
 	if bunker.nacht and bunker.nacht.stufe >= 3:
@@ -143,10 +141,10 @@ func bauen() -> void:
 		notnetz.bauen()
 	if Steuerung.modus == Steuerung.WELLEN:
 		_in("markt")
-		var ort := _wand("o", 4.05) + Vector3.LEFT*0.45
-		_leuchtkasten("R&D   /   35 MIN",ort+Vector3.UP*2.35,Vector3.LEFT,2.15,TUERKIS)
-		_req("steuerpult",ort,-90,{},false,Vector3.ONE*0.65)
-		labor = _punkt(ort + Vector3.UP*1.25 + Vector3.LEFT*0.35,"Impuls · +8 % Grundschaden",6000)
+		var ort := _wand("n", 23.0) + Vector3.BACK*0.45
+		_leuchtkasten("R&D   /   35 MIN",ort+Vector3.UP*2.35,Vector3.BACK,2.15,TUERKIS)
+		_req("steuerpult",ort,0,{},false,Vector3.ONE*0.65)
+		labor = _punkt(ort + Vector3.UP*1.25 + Vector3.BACK*0.35,"Impuls · +8 % Grundschaden",6000)
 		labor.aktiv = false
 		labor.benutzt.connect(_forschen)
 	_schleuse()
@@ -200,7 +198,7 @@ func _kammer(id: String) -> void:
 	bau.block(h.position,Vector3(0.23,0.42,0.25),_stahl,false)
 	bau.block(h.position - basis.x*0.15,Vector3(0.1,0.28,0.1),Stoffe.leucht(farbe,1.5),false)
 	_leuchtkasten(Sprache.t(daten[0]).to_upper(), tor + Vector3.UP * 3.04, n, 2.8, farbe, 0.36)
-	var k := _punkt(tor + n * 0.34 + Vector3.UP * 1.4, Sprache.t("%s · 1 Universalschlüssel") % Sprache.t(daten[0]))
+	var k := _punkt(tor + n * 0.34 + Vector3.UP * 1.4, Sprache.t("%s · %d Rohkristalle") % [Sprache.t(daten[0]), Boerse.KAMMER_KRISTALLE])
 	k.pruefung = _pruefen.bind(id)
 	t.griff = k
 	# Separater Kontakt: der Einmal-Kauf bleibt auch beim Wiederöffnen verbraucht.
@@ -283,14 +281,15 @@ func _schalten(sp: Spieler, t: Geheimtuer, h: Kaufpunkt) -> void:
 
 
 func _pruefen(_sp: Spieler, id: String) -> String:
-	if schluessel == 0:
-		return Sprache.t("%s · Schlüssel am Förderkorb kaufen") % Sprache.t(KAMMERN[id][0])
+	if bunker.schicht and int(bunker.schicht.kristalle) < Boerse.KAMMER_KRISTALLE:
+		return Sprache.t("%s · %d Rohkristalle") % [Sprache.t(KAMMERN[id][0]), Boerse.KAMMER_KRISTALLE]
 	return ""
 
 
 func _oeffnen(_sp: Spieler, id: String, tuer: Geheimtuer, k: Kaufpunkt) -> void:
+	if bunker.schicht and not bunker.schicht.kristall_ausgeben(Boerse.KAMMER_KRISTALLE):
+		return
 	k.aktiv = false
-	schluessel -= 1
 	offen[id] = true
 	hebel[id].aktiv = true
 	beute[id].aktiv = true
@@ -306,7 +305,7 @@ func _oeffnen(_sp: Spieler, id: String, tuer: Geheimtuer, k: Kaufpunkt) -> void:
 		echo.tween_interval(Geheimtuer.DAUER+1.6)
 		echo.tween_callback(_fremdstimme.bind(tuer))
 	_preise()
-	bunker.hud.ansage(Sprache.t("%s · Schlüssel übrig: %d") % [Sprache.t(KAMMERN[id][0]), schluessel], KAMMERN[id][3])
+	bunker.hud.ansage(Sprache.t(KAMMERN[id][0]), KAMMERN[id][3])
 
 
 func _fremdstimme(tuer: Geheimtuer) -> void:
@@ -344,38 +343,29 @@ func _dividende(_welle: int) -> void:
 	bunker.konto.gutschrift(150)
 
 
-func _schluesselautomat(p: Vector3, n: Vector3) -> void:
-	_leuchtkasten("UNIVERSALSCHLÜSSEL", p + Vector3.UP * 2.25, n, 2.5, GLUT, 0.38)
-	bau.block(p + Vector3.UP * 1.1, Vector3(0.88, 1.95, 0.36), _stahl)
-	bau.block(p + Vector3.UP * 1.4 + n * 0.2, Vector3(0.54, 0.18, 0.04), Stoffe.leucht(GLUT, 1.4), false)
-	var k := _punkt(p + Vector3.UP * 1.4 + n * 0.3, "")
-	k.benutzt.connect(_kaufen)
-	automaten.append(k)
-
-
-func _kaufen(_sp: Spieler) -> void:
-	schluessel += 1
-	gekauft += 1
+## Was früher einen Universalschlüssel gab, gibt Rohkristalle (Boerse.SCHLUESSEL_WERT), höchstens
+## Boerse.SCHLUESSEL_FUNDE-mal je Partie. Gibt zurück, wie viele es wurden.
+func schluessel_fund() -> int:
+	if not schluessel_noetig() or bunker.schicht == null:
+		return 0
+	schluesselfunde += 1
+	bunker.schicht.kristall_nehmen(Boerse.SCHLUESSEL_WERT)
 	_preise()
-	bunker.hud.ansage(Sprache.t("Universalschlüssel × %d") % schluessel, GLUT)
+	return Boerse.SCHLUESSEL_WERT
 
 
+## Lohnt ein Schlüsselfund noch (es gibt noch welche, und eine Kammer ist zu)?
 func schluessel_noetig() -> bool:
-	return schluessel + offen.size() < KAMMERN.size()
+	return schluesselfunde < Boerse.SCHLUESSEL_FUNDE and offen.size() < KAMMERN.size()
 
 
 func _preise() -> void:
 	if is_instance_valid(generator):
-		generator.text = Sprache.t("Notstrom starten · 6 Kills in der Lohnhalle für 1 Schlüssel") if schluessel_noetig() else ("Backup power · 6 kills here for 1,250 points" if Sprache.englisch() else "Notstrom · 6 Kills hier für 1250 Punkte")
-	for k in automaten:
-		k.text = Sprache.t("Schlüssel kaufen · Besitz %d") % schluessel
-		k.kosten = 1250 + 750 * gekauft
-		k.aktiv = schluessel_noetig()
+		generator.text = (Sprache.t("Notstrom starten · 6 Kills in der Lohnhalle für %d Rohkristalle") % Boerse.SCHLUESSEL_WERT) if schluessel_noetig() else ("Backup power · 6 kills here for 1,250 points" if Sprache.englisch() else "Notstrom · 6 Kills hier für 1250 Punkte")
 
 
 func _schleuse() -> void:
 	_in("eingang")
-	_schluesselautomat(_wand("s", 10.4) + Vector3.FORWARD * 0.23, Vector3.FORWARD)
 	var p := BunkerPlan.START + Vector3.FORWARD * 1.15
 	p.y = 0
 	for i in 3:
@@ -484,6 +474,14 @@ func _auswahl(sp: Spieler, i: int) -> void:
 
 func start() -> void:
 	bunker.regie.welle_beginnt.connect(reliquien._wechsel)
+	if Schichtwerk.funde_an:
+		schluessel_fund()   # der alte Startschlüssel: zwei Rohkristalle für den Anfang (Tests zählen ohne Funde)
+	boerse.uhr.starten()
+	if boerse.werk:
+		boerse.werk.starten()
+	if boerse.kampf:
+		boerse.kampf.starten()
+		bunker.regie.welle_beginnt.connect(func(_n: int): boerse.tafeln())
 	if Steuerung.modus == Steuerung.WELLEN:
 		bunker.regie.boss_besiegt.connect(reliquien.bosskern)
 		bunker.resonanzkammer.etagensiege = reliquien.anzahl_siege
@@ -503,7 +501,7 @@ func start() -> void:
 		bunker.nacht.einfahrt()
 		bunker.hud.ansage("42 went down. 43 signals returned.\nChoose one case on your right →" if Sprache.englisch() else "42 eingefahren. 43 Signale empfangen.\nWähle rechts eine Kiste →",GLUT)
 		return
-	bunker.hud.ansage(Sprache.t("Schicht 09 · 42 eingefahren. Keiner zurück.\nStartkisten rechts · 1 Schlüssel erhalten"), GLUT)
+	bunker.hud.ansage(Sprache.t("Schicht 09 · 42 eingefahren. Keiner zurück.\nStartkisten rechts · 2 Rohkristalle erhalten"), GLUT)
 
 
 func _markt() -> void:
@@ -525,55 +523,33 @@ func _markt() -> void:
 		for z in [-0.73,0.73]:
 			aufbau.block(Vector3(x,0.46,z),Vector3(0.07,0.92,0.07),_stahl,false)
 	einlass = _punkt(wand + Vector3(0, 1.4, -0.5), "Marktschleuse betreten")
+	# Oben in der Wand das Schachttor: dahinter der Stollen unter dem Wetterkanal hindurch zur Tiefen Börse.
+	var oben := wand + Vector3(0, float(BunkerPlan.raum("markt").y) - _y, 0)
+	schachttor = bau.block(oben + Vector3(0, 1.32, -0.07), Vector3(2.16, 2.64, 0.11), Stoffe.wellblech(Color("354142")), false)
+	bau.block(oben + Vector3(0, 2.86, -0.1), Vector3(2.7, 0.44, 0.2), _stahl, false)
+	bau.block(oben + Vector3(0, -0.07, -0.55), Vector3(2.3, 0.14, 1.1), Stoffe.riffelblech(Color(0.16, 0.17, 0.17)), false)
 	# Die Händlerloge sitzt oberhalb der geschlossenen Aufzugswand.
 	bau.block(_wand("s",14,1.6)+Vector3.BACK*0.18,Vector3(11.2,3.2,0.36),Stoffe.wellblech(Color("263333")))
 	for x in [8.5,10.3,17.7,19.5]:
 		bau.block(_wand("s",x,3.9),Vector3(0.22,7.8,0.35),_stahl,false)
 	_leuchtkasten("KLUB 09    /    FREIHAFEN",_wand("s",14,7.28),Vector3.FORWARD,8,TUERKIS,0.72)
+	# Die Halle selbst baut Boersenbau (markt/): Tor, Grube, Buden, Stuhl, Kopfgeld, Tresortür, Lichterketten.
+	boerse = Boersenbau.new(bunker)
+	boerse.bauen(self)
 	_in("markt")
-	for x in [2.26,8.94]:
-		bau.block(_wand("n",x,2),Vector3(4.52,4,0.18),Stoffe.glas(Color(0.08,0.24,0.3,0.48)))
-	rolltor = bau.block(_wand("n",5.6,1.32),Vector3(2.16,2.64,0.11),Stoffe.wellblech(Color("354142")),false)
-	bau.block(_wand("n",5.6,3.32),Vector3(2.16,1.36,0.18),_stahl)
-	# Die Fahrgäste sitzen während der Fahrt fest. Der Spalt bleibt für Fußgänger gesperrt.
-	bau.kollision(rolltor.transform,Vector3(2.16,2.64,0.11))
-	for x in [0.1, 1.8, 4.4, 6.8, 9.4, 11.1]:
-		bau.block(_wand("n", x, 2), Vector3(0.15, 4, 0.25), _stahl, false)
-	var m := _mitte()
-	einlass.pruefung = _seite.bind(false)
-	einlass.benutzt.connect(_aufzug.bind(m + Vector3(0, 0.1, -1.5)))
-	_schein(m + Vector3.UP * 2.85, TUERKIS, 2.6, 8)
-	_leuchtkasten("NO CREDIT", _wand("s", 5.6, 3), Vector3.FORWARD, 6.7, TUERKIS)
-	_schluesselautomat(_wand("s", 2.3) + Vector3.FORWARD * 0.25, Vector3.FORWARD)
-	_req("bar_tresen", m + Vector3(0, 0, 2.4), 180)
-	_req("fernschreiber", m + Vector3(3.5, 0, 2.5), 180, {}, false)
-	_req("flaschenwand", m + Vector3(0, 0, 3.9), 180, {}, false)
-	if Steuerung.modus == Steuerung.WELLEN:
-		_leuchtkasten("09   /   VIP",m+Vector3(3.5,2.1,2.36),Vector3.FORWARD,1.45,TUERKIS)
-		var vip := _punkt(m+Vector3(3.5,1.28,1.95),"09 · VIP / DEFCON")
-		vip.pruefung = func(_sp: Spieler) -> String:
-			if bunker.klub.ruf >= 4 or bunker.regie.statistik.zeit >= 3600: return ""
-			return "4 deals with Bajo" if Sprache.englisch() else "4 Geschäfte mit Bajo"
-		vip.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"null"))
-		var bajo := preload("res://assets/bunker/bajo.glb").instantiate() as Node3D
-		bunker.add_child(bajo)
-		bajo.position = m + Vector3(0,0,3.04)
-		bajo.rotation.y = PI
-		_leuchtkasten("KLUB 09   /   SAMO ZA ČLANOVE",m+Vector3(0,2.77,2.48),Vector3.FORWARD,4.3,GLUT)
-		_leuchtkasten("BAJO   /   09",m+Vector3(0,0.82,1.88),Vector3.FORWARD,1.34,TUERKIS,0.26)
-		for teil in bajo.find_children("*","MeshInstance3D",true,false):
-			teil.layers = bau.ebene
-		tresen = _punkt(m + Vector3(0,1.64,2.52),Sprache.t("Bajo · Handel und Aufträge"))
-		tresen.reichweite = 3.45
-		tresen.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"bajo"))
-		_spieltisch(m + Vector3(-1.75,0,-0.83))
-	_leuchtkasten("MEDIZIN", m + Vector3(1.69, 1.48, 2.3), Vector3.FORWARD, 1.7, GLUT)
-	var heilung := _punkt(m + Vector3(1.69, 1.3, 2), "Vollständig heilen", 100)
-	heilung.pruefung = func(sp: Spieler): return "Gesund" if sp.gesundheit.anteil() >= 1.0 else ""
-	heilung.benutzt.connect(func(sp: Spieler): sp.gesundheit.heilen(sp.gesundheit.maximum))
-	bunker.munitionsschrank(_wand("o", 4.2), Vector3.LEFT)
-	_ausgang(3.1, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
-	_ausgang(8.1, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
+	einlass.pruefung = _einlass_frei
+	einlass.benutzt.connect(_aufzug.bind(_mitte() + Boersenbau.ANKUNFT))
+	bunker.munitionsschrank(_wand("n", 20.0), Vector3.BACK)
+	_ausgang(8.4, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
+	_ausgang(16.8, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
+
+
+## Der Lastenaufzug fährt nicht, solange das Tor der Börse zu ist (Tor-Uhr abgelaufen, bis zur nächsten Welle).
+func _einlass_frei(sp: Spieler) -> String:
+	var grund := _seite(sp, false)
+	if grund == "" and boerse.uhr.gesperrt():
+		return "Tor zu · ab nächster Welle"
+	return grund
 
 
 ## Mitte des Filzes statt eines schwebenden Punkts am Rand. Von allen Seiten bedienbar.
@@ -664,17 +640,21 @@ func _aufzug(sp: Spieler, ziel: Vector3) -> void:
 	einlass.aktiv = false
 	var unten := korb.position
 	var oben := Vector3(unten.x,ziel.y,unten.z)
-	var tor := rolltor.position
+	var tore := [schachttor, rolltor]
+	var zu := [schachttor.position, rolltor.position]
+	var stollen := oben.distance_to(ziel) / 4.2     # Fahrt durch den Stollen unter dem Wetterkanal
 	Effekte.klang_bei(bunker,Klang.schott(),unten,-8,0.72)
 	var fahrt := korb.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	fahrt.tween_interval(Platz.EINSTIEG)
 	fahrt.tween_property(korb,"position",oben,1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	fahrt.parallel().tween_property(rolltor,"position",tor+Vector3.UP*2.5,0.85).set_delay(0.95)
-	fahrt.tween_property(korb,"position",ziel,0.91).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for i in 2:
+		fahrt.parallel().tween_property(tore[i],"position",zu[i]+Vector3.UP*2.5,0.85).set_delay(0.95)
+	fahrt.tween_property(korb,"position",ziel,stollen).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	fahrt.tween_callback(korb.raeumen.bind(ziel))
-	fahrt.tween_property(korb,"position",oben,0.8)
-	fahrt.tween_property(rolltor,"position",tor,0.65)
-	fahrt.parallel().tween_property(korb,"position",unten,1.25)
+	fahrt.tween_property(korb,"position",oben,stollen)
+	for i in 2:
+		fahrt.parallel().tween_property(tore[i],"position",zu[i],0.65).set_delay(maxf(0.0,stollen-0.65) if i == 0 else 0.4)
+	fahrt.tween_property(korb,"position",unten,1.25)
 	fahrt.tween_callback(einlass.set.bind("aktiv",true))
 
 
@@ -722,7 +702,8 @@ func sperrpunkte(ort: Vector3) -> Array[Vector3]:
 
 
 func _im_markt(ort: Vector3) -> bool:
-	return ort.y > BunkerPlan.ETAGE_HOEHE + 2.5 and (BunkerPlan.raum("markt").rechteck as Rect2).has_point(Vector2(ort.x, ort.z))
+	var markt := BunkerPlan.raum("markt")   # über der Halle liegt die Chefetage: auch die Höhe zählt
+	return ort.y > float(markt.y) - 0.7 and ort.y < float(markt.y) + float(markt.hoehe) and (markt.rechteck as Rect2).has_point(Vector2(ort.x, ort.z))
 
 
 func _seite(sp: Spieler, innen: bool) -> String:
@@ -789,9 +770,7 @@ func _laden(_z: Zombie, _zone: StringName) -> void:
 		return
 	bunker.regie.kill.disconnect(_laden)
 	if schluessel_noetig():
-		schluessel += 1
-		_preise()
-		bunker.hud.ansage(Sprache.t("Notstrom online · +1 Universalschlüssel"), TUERKIS)
+		bunker.hud.ansage(Sprache.t("Notstrom online · +%d Rohkristalle") % schluessel_fund(), TUERKIS)
 	else:
 		bunker.konto.gutschrift(1250)
 		bunker.hud.ansage(Sprache.t("Notstrom online · +1250 Punkte"), TUERKIS)

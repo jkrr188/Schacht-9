@@ -52,6 +52,7 @@ func _alle() -> void:
 	teste_werk()
 	teste_anzugraum()
 	teste_schleusen()
+	teste_boerse()
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
@@ -3480,6 +3481,63 @@ func teste_chor() -> void:
 	pruefe(Chor.sender_resonanz("zeitriss", 4, "echo") == ["zeitriss", 5] and Chor.sender_resonanz("zeitriss", Waffenleiter.STUFEN, "echo").is_empty(), "eine Stufe der Waffenleiter mehr, auf Stufe X nichts zu stimmen")
 	for kennung: String in Chorwerk.FUNK:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
+
+
+## Tiefe Börse (maps/bunker/markt/boerse.gd): Tor-Uhr.
+func teste_boerse() -> void:
+	pruefe(Boerse.uhrtext(240.0) == "4:00" and Boerse.uhrtext(59.2) == "1:00" and Boerse.uhrtext(9.0) == "0:09" and Boerse.uhrtext(-3.0) == "0:00", "Anzeige der Tor-Uhr")
+	pruefe(is_zero_approx(Boerse.zeiger(Boerse.TOR_ZEIT)) and is_equal_approx(Boerse.zeiger(0.0), -TAU) and is_equal_approx(Boerse.zeiger(60.0), -TAU * 0.75),
+		"der Zeiger läuft einmal im Uhrzeigersinn herum, die letzte Minute ist das letzte Viertel")
+	pruefe(Boerse.warnung(61.0, 59.9) == 60 and Boerse.warnung(59.9, 59.0) == 0 and Boerse.warnung(10.1, 9.9) == 10 and Boerse.warnung(240.0, 239.0) == 0,
+		"Warnungen bei 60, 30 und 10 Sekunden, jede einmal")
+	for t: String in ["Das Tor hält noch %d Sekunden", "Das Tor ist auf. Bajo wirft dich raus.", "Tor zu · ab nächster Welle", "Bajos Ware", "Bajos Aufträge",
+			"Der Stuhl · Implantate", "Kopfgeld für die nächste Welle annehmen", "Kopfgeld läuft · %d / %d", "WECHSELSTUBE", "ÜBERTAKTUNG", "Übertakten auf %s · %d ◆ · %d %% platzen", "Wetterschnaps", "Kopfjäger", "DAS TOR HÄLT", "WARE", "AUFTRÄGE",
+			"DER STUHL", "drei Stück. raus geht keins.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT", "%s SIEGT\nnächste Welle wieder", "Glocke läuten · der Kampf beginnt"]:
+		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
+	# Wechselstube: 2000 für den ersten, jeder weitere 250 mehr
+	pruefe(Boerse.wechselpreis(0) == 2000 and Boerse.wechselpreis(1) == 2250 and Boerse.wechselpreis(4) == 3000, "Kurs der Wechselstube steigt je Kristall um 250")
+	pruefe(Boerse.wechselpreis_fuer(0, 4) == 9500 and Boerse.wechselpreis_fuer(4, 4) == 13500, "die Rohrpost zahlt denselben Kurs für vier am Stück")
+	# Übertaktung: XI, XII, XIII für 40, 55, 70 Kristalle, 15, 25, 35 % platzen
+	pruefe(Boerse.uebertakt_max() == 3 and Boerse.uebertakt_kristalle(0) == 40 and Boerse.uebertakt_kristalle(1) == 55 and Boerse.uebertakt_kristalle(2) == 70
+		and Boerse.uebertakt_kristalle(3) == 0, "Übertaktung kostet 40, 55, 70 Kristalle")
+	pruefe(Boerse.platzt(0, 0.149) and not Boerse.platzt(0, 0.151) and Boerse.platzt(1, 0.249) and not Boerse.platzt(2, 0.351), "sie platzt zu 15, 25 und 35 %")
+	pruefe(is_equal_approx(Boerse.uebertakt_schaden(0), 1.0) and Boerse.uebertakt_schaden(1) > 1.15 and Boerse.uebertakt_schaden(3) > Boerse.uebertakt_schaden(2)
+		and Boerse.uebertakt_schaden(2) > Boerse.uebertakt_schaden(1), "jede Stufe über X schlägt härter zu")
+	pruefe(Boerse.UEBERTAKT_FALL == 8 and Boerse.UEBERTAKT_ROEMISCH[3] == "XIII", "geplatzt fällt sie auf VIII, Ende ist XIII")
+	# Bar
+	for id: String in Boerse.DRINKS:
+		var d: Dictionary = Boerse.DRINKS[id]
+		pruefe(Englisch.TEXTE.has(String(d.name)) and Englisch.TEXTE.has(String(d.zeile)) and int(d.kristalle) >= 1, "Drink „%s“ ist übersetzt und kostet Kristalle" % d.name)
+	pruefe(Boerse.drink("steiger").schaden > 1.0 and Boerse.drink("wetterschnaps").tempo > 1.0 and Boerse.drink("flinke_finger").nachladen < 1.0, "drei Drinks, drei Wirkungen")
+	pruefe(Boerse.drink("hausbrand", 0.1) == Boerse.KATER and Boerse.KATER.tempo < 1.0, "Hausbrand: Pech ist der Kater")
+	pruefe(is_equal_approx(Boerse.drink("hausbrand", 0.31).tempo, 1.24) and is_equal_approx(Boerse.drink("hausbrand", 0.6).schaden, 1.4)
+		and is_equal_approx(Boerse.drink("hausbrand", 0.99).nachladen, 0.6), "Hausbrand: Glück ist ein anderer Drink doppelt stark")
+	# Kopfgeld
+	var arten := {}
+	for w in 6:
+		var s: Dictionary = Boerse.kopfgeld(w)
+		arten[s.id] = true
+		pruefe(Englisch.TEXTE.has(String(s.name)) and Englisch.TEXTE.has(String(s.zeile)) and int(s.ziel) > 0, "Steckbrief „%s“ ist übersetzt" % s.name)
+	pruefe(arten.size() == Boerse.KOPFGELD.size(), "jede Welle hängt ein anderer Steckbrief aus")
+	pruefe(Boerse.kopfgeld_lohn(3) == 3 and Boerse.kopfgeld_lohn(10) == 3 and Boerse.kopfgeld_lohn(11) == 4 and Boerse.KOPFGELD_PFAND == 1, "Kopfgeld: Pfand 1, Lohn 3, nach Welle 10 dann 4")
+	# Schlüssel, Ruf und Casino in Kristallen
+	pruefe(Boerse.KAMMER_KRISTALLE == 6 and Boerse.SCHLUESSEL_WERT == 2 and Boerse.SCHLUESSEL_WERT * Boerse.SCHLUESSEL_FUNDE <= 10 and Boerse.HINTERZIMMER == 8,
+		"Siegelkammer 6 Kristalle, alte Schlüsselfunde geben zusammen höchstens 10, Hinterzimmer 8")
+	pruefe(Boerse.FARBE_GEWINN * 0.5 < Boerse.FARBE_EINSATZ and 0.6 * 1 + 0.32 * 2 + 0.08 * 5 < Boerse.KISTE_EINSATZ, "im Casino gewinnt auf Dauer die Bank")
+	var handel := preload("res://maps/bunker/markt/handel.gd")
+	pruefe(float(handel.angebot(5, 0)) / handel.angebot(0, 0) <= 1.15, "Ruf hebt Bajos Preis um höchstens 15 %")
+	# Die Grube
+	var paar := Boerse.paarung(4, 7)
+	pruefe(paar.size() == 2 and paar[0] != paar[1] and Boerse.GRUBE_KAEMPFER.has(paar[0]) and Boerse.GRUBE_KAEMPFER.has(paar[1]) and paar == Boerse.paarung(4, 7),
+		"die Grube stellt je Welle zwei verschiedene Kämpfer, derselbe Wurf dieselben")
+	for sorte: String in Boerse.GRUBE_KAEMPFER:
+		pruefe(ZombieKoerper.SORTEN.has(sorte) and Englisch.TEXTE.has(String(Grubenkampf.NAMEN.get(sorte, sorte.capitalize()))), "Kämpfer „%s“ gibt es und er ist übersetzt" % sorte)
+	var stark := Boerse.grube_chance("koloss", "laborant")
+	pruefe(is_equal_approx(stark, 0.8) and is_equal_approx(Boerse.grube_chance("laborant", "koloss"), 0.2), "die Kraft gibt die Chance")
+	pruefe(is_equal_approx(Boerse.quote(0.5), 1.8) and is_equal_approx(Boerse.quote(0.8), 1.1) and is_equal_approx(Boerse.quote(0.2), 4.5), "Quote = fair minus Bajos Anteil")
+	pruefe(Boerse.gewinn(10, 0.5) == 18 and Boerse.gewinn(2, 0.8) == 3 and Boerse.gewinn(0, 0.5) == 0 and Boerse.quotentext(0.2) == "4,5", "Auszahlung nach Quote, mindestens ein Kristall Gewinn")
+	for c: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		pruefe(c * Boerse.quote(c) < 1.0 or is_equal_approx(Boerse.quote(c), 1.1), "auf Dauer gewinnt Bajo (Chance %.2f)" % c)
 
 
 func teste_schleusen() -> void:

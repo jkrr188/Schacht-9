@@ -239,7 +239,9 @@ const RAEUME_ROH := [
 	{"name": "bad", "bereich": GEMAECHER, "etage": 2, "rechteck": Rect2(28, 35, 7, 7), "hoehe": 3.8, "boden": "marmor", "edel": true, "linien": false},
 	{"name": "gang_privatlabor", "bereich": PRIVATLABOR, "etage": 2, "rechteck": Rect2(-1.5, 40, 3, 2), "hoehe": 3.2, "boden": "labor", "gang": true, "edel": true, "linien": false},
 	{"name": "privatlabor", "bereich": PRIVATLABOR, "etage": 2, "rechteck": Rect2(-8, 42, 16, 11), "hoehe": 5.0, "boden": "labor", "edel": true, "linien": false},
-	# Nebenräume mit eigener Schleuse. Der Markt ist nur per Förderkapsel erreichbar.
+	# Nebenräume mit eigener Schleuse. Der Markt (Tiefe Börse im alten Wetterschacht, markt/boersenbau.gd) liegt südlich
+	# über der Hängebank zwischen Wetterwarte und Fernmeldezentrale (hinter dem Wetterkanal, Werk.KANAL) und ist nur mit
+	# dem Lastenaufzug erreichbar.
 	{"name": "zugang_eis", "bereich": KAUE, "etage": 0, "rechteck": Rect2(56, 27, 2, 2), "hoehe": 2.8, "boden": "fliesen", "linien": false, "kammer": "eis", "gang": true},
 	{"name": "eis", "bereich": KAUE, "etage": 0, "rechteck": Rect2(58, 24, 6, 6), "hoehe": 4.0, "boden": "fliesen", "linien": false, "kammer": "eis"},
 	{"name": "zugang_kapelle", "bereich": STIMMLABOR, "etage": 0, "rechteck": Rect2(-38, 15, 2, 2), "hoehe": 2.8, "boden": "fels", "linien": false, "kammer": "kapelle", "gang": true},
@@ -252,7 +254,7 @@ const RAEUME_ROH := [
 	{"name": "exo", "bereich": WERKSCHUTZ, "etage": 1, "rechteck": Rect2(22, -42, 6, 6), "hoehe": 4.0, "boden": "stahl", "linien": false, "kammer": "exo"},
 	{"name": "zugang_gold", "bereich": SALON, "etage": 2, "rechteck": Rect2(38, 7.5, 2, 2), "hoehe": 2.8, "boden": "marmor", "linien": false, "kammer": "gold", "gang": true},
 	{"name": "gold", "bereich": SALON, "etage": 2, "rechteck": Rect2(40, 5.5, 6, 6), "hoehe": 4.0, "boden": "marmor", "linien": false, "kammer": "gold"},
-	{"name": "markt", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-4, 13, 8, 6), "boden_y": 3.2, "hoehe": 4.6, "boden": "riffel", "linien": false, "kammer": "markt"},
+	{"name": "markt", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-9, 18.6, 18, 14), "boden_y": 3.2, "hoehe": 7.6, "boden": "ziegel", "linien": false, "kammer": "markt"},
 ]
 
 ## Preise steigen mit dem Weg um den Ring: die ersten Stationen neben der Schachthalle sind billig, Alter Stollen, Krater

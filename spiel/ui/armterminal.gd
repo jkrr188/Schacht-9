@@ -162,7 +162,7 @@ func _akte() -> void:
 		if Aufsaetze.ALLE.has(id): teile.append(Sprache.t(Aufsaetze.ALLE[id].name))
 	absatz("  ·  ".join(teile) if teile.size() else txt("Keine Aufsätze","No attachments"),775,194,336,16)
 	zeile(txt("Schild","Shield")+" × %d    /    R&D %d" % [a.schild,b.nebenraeume.rang],775,296,336,19)
-	zeile(txt("Schlüssel","Keys")+" × %d    /    %s × %d" % [b.nebenraeume.schluessel,txt("Kerne","Cores"),b.nebenraeume.reliquien.kerne],775,325,336,19)
+	zeile("%s × %d" % [txt("Kerne","Cores"),b.nebenraeume.reliquien.kerne],775,325,336,19)
 	zeile(n.status(),775,357,336,19,GOLD)
 	absatz(n.effekt(),775,382,336,16)
 	zeile(txt("04    BELOHNUNGEN","04    REWARDS")+"    /    %d" % logbuch.size(),24,466,540,20,GOLD)
