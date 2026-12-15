@@ -54,6 +54,20 @@ const WASSER_ELITE := 0.45          ## Elite steht fester (Anteil des Stoßes)
 const WASSER_NAH := 4.5             ## bis hierhin tut der Strahl weh …
 const WASSER_SCHADEN := 0.4         ## … so viel vom Leben eines normalen Zombies dieser Welle je Sekunde
 
+const BAHN_PREIS := 250             ## ein Durchgang auf der Schießbahn (Waffenkammer)
+const BAHN_DAUER := 30.0            ## Sekunden je Durchgang …
+const BAHN_VORLAUF := 3.0           ## … nach dem Countdown an der Ampel
+const BAHN_RUMPF := 10              ## Punkte der Tafel für einen Treffer auf den Rumpf …
+const BAHN_KOPF := 25               ## … auf den Kopf …
+const BAHN_FLINK := 0.45            ## … und so viel mehr, wer innerhalb dieser Sekunden nach dem Hochklappen trifft
+const BAHN_FLINK_BONUS := 5
+const BAHN_KUMPEL := -40            ## wer einen Kumpel trifft
+const BAHN_KUMPEL_ANTEIL := 0.18    ## so viele Scheiben sind Kumpel (höchstens einer zugleich)
+const BAHN_SILBER := 250            ## ab so vielen Punkten Silber: ein Rohkristall …
+const BAHN_GOLD := 420              ## … ab so vielen Gold: zwei (je Welle höchstens zwei, Gold holt Silber nach)
+const BAHN_LISTE := 5               ## Einträge der Bestenliste (nur in dieser Partie)
+const BAHN_SCHEIBEN := 9            ## drei Bahnen mit je drei Entfernungen
+
 const KANAL_TEMPO := 2.4            ## Meter je Sekunde beim Kriechen
 const KANAL_KOPF := 0.62            ## Augenhöhe beim Kriechen über dem Boden des Kanals
 const KANAL_LEITER := 1.9           ## Meter je Sekunde auf der Steigleiter
@@ -128,6 +142,63 @@ static func hindernis_wasser(strom: bool, tank: float) -> String:
 	if tank <= 0.0:
 		return "Der Tank ist leer"
 	return ""
+
+
+## Warum die Schießbahn gerade nicht startet ("" = geht).
+static func hindernis_bahn(strom: bool, laeuft: bool) -> String:
+	if not strom:
+		return "Die Schießbahn hat keinen Strom"
+	if laeuft:
+		return "Die Bahn läuft"
+	return ""
+
+
+## Sekunden, die eine Scheibe t Sekunden nach dem Start oben bleibt (wird schneller).
+static func bahn_offen(t: float) -> float:
+	return lerpf(1.9, 1.0, clampf(t / BAHN_DAUER, 0.0, 1.0))
+
+
+## Sekunden zwischen zwei Scheiben t Sekunden nach dem Start.
+static func bahn_takt(t: float) -> float:
+	return lerpf(0.9, 0.55, clampf(t / BAHN_DAUER, 0.0, 1.0))
+
+
+## Punkte der Tafel für einen Treffer: art "zombie" oder "kumpel", kopf, alter = Sekunden, seit die Scheibe oben ist.
+static func bahn_wertung(art: String, kopf: bool, alter: float) -> int:
+	if art == "kumpel":
+		return BAHN_KUMPEL
+	return (BAHN_KOPF if kopf else BAHN_RUMPF) + (BAHN_FLINK_BONUS if alter <= BAHN_FLINK else 0)
+
+
+## Rohkristalle, die ein Ergebnis wert ist (0, 1 = Silber, 2 = Gold).
+static func bahn_lohn(punkte: int) -> int:
+	return 2 if punkte >= BAHN_GOLD else (1 if punkte >= BAHN_SILBER else 0)
+
+
+## Welche Scheibe als Nächstes hochklappt: frei = Nummern der Scheiben, die unten sind, kumpel_oben = steht schon ein
+## Kumpel. Gibt [Nummer, Art] zurück, [-1, ""] wenn keine frei ist.
+static func bahn_naechste(z: RandomNumberGenerator, frei: Array[int], kumpel_oben: bool) -> Array:
+	if frei.is_empty():
+		return [-1, ""]
+	var nr: int = frei[z.randi() % frei.size()]
+	var kumpel := not kumpel_oben and z.randf() < BAHN_KUMPEL_ANTEIL
+	return [nr, "kumpel" if kumpel else "zombie"]
+
+
+## Trägt ein Ergebnis in die Bestenliste ein (Einträge {punkte, welle}, absteigend, höchstens BAHN_LISTE). Gibt den
+## Platz zurück (0 = Bester), −1 = nicht drin.
+static func bahn_eintragen(liste: Array, punkte: int, welle: int) -> int:
+	var platz := liste.size()
+	for i in liste.size():
+		if punkte > int(liste[i].punkte):
+			platz = i
+			break
+	if platz >= BAHN_LISTE:
+		return -1
+	liste.insert(platz, {"punkte": punkte, "welle": welle})
+	if liste.size() > BAHN_LISTE:
+		liste.resize(BAHN_LISTE)
+	return platz
 
 
 ## Halbmesser des Strahls in d Metern Abstand von der Düse.

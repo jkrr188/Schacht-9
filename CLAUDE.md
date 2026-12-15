@@ -44,7 +44,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   baut, prüft den Weg (`teste_werk` in `test_logik.gd`). `Wasserwerfer` (Werkschutz, `bunker.anker.wasserwerfer`): Stand mit
   `Platz`, Rohr folgt dem Blick, Strahl über `Zombie.wegblasen`, Tank für Punkte, Zahlen `Werk.WASSER_*`, Klänge
   `klang/zecheklang.gd` (`backen.gd -- zeche`), Modelle der aufgewerteten Zeche-Räume in `blender/bunker/zeche_raeume.py`.
-  Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5 alarm=3 warte=7 werfer=1.5 werferblick=90:-10`.
+  `Schiessbahn` (Waffenkammer, `bunker.anker.schiessbahn`): neun `Klappscheibe`n auf Ebene 4 (Haken `beschossen`), Start für
+  Punkte am Pult, Wertung, Lohn (Rohkristalle, je Welle höchstens zwei) und Bestenliste in `Werk.BAHN_*`/`bahn_*`; Tests
+  würfeln fest (`wurf_fest`), einzeln `nur=schiessbahn_allein`.
+  Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5 alarm=3 warte=7 werfer=1.5 werferblick=90:-10 bahn=2 bahnalle=1 bahnliste=1`.
 - Verwaltungs-Grusel der Zeche (`grusel/`, Abschnitt in `doku/zeche.md`): Texte und Zahlen in `Verwaltung` (jede Zeile
   auch in `Englisch.TEXTE`), Regie `Zechengrusel` (`bunker.verwaltung`, nur Etage 1, würfelt nur mit `Grubengrusel.an`):
   `Telefon`e (je Raum eins, Tabelle `Zeche.VERWALTUNG`, Untertitel über `bunker.quest.untertitel`), Durchsagen an den
