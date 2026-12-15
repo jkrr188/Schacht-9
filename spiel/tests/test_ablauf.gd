@@ -8612,7 +8612,7 @@ func teste_boerse(b: Bunker) -> void:
 		pruefe(k.feld.visible and k.seite == kennung, "Bude öffnet die Seite „%s“" % kennung)
 		k.zu()
 	await _am_tisch(b, bau.stuhl.global_position + Vector3(-1.2, -1.25, 1.0), bau.stuhl.global_position, bau.stuhl)
-	pruefe(k.feld.visible and k.seite == "null", "der Stuhl öffnet die Implantate")
+	pruefe(k.feld.visible and k.seite == "stuhl", "der Stuhl öffnet die Implantate")
 	k.zu()
 	await teste_boersenwerk(b)
 	sp.gesundheit.wert = sp.gesundheit.maximum * 0.5
@@ -9147,7 +9147,11 @@ func teste_langnacht() -> void:
 	b.konto.stand = 70000
 	b.klub.betreten(sp,"bajo")
 	b.klub.menue("null")
-	pruefe(b.klub.liste.get_child_count()==10,"Sektor 09 vollständig")
+	pruefe(b.klub.liste.find_children("*","Button",true,false).size()==5,"Sektor 09 vollständig")
+	b.klub.menue("stuhl")
+	var karten := b.klub.liste.find_children("*","Button",true,false)
+	pruefe(karten.size()==12 and b.klub.liste.find_children("*","Control",true,false).any(func(c: Node): return "belegt" in c),
+		"Der Stuhl: Körper und zwölf Karten (%d Knöpfe)" % karten.size())
 	b.klub._einkauf(7)
 	b.klub._einkauf(8)
 	pruefe(n.jagd and n.zielpunkt.aktiv,"Bajos Aufträge")
@@ -9175,14 +9179,74 @@ func teste_langnacht() -> void:
 	pruefe(n.entladen() and signalgeber._festgenietet>0,"Rift stoppt Gegner")
 	b.regie.lebend.erase(signalgeber)
 	signalgeber.queue_free()
-	pruefe(n.kaufen(0) and not n.kaufen(0) and n.kaufen(1) and n.kaufen(2) and not n.kaufen(3),"Maximal drei Implantate, keine Duplikate")
+	pruefe(n.kaufen(0) and not n.kaufen(0) and n.kaufen(1) and not n.kaufen(2) and n.kaufen(5) and not n.kaufen(3) and n.teile.size()==3,
+		"Ein Implantat je Steckplatz, keine Duplikate")
 	pruefe(n.guthaben==0,"Startgutschrift einmal einlösen")
+	pruefe(sp.anzug.implantate.size()==3 and sp.anzug.implantate[1]==Implantate.farbe(1),"Implantate leuchten am Arm")
 	n._treffer(3,Vector3.ZERO)
 	sp.tarnung_messen()
 	pruefe(sp.tarnung.sichtbarkeit == 0,"Phantom")
 	sp.schaden_nehmen(10000,sp.global_position)
 	pruefe(not sp.tot and sp.gesundheit.wert==45 and not n.retten(),"Lazarus einmal")
-	n.teile.clear()
+	# Ausbauen und Nachschärfen kosten Rohkristalle
+	b.schicht.kristalle = 0
+	pruefe(not n.ausbauen(0) and not n.nachschaerfen(1),"ohne Rohkristalle kein Umbau")
+	b.schicht.kristalle = 40
+	pruefe(n.ausbauen(0) and 0 not in n.teile and b.schicht.kristalle==40-Implantate.AUSBAU and n.kaufen(2),"Ausbauen macht den Platz frei")
+	var rate := sp.gesundheit.rate
+	pruefe(n.ausbauen(2) and is_equal_approx(sp.gesundheit.rate,rate*2.0),"Blutreaktor ausgebaut: Regeneration wieder voll")
+	pruefe(n.nachschaerfen(1) and n.stufe_von(1)==2 and not n.nachschaerfen(1),"Nachschärfen auf Stufe II, nur einmal")
+	b.klub.menue("stuhl")
+	pruefe(b.klub.liste.find_children("*","Button",true,false).any(func(k: Button): return String(k.get_meta("titel",""))=="ausbauen:1"),"Tafel bietet Ausbauen an")
+	b.klub._melden("")
+	b.klub.zu()
+	n.ausbauen(1)
+	n.ausbauen(5)
+	pruefe(n.teile.is_empty() and sp.anzug.implantate.is_empty(),"alles ausgebaut")
+	# die neuen sechs
+	var laden := sp.nachlade_faktor
+	var streu := sp.streu_faktor
+	var schlag := sp.nahkampf_faktor
+	pruefe(n.kaufen(Implantate.STAHLSEHNE) and sp.nachlade_faktor<laden and sp.streu_faktor>streu and sp.nahkampf_faktor>schlag,"Stahlsehne")
+	n.ausbauen(Implantate.STAHLSEHNE)
+	pruefe(is_equal_approx(sp.nachlade_faktor,laden) and is_equal_approx(sp.streu_faktor,streu) and is_equal_approx(sp.nahkampf_faktor,schlag),"Stahlsehne ausgebaut")
+	pruefe(n.kaufen(Implantate.WUENSCHELRUTE) and sp.drusen_extra==1 and n.nachschaerfen(Implantate.WUENSCHELRUTE) and sp.drusen_extra==2,"Wünschelrute: mehr aus jeder Druse")
+	var sicht := sp.sicht_faktor
+	pruefe(n.kaufen(Implantate.GRUBENAUGE) and sp.sicht_faktor>sicht,"Grubenauge: man wird leichter gesehen")
+	var ziel := Zombie.new().einrichten({"ziel":sp})
+	b.add_child(ziel)
+	ziel.sofort_da(sp.global_position+Vector3.RIGHT*1.5)
+	b.regie.lebend.append(ziel)
+	n._marken_zeigen(0.1)
+	pruefe(n._marken.any(func(m: MeshInstance3D): return m.visible),"Grubenauge: Raute über dem Zombie")
+	pruefe(n.kaufen(Implantate.ADRENALIN),"Adrenalinpumpe eingebaut")
+	var sprint := sp.sprint_faktor
+	sp.gesundheit.wert = 20
+	n._treffer(5,ziel.global_position)
+	pruefe(n.adrenalin_bis>0 and sp.sprint_faktor>sprint and sp.nachlade_faktor<laden,"Adrenalin unter 35 % LP")
+	b.regie.statistik.zeit = n.adrenalin_bis+0.1
+	n._physics_process(0.1)
+	pruefe(n.atemlos_bis>0 and sp.sprint_faktor<sprint,"danach außer Atem")
+	b.regie.statistik.zeit = n.atemlos_bis+0.1
+	n._physics_process(0.1)
+	pruefe(is_equal_approx(sp.sprint_faktor,sprint) and is_equal_approx(sp.nachlade_faktor,laden),"Atem wieder da")
+	n.ausbauen(Implantate.WUENSCHELRUTE)
+	pruefe(sp.drusen_extra==0 and n.kaufen(Implantate.SPLITTERHAUT),"Splitterhaut eingebaut")
+	var leben := ziel.leben
+	n._treffer(5,ziel.global_position)
+	pruefe(ziel.leben<leben,"Splitterhaut: wer schlägt, nimmt Schaden")
+	n.ausbauen(Implantate.GRUBENAUGE)
+	pruefe(is_equal_approx(sp.sicht_faktor,sicht) and n.kaufen(Implantate.AKKORDLOHN),"Akkordlohn eingebaut")
+	var steine := b.schicht.kristalle
+	for i in Implantate.AKKORD_KILLS[0]:
+		n._kill(ziel,&"koerper")
+	pruefe(b.schicht.kristalle==steine+1,"Akkordlohn: jeder 15. Kill ein Rohkristall")
+	b.regie.lebend.erase(ziel)
+	ziel.queue_free()
+	for i in [Implantate.AKKORDLOHN,Implantate.ADRENALIN,Implantate.SPLITTERHAUT]:
+		n.ausbauen(i)
+	pruefe(n.teile.is_empty() and is_equal_approx(sp.sprint_faktor,sprint),"alles wieder ausgebaut")
+	n.guthaben = 0
 	pruefe(n.kaufen(3) and n.kaufen(4) and n.kaufen(5),"Zweite Ausrüstung")
 	n.schmuggel()
 	var konto := b.konto.stand

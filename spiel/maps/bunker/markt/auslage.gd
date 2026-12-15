@@ -102,8 +102,9 @@ func _klein(inhalt: String) -> Label:
 
 ## Angebotskarte: links das große Bild, rechts Titel, eine Zeile und die Tauschreihe. stehend = Bild oben (Casino).
 ## siegel: „09“ (echt, Messing) oder „90“ (falsch, rot) als Stempel in der Ecke. aus = blass (geht gerade nicht).
+## zeile2: eine zweite Zeile darunter (Nebenwirkung der Implantate), in zeile2_farbe.
 func karte(titel: String, zeile: String, motiv: String, farbe: Color, reihe: Control, stehend := false, siegel := "",
-		aus := false, zeile_farbe := Color(KNOCHEN, 0.6)) -> Button:
+		aus := false, zeile_farbe := Color(KNOCHEN, 0.6), zeile2 := "", zeile2_farbe := GIBT) -> Button:
 	var knopf := _knopf_grund(titel)
 	var innen := MarginContainer.new()
 	for seite in ["left", "right", "top", "bottom"]:
@@ -134,6 +135,13 @@ func karte(titel: String, zeile: String, motiv: String, farbe: Color, reihe: Con
 		if stehend:
 			z.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		spalte.add_child(z)
+	if zeile2 != "":
+		var z2 := text(zeile2, 16, zeile2_farbe)
+		z2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		z2.custom_minimum_size.x = px(120)
+		if stehend:
+			z2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		spalte.add_child(z2)
 	if reihe:
 		var luft := Control.new()
 		luft.custom_minimum_size.y = px(3)
@@ -146,14 +154,16 @@ func karte(titel: String, zeile: String, motiv: String, farbe: Color, reihe: Con
 			spalte.add_child(reihe)
 	if siegel != "":
 		var stempel := Stempel.new(siegel, px(46))
+		# liegend unten rechts, stehend oben rechts (dort liegt unten die Tauschreihe)
+		var oben := 0.0 if stehend else 1.0
 		stempel.anchor_left = 1.0
-		stempel.anchor_top = 1.0
+		stempel.anchor_top = oben
 		stempel.anchor_right = 1.0
-		stempel.anchor_bottom = 1.0
+		stempel.anchor_bottom = oben
 		stempel.offset_left = -px(58)
-		stempel.offset_top = -px(58)
+		stempel.offset_top = px(12) if stehend else -px(58)
 		stempel.offset_right = -px(12)
-		stempel.offset_bottom = -px(12)
+		stempel.offset_bottom = px(58) if stehend else -px(12)
 		knopf.add_child(stempel)
 	if aus:
 		innen.modulate = Color(1, 1, 1, 0.5)
@@ -349,3 +359,23 @@ class Druckuhr extends Control:
 
 	func _draw() -> void:
 		Bilder.druckuhr(self, Rect2(Vector2.ZERO, size), wert, zittern, Schilder.schrift("druck"))
+
+
+## Der Körper am Stuhl mit drei Steckplätzen (Marktbilder.koerper); belegte Plätze atmen in ihrer Farbe.
+class Koerper extends Control:
+	const Bilder := preload("res://maps/bunker/markt/marktbilder.gd")
+	var belegt := {}
+	var _uhr := 0.0
+
+	func _init(b: Dictionary, hoehe: int) -> void:
+		belegt = b
+		custom_minimum_size = Vector2(roundi(hoehe * 0.95), hoehe)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_uhr += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var puls := 0.5 + 0.5 * sin(_uhr * 2.4)
+		Bilder.koerper(self, Rect2(Vector2.ZERO, size), belegt, puls, Schilder.schrift("druck"))

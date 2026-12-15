@@ -341,7 +341,7 @@ func _module_pruefen(delta: float) -> void:
 	if anzug == null or _module_l == null:
 		return
 	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
-	stand += "|%d|%d|%s|%s" % [anzug.implantate.size(),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
+	stand += "|%s|%d|%s|%s" % [str(anzug.implantate),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
 	stand += "|m%d|%s" % [anzug.mark, anzug.stufen]
 	if stand != _module_stand:
 		_module_stand = stand

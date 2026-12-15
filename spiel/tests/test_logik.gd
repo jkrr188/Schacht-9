@@ -54,6 +54,7 @@ func _alle() -> void:
 	teste_marks()
 	teste_schleusen()
 	teste_boerse()
+	teste_implantate()
 	teste_saalplan()
 	teste_poker()
 	teste_blackjack()
@@ -3903,6 +3904,33 @@ func teste_saalplan() -> void:
 		pruefe(blick.dot(-s.normalized()) > 0.5, "Sitz %d schaut zum Tisch" % i)
 
 
+## Bajos Implantate (maps/bunker/implantate.gd): drei Steckplätze, je vier Arten, Preise, Texte.
+func teste_implantate() -> void:
+	pruefe(Implantate.anzahl() == 12, "zwölf Implantate")
+	for p: String in Implantate.PLAETZE:
+		var n := 0
+		for i in Implantate.anzahl():
+			if Implantate.platz(i) == p:
+				n += 1
+		pruefe(n == 4, "vier Implantate für %s" % p)
+	for i in Implantate.anzahl():
+		var a := Implantate.art(i)
+		for t: String in [String(a.name), String(a.vorteil), String(a.vorteil2), String(a.neben)]:
+			pruefe(Englisch.TEXTE.has(t) or t in ["Lazarus", "Phantom", "Chronos"], "„%s“ ist übersetzt" % t)
+		pruefe(String(a.vorteil) != String(a.vorteil2), "%s wird auf Stufe II stärker" % a.name)
+	pruefe(Implantate.platz(Implantate.LAZARUS) == "herz" and Implantate.platz(Implantate.PHANTOM) == "kopf"
+		and Implantate.platz(Implantate.QUANTENANKER) == "hand", "die alten sechs sitzen an ihrem Platz")
+	pruefe(Implantate.hindernis([], Implantate.LAZARUS) == "" and Implantate.hindernis([Implantate.BLUTREAKTOR], Implantate.LAZARUS) == "Steckplatz belegt"
+		and Implantate.hindernis([Implantate.LAZARUS], Implantate.LAZARUS) == "Schon eingebaut"
+		and Implantate.hindernis([Implantate.LAZARUS, Implantate.PHANTOM], Implantate.STAHLSEHNE) == "", "ein Implantat je Steckplatz")
+	pruefe(Implantate.im_platz([Implantate.PHANTOM, Implantate.SPLITTERHAUT], "hand") == Implantate.SPLITTERHAUT
+		and Implantate.im_platz([Implantate.PHANTOM], "herz") == -1, "wer steckt wo")
+	pruefe(Implantate.preis(0, 0, 0) == 2400 and Implantate.preis(1, 0, 0) == 3600 and Implantate.preis(1, 0, 2) == 6800
+		and Implantate.preis(1, 0, 0, 900) == 2700 and Implantate.preis(Implantate.angebot(13), 13, 0) == 2400, "Preise wie bisher, Angebot reihum")
+	pruefe(Implantate.wert(Implantate.HERZ_LP, 1) == 45.0 and Implantate.wert(Implantate.HERZ_LP, 2) == 75.0 and Implantate.wert(Implantate.AKKORD_KILLS, 5) == 10,
+		"Zahlen je Stufe")
+
+
 ## Tiefe Börse (maps/bunker/markt/boerse.gd): Tor-Uhr.
 func teste_boerse() -> void:
 	pruefe(Boerse.uhrtext(240.0) == "4:00" and Boerse.uhrtext(59.2) == "1:00" and Boerse.uhrtext(9.0) == "0:09" and Boerse.uhrtext(-3.0) == "0:00", "Anzeige der Tor-Uhr")
@@ -3912,7 +3940,7 @@ func teste_boerse() -> void:
 		"Warnungen bei 60, 30 und 10 Sekunden, jede einmal")
 	for t: String in ["Das Tor hält noch %d Sekunden", "Das Tor ist auf. Bajo wirft dich raus.", "Tor zu · ab nächster Welle", "Bajos Ware", "Bajos Aufträge",
 			"Der Stuhl · Implantate", "Kopfgeld für die nächste Welle annehmen", "Kopfgeld läuft · %d / %d", "WECHSELSTUBE", "ÜBERTAKTUNG", "Übertakten auf %s · %d ◆ · %d %% platzen", "Wetterschnaps", "Kopfjäger", "DAS TOR HÄLT", "WARE", "AUFTRÄGE",
-			"DER STUHL", "drei Stück. raus geht keins.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT", "%s SIEGT\nnächste Welle wieder", "Glocke läuten · der Kampf beginnt"]:
+			"DER STUHL", "eins je Stelle. raus kostet.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT", "%s SIEGT\nnächste Welle wieder", "Glocke läuten · der Kampf beginnt"]:
 		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
 	# Wechselstube: 2000 für den ersten, jeder weitere 250 mehr
 	pruefe(Boerse.wechselpreis(0) == 2000 and Boerse.wechselpreis(1) == 2250 and Boerse.wechselpreis(4) == 3000, "Kurs der Wechselstube steigt je Kristall um 250")

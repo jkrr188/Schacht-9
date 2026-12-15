@@ -7,6 +7,7 @@ const Regeln := preload("res://maps/bunker/markt/handel.gd")
 const Auslage := preload("res://maps/bunker/markt/auslage.gd")
 var griffe := preload("res://schicht/handgriffe.gd").new()
 var tischwahl := preload("res://maps/bunker/markt/spielsaal/tischwahl.gd").new()   ## Pokertisch im Spielsaal
+var stuhlseite := preload("res://maps/bunker/markt/stuhlseite.gd").new()   ## Implantate am Stuhl der Tiefen Börse
 var b: Bunker
 var rahmen := CenterContainer.new()
 var rollen := ScrollContainer.new()
@@ -58,6 +59,7 @@ func starten(welt: Bunker) -> void:
 	b = welt
 	griffe.einrichten(b,self)
 	tischwahl.einrichten(self)
+	stuhlseite.einrichten(self)
 	layer = 76
 	los.randomize()
 	# Das Layout richtet sich nach dem Fenster und nach der aktuellen Seite.
@@ -222,7 +224,7 @@ func _seite(wo: String, satz: String, offen := "", zurueck := false) -> void:
 			reiter.add_child(k)
 	if zurueck:
 		var k := a.knopf("Zurück","zurueck",Auslage.KNOCHEN,false,17)
-		_verbinden(k,menue.bind("casino" if seite == "casino" else "bajo","",true))
+		_verbinden(k,menue.bind("casino" if seite == "casino" else ("null" if seite == "stuhl" else "bajo"),"",true))
 		knoepfe.add_child(k)
 	_fuss_schliessen()
 
@@ -361,6 +363,8 @@ func menue(wo: String, text := "", gut := true) -> void:
 	match wo:
 		"null":
 			_nullmarkt()
+		"stuhl":
+			stuhlseite.zeigen()
 		"alarm9":
 			_alarm9()
 		"bajo":
@@ -834,6 +838,7 @@ func _process(delta: float) -> void:
 		griffe.tick(delta)
 
 
+## Sektor 09: Bajos dunkle Geschäfte als Karten, die Implantate auf der Seite „stuhl“ (markt/stuhlseite.gd).
 func _nullmarkt() -> void:
 	var n := b.nacht
 	var satz := "Brate, three implants. After that, even the dead call you family." if Sprache.englisch() else "Brate, drei Implantate. Danach sagt sogar der Chor Familie zu dir."
@@ -842,19 +847,46 @@ func _nullmarkt() -> void:
 	if n.teile.size() == 3:
 		satz = "Jebiga. They know your name now." if Sprache.englisch() else "Jebiga. Jetzt kennen sie deinen Namen."
 	_seite("SEKTOR 09",satz,"",true)
-	_knopf(("DEFCON 9   /   60 MIN" if not n.defcon else "DEFCON 9   /   ONLINE"),menue.bind("alarm9"))
+	var g := _gitter(2)
+	var drin := HBoxContainer.new()
+	drin.add_theme_constant_override("separation",a.px(5))
+	for p: String in Implantate.PLAETZE:
+		var i := Implantate.im_platz(n.teile,p)
+		drin.add_child(a.muenze(Implantate.bild(i) if i >= 0 else "schloss",Implantate.farbe(i) if i >= 0 else Color(Auslage.KNOCHEN,0.4),
+			Implantate.platz_name(p),Auslage.BEKOMMEN if i >= 0 else Auslage.NEUTRAL,16))
+	var stuhl := a.karte("Der Stuhl",tr("Implantate · %d / 3 Steckplätze belegt") % n.teile.size(),"stuhl",Color("c79bff"),drin,false,"09" if n.guthaben > 0 else "")
+	_verbinden(stuhl,menue.bind("stuhl"))
+	g.add_child(stuhl)
+	var zeit := int(b.regie.statistik.zeit)
+	var alarm := tr("Ab 60 Minuten · jetzt %02d:%02d") % [zeit/60,zeit%60]
+	if n.defcon:
+		alarm = "OBSIDIAN" if n.gewonnen else tr("Läuft · der Revisor jagt dich")
+	var k := a.karte("DEFCON 9",alarm,"schaedel",Color("ff4a24"),a.tausch([["schaedel",Color("ff4a24"),tr("Revisor")]],[_p(12000)],false,"",""),false,"",
+		zeit < 3600 and not n.defcon)
+	_verbinden(k,menue.bind("alarm9"))
+	g.add_child(k)
 	if ruf >= 4:
-		_knopf(n.text("VIP · Universalschlüssel","VIP · Master key")+"  /  4800" if n.vip != n.runde() and b.nebenraeume.schluessel_noetig() else "VIP  /  SOLD OUT",_einkauf.bind(9))
-	var lager := n.text("Schmuggel","Contraband")+"  ·  1700  /  "+n.text("Einmal je 5 Wellen","Once per 5 waves")
-	_knopf(lager if n.paket != n.runde() else "SOLD OUT",_einkauf.bind(6))
-	_knopf(n.text("Kopfgeld · 3 Spezialgegner","Bounty · 3 specials")+"  +3200  ·  %d/3" % n.beute,_einkauf.bind(7))
-	_knopf(n.text("Archiv bergen","Recover archive")+("  +25 HP  /  " if n.direktorakte and n.zielpunkt.aktiv else "  +2000  /  ")+(n.zielraum if n.zielpunkt.aktiv else ("SOLD OUT" if n.letzte_lieferung==n.runde() else "TAB")),_einkauf.bind(8))
-	for j in 6:
-		var i := (j+n.runde())%6
-		var tech: String = (n.EN if Sprache.englisch() else n.TECH)[i]
-		var details: String = (n.EN_INFO if Sprache.englisch() else n.DE_INFO)[i]
-		var preis := "✓" if i in n.teile else str(n.preis(i))
-		_knopf(("%s   /   %s   ·   %s" % [tech,preis,details]),_einkauf.bind(i))
+		var weg := n.vip == n.runde() or not b.nebenraeume.schluessel_noetig()
+		k = a.karte("VIP · Universalschlüssel",tr("Ausverkauft") if weg else tr("Öffnet eine Siegeltür"),"schloss",Auslage.GOLD,
+			a.tausch([_p(4800)],[["schloss",Auslage.GOLD,"+1"]],b.konto.stand < 4800,"",""),false,"",weg or b.konto.stand < 4800)
+		_verbinden(k,_einkauf.bind(9))
+		g.add_child(k)
+	var verkauft := n.paket == n.runde()
+	k = a.karte("Schmuggel",tr("Ausverkauft") if verkauft else tr("Einmal je 5 Wellen · Inhalt unbekannt"),"kiste",Auslage.MESSING,
+		a.tausch([_p(1700)],[["kiste",Auslage.MESSING,"?"]],b.konto.stand < 1700,"",""),false,"",verkauft or b.konto.stand < 1700)
+	_verbinden(k,_einkauf.bind(6))
+	g.add_child(k)
+	k = a.karte("Kopfgeld",(tr("Läuft · %d / 3") % n.beute) if n.jagd else tr("Drei Spezialgegner erledigen"),"schaedel",Auslage.KERN,
+		a.tausch([["schaedel",Auslage.KERN,"× 3"]],[_p(3200),["stern",Auslage.STERN,"+2"]],false,"",""))
+	_verbinden(k,_einkauf.bind(7))
+	g.add_child(k)
+	var archiv := tr("Ausverkauft") if n.letzte_lieferung == n.runde() and not n.zielpunkt.aktiv else tr("Kiste im Bunker holen")
+	if n.zielpunkt.aktiv:
+		archiv = n.zielraum
+	var lohn: Array = [["herz",Color("ff6953"),"+25"]] if n.direktorakte and n.zielpunkt.aktiv else [_p(2000),["stern",Auslage.STERN,"+1"]]
+	k = a.karte("Archiv bergen",archiv,"tuer",Auslage.KNOCHEN,a.tausch([["tuer",Auslage.KNOCHEN,tr("Weg")]],lohn,false,"",""))
+	_verbinden(k,_einkauf.bind(8))
+	g.add_child(k)
 
 
 func _einkauf(i: int) -> void:
@@ -873,8 +905,7 @@ func _einkauf(i: int) -> void:
 		n.expedition()
 		menue("null",n.zielraum if n.zielpunkt.aktiv else "SOLD OUT")
 	else:
-		var ok := n.kaufen(i)
-		menue("null",("%d / 3" % n.teile.size()) if ok else n.text("Prüfe Punkte und freie Plätze","Check funds and free slots"),ok)
+		menue("stuhl")
 
 
 func _alarm9() -> void:

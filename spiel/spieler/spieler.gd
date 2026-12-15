@@ -62,6 +62,8 @@ var schub_bis := -1.0            ## Notfallinjektor: bis zu dieser Spielzeit (ta
 var _letzter_treffer := -100.0   ## Spielzeit des letzten Schlags (Panzerplatte)
 var nacht: Langnacht
 var phantom_bis := 0.0
+var drusen_extra := 0            ## Implantat Wünschelrute: so viele Rohkristalle mehr je gebrochener Druse
+var drusen_laerm := 1.0          ## … und mal so viel Lärm beim Brechen
 var gesundheit := Gesundheit.new()
 var granaten := Granaten.new()   ## Handgranaten (G) und Resonanzkerne (Q) am Gürtel
 var haltung := Haltung.new()      ## Waffenhaltung (Waffe._bewegung)

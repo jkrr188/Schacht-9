@@ -89,11 +89,12 @@ func brechen() -> void:
 	Effekte.klang_bei(bunker, Klang.maschine("bruch"), ort, 0.0)
 	Effekte.lichtblitz(bunker, ort, Grubenbau.KRISTALL, 4.0, 6.0, 0.35)
 	Wirkung._funken(bunker, ort, Grubenbau.KRISTALL, 26)
-	Tarnung.locken(get_tree(), ort, LAERM)
+	var sp: Spieler = bunker.spieler if bunker else null
+	Tarnung.locken(get_tree(), ort, LAERM * (sp.drusen_laerm if sp else 1.0))
 	var schicht: Schichtwerk = bunker.schicht if bunker else null
 	if schicht:
 		var vorn := global_basis.z
-		for k in schicht.kristall_fallen(ort, Zweige.DRUSE_KRISTALLE):
+		for k in schicht.kristall_fallen(ort, Zweige.DRUSE_KRISTALLE + (sp.drusen_extra if sp else 0)):
 			k.springen((vorn * 2.2 + Vector3(randf_range(-0.6, 0.6), 1.2, 0)))
 
 

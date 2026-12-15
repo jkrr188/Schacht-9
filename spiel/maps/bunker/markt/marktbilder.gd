@@ -214,6 +214,137 @@ static func zeichnen(ci: CanvasItem, motiv: String, m: Vector2, r: float, f: Col
 			ci.draw_line(_q(m, r, Vector2(0.7, 0)), _q(m, r, Vector2(0.95, 0)), f, b * 1.4, true)
 			for i in 3:
 				ci.draw_arc(_q(m, r, Vector2(0.95, 0)), r * (0.25 + i * 0.18), -0.5, 0.5, 6, Color(f, 0.5 - i * 0.14), b * 0.5, true)
+		# --- Implantate (Der Stuhl) ---
+		"lazarus":
+			var herz := _herz(m + Vector2(0, 0.05) * r, r * 0.86)
+			ci.draw_colored_polygon(herz, hell)
+			_umriss(ci, herz, f, b)
+			ci.draw_polyline(_p(m, r, [Vector2(-0.95, 0.05), Vector2(-0.42, 0.05), Vector2(-0.24, -0.4), Vector2(-0.02, 0.5),
+				Vector2(0.18, -0.12), Vector2(0.3, 0.05), Vector2(0.95, 0.05)]), Color.WHITE.lerp(f, 0.4), b * 0.85, true)
+		"phantom":
+			var geist := PackedVector2Array()
+			for i in 13:
+				geist.append(m + Vector2(0, -0.2) * r + Vector2.from_angle(PI + PI * i / 12.0) * r * 0.62)
+			for i in 7:
+				geist.append(_q(m, r, Vector2(0.62 - i * 0.207, 0.78 + (0.14 if i % 2 == 1 else 0.0))))
+			ci.draw_colored_polygon(geist, Color(f, 0.16))
+			_umriss(ci, geist, Color(f, 0.85), b)
+			for s in [-1.0, 1.0]:
+				ci.draw_colored_polygon(_p(m, r, [Vector2(0.24 * s, -0.3), Vector2(0.12 * s, -0.12), Vector2(0.24 * s, 0.02), Vector2(0.36 * s, -0.12)]), f)
+			for y in [0.28, 0.46]:
+				ci.draw_line(_q(m, r, Vector2(-0.95, y)), _q(m, r, Vector2(-0.7, y)), Color(f, 0.5), b * 0.5, true)
+				ci.draw_line(_q(m, r, Vector2(0.7, y - 0.1)), _q(m, r, Vector2(0.95, y - 0.1)), Color(f, 0.5), b * 0.5, true)
+		"blutreaktor":
+			for i in 8:
+				var a := TAU * i / 8.0
+				ci.draw_line(m + Vector2.from_angle(a) * r * 0.72, m + Vector2.from_angle(a) * r * 0.94, f, b * 1.3, true)
+			ci.draw_arc(m, r * 0.74, 0, TAU, 36, f, b, true)
+			var tropfen := PackedVector2Array([_q(m, r, Vector2(0, -0.56))])
+			for i in 15:
+				tropfen.append(m + Vector2(0, 0.14) * r + Vector2.from_angle(-PI * 0.17 + PI * 1.34 * i / 14.0) * r * 0.32)
+			ci.draw_colored_polygon(tropfen, Color(f, 0.75))
+			_umriss(ci, tropfen, f, b * 0.7)
+		"chronos":
+			var glas := _p(m, r, [Vector2(-0.52, -0.82), Vector2(0.52, -0.82), Vector2(0.08, 0), Vector2(0.52, 0.82), Vector2(-0.52, 0.82), Vector2(-0.08, 0)])
+			ci.draw_colored_polygon(glas, Color(f, 0.12))
+			ci.draw_colored_polygon(_p(m, r, [Vector2(-0.3, -0.52), Vector2(0.3, -0.52), Vector2(0.06, -0.06), Vector2(-0.06, -0.06)]), Color(f, 0.7))
+			ci.draw_colored_polygon(_p(m, r, [Vector2(0, 0.42), Vector2(0.44, 0.74), Vector2(-0.44, 0.74)]), Color(f, 0.7))
+			ci.draw_line(_q(m, r, Vector2(0, 0)), _q(m, r, Vector2(0, 0.42)), Color(f, 0.7), b * 0.5, true)
+			_umriss(ci, glas, f, b)
+			for y in [-0.9, 0.9]:
+				ci.draw_line(_q(m, r, Vector2(-0.72, y)), _q(m, r, Vector2(0.72, y)), f, b * 1.3, true)
+		"schwarzes_herz":
+			var herz := _herz(m + Vector2(0, 0.05) * r, r * 0.92)
+			ci.draw_colored_polygon(herz, Color(0.05, 0.04, 0.04, 0.95))
+			_umriss(ci, herz, f, b)
+			ci.draw_polyline(_p(m, r, [Vector2(0.05, -0.42), Vector2(-0.12, -0.12), Vector2(0.12, 0.12), Vector2(-0.06, 0.44)]), f, b * 0.7, true)
+			ci.draw_circle(_q(m, r, Vector2(-0.38, -0.3)), b * 0.9, Color(f, 0.8))
+		"quantenanker":
+			ci.draw_arc(_q(m, r, Vector2(0, -0.7)), r * 0.18, 0, TAU, 16, f, b, true)
+			ci.draw_line(_q(m, r, Vector2(0, -0.52)), _q(m, r, Vector2(0, 0.84)), f, b * 1.1, true)
+			ci.draw_line(_q(m, r, Vector2(-0.4, -0.3)), _q(m, r, Vector2(0.4, -0.3)), f, b, true)
+			ci.draw_arc(_q(m, r, Vector2(0, 0.24)), r * 0.62, PI * 0.12, PI * 0.88, 18, f, b * 1.1, true)
+			for s in [-1.0, 1.0]:
+				var spitze := _q(m, r, Vector2(0.6 * s, 0.4))
+				ci.draw_colored_polygon(PackedVector2Array([spitze + Vector2(0, -0.26) * r, spitze + Vector2(0.18 * s, 0.02) * r, spitze + Vector2(-0.14 * s, 0.06) * r]), f)
+			for i in 3:
+				ci.draw_arc(m, r * (0.98 - i * 0.0), -PI * 0.95 + i * 0.5, -PI * 0.75 + i * 0.5, 6, Color(f, 0.4), b * 0.5, true)
+		"grubenauge":
+			var auge := PackedVector2Array()
+			for i in 17:
+				auge.append(m + Vector2(cos(PI * i / 16.0) * 0.92, -sin(PI * i / 16.0) * 0.5) * r)
+			for i in range(1, 16):
+				auge.append(m + Vector2(cos(PI + PI * i / 16.0) * 0.92, -sin(PI + PI * i / 16.0) * 0.5) * r)
+			ci.draw_colored_polygon(auge, hell)
+			_umriss(ci, auge, f, b)
+			var raute := _p(m, r, [Vector2(0, -0.34), Vector2(0.24, 0), Vector2(0, 0.34), Vector2(-0.24, 0)])
+			ci.draw_colored_polygon(raute, f)
+			for a in [-PI * 0.75, -PI * 0.5, -PI * 0.25]:
+				ci.draw_line(m + Vector2.from_angle(a) * r * 0.66, m + Vector2.from_angle(a) * r * 0.95, Color(f, 0.6), b * 0.6, true)
+		"akkordlohn":
+			ci.draw_circle(m, r * 0.86, hell)
+			ci.draw_arc(m, r * 0.86, 0, TAU, 40, f, b, true)
+			for i in 4:
+				var x := -0.42 + i * 0.24
+				ci.draw_line(_q(m, r, Vector2(x, -0.4)), _q(m, r, Vector2(x, 0.4)), f, b * 0.9, true)
+			ci.draw_line(_q(m, r, Vector2(-0.6, 0.32)), _q(m, r, Vector2(0.5, -0.32)), Color.WHITE.lerp(f, 0.3), b * 0.9, true)
+		"adrenalin":
+			var dreh := -PI * 0.25
+			var rohr := PackedVector2Array()
+			for p: Vector2 in [Vector2(-0.2, -0.5), Vector2(0.2, -0.5), Vector2(0.2, 0.42), Vector2(-0.2, 0.42)]:
+				rohr.append(m + p.rotated(dreh) * r)
+			ci.draw_colored_polygon(rohr, Color(f, 0.2))
+			var fuell := PackedVector2Array()
+			for p: Vector2 in [Vector2(-0.2, -0.05), Vector2(0.2, -0.05), Vector2(0.2, 0.42), Vector2(-0.2, 0.42)]:
+				fuell.append(m + p.rotated(dreh) * r)
+			ci.draw_colored_polygon(fuell, Color(f, 0.8))
+			_umriss(ci, rohr, f, b)
+			ci.draw_line(m + Vector2(0, -0.5).rotated(dreh) * r, m + Vector2(0, -0.82).rotated(dreh) * r, f, b, true)
+			ci.draw_line(m + Vector2(-0.24, -0.82).rotated(dreh) * r, m + Vector2(0.24, -0.82).rotated(dreh) * r, f, b * 1.2, true)
+			ci.draw_line(m + Vector2(0, 0.42).rotated(dreh) * r, m + Vector2(0, 0.95).rotated(dreh) * r, f, b * 0.5, true)
+			ci.draw_colored_polygon(_p(m, r, [Vector2(0.5, -0.9), Vector2(0.3, -0.5), Vector2(0.45, -0.5), Vector2(0.35, -0.2), Vector2(0.62, -0.62), Vector2(0.47, -0.62)]),
+				Color.WHITE.lerp(f, 0.3))
+		"stahlsehne":
+			for s in [-1.0, 1.0]:
+				var platte := _p(m, r, [Vector2(-0.7, 0.62 * s - 0.1), Vector2(0.7, 0.62 * s - 0.1), Vector2(0.7, 0.62 * s + 0.1), Vector2(-0.7, 0.62 * s + 0.1)])
+				ci.draw_colored_polygon(platte, hell)
+				_umriss(ci, platte, f, b)
+			var feder := PackedVector2Array()
+			for i in 11:
+				feder.append(_q(m, r, Vector2(0.36 if i % 2 == 1 else -0.36, -0.52 + i * 0.104)))
+			feder[0] = _q(m, r, Vector2(0, -0.52))
+			feder[10] = _q(m, r, Vector2(0, 0.52))
+			ci.draw_polyline(feder, f, b * 1.1, true)
+		"splitterhaut":
+			var kern := PackedVector2Array()
+			for i in 6:
+				kern.append(m + Vector2.from_angle(-PI * 0.5 + i * TAU / 6.0) * r * 0.46)
+			ci.draw_colored_polygon(kern, hell)
+			_umriss(ci, kern, f, b)
+			for i in 6:
+				var a := -PI * 0.5 + (i + 0.5) * TAU / 6.0
+				var seite := Vector2.from_angle(a + PI * 0.5) * r * 0.1
+				var fuss := m + Vector2.from_angle(a) * r * 0.42
+				ci.draw_colored_polygon(PackedVector2Array([fuss + seite, m + Vector2.from_angle(a) * r * 0.95, fuss - seite]), Color(f, 0.85))
+		"wuenschelrute":
+			ci.draw_polyline(_p(m, r, [Vector2(-0.62, -0.82), Vector2(0, 0.0), Vector2(0.62, -0.82)]), f, b * 1.1, true)
+			ci.draw_line(_q(m, r, Vector2(0, 0.0)), _q(m, r, Vector2(0, 0.36)), f, b * 1.1, true)
+			var stein := _p(m, r, [Vector2(0, 0.36), Vector2(0.2, 0.56), Vector2(0, 0.95), Vector2(-0.2, 0.56)])
+			ci.draw_colored_polygon(stein, Color(f, 0.55))
+			_umriss(ci, stein, f, b * 0.7)
+			for i in 2:
+				ci.draw_arc(_q(m, r, Vector2(0, 0.62)), r * (0.38 + i * 0.2), -0.2, PI * 0.35, 6, Color(f, 0.5 - i * 0.2), b * 0.5, true)
+				ci.draw_arc(_q(m, r, Vector2(0, 0.62)), r * (0.38 + i * 0.2), PI * 0.65, PI + 0.2, 6, Color(f, 0.5 - i * 0.2), b * 0.5, true)
+		"stuhl":
+			ci.draw_polyline(_p(m, r, [Vector2(-0.3, -0.9), Vector2(-0.42, 0.1), Vector2(0.55, 0.1)]), f, b * 1.2, true)
+			var sitz := _p(m, r, [Vector2(-0.5, 0.02), Vector2(0.62, 0.02), Vector2(0.62, 0.2), Vector2(-0.5, 0.2)])
+			ci.draw_colored_polygon(sitz, hell)
+			_umriss(ci, sitz, f, b)
+			for x in [-0.36, 0.5]:
+				ci.draw_line(_q(m, r, Vector2(x, 0.2)), _q(m, r, Vector2(x, 0.88)), f, b, true)
+			ci.draw_line(_q(m, r, Vector2(-0.2, -0.9)), _q(m, r, Vector2(0.4, -0.9)), f, b * 0.8, true)
+			ci.draw_line(_q(m, r, Vector2(0.3, -0.9)), _q(m, r, Vector2(0.3, -0.62)), f, b * 0.6, true)
+			ci.draw_circle(_q(m, r, Vector2(0.3, -0.56)), r * 0.09, Color.WHITE.lerp(f, 0.4))
 		_:
 			Skillbilder.zeichnen(ci, motiv, m, r, f, b)
 
@@ -304,6 +435,62 @@ static func _buchstabe(ci: CanvasItem, zeichen: String, m: Vector2, hoehe: float
 	var groesse := maxi(6, int(hoehe))
 	var breite := s.get_string_size(zeichen, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse)
 	ci.draw_string(s, m + Vector2(-breite.x * 0.5, groesse * 0.36), zeichen, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse, f)
+
+
+## Herzform um m, groesse = halbe Breite.
+static func _herz(m: Vector2, groesse: float) -> PackedVector2Array:
+	var aus := PackedVector2Array()
+	for i in 32:
+		var t := TAU * i / 32.0
+		aus.append(m + Vector2(16.0 * pow(sin(t), 3), -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))) / 17.0 * groesse)
+	return aus
+
+
+## Der Körper am Stuhl: Umriss eines Menschen und drei Steckplätze (Kopf, Herz, Hand). belegt: Platz → [motiv, farbe, stufe]
+## (fehlt = frei). puls 0 … 1 lässt die belegten Plätze atmen.
+static func koerper(ci: CanvasItem, rechteck: Rect2, belegt: Dictionary, puls: float, schrift: Font) -> void:
+	var h := rechteck.size.y
+	var m := rechteck.position + Vector2(rechteck.size.x * 0.5, 0)
+	var linie := Color(0.9, 0.86, 0.76, 0.32)
+	var flaeche := Color(0.9, 0.86, 0.76, 0.05)
+	var kopf := m + Vector2(0, h * 0.14)
+	ci.draw_circle(kopf, h * 0.085, flaeche)
+	ci.draw_arc(kopf, h * 0.085, 0, TAU, 32, linie, 2.0, true)
+	var rumpf := PackedVector2Array()
+	for p: Vector2 in [Vector2(-0.05, 0.235), Vector2(0.05, 0.235), Vector2(0.05, 0.26), Vector2(0.19, 0.29), Vector2(0.23, 0.33),
+			Vector2(0.27, 0.62), Vector2(0.21, 0.63), Vector2(0.17, 0.4), Vector2(0.15, 0.62), Vector2(0.15, 0.97), Vector2(0.03, 0.97),
+			Vector2(0.0, 0.66), Vector2(-0.03, 0.97), Vector2(-0.15, 0.97), Vector2(-0.15, 0.62), Vector2(-0.17, 0.4), Vector2(-0.21, 0.63),
+			Vector2(-0.27, 0.62), Vector2(-0.23, 0.33), Vector2(-0.19, 0.29), Vector2(-0.05, 0.26)]:
+		rumpf.append(m + p * h)
+	ci.draw_colored_polygon(rumpf, flaeche)
+	_umriss(ci, rumpf, linie, 2.0)
+	# feine Leitungen vom Rückgrat zu den Plätzen
+	var orte := {"kopf": kopf + Vector2(h * 0.04, -h * 0.01), "herz": m + Vector2(-h * 0.06, h * 0.37), "hand": m + Vector2(h * 0.24, h * 0.63)}
+	var mark := m + Vector2(0, h * 0.45)
+	for p: String in orte:
+		var ziel: Vector2 = orte[p]
+		var an := belegt.has(p)
+		var f: Color = (belegt[p][1] as Color) if an else Color(0.9, 0.86, 0.76, 0.3)
+		ci.draw_line(mark, ziel, Color(f, 0.45 if an else 0.15), 1.5, true)
+		var r := h * 0.062
+		if an:
+			ci.draw_circle(ziel, r * (1.7 + 0.25 * puls), Color(f, 0.1 + 0.08 * puls))
+			ci.draw_circle(ziel, r * 1.15, Color(0.04, 0.05, 0.06, 0.95))
+			zeichnen(ci, String(belegt[p][0]), ziel, r * 0.95, f, maxf(1.4, r * 0.14))
+			if int(belegt[p][2]) >= 2:
+				_buchstabe(ci, "II", ziel + Vector2(r * 1.15, r * 1.05), r * 0.8, f, schrift)
+		else:
+			ci.draw_circle(ziel, r * 1.15, Color(0.04, 0.05, 0.06, 0.9))
+			for i in 8:
+				var a := TAU * i / 8.0
+				ci.draw_arc(ziel, r * 1.15, a, a + TAU / 16.0, 3, f, 2.0, true)
+		ci.draw_arc(ziel, r * 1.15, 0, TAU, 24, Color(f, 0.9 if an else 0.0), 2.0, true)
+		var name := Sprache.t(String(Implantate.PLATZ_NAME[p])).to_upper()
+		var groesse := maxi(8, int(h * 0.04))
+		var breite := schrift.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x
+		var links := p == "herz"
+		var stelle := ziel + Vector2(-r * 1.6 - breite if links else r * 1.6, groesse * 0.36)
+		ci.draw_string(schrift, stelle, name, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse, Color(f, 0.95) if an else Color(0.9, 0.86, 0.76, 0.45))
 
 
 static func _q(m: Vector2, r: float, p: Vector2) -> Vector2:
