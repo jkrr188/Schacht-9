@@ -29,8 +29,9 @@ extends SceneTree
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
-##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde|farben|druck (Klub 09:
-##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde, Rot oder Schwarz, Grubendruck)
+##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde (Klub 09:
+##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde)
+##            saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued (Bajos Spielsaal, saalzug=1 mitten im Spiel)
 ##            boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse (Tiefe Börse, toruhr=45 stellt die Tor-Uhr)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
 ##            nahkampf=feueraxt (Nahkampfwaffe für V, Kennung aus Nahkampf.ALLE) · hieb=0.3 (mitten im Schlag anhalten: Anteil
@@ -185,6 +186,51 @@ func _init() -> void:
 		get_root().get_texture().get_image().save_png("%s/boerse_%s.png" % [ordner,wahl.boerse])
 		quit()
 		return
+	if wahl.has("saal") and szene is Bunker:
+		# Bajos Spielsaal (markt/spielsaal/saalbau.gd): saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued, saalzug=1 mitten im Spiel
+		var b := szene as Bunker
+		var saal := b.nebenraeume.boerse.saal
+		var zug := wahl.has("saalzug")
+		saal.tuer.oeffnen(not wahl.saal == "tuer" or not zug)
+		var blicke := {
+			"tuer": [saal.tuer.global_position + saal.tuer.global_basis.z * 4.2 + saal.tuer.global_basis.x * 1.6, saal.tuer.global_position + Vector3(0, 1.5, 0)],
+			"eingang": [saal.tuer.global_position - saal.tuer.global_basis.z * 3.4, saal.poker_mitte + Vector3(0, 0.9, 0)],
+			"poker": [saal.poker_mitte + Vector3(3.2, 0, 1.6), saal.poker_mitte + Vector3(-0.6, 0.9, 0)],
+			"blackjack": [saal.blackjack_mitte + Vector3(-0.6, 0, -2.8), saal.blackjack_mitte + Vector3(0, 0.9, 0.3)],
+			"rad": [saal.rad.global_position + Vector3(0.8, 0, 2.6), saal.rad.global_position + Vector3(0, 1.4, 0)],
+			"kessel": [saal.kessel.global_position + Vector3(0.9, 0, 2.1), saal.kessel.global_position + Vector3(0, 1.3, 0)],
+			"aufzug": [saal.aufzug.global_position + Vector3(2.9, 0, 0.9), saal.aufzug.global_position + Vector3(0, 1.2, 0)],
+			"sued": [saal.rad.global_position + Vector3(-1.0, 0.3, 1.2), saal.blackjack_mitte + Vector3(-3.0, 0.8, 0)]}
+		var blick: Array = blicke.get(String(wahl.saal), blicke.poker)
+		_quest_hin(spieler, blick[0], blick[1])
+		b.schicht.kristalle = 40
+		if zug:
+			match String(wahl.saal):
+				"rad":
+					for f: String in ["rot", "rot", "rot", "rot", "gruen", "schwarz", "schwarz"]:
+						saal.rad.setzen(f)
+					saal.rad.drehen()
+				"kessel":
+					for i in 4:
+						saal.kessel.waehlen()
+					saal.kessel.wurf_fest = 1.0
+					saal.kessel.anheizen()
+					saal.kessel.zeit = Saalplan.KESSEL_ZEIT * 0.86
+				"aufzug":
+					saal.aufzug.waehlen()
+					saal.aufzug.wurf_fest = 100
+					saal.aufzug.bestellen()
+		var warten := float(wahl.get("warte", 8.0 if wahl.saal == "aufzug" else (1.4 if wahl.saal == "tuer" else 0.6)))
+		for i in roundi(warten * 60.0):
+			await process_frame
+			if zug and wahl.saal == "aufzug" and saal.aufzug._deckel.rotation.x < deg_to_rad(-100.0):
+				Engine.time_scale = 0.0   # langsame Bilder: anhalten, bevor die Klappe wieder zufällt
+				for j in 3:
+					await process_frame
+				break
+		get_root().get_texture().get_image().save_png("%s/saal_%s%s.png" % [ordner, wahl.saal, "_zug" if zug else ""])
+		quit()
+		return
 	if wahl.has("markt") and szene is Bunker:
 		var b := szene as Bunker
 		var m := b.nebenraeume._ziel("markt")
@@ -196,18 +242,13 @@ func _init() -> void:
 			b.schicht.kristalle = 6
 			k.ruf = 4
 			k.los.seed = 9
-			var casino: bool = wahl.markt in ["casino", "blackjack", "farben", "druck", "runde"]
+			var casino: bool = wahl.markt in ["casino", "blackjack", "runde"]
 			k.betreten(spieler,"casino" if casino else "bajo")
 			match String(wahl.markt):
 				"hinterzimmer": k._hinten()
 				"waren", "jobs": k.menue(wahl.markt)
 				"tauschtisch": k._tausch()
 				"blackjack": k._geben()
-				"farben": k._farben()
-				"druck":
-					k._druck()
-					k.grenze = 99.0
-					k._process(5.6)
 				"runde":
 					k._geben()
 					k._halten()

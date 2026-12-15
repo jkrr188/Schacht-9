@@ -315,6 +315,12 @@ func _stil(raum: Dictionary) -> Dictionary:
 		"markt":                       # Tiefe Börse im alten Wetterschacht: rußiger Klinker über geteertem Beton
 			return {"wand": Stoffe.ziegel(Color(0.2, 0.1, 0.08)), "sockel": Stoffe.schalbeton(Color(0.2, 0.2, 0.19)), "hoehe": 1.2, "streifen": false,
 				"decke": Stoffe.metall(Color(0.07, 0.07, 0.075), 0.8, 0.5)}
+		"spielsaal":                   # Bajos Spielsaal im alten Lohntresor: dunkle Täfelung, darüber flaschengrüner Putz
+			return {"wand": Stoffe.putz(Color(0.11, 0.23, 0.16)), "sockel": Stoffe.taefelung(Color(0.3, 0.16, 0.08)), "hoehe": 1.5, "streifen": false,
+				"decke": Stoffe.farbe(Color(0.05, 0.045, 0.04), 0.9)}
+		"tresorgang":                  # Laibung des Tresors: Panzerstahl
+			return {"wand": Stoffe.paneel(Color(0.2, 0.21, 0.2), 1.0, 0.45, 0.7), "sockel": null, "hoehe": 0.0, "streifen": false,
+				"decke": Stoffe.paneel(Color(0.13, 0.14, 0.14), 1.0, 0.5, 0.6)}
 		"empfang":
 			return {"wand": Stoffe.beton(Color(0.5, 0.46, 0.38), 0.6, 0.3), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.7, "streifen": true}
 		"konferenz", "gang_konferenz":

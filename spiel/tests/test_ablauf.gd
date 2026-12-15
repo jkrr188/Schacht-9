@@ -1513,6 +1513,7 @@ func teste_nebenraeume_allein() -> void:
 	pruefe(await warte_bis(func(): return sp.platz == null,9.0) and sp.position.distance_to(markt+Boersenbau.ANKUNFT)<2,"Fahrt in den Markt")
 	await teste_klub(b)
 	await teste_boerse(b)
+	await teste_spielsaal(b)
 	teste_notnetz(b)
 	var laden := n.reliquien
 	var alt := laden.zuletzt
@@ -2951,7 +2952,7 @@ func teste_zeche(b: Bunker) -> void:
 		if BunkerPlan.etage_von(ort.y) != 1 or ort.y > Werk.KANAL_Y - 1.0:
 			continue   # im Wetterkanal: dorthin kommt man über die Leiter
 		var markt := BunkerPlan.raum("markt")
-		var im_markt: bool = (markt.rechteck as Rect2).has_point(Vector2(ort.x,ort.z)) and ort.y >= markt.y
+		var im_markt: bool = b.nebenraeume._im_markt(ort)   # Halle, Tresorgang und Spielsaal liegen gleich hoch
 		var boden := Vector3(ort.x, markt.y if im_markt else BunkerPlan.ETAGE_HOEHE, ort.z)
 		var nah := NavigationServer3D.map_get_closest_point(karte, boden)
 		pruefe(Vector2(nah.x - boden.x, nah.z - boden.z).length() < 1.4 and absf(nah.y - boden.y) < 1.0, "Kaufpunkt „%s“ in der Zeche ist erreichbar (%s, %.2f m)" % [k.text, ort, Vector2(nah.x - boden.x, nah.z - boden.z).length()])
@@ -7671,22 +7672,15 @@ func teste_klub(b: Bunker) -> void:
 	pruefe(k.stand == 0, "Markt zählt nicht zur Brecherhalle")
 	k.auftrag = -1
 	root.size = Vector2i(800,450)
-	await _am_tisch(b,markt+Boersenbau.SPIELTISCH+Vector3(1.75,0,0),markt+Boersenbau.SPIELTISCH+Vector3(0,0.82,0),b.nebenraeume.casino)
+	var tisch := b.nebenraeume.casino
+	b.nebenraeume.boerse.saal.tuer.oeffnen(true)
+	await _am_tisch(b,tisch.global_position+tisch.global_basis.z*1.5+Vector3(0,-0.95,0),tisch.global_position,tisch)
 	punkte = b.konto.stand
 	b.schicht.kristalle = 12
 	await _klub_klick(b,"Blackjack")
 	pruefe(k.hand.size()==2 and k.stapel.size()==48 and b.konto.stand==punkte and b.schicht.kristalle==12-Boerse.BLACKJACK_EINSATZ,"Blackjack gibt vier Karten, gesetzt wird in Kristallen")
 	await _klub_klick(b,"Halten")
 	pruefe(k.hand.is_empty(),"Blackjack rechnet ab")
-	await _klub_klick(b,"Rot oder Schwarz")
-	await _klub_klick(b,"Schwarz")
-	b.schicht.kristalle = 8
-	await _klub_klick(b,"Versiegelte Kiste")
-	pruefe(b.schicht.kristalle>=8-Boerse.KISTE_EINSATZ+1,"Kiste kostet Kristalle und liefert welche")
-	await _klub_klick(b,"Grubendruck")
-	pruefe(k.einsatz==1,"Druck gestartet")
-	await _klub_klick(b,"Druck ablassen")
-	pruefe(k.einsatz==0,"Druck abgerechnet")
 	await _klub_klick(b,"Schließen")
 	pruefe(not k.rahmen.visible,"Menü gibt Eingabe frei")
 	await _klub_bilder(b)
@@ -7735,7 +7729,7 @@ func _klub_bilder(b: Bunker) -> void:
 		await process_frame
 		var reste := _reste(k)
 		pruefe(reste.is_empty(),"Klub %s auf Englisch (%s)" % [wo,reste])
-	for zug: Callable in [k._geben,k._halten,k._farben,k._druck,k._stopp,k._tausch]:
+	for zug: Callable in [k._geben,k._halten,k._tausch]:
 		zug.call()
 		await process_frame
 		var reste := _reste(k)
@@ -7830,6 +7824,93 @@ func teste_boerse(b: Bunker) -> void:
 	pruefe(not uhr.gesperrt() and is_equal_approx(uhr.rest, Boerse.TOR_ZEIT), "die nächste Welle zieht die Uhr neu auf")
 	b.regie.laeuft = laeuft
 	_spieler_hin(sp, m + Boersenbau.ANKUNFT, 1.0, false)
+	await warte(0.2)
+
+
+## Bajos Spielsaal (markt/spielsaal/): Die Tresortür sperrt, bis sie aufgeht; Grubenrad, Druckkessel und Schmuggelaufzug
+## nehmen und zahlen Rohkristalle wie in Saalplan; die Geber schauen dem Spieler nach (Zahlen prüft test_logik).
+func teste_spielsaal(b: Bunker) -> void:
+	var n := b.nebenraeume
+	var saal := n.boerse.saal
+	var sp := b.spieler
+	var tuer := saal.tuer
+	pruefe(BunkerPlan.etage_von(BunkerPlan.raum("spielsaal").y) == 1 and BunkerPlan.bereich_von(saal.poker_mitte + Vector3.UP) == BunkerPlan.HAENGEBANK,
+		"der Saal liegt auf der Zeche, im Bereich der Hängebank")
+	pruefe(n._im_markt(saal.poker_mitte + Vector3.UP) and n._im_markt(tuer.global_position - tuer.global_basis.z * 1.0 + Vector3.UP),
+		"Saal und Tresorgang zählen zur Börse (Tor-Uhr, Ausgänge)")
+	pruefe(saal.geber.size() == 2 and saal.gaeste.size() == 2 and saal.sessel.size() == 4, "zwei Geber, zwei Stammgäste, vier Sessel")
+	# Tresortür: zu sperrt sie, offen ist der Weg frei
+	tuer.offen = false
+	tuer.oeffnet = false
+	tuer.griff.aktiv = true
+	tuer._sperre.collision_layer = 1
+	tuer.fluegel.rotation.y = 0.0
+	await physics_frame
+	var raum := b.get_world_3d().direct_space_state
+	var von := tuer.global_position + tuer.global_basis.z * 1.5 + Vector3.UP
+	var nach := tuer.global_position - tuer.global_basis.z * 1.5 + Vector3.UP
+	pruefe(not raum.intersect_ray(PhysicsRayQueryParameters3D.create(von, nach, 1)).is_empty(), "die Tresortür sperrt den Gang")
+	await _am_tisch(b, tuer.global_position + tuer.global_basis.z * 1.6, tuer.griff.global_position, tuer.griff)
+	pruefe(await warte_bis(func(): return tuer.offen and absf(tuer.fluegel.rotation_degrees.y - Tresortuer.OFFEN) < 1.0, 5.0), "Handrad, Riegel, der Flügel schwenkt auf")
+	await physics_frame
+	pruefe(raum.intersect_ray(PhysicsRayQueryParameters3D.create(von, nach, 1)).is_empty(), "offen ist der Gang frei")
+	# Grubenrad
+	var rad := saal.rad
+	b.schicht.kristalle = 30
+	await _am_tisch(b, rad.global_position + rad.global_basis.z * 1.8, rad.mulden[0].global_position, rad.mulden[0])
+	pruefe(int(rad.einsaetze.get("rot", 0)) == 1 and b.schicht.kristalle == 29, "die rote Mulde nimmt einen Kristall")
+	rad.setzen("rot")
+	rad.setzen("rot")
+	rad.setzen("gruen")
+	pruefe(rad.summe() == 4 and b.schicht.kristalle == 26 and rad._stapel["rot"].get_child_count() == 3, "Chips liegen auf den Mulden")
+	rad.wurf_fest = 1.5 / Saalplan.RAD_FELDER
+	rad.drehen()
+	pruefe(rad.laeuft and rad.mulden[0].hindernis(sp) != "" and rad.anwerfen.hindernis(sp) != "", "solange das Rad läuft, setzt niemand")
+	pruefe(await warte_bis(func(): return not rad.laeuft, Saalplan.RAD_DAUER + 2.0), "das Rad läuft aus")
+	pruefe(Saalplan.feld_bei(rad.winkel) == 1 and b.schicht.kristalle == 32 and rad.summe() == 0 and rad._stapel["rot"].get_child_count() == 0,
+		"Rot fällt: doppelt zurück, Grün ist weg (%d)" % b.schicht.kristalle)
+	b.schicht.kristalle = 100
+	for i in 7:
+		rad.setzen("schwarz")
+	pruefe(rad.summe() == 20 and b.schicht.kristalle == 80 and rad.mulden[1].hindernis(sp) != "", "höchstens 20 ◆ je Runde")
+	rad.setzen("schwarz")
+	pruefe(rad.summe() == 1 and b.schicht.kristalle == 99, "danach von vorn, der Rest kommt zurück")
+	rad.wurf_fest = 0.5 / Saalplan.RAD_FELDER
+	rad.drehen()
+	await warte_bis(func(): return not rad.laeuft, Saalplan.RAD_DAUER + 2.0)
+	pruefe(Saalplan.rad_farbe(Saalplan.feld_bei(rad.winkel)) == "gruen" and b.schicht.kristalle == 99, "Grün fällt: Schwarz verliert")
+	# Druckkessel
+	var kessel := saal.kessel
+	b.schicht.kristalle = 20
+	for i in 4:
+		kessel.waehlen()
+	pruefe(kessel.einsatz == 10, "Einsatz am Kessel in Stufen (2, 4, 6, 10)")
+	kessel.wurf_fest = 1.0
+	await _am_tisch(b, kessel.global_position + kessel.global_basis.z * 1.7, kessel.hahn.global_position, kessel.hahn)
+	pruefe(kessel.laeuft and b.schicht.kristalle == 10, "Anheizen nimmt den Einsatz")
+	await warte(Saalplan.KESSEL_ZEIT * 0.8)
+	pruefe(kessel.druck() > 0.75 and kessel.druck() < 0.9, "der Druck steigt in Spielzeit (%.2f)" % kessel.druck())
+	kessel.ablassen()
+	pruefe(not kessel.laeuft and b.schicht.kristalle == 26, "bei 80 %% abgelassen: ×1,6 (%d)" % b.schicht.kristalle)
+	kessel.wurf_fest = 0.0
+	kessel.anheizen()
+	pruefe(await warte_bis(func(): return not kessel.laeuft, Saalplan.KESSEL_ZEIT) and b.schicht.kristalle == 16, "das Ventil fliegt: Einsatz weg")
+	# Schmuggelaufzug
+	var aufzug := saal.aufzug
+	b.schicht.kristalle = 10
+	aufzug.waehlen()
+	aufzug.waehlen()
+	aufzug.wurf_fest = 100
+	await _am_tisch(b, aufzug.global_position + aufzug.global_basis.z * 1.7, aufzug.hebel.global_position, aufzug.hebel)
+	pruefe(aufzug.laeuft and b.schicht.kristalle == 6 and aufzug._kiste.visible, "die Kiste ist bestellt (4 ◆)")
+	pruefe(await warte_bis(func(): return not aufzug.laeuft, 8.0) and b.schicht.kristalle == 16 and not aufzug._kiste.visible, "×2,5: zehn Kristalle in der Kiste")
+	# Geber schauen dem Spieler nach
+	var g: Geber = saal.geber[0]
+	_spieler_hin(sp, g.global_position + g.global_basis.z * 1.5 + g.global_basis.x * 1.5, 1.0, false)
+	await warte(1.5)
+	pruefe(g.kopf.rotation.y > 0.35, "der Geber dreht den Kopf zum Spieler (%.2f)" % g.kopf.rotation.y)
+	b.schicht.kristalle = 7
+	_spieler_hin(sp, n._ziel("markt") + Boersenbau.ANKUNFT, 1.0, false)
 	await warte(0.2)
 
 

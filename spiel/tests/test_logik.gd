@@ -29,7 +29,6 @@ func _alle() -> void:
 	pruefe(handel.auszahlung([10,9,3],[10,6,9],250)==0,"Spieler zuerst überkauft")
 	pruefe(handel.ruf(3)==1 and handel.ruf(4)==2 and handel.ruf(90)==5,"Rufstufen")
 	pruefe(handel.faelschung(0,0.1) and not handel.faelschung(5,0.0),"Vertrauen schützt vor Fälschungen")
-	pruefe(handel.kiste(60)==1 and handel.kiste(61)==2 and handel.kiste(93)==5,"Schmuggelkisten")
 	var pistole: WaffenDaten = load("res://waffen/daten/dienstpistole.tres")
 	teste_schaden(pistole)
 	teste_magazin(pistole)
@@ -53,6 +52,7 @@ func _alle() -> void:
 	teste_anzugraum()
 	teste_schleusen()
 	teste_boerse()
+	teste_saalplan()
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
@@ -3483,6 +3483,47 @@ func teste_chor() -> void:
 		pruefe(Englisch.TEXTE.has(String(Chorwerk.FUNK[kennung])), "Lejlas Funk „%s“ hat eine englische Zeile" % kennung)
 
 
+## Bajos Spielsaal (maps/bunker/markt/spielsaal/saalplan.gd): Einsätze 1–20 Kristalle, jedes Gerät mit Hausvorteil.
+func teste_saalplan() -> void:
+	pruefe(Saalplan.naechster_einsatz(0) == 1 and Saalplan.naechster_einsatz(3) == 5 and Saalplan.naechster_einsatz(20) == 1
+		and Saalplan.naechster_einsatz(5, 7) == 1 and Saalplan.naechster_einsatz(0, 0) == 0, "Einsatz in Stufen bis 20, dann von vorn, nie mehr als da ist")
+	pruefe(Saalplan.naechster_einsatz(0, 20, Saalplan.KESSEL_STUFEN) == 2 and Saalplan.naechster_einsatz(0, 1, Saalplan.KESSEL_STUFEN) == 0,
+		"Kessel und Kiste fangen bei 2 an")
+	for stufen: Array in [Saalplan.STUFEN, Saalplan.KESSEL_STUFEN, Saalplan.KISTE_EINSAETZE]:
+		pruefe(int(stufen[0]) >= Saalplan.EINSATZ_MIN and int(stufen[-1]) == Saalplan.EINSATZ_MAX, "jede Leiter von Einsätzen endet bei 20")
+	# Grubenrad: 9 rot, 9 schwarz, 2 grün; Quoten 2 und 9 → 90 %
+	var zahl := {"rot": 0, "schwarz": 0, "gruen": 0}
+	for f in Saalplan.RAD_FELDER:
+		zahl[Saalplan.rad_farbe(f)] += 1
+		pruefe(Saalplan.feld_bei(Saalplan.rad_winkel(f)) == f and Saalplan.feld_bei(Saalplan.rad_winkel(f) + 8.5) == f
+			and Saalplan.feld_bei(Saalplan.rad_winkel(f) - 8.5) == f, "Feld %d steht unter dem Zeiger, auch knapp neben der Mitte" % f)
+	pruefe(zahl.rot == 9 and zahl.schwarz == 9 and zahl.gruen == 2, "Rad: 9 rot, 9 schwarz, 2 grün (%s)" % zahl)
+	for farbe: String in Saalplan.RAD_FARBEN:
+		pruefe(Saalplan.rad_erwartung(farbe) < 0.95 and Saalplan.rad_erwartung(farbe) > 0.8, "Rad: %s gibt im Schnitt %.2f zurück" % [farbe, Saalplan.rad_erwartung(farbe)])
+	pruefe(Saalplan.rad_auszahlung({"rot": 5, "gruen": 2}, 1) == 10 and Saalplan.rad_auszahlung({"rot": 5, "gruen": 2}, 0) == 18
+		and Saalplan.rad_auszahlung({"rot": 5}, 2) == 0, "Rad zahlt nur die Farbe, die fällt")
+	pruefe(Saalplan.rad_feld(0.0) == 0 and Saalplan.rad_feld(0.999) == 19 and Saalplan.rad_feld(1.0) == 19, "Wurf 0 bis 1 trifft jedes Feld")
+	# Druckkessel: jede Strategie unter 92 %
+	var bestes := 0.0
+	for i in 101:
+		bestes = maxf(bestes, Saalplan.kessel_erwartung(i / 100.0, 10))
+	pruefe(bestes < 0.92 and bestes > 0.75, "Kessel: auch die beste Strategie gibt im Schnitt höchstens %.2f zurück" % bestes)
+	pruefe(Saalplan.kessel_auszahlung(10, 0.3) == 5 and Saalplan.kessel_auszahlung(10, 0.76) == 16 and Saalplan.kessel_auszahlung(10, 0.95) == 38
+		and Saalplan.kessel_auszahlung(2, 0.5) == 1, "Kessel: Bögen 0,5 / 0,8 / 1,6 / 3,8")
+	pruefe(is_equal_approx(Saalplan.kessel_grenze(0.0), Saalplan.KESSEL_PLATZT_AB) and is_equal_approx(Saalplan.kessel_grenze(1.0), 1.0)
+		and is_equal_approx(Saalplan.kessel_zeiger(0.0), 120.0) and is_equal_approx(Saalplan.kessel_zeiger(1.0), -120.0), "Ventil und Zeiger")
+	# Kiste: im Schnitt 82 %, nie leer
+	for e: int in Saalplan.KISTE_EINSAETZE:
+		pruefe(Saalplan.kiste_erwartung(e) < 0.9 and Saalplan.kiste_inhalt(e, 1) >= 1, "Kiste mit %d ◆: im Schnitt %.2f zurück, nie leer" % [e, Saalplan.kiste_erwartung(e)])
+	pruefe(Saalplan.kiste_inhalt(2, 60) == 1 and Saalplan.kiste_inhalt(2, 61) == 2 and Saalplan.kiste_inhalt(2, 100) == 5 and Saalplan.kiste_inhalt(20, 100) == 50,
+		"Kiste: halb, gleich oder zweieinhalbfach")
+	# Sitze am Pokertisch schauen zum Tisch
+	for i in Saalplan.SITZE.size():
+		var s: Vector3 = Saalplan.SITZE[i]
+		var blick := Basis(Vector3.UP, deg_to_rad(Saalplan.sitz_dreh(i))) * Vector3.BACK
+		pruefe(blick.dot(-s.normalized()) > 0.5, "Sitz %d schaut zum Tisch" % i)
+
+
 ## Tiefe Börse (maps/bunker/markt/boerse.gd): Tor-Uhr.
 func teste_boerse() -> void:
 	pruefe(Boerse.uhrtext(240.0) == "4:00" and Boerse.uhrtext(59.2) == "1:00" and Boerse.uhrtext(9.0) == "0:09" and Boerse.uhrtext(-3.0) == "0:00", "Anzeige der Tor-Uhr")
@@ -3523,7 +3564,6 @@ func teste_boerse() -> void:
 	# Schlüssel, Ruf und Casino in Kristallen
 	pruefe(Boerse.KAMMER_KRISTALLE == 6 and Boerse.SCHLUESSEL_WERT == 2 and Boerse.SCHLUESSEL_WERT * Boerse.SCHLUESSEL_FUNDE <= 10 and Boerse.HINTERZIMMER == 8,
 		"Siegelkammer 6 Kristalle, alte Schlüsselfunde geben zusammen höchstens 10, Hinterzimmer 8")
-	pruefe(Boerse.FARBE_GEWINN * 0.5 < Boerse.FARBE_EINSATZ and 0.6 * 1 + 0.32 * 2 + 0.08 * 5 < Boerse.KISTE_EINSATZ, "im Casino gewinnt auf Dauer die Bank")
 	var handel := preload("res://maps/bunker/markt/handel.gd")
 	pruefe(float(handel.angebot(5, 0)) / handel.angebot(0, 0) <= 1.15, "Ruf hebt Bajos Preis um höchstens 15 %")
 	# Die Grube

@@ -32,7 +32,7 @@ const Notnetz := preload("res://maps/bunker/markt/notnetz.gd")
 var notnetz: Notnetz
 var tresen: Kaufpunkt
 var boerse: Boersenbau
-var casino: Kaufpunkt
+var casino: Kaufpunkt   ## Blackjack im Spielsaal (Saalbau.blackjack)
 var rueckpunkt: Kaufpunkt
 var einlass: Kaufpunkt
 var korb: Platz
@@ -533,7 +533,7 @@ func _markt() -> void:
 	for x in [8.5,10.3,17.7,19.5]:
 		bau.block(_wand("s",x,3.9),Vector3(0.22,7.8,0.35),_stahl,false)
 	_leuchtkasten("KLUB 09    /    FREIHAFEN",_wand("s",14,7.28),Vector3.FORWARD,8,TUERKIS,0.72)
-	# Die Halle selbst baut Boersenbau (markt/): Tor, Grube, Buden, Stuhl, Kopfgeld, Tresortür, Lichterketten.
+	# Die Halle selbst baut Boersenbau (markt/): Tor, Grube, Buden, Stuhl, Kopfgeld, Tresortür mit Spielsaal, Lichterketten.
 	boerse = Boersenbau.new(bunker)
 	boerse.bauen(self)
 	_in("markt")
@@ -550,32 +550,6 @@ func _einlass_frei(sp: Spieler) -> String:
 	if grund == "" and boerse.uhr.gesperrt():
 		return "Tor zu · ab nächster Welle"
 	return grund
-
-
-## Mitte des Filzes statt eines schwebenden Punkts am Rand. Von allen Seiten bedienbar.
-func _spieltisch(tisch: Vector3) -> void:
-	_req("pokertisch",tisch,0,{},false,Vector3(0.65,1,0.65))
-	_klotz(tisch,Vector3(1.48,0.86,1.48))
-	_schein(tisch+Vector3.UP*2.35,Color("ffb065"),1.65,3.8)
-	var schild := tisch+Vector3.UP*2.58
-	for x in [-0.62,0.62]:
-		bau.block(schild+Vector3(0,1,x),Vector3(0.018,2,0.018),_stahl,false)
-	for n in [Vector3.RIGHT,Vector3.LEFT]:
-		_leuchtkasten("CASINO   /   21",schild,n,1.74,GLUT,0.32)
-	var weiss := Stoffe.farbe(Color("eee4cb"))
-	var rot := Stoffe.farbe(Color("8f2823"))
-	for j in 3:
-		var winkel := TAU*j/3.0
-		var basis := Basis(Vector3.UP,winkel)
-		for i in 2:
-			var karte := tisch+basis*Vector3(0.12*i,0.85,0.57)
-			bau.block(karte,Vector3(0.092,0.005,0.15),weiss,false,rad_to_deg(winkel)+i*9,false)
-			bau.block(karte+Vector3.UP*0.004,Vector3(0.04,0.005,0.04),rot if i else _dunkel,false,45,false)
-		for i in 3:
-			bau.block(tisch+basis*Vector3(-0.2+i*0.074,0.87+i*0.012,0.6),Vector3(0.066,0.05+i*0.024,0.066),rot if i else weiss,false)
-	casino = _punkt(tisch + Vector3.UP*0.96,Sprache.t("Casino · Karten und Schmuggel"))
-	casino.reichweite = 2.85
-	casino.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp,"casino"))
 
 
 func _ausgang(x: float, titel: String, ziel: Vector3, gebiet: int) -> void:
@@ -702,8 +676,20 @@ func sperrpunkte(ort: Vector3) -> Array[Vector3]:
 
 
 func _im_markt(ort: Vector3) -> bool:
-	var markt := BunkerPlan.raum("markt")   # über der Halle liegt die Chefetage: auch die Höhe zählt
-	return ort.y > float(markt.y) - 0.7 and ort.y < float(markt.y) + float(markt.hoehe) and (markt.rechteck as Rect2).has_point(Vector2(ort.x, ort.z))
+	return _in_raeumen(ort, ["markt", "tresorgang", "spielsaal"])
+
+
+## Steht der Ort in Bajos Spielsaal (hinter der Tresortür)?
+func im_saal(ort: Vector3) -> bool:
+	return _in_raeumen(ort, ["spielsaal"])
+
+
+func _in_raeumen(ort: Vector3, namen: Array) -> bool:
+	for name: String in namen:   # über der Halle liegt die Chefetage: auch die Höhe zählt
+		var r := BunkerPlan.raum(name)
+		if ort.y > float(r.y) - 0.7 and ort.y < float(r.y) + float(r.hoehe) and (r.rechteck as Rect2).grow(0.45).has_point(Vector2(ort.x, ort.z)):
+			return true
+	return false
 
 
 func _seite(sp: Spieler, innen: bool) -> String:

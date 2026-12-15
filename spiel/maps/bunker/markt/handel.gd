@@ -24,16 +24,8 @@ static func ruf(handel: int) -> int:
 	return mini(5, floori(handel / 2.0))
 
 
-static func druck(t: float, tempo: float) -> int:
-	return floori(100.0 * pow(clampf(t / tempo,0,1),1.26))
-
-
 static func faelschung(stufe: int, wurf: float) -> bool:
 	return wurf < maxf(0.0,0.12-0.025*stufe)
-
-
-static func kiste(wurf: int) -> int:
-	return 1 if wurf<=60 else (2 if wurf<=92 else 5)
 
 
 static func angebot(stufe: int, versuch: int) -> int:

@@ -7,7 +7,7 @@ extends Zechenbau
 ##   Norden   Rolltor mit Tor-Uhr, links und rechts die beiden Ausgänge, Schlüsselautomat, Pfandhaus, Munition, R&D
 ##   Mitte    die Grube (Käfig) unter dem Wetterschacht, zwei Tribünen, Wettstand
 ##   Osten    der Stuhl (Implantate, Medizin), drei Buden aus Grubenwagen: Ware, Bajo (Handel), Aufträge
-##   Westen   Tresortür zum Pokerraum, Spieltisch, Platz für die Übertaktung, Kontrabande, Nachtvertrag
+##   Westen   Tresortür zu Bajos Spielsaal (Saalbau), Übertaktung, Kontrabande, Nachtvertrag
 ##   Süden    Kopfgeld-Tafel, Platz für Wechselstube und Bar
 ## Die Halle hängt nicht am Netz des Bunkers: Lichterketten, Budenlampen und der Schein aus dem Schacht brennen immer.
 
@@ -19,7 +19,6 @@ const BUDEN_X := 10.4
 const BUDEN := [["waren", -2.6, "WARE", Color(0.5, 0.12, 0.08)], ["bajo", 1.6, "BAJO", Color(0.08, 0.3, 0.27)],
 	["jobs", 5.8, "AUFTRÄGE", Color(0.45, 0.32, 0.07)]]
 const STUHL := Vector3(10.0, 0, -6.9)
-const SPIELTISCH := Vector3(-9.4, 0, -3.4)
 const GLUEHEN := Color(1.0, 0.74, 0.42)
 const BUNT := [Color(1.0, 0.3, 0.2), Color(0.25, 0.9, 0.8), Color(1.0, 0.82, 0.3)]
 const VIOLETT := Color(0.7, 0.45, 1.0)
@@ -43,6 +42,7 @@ var _stempel: Node3D
 var kampf: Grubenkampf         ## die Kämpfe in der Grube (nur im Wellenmodus)
 var wetten: Array[Kaufpunkt] = []   ## Rot, Blau
 var glocke: Kaufpunkt
+var saal: Saalbau              ## Bajos Spielsaal hinter der Tresortür (Poker, Blackjack, Grubenrad, Kessel, Kiste)
 
 
 func bauen(n: Nebenraeume) -> void:
@@ -355,16 +355,13 @@ func _presse_show(_w: Waffe, geplatzt: bool) -> void:
 	Effekte.klang_bei(bunker, Kleinklang.blech(), _stempel.global_position, 2.0 if geplatzt else -2.0, 0.6 if geplatzt else 0.8)
 
 
-## Tresortür zum Pokerraum (kommt mit den Spieltischen) und Bajos Spieltisch davor.
+## Tresortür in der Westwand: dahinter Bajos Spielsaal im alten Lohntresor (markt/spielsaal/saalbau.gd).
 func _tresor() -> void:
-	var wand := _wand("w", 3.2)
-	_req("boerse_tresortuer", wand, 90.0, {}, false)
-	_klotz(wand + Vector3(0.3, 0, 0), Vector3(0.6, 2.8, 2.7))
-	_schild("GESCHLOSSENE GESELLSCHAFT", wand + Vector3(0.03, 3.3, 0), Vector3.RIGHT, 0.0021, Color(0.9, 0.84, 0.66, 0.9), "schablone")
-	_schein(wand + Vector3(1.6, 2.6, 0), Color(1.0, 0.3, 0.15), 2.0, 6.0)
-	if Steuerung.modus == Steuerung.WELLEN:
-		nr._in("markt")
-		nr._spieltisch(m + SPIELTISCH)
+	saal = Saalbau.new(bunker)
+	saal.bauen()
+	_in("markt")
+	if saal.blackjack:
+		nr.casino = saal.blackjack
 
 
 ## Lichterketten: vom Käfigdach zu den Wänden und quer durch die Halle. Jede dritte Birne ist bunt.

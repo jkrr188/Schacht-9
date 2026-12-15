@@ -278,7 +278,7 @@ func _bergen(sp: Spieler, id: String, modell: Node3D) -> void:
 func markt() -> void:
 	_in("markt")
 	los.randomize()
-	marktort = _wand("w",14.8)
+	marktort = _wand("w",4.4)   # die Tresortür zum Spielsaal steht jetzt im Süden der Wand
 	var blau := Color("44ebda")
 	_leuchtkasten("KONTRABANDE",marktort+Vector3.UP*2.7,Vector3.RIGHT,3.8,blau)
 	bau.block(marktort+Vector3(0.44,0.54,0),Vector3(0.88,1.08,3.6),_dunkel)
@@ -295,7 +295,7 @@ func markt() -> void:
 	tausch.pruefung = _pfand
 	tausch.benutzt.connect(_tauschen)
 	bunker.add_child(tausch)
-	var fach := _wand("w",18.2)
+	var fach := _wand("w",12.9)
 	_leuchtkasten("NACHTVERTRAG",fach+Vector3.UP*2.5,Vector3.RIGHT,2.6,blau)
 	_req("steuerpult",fach,90,{},false,Vector3.ONE*0.71)
 	var vertrag := Kaufpunkt.new().einrichten("Pakt · −15 maximale Leben für +12 % Punkte pro Kill",0,null)
