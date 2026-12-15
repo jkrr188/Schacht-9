@@ -84,6 +84,8 @@ func _rauswurf(sp: Spieler) -> void:
 		bunker.klub.zu()
 	if n.boerse and n.boerse.saal and n.boerse.saal.poker:
 		n.boerse.saal.poker.letzte_hand()   # die Hand am Pokertisch läuft fertig, dann zahlt Bajo aus
+	if n.boerse and n.boerse.saal and n.boerse.saal.bj_tisch:
+		n.boerse.saal.bj_tisch.letzte_hand()   # ebenso die Runde am Blackjack-Tisch
 	if sp.platz != null:
 		return
 	n._fahrt(sp, n.rueckweg)

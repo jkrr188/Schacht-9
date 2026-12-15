@@ -1517,6 +1517,7 @@ func teste_nebenraeume_allein() -> void:
 	await teste_boerse(b)
 	await teste_spielsaal(b)
 	await teste_poker(b)
+	await teste_blackjack(b)
 	teste_notnetz(b)
 	var laden := n.reliquien
 	var alt := laden.zuletzt
@@ -8171,9 +8172,8 @@ func teste_klub(b: Bunker) -> void:
 	pruefe(k.stand == 0, "Markt zählt nicht zur Brecherhalle")
 	k.auftrag = -1
 	root.size = Vector2i(800,450)
-	var tisch := b.nebenraeume.casino
 	b.nebenraeume.boerse.saal.tuer.oeffnen(true)
-	await _am_tisch(b,tisch.global_position+tisch.global_basis.z*1.5+Vector3(0,-0.95,0),tisch.global_position,tisch)
+	k.betreten(sp,"casino")   # Bajos Blackjack-Menü (auch am geheimen Tisch der Chefetage); den echten Tisch prüft teste_blackjack
 	punkte = b.konto.stand
 	b.schicht.kristalle = 12
 	await _klub_klick(b,"Blackjack")
@@ -8486,6 +8486,41 @@ func teste_poker(b: Bunker) -> void:
 		return sp.platz == null, 60.0) and not t.offen, "nach der Hand steht man auf")
 	t.ki_fest = ""
 	root.size = fenster
+	b.schicht.kristalle = 7
+	_spieler_hin(sp, b.nebenraeume._ziel("markt") + Boersenbau.ANKUNFT, 1.0, false)
+	await warte(0.2)
+
+
+## Blackjack-Tisch (markt/spielsaal/blackjacktisch.gd): an den Ring treten, Einsatz, Geben, Karte ziehen und gewinnen,
+## Verdoppeln und verlieren, vor dem Austeilen wegtreten gibt den Einsatz zurück (Regeln und Hausvorteil prüft test_logik).
+func teste_blackjack(b: Bunker) -> void:
+	var saal := b.nebenraeume.boerse.saal
+	var t: Blackjacktisch = saal.bj_tisch
+	var sp := b.spieler
+	pruefe(t.ringe.size() == 4 and b.nebenraeume.casino == t.ringe[1], "vier Einsatzringe, einer ist das Ziel im Grubenplan")
+	b.schicht.kristalle = 30
+	await _am_tisch(b, t.plaetze[1].global_position, t.ringe[1].global_position, t.ringe[1])
+	pruefe(sp.platz == t.plaetze[1] and t.pult.visible and t.platz_von(sp) == 1 and not sp.waffe.visible, "am Ring, das Pult ist offen")
+	t.einsatz_weiter(1)
+	pruefe(int(t.spots[1].einsatz) == 3, "Einsatz in Stufen")
+	t.karten_fest = [8, 5, 4, 9, 3]   # du 10 + 6, Bank 7 + Bube, dann eine 5
+	pruefe(t.bereit(1) and b.schicht.kristalle == 27, "Geben: der Einsatz liegt im Ring")
+	pruefe(await warte_bis(func(): return t.phase == "spiel" and t.am_zug == 1 and t._schlange.is_empty() and t._warte <= 0.0, 10.0),
+		"der Geber teilt aus, du bist dran")
+	pruefe(Blackjack.wert(t.spots[1].hand) == 16 and t.verdeckt and t._bank_karten.size() == 2, "16 gegen eine 7, die zweite Bankkarte liegt verdeckt")
+	pruefe(t.zug(1, "ziehen"), "Karte")
+	pruefe(await warte_bis(func(): return t.phase == "warten", 12.0) and b.schicht.kristalle == 33, "21 gegen 17: doppelt zurück (%d)" % b.schicht.kristalle)
+	t.karten_fest = [3, 9, 4, 7, 0]   # du 5 + 6, Bank Bube + 9, dann eine 2
+	t.bereit(1)
+	await warte_bis(func(): return t.phase == "spiel" and t.am_zug == 1 and t._schlange.is_empty() and t._warte <= 0.0, 10.0)
+	pruefe(t.kann_doppeln(1) and t.zug(1, "doppeln") and int(t.spots[1].gesetzt) == 6 and b.schicht.kristalle == 27, "Verdoppeln auf 11")
+	pruefe(await warte_bis(func(): return t.phase == "warten", 12.0) and b.schicht.kristalle == 27, "13 gegen 19: beide Einsätze weg")
+	t.bereit(1)
+	pruefe(b.schicht.kristalle == 24, "wieder gesetzt")
+	t.aufstehen(1)
+	pruefe(b.schicht.kristalle == 27 and sp.platz == null and not t.pult.visible and sp.waffe.visible, "vor dem Austeilen wegtreten gibt den Einsatz zurück")
+	await warte(0.5)
+	pruefe(t.phase == "warten" and t._bank_karten.is_empty(), "ohne Spieler teilt niemand aus")
 	b.schicht.kristalle = 7
 	_spieler_hin(sp, b.nebenraeume._ziel("markt") + Boersenbau.ANKUNFT, 1.0, false)
 	await warte(0.2)

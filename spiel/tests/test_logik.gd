@@ -56,6 +56,7 @@ func _alle() -> void:
 	teste_boerse()
 	teste_saalplan()
 	teste_poker()
+	teste_blackjack()
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
@@ -3724,6 +3725,27 @@ func teste_poker() -> void:
 	var direktor: Dictionary = Herausforderungen.LISTE["direktorentisch"]
 	pruefe(Herausforderungen.WERTE.has(String(direktor.wert)) and String(direktor.lackierung) == Poker.LACK
 		and ResourceLoader.exists("res://waffen/tarnungen/%s.png" % Poker.LACK), "Direktorentisch: der Direktorenlack ist eine Herausforderung mit Motiv")
+
+
+## Blackjack-Tisch (markt/spielsaal/blackjack.gd): Werte, Bank zieht auf weiche 17, Auszahlung, Hausvorteil.
+func teste_blackjack() -> void:
+	pruefe(Blackjack.wert([_k(12), _k(11)]) == 21 and Blackjack.ist_blackjack([_k(12), _k(8)]), "Blackjack: Ass und Bild sind 21")
+	pruefe(Blackjack.wert([_k(12), _k(12, 1), _k(7)]) == 21 and Blackjack.weich([_k(12), _k(4)]) and not Blackjack.weich([_k(12), _k(4), _k(9)]),
+		"Blackjack: Asse zählen 11 oder 1")
+	pruefe(Blackjack.bank_zieht([_k(12), _k(4)]) and not Blackjack.bank_zieht([_k(8), _k(5)]) and Blackjack.bank_zieht([_k(8), _k(4)]),
+		"Blackjack: die Bank zieht auf weiche 17, hält auf harter 17")
+	pruefe(Blackjack.auszahlung([_k(12), _k(8)], [_k(8), _k(7)], 5) == 12 and Blackjack.auszahlung([_k(12), _k(8)], [_k(12, 1), _k(9)], 5) == 5,
+		"Blackjack zahlt 3 : 2 abgerundet, gegen einen Blackjack der Bank zurück")
+	pruefe(Blackjack.auszahlung([_k(8), _k(7)], [_k(8), _k(5), _k(8)], 4) == 8 and Blackjack.auszahlung([_k(8), _k(5), _k(9)], [_k(8), _k(5), _k(8)], 4) == 0
+		and Blackjack.auszahlung([_k(8), _k(7)], [_k(8), _k(7)], 4) == 4, "Blackjack: Bank über 21 zahlt doppelt, wer selbst drüber ist, verliert zuerst")
+	pruefe(Blackjack.bester_zug([_k(7), _k(0)], _k(4)) == "doppeln" and Blackjack.bester_zug([_k(8), _k(4)], _k(4)) == "halten"
+		and Blackjack.bester_zug([_k(8), _k(4)], _k(8)) == "ziehen", "Blackjack: beste Strategie (11 doppeln, 16 gegen 6 halten, gegen 10 ziehen)")
+	pruefe(Blackjack.naechster_einsatz(0, 30) == 1 and Blackjack.naechster_einsatz(20, 30) == 1 and Blackjack.naechster_einsatz(5, 6) == 1,
+		"Blackjack: Einsatz in Stufen bis 20 Kristalle")
+	var los := RandomNumberGenerator.new()
+	los.seed = 21
+	var ev := Blackjack.erwartung(60000, 4, los)
+	pruefe(ev < 0.995 and ev > 0.94, "Blackjack: Bajo gewinnt auch gegen die beste Strategie (%.3f)" % ev)
 
 
 func teste_saalplan() -> void:
