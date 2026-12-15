@@ -13,12 +13,16 @@ var _ignorieren: Array[RID] = []
 var _getroffene: Dictionary = {}
 var _waffe: WeakRef
 var _farbe: Color
+var _teufe := false        ## Endbild „Die Teufe“ auf X: bleibt am Ende stehen und frisst weiter
+var _steht := -1.0         ## Sekunden, die er noch steht (-1 = fliegt)
+var _biss := 0.0
 
 
 func starten(w: Waffe, ort: Vector3, richtung: Vector3) -> void:
 	_waffe = weakref(w)
 	_richtung = richtung
 	_schaden = w.werte.schaden
+	_teufe = Sonderschuss.art(w) == "teufe"
 	_ignorieren.append(w.spieler.get_rid())
 	_farbe = Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Sondermodell.FARBEN.bohrkopf
 	global_position = ort
@@ -34,6 +38,9 @@ func starten(w: Waffe, ort: Vector3, richtung: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _steht >= 0.0:
+		_fressen(delta)
+		return
 	var weg := minf(_rest, TEMPO * delta)
 	var ende := global_position + _richtung * weg
 	var raum := get_world_3d().direct_space_state
@@ -49,7 +56,8 @@ func _physics_process(delta: float) -> void:
 		var zone := treffer.collider as Area3D
 		if not zone or not zone.has_meta("besitzer"):
 			Effekte.einschlag(get_parent(), treffer.position, treffer.normal)
-			queue_free()
+			global_position = treffer.position - _richtung * 0.3
+			_ende()
 			return
 		_ignorieren.append(treffer.rid)
 		var ziel: Node3D = zone.get_meta("besitzer")
@@ -68,9 +76,42 @@ func _physics_process(delta: float) -> void:
 		Wirkung._funken(get_parent(), treffer.position, _farbe, 5)
 		Effekte.schadenszahl(get_parent(), treffer.position, menge, zone_name == &"kopf")
 		if _getroffene.size() >= MAX_TREFFER:
-			queue_free()
+			_ende()
 			return
 	global_position = ende
 	_rest -= weg
 	if _rest <= 0.0:
+		_ende()
+
+
+## Am Ende des Wegs: weg, oder (Teufe) stehen bleiben und weiterfressen.
+func _ende() -> void:
+	if not _teufe:
+		queue_free()
+		return
+	_steht = Endbilder.TEUFE_DAUER
+	_biss = 0.0
+
+
+## Teufe: dreht sich auf der Stelle, beißt alle TEUFE_TAKT Sekunden alles im Umkreis.
+func _fressen(delta: float) -> void:
+	_modell.rotate_z(delta * 60.0)
+	_steht -= delta
+	_biss -= delta
+	if _biss <= 0.0:
+		_biss += Endbilder.TEUFE_TAKT
+		var w := _waffe.get_ref() as Waffe
+		var menge := _schaden * Endbilder.TEUFE_ANTEIL
+		Waffe.schiesst = w
+		for z in get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+			if not (z is Zombie) or z.ist_tot() or (z.global_position + Vector3(0, 1.0, 0)).distance_to(global_position) > Endbilder.TEUFE_RADIUS:
+				continue
+			var brust: Vector3 = z.global_position + Vector3(0, 1.0, 0)
+			var tot: bool = z.treffer(menge, &"koerper", brust, (brust - global_position).normalized())
+			if tot and w:
+				w.abschuss(false)
+			Effekte.schadenszahl(get_parent(), brust, menge, false)
+		Waffe.schiesst = null
+		Wirkung._funken(get_parent(), global_position, _farbe, 6)
+	if _steht <= 0.0:
 		queue_free()

@@ -3746,6 +3746,37 @@ func teste_endbilder(b: Bunker) -> void:
 				await warte(Endbilder.NIET_PLATZEN + 0.2)
 				pruefe(is_equal_approx(leben - z.leben, Endbilder.niet_schaden(w.werte.schaden, 2, 0.0)) and not z.has_meta(Sonderschuss.NIETEN),
 					"Vernieter: die Nieten platzen (%.0f Schaden)" % (leben - z.leben))
+			"splitter":
+				w.takt = Endbilder.SPLITTER_TREFFER * 2 - 1
+				var leben := z.leben
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(Endbilder.splitter(w.takt) == 2 and is_equal_approx(leben - z.leben, 2.0 * w.werte.schaden * Endbilder.SPLITTER_SCHADEN),
+					"Schwarm: zwei Splitter schießen mit (%.0f Schaden)" % (leben - z.leben))
+				Sonderschuss.nach(w, false, auge, vorn)
+				pruefe(w.takt == 0, "Schwarm: ein Fehlschuss schickt die Splitter schlafen")
+			"gaswolke":
+				var leben := z.leben
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(w.has_meta(Sonderschuss.GASWOLKE) and is_equal_approx(z.leben, leben), "Grubenbrand: der erste Stoß lässt eine Wolke stehen")
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(z.leben < leben, "Grubenbrand: der nächste Stoß zündet sie (%.0f Schaden)" % (leben - z.leben))
+				var rest: Array = w.get_meta(Sonderschuss.GASWOLKE)
+				var bild := instance_from_id(int(rest[2])) as Node
+				if is_instance_valid(bild):
+					bild.queue_free()
+				w.remove_meta(Sonderschuss.GASWOLKE)
+			"teufe":
+				var bohrer := Bohrgeschoss.new()
+				b.add_child(bohrer)
+				bohrer.starten(w, z.global_position + Vector3(0, 1.0, 0), vorn)
+				var leben := z.leben
+				bohrer._ende()
+				await warte(1.0)
+				pruefe(bohrer._steht > 0.0 and leben - z.leben >= 3.0 * w.werte.schaden * Endbilder.TEUFE_ANTEIL - 0.1,
+					"Teufe: der Bohrer bleibt stehen und frisst (%.0f Schaden)" % (leben - z.leben))
+				var bohrer_id := bohrer.get_instance_id()
+				pruefe(await warte_bis(func() -> bool: return not is_instance_valid(instance_from_id(bohrer_id)), Endbilder.TEUFE_DAUER + 1.0),
+					"Teufe: nach drei Sekunden ist er weg")
 		w._endbild._process(0.1)
 		w._endbild.schuss()
 		w._endbild._process(0.05)
@@ -3753,7 +3784,7 @@ func teste_endbilder(b: Bunker) -> void:
 		pruefe(w._endbild == null and w.anzeige_name() == Sprache.t(w.daten.name), "%s: ohne Stufe wieder die blanke Waffe" % name)
 		_testzombie_weg(b, z)
 		w.queue_free()
-	await process_frame
+		await process_frame   # der Testzombie ist wirklich weg, bevor die nächste Waffe Ziele sucht
 
 
 ## Nur das Rüstwerk, mit eigenem Bunker (… -- nur=ruestwerk_allein).

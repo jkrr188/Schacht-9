@@ -303,9 +303,11 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (Dienstpistole): jeder 15. Schuss ein Doppelschuss, Nachtwächter (Wachpistole): Kopftreffer blenden, Näherin
   (Schnellfeuerpistole): Treffer nähen Zombies aneinander, Richter (Revolver): jeder 6. Schuss explodiert; Zwillingsschlund
   (Doppelflinte): zwei Schüsse kurz hintereinander = Feuerstoß, Markscheider (Zerleger): drei vermessene Zombies teilt ein
-  Lichtnetz, Vernieter (Nietkanone): Nieten heften fest und platzen über `Sonderschuss.platzen`). Zähler laufen über
+  Lichtnetz, Vernieter (Nietkanone): Nieten heften fest und platzen über `Sonderschuss.platzen`; Schwarm (Wespe): Treffer in
+  Folge wecken Splitter, die mitschießen, Grubenbrand (Schlagwetter): jeder Stoß lässt eine Gaswolke stehen, der nächste zündet
+  sie, Die Teufe (Bohrkopf): das `Bohrgeschoss` bleibt am Ende stehen und frisst weiter). Zähler laufen über
   `Endbilder.schritte`/`zaehlen`, Wirkung je Treffer über die Haken `Sonderschuss.vor_treffer`/`treffer` in `Waffe._strahlen`. Im glb sagt der Anfang des
-  Knotennamens die Bewegung (`fest`, `dreh`, `lauf`, `pump`, `balg`, `stoss`, `zeiger`, `zug`, `ton0`…), der Name der Fläche den
+  Knotennamens die Bewegung (`fest`, `dreh`, `gegen`, `lauf`, `pump`, `balg`, `stoss`, `zeiger`, `zug`, `ton0`…), der Name der Fläche den
   Stoff (`Endbild.STOFFE`, `kristall` = Farbe der Resonanz). Was ein Ausbau an der Waffe ersetzt, steht in `Endbild.BAU`. Die
   Grundmodelle in `assets/waffen/*.glb` sind die Bunkerstahl-Modelle ohne Blender-Quelle: Maße aus dem glb lesen, nie
   `blender/schusswaffen.py` laufen lassen. Zustand je Waffe in `Waffe.takt` und `Waffe.sonder_geladen`. Das Spektakel (nur Bild, keine Zahlen) macht `Endbildschau`

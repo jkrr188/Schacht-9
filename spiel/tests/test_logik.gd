@@ -632,6 +632,17 @@ func teste_endbilder() -> void:
 		and is_equal_approx(Endbilder.niet_schaden(100.0, 99, 0.0), 100.0 * Endbilder.NIET_SCHADEN * Endbilder.NIET_HOECHSTENS)
 		and Endbilder.niet_schaden(100.0, 2, Endbilder.NIET_RADIUS + 0.1) == 0.0 and Endbilder.niet_schaden(100.0, 0, 0.0) == 0.0,
 		"Vernieter: je mehr Nieten, desto stärker platzen sie (mit Obergrenze), nur im Umkreis")
+	# Schwarm
+	var serie_s := 0
+	for i in Endbilder.SPLITTER_TREFFER * 2:
+		serie_s = Endbilder.splitter_serie(serie_s, true)
+	pruefe(Endbilder.splitter(serie_s) == 2 and Endbilder.splitter_serie(serie_s, false) == 0 and Endbilder.splitter(5) == 0
+		and Endbilder.splitter(999) == Endbilder.SPLITTER_HOECHSTENS, "Schwarm: je sechs Treffer in Folge ein Splitter, ein Fehlschuss weckt alle auf null")
+	# Grubenbrand
+	pruefe(is_equal_approx(Endbilder.gas_schaden(100.0, 0.0), 100.0 * Endbilder.GAS_SCHADEN) and Endbilder.gas_schaden(100.0, Endbilder.GAS_RADIUS + 0.1) == 0.0,
+		"Grubenbrand: die Wolke zündet in der Mitte voll, außerhalb gar nicht")
+	# Teufe
+	pruefe(Endbilder.teufe_bisse() == 12, "Teufe: der stehende Bohrer beißt zwölfmal")
 
 
 ## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.
