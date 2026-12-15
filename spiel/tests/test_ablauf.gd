@@ -3570,6 +3570,14 @@ func teste_endbilder(b: Bunker) -> void:
 	vorn.y = 0.0
 	vorn = vorn.normalized()
 	var auge := sp.kamera.global_position
+	# Freie Richtung suchen: Der Testzombie braucht Platz und freie Sicht, egal wo der Teil davor den Spieler stehen ließ
+	var raum := b.get_world_3d().direct_space_state
+	for i in 16:
+		var dreh := vorn.rotated(Vector3.UP, TAU * i / 16.0)
+		if raum.intersect_ray(PhysicsRayQueryParameters3D.create(auge, auge + dreh * 4.5, 1)).is_empty() \
+				and raum.intersect_ray(PhysicsRayQueryParameters3D.create(auge + Vector3(0, -1.0, 0), auge + Vector3(0, -1.0, 0) + dreh * 4.5, 1)).is_empty():
+			vorn = dreh
+			break
 	for kennung: String in Endbilder.WAFFEN:
 		var w := Waffe.new()
 		sp.kamera.add_child(w)
@@ -3606,7 +3614,7 @@ func teste_endbilder(b: Bunker) -> void:
 					faktor = Sonderschuss.feuerrate(w)
 				pruefe(is_equal_approx(faktor, 1.0 + Endbilder.SCHWARM_TEMPO) and Sonderschuss.tonhoehe(w) > 1.1, "Hornisse: Dauerfeuer auf vollem Tempo (× %.1f)" % faktor)
 				var kopf := z.global_position + Vector3(0, 1.55, 0)
-				var knapp := (kopf + sp.kamera.global_basis.x * 0.12 - auge).normalized()
+				var knapp := (kopf + vorn.cross(Vector3.UP) * 0.12 - auge).normalized()
 				pruefe(Sonderschuss.richtung(w, auge, knapp).is_equal_approx((kopf - auge).normalized()), "Hornisse: knapp daneben gezielt, die Kugel sucht den Kopf")
 				await warte(Endbilder.SCHWARM_PAUSE + 0.2)
 				pruefe(is_equal_approx(Sonderschuss.feuerrate(w), 1.0), "nach einer Pause beginnt sie von vorn")
