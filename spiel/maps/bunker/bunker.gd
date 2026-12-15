@@ -98,6 +98,7 @@ func _ready() -> void:
 	Klang.raum_hall()
 	bau = Bau.new(self)
 	licht = Beleuchtung.new(bau)
+	licht.stimmung = true   # Lichtinseln statt Flutlicht, auch mit Strom (Lichtstimmung)
 	add_child(licht)
 	_umgebung()
 	for i in BunkerPlan.RAEUME.size():
@@ -178,6 +179,7 @@ func _ready() -> void:
 		add_child(nacht)
 		nacht.starten(self)
 	licht.strom_ist_an.connect(_strom_ist_an)
+	licht.strom_kommt.connect(_belichtung_fangen)
 	if Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)
 	else:
@@ -905,6 +907,19 @@ func stromhebel(k: Kaufpunkt) -> void:
 			return
 		licht.strom_an()
 		Effekte.klang_bei(self, Klang.strom(), licht.generator, 0.0))
+
+
+## Helmkamera beim Einschalten: Das Licht blendet erst, dann fängt sich die Belichtung (Lichtstimmung.belichtung_nach).
+func _belichtung_fangen() -> void:
+	if umgebung == null:
+		return
+	if not umgebung.has_meta("belichtung"):
+		umgebung.set_meta("belichtung", umgebung.tonemap_exposure)
+	var grund: float = umgebung.get_meta("belichtung")
+	var t := create_tween()
+	t.tween_interval(0.35)   # die ersten Lampen in der Nähe springen an
+	t.tween_method(func(s: float): umgebung.tonemap_exposure = grund * Lichtstimmung.belichtung_nach(s),
+		0.0, Lichtstimmung.BLENDEN_DAUER, Lichtstimmung.BLENDEN_DAUER)
 
 
 func _strom_ist_an() -> void:

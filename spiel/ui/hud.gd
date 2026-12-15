@@ -71,6 +71,7 @@ var _stufe: Label
 var _rand: ColorRect
 var _fernrohr: ColorRect
 var _rand_stoff: ShaderMaterial
+var linse: Linse                        ## Helmkamera: Randabfall und Sensorrauschen (ganz unten)
 var _richtung: Control
 var _schlaege: Array[Dictionary] = []   ## {von: Vector3, zeit: float}
 var _blitz := 0.0                      ## kurzes Aufflackern des roten Rands nach einem Schlag
@@ -92,6 +93,7 @@ var module: Modulleiste
 
 func verbinden(w: Waffe) -> void:
 	_spieler = w.spieler
+	linse.spieler = _spieler
 	_spieler.verletzt.connect(_verletzt)
 	_spieler.waffe_gewechselt.connect(_waffe_binden)
 	_waffe_binden(w)
@@ -368,6 +370,9 @@ func _ready() -> void:
 	_fernrohr.visible = false
 	add_child(_fernrohr)
 	move_child(_rand, 0)
+	linse = Linse.new()
+	add_child(linse)
+	move_child(linse, 0)
 	_richtung = Control.new()
 	_richtung.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_richtung.mouse_filter = Control.MOUSE_FILTER_IGNORE

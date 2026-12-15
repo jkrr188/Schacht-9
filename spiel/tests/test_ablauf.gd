@@ -4033,6 +4033,25 @@ func teste_strom(b: Bunker) -> void:
 	Engine.time_scale = 4.0
 	pruefe(await warte_bis(func(): return an[0], 14.0), "alle Lampen sind angesprungen")
 	Engine.time_scale = 1.0
+	# Lichtstimmung: Lichtinseln statt Flutlicht, ein paar Röhren sind tot, das Fülllicht nur ein Hauch
+	var tote := 0
+	var brennen := 0
+	var fuell_ok := true
+	for e: Dictionary in b.licht._netz:
+		var l: Light3D = e.licht
+		if e.get("tot", false):
+			tote += 1
+			if tote == 1:
+				pruefe(not l.visible and e.get("kaputt", false), "tote Röhre bleibt dunkel")
+		elif l.visible:
+			brennen += 1
+		if l.has_meta("fuell") and l.light_volumetric_fog_energy > 0.0:
+			fuell_ok = false
+	pruefe(tote > 3 and brennen > tote * 3, "ein paar Lampen bleiben tot (%d), die meisten brennen (%d)" % [tote, brennen])
+	pruefe(fuell_ok, "Fülllicht macht keinen Dunst")
+	var u := b.umgebung
+	pruefe(await warte_bis(func(): return u.has_meta("belichtung") and u.tonemap_exposure < float(u.get_meta("belichtung")) * 1.01, 6.0),
+		"die Belichtung hat sich nach dem Blenden gefangen (%.2f)" % u.tonemap_exposure)
 	b.regie.set_physics_process(true)
 
 
@@ -4276,7 +4295,11 @@ func teste_lichtblick(b: Bunker) -> void:
 	pruefe(fern != null, "Lampenschläger sieht Lampen in abgeschalteten Bereichen")
 	# in Reichweite einer Lampe des Nachbarbereichs geht er an (Waffe und Zombies nehmen dessen Licht an)
 	var west: Rect2 = BunkerPlan.raum("stollen_west").rechteck
-	sp.global_position = Vector3(west.end.x + 0.8, 0.05, west.get_center().y)   # Schachthalle, am Stollen zur Brecherhalle
+	# Schachthalle, am Stollen zur Brecherhalle: so nah an der Öffnung, dass dessen Lampen hereinreichen (Lichtinseln)
+	for schritt in 8:
+		sp.global_position = Vector3(west.end.x + 0.15 + schritt * 0.15, 0.05, west.get_center().y)
+		if lb._in_reichweite(BunkerPlan.BRECHER, sp.global_position):
+			break
 	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.EINGANG and lb._in_reichweite(BunkerPlan.BRECHER, sp.global_position),
 		"am Stollen zur Brecherhalle reichen dessen Lampen herein")
 	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.BRECHER), 1.0), "Bereich in Lampenreichweite ist an")

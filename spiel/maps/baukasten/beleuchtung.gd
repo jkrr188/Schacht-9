@@ -19,6 +19,9 @@ var bau: Bau
 var strom := false
 var generator := Vector3.ZERO   ## von hier breitet sich der Strom beim Einschalten aus
 var netz_faktor := 1.0          ## Spannung im Netz: 1 = voll, 0 = Ausfall (Geisterschicht)
+## Lichtinseln statt Flutlicht (Lichtstimmung): Lampen am Netz schwächer und kürzer, manche tot, matt oder flackernd,
+## das Fülllicht der Raumhülle nur ein Hauch. Setzt der Bunker vor dem Bau; andere Maps bleiben, wie sie sind.
+var stimmung := false
 ## Stellschraube fürs Einschalten: Callable(ort: Vector3) -> float, Sekunden bis die Lampe dort anspringt (-1 = wie
 ## sonst nach dem Abstand vom Generator). Die Kristallgrube schaltet so Station für Station (grusel/grubengrusel.gd).
 var verzug_fuer := Callable()
@@ -53,7 +56,7 @@ func neonroehre(ort: Vector3, quer := false, schatten := false, flackert := fals
 	Bau.ausblenden(licht)
 	licht.light_cull_mask = bau.ebene | ALLGEMEIN
 	bau.wurzel.add_child(licht)
-	_anmelden(licht, stoff, am_netz, flackert)
+	_anmelden(licht, stoff, am_netz, flackert, ort)
 	return licht
 
 
@@ -85,8 +88,8 @@ func haengelampe(ort: Vector3, schatten := false, flackert := false, energie := 
 	Bau.ausblenden(streu)
 	streu.light_cull_mask = bau.ebene | ALLGEMEIN
 	bau.wurzel.add_child(streu)
-	_anmelden(licht, stoff, true, flackert)
-	_anmelden(streu, null, true, false)
+	_anmelden(licht, stoff, true, flackert, ort)
+	_anmelden(streu, null, true, false, ort)
 	return licht
 
 
@@ -158,7 +161,7 @@ func kaefiglampe(ort: Vector3, energie := 1.4, reichweite := 5.0, flackert := fa
 	licht.light_cull_mask = bau.ebene | ALLGEMEIN
 	bau.wurzel.add_child(licht)
 	if am_netz:
-		_anmelden(licht, stoff, true, flackert)
+		_anmelden(licht, stoff, true, flackert, ort)
 	elif flackert:
 		_flackern.append({"licht": licht, "stoff": stoff, "energie": energie, "stoff_energie": 6.0, "zeit": 0.4, "immer": true})
 	return licht
@@ -220,20 +223,49 @@ func rundumlicht(ort: Vector3, energie := 10.0) -> void:
 
 ## Beliebige Lichtquelle ans Netz hängen (z. B. Tanks, Bildschirme, Reaktorkern).
 func am_netz(licht: Light3D, stoff: StandardMaterial3D = null, rest := 0.0) -> void:
+	if stimmung and licht.has_meta("fuell") and licht is OmniLight3D:
+		licht.light_energy *= Lichtstimmung.FUELL
+		(licht as OmniLight3D).omni_range *= Lichtstimmung.FUELL_REICHWEITE
+		licht.light_volumetric_fog_energy = 0.0   # kein grauer Dunst im ganzen Raum: Staub leuchtet nur unter Lampen
 	_netz.append({"licht": licht, "stoff": stoff, "energie": licht.light_energy,
 		"stoff_energie": stoff.emission_energy_multiplier if stoff else 0.0, "ort": licht.global_position if licht.is_inside_tree() else licht.position, "rest": rest})
 	_setze(_netz[-1], rest)
 
 
-func _anmelden(licht: Light3D, stoff: StandardMaterial3D, netz: bool, flackert: bool) -> void:
+func _anmelden(licht: Light3D, stoff: StandardMaterial3D, netz: bool, flackert: bool, ort := Vector3.INF) -> void:
 	if netz:
+		var los := _stimmen(licht, stoff, ort)
 		_netz.append({"licht": licht, "stoff": stoff, "energie": licht.light_energy,
 			"stoff_energie": stoff.emission_energy_multiplier if stoff else 0.0, "ort": licht.position, "rest": 0.0,
-			"flackert": flackert})
+			"flackert": flackert or los == "zuckt", "tot": los == "tot"})
 		_setze(_netz[-1], 0.0)
 	elif flackert:
 		_flackern.append({"licht": licht, "stoff": stoff, "energie": licht.light_energy,
 			"stoff_energie": stoff.emission_energy_multiplier if stoff else 0.0, "zeit": 0.5, "immer": true})
+
+
+## Lampe am Netz nach der Lichtstimmung herrichten (nur mit stimmung): schwächer, kürzer, steiler zum Rand; das Los
+## nach dem Ort der Leuchte macht sie matt und gelb, flackernd oder tot (Lichtstimmung.los). Gibt das Los zurück.
+func _stimmen(licht: Light3D, stoff: StandardMaterial3D, ort: Vector3) -> String:
+	if not stimmung:
+		return ""
+	var los := Lichtstimmung.los(ort) if ort != Vector3.INF else ""
+	licht.light_energy *= Lichtstimmung.HELL
+	if licht is OmniLight3D:
+		var o := licht as OmniLight3D
+		o.omni_range *= Lichtstimmung.REICHWEITE
+		o.omni_attenuation = maxf(o.omni_attenuation, Lichtstimmung.ABFALL)
+	elif licht is SpotLight3D:
+		var s := licht as SpotLight3D
+		s.spot_range *= Lichtstimmung.REICHWEITE
+		s.spot_attenuation = maxf(s.spot_attenuation, Lichtstimmung.ABFALL)
+	if los == "matt":
+		licht.light_energy *= Lichtstimmung.MATT_HELL
+		licht.light_color = licht.light_color * Lichtstimmung.MATT_FARBE
+		if stoff:
+			stoff.emission = stoff.emission * Lichtstimmung.MATT_FARBE
+			stoff.emission_energy_multiplier *= Lichtstimmung.MATT_HELL
+	return los
 
 
 func _schatten(licht: Light3D, an: bool) -> void:
@@ -376,7 +408,7 @@ func notlicht_setzen(anteil: float, jede := 0) -> void:
 		var n: Dictionary = _notlicht[i]
 		var l: Light3D = n.licht
 		n.energie = float(n.energie) * anteil
-		l.light_energy = n.energie * (0.35 if strom else 1.0)
+		l.light_energy = n.energie * (_not_mit_strom() if strom else 1.0)
 		for f in _flackern:
 			if f.licht == l:
 				f.energie = n.energie
@@ -403,20 +435,37 @@ func strom_an() -> void:
 		_einschalten(e, verzug)
 	for n in _notlicht:
 		var nl: Light3D = n.licht
-		create_tween().tween_property(nl, "light_energy", n.energie * 0.35, 2.0).set_delay(1.0)
+		create_tween().tween_property(nl, "light_energy", n.energie * _not_mit_strom(), 2.0).set_delay(1.0)
 	# Tween am eigenen Node statt Timer: endet mit der Map, ruft danach nicht ins Leere
 	create_tween().tween_callback(strom_ist_an.emit).set_delay(maximal + 0.8)
+
+
+## So hell brennt das Notlicht, solange der Strom läuft (Anteil).
+func _not_mit_strom() -> float:
+	return Lichtstimmung.NOTLICHT if stimmung else 0.35
 
 
 func _einschalten(e: Dictionary, verzug: float) -> void:
 	var t := create_tween()
 	t.tween_interval(verzug)
+	if e.get("tot", false):
+		# alte Röhre: zuckt ein paar Mal und bleibt dunkel (wie kaputt, auch nach einem Stromausfall)
+		for schritt in Lichtstimmung.TOT_ZUCKEN:
+			t.tween_callback(_setze.bind(e, schritt))
+			t.tween_interval(_zufall.randf_range(0.05, 0.16))
+		t.tween_callback(_toete.bind(e))
+		return
 	for schritt in [0.7, 0.0, 0.4, 0.0, 1.0]:
 		t.tween_callback(_setze.bind(e, schritt))
 		t.tween_interval(_zufall.randf_range(0.04, 0.12))
 	if e.get("flackert", false):
 		t.tween_callback(func(): _flackern.append({"licht": e.licht, "stoff": e.stoff, "energie": e.energie,
 			"stoff_energie": e.stoff_energie, "zeit": 1.0}))
+
+
+func _toete(e: Dictionary) -> void:
+	e["kaputt"] = true
+	_setze(e, 0.0)
 
 
 func _process(delta: float) -> void:
