@@ -70,6 +70,41 @@ const UEBER_LAERM := 30.0
 const UEBER_FARBE := Color(0.3, 0.6, 1.0)
 
 
+# --- Armschild (ab Mark II): Fächer am linken Unterarm, Aktion „blocken“ halten ---------------------------------
+const SCHILD_AB := 2              ## ab dieser Stufe trägt der Anzug den Armschild
+const SCHILD_BLOCK := 0.7         ## so viel eines Schlags von vorn fängt er ab …
+const SCHILD_BLOCK_MK4 := 0.9     ## … ab Mark IV
+const SCHILD_BLOCK_ELITE := 0.5   ## … bei Elite und Bossen höchstens
+const SCHILD_WINKEL := 120.0      ## Öffnung nach vorn (Grad, ganz)
+const SCHILD_PERFEKT := 0.25      ## so lange nach dem Aufklappen ist der Block perfekt: alles weg, der Zombie taumelt
+const SCHILD_ENERGIE := 100.0     ## geblockter Schaden zieht davon ab
+const SCHILD_LEER := 4.0          ## leer: so lange bleibt er funkenschlagend zu
+const SCHILD_RUHE := 2.0          ## so lange nach dem letzten Block, dann lädt er …
+const SCHILD_LADEN := 25.0        ## … mit so viel je Sekunde
+const SCHILD_STREUUNG := 1.5      ## beim Blocken streut die Waffe so viel mehr
+const SCHILD_TEMPO := 0.7         ## … und man läuft so viel langsamer
+const SCHILD_KUPPEL := 1.0        ## Mark IV: Block so lange bei voller Energie halten = Schildkuppel
+const SCHILD_STOSS := 1.6         ## perfekter Block: so hart taumelt der Schlagende zurück
+const SCHILD_FARBE := Color(0.4, 0.88, 1.0)
+
+
+## Anteil, den der Armschild abfängt: nach Stufe des Anzugs, Elite und Bosse höchstens zur Hälfte.
+static func schild_block(stufe: int, elite: bool) -> float:
+	if stufe < SCHILD_AB:
+		return 0.0
+	var anteil := SCHILD_BLOCK_MK4 if stufe >= 4 else SCHILD_BLOCK
+	return minf(anteil, SCHILD_BLOCK_ELITE) if elite else anteil
+
+
+## Kommt der Schlag von vorn? blick = Blickrichtung, weg = vom Spieler zum Schlagenden (beide in der Ebene).
+static func schild_vorn(blick: Vector3, weg: Vector3) -> bool:
+	var w := Vector2(weg.x, weg.z)
+	var b := Vector2(blick.x, blick.z)
+	if w.length() < 0.05 or b.length() < 0.001:
+		return true
+	return b.normalized().dot(w.normalized()) >= cos(deg_to_rad(SCHILD_WINKEL / 2.0))
+
+
 static func ueber_brand(welle: int) -> float:
 	return UEBER_BRAND + UEBER_BRAND_JE_WELLE * maxi(welle - 1, 0)
 

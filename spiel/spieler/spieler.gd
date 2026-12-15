@@ -49,6 +49,8 @@ var nachlade_faktor := 1.0
 var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
+var block_tempo := 1.0           ## Armschild offen: so viel langsamer (Anzugtechnik)
+var streu_faktor := 1.0          ## … und so viel mehr streut die Waffe
 var tempo_faktor := 1.0          ## Stellschraube von außen: mal jedem Tempo (Wasser der Grube)
 var nahkampf_faktor := 1.0       ## Schicht (Hauer, Scharfer Schliff): mal jedem Schlag
 var durchschlag_bonus := 0       ## Schicht (Stahlmantel): so viele Zombies mehr durchschlägt jede Kugel
@@ -245,7 +247,7 @@ func _physics_process(delta: float) -> void:
 		ziel_tempo = TEMPO_SPRINT * sprint_faktor * (Anzug.SCHUB if tarnung.uhr < schub_bis else 1.0)
 	elif waffe and waffe.zielen > 0.5:
 		ziel_tempo = TEMPO_ZIELEN
-	var ziel := richtung * ziel_tempo * tempo_faktor
+	var ziel := richtung * ziel_tempo * tempo_faktor * block_tempo
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
 	var rutsch := rutschen.tick(delta, richtung)
 	if rutschen.aktiv:
@@ -370,10 +372,17 @@ func granate_werfen(art: String) -> Granate:
 func schaden_nehmen(menge: float, von: Vector3) -> void:
 	if tot or menge <= 0.0 or tarnung.uhr < unverwundbar_bis:
 		return
+	# Armschild, perfekter Block: nichts kommt durch, keine Ladung des Prallschilds geht drauf
+	var armschild: Armschild = technik.schild if technik else null
+	if armschild and armschild.perfekt(von):
+		return
 	# Prallschild: fängt den Schlag ganz ab und stößt den Schlagenden zurück
 	if anzug.schild_faengt(tarnung.uhr, von):
 		_abgeprallt(von)
 		return
+	# Armschild offen: Schläge von vorn kommen nur zum Teil durch
+	if armschild:
+		menge = armschild.faengt(menge, von)
 	# Panzerplatte: nach einer Weile Ruhe fängt sie den ersten Schlag zum Teil ab
 	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= anzug.platte_ruhe():
 		menge *= 1.0 - anzug.platte_anteil()

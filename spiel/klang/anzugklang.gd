@@ -23,7 +23,8 @@ extends RefCounted
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
-	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "kuppel": 5.3, "ueberladung": 2.4, "ueberladung_ende": 0.9, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
+	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "kuppel": 5.3, "ueberladung": 2.4, "ueberladung_ende": 0.9, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6,
+	"schild_auf": 0.4, "schild_treffer": 0.35, "schild_perfekt": 0.9, "schild_leer": 1.3}
 
 
 static func pfad(art: String) -> String:
@@ -113,6 +114,44 @@ static func rechnen(art: String) -> AudioStreamWAV:
 				ph2 += lerpf(620.0, 70.0, smoothstep(0.0, 0.6, t)) / RATE
 				p[i] += (sin(TAU * ph2) * 0.45 + sin(TAU * ph2 * 2.0) * 0.15) * (1.0 - smoothstep(0.4, 0.62, t)) * smoothstep(0.0, 0.01, t)
 			Bahnklang._stoss(p, 0.64, 300.0, 0.6, 60.0, z)
+		"schild_auf":   # Platten fächern auf (fünf Klicks), das Feld summt an
+			for k in 5:
+				Bahnklang._blech(p, 0.02 + k * 0.035, 1500.0 + k * 260.0, 0.3, 70.0)
+				Bahnklang._stoss(p, 0.02 + k * 0.035, 320.0, 0.25, 90.0, z)
+			var pa := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				pa += lerpf(140.0, 330.0, smoothstep(0.1, 0.35, t)) / RATE
+				p[i] += (sin(TAU * pa) * 0.25 + sin(TAU * pa * 2.01) * 0.12) * smoothstep(0.1, 0.22, t) * (1.0 - smoothstep(0.3, dauer, t))
+		"schild_treffer":   # dumpfer Schlag auf die Platten, das Feld knistert
+			Bahnklang._stoss(p, 0.0, 110.0, 1.0, 26.0, z)
+			Bahnklang._blech(p, 0.0, 720.0, 0.35, 24.0)
+			var rt := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				rt += (z.randf_range(-1.0, 1.0) - rt) * 0.8
+				p[i] += rt * 0.3 * exp(-t * 16.0) * (0.5 + 0.5 * signf(sin(TAU * 90.0 * t)))
+		"schild_perfekt":   # heller Kristallschlag mit Nachklang und Druckstoß
+			Bahnklang._stoss(p, 0.0, 70.0, 1.1, 12.0, z)
+			for f: float in [1568.0, 2349.3, 3136.0, 4186.0]:
+				Bahnklang._blech(p, 0.0, f, 0.3, 6.0)
+			var rp := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				rp += (z.randf_range(-1.0, 1.0) - rp) * 0.9
+				p[i] += rp * 0.35 * exp(-t * 30.0)
+		"schild_leer":   # das Feld bricht zusammen, die Platten klappen zu, Funken
+			var pl := 0.0
+			var rl := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				pl += lerpf(360.0, 55.0, smoothstep(0.0, 0.5, t)) / RATE
+				rl += (z.randf_range(-1.0, 1.0) - rl) * 0.9
+				var funken := rl * 0.4 * (1.0 if fposmod(t * 13.0 + sin(t * 31.0), 1.0) < 0.18 else 0.0) * (1.0 - smoothstep(0.9, dauer, t))
+				p[i] += (sin(TAU * pl) * 0.45 + sin(TAU * pl * 1.5) * 0.2) * (1.0 - smoothstep(0.35, 0.55, t)) + funken
+			for k in 5:
+				Bahnklang._blech(p, 0.42 + k * 0.03, 1900.0 - k * 220.0, 0.3, 60.0)
+			Bahnklang._stoss(p, 0.58, 150.0, 0.8, 30.0, z)
 		"duese":
 			_duese(p, z, dauer)
 		"stampfer":

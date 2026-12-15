@@ -90,6 +90,9 @@ signal mark_gestiegen(stufe: int)
 ## Schubdüsen (Mark II): gezündet (luft = in der Luft), die Landung hat gestampft (wucht 0..1)
 signal geschoben(luft: bool)
 signal gestampft(wucht: float)
+## Armschild: hat einen Schlag geblockt (perfekt = ganz, der Schlagende taumelt), ist leer zugeklappt
+signal geblockt(perfekt: bool, von: Vector3)
+signal block_leer
 ## Schildkuppel (Mark IV) steht
 signal kuppel_gezuendet
 ## Überladung (Mark V) gezündet
@@ -109,6 +112,9 @@ var drohne_sturm := false         ## … sie ist gerade auf Befehl unterwegs
 var kuppel_bereit := 1.0          ## Schildkuppel (Mark IV): 1 = geladen
 var kuppel_halten := 0.0          ## … so weit ist die Taste schon gehalten (0..1)
 var kuppel_rest := 0.0            ## … so lange steht die Kuppel noch (Sekunden)
+var block := 0.0                  ## Armschild (ab Mark II): 0 = zu, 1 = ganz aufgeklappt (Hände, HUD)
+var block_energie := Marks.SCHILD_ENERGIE   ## … seine Energie
+var block_gesperrt := 0.0         ## … so lange bleibt er nach dem Leerlaufen noch zu (Sekunden)
 var ueber_ladung := 0.0           ## Überladung (Mark V): 0..1, Kills laden sie
 var ueber_rest := 0.0             ## … so lange läuft sie noch (echte Sekunden), 0 = aus
 var schub_feuer := 0.0            ## 1 beim Zünden, klingt in einer Drittelsekunde ab (Flammen am Ärmel, Fahrtstriche, Sog)

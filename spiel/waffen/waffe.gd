@@ -506,7 +506,7 @@ func streuung_grad() -> float:
 	var basis := lerpf(werte.streuung_huefte, werte.streuung_visier, zielen)
 	var bewegung := clampf(spieler.horizontal_tempo() / 7.0, 0.0, 1.0) * lerpf(2.0, 0.6, zielen)
 	var luft := 0.0 if spieler.am_boden() else 2.5
-	return basis + bewegung + luft
+	return (basis + bewegung + luft) * spieler.streu_faktor
 
 
 ## Wie weit das Fadenkreuz aufgeht: Streuung plus der Kegel der Schrotkugeln.
@@ -1231,6 +1231,8 @@ func _haende_bewegen(delta: float) -> void:
 	_haende.weg_ort = zum_halter * HAND_WEG
 	_haende.helm_ort = zum_halter * HAND_HELM
 	_haende.helm_ellbogen = zum_halter * ELLBOGEN_HELM
+	_haende.zur_kamera = zum_halter
+	_haende.mit_kamera = true
 	_haende.bewegen(delta, _lade_phase if laedt_nach else 0.0, _lade_rein, _lade_hebel, takt, _pump)
 	_magazin_halter.position = _haende.magazin_versatz
 	if _magazin_block:

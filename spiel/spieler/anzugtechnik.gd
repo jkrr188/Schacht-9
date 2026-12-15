@@ -10,6 +10,7 @@ var duesen: Schubduesen
 var zeiger: Anzugzeiger
 var drohne: Schulterdrohne
 var kuppel: Schildkuppel          ## die stehende Schildkuppel (Mark IV), sonst null
+var schild: Armschild             ## Armschild am linken Unterarm (ab Mark II)
 var ueber: Ueberladung            ## Überladung (Mark V), sonst null
 var ausbau: Modulausbau           ## Module auf Stufe 2 und 3 (Splitter, Brennstrahl, Serum)
 var kuppel_taste := false         ## hält die Kuppel-Taste von außen (Tests)
@@ -40,6 +41,9 @@ func _stufe(stufe: int) -> void:
 		add_child(duesen)
 		sp.duesen = duesen
 		sp.anzug.schub = float(sp.anzug.schub_ladungen)
+	if stufe >= Marks.SCHILD_AB and schild == null:
+		schild = Armschild.new().einrichten(sp)
+		add_child(schild)
 	if stufe >= 5 and ueber == null:
 		ueber = Ueberladung.new().einrichten(sp)
 		add_child(ueber)
@@ -68,13 +72,15 @@ func _kuppel_tick(delta: float) -> void:
 	var steht := kuppel != null and is_instance_valid(kuppel)
 	a.kuppel_rest = kuppel.rest if steht else 0.0
 	a.kuppel_bereit = minf(a.kuppel_bereit + delta / Marks.KUPPEL_LADEN, 1.0)
-	var haelt := not sp.tot and (kuppel_taste or (Steuerung.ist_gefangen() and Input.is_action_pressed("kuppel")))
+	# Die Kuppel ist die Aufladung des Armschilds: Block bei voller Energie halten. Die eigene Taste geht weiter.
+	var am_schild := schild != null and schild.laedt_kuppel()
+	var haelt := not sp.tot and (kuppel_taste or am_schild or (Steuerung.ist_gefangen() and Input.is_action_pressed("kuppel")))
 	if haelt and a.kuppel_bereit >= 1.0:
-		a.kuppel_halten += delta / Marks.KUPPEL_HALTEN
+		a.kuppel_halten += delta / (Marks.SCHILD_KUPPEL if am_schild and not kuppel_taste else Marks.KUPPEL_HALTEN)
 		if a.kuppel_halten >= 1.0:
 			kuppel_zuenden()
 	else:
-		if haelt and Input.is_action_just_pressed("kuppel"):
+		if haelt and not am_schild and Input.is_action_just_pressed("kuppel"):
 			sp._spiele(Klang.absage(), -14.0, 1.3)
 		a.kuppel_halten = 0.0
 
@@ -103,6 +109,10 @@ func ablegen() -> void:
 	drohne = null
 	sp.anzug.drohne_bereit = 1.0
 	sp.anzug.drohne_sturm = false
+	if schild:
+		schild.ablegen()
+		schild.queue_free()
+	schild = null
 	if ueber:
 		ueber.beenden()
 		ueber.queue_free()

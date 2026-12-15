@@ -262,7 +262,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   in `warte_bis` über die Instanz-Id. Module in drei Stufen (Panzerplatte, Kopflampe, Injektor; `Anzug.AUSBAU`, `stufen`,
   `aufwerten`): Der `Modulkauf` wertet ein eingebautes Modul für Rohkristalle auf, die Wirkung macht `Modulausbau`
   (Splitter, Brennstrahl an `Kopflampe.licht`, Serum lädt über `Anzug.kill`).
-  Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber|module`.
+  Armschild ab Mark II (`spieler/armschild.gd`, Zahlen `Marks.SCHILD_*`, Aktion „blocken“): `Spieler.schaden_nehmen` fragt
+  `perfekt(von)` vor dem Prallschild und `faengt(menge, von)` danach; Bild in `Haende._armschild` (Modelle aus
+  `blender/bunker/anzugarm.py`, Haltung über `Anzug.block` und `Haende.zur_kamera`), Stellschrauben `block_tempo`/`streu_faktor`.
+  Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber|module|schild:offen`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.

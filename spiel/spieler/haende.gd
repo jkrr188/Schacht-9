@@ -23,6 +23,12 @@ const HERAUS := 0.30                          ## … bis das alte Magazin unten 
 const GROESSE := 0.72                         ## die Waffen sind etwas kleiner als echte, die Hände passen dazu
 const FOLGEN := 22.0                          ## wie straff die Hand ihrem Ziel folgt
 const STIEL := Vector3(0.0, -0.03, -0.012)    ## dort läuft ein Stiel durch die Faust (Maß der Hand vor GROESSE)
+const HAND_BLOCK := Vector3(0.07, -0.18, -0.43)       ## Armschild offen: linke Faust vor der Brust (Maß der Kamera) …
+const ELLBOGEN_BLOCK := Vector3(-0.4, -0.3, -0.25)  ## … der Unterarm liegt quer, die Außenseite nach vorn
+const SCHILD_NABE := Vector3(-0.038, 0.0, 0.3)        ## Nabe des Armschilds außen am linken Ärmel (Maß der Hand)
+const SCHILD_PLATTEN := 7
+const SCHILD_BOGEN := 210.0                           ## so weit fächern die Platten auf (Grad), Mitte nach oben
+const SCHILD_FELD := 0.33                             ## Radius des Kristallfelds (Maß der Hand)
 const HELMGRIFF := 0.55                       ## so lange dauert der Griff an den Helm (hin, tippen, zurück)
 
 ## Orte im Halter (Meter, Lauf nach -Z, Griff am Ursprung); setzt die Waffe in einrichten().
@@ -63,6 +69,17 @@ var _fuellstand := 1.0
 var _laedt := false
 var _blitz := 0.0
 var _griff := -1.0                            ## Zeit seit dem Griff an den Helm (< 0: keiner)
+var zur_kamera := Transform3D()                ## Kamera → Halter der Waffe (setzt die Waffe jedes Bild) …
+var mit_kamera := false                        ## … erst dann gibt es die Block-Haltung
+var _faecher: Node3D                           ## Armschild: Drehpunkt der Platten an der Nabe
+var _schildplatten: Array[Node3D] = []
+var _schildadern: Array[StandardMaterial3D] = []
+var _feld: MeshInstance3D
+var _feldstoff: ShaderMaterial
+var _linse: StandardMaterial3D
+var _block_treffer := 0.0
+var _block_perfekt := 0.0
+var _block_funken := 0.0
 var _zellen: Array[StandardMaterial3D] = []   ## Ladezellen des Schildgebers
 var _geber_glut: StandardMaterial3D
 
@@ -131,6 +148,7 @@ func einrichten(mass: Dictionary, lang: bool, magazin := Vector3.INF, ebene := 2
 			anzug.injiziert.connect(_spritzt)
 			anzug.helmgriff.connect(_zum_helm)
 			anzug.schild_zerbrochen.connect(_geber_bricht)
+			anzug.geblockt.connect(_geblockt)
 		_module_stand = "-"
 		_module_pruefen(0.0)
 		_patrone = MeshInstance3D.new()
@@ -174,10 +192,17 @@ func bewegen(delta: float, phase: float, rein: float, hebel: float, takt: float,
 		else:
 			ziel = ziel.lerp(helm_ort, helmgriff_anteil(_griff / HELMGRIFF))
 	var oben := helmgriff_anteil(_griff / HELMGRIFF) if _griff >= 0.0 else 0.0
+	# Armschild: die linke Hand lässt die Waffe los, der Unterarm liegt quer vor der Brust (nicht mitten im Nachladen)
+	var block := smoothstep(0.0, 1.0, anzug.block) if anzug and mit_kamera and not haelt and takt < 0.0 and oben <= 0.0 else 0.0
+	if block > 0.0:
+		ziel = ziel.lerp(zur_kamera * HAND_BLOCK, block)
 	_ort_links = _ort_links.lerp(ziel, 1.0 - exp(-delta * FOLGEN))
 	magazin_versatz = _ort_links - magazin_ort if haelt else Vector3.ZERO
 	_ausrichten(_rechts, griff, ellbogen_rechts, 0.25)
-	_ausrichten(_links, _ort_links, ellbogen_links.lerp(helm_ellbogen, oben), lerpf(-0.5, -1.4, oben))
+	var ellbogen := ellbogen_links.lerp(helm_ellbogen, oben)
+	if block > 0.0:
+		ellbogen = ellbogen.lerp(zur_kamera * ELLBOGEN_BLOCK, block)
+	_ausrichten(_links, _ort_links, ellbogen, lerpf(lerpf(-0.5, -1.4, oben), 0.0, block))
 
 
 ## Nahkampf: rechte Faust am Stiel bei rechts (achse = Stiel zum Kopf der Waffe), linke ebenso oder ohne achse
@@ -305,6 +330,7 @@ func _module_pruefen(delta: float) -> void:
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
+	_armschild_bewegen(delta)
 	if is_instance_valid(_uhr) and _uhr.text!=anzug.uhr:
 		_uhr.text = anzug.uhr
 	var ziel := 1.0 if anzug.injektor_bereit else 0.0
@@ -355,6 +381,10 @@ func _module_anbauen() -> void:
 	_fuellung = null
 	_zellen.clear()
 	_geber_glut = null
+	_faecher = null
+	_feld = null
+	_schildplatten.clear()
+	_schildadern.clear()
 	_duesen_glut = null
 	_duesen_flammen.clear()
 	_kuppel_glut = null
@@ -362,6 +392,8 @@ func _module_anbauen() -> void:
 		return
 	if anzug.schild > 0:
 		_schildgeber()
+	if anzug.mark >= Marks.SCHILD_AB:
+		_armschild()
 	if anzug.mark >= 2:
 		_schubduesen()
 	if anzug.mark >= 4:
@@ -452,6 +484,119 @@ func _module_anbauen() -> void:
 		# Ausbau am Rechner: je Stufe über 1 ein Kristallpunkt daneben
 		for n in anzug.stufe(anzug.belegt[i]) - 1:
 			_kasten(rechner, Vector3(0.004, 0.005, 0.004), punkt.position + Vector3(0, 0, -0.008 - n * 0.006), Stoffe.leucht(Anzug.AUSBAU_FARBE, 3.0), _ebene)
+
+
+## Armschild (ab Mark II): Nabe außen am linken Ärmel, daran ein Fächer aus Platten (Blender: arm_schildnabe,
+## arm_schildplatte), dazwischen das Kristallfeld. Zu liegen die Platten gestapelt längs am Ärmel.
+func _armschild() -> void:
+	var teil := _teil(_module_l, "armschild")
+	_faecher = Node3D.new()
+	_faecher.position = SCHILD_NABE
+	_faecher.rotation.z = PI / 2.0   # Achse der Nabe nach außen (−x der linken Hand)
+	teil.add_child(_faecher)
+	_linse = Stoffe.leucht(Marks.SCHILD_FARBE, 1.2)
+	var leiter := Stoffe.leucht(Marks.SCHILD_FARBE, 0.8)
+	var nabe := Requisit.teil("arm_schildnabe", {"leucht-linse": _linse, "leucht-feld": leiter}, _ebene)
+	if nabe:
+		nabe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_faecher.add_child(nabe)
+	for i in SCHILD_PLATTEN:
+		var ader := Stoffe.leucht(Marks.SCHILD_FARBE, 0.0)
+		_schildadern.append(ader)
+		var platte := Requisit.teil("arm_schildplatte", {"leucht-feld": ader}, _ebene)
+		if platte == null:
+			continue
+		platte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		platte.position.y = 0.034 + i * 0.0035
+		_faecher.add_child(platte)
+		_schildplatten.append(platte)
+	# Kristallfeld: ein Fächer aus Dreiecken über den Platten (UV: Winkel, Abstand)
+	var bau := SurfaceTool.new()
+	bau.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var schritte := 28
+	var von := deg_to_rad(90.0 - SCHILD_BOGEN / 2.0 - 12.0)
+	var bis := deg_to_rad(90.0 + SCHILD_BOGEN / 2.0 + 12.0)
+	for s in schritte:
+		var a := float(s) / schritte
+		var b := float(s + 1) / schritte
+		var wa := lerpf(von, bis, a)
+		var wb := lerpf(von, bis, b)
+		# Winkel wie bei den Platten: von +z (Ellbogen) über die Mitte zur Faust
+		bau.set_uv(Vector2((a + b) / 2.0, 0.0))
+		bau.add_vertex(Vector3.ZERO)
+		bau.set_uv(Vector2(a, 1.0))
+		bau.add_vertex(Vector3(sin(wa), 0, cos(wa)) * SCHILD_FELD)
+		bau.set_uv(Vector2(b, 1.0))
+		bau.add_vertex(Vector3(sin(wb), 0, cos(wb)) * SCHILD_FELD)
+	_feldstoff = ShaderMaterial.new()
+	_feldstoff.shader = preload("res://spieler/armfeld.gdshader")
+	_feldstoff.set_shader_parameter("farbe", Vector3(Marks.SCHILD_FARBE.r, Marks.SCHILD_FARBE.g, Marks.SCHILD_FARBE.b))
+	_feldstoff.set_shader_parameter("platten", float(SCHILD_PLATTEN))
+	_feldstoff.render_priority = 2
+	_feld = MeshInstance3D.new()
+	_feld.mesh = bau.commit()
+	_feld.material_override = _feldstoff
+	_feld.position.y = 0.062
+	_feld.layers = _ebene
+	_feld.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_feld.visible = false
+	_faecher.add_child(_feld)
+
+
+## Jedes Bild: Platten fächern nacheinander auf (Anzug.block), das Feld baut sich von der Nabe her auf, Adern und
+## Linse glühen mit der Energie; Platten mit einer Ladung des Prallschilds leuchten hell.
+func _armschild_bewegen(delta: float) -> void:
+	if _faecher == null or not is_instance_valid(_faecher) or anzug == null:
+		return
+	_block_treffer = maxf(_block_treffer - delta * 4.0, 0.0)
+	_block_perfekt = maxf(_block_perfekt - delta * 2.5, 0.0)
+	var auf := anzug.block
+	var energie := anzug.block_energie / Marks.SCHILD_ENERGIE
+	var n := _schildplatten.size()
+	for i in n:
+		# die mittlere Platte zuerst, die äußeren zuletzt; jede schnappt mit leichtem Überschwingen ein
+		var rang := absf(i - (n - 1) / 2.0) / maxf((n - 1) / 2.0, 1.0)
+		var t := clampf((auf - rang * 0.35) / 0.65, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - t, 3.0) + sin(t * PI) * 0.06
+		var winkel := deg_to_rad(90.0 - SCHILD_BOGEN / 2.0 + SCHILD_BOGEN * i / maxf(n - 1, 1))
+		_schildplatten[i].rotation.y = winkel * e
+		var ladung := anzug.schild > 0 and absi(i - (n - 1) / 2) <= (anzug.schild - 1)
+		var glut := (0.25 + 0.9 * energie) * auf + (1.3 if ladung else 0.0) * (0.35 + 0.65 * auf) + _block_treffer * 2.0 + _block_perfekt * 4.0
+		var ader := _schildadern[i]
+		ader.emission_energy_multiplier = glut
+		ader.albedo_color = Anzug.SCHILD_FARBE if ladung else Marks.SCHILD_FARBE
+		ader.emission = ader.albedo_color
+	if _linse:
+		var gesperrt := anzug.block_gesperrt > 0.0
+		var farbe := Color(1.0, 0.3, 0.15) if gesperrt else Marks.SCHILD_FARBE
+		_linse.albedo_color = farbe
+		_linse.emission = farbe
+		_linse.emission_energy_multiplier = (1.5 + 1.5 * signf(sin(Time.get_ticks_msec() * 0.03))) if gesperrt else 0.6 + 2.4 * energie
+	if _feld:
+		_feld.visible = auf > 0.05
+		_feldstoff.set_shader_parameter("auf", smoothstep(0.35, 1.0, auf))
+		_feldstoff.set_shader_parameter("energie", energie)
+		_feldstoff.set_shader_parameter("treffer", _block_treffer)
+		_feldstoff.set_shader_parameter("perfekt", _block_perfekt)
+	# leer: Funken an der Nabe, solange er gesperrt ist
+	if anzug.block_gesperrt > 0.0 and is_inside_tree():
+		_block_funken -= delta
+		if _block_funken <= 0.0:
+			_block_funken = randf_range(0.12, 0.4)
+			var funke := _kasten(_faecher, Vector3(0.006, 0.006, 0.03), Vector3(randf_range(-0.03, 0.03), 0.06, randf_range(-0.03, 0.03)),
+				Stoffe.leucht(Color(1.0, 0.75, 0.3), 5.0), _ebene)
+			funke.rotation = Vector3(randf() * TAU, randf() * TAU, 0)
+			var flug := funke.create_tween().set_parallel()
+			flug.tween_property(funke, "position", funke.position + Vector3(randf_range(-0.12, 0.12), randf_range(0.05, 0.16), randf_range(-0.12, 0.12)), 0.25)
+			flug.tween_property(funke, "scale", Vector3.ONE * 0.1, 0.25)
+			flug.chain().tween_callback(funke.queue_free)
+
+
+func _geblockt(perfekt: bool, _von: Vector3) -> void:
+	if perfekt:
+		_block_perfekt = 1.0
+	else:
+		_block_treffer = 1.0
 
 
 ## Kuppelgeber (Mark IV): auf dem rechten Handrücken ein flacher Sockel mit Feldlinse und drei Abstrahlrippen.

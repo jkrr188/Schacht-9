@@ -1088,6 +1088,41 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 				spieler.technik.ueber._process(0.05)
 			Engine.time_scale = 1.0
 			spieler.technik.ueber.set_process(false)
+		"schild":
+			# Armschild in der Ich-Sicht: schild:zu|offen|perfekt|leer[:mark[:ladungen]]
+			var bahn7: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn7.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn7.to_global(Vector3(0, 0, -6.0))
+			nick = -6.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			var lage7 := t[1] if t.size() > 1 else "offen"
+			spieler.technik.drohne_start = spieler.global_position + Vector3(2.5, 2.4, 1.5)
+			spieler.anzug.mark_setzen(int(t[2]) if t.size() > 2 else 2)
+			if t.size() > 3:
+				spieler.anzug.schild = int(t[3])
+				spieler.anzug.schild_geladen.emit()
+			var z7 := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z7)
+			z7.global_position = bahn7.to_global(Vector3(-0.1, 0, -0.3))
+			z7._aufgetaucht()
+			var s7 := spieler.technik.schild
+			spieler.anzug.kuppel_bereit = 0.0
+			if lage7 != "zu":
+				s7.taste = true
+				for i in 40:
+					await physics_frame
+				if lage7 == "perfekt":
+					s7.seit = 0.0
+					spieler.schaden_nehmen(20.0, z7.global_position)
+					for i in 3:
+						await process_frame
+				elif lage7 == "leer":
+					spieler.anzug.block_energie = 1.0
+					spieler.schaden_nehmen(20.0, z7.global_position)
+					for i in 30:
+						await physics_frame
 		"module":
 			# Module auf Stufe 3: Kristallpanzer und Kampfserum am Arm, Brennstrahl der Kopflampe auf einem Zombie
 			var bahn6: Pruefstrecke = b.anker.pruefstrecke
