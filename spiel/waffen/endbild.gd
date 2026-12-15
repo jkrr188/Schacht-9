@@ -63,6 +63,9 @@ const BAU := {
 	],
 	"zerleger": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
 	"nietkanone": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
+	"wespe": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
+	"schlagwetter": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
+	"bohrkopf": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
 	"revolver": [
 		{"ersetzt": ["lauf"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},
 		{"ersetzt": ["lauf", "seite"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},
@@ -99,6 +102,7 @@ var _hitze := 0.0                        ## 0..1, steigt mit jedem Schuss
 var _zeit := 0.0
 var _dreh: Array[Node3D] = []
 var _lauf: Array[Node3D] = []
+var _gegen: Array[Node3D] = []           ## dreht gegen die „dreh“-Teile (zweite Bohrkrone)
 var _pump: Array[Dictionary] = []        ## {knoten, ort}
 var _balg: Array[Node3D] = []
 var _stossteile: Array[Dictionary] = []  ## {knoten, ort}
@@ -196,6 +200,7 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 			netz.set_surface_override_material(i, stoff)
 		match art:
 			"dreh": _dreh.append(netz)
+			"gegen": _gegen.append(netz)
 			"lauf": _lauf.append(netz)
 			"pump": _pump.append({"knoten": netz, "ort": netz.position})
 			"balg": _balg.append(netz)
@@ -266,6 +271,13 @@ func _stoff(name: String) -> Material:
 				s.emission = Color(1.0, 0.66, 0.3)
 				s.emission_energy_multiplier = 2.2
 				_stoffe[name] = s
+			"flamme":   # Zündflamme: kaltes Blau
+				var s := StandardMaterial3D.new()
+				s.albedo_color = Color(0.45, 0.65, 1.0)
+				s.emission_enabled = true
+				s.emission = Color(0.3, 0.55, 1.0)
+				s.emission_energy_multiplier = 3.0
+				_stoffe[name] = s
 			"glas":
 				var s := StandardMaterial3D.new()
 				s.albedo_color = Color(0.75, 0.85, 0.9, 0.28)
@@ -322,6 +334,8 @@ func _process(delta: float) -> void:
 	_winkel = fposmod(_winkel + tempo * delta, TAU)
 	for k in _dreh:
 		k.rotation.x = _winkel
+	for k in _gegen:
+		k.rotation.x = -_winkel * 1.3
 	for k in _lauf:
 		k.rotation.x = fposmod(k.rotation.x + (1.2 + tempo) * delta, TAU)
 

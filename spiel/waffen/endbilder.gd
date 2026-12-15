@@ -34,6 +34,12 @@ const WAFFEN := {
 		"info": "Treffer vermessen Zombies, beim dritten teilt ein Netz aus Licht alle drei"},
 	"nietkanone": {"name": "Der Vernieter", "klang": "vernieter", "sonder": "heften",
 		"info": "Nieten heften Zombies fest, kurz darauf platzen sie"},
+	"wespe": {"name": "Der Schwarm", "klang": "schwarm", "sonder": "splitter",
+		"info": "Solange du triffst, schießen die Kristallsplitter selbst mit"},
+	"schlagwetter": {"name": "Grubenbrand", "klang": "grubenbrand", "sonder": "gaswolke",
+		"info": "Jeder Stoß lässt eine Gaswolke stehen, der nächste zündet sie"},
+	"bohrkopf": {"name": "Die Teufe", "klang": "teufe", "sonder": "teufe",
+		"info": "Der Bohrer bleibt im Gang stehen und frisst sich weiter"},
 }
 
 # Schrotorgel: Jedes Durchladen zieht das nächste Register.
@@ -101,6 +107,25 @@ const NIET_PLATZEN := 1.2           ## Sekunden bis die Nieten platzen
 const NIET_SCHADEN := 0.6           ## × Schaden der Waffe je Niete, im Umkreis
 const NIET_RADIUS := 2.2            ## Meter
 const NIET_HOECHSTENS := 5          ## mehr Nieten zählen nicht
+
+# Schwarm: Treffer in Folge wecken Splitter (einen je SPLITTER_TREFFER), die bei jedem SPLITTER_ALLE-ten Schuss mitschießen.
+const SPLITTER_TREFFER := 6
+const SPLITTER_HOECHSTENS := 5
+const SPLITTER_ALLE := 3
+const SPLITTER_SCHADEN := 0.6       ## × Schaden der Waffe je Splitter
+const SPLITTER_WEITE := 30.0        ## Meter, so weit suchen sie ein Ziel
+
+# Grubenbrand: Jeder Stoß lässt eine Gaswolke stehen; der nächste Stoß zündet die alte.
+const GAS_DAUER := 6.0              ## Sekunden, die eine Wolke steht
+const GAS_ABSTAND := 5.0            ## Meter vor der Mündung (oder vor der Wand)
+const GAS_RADIUS := 3.0
+const GAS_SCHADEN := 1.2            ## × volle Ladung in der Mitte, zum Rand halb so viel
+
+# Teufe: Der Bohrer bleibt am Ende seines Wegs stehen und frisst weiter.
+const TEUFE_DAUER := 3.0            ## Sekunden
+const TEUFE_TAKT := 0.25            ## so oft beißt er zu
+const TEUFE_RADIUS := 2.0
+const TEUFE_ANTEIL := 0.2           ## × Schaden der Waffe je Biss
 
 
 static func hat(kennung: String) -> bool:
@@ -229,6 +254,27 @@ static func in_kegel(start: Vector3, richtung: Vector3, ort: Vector3, weite: flo
 ## Zwillingsschlund: Wird dieser Schuss zum Feuerstoß? (letzter = Physikbild des vorigen Schusses, 0 = keiner)
 static func schlund(letzter: int, jetzt: int, tps: int) -> bool:
 	return letzter > 0 and jetzt - letzter <= int(SCHLUND_FENSTER * tps)
+
+
+## Schwarm: Serie nach einem Schuss (ein Fehlschuss stellt sie auf null) und wie viele Splitter mitschießen.
+static func splitter_serie(serie: int, traf: bool) -> int:
+	return mini(serie + 1, SPLITTER_TREFFER * SPLITTER_HOECHSTENS) if traf else 0
+
+
+static func splitter(serie: int) -> int:
+	return mini(serie / SPLITTER_TREFFER, SPLITTER_HOECHSTENS)
+
+
+## Grubenbrand: Schaden der Explosion einer Gaswolke (ladung = Schaden je Kugel × Kugeln) in abstand Metern.
+static func gas_schaden(ladung: float, abstand: float) -> float:
+	if abstand > GAS_RADIUS:
+		return 0.0
+	return ladung * GAS_SCHADEN * lerpf(1.0, 0.5, abstand / GAS_RADIUS)
+
+
+## Teufe: so oft beißt der stehende Bohrer zu.
+static func teufe_bisse() -> int:
+	return int(TEUFE_DAUER / TEUFE_TAKT)
 
 
 ## Vernieter: Schaden beim Platzen für einen Zombie in abstand Metern, der nieten Nieten trägt.

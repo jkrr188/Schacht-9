@@ -13,6 +13,9 @@ extends RefCounted
 ##   schlund (Zwillingsschlund): Zwei Schüsse kurz hintereinander, der zweite wird zum Feuerstoß (takt = Bild des ersten).
 ##   vermessen (Markscheider): Treffer vermessen (Meta VERMESSEN), beim dritten teilt das Lichtnetz alle drei.
 ##   heften (Vernieter): Jeder Treffer nietet fest (Meta NIETEN zählt), kurz darauf platzen die Nieten.
+##   splitter (Schwarm): Treffer in Folge (takt) wecken Kristallsplitter, die mitschießen.
+##   gaswolke (Grubenbrand): Jeder Stoß lässt eine Wolke stehen (Meta GASWOLKE an der Waffe), der nächste zündet sie.
+##   teufe (Die Teufe): Der Bohrer bleibt stehen und frisst weiter (Bohrgeschoss).
 
 const WEISS := Color(0.95, 0.95, 1.0)
 const GEBLENDET := &"geblendet_bis"     ## Meta am Zombie: Physikbild, bis zu dem die Laterne ihn blendet
@@ -22,6 +25,8 @@ const FADEN := Color(0.95, 0.3, 0.38)
 const VERMESSEN := &"vermessen_bis"     ## Meta am Zombie: Physikbild, bis zu dem die Vermessung hält
 const NIETEN := &"nieten"               ## Meta am Zombie: so viele Nieten stecken, bis sie platzen
 const MESSLICHT := Color(0.3, 1.0, 0.85)
+const GASWOLKE := &"gaswolke"           ## Meta an der Waffe: [Ort, Physikbild bis, Instanz-Id des Bilds]
+const GASFARBE := Color(0.75, 0.8, 0.35)
 const NIETGLUT := Color(1.0, 0.62, 0.25)
 
 
@@ -112,6 +117,13 @@ static func nach(w: Waffe, traf: bool, start: Vector3, mitte: Vector3) -> void:
 				w._spiele_klein(Klang.schlitten(), 0.8)   # die Marke rastet ein, die letzte Kammer dreht vor
 				if is_instance_valid(w._endbild):
 					w._endbild.wow(0.3)
+		"splitter":
+			w.takt = Endbilder.splitter_serie(w.takt, traf)
+			var n := Endbilder.splitter(w.takt)
+			if traf and n > 0 and w.takt % Endbilder.SPLITTER_ALLE == 0:
+				_splitter_feuer(w, n, start, mitte)
+		"gaswolke":
+			_gas(w, start, mitte)
 		"schlund":
 			var jetzt := Engine.get_physics_frames()
 			if Endbilder.schlund(w.takt, jetzt, Engine.physics_ticks_per_second):
@@ -390,3 +402,109 @@ static func platzen(waffe_id: int, zombie_id: int) -> void:
 			w.abschuss(false)
 		Effekte.schadenszahl(welt, brust, menge, false)
 	Waffe.schiesst = null
+
+
+## Schwarm: Die wachen Splitter schießen auf die nächsten Zombies vor dem Schützen, die sie frei sehen.
+static func _splitter_feuer(w: Waffe, anzahl: int, start: Vector3, mitte: Vector3) -> void:
+	var raum := w.get_world_3d().direct_space_state
+	var ziele: Array = []
+	for z in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if z is Zombie and not z.ist_tot() and Endbilder.in_kegel(start, mitte, z.global_position, Endbilder.SPLITTER_WEITE, 35.0):
+			ziele.append([start.distance_to(z.global_position), z])
+	if ziele.is_empty():
+		return
+	ziele.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var welt := w.get_tree().current_scene
+	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Sondermodell.FARBEN.wespe
+	var von := w._muendung.global_position
+	var menge := w.werte.schaden * Endbilder.SPLITTER_SCHADEN
+	Waffe.schiesst = w
+	for i in anzahl:
+		var z: Zombie = ziele[i % ziele.size()][1]
+		if z.ist_tot():
+			continue
+		var brust := z.global_position + Vector3(0, 1.2, 0)
+		var a := TAU * i / anzahl
+		var abflug := von + (w.kamera.global_basis.x * cos(a) + w.kamera.global_basis.y * sin(a)) * 0.12
+		var frei := PhysicsRayQueryParameters3D.create(abflug, brust - (brust - abflug).normalized() * 0.6, 1, [z.get_rid()])
+		if not raum.intersect_ray(frei).is_empty():
+			continue
+		Schussspur.spur(welt, [abflug, brust], 0.01, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.3), 0.9), 0.12)
+		var tot: bool = z.treffer(menge, &"koerper", brust, (brust - abflug).normalized())
+		if tot:
+			w.abschuss(false)
+		Effekte.schadenszahl(welt, brust, menge, false)
+	Waffe.schiesst = null
+
+
+## Grubenbrand: die alte Wolke zünden (wenn sie noch steht), dann eine neue vor die Mündung legen.
+static func _gas(w: Waffe, start: Vector3, mitte: Vector3) -> void:
+	var jetzt := Engine.get_physics_frames()
+	if w.has_meta(GASWOLKE):
+		var alt: Array = w.get_meta(GASWOLKE)
+		w.remove_meta(GASWOLKE)
+		var bild := instance_from_id(int(alt[2])) as Node3D
+		if is_instance_valid(bild):
+			bild.queue_free()
+		if int(alt[1]) > jetzt:
+			_gas_zuenden(w, alt[0])
+	var raum := w.get_world_3d().direct_space_state
+	var wand := raum.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + mitte * Endbilder.GAS_ABSTAND, 1))
+	var ort: Vector3 = (wand.position - mitte * 0.6) if not wand.is_empty() else start + mitte * Endbilder.GAS_ABSTAND
+	var wolke := _gaswolke_bild(w.get_tree().current_scene, ort)
+	w.set_meta(GASWOLKE, [ort, jetzt + int(Endbilder.GAS_DAUER * Engine.physics_ticks_per_second), wolke.get_instance_id()])
+
+
+static func _gas_zuenden(w: Waffe, ort: Vector3) -> void:
+	var welt := w.get_tree().current_scene
+	var ladung := w.werte.schaden * maxi(w.werte.schrot, 1)
+	Effekte.explosion(welt, ort)
+	Effekte.lichtblitz(welt, ort, Color(1.0, 0.55, 0.2), 9.0, 10.0, 0.5)
+	Schussspur.ring(welt, ort, Vector3.UP, 0.6, Color(1.0, 0.5, 0.15), 0.5, 5.0, 0.4, 0.6)
+	Tarnung.laerm(w.get_tree(), ort, 30.0)
+	Waffe.schiesst = w
+	for z in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if not (z is Zombie) or z.ist_tot():
+			continue
+		var brust: Vector3 = z.global_position + Vector3(0, 1.0, 0)
+		var menge := Endbilder.gas_schaden(ladung, brust.distance_to(ort))
+		if menge <= 0.0:
+			continue
+		var tot: bool = z.treffer(menge, &"koerper", brust, (brust - ort).normalized())
+		if tot:
+			w.abschuss(false)
+		else:
+			z.wegblasen((brust - ort).normalized(), 5.0)
+		Effekte.schadenszahl(welt, brust, menge, false)
+	Waffe.schiesst = null
+	_wow(w, 0.9)
+
+
+## Bild der Wolke: drei trübe Kugeln, die langsam wabern und vergehen.
+static func _gaswolke_bild(welt: Node, ort: Vector3) -> Node3D:
+	var wolke := Node3D.new()
+	welt.add_child(wolke)
+	wolke.global_position = ort
+	var stoff := StandardMaterial3D.new()
+	stoff.albedo_color = Color(GASFARBE, 0.22)
+	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stoff.emission_enabled = true
+	stoff.emission = GASFARBE * 0.3
+	for i in 3:
+		var kugel := MeshInstance3D.new()
+		var form := SphereMesh.new()
+		form.radius = 0.9 + 0.3 * i
+		form.height = form.radius * 1.4
+		form.radial_segments = 12
+		form.rings = 6
+		kugel.mesh = form
+		kugel.material_override = stoff
+		kugel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kugel.position = Vector3(randf_range(-0.4, 0.4), 0.2 * i, randf_range(-0.4, 0.4))
+		wolke.add_child(kugel)
+	var tw := wolke.create_tween()
+	tw.tween_property(wolke, "scale", Vector3.ONE * 1.3, Endbilder.GAS_DAUER)
+	tw.parallel().tween_property(stoff, "albedo_color:a", 0.0, Endbilder.GAS_DAUER).set_ease(Tween.EASE_IN)
+	tw.tween_callback(wolke.queue_free)
+	return wolke

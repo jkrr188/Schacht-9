@@ -898,6 +898,169 @@ def vernieter(w, ausbau):
         w.kasten(-0.45, -0.3, 0.15, 0.36, 0.1, "messing", z=-0.32, fase=0.01)               # Anschluss
 
 
+# ---------------------------------------------------------------------------------------------------------- Der Schwarm
+# Wespe (Sonderwaffe, Wand): Lauf mit Mantel x 1.0 … 1.85, Mitte y ≈ −0.06, z ±0.22; Gehäuse x −0.46 … 0.9, oben y 0.23,
+# Kimme bei x 0.3 bis y 0.44; Holzmagazin vorn bei x 0.9 bis y −0.88.
+
+WE_Y = -0.06
+
+
+def fluegel(w, s, offen):
+    """Ein Flügel seitlich am Gehäuse: Messingrahmen, Glashaut, Adern aus Kristall; offen = weiter abgespreizt."""
+    z = s * 0.25
+    umriss = [(0.05, 0.05), (0.62, 0.2), (0.74, 0.3), (0.5, 0.33), (0.1, 0.2)]
+    haut = w.profil(umriss, 0.012, "glas", z=z, fase=0.0)
+    teile = [haut]
+    for (x0, y0), (x1, y1) in zip(umriss, umriss[1:] + umriss[:1]):
+        laenge = math.hypot(x1 - x0, y1 - y0)
+        stab = w.kasten(x0, x0 + laenge, y0 - 0.008, y0 + 0.008, 0.02, "messing", z=z, fase=0.0)
+        w.drehe(stab, math.degrees(math.atan2(y1 - y0, x1 - x0)), (x0, y0))
+        teile.append(stab)
+    for (x0, y0), (x1, y1) in [((0.08, 0.12), (0.6, 0.26)), ((0.2, 0.15), (0.45, 0.3))]:
+        laenge = math.hypot(x1 - x0, y1 - y0)
+        ader = w.kasten(x0, x0 + laenge, y0 - 0.006, y0 + 0.006, 0.018, "kristall", z=z, fase=0.0)
+        w.drehe(ader, math.degrees(math.atan2(y1 - y0, x1 - x0)), (x0, y0))
+        teile.append(ader)
+    if offen:
+        for t in teile:
+            w.rolle(t, s * -25.0, y=0.05, z=z)
+
+
+def schwarm(w, ausbau):
+    """Der Schwarm (Wespe): ein Nest, das mitschießt. Goldene Kühlrippen um den Lauf; ab VII Flügel aus Glas seitlich
+    am Gehäuse; auf X kreisen Kristallsplitter um den Lauf."""
+    for i in range(8):
+        x = 1.0 + i * 0.1
+        w.ring(x, x + 0.03, 0.2, 0.27 if i % 2 else 0.25, "messing", y=WE_Y, n=20)
+    w.gruppe("fest")
+    w.kasten(0.98, 1.82, 0.19, 0.23, 0.08, "messing", fase=0.006)
+    w.gruppe("fest")
+    if ausbau >= 2:
+        w.kasten(0.02, 0.2, 0.02, 0.12, 0.54, "dunkel", fase=0.01)                        # Flügelwurzel
+        for s in (-1, 1):
+            fluegel(w, s, offen=ausbau == 3)
+        w.gruppe("fest")
+    if ausbau == 3:
+        # Bahn der Splitter: zwei Messingreifen, die Splitter kreisen darauf
+        for x in (1.22, 1.62):
+            w.ring(x, x + 0.03, 0.29, 0.31, "messing", y=WE_Y, n=24)
+            for k in range(3):
+                a = math.tau * k / 3 + 0.5
+                w.kasten(x, x + 0.03, WE_Y + math.cos(a) * 0.22, WE_Y + math.cos(a) * 0.3, 0.02, "messing",
+                         z=math.sin(a) * 0.26, fase=0.0)
+        w.gruppe("lauf", (0.0, WE_Y, 0.0))
+        for k in range(5):
+            a = math.tau * k / 5
+            y, z = WE_Y + math.cos(a) * 0.36, math.sin(a) * 0.36
+            splitter = w.dreh([(1.3, 0.0), (1.36, 0.05), (1.5, 0.035), (1.6, 0.0)], "kristall", y=y, z=z, n=5)
+            w.rolle(splitter, math.degrees(a) * 0.5, y=y, z=z)
+        w.gruppe("fest")
+
+
+# --------------------------------------------------------------------------------------------------------- Grubenbrand
+# Schlagwetter (Sonderwaffe, Wand): Flammrohr x 1.2 … 2.58, Mitte y ≈ 0.05, z ±0.23; Trommel unten x 0.3 … 0.9 bis y −0.79
+# (z ±0.41), Gehäuse oben y 0.34, Kolben bis x −1.1. Korn vorn bei x 2.4 bis y 0.44.
+
+def manometer(w, x, y, z, r=0.1):
+    """Manometer: Messinggehäuse, Zifferblatt aus Email, roter Zeiger."""
+    w.bolzen(x, y, z, r, 0.05, "messing", n=20, kopf=0.006)
+    w.bolzen(x, y, z - 0.03, r * 0.85, 0.01, "email", n=20)
+    for k in range(9):
+        a = math.radians(-135 + k * 33.75)
+        w.kasten(x + math.sin(a) * r * 0.7, x + math.sin(a) * r * 0.7 + 0.008, y + math.cos(a) * r * 0.7,
+                 y + math.cos(a) * r * 0.7 + 0.008, 0.012, "schwarz" if k < 6 else "rot", z=z - 0.036, fase=0.0)
+    w.gruppe("zeiger", (x, y, z - 0.04))
+    w.kasten(x - 0.006, x + 0.006, y, y + r * 0.72, 0.01, "rot", z=z - 0.04, fase=0.0)
+    w.gruppe("fest")
+
+
+def davylampe(w, x, y):
+    """Sicherheitslampe als Korn: Messingfuß, Glas, Drahtkorb, Deckel mit Haken; innen die blaue Flamme."""
+    senkrecht(w, [(0.0, 0.0), (0.0, 0.055), (0.03, 0.055), (0.03, 0.0)], "messing", x, y, n=14)
+    senkrecht(w, [(0.03, 0.04), (0.03, 0.045), (0.09, 0.045), (0.09, 0.04)], "glas", x, y, n=14, ring=True)
+    senkrecht(w, [(0.035, 0.0), (0.035, 0.014), (0.075, 0.0)], "flamme", x, y, n=8)
+    senkrecht(w, [(0.09, 0.034), (0.09, 0.04), (0.2, 0.034), (0.2, 0.028)], "zinn", x, y, n=10, ring=True)
+    senkrecht(w, [(0.2, 0.0), (0.2, 0.045), (0.225, 0.04), (0.235, 0.0)], "messing", x, y, n=14)
+    for k in range(4):   # Stäbe des Korbs
+        a = math.tau * (k + 0.5) / 4
+        w.kasten(x + math.cos(a) * 0.05 - 0.006, x + math.cos(a) * 0.05 + 0.006, y + 0.04, y + 0.2, 0.012, "messing",
+                 z=math.sin(a) * 0.05, fase=0.0)
+    # Haken oben
+    w.ring(x - 0.02, x + 0.02, 0.02, 0.03, "messing", y=y + 0.255, n=10)
+
+
+def grubenbrand(w, ausbau):
+    """Grubenbrand (Schlagwetter): bringt das Wetter zum Zünden. Größere Druckflasche mit Manometer; ab VII die blaue
+    Zündflamme unter der Mündung; auf X drei Düsen und die Sicherheitslampe als Korn."""
+    # Druckflasche links am Flammrohr: rot, Messingkappe, Ventil, Manometer
+    w.dreh([(1.0, 0.0), (1.0, 0.1), (1.06, 0.14), (1.9, 0.14), (1.98, 0.08), (2.02, 0.0)], "rot", y=-0.12, z=-0.33, n=22)
+    w.ring(1.12, 1.18, 0.14, 0.152, "messing", y=-0.12, z=-0.33, n=22)
+    w.ring(1.76, 1.82, 0.14, 0.152, "messing", y=-0.12, z=-0.33, n=22)
+    w.rohr(0.88, 1.0, 0.045, -0.12, "messing", z=-0.33, n=12)
+    w.bolzen(0.86, -0.12, -0.33, 0.07, 0.03, "stahl", n=8, kopf=0.008)                   # Handrad
+    w.kasten(1.2, 1.7, -0.02, 0.06, 0.16, "stahl", z=-0.25, fase=0.006)                    # Halter
+    manometer(w, 0.62, 0.02, -0.43)
+    w.kasten(0.55, 0.69, -0.12, -0.04, 0.06, "messing", z=-0.41, fase=0.006)
+    if ausbau >= 2:
+        # Zündbrenner unter der Mündung, blaue Flamme, Gasleitung zur Flasche
+        w.rohr(1.95, 2.55, 0.025, -0.16, "kupfer", n=8, fase=0.0)
+        w.rohr(2.5, 2.6, 0.04, -0.16, "messing", bohrung=0.02, tiefe=0.05, n=10)
+        w.gruppe("lauf", (2.6, -0.16, 0.0))
+        w.dreh([(2.6, 0.0), (2.6, 0.035), (2.68, 0.03), (2.78, 0.0)], "flamme", y=-0.16, n=8)
+        w.gruppe("fest")
+    if ausbau == 3:
+        # drei Düsen im Dreieck um das Flammrohr, ein Messingring fasst sie
+        for k in range(3):
+            a = math.tau * k / 3 + math.pi
+            y, z = 0.05 + math.cos(a) * 0.17, math.sin(a) * 0.17
+            w.rohr(2.1, 2.72, 0.055, y, "dunkel", z=z, bohrung=0.035, tiefe=0.15, n=14)
+            w.ring(2.62, 2.7, 0.055, 0.075, "kupfer", y=y, z=z, n=14)
+        w.ring(2.3, 2.4, 0.2, 0.25, "messing", y=0.05, n=24)
+        w.ring(2.55, 2.6, 0.2, 0.25, "messing", y=0.05, n=24)
+        davylampe(w, 2.3, 0.26)
+
+
+# ---------------------------------------------------------------------------------------------------------- Die Teufe
+# Bohrkopf (Sonderwaffe): Bohrkegel x 1.2 … 2.45, Achse y ≈ 0.14, hinten r ≈ 0.37; Gehäuse x −0.42 … 1.2, oben y 0.52,
+# Kimme bis y 0.62. Kronen drehen um die Achse (dreh / gegen).
+
+BK_Y = 0.14
+
+
+def krone(w, x, r, zaehne_anzahl, stoff_zahn="kristall", laenge=0.12):
+    """Bohrkrone: Stahlring mit Zähnen nach vorn."""
+    w.ring(x - 0.08, x, r - 0.06, r, "dunkel", y=BK_Y, n=28)
+    w.ring(x - 0.1, x - 0.08, r - 0.04, r + 0.01, "messing", y=BK_Y, n=28)
+    zaehne(w, x, BK_Y, 0.0, r - 0.03, zaehne_anzahl, stoff_zahn, laenge=laenge, dicke=0.035)
+
+
+def teufe(w, ausbau):
+    """Die Teufe (Bohrkopf): bohrt sich durch alles. Größere Krone mit Kristallzähnen; ab VII eine zweite, die
+    gegenläufig dreht; auf X die Dreifach-Krone und Spülwasser aus Licht."""
+    w.gruppe("dreh_krone1", (0.0, BK_Y, 0.0))
+    krone(w, 1.36, 0.44, 12)
+    w.gruppe("fest")
+    w.kasten(1.1, 1.24, -0.05, 0.33, 0.8, "stahl", fase=0.012)                           # Lagerbock
+    for s in (-1, 1):
+        w.niete(1.17, 0.14, s * 0.4, "messing", r=0.022)
+    if ausbau >= 2:
+        w.gruppe("gegen_krone2", (0.0, BK_Y, 0.0))
+        krone(w, 1.84, 0.3, 9, laenge=0.1)
+        w.gruppe("fest")
+    if ausbau == 3:
+        w.gruppe("dreh_krone3", (0.0, BK_Y, 0.0))
+        krone(w, 2.24, 0.19, 7, laenge=0.08)
+        w.gruppe("fest")
+        # Spülwasser aus Licht: Glastank links am Gehäuse, Leitungen aus Kristall zu den Kronen
+        w.rohr(0.2, 0.9, 0.11, 0.05, "glas", z=-0.45, n=18, fase=0.0)
+        w.rohr(0.22, 0.88, 0.085, 0.05, "kristall", z=-0.45, n=14, fase=0.0)
+        for x in (0.18, 0.92):
+            w.ring(x - 0.03, x + 0.03, 0.1, 0.13, "messing", y=0.05, z=-0.45, n=18)
+        for y, x1 in ((0.0, 1.3), (0.1, 1.78), (0.2, 2.18)):
+            w.rohr(0.92, x1, 0.016, y, "kristall", z=-0.38 + (x1 - 1.3) * 0.25, n=8, fase=0.0)
+        w.kasten(0.3, 0.8, -0.06, 0.0, 0.1, "stahl", z=-0.4, fase=0.004)
+
+
 WAFFEN = {
     "pumpgun": schrotorgel,
     "maschinenpistole": hornisse,
@@ -909,6 +1072,9 @@ WAFFEN = {
     "doppelflinte": zwillingsschlund,
     "zerleger": markscheider,
     "nietkanone": vernieter,
+    "wespe": schwarm,
+    "schlagwetter": grubenbrand,
+    "bohrkopf": teufe,
 }
 
 

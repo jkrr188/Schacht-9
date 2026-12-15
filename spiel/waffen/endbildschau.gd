@@ -10,7 +10,7 @@ extends Node3D
 ##   licht: Ort der Lichtquelle (Kristall) · dampf: Ventile [Ort, Richtung] · funken: Ort, an dem heiße Teile sprühen ·
 ##   hitze: Ort über dem Lauf für das Flimmern · spur_alle: jede wievielte Kugel eine Leuchtspur zieht (0 = keine) ·
 ##   spur: Farbe der Spur ("" = Resonanz, gelb, warm, rot, mess, glut) · blitz: Mündungsbild (orgel, stern, bremse,
-##   kompensator, laterne, naht, richter, schlund, lot, niet)
+##   kompensator, laterne, naht, richter, schlund, lot, niet, wabe, brand, krone)
 const STIL := {
 	"pumpgun": {"licht": Vector3(2.16, 0.1, 0.0), "dampf": [[Vector3(-0.52, -0.22, -0.16), Vector3(-0.4, -0.2, -1.0)],
 		[Vector3(2.2, 0.36, -0.2), Vector3(0.2, 1.0, -0.3)]], "funken": Vector3(3.05, 0.21, 0.0),
@@ -42,6 +42,15 @@ const STIL := {
 	"nietkanone": {"licht": Vector3(1.25, 0.12, -0.52), "dampf": [[Vector3(1.46, 0.52, -0.38), Vector3(0.0, 1.0, 0.0)],
 		[Vector3(2.19, 0.44, 0.0), Vector3(0.2, 1.0, 0.0)]], "funken": Vector3(1.25, 0.1, -0.5),
 		"hitze": Vector3(1.7, 0.8, 0.0), "spur_alle": 1, "spur": "glut", "blitz": "niet"},
+	"wespe": {"licht": Vector3(1.45, -0.06, -0.32), "dampf": [[Vector3(0.1, 0.14, -0.3), Vector3(-0.3, 0.6, -1.0)],
+		[Vector3(1.4, 0.24, 0.0), Vector3(0.0, 1.0, 0.0)]], "funken": Vector3(1.85, -0.06, 0.0),
+		"hitze": Vector3(1.4, 0.36, 0.0), "spur_alle": 4, "spur": "", "blitz": "wabe"},
+	"schlagwetter": {"licht": Vector3(2.62, -0.16, -0.2), "dampf": [[Vector3(0.86, -0.12, -0.4), Vector3(0.0, 0.4, -1.0)],
+		[Vector3(2.2, 0.3, 0.0), Vector3(0.2, 1.0, 0.0)]], "funken": Vector3(2.6, 0.05, 0.0),
+		"hitze": Vector3(2.2, 0.45, 0.0), "spur_alle": 0, "spur": "", "blitz": "brand"},
+	"bohrkopf": {"licht": Vector3(1.3, 0.14, -0.55), "dampf": [[Vector3(1.17, 0.38, 0.0), Vector3(0.0, 1.0, 0.0)],
+		[Vector3(1.9, 0.36, 0.0), Vector3(0.2, 1.0, 0.0)]], "funken": Vector3(2.4, 0.14, 0.0),
+		"hitze": Vector3(1.8, 0.62, 0.0), "spur_alle": 0, "spur": "", "blitz": "krone"},
 }
 const GELB := Color(1.0, 0.78, 0.2)
 
@@ -229,6 +238,28 @@ func schuss(von: Vector3, bis: Vector3, achse: Vector3) -> void:
 			_zunge(welt, von, achse, 0.9 * u, 0.16 * u, Sonderschuss.NIETGLUT.lerp(Color.WHITE, 0.3), 0.06)
 			Schussspur.ring(welt, von + achse * 0.15 * u, achse, 0.16 * u, Sonderschuss.NIETGLUT, 0.7, 2.0, 0.1, 0.5)
 			Effekte.funken(welt, von, achse, 8)
+		"wabe":   # sechs kurze Stacheln im Kreis, wie eine Wabe, die aufspringt
+			var hoch := quer.cross(achse).normalized()
+			for k in 6:
+				var a := TAU * k / 6.0 + float(_schuesse) * 0.5
+				var r := quer * cos(a) + hoch * sin(a)
+				_zunge(welt, von + achse * 0.1 * u, (r + achse * 0.6).normalized(), 0.3 * u, 0.035 * u, GELB, 0.04)
+			_zunge(welt, von, achse, 0.6 * u, 0.07 * u, GELB.lerp(Color.WHITE, 0.4), 0.04)
+		"brand":   # breite, wogende Flamme, innen die blaue Zündflamme
+			for k in 3:
+				var seit := quer * randf_range(-0.25, 0.25) + Vector3.UP * randf_range(-0.1, 0.2)
+				_zunge(welt, von + achse * 0.2 * u * k, (achse + seit).normalized(), (1.6 - 0.3 * k) * u, (0.2 - 0.04 * k) * u,
+					heiss, 0.12)
+			_zunge(welt, von, achse, 0.7 * u, 0.06 * u, Color(0.35, 0.55, 1.0), 0.08)
+			Effekte.funken(welt, von + achse * 0.5 * u, achse, 6)
+		"krone":   # die Kronen schleudern einen Funkenkranz, ein schwerer Ring läuft voraus
+			var hoch := quer.cross(achse).normalized()
+			for k in 8:
+				var a := TAU * k / 8.0
+				var r := quer * cos(a) + hoch * sin(a)
+				_zunge(welt, von - achse * 0.3 * u + r * 0.25 * u, (r + achse * 0.4).normalized(), 0.45 * u, 0.04 * u, heiss, 0.06)
+			Schussspur.ring(welt, von + achse * 0.3 * u, achse, 0.2 * u, farbe, 0.7, 2.6, 0.16, 0.5)
+			Effekte.funken(welt, von, achse, 12)
 	var gross := 1.0 if endbild.ausbau >= 3 else 0.7
 	Effekte.lichtblitz(welt, von + achse * 0.1, farbe.lerp(Color.WHITE, 0.25), 3.5 * gross, 4.5, 0.08)
 	var alle := int(_stil.spur_alle)

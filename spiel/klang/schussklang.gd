@@ -107,6 +107,18 @@ const ARTEN := {
 	"vernieter": {"knack": 0.7, "knack_hz": 1700.0, "knack_ab": 300.0, "knall": 1.0, "knall_hz": 620.0, "knall_ab": 30.0, "biss": 3.0,
 		"druck": 1.4, "druck_hz": [110.0, 50.0], "druck_ab": 16.0, "mechanik": [[0.03, 980.0, 0.4, 36.0], [0.07, 1470.0, 0.22, 50.0]],
 		"wand": 0.5, "grollen": 0.45, "dauer": 1.1, "laut": 0.92, "zisch": 0.5},
+	# Der Schwarm: kurzes, hartes Knacken, darunter surrt ein Nest
+	"schwarm": {"knack": 0.9, "knack_hz": 3500.0, "knack_ab": 800.0, "knall": 0.9, "knall_hz": 1700.0, "knall_ab": 82.0, "biss": 2.4,
+		"druck": 0.9, "druck_hz": [190.0, 86.0], "druck_ab": 38.0, "mechanik": [[0.016, 2600.0, 0.2, 150.0]],
+		"wand": 0.32, "grollen": 0.18, "dauer": 0.45, "laut": 0.74, "surren": [240.0, 260.0, 0.34]},
+	# Grubenbrand: Fauchen und dumpfes Wummern wie eine Gasflamme, die zündet
+	"grubenbrand": {"knack": 0.5, "knack_hz": 1100.0, "knack_ab": 180.0, "knall": 1.1, "knall_hz": 380.0, "knall_ab": 14.0, "biss": 3.4,
+		"druck": 1.7, "druck_hz": [90.0, 40.0], "druck_ab": 10.0, "mechanik": [[0.04, 700.0, 0.16, 20.0]],
+		"wand": 0.58, "grollen": 0.8, "dauer": 1.6, "laut": 0.95, "zisch": 0.9},
+	# Die Teufe: Schlag, dann kreischt die Krone hoch und läuft aus
+	"teufe": {"knack": 0.5, "knack_hz": 1300.0, "knack_ab": 220.0, "knall": 1.05, "knall_hz": 400.0, "knall_ab": 18.0, "biss": 3.2,
+		"druck": 1.8, "druck_hz": [96.0, 42.0], "druck_ab": 10.0, "mechanik": [[0.014, 900.0, 0.24, 20.0]],
+		"wand": 0.52, "grollen": 0.65, "dauer": 1.4, "laut": 0.95, "surren": [180.0, 760.0, 0.34]},
 	# Handgranate (waffen/granate.gd): tiefer, breiter Schlag, Splitter klirren, langes Grollen im Beton
 	"explosion": {"knack": 0.6, "knack_hz": 900.0, "knack_ab": 150.0, "knall": 1.4, "knall_hz": 240.0, "knall_ab": 8.0, "biss": 4.8,
 		"druck": 2.4, "druck_hz": [72.0, 30.0], "druck_ab": 5.0, "mechanik": [[0.05, 3100.0, 0.08, 30.0], [0.09, 2300.0, 0.06, 26.0]],
