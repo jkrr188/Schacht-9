@@ -244,9 +244,25 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `backen.gd -- anzug`): Vor der Anzugstation steht das `Anzuggeruest` (`kaufen/anzuggeruest.gd`, `anzugstation.geruest`): vier
   Werkzeugarme aus zwei Gliedern (Winkel aus `Anzuggeruest.greifen`), Show über `aufruesten(spieler, art)` → `show_fertig`; dort lädt man
   den Prallschild. Haken für Mark II–V: `Anzugstation.mark_setzen(stufe)` (Mark-Leiter, Röhren an der Nordwand über `roehre_anmelden`),
-  `geruest.markkauf` und `Drohnendock.kauf` (Kaufpunkte, noch `aktiv = false`), `Drohnendock.abgeben()`, `Schubstand.zuenden()`,
+  `geruest.markkauf` und `Drohnendock.kauf` (Kaufpunkte), `Drohnendock.abgeben()`, `Schubstand.zuenden()`,
   `Pruefstrecke` (Zeitmessung in `messen(ort, delta)`, Signale `gestartet`/`gemessen`). Alle hängen in `bunker.anker`
   (`anzuggeruest`, `drohnendock`, `pruefstrecke`, `schubstand`). Sichtkontrolle: `foto.gd anzugraum=show:1.5|show:1.2:innen|schub|dock|lauf|mark:3`.
+- Anzug Mark II bis V (`doku/anzug-marks.md`): Stufen, Kosten und alle Zahlen ohne Szene in `Marks` (`spieler/marks.gd`,
+  `GEBAUT` = bis zu welcher Stufe kaufbar), die Stufe steht in `Anzug.mark` (`mark_setzen`, Signal `mark_gestiegen`). Was eine
+  Stufe am Spieler tut, baut `Anzugtechnik` an (Kind des Spielers, eigenes HUD-Zeichen `ui/anzugzeiger.gd` je Spieler); der
+  Spieler selbst bekommt nur Stellschrauben (`duesen.tick`/`gelandet`, `unverwundbar_bis`). Gekauft wird am `Markkauf` an der
+  Mark-Leiter des Anzuggerüsts (Punkte, Rohkristalle, Bosskern; die Stufe sitzt erst nach der Show, `Anzugstation._mark_fertig`).
+  Mark II = `Schubduesen` (Doppeltipp oder Aktion „schub“, in der Luft einmal, Ducken in der Luft = Sturzflug, Landung stampft:
+  `Stampfring`, `Zombie.wegblasen`); Nachbrenner über die Prüfstrecke (`Anzugstation.technik_anschliessen`). Mark III =
+  `Schulterdrohne` (hängt an der Map, zeichnet auf `Zombie.EBENE_ZOMBIE`, markiert und schießt, Aktion „drohne“ =
+  Angriffsbefehl; startet aus dem `Drohnendock`). Mark IV = `Schildkuppel` (Aktion „kuppel“ halten; wer drin steht,
+  bekommt `unverwundbar_bis`, Zombies prallen über `wegblasen` ab), Mark V = `Ueberladung` (Kills laden über
+  `Spieler._getroffen`, Aktion „ueberladung“: `Engine.time_scale`, `tempo_faktor`, Magazin bleibt voll, Brand im Umkreis).
+  Tests legen die Technik mit `sp.technik.ablegen()` wieder ab und räumen vorher Wellen-Zombies weg; freigegebene Knoten
+  in `warte_bis` über die Instanz-Id. Module in drei Stufen (Panzerplatte, Kopflampe, Injektor; `Anzug.AUSBAU`, `stufen`,
+  `aufwerten`): Der `Modulkauf` wertet ein eingebautes Modul für Rohkristalle auf, die Wirkung macht `Modulausbau`
+  (Splitter, Brennstrahl an `Kopflampe.licht`, Serum lädt über `Anzug.kill`).
+  Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber|module`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.

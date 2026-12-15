@@ -49,6 +49,9 @@ const ROEHRE_FREI := Color(0.35, 0.95, 0.85)
 var kaeufe: Array[Modulkauf] = []
 var geruest: Anzuggeruest                  ## steht vor der Station (nur im Anzugraum), sonst null
 var mark := 1                              ## Stufe des Anzugs, die Station und Gerüst zeigen (Mark I bis V)
+var schubstand: Schubstand                 ## zündet mit Mark II einen Probelauf (technik_anschliessen)
+var _mark_kunde: Spieler                   ## an wessen Anzug das Gerüst gerade eine Stufe baut
+var _mark_ziel := 2
 var _roehren := {}                         ## Stufe → {glas, ring, glut}: Stoffe der Röhre an der Wand
 var _maske := 0xFFFFF
 var _mit_schrank := false
@@ -153,6 +156,7 @@ func verbinden(anzug: Anzug) -> void:
 		_anzug.schild_zerbrochen.disconnect(_schild_zerbrochen)
 	_anzug = anzug
 	if _anzug:
+		mark_setzen(maxi(mark, _anzug.mark))
 		_anzug.eingesetzt.connect(_eingesetzt)
 		_anzug.schild_geladen.connect(_schild_geladen)
 		_anzug.schild_getroffen.connect(_schild_getroffen)
@@ -162,6 +166,15 @@ func verbinden(anzug: Anzug) -> void:
 
 func _eingesetzt(_id: String) -> void:
 	anzeigen()
+
+
+## Ein Modul wurde an der Vitrine aufgewertet: Lichtblitz und Kristallfunken an der Vitrine.
+func aufgewertet(id: String) -> void:
+	if not is_inside_tree() or not _schilder.has(id):
+		return
+	var ort := (_schilder[id] as Label3D).global_position
+	Effekte.splitter(get_parent(), ort, global_transform.basis.z, Anzug.AUSBAU_FARBE, 18, 2.4)
+	Effekte.lichtblitz(get_parent(), ort, Anzug.AUSBAU_FARBE, 1.6, 4.0, 0.5)
 
 
 ## Stellt das Anzuggerüst abstand Meter vor die Station (Mitte der Plattform). Der Prallschild wird ab jetzt dort
@@ -174,7 +187,72 @@ func geruest_bauen(bau: Bau, abstand: float) -> Anzuggeruest:
 	geruest.mark_setzen(mark)
 	schildkauf.position = geruest.position + Vector3(0, 1.3, 0)
 	schildkauf.reichweite = 1.8
+	geruest.markkauf.konto = schildkauf.konto
+	geruest.markkauf.aktiv = true
+	geruest.markkauf.benutzt.connect(_mark_gekauft)
+	geruest.show_fertig.connect(_mark_fertig)
 	return geruest
+
+
+## Schubstand und Prüfstrecke des Anzugraums anschließen (Mark II): Mit dem Ausbausatz zündet der Stand einen
+## Probelauf, und wer die Strecke mit Schubdüsen unter Marks.PRUEF_ZEIT schafft, bekommt den Nachbrenner.
+func technik_anschliessen(stand: Schubstand, strecke: Pruefstrecke) -> void:
+	schubstand = stand
+	if strecke:
+		strecke.gemessen.connect(_strecke_gemessen)
+
+
+## Die nächste Stufe ist bezahlt: Die Werkzeugarme bauen den Ausbausatz an, die Stufe sitzt erst nach der Show.
+func _mark_gekauft(sp: Spieler) -> void:
+	_mark_kunde = sp
+	_mark_ziel = sp.anzug.mark + 1
+	geruest.aufruesten(sp, "mark")
+	if is_inside_tree():
+		Effekte.klang_bei(get_parent(), Klang.kaufen(), geruest.markkauf.global_position, -4.0)
+
+
+func _mark_fertig(art: String) -> void:
+	if art != "mark" or not is_instance_valid(_mark_kunde):
+		return
+	var sp := _mark_kunde
+	_mark_kunde = null
+	if _mark_ziel == 3:
+		# die Drohne startet aus dem Dock und fliegt zur Schulter
+		var b := get_tree().current_scene as Bunker
+		var dock: Drohnendock = b.anker.get("drohnendock") if b else null
+		if dock:
+			sp.technik.drohne_start = dock.drohne.global_position
+			dock.abgeben()
+	if not sp.anzug.mark_setzen(_mark_ziel):
+		return
+	mark_setzen(sp.anzug.mark)
+	match sp.anzug.mark:
+		2:
+			if schubstand:
+				schubstand.zuenden()
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark II · Schubdüsen: Richtung doppelt tippen oder {schub}, in der Luft ducken = Sturzflug")))
+		5:
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark V · Überladung: Kills laden sie, {ueberladung} zündet zehn Sekunden Zeitlupe, blaues Feuer und Munition ohne Ende")))
+		4:
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark IV · Schildkuppel: {kuppel} halten, fünf Sekunden trifft drinnen kein Schlag")))
+		3:
+			Steuerung.melden(Steuerung.tasten_einsetzen(tr("Mark III · Schulterdrohne: markiert und schießt von selbst, {drohne} schickt sie zum Angriff")))
+
+
+## Die Prüfstrecke hat eine Zeit gestoppt: mit Schubdüsen schnell genug = Nachbrenner (eine Ladung mehr), einmal.
+func _strecke_gemessen(zeit: float) -> void:
+	var b := get_tree().current_scene as Bunker if is_inside_tree() else null
+	var sp: Spieler = b.spieler if b else null
+	if not is_instance_valid(sp) or sp.anzug.mark < 2 or sp.anzug.schub_ladungen >= Marks.NACHBRENNER:
+		return
+	if zeit <= Marks.PRUEF_ZEIT:
+		sp.anzug.schub_ladungen = Marks.NACHBRENNER
+		sp.anzug.schub = float(Marks.NACHBRENNER)
+		if schubstand:
+			schubstand.zuenden()
+		Steuerung.melden(tr("Prüfstrecke bestanden · Nachbrenner eingebaut: drei Schübe"))
+	else:
+		Steuerung.melden(tr("Prüfstrecke: %s · Nachbrenner ab %s") % [Pruefstrecke.zeit_text(zeit), Pruefstrecke.zeit_text(Marks.PRUEF_ZEIT)])
 
 
 ## Eine Röhre an der Wand zeigt den Anzug einer Stufe (Mark II bis V): Milchglas und rotes Licht, bis die Stufe
@@ -244,7 +322,12 @@ func anzeigen() -> void:
 		if _schilder.has(id):
 			var daten: Array = Anzug.MODULE[id]
 			var s: Label3D = _schilder[id]
-			s.text = "%s\n%s" % [tr(daten[0]), tr("eingebaut") if an else (str(daten[1]) if _mit_preis() else tr("frei"))]
+			var stufe := _anzug.stufe(id) if an else 0
+			var zeile := tr("eingebaut")
+			if an and Anzug.AUSBAU.has(id):
+				zeile = tr("Stufe %d von %d") % [stufe, Anzug.AUSBAU_MAX]
+			s.text = "%s\n%s" % [tr(_anzug.ausbau_name(id)) if an else tr(daten[0]), zeile if an else (str(daten[1]) if _mit_preis() else tr("frei"))]
+			s.modulate = Anzug.AUSBAU_FARBE if stufe >= 2 else Color(0.9, 0.88, 0.8, 0.95)
 	var belegt := _anzug.belegt.size() if _anzug else 0
 	var plaetze := _anzug.plaetze if _anzug else Anzug.PLAETZE
 	for i in _band.size():
@@ -258,7 +341,7 @@ func anzeigen() -> void:
 
 
 func _mit_preis() -> bool:
-	return not kaeufe.is_empty() and kaeufe[0].kosten > 0
+	return not kaeufe.is_empty() and kaeufe[0].preis > 0
 
 
 ## Der Injektor am Gürtel leuchtet rot, solange er bereit ist, und wird nach Gebrauch dunkel. Die Blase des

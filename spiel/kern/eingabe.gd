@@ -15,11 +15,11 @@ const BELEGUNG := {
 	"nachladen": [KEY_R], "benutzen": [KEY_E], "vollbild": [KEY_F11], "pause": [KEY_ESCAPE], "grafik": [KEY_F2],
 	"szene": [KEY_F3], "messwerte": [KEY_F4], "waffe_1": [KEY_1], "waffe_2": [KEY_2], "waffe_3": [KEY_3],
 	"granate": [KEY_G], "kern": [KEY_Q], "korb_runter": [KEY_F], "nahkampf": [KEY_V], "lampe": [KEY_T],
-	"armterminal": [KEY_U], "schichtpuls": [KEY_H], "ziel": [KEY_B], "uebersicht": [KEY_TAB], "inspizieren": [KEY_I], "meistermodul": [KEY_J], "zaehler": [KEY_K], "sammelpunkt": [KEY_P], "karte": [KEY_M],
+	"schub": [KEY_ALT], "drohne": [KEY_Z], "kuppel": [KEY_N], "armterminal": [KEY_U], "schichtpuls": [KEY_H], "ziel": [KEY_B], "uebersicht": [KEY_TAB], "inspizieren": [KEY_I], "meistermodul": [KEY_J], "zaehler": [KEY_K], "sammelpunkt": [KEY_P], "karte": [KEY_M],
 }
 ## Diese Tasten zählen nach dem aufgedruckten Zeichen (deutsches Layout: + neben Ü, - neben .)
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}
-const MAUS := {"schiessen": MOUSE_BUTTON_LEFT, "zielen": MOUSE_BUTTON_RIGHT,
+const MAUS := {"ueberladung": MOUSE_BUTTON_MIDDLE, "schiessen": MOUSE_BUTTON_LEFT, "zielen": MOUSE_BUTTON_RIGHT,
 	"waffe_weiter": MOUSE_BUTTON_WHEEL_DOWN, "waffe_zurueck": MOUSE_BUTTON_WHEEL_UP}
 ## Nicht belegbar: Diese Tasten (und Start am Gamepad) gelten immer.
 const FEST := ["vollbild", "pause", "grafik", "szene", "messwerte"]

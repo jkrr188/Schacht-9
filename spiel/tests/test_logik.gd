@@ -51,6 +51,7 @@ func _alle() -> void:
 	teste_schicht()
 	teste_werk()
 	teste_anzugraum()
+	teste_marks()
 	teste_schleusen()
 	teste_boerse()
 	teste_verwaltung()
@@ -1212,6 +1213,78 @@ func teste_anzugraum() -> void:
 	for text: String in Ruestkammer.MARK_NAMEN.values():
 		pruefe(Englisch.TEXTE.has(text), "%s auf Englisch" % text)
 	pruefe(Englisch.TEXTE.has("Schubdüsen zünden (Probelauf)") and Englisch.TEXTE.has("Düsen kühlen ab"), "Schubstand auf Englisch")
+
+
+## Anzug Mark II bis V: Kosten (gemeinsame Zahlen), Stufen nur aufwärts, Doppeltipp, Schub und Stampfer der Schubdüsen.
+func teste_marks() -> void:
+	var anzug := Anzug.new()
+	pruefe(Anzug.AUSBAU_KRISTALLE.slice(2) == [4, 8] and anzug.stufe("injektor") == 0 and anzug.ausbau_hindernis("injektor") == "Erst einbauen",
+		"Module: Stufe 2 und 3 kosten 4 und 8 Rohkristalle, aufwerten geht erst nach dem Einbau")
+	anzug.einsetzen("injektor")
+	anzug.einsetzen("handschuh")
+	pruefe(anzug.stufe("injektor") == 1 and anzug.aufwerten("injektor") and anzug.aufwerten("injektor") and not anzug.aufwerten("injektor") and anzug.stufe("injektor") == 3,
+		"ein Modul steigt bis Stufe 3")
+	pruefe(not anzug.aufwerten("handschuh") and anzug.ausbau_hindernis("handschuh") == "Kein Ausbau" and anzug.ausbau_name("handschuh") == "Schnelllade-Handschuh", "Module ohne Ausbau bleiben, wie sie sind")
+	for id: String in Anzug.AUSBAU:
+		pruefe(Anzug.AUSBAU[id].size() == 3 and Anzug.AUSBAU_TEXT[id].size() == 3 and Anzug.AUSBAU[id][0] == Anzug.MODULE[id][0], "%s hat drei Stufen mit Namen und Text" % id)
+	anzug.injektor_bereit = false
+	var voll := false
+	for i in Anzug.SERUM_KILLS[3]:
+		voll = anzug.kill()
+	pruefe(voll and anzug.injektor_bereit and not anzug.kill(), "Kampfserum lädt sich nach %d Kills, voll zählt nicht weiter" % Anzug.SERUM_KILLS[3])
+	pruefe(Marks.KRISTALLE.slice(2) == [10, 20, 35, 60] and Marks.PUNKTE.slice(2) == [3000, 6000, 10000, 0] and Marks.BOSSKERNE[5] == 1,
+		"Mark II bis V kosten 10/20/35/60 Rohkristalle, dazu Punkte, Mark V einen Bosskern")
+	pruefe(Marks.kosten(2) == {"kristalle": 10, "punkte": 3000, "bosskerne": 0} and int(Marks.kosten(1).kristalle) == 0 and int(Marks.kosten(6).punkte) == 0,
+		"kosten(stufe) gibt alle drei Preise, außerhalb nichts")
+	pruefe(Marks.NAMEN.size() == Marks.MAX + 1 and Marks.ZIFFERN.size() == Marks.MAX + 1 and Marks.titel(2).begins_with("Mark II · "), "jede Stufe hat Ziffer und Namen")
+	for i in range(1, Marks.MAX + 1):
+		pruefe(Englisch.TEXTE.has(Marks.NAMEN[i]) and (i < 2 or Englisch.TEXTE.has(Markkauf.BESCHREIBUNG[i])), "Mark %d: Name und Beschreibung auch englisch" % i)
+	pruefe(Marks.hindernis(Marks.MAX) != "" and Marks.hindernis(1) == "" and Marks.GEBAUT >= 2, "Mark II ist freigegeben, über Mark V geht nichts")
+	var a := Anzug.new()
+	var stufen: Array[int] = []
+	a.mark_gestiegen.connect(func(s: int): stufen.append(s))
+	pruefe(a.mark == 1 and a.mark_setzen(2) and not a.mark_setzen(2) and not a.mark_setzen(1) and a.mark == 2 and stufen == [2], "die Stufe steigt nur aufwärts und meldet sich einmal")
+	pruefe(a.mark_setzen(9) and a.mark == Marks.MAX, "mehr als Mark V gibt es nicht")
+	# Doppeltipp
+	var d := Marks.Doppeltipp.new()
+	pruefe(not d.tipp(2, 1.0) and d.tipp(2, 1.0 + Marks.DOPPELTIPP * 0.8), "zweimal dieselbe Richtung kurz hintereinander = Doppeltipp")
+	pruefe(not d.tipp(2, 1.3), "ein dritter Druck zählt wieder als erster")
+	pruefe(not d.tipp(3, 1.35) and not d.tipp(2, 1.4), "andere Richtung dazwischen: kein Doppeltipp")
+	pruefe(not d.tipp(0, 5.0) and not d.tipp(0, 5.0 + Marks.DOPPELTIPP * 1.5), "zu langsam getippt: kein Doppeltipp")
+	# Schub: deutlich schneller als der Sprint, trägt knapp drei Meter, endet mit Schwung
+	var weg := 0.0
+	var t := 0.0
+	while t < Marks.SCHUB_DAUER:
+		weg += Marks.schub_tempo(t) / 60.0
+		t += 1.0 / 60.0
+	pruefe(weg > 2.4 and weg < 3.8, "ein Schub trägt etwa drei Meter (%.2f m)" % weg)
+	pruefe(Marks.schub_tempo(0.0) > Spieler.TEMPO_SPRINT * 2.0 and is_equal_approx(Marks.schub_tempo(Marks.SCHUB_DAUER), Marks.SCHUB_ENDE), "er beginnt schnell und endet mit Schwung")
+	pruefe(Marks.SCHUB_SCHUTZ >= Marks.SCHUB_DAUER and Marks.SCHUB_LADUNGEN == 2 and Marks.NACHBRENNER == 3, "der Schutz hält den ganzen Schub, zwei Ladungen, mit Nachbrenner drei")
+	pruefe(Pruefstrecke.LAENGE / Spieler.TEMPO_SPRINT > Marks.PRUEF_ZEIT, "die Prüfstrecke ist zu Fuß nicht unter der Zeit des Nachbrenners zu schaffen")
+	# Stampfer
+	pruefe(is_zero_approx(Marks.stampf_wucht(Marks.STAMPF_AB - 0.1)) and Marks.stampf_wucht(Marks.STAMPF_AB) > 0.2 and is_equal_approx(Marks.stampf_wucht(Marks.STURZ), 1.0),
+		"sanfte Landung stampft nicht, der Sturzflug mit voller Wucht")
+	pruefe(Marks.stampf_radius(1.0) > Marks.stampf_radius(0.3), "mehr Wucht, größerer Umkreis")
+	pruefe(Marks.stampf_schaden(1.0, 0.0) == Marks.STAMPF_SCHADEN.y and Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) - 0.01) < Marks.STAMPF_SCHADEN.y * 0.4
+		and is_zero_approx(Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) + 0.1)), "Schaden fällt zum Rand auf ein Drittel, dahinter nichts")
+	pruefe(Steuerung.BELEGUNG.has("schub") and Belegung.NAMEN.has("schub") and Englisch.TEXTE.has(Belegung.NAMEN.schub), "die Taste der Schubdüsen ist frei belegbar")
+	pruefe(Anzugklang.ARTEN.has("duese") and Anzugklang.ARTEN.has("stampfer"), "Düse und Stampfer haben ihren Klang")
+	# Schulterdrohne
+	pruefe(Marks.GEBAUT >= 3 and Marks.hindernis(2) == "", "Mark III ist freigegeben")
+	pruefe(Marks.drohne_schaden(10) > Marks.drohne_schaden(1) and is_equal_approx(Marks.drohne_schaden(1), Marks.DROHNE_SCHADEN), "die Drohne wird mit den Wellen stärker")
+	pruefe(Marks.DROHNE_TAKT_STURM < Marks.DROHNE_TAKT * 0.5 and Marks.DROHNE_LADEN > Marks.DROHNE_STURM, "auf Befehl feuert sie viel schneller, danach lädt sie länger als der Angriff dauert")
+	pruefe(Marks.drohne_schaden(1) / Marks.DROHNE_TAKT < 40.0, "von der Schulter ersetzt sie keine Waffe (%.0f Schaden/s)" % (Marks.drohne_schaden(1) / Marks.DROHNE_TAKT))
+	# Schildkuppel
+	pruefe(Marks.GEBAUT >= 4 and is_equal_approx(Marks.KUPPEL_DAUER, 5.0) and Marks.KUPPEL_RADIUS >= 3.0, "Mark IV: die Kuppel steht fünf Sekunden und fasst vier")
+	pruefe(Marks.KUPPEL_LADEN > Marks.KUPPEL_DAUER * 4.0 and Marks.KUPPEL_HALTEN > 0.2, "sie lädt lange und zündet nicht bei einem versehentlichen Tippen")
+	pruefe(Steuerung.BELEGUNG.has("kuppel") and Belegung.NAMEN.has("kuppel") and Englisch.TEXTE.has(Belegung.NAMEN.kuppel) and Anzugklang.ARTEN.has("kuppel"), "Taste und Klang der Kuppel")
+	# Überladung
+	pruefe(Marks.GEBAUT == Marks.MAX and Marks.hindernis(4) == "" and is_equal_approx(Marks.UEBER_DAUER, 10.0) and Marks.UEBER_ZEIT < 0.8, "Mark V: zehn Sekunden Zeitlupe")
+	pruefe(Marks.ueber_brand(20) > Marks.ueber_brand(1) and Marks.UEBER_KILLS >= 20, "das Feuer wächst mit den Wellen, die Ladung braucht viele Kills")
+	pruefe(Steuerung.MAUS.has("ueberladung") and Belegung.NAMEN.has("ueberladung") and Englisch.TEXTE.has(Belegung.NAMEN.ueberladung)
+		and Anzugklang.ARTEN.has("ueberladung") and Anzugklang.ARTEN.has("ueberladung_ende"), "Taste und Klänge der Überladung")
+	pruefe(Steuerung.BELEGUNG.has("drohne") and Belegung.NAMEN.has("drohne") and Englisch.TEXTE.has(Belegung.NAMEN.drohne), "der Angriffsbefehl ist frei belegbar")
+	pruefe(Anzugklang.ARTEN.has("drohnenschuss") and Anzugklang.ARTEN.has("drohnenbefehl"), "Schuss und Befehl der Drohne haben ihren Klang")
 
 
 ## Anzug: Kopflampe als Modul, Prallschild (Ladungen, Nachglühen, Bruch), Griff an den Helm.

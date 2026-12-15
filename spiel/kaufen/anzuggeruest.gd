@@ -5,7 +5,7 @@ extends Node3D
 ## Stufen Mark II bis V (Paket „Anzug Mark II–V“) setzen hier auf:
 ##   aufruesten(spieler, art)  startet die Show (DAUER Sekunden), danach kommt show_fertig(art)
 ##   mark_setzen(stufe)        Mark-Leiter an der rechten Säule (und, über die Anzugstation, die Röhren an der Wand)
-##   markkauf                  Kaufpunkt in der Mitte, noch abgeschaltet (aktiv = false, ohne Text und Preis)
+##   markkauf                  Kaufpunkt an der Mark-Leiter (Markkauf): die nächste Stufe, schaltet die Anzugstation scharf
 ##   im_geruest(spieler)       steht er auf der Plattform?
 ## Modell: blender/bunker/anzugraum.py (anzug_geruest, anzug_arm_*, anzug_werkzeug_*, anzug_marklampe), Klänge:
 ## Anzugklang. Die Arme sind zwei Glieder mit Drehkopf, gestellt über die Winkel aus _greifen (kein Skelett).
@@ -46,7 +46,7 @@ const BOGEN := [Vector2(0.7, 1.15), Vector2(1.3, 1.75), Vector2(1.9, 2.2)]
 
 var mark := 1
 var laeuft := false
-var markkauf: Kaufpunkt
+var markkauf: Markkauf
 var _ebene := 1
 var _welt: Node
 var _arme: Array[Dictionary] = []
@@ -108,8 +108,8 @@ func bauen(bau: Bau, welt: Node, ebene: int, maske: int, spule: StandardMaterial
 	_blitz.shadow_enabled = false
 	_blitz.visible = false
 	add_child(_blitz)
-	markkauf = Kaufpunkt.new().einrichten("", 0, null, 1.7)
-	markkauf.position = Vector3(0, 1.25, 0)
+	markkauf = Markkauf.new().fuer(self, null)
+	markkauf.position = LEITER + Vector3(-0.25, 0.5, 0.15)   # an der Mark-Leiter der rechten Säule
 	markkauf.aktiv = false
 	add_child(markkauf)
 	mark_setzen(mark)
