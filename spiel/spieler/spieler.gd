@@ -375,9 +375,11 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 		_abgeprallt(von)
 		return
 	# Panzerplatte: nach einer Weile Ruhe fängt sie den ersten Schlag zum Teil ab
-	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= Anzug.PLATTE_RUHE:
-		menge *= 1.0 - Anzug.PLATTE_ANTEIL
+	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= anzug.platte_ruhe():
+		menge *= 1.0 - anzug.platte_anteil()
 		anzug.platte_faengt.emit()
+		if anzug.stufe("panzerplatte") >= Anzug.AUSBAU_MAX:
+			anzug.splittert.emit(von)   # Kristallpanzer: Splitter auf alle ringsum (Modulausbau)
 	_letzter_treffer = tarnung.uhr
 	var toedlich := gesundheit.schaden(menge)
 	# Kopf ruckt vom Schlag weg, das Bild bebt, die Waffe wird zur Seite gestoßen
@@ -393,8 +395,10 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 		if anzug.injektor_bereit:
 			anzug.injektor_bereit = false
 			gesundheit.tot = false
-			gesundheit.heilen(gesundheit.maximum * 0.55)
-			schub_bis = maxf(schub_bis, tarnung.uhr + Anzug.SCHUB_DAUER)
+			var serum := clampi(anzug.stufe("injektor"), 1, Anzug.AUSBAU_MAX)
+			anzug.injektor_kills = 0
+			gesundheit.heilen(gesundheit.maximum * Anzug.SERUM_HEILUNG[serum])
+			schub_bis = maxf(schub_bis, tarnung.uhr + Anzug.SERUM_DAUER[serum])
 			anzug.injiziert.emit()
 			Steuerung.melden("Notfallinjektor verbraucht")
 		else:
@@ -609,6 +613,8 @@ func fov_zusatz() -> float:
 func _getroffen(art: int) -> void:
 	if art == Waffe.KILL and technik and technik.ueber:
 		technik.ueber.kill()   # Überladung (Mark V) lädt mit jedem Kill
+	if art == Waffe.KILL:
+		anzug.kill()   # Injektor ab Stufe 2 lädt sich mit Kills wieder
 	if art == Waffe.KILL and not tot:
 		Trefferpause.ausloesen(get_tree())
 		_kamera_feder.stoss(Vector3(6.0, 0.0, randf_range(-1.0, 1.0) * 10.0))

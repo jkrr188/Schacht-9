@@ -5003,6 +5003,7 @@ func teste_mark2(b: Bunker) -> void:
 	await teste_mark3(b)
 	await teste_mark4(b)
 	await teste_mark5(b)
+	await teste_modulstufen(b)
 	# aufräumen: spätere Teile laufen wieder mit Mark I
 	var dock_ende: Drohnendock = b.anker.get("drohnendock")
 	if dock_ende:
@@ -5187,6 +5188,115 @@ func teste_mark5(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return not u.aktiv, Marks.UEBER_DAUER + 3.0), "nach zehn Sekunden reißt sie ab")
 	pruefe(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(sp.tempo_faktor, tempo_vorher) and is_zero_approx(sp.anzug.ueber_rest), "Zeit und Tempo sind wieder wie vorher")
 	z.queue_free()
+	await warte(0.1)
+
+
+## Module in drei Stufen: An der Vitrine wertet man ein eingebautes Modul für Rohkristalle auf (4 und 8). Kristallpanzer
+## splittert, der Brennstrahl verbrennt Zombies im Lichtkegel, das Kampfserum lädt sich mit Kills wieder.
+func teste_modulstufen(b: Bunker) -> void:
+	var sp := b.spieler
+	var st := b.anzugstation
+	var a := sp.anzug
+	var kauf: Modulkauf = null
+	for k in st.kaeufe:
+		if k.modul == "panzerplatte":
+			kauf = k
+	pruefe(kauf != null and sp.technik.ausbau != null, "Vitrine der Panzerplatte und der Modulausbau am Spieler sind da")
+	if kauf == null or sp.technik.ausbau == null:
+		return
+	var belegt_vorher := a.belegt.duplicate()
+	var stufen_vorher := a.stufen.duplicate()
+	var bereit_vorher := a.injektor_bereit
+	var lampe_vorher := sp.kopflampe
+	var lampenstufe := lampe_vorher.stufe if lampe_vorher else 0
+	var punkte := b.konto.stand
+	for id in ["panzerplatte", "kopflampe", "injektor"]:
+		if not a.hat(id):
+			a.belegt.append(id)
+	a.stufen.clear()
+	st.verbinden(a)
+	# Kauf: Stufe 2 für 4, Stufe 3 für 8 Rohkristalle, keine Punkte
+	b.schicht.kristalle = 3
+	pruefe(kauf.hindernis(sp) == "Zu wenig Rohkristalle" and kauf.text.contains("Verbundpanzer") and kauf.kosten == 0, "aufwerten kostet Rohkristalle, keine Punkte (%s)" % kauf.text)
+	b.schicht.kristalle = 12
+	pruefe(kauf.benutzen(sp) and a.stufe("panzerplatte") == 2 and b.schicht.kristalle == 8, "Stufe 2 kostet 4 Rohkristalle")
+	pruefe(is_equal_approx(a.platte_anteil(), 0.6) and a.platte_ruhe() < Anzug.PLATTE_RUHE, "Verbundpanzer fängt mehr ab und ruht kürzer")
+	pruefe(kauf.benutzen(sp) and a.stufe("panzerplatte") == 3 and b.schicht.kristalle == 0 and b.konto.stand == punkte, "Stufe 3 kostet 8 Rohkristalle")
+	pruefe(kauf.hindernis(sp) == "Voll ausgebaut" and kauf.text.contains("Kristallpanzer") and a.ausbau_name("panzerplatte") == "Kristallpanzer", "mehr als Stufe 3 gibt es nicht")
+	# Kristallpanzer: der abgefangene Schlag splittert auf den Zombie daneben
+	sp.global_position = st.geruest.global_position + Vector3(0, 0.05, 3.2)
+	sp.reset_physics_interpolation()
+	var z := Zombie.new().einrichten({"leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+	b.add_child(z)
+	z.global_position = sp.global_position + Vector3(0, 0, 2.0)
+	z._aufgetaucht()
+	await warte(0.2)
+	var leben := z.leben
+	sp.anzug.schild = 0
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	sp._letzter_treffer = sp.tarnung.uhr - 10.0
+	sp.schaden_nehmen(20.0, z.global_position)
+	pruefe(is_equal_approx(sp.gesundheit.wert, sp.gesundheit.maximum - 5.0), "Kristallpanzer fängt drei Viertel ab")
+	pruefe(sp.technik.ausbau.gesplittert == 1 and is_equal_approx(z.leben, leben - Anzug.SPLITTER_SCHADEN), "die Splitter treffen den Zombie daneben")
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	# Brennstrahl: Stufe 3 der Kopflampe brennt im Kegel, Stufe 2 nur heller
+	if sp.kopflampe == null:
+		sp.kopflampe_anlegen()
+	var lampe := sp.kopflampe
+	if not lampe.an:
+		lampe.schalten()
+	a.aufwerten("kopflampe")
+	await warte(0.2)
+	var weit := lampe.licht.spot_range
+	pruefe(weit > Kopflampe.REICHWEITE * 1.6 and sp.technik.ausbau.gebrannt == 0, "Fernlicht leuchtet viel weiter, brennt aber nicht")
+	a.aufwerten("kopflampe")
+	var blick := sp._blick
+	var weg := z.global_position + Vector3(0, 1.0, 0) - sp.kamera.global_position
+	sp._blick = Vector2(rad_to_deg(atan2(-weg.x, -weg.z)), rad_to_deg(asin(weg.normalized().y)))
+	leben = z.leben
+	pruefe(await warte_bis(func(): return sp.technik.ausbau.gebrannt >= 2, 3.0) and z.leben <= leben - Anzug.BRENN_SCHADEN * 2.0 + 0.1,
+		"der Brennstrahl verbrennt den Zombie im Kegel (%.0f Schaden)" % (leben - z.leben))
+	pruefe(sp.technik.ausbau.strahl != null and sp.technik.ausbau.strahl.visible, "man sieht den Kegel")
+	lampe.schalten()
+	await warte(0.3)
+	var stand := sp.technik.ausbau.gebrannt
+	await warte(0.6)
+	pruefe(sp.technik.ausbau.gebrannt == stand and not sp.technik.ausbau.strahl.visible, "Lampe aus: nichts brennt")
+	sp._blick = blick
+	z.queue_free()
+	# Kampfserum: verbrauchter Injektor lädt sich mit Kills wieder
+	a.injektor_bereit = false
+	a.injektor_kills = 0
+	sp._getroffen(Waffe.KILL)
+	pruefe(not a.injektor_bereit and a.injektor_kills == 0, "Stufe 1 lädt sich nicht wieder")
+	a.aufwerten("injektor")
+	a.aufwerten("injektor")
+	for i in Anzug.SERUM_KILLS[3] - 1:
+		sp._getroffen(Waffe.KILL)
+	pruefe(not a.injektor_bereit, "ein Kill fehlt noch")
+	sp._getroffen(Waffe.KILL)
+	pruefe(a.injektor_bereit and a.ausbau_name("injektor") == "Kampfserum", "%d Kills laden das Kampfserum wieder" % Anzug.SERUM_KILLS[3])
+	await warte(0.3)
+	# aufräumen
+	if sp.technik.ausbau.strahl:
+		sp.technik.ausbau.strahl.queue_free()
+		sp.technik.ausbau.strahl = null
+	if lampe_vorher == null:
+		lampe.queue_free()
+		sp.kopflampe = null
+		a.lampe_an = false
+	else:
+		lampe.stufe = lampenstufe
+		lampe._staerke_setzen()
+		lampe.licht.light_color = Kopflampe.FARBE
+		if not lampe.an:
+			lampe.schalten()
+	a.belegt.assign(belegt_vorher)
+	a.stufen.assign(stufen_vorher)
+	a.injektor_bereit = bereit_vorher
+	a.injektor_kills = 0
+	sp.technik.ausbau._lampe_id = 0
+	st.verbinden(a)
 	await warte(0.1)
 
 

@@ -930,6 +930,25 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 				spieler.technik.ueber._process(0.05)
 			Engine.time_scale = 1.0
 			spieler.technik.ueber.set_process(false)
+		"module":
+			# Module auf Stufe 3: Kristallpanzer und Kampfserum am Arm, Brennstrahl der Kopflampe auf einem Zombie
+			var bahn6: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn6.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn6.to_global(Vector3(0, 0, -6.0))
+			nick = -4.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.anzug.plaetze = 6
+			for id6: String in ["panzerplatte", "injektor", "kopflampe"]:
+				spieler.modul_einsetzen(id6)
+				spieler.anzug.aufwerten(id6)
+				spieler.anzug.aufwerten(id6)
+			station.verbinden(spieler.anzug)
+			var z6 := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z6)
+			z6.global_position = bahn6.to_global(Vector3(0.2, 0, -2.2))
+			z6._aufgetaucht()
 		"lauf":
 			var strecke: Pruefstrecke = b.anker.pruefstrecke
 			auge = strecke.to_global(Vector3(0.6, 0, 2.4))

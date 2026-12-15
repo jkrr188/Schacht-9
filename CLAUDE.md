@@ -242,7 +242,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   bekommt `unverwundbar_bis`, Zombies prallen über `wegblasen` ab), Mark V = `Ueberladung` (Kills laden über
   `Spieler._getroffen`, Aktion „ueberladung“: `Engine.time_scale`, `tempo_faktor`, Magazin bleibt voll, Brand im Umkreis).
   Tests legen die Technik mit `sp.technik.ablegen()` wieder ab und räumen vorher Wellen-Zombies weg; freigegebene Knoten
-  in `warte_bis` über die Instanz-Id. Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber`.
+  in `warte_bis` über die Instanz-Id. Module in drei Stufen (Panzerplatte, Kopflampe, Injektor; `Anzug.AUSBAU`, `stufen`,
+  `aufwerten`): Der `Modulkauf` wertet ein eingebautes Modul für Rohkristalle auf, die Wirkung macht `Modulausbau`
+  (Splitter, Brennstrahl an `Kopflampe.licht`, Serum lädt über `Anzug.kill`).
+  Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber|module`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.

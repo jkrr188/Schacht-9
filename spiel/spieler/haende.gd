@@ -301,7 +301,7 @@ func _module_pruefen(delta: float) -> void:
 		return
 	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
 	stand += "|%d|%d|%s|%s" % [anzug.implantate.size(),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
-	stand += "|m%d" % anzug.mark
+	stand += "|m%d|%s" % [anzug.mark, anzug.stufen]
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
@@ -397,6 +397,15 @@ func _module_anbauen() -> void:
 					for x in [-0.036, 0.036]:
 						for z in [0.14, 0.28]:
 							_kasten(teil, Vector3(0.01, 0.008, 0.01), Vector3(x, 0.062, z), stahl, _ebene)
+					# Ausbau: Verbundpanzer bekommt eine Kristallader, der Kristallpanzer wächst in Splittern aus der Schiene
+					var panzer := anzug.stufe(id)
+					if panzer >= 2:
+						var ader := Stoffe.leucht(Anzug.AUSBAU_FARBE, 1.6 if panzer == 2 else 2.4)
+						_kasten(teil, Vector3(0.012, 0.006, 0.17), Vector3(0, 0.063, 0.21), ader, _ebene)
+						if panzer >= 3:
+							for k: Array in [[-0.026, 0.15, 0.034, 20.0], [0.024, 0.2, 0.046, -14.0], [-0.02, 0.255, 0.03, 26.0], [0.028, 0.29, 0.024, -22.0]]:
+								var splitter := _kasten(teil, Vector3(0.014, float(k[2]), 0.02), Vector3(float(k[0]), 0.06 + float(k[2]) * 0.4, float(k[1])), ader, _ebene)
+								splitter.rotation_degrees = Vector3(18.0, 35.0, float(k[3]))
 			"handschuh":   # Ladeclips am linken Unterarm, Leuchtstreifen über den Knöcheln
 				var teil := _teil(_module_l, id)
 				_glut_handschuh = Stoffe.leucht(farbe, 1.2)
@@ -417,6 +426,14 @@ func _module_anbauen() -> void:
 					_kasten(teil, Vector3(0.036, 0.036, 0.012), Vector3(0, 0.066, z), stahl, _ebene)
 				_kasten(teil, Vector3(0.03, 0.03, 0.108), Vector3(0, 0.066, 0.3), Stoffe.glas(), _ebene)
 				_kasten(teil, Vector3(0.008, 0.008, 0.04), Vector3(0, 0.06, 0.215), stahl, _ebene)
+				var serum := anzug.stufe(id)
+				if serum >= 2:   # Doppelinjektor: zweite Kartusche daneben; Kampfserum: violett und mit Druckring
+					farbe = farbe if serum == 2 else Anzug.SERUM_FARBE
+					_kasten(teil, Vector3(0.022, 0.022, 0.1), Vector3(0.034, 0.058, 0.3), Stoffe.leucht(farbe, 1.6), _ebene)
+					_kasten(teil, Vector3(0.028, 0.028, 0.012), Vector3(0.034, 0.058, 0.245), stahl, _ebene)
+					_kasten(teil, Vector3(0.028, 0.028, 0.012), Vector3(0.034, 0.058, 0.355), stahl, _ebene)
+					if serum >= 3:
+						_kasten(teil, Vector3(0.05, 0.05, 0.01), Vector3(0, 0.066, 0.3), Stoffe.leucht(farbe, 2.2), _ebene)
 				_fuellung = _kasten(teil, Vector3(0.022, 0.022, 0.11), Vector3(0, 0.066, 0.315), Stoffe.leucht(farbe, 2.5), _ebene)
 				_fuellung.position.z = 0.3
 				_fuellstand = 1.0 if anzug.injektor_bereit else 0.0
@@ -432,6 +449,9 @@ func _module_anbauen() -> void:
 		var punkt := _kasten(rechner, Vector3(0.004, 0.009, 0.009), Vector3(-0.059, 0.016 - (i % 3) * 0.015, 0.098 + (i / 3) * 0.022),
 			Stoffe.leucht(f, 2.5), _ebene)
 		punkt.name = "punkt_%s" % anzug.belegt[i]
+		# Ausbau am Rechner: je Stufe über 1 ein Kristallpunkt daneben
+		for n in anzug.stufe(anzug.belegt[i]) - 1:
+			_kasten(rechner, Vector3(0.004, 0.005, 0.004), punkt.position + Vector3(0, 0, -0.008 - n * 0.006), Stoffe.leucht(Anzug.AUSBAU_FARBE, 3.0), _ebene)
 
 
 ## Kuppelgeber (Mark IV): auf dem rechten Handrücken ein flacher Sockel mit Feldlinse und drei Abstrahlrippen.

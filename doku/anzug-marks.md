@@ -60,3 +60,20 @@ Mark-Leiter an der rechten Säule schauen, benutzen. Die Werkzeugarme bauen den 
   und die Waffe in der Hand verbraucht keine Munition. Im Koop gilt die Zeitlupe für alle.
 
 Sichtkontrolle: `foto.gd anzugraum=drohne|kuppel|ueber`, `foto.gd anzugraum=duesen` (Ich-Sicht beim Schub) und `anzugraum=stampf` (Druckring).
+
+## Module in drei Stufen
+
+Drei Module lassen sich an ihrer Vitrine der Anzugstation aufwerten, sobald sie eingebaut sind (`Modulkauf` schaltet
+dann von „einbauen“ auf „aufwerten“). Stufe 2 kostet 4, Stufe 3 kostet 8 Rohkristalle, keine Punkte. Zahlen in
+`Anzug` (`AUSBAU`, `AUSBAU_KRISTALLE`, `PLATTE_*`, `FERNLICHT`, `BRENN_*`, `SERUM_*`), die Stufe steht in
+`Anzug.stufen` (`stufe(id)`, `aufwerten(id)`), die Wirkung am Spieler macht `Modulausbau` (`spieler/modulausbau.gd`,
+Kind der Anzugtechnik).
+
+| Modul | Stufe 2 | Stufe 3 |
+| --- | --- | --- |
+| Panzerplatte | Verbundpanzer: fängt 60 % ab, nach 4 s Ruhe wieder bereit | Kristallpanzer: 75 %, 3 s, der abgefangene Schlag splittert auf alle im Umkreis von 3,2 m (45 Schaden, Stoß) |
+| Kopflampe | Fernlicht: heller, 40 % weiter | Brennstrahl: der Kegel verbrennt Zombies bis 9 m (28 Schaden je Sekunde), solange die Lampe brennt |
+| Notfallinjektor | Doppelinjektor: lädt sich nach 30 Kills wieder, 6 s schneller | Kampfserum: 18 Kills, heilt auf 80 %, 9 s schneller |
+
+Man sieht es am Arm (Kristallader und Splitter auf den Panzerschienen, zweite Kartusche, violettes Serum, Kristallpunkte
+am Armbandrechner) und am Schild der Vitrine (Name der Stufe, „Stufe 2 von 3“). Sichtkontrolle: `foto.gd anzugraum=module`.

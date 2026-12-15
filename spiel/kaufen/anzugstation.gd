@@ -168,6 +168,15 @@ func _eingesetzt(_id: String) -> void:
 	anzeigen()
 
 
+## Ein Modul wurde an der Vitrine aufgewertet: Lichtblitz und Kristallfunken an der Vitrine.
+func aufgewertet(id: String) -> void:
+	if not is_inside_tree() or not _schilder.has(id):
+		return
+	var ort := (_schilder[id] as Label3D).global_position
+	Effekte.splitter(get_parent(), ort, global_transform.basis.z, Anzug.AUSBAU_FARBE, 18, 2.4)
+	Effekte.lichtblitz(get_parent(), ort, Anzug.AUSBAU_FARBE, 1.6, 4.0, 0.5)
+
+
 ## Stellt das Anzuggerüst abstand Meter vor die Station (Mitte der Plattform). Der Prallschild wird ab jetzt dort
 ## geladen: Der Kaufpunkt hängt in der Mitte des Gerüsts, der Ring im Boden glüht mit den Feldspulen.
 func geruest_bauen(bau: Bau, abstand: float) -> Anzuggeruest:
@@ -313,7 +322,12 @@ func anzeigen() -> void:
 		if _schilder.has(id):
 			var daten: Array = Anzug.MODULE[id]
 			var s: Label3D = _schilder[id]
-			s.text = "%s\n%s" % [tr(daten[0]), tr("eingebaut") if an else (str(daten[1]) if _mit_preis() else tr("frei"))]
+			var stufe := _anzug.stufe(id) if an else 0
+			var zeile := tr("eingebaut")
+			if an and Anzug.AUSBAU.has(id):
+				zeile = tr("Stufe %d von %d") % [stufe, Anzug.AUSBAU_MAX]
+			s.text = "%s\n%s" % [tr(_anzug.ausbau_name(id)) if an else tr(daten[0]), zeile if an else (str(daten[1]) if _mit_preis() else tr("frei"))]
+			s.modulate = Anzug.AUSBAU_FARBE if stufe >= 2 else Color(0.9, 0.88, 0.8, 0.95)
 	var belegt := _anzug.belegt.size() if _anzug else 0
 	var plaetze := _anzug.plaetze if _anzug else Anzug.PLAETZE
 	for i in _band.size():
@@ -327,7 +341,7 @@ func anzeigen() -> void:
 
 
 func _mit_preis() -> bool:
-	return not kaeufe.is_empty() and kaeufe[0].kosten > 0
+	return not kaeufe.is_empty() and kaeufe[0].preis > 0
 
 
 ## Der Injektor am Gürtel leuchtet rot, solange er bereit ist, und wird nach Gebrauch dunkel. Die Blase des

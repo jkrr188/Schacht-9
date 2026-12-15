@@ -11,6 +11,7 @@ var zeiger: Anzugzeiger
 var drohne: Schulterdrohne
 var kuppel: Schildkuppel          ## die stehende Schildkuppel (Mark IV), sonst null
 var ueber: Ueberladung            ## Überladung (Mark V), sonst null
+var ausbau: Modulausbau           ## Module auf Stufe 2 und 3 (Splitter, Brennstrahl, Serum)
 var kuppel_taste := false         ## hält die Kuppel-Taste von außen (Tests)
 var drohne_start := Vector3.INF   ## von dort fliegt die Drohne los (Dock im Anzugraum), sonst vom Spieler
 
@@ -22,6 +23,8 @@ func einrichten(spieler: Spieler) -> Anzugtechnik:
 
 func _ready() -> void:
 	sp.anzug.mark_gestiegen.connect(_stufe)
+	ausbau = Modulausbau.new().einrichten(sp)
+	add_child(ausbau)
 	_stufe(sp.anzug.mark)
 
 

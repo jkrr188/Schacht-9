@@ -1195,6 +1195,21 @@ func teste_anzugraum() -> void:
 
 ## Anzug Mark II bis V: Kosten (gemeinsame Zahlen), Stufen nur aufwärts, Doppeltipp, Schub und Stampfer der Schubdüsen.
 func teste_marks() -> void:
+	var anzug := Anzug.new()
+	pruefe(Anzug.AUSBAU_KRISTALLE.slice(2) == [4, 8] and anzug.stufe("injektor") == 0 and anzug.ausbau_hindernis("injektor") == "Erst einbauen",
+		"Module: Stufe 2 und 3 kosten 4 und 8 Rohkristalle, aufwerten geht erst nach dem Einbau")
+	anzug.einsetzen("injektor")
+	anzug.einsetzen("handschuh")
+	pruefe(anzug.stufe("injektor") == 1 and anzug.aufwerten("injektor") and anzug.aufwerten("injektor") and not anzug.aufwerten("injektor") and anzug.stufe("injektor") == 3,
+		"ein Modul steigt bis Stufe 3")
+	pruefe(not anzug.aufwerten("handschuh") and anzug.ausbau_hindernis("handschuh") == "Kein Ausbau" and anzug.ausbau_name("handschuh") == "Schnelllade-Handschuh", "Module ohne Ausbau bleiben, wie sie sind")
+	for id: String in Anzug.AUSBAU:
+		pruefe(Anzug.AUSBAU[id].size() == 3 and Anzug.AUSBAU_TEXT[id].size() == 3 and Anzug.AUSBAU[id][0] == Anzug.MODULE[id][0], "%s hat drei Stufen mit Namen und Text" % id)
+	anzug.injektor_bereit = false
+	var voll := false
+	for i in Anzug.SERUM_KILLS[3]:
+		voll = anzug.kill()
+	pruefe(voll and anzug.injektor_bereit and not anzug.kill(), "Kampfserum lädt sich nach %d Kills, voll zählt nicht weiter" % Anzug.SERUM_KILLS[3])
 	pruefe(Marks.KRISTALLE.slice(2) == [10, 20, 35, 60] and Marks.PUNKTE.slice(2) == [3000, 6000, 10000, 0] and Marks.BOSSKERNE[5] == 1,
 		"Mark II bis V kosten 10/20/35/60 Rohkristalle, dazu Punkte, Mark V einen Bosskern")
 	pruefe(Marks.kosten(2) == {"kristalle": 10, "punkte": 3000, "bosskerne": 0} and int(Marks.kosten(1).kristalle) == 0 and int(Marks.kosten(6).punkte) == 0,
