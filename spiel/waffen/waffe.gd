@@ -111,6 +111,8 @@ var takt := 0                        ## Endbild: Register der Schrotorgel, Treff
 var sonder_geladen := false          ## Endbild: der Sonderschuss wartet (Schichtende: Bohrschuss)
 var _letzter_schuss := -1000         ## Physikbild des letzten Schusses (Dauerfeuer der Hornisse)
 var _traf := -1                      ## bester Treffer des letzten Schusses (-1 = daneben)
+var _einschlag := Vector3.ZERO       ## wo die Mitte des letzten Schusses einschlug (Leuchtspur des Endbilds)
+var _aufstieg_offen := false         ## Endbild: ein neuer Ausbau wartet auf seine Show in der Hand
 var _laser_takt := 0.0
 var _laser_treffer: Dictionary = {}
 static var _modellmasse: Dictionary = {}
@@ -258,6 +260,18 @@ func abschuss(kopf := false) -> void:
 	elif neu and b.hud and n != 50:
 		b.hud.ansage("%s   /   PRESTIGE %d" % [anzeige_name(),h.rang(serie)],ziffern.modulate)
 		Effekte.klang_bei(b,Klang.kaufen(),spieler.global_position,-6.0)
+
+## Aufstiegs-Moment: Die neuen Teile setzen sich in der Hand zusammen, danach dreht man die Waffe einmal zum Ansehen;
+## auf Stufe X steht ihr Name groß im Bild.
+func _aufstieg_zeigen() -> void:
+	_aufstieg_offen = false
+	_endbild.aufbauen()
+	inspektion = 2.8
+	if Endbilder.name_von(Arsenal.kennung(daten), stufe) != "":
+		var b := get_tree().current_scene as Bunker
+		if b and b.hud:
+			b.hud.ansage(anzeige_name(), Resonanz.farbe_von(resonanz))
+
 
 func pruefschau() -> void:
 	if not kann_schiessen() or zielen > 0.1:
@@ -414,6 +428,8 @@ func _process(delta: float) -> void:
 			schiessen()
 		if Input.is_action_just_pressed("nachladen") and nahkampf_weg() <= 0.0 and not spieler.benutzt_gerade():
 			nachladen()
+	if _aufstieg_offen and is_instance_valid(_endbild) and _halter.visible and kann_schiessen():
+		_aufstieg_zeigen()
 	inspektion = maxf(0,inspektion-delta)
 	if will_zielen or not kann_schiessen() or Input.is_action_pressed("schiessen"):
 		inspektion = 0.0
@@ -482,6 +498,8 @@ func schiessen() -> bool:
 	_tritt = 65.0 * charakter.y
 	spieler.rueckstoss_geben(rueckstoss.schuss(werte) * lerpf(1.0, 0.55, zielen))
 	_schuss_strahlen()
+	if is_instance_valid(_endbild):
+		_endbild.schuss_bild(_muendung.global_position, _einschlag, -kamera.global_basis.z)
 	if werte.repetieren:
 		# Pumpgun: kurz nach dem Knall durchladen, dabei fliegt die Hülse
 		get_tree().create_timer(0.24, false).timeout.connect(_durchladen)
@@ -605,6 +623,7 @@ func _strahlen() -> Vector3:
 				e.punkt = punkt
 			if durch.size() > werte.durchschlag + (spieler.durchschlag_bonus if spieler else 0):
 				break
+	_einschlag = spur_ende
 	if is_instance_valid(_optik):
 		_optik.schuss(spur_ende)
 	var beste := -1
@@ -655,6 +674,8 @@ func nachladen() -> void:
 	if laedt_nach or not magazin.kann_nachladen() or _zieh > 0.0:
 		return
 	laedt_nach = true
+	if is_instance_valid(_endbild) and _endbild.schau:
+		_endbild.schau.dampfstoss(0.5)   # Endbild: Die Ventile blasen beim Nachladen ab
 	if werte.einzeln_laden:
 		_einzeln_laden()
 		return
@@ -848,6 +869,7 @@ func ausraster_laeuft() -> bool:
 
 
 func _stufe_anwenden(art: String, neu: int) -> void:
+	var vorher := stufe
 	nachladen_abbrechen()
 	if has_meta(Wirkung.PAUSE_META):
 		remove_meta(Wirkung.PAUSE_META)
@@ -866,6 +888,9 @@ func _stufe_anwenden(art: String, neu: int) -> void:
 	if SIEGEL.has(relikt):
 		_netz_ganz = Reliquiar.netz(relikt,maxi(1,resonanz_stufe))
 	_werte_neu()
+	# Ein neuer Ausbau (IV, VII, X) an einer Waffe, die schon eine Stufe hatte: Show in der Hand, sobald man sie sieht
+	# (nicht beim Zurückgeben einer gemerkten Waffe, die neu gebaut wird)
+	_aufstieg_offen = vorher > 0 and Endbilder.ausbau(stufe) > Endbilder.ausbau(vorher) and is_instance_valid(_endbild)
 	magazin.inhalt = magazin.groesse
 	munition_auffuellen()
 	_resonanz_zeigen()

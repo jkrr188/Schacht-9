@@ -12,7 +12,8 @@ extends SceneTree
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            resonanz=zeitriss:2 (in einer Map: Resonanz an der Waffe in der Hand)
 ##            waffenstufe=10 (Waffe in der Hand auf Stufe I bis X: Endbild ab IV, VII, X; takt=1 Register bzw. Trefferserie,
-##            geladen=1 Sonderschuss wartet; Werkstattfotos ohne Map: tests/foto_endbild.gd)
+##            geladen=1 Sonderschuss wartet; hitze=1 nach Dauerfeuer, standbild=1 hält den letzten Schuss fest, wow=1 nach dem Sonderschuss, aufbau=0.7 Aufstiegs-Show bis
+##            zu dieser Sekunde, besichtigen=1.2 Waffe ansehen; Werkstattfotos ohne Map: tests/foto_endbild.gd)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
@@ -347,11 +348,44 @@ func _init() -> void:
 		await process_frame
 	if wahl.has("hieb"):
 		await _hieb_zeigen(szene, spieler, String(wahl.get("hiebart", "")), float(wahl.hieb), wahl.has("hiebziel"))
-	for i in int(wahl.get("schuesse", "0")):
+	var schuesse := int(wahl.get("schuesse", "0"))
+	for i in schuesse:
+		if i == schuesse - 1 and wahl.has("standbild"):
+			# standbild=1: Mündungsbild des letzten Schusses festhalten (unter Xvfb dauert ein Bild Sekunden,
+			# time_scale gilt erst ab dem übernächsten Bild)
+			Engine.time_scale = 0.002
+			for j in 2:
+				await process_frame
 		spieler.waffe._abklingen = 0.0
 		spieler.waffe.schiessen()
 		for j in 3:
 			await process_frame
+	if is_instance_valid(spieler.waffe._endbild):   # Endbild: Spektakel fürs Foto
+		var eb := spieler.waffe._endbild
+		if wahl.has("hitze"):
+			eb._hitze = float(wahl.hitze)
+		if wahl.has("wow"):
+			eb.wow(1.0)
+		var zeit := -1.0
+		if wahl.has("aufbau") or wahl.has("besichtigen"):
+			# in Spielzeit bis zur gewünschten Sekunde (unter Xvfb dauert ein Bild Sekunden: Zeitlupe, ab dem übernächsten Bild)
+			Engine.time_scale = 0.03
+			for j in 2:
+				await process_frame
+		if wahl.has("aufbau"):   # Aufstiegs-Show bis zu dieser Sekunde
+			eb.aufbauen()
+			zeit = float(wahl.aufbau)
+		elif wahl.has("besichtigen"):   # Waffe besichtigen bis zu dieser Sekunde
+			spieler.waffe.inspektion = 2.8
+			zeit = float(wahl.besichtigen)
+		var gezaehlt := 0.0
+		while zeit >= 0.0 and gezaehlt >= 0.0 and gezaehlt < zeit:
+			await process_frame
+			gezaehlt = eb._aufbau if wahl.has("aufbau") else 2.8 - spieler.waffe.inspektion
+		if zeit >= 0.0:
+			spieler.waffe.set_process(false)
+			eb.set_process(false)
+			Engine.time_scale = 1.0
 	if wahl.has("laden"):
 		# Nachladen bis zum Anteil laden=0.4 (Magazinwechsel) bzw. bis zum Takt laden=1.5 (Patrone für Patrone), dann anhalten
 		var w := spieler.waffe

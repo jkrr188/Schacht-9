@@ -83,6 +83,12 @@ var _glut: StandardMaterial3D
 var _zeiger_winkel := 0.0
 var _zug_weg := 0.0
 var _winkel := 0.0
+var schau: Endbildschau                  ## Licht, Dampf, Funken, Flimmern und eigener Schuss (waffen/endbildschau.gd)
+var _teile: Array[MeshInstance3D] = []
+var _aufbau := -1.0                      ## Sekunden seit Beginn der Aufstiegs-Show (-1 = keine)
+var _zuendung := 0.0                     ## Kristall zündet am Ende der Show
+
+const AUFBAU_DAUER := 1.35               ## so lange setzen sich die Teile bei einem Aufstieg zusammen
 
 ## Stoffe für alle Endbilder gemeinsam; Kristall, Glut und Töne je Waffe eigen (sie pulsieren mit ihr).
 static var _stoffe: Dictionary = {}
@@ -169,7 +175,48 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 			"stoss": _stossteile.append({"knoten": netz, "ort": netz.position})
 			"zeiger": _zeiger.append(netz)
 			"zug": _zug.append({"knoten": netz, "ort": netz.position})
+		_teile.append(netz)
+	schau = Endbildschau.new()
+	schau.name = "Schau"
+	add_child(schau)
+	schau.einrichten(self)
 	_stellen(1.0)
+
+
+## Aufstieg auf IV, VII oder X: Die Teile klappen nacheinander aus dem Nichts heran und setzen sich, am Ende zündet
+## der Kristall mit einem Lichtstoß und die Ventile blasen ab.
+func aufbauen() -> void:
+	_aufbau = 0.0
+	_zuendung = 0.0
+	_zeige_aufbau()
+
+
+## Sonderschuss auf X: Nachglühen, Dampf, Funken (das Beben macht Sonderschuss am Spieler).
+func wow(staerke := 1.0) -> void:
+	if schau:
+		schau.wow(staerke)
+	_stoss = 1.0
+
+
+## Ein Schuss ab Ausbau 2 in Bild: Mündung, Spur, Einschlag (Welt), dazu Licht an der Waffe.
+func schuss_bild(von: Vector3, bis: Vector3, achse: Vector3) -> void:
+	if schau:
+		schau.schuss(von, bis, achse)
+
+
+func _zeige_aufbau() -> void:
+	if _aufbau < 0.0:
+		return
+	var anzahl := maxi(_teile.size(), 1)
+	var abstand := (AUFBAU_DAUER - 0.5) / anzahl
+	for i in _teile.size():
+		var k := _teile[i]
+		var p := clampf((_aufbau - i * abstand) / 0.5, 0.0, 1.0)
+		# über das Ziel hinaus und zurück (Überschwinger), vorher unsichtbar klein
+		var f := 0.0 if p <= 0.0 else 1.0 + 2.70158 * pow(p - 1.0, 3) + 1.70158 * pow(p - 1.0, 2)
+		f = maxf(f, 0.001)
+		var y := k.scale.y if _art(k.name) == "balg" else 1.0
+		k.scale = Vector3(f, y * f, f)
 
 
 ## Anfang des Knotennamens bis zum ersten Unterstrich (Godot hängt bei doppelten Namen Ziffern an).
@@ -225,10 +272,26 @@ func _process(delta: float) -> void:
 			var ruhe := Engine.get_physics_frames() - _waffe._letzter_schuss > int(Endbilder.SCHWARM_PAUSE * Engine.physics_ticks_per_second)
 			drall = move_toward(drall, 0.0 if ruhe else 0.35 + 0.65 * (Endbilder.schwarm_faktor(takt) - 1.0) / Endbilder.SCHWARM_TEMPO,
 				delta * (1.2 if ruhe else 6.0))
+	var besichtigt := is_instance_valid(_waffe) and _waffe.inspektion > 0.0
 	_stoss = maxf(_stoss - delta * 5.0, 0.0)
 	_hitze = maxf(_hitze - delta * 0.22, 0.0)
 	_stellen(1.0 - exp(-delta * 14.0))
-	var tempo := maxf(drall, _stoss * 0.5) * 34.0
+	if _aufbau >= 0.0:
+		_aufbau += delta
+		_zeige_aufbau()
+		if _aufbau >= AUFBAU_DAUER - 0.15 and _zuendung <= 0.0:
+			_zuendung = 1.0   # der Kristall zündet
+			if schau:
+				schau.wow(1.0)
+		if _aufbau >= AUFBAU_DAUER:
+			_aufbau = -1.0
+			for k in _teile:
+				k.scale = Vector3(1.0, k.scale.y if _art(k.name) == "balg" else 1.0, 1.0)
+	_zuendung = maxf(_zuendung - delta * 1.2, 0.0)
+	if schau:
+		schau.leben(delta, _zeit, _hitze, besichtigt)
+	var leerlauf := 0.6 + (3.0 if besichtigt else 0.0)   # das Laufbündel dreht sich auch im Leerlauf, beim Besichtigen schnell
+	var tempo := maxf(maxf(drall, _stoss * 0.5) * 34.0, leerlauf)
 	_winkel = fposmod(_winkel + tempo * delta, TAU)
 	for k in _dreh:
 		k.rotation.x = _winkel
@@ -242,23 +305,28 @@ func _stellen(naeher: float) -> void:
 	var bau := _bau(kennung, ausbau)
 	for e in _pump:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - float(bau.get("pump", 0.3)) * sin(zurueck * PI)
+	var atem := 0.5 + 0.5 * sin(_zeit * 1.7)
 	for k in _balg:
-		k.scale.y = 1.0 - 0.45 * ease(_stoss, 0.6)
+		k.scale.y = 1.0 - 0.45 * ease(_stoss, 0.6) - 0.1 * atem
 	for e in _stossteile:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - 0.07 * _stoss
 	var schritte := Endbilder.REGISTER.size() if not _zug.is_empty() else Endbilder.STEMPEL_TREFFER
 	var ziel_winkel := TAU * (1.0 if geladen else float(takt) / Endbilder.STEMPEL_TREFFER)
 	_zeiger_winkel = lerp_angle(_zeiger_winkel, ziel_winkel, naeher)
+	var tick := 0.035 * exp(-fposmod(_zeit, 1.0) * 9.0)   # die Uhr tickt jede Sekunde
 	for k in _zeiger:
-		k.rotation.z = _zeiger_winkel
+		k.rotation.z = _zeiger_winkel + tick
 	_zug_weg = lerpf(_zug_weg, float(bau.get("zug", 0.1)) * posmod(takt, schritte), naeher)
 	for e in _zug:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - _zug_weg - float(bau.get("pump", 0.3)) * sin(zurueck * PI)
-	var puls := 0.5 + 0.5 * sin(_zeit * 2.4)
+	var puls := pow(0.5 + 0.5 * sin(_zeit * 2.2), 4.0)   # Herzschlag statt gleichmäßigem Wabern
+	var glimmen := schau.nachgluehen if schau else 0.0
 	if _kristall:
-		_kristall.emission_energy_multiplier = (2.6 if geladen else 1.1) + 0.5 * puls + 2.2 * _stoss
+		var aus := 0.0 if _aufbau >= 0.0 and _zuendung <= 0.0 else 1.0   # in der Show dunkel, bis er zündet
+		_kristall.emission_energy_multiplier = aus * ((2.6 if geladen else 1.2) + 1.1 * puls + 2.2 * _stoss + 5.0 * _zuendung
+			+ 3.0 * glimmen)
 	if _glut:
-		_glut.emission_energy_multiplier = 2.6 * _hitze * _hitze
+		_glut.emission_energy_multiplier = 2.6 * _hitze * _hitze + 1.5 * glimmen
 	for e in _toene:
 		var an: bool = int(e.nummer) == posmod(takt, schritte)
 		var s := e.stoff as StandardMaterial3D
