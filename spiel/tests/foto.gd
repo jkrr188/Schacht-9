@@ -32,8 +32,9 @@ extends SceneTree
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
-##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde (Klub 09:
-##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde)
+##            markt=schieber|tausch|waren|jobs|tauschtisch|hinterzimmer|casino|blackjack|runde|sektor|stuhl|stuhl_leer (Klub 09:
+##            Bajos Reiter, Tauschtisch, Casino, laufendes Blackjack, abgerechnete Runde, Sektor 09, der Stuhl mit
+##            Implantaten; rollen=600 scrollt die Seite)
 ##            saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued (Bajos Spielsaal, saalzug=1 mitten im Spiel)
 ##            boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse (Tiefe Börse, toruhr=45 stellt die Tor-Uhr)
 ##            schleuse=schott|kammer|markt (Sicher raus: Wetterwache am offenen Schott, Siegeltür mit Bullauge, Ausgänge des Markts)
@@ -293,6 +294,19 @@ func _init() -> void:
 			match String(wahl.markt):
 				"hinterzimmer": k._hinten()
 				"waren", "jobs": k.menue(wahl.markt)
+				"sektor": k.menue("null")
+				"stuhl", "stuhl_leer":
+					if wahl.markt == "stuhl":
+						b.konto.stand = 30000
+						b.schicht.kristalle = 14
+						b.nacht.kaufen(Implantate.PHANTOM)
+						b.nacht.kaufen(Implantate.ADRENALIN)
+						b.nacht.nachschaerfen(Implantate.PHANTOM)
+						b.konto.stand = 5200
+					k.menue("stuhl")
+					if wahl.has("rollen"):
+						await process_frame
+						k.rollen.scroll_vertical = int(wahl.rollen)
 				"tauschtisch": k._tausch()
 				"blackjack": k._geben()
 				"runde":

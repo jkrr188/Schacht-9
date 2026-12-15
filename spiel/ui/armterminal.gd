@@ -116,7 +116,7 @@ func _draw() -> void:
 		feld(95,0,269,36,Color(0.03,0.07,0.09,0.91))
 		zeile(s,106,24,248,17,EIS if n.ladung<n.soll else GOLD)
 		for i in 3:
-			feld(101+i*87,35,83,3,n.FARBEN[n.teile[i]] if i<n.teile.size() else AKTE)
+			feld(101+i*87,35,83,3,Implantate.farbe(n.teile[i]) if i<n.teile.size() else AKTE)
 
 func _akte() -> void:
 	var sp := b.spieler
@@ -129,16 +129,18 @@ func _akte() -> void:
 	zeile(txt("01    IMPLANTATE","01    IMPLANTS")+"   %d / 3" % n.teile.size(),24,87,344,20,GOLD)
 	for i in 3:
 		var y := 100+i*112
+		var platz: String = Implantate.PLAETZE[i]
+		var id := Implantate.im_platz(n.teile,platz)
 		feld(24,y,366,104,AKTE)
-		if i>=n.teile.size():
-			zeile("0%d    —    %s" % [i+1,txt("Frei · Bajo / Sektor 09","Empty · Bajo / Sector 09")],40,y+54,328,18,HELL)
+		if id < 0:
+			zeile("%s    —    %s" % [Implantate.platz_name(platz).to_upper(),txt("Frei · Der Stuhl / Tiefe Börse","Empty · The chair / Deep exchange")],40,y+54,328,18,HELL)
 			continue
-		var id := n.teile[i]
-		var farbe: Color = n.FARBEN[id]
+		var farbe := Implantate.farbe(id)
+		var stufe := n.stufe_von(id)
 		feld(24,y,5,104,farbe)
-		zeile((n.EN if Sprache.englisch() else n.TECH)[id],40,y+29,209,21,farbe)
+		zeile(Implantate.titel(id)+("  II" if stufe >= 2 else ""),40,y+29,209,21,farbe)
 		zeile(n.zustand(id),253,y+28,132,16)
-		absatz((n.EN_INFO if Sprache.englisch() else n.DE_INFO)[id],40,y+56,330,17)
+		absatz(Implantate.info(id,stufe),40,y+56,330,17)
 	zeile(txt("02    ANZUG","02    SUIT")+"    %d / %d" % [a.belegt.size(),a.plaetze],410,87,310,20,GOLD)
 	for i in a.plaetze:
 		var y := 100+i*int(328.0/a.plaetze)

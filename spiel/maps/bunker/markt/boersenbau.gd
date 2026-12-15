@@ -197,7 +197,7 @@ func _buden() -> void:
 			"schablone")
 
 
-## Der Stuhl in der Nordostecke hinter einem Paravent: Implantate (Seite „null“ im Klub), an der Pumpe die Medizin.
+## Der Stuhl in der Nordostecke hinter einem Paravent: Implantate (Seite „stuhl“ im Klub), an der Pumpe die Medizin.
 func _stuhl() -> void:
 	var ort := m + STUHL
 	var dreh := -125.0
@@ -219,14 +219,14 @@ func _stuhl() -> void:
 		bau.kollision(Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), (a + b) / 2.0 + Vector3(0, 1.05, 0)), Vector3(0.1, 2.1, 1.25))
 	_staebe(rahmen, 0.018, _stahl, 6)
 	_schild("DER STUHL", _wand("o", 2.5, 3.3), Vector3.LEFT, 0.0036, Color(0.8, 0.62, 1.0, 0.9), "hand")
-	_schild("drei Stück. raus geht keins.", _wand("o", 2.5, 2.85), Vector3.LEFT, 0.0016, KREIDE, "kreide")
+	_schild("eins je Stelle. raus kostet.", _wand("o", 2.5, 2.85), Vector3.LEFT, 0.0016, KREIDE, "kreide")
 	heilung = _punkt(_bei(ort, dreh, Vector3(-1.3, 1.15, 0.05)), "Vollständig heilen", 100, 1.9)
 	heilung.pruefung = func(sp: Spieler): return "Gesund" if sp.gesundheit.anteil() >= 1.0 else ""
 	heilung.benutzt.connect(func(sp: Spieler): sp.gesundheit.heilen(sp.gesundheit.maximum))
 	if Steuerung.modus != Steuerung.WELLEN:
 		return
 	stuhl = _punkt(_bei(ort, dreh, Vector3(0, 1.25, 0.75)), Sprache.t("Der Stuhl · Implantate"), 0, 2.2)
-	stuhl.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp, "null"))
+	stuhl.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp, "stuhl"))
 
 
 ## Kopfgeld-Tafel an der Südwand: drei Spezialgegner für Bajo (Langnacht.jagd).

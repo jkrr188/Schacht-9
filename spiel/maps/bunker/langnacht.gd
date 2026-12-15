@@ -1,10 +1,7 @@
 class_name Langnacht
 extends Node
 ## Run-Zustand bleibt im Bunker. Nur die Trophäen gehen ins Profil.
-const TECH := ["Lazarus", "Phantom", "Blutreaktor", "Chronos", "Schwarzes Herz", "Quantenanker"]
-const EN := ["Lazarus", "Phantom", "Blood reactor", "Chronos", "Black heart", "Quantum anchor"]
-const DE_INFO := ["Einmal +45 LP statt Tod · danach Stimmen", "Bei Treffer 4 s getarnt · Funkstörung", "+4 LP pro Kill · halbe Regeneration", "Bei Treffer 3 s Gegner verlangsamen · Lärm", "+45 LP · mehr Chorträger", "Unter 25 LP zurück zum Wellenstart · Lärm"]
-const EN_INFO := ["Revive once at 45 HP · voices follow", "Hit to cloak for 4 s · static", "+4 HP per kill · half regen", "Hit to slow enemies for 3 s · noise", "+45 HP · more carriers", "Below 25 HP return to wave start · noise"]
+## Implantate (Arten und Zahlen in Implantate): eingebaut in teile, Stufe je Nummer in stufen.
 var b: Bunker
 var teile: Array[int] = []
 var bereit := {}
@@ -32,6 +29,14 @@ var dunkel: Array[Dictionary] = []
 var gast: Node3D
 var ablauf := 0.0
 var gesehen := false
+var stufen := {}              ## Nummer → Stufe (1 oder 2)
+var gebraucht_welle := 0      ## Lazarus II: in welcher Welle er verbraucht wurde
+var akkord := 0               ## Akkordlohn: Kills seit dem letzten Lohn
+var akkord_uhr := 0.0         ## … und Sekunden ohne Kill
+var adrenalin_bis := -1.0
+var atemlos_bis := -1.0
+var _marken: Array[MeshInstance3D] = []   ## Rauten von Grubenauge und Wünschelrute
+var _marken_uhr := 0.0
 
 func text(de: String, en: String) -> String:
 	return en if Sprache.englisch() else de
@@ -50,27 +55,87 @@ func runde() -> int:
 	return maxi(0,b.regie.welle-1)/5
 
 func preis(i: int) -> int:
-	return (2400 if i == runde()%6 else 3600) + teile.size()*1600 - guthaben
+	return Implantate.preis(i,runde(),teile.size(),guthaben)
+
+func stufe_von(i: int) -> int:
+	return int(stufen.get(i,1))
 
 func kaufen(i: int) -> bool:
-	if i < 0 or i >= TECH.size() or teile.has(i) or teile.size() >= 3:
+	if Implantate.hindernis(teile,i) != "":
 		return false
 	if not b.konto.ausgeben(preis(i)):
 		return false
 	guthaben = 0
 	teile.append(i)
-	b.spieler.anzug.implantate.append(FARBEN[i])
-	b.hud.terminal.melden((EN if Sprache.englisch() else TECH)[i],(EN_INFO if Sprache.englisch() else DE_INFO)[i],FARBEN[i])
-	var g := b.spieler.gesundheit
-	if i == 2:
-		g.rate *= 0.5
-	if i == 4:
-		g.maximum += 45
-		g.heilen(45)
-	if i == 5:
-		_anker_setzen()
+	stufen[i] = 1
+	_anwenden(i,1,true)
+	_farben()
+	b.hud.terminal.melden(Implantate.titel(i),Implantate.info(i),Implantate.farbe(i))
 	b.klub.ruf += 1
 	return true
+
+## Stufe II für Rohkristalle: der Vorteil wird stärker, die Nebenwirkung bleibt.
+func nachschaerfen(i: int) -> bool:
+	if i not in teile or stufe_von(i) >= Implantate.STUFEN or not b.schicht.kristall_ausgeben(Implantate.NACHSCHAERFEN):
+		return false
+	_anwenden(i,1,false)
+	stufen[i] = 2
+	_anwenden(i,2,true)
+	b.hud.terminal.melden(Implantate.titel(i)+"  II",Implantate.info(i,2),Implantate.farbe(i))
+	return true
+
+## Bajo baut eins aus: Der Platz ist wieder frei, die Wirkung geht mit.
+func ausbauen(i: int) -> bool:
+	if i not in teile or not b.schicht.kristall_ausgeben(Implantate.AUSBAU):
+		return false
+	_anwenden(i,stufe_von(i),false)
+	teile.erase(i)
+	stufen.erase(i)
+	bereit.erase(i)
+	_farben()
+	return true
+
+func _farben() -> void:
+	var f: Array[Color] = []
+	for i in teile:
+		f.append(Implantate.farbe(i))
+	b.spieler.anzug.implantate = f
+
+## Dauerhafte Wirkung eines Implantats an- (an) oder wieder abbauen. Alles Übrige fragt teile zur rechten Zeit.
+func _anwenden(i: int, st: int, an: bool) -> void:
+	var sp := b.spieler
+	var g := sp.gesundheit
+	var mal := func(feld: String, f: float) -> void: sp.set(feld,float(sp.get(feld))*(f if an else 1.0/f))
+	match i:
+		Implantate.BLUTREAKTOR:
+			g.rate *= Implantate.BLUT_REGEN if an else 1.0/Implantate.BLUT_REGEN
+		Implantate.SCHWARZES_HERZ:
+			var lp: float = Implantate.wert(Implantate.HERZ_LP,st)
+			g.maximum += lp if an else -lp
+			if an:
+				g.heilen(lp)
+			else:
+				g.wert = minf(g.wert,g.maximum)
+		Implantate.QUANTENANKER:
+			if an:
+				_anker_setzen()
+			else:
+				anker = Vector3.INF
+		Implantate.GRUBENAUGE:
+			mal.call("sicht_faktor",Implantate.AUGE_SICHT)
+		Implantate.ADRENALIN:
+			if not an:
+				_adrenalin_ende(true)
+		Implantate.STAHLSEHNE:
+			mal.call("nachlade_faktor",Implantate.wert(Implantate.STAHL_LADEN,st))
+			mal.call("nahkampf_faktor",Implantate.wert(Implantate.STAHL_SCHLAG,st))
+			mal.call("streu_faktor",Implantate.STAHL_STREU)
+		Implantate.SPLITTERHAUT:
+			mal.call("sprint_faktor",Implantate.SPLITTER_SPRINT)
+		Implantate.WUENSCHELRUTE:
+			var extra: int = Implantate.wert(Implantate.RUTE_EXTRA,st)
+			sp.drusen_extra += extra if an else -extra
+			mal.call("drusen_laerm",Implantate.RUTE_LAERM)
 
 func vip_kaufen() -> bool:
 	if b.klub.ruf < 4 or vip == runde() or not b.nebenraeume.schluessel_noetig() or not b.konto.ausgeben(4800):
@@ -103,8 +168,12 @@ func _anker_setzen() -> void:
 		anker = sp.global_position
 
 func _welle(n: int) -> void:
-	if 5 in teile:
+	if Implantate.QUANTENANKER in teile:
 		_anker_setzen()
+	akkord_uhr = 0.0
+	if gebraucht and stufe_von(Implantate.LAZARUS) >= 2 and n - gebraucht_welle >= Implantate.LAZARUS_WIEDER:
+		gebraucht = false
+		b.hud.ansage("LAZARUS  /  "+text("wieder bereit","ready again"),Implantate.farbe(Implantate.LAZARUS))
 	if defcon and gewonnen and n%3 == 0:
 		b.regie.zu_spawnen += 6
 		b.hud.ansage("DEFCON 9   /   +6")
@@ -115,11 +184,13 @@ func retten() -> bool:
 	if gebraucht or not teile.has(0):
 		return false
 	gebraucht = true
+	gebraucht_welle = b.regie.welle
 	var g := b.spieler.gesundheit
+	var lp: float = Implantate.wert(Implantate.LAZARUS_LP,stufe_von(Implantate.LAZARUS))
 	g.tot = false
-	g.heilen(45)
+	g.heilen(lp)
 	b.grusel.schreck("fluestern")
-	b.hud.ansage("LAZARUS  /  +45 HP")
+	b.hud.ansage("LAZARUS  /  +%d HP" % int(lp))
 	return true
 
 func _bereit(i: int, dauer: float) -> bool:
@@ -128,26 +199,126 @@ func _bereit(i: int, dauer: float) -> bool:
 	bereit[i] = b.regie.statistik.zeit + dauer
 	return true
 
-func _treffer(_menge: float, _von: Vector3) -> void:
+func _treffer(_menge: float, von: Vector3) -> void:
 	var sp := b.spieler
 	if sp.gesundheit.tot or sp.platz != null:
 		return
-	if sp.gesundheit.wert < 25 and anker.is_finite() and not b.regie.endkampf and not b.chor.dringend() and _bereit(5,90):
+	if sp.gesundheit.wert < Implantate.ANKER_SCHWELLE and anker.is_finite() and not b.regie.endkampf and not b.chor.dringend() \
+			and _bereit(Implantate.QUANTENANKER,Implantate.wert(Implantate.ANKER_PAUSE,stufe_von(Implantate.QUANTENANKER))):
 		sp.global_position = anker
 		sp.velocity = Vector3.ZERO
+		sp.gesundheit.heilen(Implantate.wert(Implantate.ANKER_HEILT,stufe_von(Implantate.QUANTENANKER)))
 		Tarnung.laerm(get_tree(),anker,35)
 		anker = Vector3.INF
 		b.hud.ansage("QUANTUM  /  RESET")
-	if _bereit(1,32):
-		sp.phantom_bis = sp.tarnung.uhr + 4
+	if _bereit(Implantate.PHANTOM,Implantate.wert(Implantate.PHANTOM_PAUSE,stufe_von(Implantate.PHANTOM))):
+		var zeit: float = Implantate.wert(Implantate.PHANTOM_ZEIT,stufe_von(Implantate.PHANTOM))
+		sp.phantom_bis = sp.tarnung.uhr + zeit
 		b.grusel.bildrauschen(0.6,0.45)
-		b.hud.ansage("PHANTOM  /  4 s")
-	if _bereit(3,40):
+		b.hud.ansage("PHANTOM  /  %d s" % int(zeit))
+	if _bereit(Implantate.CHRONOS,Implantate.CHRONOS_PAUSE):
+		var weite: float = Implantate.wert(Implantate.CHRONOS_WEITE,stufe_von(Implantate.CHRONOS))
+		var zeit: float = Implantate.wert(Implantate.CHRONOS_ZEIT,stufe_von(Implantate.CHRONOS))
 		for z in b.regie.lebend:
-			if not z.boss and z.global_position.distance_squared_to(sp.global_position)<144:
-				z.zeitlupe = 3.0
+			if not z.boss and z.global_position.distance_squared_to(sp.global_position)<weite*weite:
+				z.zeitlupe = zeit
 		Tarnung.laerm(get_tree(),sp.global_position,35)
-		b.hud.ansage("CHRONOS  /  3 s")
+		b.hud.ansage("CHRONOS  /  %d s" % int(zeit))
+	if Implantate.ADRENALIN in teile and adrenalin_bis < 0 and sp.gesundheit.anteil() < Implantate.ADRENALIN_SCHWELLE and _bereit(Implantate.ADRENALIN,Implantate.ADRENALIN_PAUSE):
+		adrenalin_bis = b.regie.statistik.zeit + float(Implantate.wert(Implantate.ADRENALIN_ZEIT,stufe_von(Implantate.ADRENALIN)))
+		sp.sprint_faktor *= Implantate.ADRENALIN_SPRINT
+		sp.nachlade_faktor *= Implantate.ADRENALIN_LADEN
+		Effekte.lichtblitz(b,sp.global_position+Vector3.UP,Implantate.farbe(Implantate.ADRENALIN),3,4,0.3)
+		b.hud.ansage("ADRENALIN  /  %d s" % int(Implantate.wert(Implantate.ADRENALIN_ZEIT,stufe_von(Implantate.ADRENALIN))),Implantate.farbe(Implantate.ADRENALIN))
+	if Implantate.SPLITTERHAUT in teile:
+		var schaden: float = Implantate.wert(Implantate.SPLITTER_SCHADEN,stufe_von(Implantate.SPLITTERHAUT))
+		var naechster: Zombie = null
+		var best := Implantate.SPLITTER_WEITE*Implantate.SPLITTER_WEITE
+		for z in b.regie.lebend:
+			if not is_instance_valid(z) or z.ist_tot():
+				continue
+			var d := z.global_position.distance_squared_to(von if von.is_finite() and von != Vector3.ZERO else sp.global_position)
+			if d < best:
+				best = d
+				naechster = z
+		if naechster:
+			var mitte := naechster.global_position+Vector3.UP*1.2
+			Wirkung._funken(b,mitte,Implantate.farbe(Implantate.SPLITTERHAUT),12)
+			naechster.treffer(schaden,&"koerper",mitte,sp.global_position.direction_to(mitte))
+
+
+## Adrenalin lässt nach: kurz außer Atem (sofort = beim Ausbauen, ohne Atemnot).
+func _adrenalin_ende(sofort := false) -> void:
+	var sp := b.spieler
+	if adrenalin_bis >= 0:
+		adrenalin_bis = -1.0
+		sp.sprint_faktor /= Implantate.ADRENALIN_SPRINT
+		sp.nachlade_faktor /= Implantate.ADRENALIN_LADEN
+		if not sofort:
+			atemlos_bis = b.regie.statistik.zeit + Implantate.ATEMLOS_ZEIT
+			sp.sprint_faktor *= Implantate.ATEMLOS_SPRINT
+			return
+	if atemlos_bis >= 0:
+		atemlos_bis = -1.0
+		sp.sprint_faktor /= Implantate.ATEMLOS_SPRINT
+
+
+## Grubenauge und Wünschelrute: Rauten über Gegnern bzw. Drusen, durch die Wände sichtbar.
+func _marken_zeigen(dt: float) -> void:
+	var auge := Implantate.GRUBENAUGE in teile
+	var rute := Implantate.WUENSCHELRUTE in teile
+	if not auge and not rute:
+		for m in _marken:
+			m.visible = false
+		return
+	_marken_uhr += dt
+	var sp := b.spieler
+	var p := sp.global_position
+	var ziele: Array = []
+	if auge:
+		var weite: float = Implantate.wert(Implantate.AUGE_WEITE,stufe_von(Implantate.GRUBENAUGE))
+		var liste: Array = []
+		for z in b.regie.lebend:
+			if is_instance_valid(z) and not z.ist_tot():
+				var d := z.global_position.distance_squared_to(p)
+				if d < weite*weite:
+					liste.append([d,z.global_position+Vector3.UP*(2.1*z.groesse),Implantate.farbe(Implantate.GRUBENAUGE)])
+		liste.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		ziele.append_array(liste.slice(0,Implantate.AUGE_MARKEN))
+	if rute:
+		var weite: float = Implantate.wert(Implantate.RUTE_WEITE,stufe_von(Implantate.WUENSCHELRUTE))
+		var liste: Array = []
+		for d: Node in get_tree().get_nodes_in_group(Druse.GRUPPE):
+			var druse := d as Druse
+			if druse and not druse.kaputt and druse.is_inside_tree():
+				var abstand := druse.mitte().distance_squared_to(p)
+				if abstand < weite*weite:
+					liste.append([abstand,druse.mitte()+Vector3.UP*0.9,Implantate.farbe(Implantate.WUENSCHELRUTE)])
+		liste.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		ziele.append_array(liste.slice(0,Implantate.RUTE_MARKEN))
+	while _marken.size() < ziele.size():
+		var raute := MeshInstance3D.new()
+		var prisma := PrismMesh.new()
+		prisma.size = Vector3(0.22,0.22,0.03)
+		raute.mesh = prisma
+		raute.rotation_degrees.x = 180.0
+		raute.layers = Zombie.EBENE_ZOMBIE
+		raute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raute.top_level = true
+		add_child(raute)
+		_marken.append(raute)
+	for i in _marken.size():
+		var m := _marken[i]
+		m.visible = i < ziele.size()
+		if not m.visible:
+			continue
+		var farbe: Color = ziele[i][2]
+		if m.get_meta("farbe",Color.BLACK) != farbe:
+			m.set_meta("farbe",farbe)
+			m.material_override = Schulterdrohne._hell(Color(farbe,0.85),true)
+		m.global_position = ziele[i][1] + Vector3.UP*sin(_marken_uhr*4.0+i)*0.05
+		m.rotation.y = _marken_uhr*2.0
+
 
 func _kill(z: Zombie, _zone: StringName) -> void:
 	if is_instance_valid(signal43) and z==signal43 and not gefunden:
@@ -156,8 +327,15 @@ func _kill(z: Zombie, _zone: StringName) -> void:
 		b.hud.terminal.melden("043   /   −900",text("Deine Uhr. Todeszeit 06:00. Noch vier Stunden. −900 auf das nächste Implantat bei Bajo.","Your watch. Death at 06:00. Four hours from now. Save 900 on your next implant at Bajo."))
 		Bossverhalten.ring(b,z.global_position,Color("79f6dc"),2.4,0.6)
 	if not b.spieler.tot: aufladen()
-	if 2 in teile and not b.spieler.tot:
-		b.spieler.gesundheit.heilen(4)
+	if Implantate.BLUTREAKTOR in teile and not b.spieler.tot:
+		b.spieler.gesundheit.heilen(Implantate.wert(Implantate.BLUT_LP,stufe_von(Implantate.BLUTREAKTOR)))
+	akkord_uhr = 0.0
+	if Implantate.AKKORDLOHN in teile and not b.spieler.tot:
+		akkord += 1
+		if akkord >= int(Implantate.wert(Implantate.AKKORD_KILLS,stufe_von(Implantate.AKKORDLOHN))):
+			akkord = 0
+			b.schicht.kristall_nehmen(1)
+			b.hud.ansage(text("AKKORDLOHN  /  +1 Rohkristall","PIECEWORK  /  +1 raw crystal"),Implantate.farbe(Implantate.AKKORDLOHN))
 	if jagd and not z.spezial.is_empty():
 		beute += 1
 		b.hud.ansage("BAJO  /  %d / 3" % beute)
@@ -235,6 +413,16 @@ func _physics_process(dt: float) -> void:
 		uhrzeit = int(zeit)
 		sp.anzug.uhr = b.hud.terminal.uhr()
 	sp.anzug.puls_voll = ladung>=soll
+	_marken_zeigen(dt)
+	if adrenalin_bis >= 0 and zeit >= adrenalin_bis or atemlos_bis >= 0 and zeit >= atemlos_bis:
+		_adrenalin_ende()
+	if Implantate.AKKORDLOHN in teile and b.regie.laeuft and not b.regie.lebend.is_empty() and not sp.tot and sp.platz == null \
+			and not b.nebenraeume._im_markt(sp.global_position):
+		akkord_uhr += dt
+		if akkord_uhr >= Implantate.AKKORD_FRIST:
+			akkord_uhr = 0.0
+			sp.gesundheit.wert = maxf(minf(sp.gesundheit.wert,1.0),sp.gesundheit.wert-Implantate.AKKORD_STRAFE)
+			b.hud.ansage(text("AKKORDLOHN  /  Zu langsam · −6 LP","PIECEWORK  /  Too slow · −6 HP"),Color("ff8a70"))
 	if blackout > 0:
 		blackout -= dt
 		if blackout <= 0:
@@ -372,7 +560,6 @@ func _bergen(_sp: Spieler) -> void:
 	if gewonnen and not akte_geborgen: expedition()
 
 
-const FARBEN := [Color("9cebc1"), Color("8baaff"), Color("ff6953"), Color("6ae9f5"), Color("eba565"), Color("d5d9ff")]
 var signal43: Zombie
 var gefunden := false
 var guthaben := 0
@@ -387,9 +574,13 @@ func zustand(id: int) -> String:
 	if id==0 and gebraucht: return text("Verbraucht","Spent")
 	if id==5 and not anker.is_finite(): return text("Kein Anker","No anchor")
 	if id==1 and b.spieler.phantom_bis>b.spieler.tarnung.uhr: return text("Getarnt","Cloaked")
+	if id==Implantate.ADRENALIN and adrenalin_bis>=0: return text("Pumpt","Pumping")
+	if id==Implantate.AKKORDLOHN: return "%d / %d" % [akkord,int(Implantate.wert(Implantate.AKKORD_KILLS,stufe_von(id)))]
 	var zeit := ceili(float(bereit.get(id,0.0))-float(b.regie.statistik.zeit))
 	if zeit>0: return "%d s" % zeit
-	return text("Passiv","Passive") if id in [2,4] else text("Bereit","Ready")
+	if id in [Implantate.PHANTOM,Implantate.CHRONOS,Implantate.QUANTENANKER,Implantate.ADRENALIN,Implantate.LAZARUS]:
+		return text("Bereit","Ready")
+	return text("Passiv","Passive")
 
 func profilname(i: int) -> String:
 	return ["PULSE", "GOLD RUSH", "RIFT"][i]

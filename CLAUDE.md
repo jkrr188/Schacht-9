@@ -333,7 +333,7 @@ neues Bild als Zweig in `zeichnen` (marktbilder.gd). Sichtkontrolle: `foto.gd ma
 Der Markt ist die **Tiefe Börse**: Halle 25 × 20 m im alten Wetterschacht (Raum `markt`, Boden 3,2 m über der Zeche, südlich des
 Wetterkanals, darum der Stollen vom Schachttor an der Hängebank). `Boersenbau` (`markt/boersenbau.gd`, erbt `Zechenbau`) baut sie für
 `Nebenraeume._markt`: Käfig „die Grube“ mit Tribünen, drei Buden aus Grubenwagen (`BUDEN`: Ware, Bajo, Aufträge, je ein Kaufpunkt auf
-eine Seite des Klub-Menüs), der Stuhl (Implantate aus `Langnacht.TECH`), Kopfgeld-Tafel, Tresortür (dahinter kommt der Pokerraum),
+eine Seite des Klub-Menüs), der Stuhl (Implantate, siehe unten), Kopfgeld-Tafel, Tresortür (dahinter kommt der Pokerraum),
 Lichterketten. Modelle in `blender/bunker/boerse.py`. Die `Toruhr` (`markt/toruhr.gd`, Zahlen ohne Szene in `Boerse`) lässt das Tor
 `Boerse.TOR_ZEIT` offen, läuft nur, solange jemand in der Halle steht und die Regie läuft, wirft dann hinaus und sperrt den Einlass
 bis zur nächsten Welle. Räume, die sich auf einer Etage berühren, bekommen von selbst einen Durchgang: Die Halle berührt darum
@@ -355,5 +355,10 @@ und Hausvorteil ohne Szene in `Blackjack`, der `Blackjacktisch` (`saal.bj_tisch`
 teilt aus; Tests legen Karten mit `karten_fest`. Bajos Casino-Menü (nur noch Blackjack) öffnet nur der geheime Tisch der
 Chefetage; `nebenraeume.casino` ist ein Ring am Blackjack-Tisch (Ziel im Grubenplan). Modelle `blender/bunker/spielsaal.py`, Klänge
 `klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1` (am Tisch `saal=poker|blackjack saalzug=1`).
+Implantate am Stuhl (Klub-Seite „stuhl“, `markt/stuhlseite.gd`): Arten, Zahlen und Regeln ohne Szene in `Implantate`
+(`maps/bunker/implantate.gd`: zwölf Arten, je eins in den Steckplätzen Kopf/Herz/Hand, Stufe II „Nachschärfen“ und Ausbauen für
+Rohkristalle; Nummern 0–5 sind die ersten sechs), die Wirkung macht `Langnacht` (`teile`, `stufen`, `_anwenden` baut Dauerwirkungen
+an und wieder ab, Rest an `_treffer`/`_kill`/`_physics_process`). Fremde Bereiche bekommen nur Stellschrauben (`Spieler.drusen_extra`,
+`drusen_laerm`). Bilder in `marktbilder.gd`, der Körper `Auslage.Koerper`. Sichtkontrolle `foto.gd markt=stuhl|stuhl_leer|sektor rollen=700`.
 Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse toruhr=45`
 (im Kompatibilitäts-Renderer reichen die Lampen je Objekt nicht: fürs Foto `rendering/limits/opengl/max_lights_per_object=48` in einer `override.cfg`).
