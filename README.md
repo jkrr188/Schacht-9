@@ -124,10 +124,14 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Tiefenschicht wirken nur ausgerüstet: 3 Plätze, ab Rang „Schachtmeister“ einer mehr je Rang (höchstens 9 von 18),
   Umstecken per Rechtsklick oder R kostet nichts. Im freien Modus sind alle Schalter frei. Alles zusammen kostet rund
   4.200 Kernsplitter (16 Ränge).
-- **Werkbank** in der Rüstkammer: An einer Lochwand hängen in zwei Reihen 18 Aufsätze für sechs Plätze (Optik: Rotpunkt-,
-  Holovisier, Zielfernrohr für Gewehr und Revolver · Lauf: Schalldämpfer, langer, kurzer, Präzisions- und schwerer Lauf ·
-  Unterlauf: Griff, Laser mit sichtbarem Strahl · Magazin: groß, Trommel, Schnellwechsel, Gurt · Schaft: Klapp- und
-  Präzisionsschaft · Abzug: Schnell- und Feinabzug), 500 bis 2000 Punkte. Damit lässt sich umbauen: die MP mit schwerem
+- **Werkbank** in der Rüstkammer: An einer Lochwand hängen in drei Reihen 24 Aufsätze für sechs Plätze (Optik: Rotpunkt-,
+  Holo- und Prismenvisier (grünes Absehen, mittlere Vergrößerung), Zielfernrohr für Gewehr und Revolver · Lauf:
+  Schalldämpfer, langer, kurzer, Präzisions- und schwerer Lauf, Mündungsbremse (kaum Rückstoß, lauter) · Unterlauf: Griff,
+  Laser mit sichtbarem Strahl, Zweibein (geduckt fast ohne Rückstoß) · Magazin: groß, Trommel, Schnellwechsel, Gurt,
+  Doppelmagazin (jedes zweite Nachladen schnell) · Schaft: Klapp-, Präzisions- und Patronenschaft (doppelte Reserve) ·
+  Abzug: Schnell-, Fein- und Salvenabzug (Dreierstoß)), 500 bis 2000 Punkte. Die neuen Modelle baut `blender/aufsaetze.py`
+  (Stoff und Atlas wie die übrigen Bunkerstahl-Aufsätze); jeder Aufsatz hängt an der Wand mit seiner Mitte am Haken,
+  so groß, wie sein Feld zwischen Platzname und Preisschild erlaubt (`Werkbank._an_haken`). Damit lässt sich umbauen: die MP mit schwerem
   Lauf, Präzisionsschaft und Feinabzug zum Gewehr, das Sturmgewehr mit Kurzlauf, Klappschaft und Schnellabzug fast zur MP. Draufschauen und E baut den Aufsatz an die Waffe in der Hand, ohne Menü; ein neuer
   Aufsatz ersetzt den im selben Platz. Was an welche Waffe passt und wo es sitzt, steht je Waffe in `waffen/halterungen.gd`
   (kein Dämpfer an Schrotflinten und Revolver, keine Optik an der Doppelflinte, Gurt nur am Sturmgewehr …); das gilt für
@@ -534,7 +538,7 @@ Kollisionsebenen: 1 Welt, 2 Spieler, 4 Trefferzonen der Zombies, 8 Zombie-Körpe
 |---|---|
 | Waffe | Werte als `waffen/daten/<name>.tres` und Name in `Arsenal.ALLE`, Modell als Funktion in `blender/schusswaffen.py` (glb nach `assets/waffen/`), Plätze der Aufsätze in `waffen/halterungen.gd`, im Bunker eine Tafel bei der Station in `maps/bunker/kristallgrube/` bzw. in `ruestkammer.gd` |
 | Nahkampfwaffe | Werte als `waffen/daten/nahkampf/<name>.tres` und Name in `Nahkampf.ALLE`, Modell als Funktion in `blender/nahkampf.py` (glb nach `assets/nahkampf/`, Stoffnamen wie in `Nahkampfmodell._stoffe`), neue Bewegung in `Schwung.ARTEN` |
-| Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/` |
+| Aufsätze, Werkbank, Upgrade-Maschine | Werte und Logik in `waffen/`, die Maschine zum Benutzen in `kaufen/`; neuer Aufsatz: Eintrag in `Aufsaetze.ALLE` (bei seinem Platz, die Werkbank gruppiert danach), Wirkung in `Aufsaetze.werte`, Modell als Funktion in `blender/aufsaetze.py`, passende Waffen in `Halterungen.WAFFEN`, Zeilen in `Englisch.TEXTE` |
 | Zufallskiste | `kaufen/` (auf `kaufpunkt.gd` aufbauen, wie `wandkauf.gd`) |
 | Spezialgegner, Bosse | Zeile in `Spezialgegner.ARTEN` (`gegner/spezial/`, „etage“ für nur eine Etage), Aussehen als Eintrag in `ZombieKoerper.SORTEN` (Maße, Farben, Kleidung, Muster in `blockmaler.gd`), Eigenes in `gegner/spezial/verhalten.gd` oder einer eigenen Klasse dort; Etagen-Bosse in `Bosse.ARTEN` mit Klasse in `gegner/boss/` (erbt `Bossverhalten`) |
 | Elite mit Kristallpanzer (späte Wellen) | Art als Zeile in `Elite.ARTEN` (`gegner/elite/elite.gd`, Faktoren so, dass der gewichtete Schnitt der Leben 1 bleibt), Körper in `ZombieKoerper.SORTEN`, Panzerteile in `Montur.SORTEN` (immer mit `kristallader` am Rücken, „ziel“ = „ader“), Verhalten des Panzers in `gegner/elite/kristallpanzer.gd`, Klänge in `klang/eliteklang.gd` |

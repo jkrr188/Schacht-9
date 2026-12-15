@@ -12,14 +12,14 @@ extends RefCounted
 
 const ALLE_AUFSAETZE := ["rotpunkt", "holo", "zielfernrohr", "schalldaempfer", "langer_lauf", "kurzlauf", "praezisionslauf",
 	"schwerer_lauf", "griff", "laser", "magazin_gross", "trommel", "schnellwechsel", "gurt", "klappschaft", "praezisionsschaft",
-	"schnellabzug", "feinabzug"]
+	"schnellabzug", "feinabzug", "prisma", "muendungsbremse", "zweibein", "doppelmagazin", "patronenschaft", "salvenabzug"]
 
 ## Magazin-Arten: kasten = Stangenmagazin unter der Waffe (wird ersetzt), griff = steckt im Pistolengriff (Verlängerung unten),
 ## rohr = Röhrenmagazin unter dem Lauf (Verlängerung vorn). Patronenhalter („seite“) für Waffen ohne Wechselmagazin.
 const WAFFEN := {
 	"dienstpistole": {
 		"passt": ["rotpunkt", "schalldaempfer", "langer_lauf", "praezisionslauf", "laser", "magazin_gross", "schnellwechsel",
-			"schnellabzug", "feinabzug"],
+			"schnellabzug", "feinabzug", "muendungsbremse", "salvenabzug"],
 		"optik": Vector2(0.412, 0.355),
 		"lauf": Vector2(1.089, 0.231), "lauf_dicke": 1.1,
 		"unterlauf": Vector2(0.69, -0.005),
@@ -28,7 +28,7 @@ const WAFFEN := {
 	},
 	"wachpistole": {
 		"passt": ["rotpunkt", "schalldaempfer", "langer_lauf", "praezisionslauf", "laser", "magazin_gross", "schnellwechsel",
-			"schnellabzug", "feinabzug"],
+			"schnellabzug", "feinabzug", "muendungsbremse", "salvenabzug"],
 		"optik": Vector2(0.412, 0.368),
 		"lauf": Vector2(1.362, 0.221), "lauf_dicke": 1.1,
 		"unterlauf": Vector2(0.72, -0.005),
@@ -37,7 +37,7 @@ const WAFFEN := {
 	},
 	"schnellfeuerpistole": {
 		"passt": ["rotpunkt", "holo", "schalldaempfer", "langer_lauf", "praezisionslauf", "griff", "laser", "magazin_gross",
-			"schnellwechsel", "klappschaft", "schnellabzug", "feinabzug"],
+			"schnellwechsel", "klappschaft", "schnellabzug", "feinabzug", "prisma", "muendungsbremse", "patronenschaft", "salvenabzug"],
 		"optik": Vector2(0.65, 0.386),
 		"lauf": Vector2(1.565, 0.222), "lauf_dicke": 1.1,
 		"unterlauf": Vector2(1.11, -0.06),
@@ -47,7 +47,7 @@ const WAFFEN := {
 	},
 	"revolver": {
 		"passt": ["rotpunkt", "zielfernrohr", "langer_lauf", "praezisionslauf", "schwerer_lauf", "laser", "schnellwechsel",
-			"feinabzug"],
+			"feinabzug", "prisma", "muendungsbremse"],
 		"optik": Vector2(0.91, 0.411),
 		"lauf": Vector2(1.715, 0.236), "lauf_dicke": 1.0,
 		"unterlauf": Vector2(1.16, 0.015),
@@ -56,7 +56,7 @@ const WAFFEN := {
 	},
 	"pumpgun": {
 		"passt": ["rotpunkt", "holo", "kurzlauf", "langer_lauf", "praezisionslauf", "laser", "magazin_gross", "schnellwechsel",
-			"klappschaft", "praezisionsschaft", "schnellabzug", "feinabzug"],
+			"klappschaft", "praezisionsschaft", "schnellabzug", "feinabzug", "prisma", "muendungsbremse", "zweibein", "patronenschaft"],
 		"optik": Vector2(0.722, 0.338),
 		"lauf": Vector2(3.065, 0.214), "lauf_dicke": 1.4,
 		"unterlauf": Vector2(1.55, -0.125),
@@ -73,7 +73,7 @@ const WAFFEN := {
 	},
 	"maschinenpistole": {
 		"passt": ["rotpunkt", "holo", "schalldaempfer", "langer_lauf", "kurzlauf", "praezisionslauf", "schwerer_lauf", "griff",
-			"laser", "magazin_gross", "trommel", "schnellwechsel", "klappschaft", "praezisionsschaft", "schnellabzug", "feinabzug"],
+			"laser", "magazin_gross", "trommel", "schnellwechsel", "klappschaft", "praezisionsschaft", "schnellabzug", "feinabzug", "prisma", "muendungsbremse", "zweibein", "doppelmagazin", "patronenschaft", "salvenabzug"],
 		"optik": Vector2(0.794, 0.377),
 		"lauf": Vector2(2.225, 0.177), "lauf_dicke": 1.0,
 		"unterlauf": Vector2(1.43, -0.042),

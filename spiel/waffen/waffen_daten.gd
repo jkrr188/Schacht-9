@@ -22,6 +22,7 @@ extends Resource
 @export var schrot: int = 1                 ## Kugeln pro Schuss (Schrotflinten: mehrere)
 @export var schrot_streuung: float = 0.0    ## Streukegel der Schrotkugeln um die Schussrichtung (Grad)
 @export var durchschlag: int = 0             ## so viele Zombies durchschlägt eine Kugel und trifft den nächsten dahinter
+@export var salve: int = 0                  ## Schuss je Druck (Salvenabzug); 0 = wie halbautomatisch angegeben
 @export var einzeln_laden: bool = false     ## Patrone für Patrone nachladen; Schießen bricht das Nachladen ab
 @export var repetieren: bool = false        ## nach jedem Schuss durchladen (Pumpgun)
 @export var preis: int = 500                ## Wandkauf
