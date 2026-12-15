@@ -6,6 +6,9 @@ extends RefCounted
 ##     (einmal je Welle). Braucht Strom. Im Koop hilft einer oben den anderen unten.
 ##   Werkschutz (Wachanlage): Der Alarm schaltet zwei Selbstschussanlagen scharf, die eine Weile auf alles schießen, was
 ##     in den Werkschutz kommt. Einmal je Welle.
+##   Werkschutz (Wasserwerfer, Paket 9): Der alte Wasserwerfer des Werkschutzes auf seinem Stand. Wer ihn bedient, drückt
+##     die Horde mit dem Strahl zurück und lässt sie straucheln; aus der Nähe tut der Strahl weh. Der Tank wird mit
+##     Punkten gefüllt.
 ##   Wetterwarte (Wetterkanal): Über eine Steigleiter in den Wetterkanal über den Decken, darin kriecht man ungesehen und
 ##     steigt über einem anderen Raum wieder hinab.
 
@@ -38,6 +41,18 @@ const SELBSTSCHUSS_TAKT := 0.14     ## Sekunden zwischen zwei Schüssen
 const SELBSTSCHUSS_WEITE := 22.0
 const SELBSTSCHUSS_SCHADEN := 0.22  ## mal Leben eines normalen Zombies dieser Welle je Schuss
 const SELBSTSCHUSS_DREHEN := 4.0    ## Bogenmaß je Sekunde
+
+const WASSER_PREIS := 1000         ## Tank voll füllen
+const WASSER_TANK := 15.0           ## so viele Sekunden Strahl hält ein voller Tank
+const WASSER_START := 0.35          ## so voll ist der Tank zu Beginn (zum Ausprobieren)
+const WASSER_WEITE := 16.0          ## Meter
+const WASSER_KEGEL := 0.35          ## Halbmesser des Strahls an der Düse; wächst je Meter um …
+const WASSER_AUFWEITEN := 0.07
+const WASSER_STOSS_NAH := 8.5       ## Tempo, mit dem der Strahl einen Zombie wegdrückt (an der Düse) …
+const WASSER_STOSS_FERN := 3.2      ## … und am Ende der Weite
+const WASSER_ELITE := 0.45          ## Elite steht fester (Anteil des Stoßes)
+const WASSER_NAH := 4.5             ## bis hierhin tut der Strahl weh …
+const WASSER_SCHADEN := 0.4         ## … so viel vom Leben eines normalen Zombies dieser Welle je Sekunde
 
 const KANAL_TEMPO := 2.4            ## Meter je Sekunde beim Kriechen
 const KANAL_KOPF := 0.62            ## Augenhöhe beim Kriechen über dem Boden des Kanals
@@ -104,6 +119,36 @@ static func hindernis_alarm(strom: bool, scharf: bool, welle: int, letzte_welle:
 	if welle == letzte_welle:
 		return "Erst in der nächsten Welle wieder"
 	return ""
+
+
+## Warum der Wasserwerfer gerade nicht spritzt ("" = geht).
+static func hindernis_wasser(strom: bool, tank: float) -> String:
+	if not strom:
+		return "Die Pumpe hat keinen Strom"
+	if tank <= 0.0:
+		return "Der Tank ist leer"
+	return ""
+
+
+## Halbmesser des Strahls in d Metern Abstand von der Düse.
+static func strahl_radius(d: float) -> float:
+	return WASSER_KEGEL + WASSER_AUFWEITEN * maxf(d, 0.0)
+
+
+## Trifft der Strahl (Düse, Richtung der Länge 1, reicht bis ende Meter) den Punkt p? Gibt den Abstand zurück, −1 = nein.
+static func im_strahl(duese: Vector3, richtung: Vector3, ende: float, p: Vector3) -> float:
+	var v := p - duese
+	var laengs := v.dot(richtung)
+	if laengs <= 0.0 or laengs > minf(ende, WASSER_WEITE):
+		return -1.0
+	var quer := (v - richtung * laengs).length()
+	return laengs if quer <= strahl_radius(laengs) else -1.0
+
+
+## Wie schnell der Strahl einen Zombie in d Metern wegdrückt.
+static func wasser_stoss(d: float, elite: bool) -> float:
+	var t := clampf(d / WASSER_WEITE, 0.0, 1.0)
+	return lerpf(WASSER_STOSS_NAH, WASSER_STOSS_FERN, t) * (WASSER_ELITE if elite else 1.0)
 
 
 ## Länge des Kanals (Meter entlang des Wegs).

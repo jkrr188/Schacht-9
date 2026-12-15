@@ -3028,6 +3028,7 @@ func teste_werk(b: Bunker) -> void:
 	await warte(0.1)
 	pruefe(not wa.scharf and wa.alarm.hindernis(sp) == "Erst in der nächsten Welle wieder", "nach %d s ist Schluss bis zur nächsten Welle" % Werk.ALARM_DAUER)
 	wa.letzte_welle = -1
+	await _teste_wasserwerfer(b)
 	# Wetterkanal: Leiter in der Fernmeldezentrale hoch, unsichtbar kriechen, über der Grubenwarte hinab
 	var a: Dictionary = Werk.KANAL_AUSSTIEGE[1]
 	sp.global_position = Wetterkanal.leiter_ort(1, 0.0) + Vector3(a.wand.x, 0.05, a.wand.y) * 0.5
@@ -3052,6 +3053,80 @@ func teste_werk(b: Bunker) -> void:
 	pruefe(sp.tarnung.sichtbarkeit > 0.0, "draußen sieht man ihn wieder")
 	b.licht.strom = strom
 	b.regie.statistik.kills = kills_vorher
+
+
+## Einzeln: … -- nur=wasserwerfer_allein (lädt den Bunker, stellt den Spieler in den Werkschutz).
+func teste_wasserwerfer_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	b.regie.set_physics_process(false)
+	b.licht.strom_an()
+	b.spieler.global_position = Vector3(30.0, BunkerPlan.ETAGE_HOEHE + 0.05, -36.0)
+	b.spieler.reset_physics_interpolation()
+	await warte(3.0)
+	await _teste_wasserwerfer(b)
+
+
+## Wasserwerfer im Werkschutz (werk/wasserwerfer.gd, aus teste_werk): aufsteigen, spritzen, Zombie zurückdrücken,
+## aus der Nähe ohne Punkte verletzen, Tank leer, für Punkte füllen, ohne Strom still, absteigen.
+func _teste_wasserwerfer(b: Bunker) -> void:
+	var sp := b.spieler
+	var ww: Wasserwerfer = b.anker.get("wasserwerfer")
+	pruefe(ww != null and is_equal_approx(ww.tank, Werk.WASSER_START), "der Wasserwerfer steht, der Tank ist zum Teil voll")
+	if ww == null:
+		return
+	var regie_lief := b.regie.is_physics_processing()
+	b.regie.set_physics_process(false)   # keine neue Welle, solange der Test läuft (Statistik am Ende zählt Welle 1)
+	var stand := ww.platz.global_position - ww.platz.global_basis * Wasserwerfer.PLATZ
+	_spieler_hin(sp, ww.platz.global_transform * Vector3(0.6, -0.75, -1.5), 1.0, false)
+	await warte(0.2)
+	pruefe(ww.bedienung.hindernis(sp) == "", "an der Treppe kann man aufsteigen")
+	ww.bedienung.benutzen(sp)
+	pruefe(sp.platz == ww.platz and ww.bediener() == sp, "der Spieler steht am Wasserwerfer")
+	sp._blick = Vector2(90.0, -8.0)   # nach Westen auf die Tür zur Lohnhalle
+	await warte(0.4)
+	pruefe(sp.waffe.ruht and ww.bedienung.hindernis(sp) == "-", "die eigene Waffe ruht, oben gibt es keinen zweiten Aufstieg")
+	pruefe(absf(wrapf(ww.dreh.global_rotation.y - deg_to_rad(-90.0), -PI, PI)) < 0.15, "das Rohr folgt dem Blick nach Westen")
+	var duese := ww.rohr.global_transform * Wasserwerfer.DUESE
+	var fern := _gleis_zombie(b, Vector3(duese.x - 6.5, BunkerPlan.ETAGE_HOEHE + 0.05, duese.z), 500.0)
+	var nah := _gleis_zombie(b, Vector3(duese.x - 2.5, BunkerPlan.ETAGE_HOEHE + 0.05, duese.z + 0.3), 500.0)
+	fern.set_physics_process(true)
+	nah.set_physics_process(true)
+	var x_vorher := fern.global_position.x
+	var verdient := b.konto.verdient
+	var tank := ww.tank
+	ww.druecken = true
+	await warte(0.3)
+	pruefe(ww.spritzen and ww.hindernis() == "", "Abzug: der Wasserwerfer spritzt")
+	pruefe(await warte_bis(func() -> bool: return is_instance_valid(fern) and fern.global_position.x < x_vorher - 1.5, 2.0),
+		"der Strahl drückt den Zombie zurück (%.1f m)" % (x_vorher - fern.global_position.x if is_instance_valid(fern) else 0.0))
+	pruefe(ww.tank < tank, "der Tank leert sich (%.0f %%)" % (ww.tank * 100.0))
+	pruefe(not is_instance_valid(nah) or nah.ist_tot() or nah.leben < 500.0, "aus der Nähe tut der Strahl weh")
+	pruefe(b.konto.verdient == verdient, "Treffer des Wasserwerfers bringen keine Punkte")
+	ww.tank = 0.01
+	pruefe(await warte_bis(func() -> bool: return not ww.spritzen, 1.0) and ww.hindernis() == "Der Tank ist leer", "leer: der Strahl hört auf")
+	ww.druecken = false
+	b.konto.gutschrift(Werk.WASSER_PREIS)
+	var stand_konto := b.konto.stand
+	pruefe(ww.fuellen.hindernis(sp) == "" and ww.fuellen.benutzen(sp), "am Tank kann man füllen")
+	pruefe(is_equal_approx(ww.tank, 1.0) and b.konto.stand == stand_konto - Werk.WASSER_PREIS, "voll für %d Punkte" % Werk.WASSER_PREIS)
+	pruefe(ww.fuellen.hindernis(sp) == "Der Tank ist voll", "ein voller Tank lässt sich nicht füllen")
+	b.licht.strom = false
+	pruefe(ww.hindernis() == "Die Pumpe hat keinen Strom", "ohne Strom spritzt er nicht")
+	b.licht.strom = true
+	ww.absteigen()
+	pruefe(sp.platz == null and ww.platz.frei() and not sp.waffe.ruht, "abgestiegen: die Waffe ist wieder frei")
+	pruefe(sp.global_position.distance_to(stand) < 3.5 and sp.global_position.y < BunkerPlan.ETAGE_HOEHE + 0.5,
+		"der Spieler steht am Fuß der Treppe (%s)" % sp.global_position)
+	for z in [fern, nah]:
+		if is_instance_valid(z):
+			z.queue_free()
+	ww.tank = Werk.WASSER_START
+	await warte(0.1)
+	b.regie.set_physics_process(regie_lief)
 
 
 ## Verwaltungs-Grusel der Zeche (grusel/zechengrusel.gd): Telefone, Durchsage, Fernschreiber, Kamera.
