@@ -70,6 +70,7 @@ func _alle() -> void:
 	teste_gesundheit()
 	teste_tarnung()
 	teste_geisterschicht()
+	teste_lichtstimmung()
 	teste_anzug_schild()
 	teste_atlas()
 	teste_raumgraph()
@@ -1188,6 +1189,27 @@ func teste_wertung() -> void:
 
 
 ## Geisterschicht (Gruselmodus): Akku und Kurbel der Kopflampe, Flackern, Licht für die Zombies, Zombiewerte, Zuschlag.
+## Lichtstimmung: Lose der Lampen (fest nach Ort, Anteile wie verlangt), Belichtung beim Einschalten, Sensorrauschen.
+func teste_lichtstimmung() -> void:
+	var zahl := {"tot": 0, "zuckt": 0, "matt": 0, "": 0}
+	for i in 2000:
+		var ort := Vector3(fposmod(i * 7.3, 90.0) - 40.0, float(i % 3) * 12.0 + 3.6, fposmod(i * 3.1, 70.0) - 30.0)
+		zahl[Lichtstimmung.los(ort)] += 1
+	pruefe(absf(zahl.tot / 2000.0 - Lichtstimmung.TOT) < 0.04 and absf(zahl.matt / 2000.0 - Lichtstimmung.MATT) < 0.05,
+		"Lose: etwa %d %% tot, %d %% matt (%s)" % [Lichtstimmung.TOT * 100, Lichtstimmung.MATT * 100, zahl])
+	pruefe(zahl[""] > 1000, "die meisten Lampen brennen normal")
+	var ort := Vector3(3.2, 15.6, -8.4)
+	pruefe(Lichtstimmung.los(ort) == Lichtstimmung.los(ort) and Lichtstimmung.wurf(ort) >= 0.0 and Lichtstimmung.wurf(ort) < 1.0,
+		"gleicher Ort, gleiches Los")
+	nahe(Lichtstimmung.belichtung_nach(0.0), Lichtstimmung.BLENDEN, "beim Einschalten blendet es")
+	nahe(Lichtstimmung.belichtung_nach(99.0), Lichtstimmung.BELICHTUNG, "danach hat sich die Belichtung gefangen")
+	pruefe(Lichtstimmung.belichtung_nach(1.0) < Lichtstimmung.BLENDEN and Lichtstimmung.belichtung_nach(1.0) > Lichtstimmung.belichtung_nach(2.0),
+		"die Belichtung fällt gleichmäßig")
+	pruefe(Lichtstimmung.BELICHTUNG <= 1.0 and Lichtstimmung.FUELL < 0.5 and Lichtstimmung.REICHWEITE < 1.0, "mit Strom bleibt es düster")
+	pruefe(Lichtstimmung.rauschen_fuer(0.0) > Lichtstimmung.rauschen_fuer(1.0), "im Dunkeln rauscht der Sensor mehr")
+	nahe(Lichtstimmung.rauschen_fuer(0.0), Lichtstimmung.RAUSCHEN_DUNKEL, "ganz dunkel: volles Rauschen")
+
+
 func teste_geisterschicht() -> void:
 	nahe(Geisterschicht.akku_nach(100.0, 10.0, true, false), 100.0 - Geisterschicht.VERBRAUCH * 10.0, "brennende Lampe zehrt am Akku")
 	nahe(Geisterschicht.akku_nach(50.0, 10.0, false, false), 50.0, "ausgeschaltet hält der Akku")

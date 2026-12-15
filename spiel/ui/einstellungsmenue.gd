@@ -57,7 +57,7 @@ func _ready() -> void:
 	_regler(links, "pad", "Gamepad-Blick", Steuerung.PAD_STUFE_MIN, Steuerung.PAD_STUFE_MAX, 0.05, Steuerung.pad_stufe, _pad)
 	_regler(links, "sichtfeld", "Sichtfeld", Einstellungen.SICHTFELD_MIN, Einstellungen.SICHTFELD_MAX, 1.0,
 		roundf(Einstellungen.sichtfeld), _sichtfeld)
-	_schalter(links,"bodycam","Edge effects" if Sprache.englisch() else "Randeffekte",Einstellungen.bodycam,_bodycam)
+	_schalter(links,"bodycam","Helmet cam (vignette, grain)" if Sprache.englisch() else "Helmkamera (Rand, Rauschen)",Einstellungen.bodycam,_bodycam)
 	_schalter(links, "umkehren", "Blick umkehren (hoch und runter)", Steuerung.blick_umkehren, _umkehren)
 	_schalter(links, "zielhilfe", "Zielhilfe am Gamepad (Blick über Gegnern ruhiger)", Steuerung.zielhilfe, _zielhilfe)
 	links.add_child(UiStil.abstand(14 * _k))
