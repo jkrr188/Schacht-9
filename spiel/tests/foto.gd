@@ -11,6 +11,8 @@ extends SceneTree
 ##            greift gerade an den Helm)
 ##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
 ##            resonanz=zeitriss:2 (in einer Map: Resonanz an der Waffe in der Hand)
+##            waffenstufe=10 (Waffe in der Hand auf Stufe I bis X: Endbild ab IV, VII, X; takt=1 Register bzw. Trefferserie,
+##            geladen=1 Sonderschuss wartet; Werkstattfotos ohne Map: tests/foto_endbild.gd)
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
@@ -68,6 +70,7 @@ extends SceneTree
 ##            anzugraum=show:1.4 (Anzuggerüst mitten in der Show, Sekunde; show:1.4:innen = man steht selbst darin) ·
 ##            anzugraum=schub (Probelauf am Schubstand) · anzugraum=dock (vor der Schulterdrohne) · anzugraum=lauf (Lauf
 ##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
+##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss) · anzugraum=kuppel (Mark IV) · anzugraum=ueber (Mark V: Überladung läuft)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
@@ -299,6 +302,12 @@ func _init() -> void:
 	if wahl.has("resonanz"):   # Resonanz an der Waffe in der Hand (resonanz=zeitriss:2)
 		var teile := String(wahl.resonanz).split(":")
 		spieler.waffe.resonanz_setzen(teile[0], int(teile[1]) if teile.size() > 1 else 1)
+	if wahl.has("waffenstufe"):   # Waffenstufe I bis X (Endbild ab IV, VII, X); Art aus resonanz=, sonst Singularität
+		var art := String(wahl.get("resonanz", "singularitaet")).split(":")[0]
+		spieler.waffe.stufe_setzen(art, int(wahl.waffenstufe))
+		if wahl.has("takt"):
+			spieler.waffe.takt = int(wahl.takt)
+			spieler.waffe.sonder_geladen = wahl.has("geladen")
 	if wahl.has("zielen"):
 		spieler.waffe.zielen = 1.0
 		spieler.waffe.set_process(false)
@@ -969,6 +978,109 @@ func _anzugraum_zeigen(b: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 			auge = dock.global_position + Vector3(-2.7, 0, 1.0)
 			ziel = dock.global_position + Vector3(0, 0, 0.1)
 			nick = 4.0
+		"duesen", "stampf":
+			# Mark II: duesen = Blick über die Ärmel beim Schub (Flammen, Fahrtstriche, HUD), stampf = Druckring von außen
+			var strecke2: Pruefstrecke = b.anker.pruefstrecke
+			spieler.anzug.mark_setzen(2)
+			station.mark_setzen(2)
+			auge = strecke2.to_global(Vector3(0.0, 0, 1.6))
+			ziel = strecke2.to_global(Vector3(0, 0, -6.0))
+			nick = -4.0
+			spieler.duesen.set_process(false)
+			spieler.anzug.schub = 1.35
+			if t[0] == "duesen":
+				spieler.anzug.schub_feuer = 0.85
+				spieler.anzug.geschoben.emit(false)
+			else:
+				auge = strecke2.to_global(Vector3(2.6, 0, 1.5))
+				ziel = strecke2.to_global(Vector3(0, -1.2, -3.0))
+				nick = -14.0
+				var ring := Stampfring.zeigen(b, strecke2.to_global(Vector3(0, 0, -3.0)), Marks.stampf_radius(1.0))
+				ring._process(0.2)
+				ring.set_process(false)
+				Effekte.lichtblitz(b, strecke2.to_global(Vector3(0, 0.4, -3.0)), Marks.FARBE, 4.0, 7.0, 30.0)
+		"drohne":
+			# Mark III: die Schulterdrohne am Bildrand, ein Zombie mit Raute, sie schießt
+			var bahn: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn.to_global(Vector3(0, 0, -6.0))
+			nick = 2.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler._blick = Vector2(rad_to_deg(atan2(-(ziel - auge).x, -(ziel - auge).z)), nick)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.technik.drohne_start = spieler.global_position + Vector3(0.6, 1.9, -0.7)
+			spieler.anzug.mark_setzen(3)
+			station.mark_setzen(3)
+			var z := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 5000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z)
+			z.global_position = bahn.to_global(Vector3(0.4, 0, -4.5))
+			z._aufgetaucht()
+			var d := spieler.technik.drohne
+			for i in 30:
+				d._process(0.05)
+			d.schiessen()
+			d._spur_zeit = 99.0
+			d.set_process(false)
+		"kuppel":
+			# Mark IV: die Schildkuppel von außen, ein Zombie am Rand
+			var ort := g + Vector3(0, 0, 4.6)
+			auge = ort + Vector3(4.6, 0, 3.6)
+			ziel = ort + Vector3(0, -0.3, 0)
+			nick = -4.0
+			b.regie.set_physics_process(false)
+			var kuppel := Schildkuppel.aufbauen(b, ort, null)
+			var zk := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 5000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(zk)
+			zk.global_position = ort + Vector3(-Marks.KUPPEL_RADIUS - 0.5, 0, 0.6)
+			zk._aufgetaucht()
+			for i in 30:
+				kuppel._physics_process(0.02)
+			kuppel._treffer = 0.12
+			kuppel._stoff.set_shader_parameter("treffer_richtung", Vector3(-1, 0.3, 0.2).normalized())
+			kuppel._stoff.set_shader_parameter("treffer_alter", 0.12)
+			kuppel.set_physics_process(false)
+		"ueber":
+			# Mark V: Überladung läuft (blaue Flammen am Rand, Ring um die Raute, Zombie brennt)
+			var bahn5: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn5.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn5.to_global(Vector3(0, 0, -6.0))
+			nick = 0.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.technik.drohne_start = spieler.global_position + Vector3(0.6, 1.9, -0.7)
+			spieler.anzug.mark_setzen(5)
+			station.mark_setzen(5)
+			var z5 := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z5)
+			z5.global_position = bahn5.to_global(Vector3(0.3, 0, -1.6))
+			z5._aufgetaucht()
+			spieler.anzug.ueber_ladung = 1.0
+			spieler.technik.ueber.zuenden()
+			for i in 12:
+				spieler.technik.ueber._process(0.05)
+			Engine.time_scale = 1.0
+			spieler.technik.ueber.set_process(false)
+		"module":
+			# Module auf Stufe 3: Kristallpanzer und Kampfserum am Arm, Brennstrahl der Kopflampe auf einem Zombie
+			var bahn6: Pruefstrecke = b.anker.pruefstrecke
+			auge = bahn6.to_global(Vector3(0.0, 0, 1.6))
+			ziel = bahn6.to_global(Vector3(0, 0, -6.0))
+			nick = -4.0
+			spieler.global_position = auge + Vector3(0, 0.05, 0)
+			spieler.reset_physics_interpolation()
+			b.regie.set_physics_process(false)
+			spieler.anzug.plaetze = 6
+			for id6: String in ["panzerplatte", "injektor", "kopflampe"]:
+				spieler.modul_einsetzen(id6)
+				spieler.anzug.aufwerten(id6)
+				spieler.anzug.aufwerten(id6)
+			station.verbinden(spieler.anzug)
+			var z6 := Zombie.new().einrichten({"sorte": ZombieKoerper.VARIANTEN[0], "leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": spieler})
+			b.add_child(z6)
+			z6.global_position = bahn6.to_global(Vector3(0.2, 0, -2.2))
+			z6._aufgetaucht()
 		"lauf":
 			var strecke: Pruefstrecke = b.anker.pruefstrecke
 			auge = strecke.to_global(Vector3(0.6, 0, 2.4))

@@ -10,13 +10,20 @@ extends RefCounted
 ##   erkannt    – jemand tritt ins Gerüst: ein leiser, steigender Ton
 ##   schub      – Probelauf der Schubdüsen: Zündschlag, dann faucht der Strahl und reißt ab
 ##   drohne     – die Schulterdrohne hebt ab: zwei Rotoren laufen hoch und pendeln sich ein
+##   duese      – Schubdüsen am Anzug (Mark II): kurzer Zündschlag, ein heller Strahl reißt sofort wieder ab
+##   stampfer   – Landung mit Schubdüsen: schwerer Schlag in den Boden, Blech scheppert, Druck rollt aus
+##   drohnenschuss – Schuss der Schulterdrohne (Mark III): trockener, heller Schlag mit kurzem Zischen
+##   drohnenbefehl – sie nimmt den Angriffsbefehl an: zwei schnelle steigende Töne, die Rotoren heulen auf
+##   kuppel     – Schildkuppel (Mark IV): ein Feld schlägt auf, summt fünf Sekunden und bricht mit einem Knacken zusammen
+##   ueberladung – Überladung (Mark V): ein Heulen steigt, dann schlägt es dumpf durch und brennt nach
+##   ueberladung_ende – sie reißt ab: fallender Ton, Relais klackt
 ##   tor        – Lichtschranke: ein kurzer Ton
 ##   ziel       – Zeit gestoppt: zwei helle Töne, der zweite höher
 
 const RATE := Bahnklang.RATE
 ## Art → Länge in Sekunden
 const ARTEN := {"servo": 0.9, "schweissen": 0.55, "schrauber": 0.5, "riegel": 0.7, "fertig": 1.1, "erkannt": 0.5,
-	"schub": 2.2, "drohne": 1.6, "tor": 0.18, "ziel": 0.6}
+	"schub": 2.2, "drohne": 1.6, "duese": 0.55, "stampfer": 1.2, "kuppel": 5.3, "ueberladung": 2.4, "ueberladung_ende": 0.9, "drohnenschuss": 0.22, "drohnenbefehl": 0.7, "tor": 0.18, "ziel": 0.6}
 
 
 static func pfad(art: String) -> String:
@@ -54,12 +61,103 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			_schub(p, z, dauer)
 		"drohne":
 			_drohne(p, dauer)
+		"drohnenschuss":
+			Bahnklang._stoss(p, 0.0, 240.0, 0.9, 60.0, z)
+			Bahnklang._blech(p, 0.0, 2100.0, 0.25, 55.0)
+			var a := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				a += (z.randf_range(-1.0, 1.0) - a) * 0.9
+				p[i] += a * 0.5 * exp(-t * 38.0)
+		"drohnenbefehl":
+			_ton(p, 0.0, 1318.5, 0.09)
+			_ton(p, 0.1, 1760.0, 0.12)
+			var phase := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				phase += lerpf(180.0, 420.0, smoothstep(0.15, dauer, t)) / RATE
+				p[i] += (sin(TAU * phase) * 0.3 + sin(TAU * phase * 2.02) * 0.2) * smoothstep(0.15, 0.3, t) * (1.0 - smoothstep(dauer - 0.2, dauer, t))
+		"kuppel":
+			Bahnklang._stoss(p, 0.0, 60.0, 1.0, 9.0, z)
+			var ph := 0.0
+			var rausch := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				var auf := smoothstep(0.0, 0.3, t)
+				ph += lerpf(40.0, 118.0, auf) / RATE
+				var steht := auf * (1.0 - smoothstep(4.9, 5.1, t))
+				var zittern := 1.0 if t < 4.0 else 0.7 + 0.3 * signf(sin(TAU * 19.0 * t))
+				rausch += (z.randf_range(-1.0, 1.0) - rausch) * 0.5
+				p[i] += (sin(TAU * ph) * 0.4 + sin(TAU * ph * 2.01) * 0.22 + sin(TAU * ph * 5.03) * 0.08 * (0.6 + 0.4 * sin(TAU * 3.1 * t))
+					+ rausch * 0.05 + sin(TAU * lerpf(300.0, 1500.0, auf) * t) * 0.3 * (1.0 - smoothstep(0.0, 0.35, t))) * steht * zittern
+			Bahnklang._stoss(p, 5.0, 180.0, 0.7, 40.0, z)
+			Bahnklang._blech(p, 5.0, 1700.0, 0.2, 30.0)
+		"ueberladung":
+			var ph := 0.0
+			var r := 0.0
+			var r2 := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				ph += lerpf(90.0, 880.0, pow(clampf(t / 0.7, 0.0, 1.0), 2.0)) / RATE
+				var heulen := (sin(TAU * ph) * 0.4 + sin(TAU * ph * 1.5) * 0.2) * smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.66, 0.74, t))
+				r += (z.randf_range(-1.0, 1.0) - r) * 0.5
+				r2 += (r - r2) * 0.03
+				var feuer := (r - r2) * 0.5 * smoothstep(0.7, 0.8, t) * pow(maxf(1.0 - (t - 0.7) / (dauer - 0.7), 0.0), 1.5)
+				p[i] += heulen + feuer + r2 * 2.0 * smoothstep(0.7, 0.75, t) * exp(-(t - 0.7) * 3.0)
+			Bahnklang._stoss(p, 0.7, 48.0, 1.2, 6.0, z)
+			Bahnklang._blech(p, 0.72, 230.0, 0.3, 8.0)
+		"ueberladung_ende":
+			var ph2 := 0.0
+			for i in p.size():
+				var t := float(i) / RATE
+				ph2 += lerpf(620.0, 70.0, smoothstep(0.0, 0.6, t)) / RATE
+				p[i] += (sin(TAU * ph2) * 0.45 + sin(TAU * ph2 * 2.0) * 0.15) * (1.0 - smoothstep(0.4, 0.62, t)) * smoothstep(0.0, 0.01, t)
+			Bahnklang._stoss(p, 0.64, 300.0, 0.6, 60.0, z)
+		"duese":
+			_duese(p, z, dauer)
+		"stampfer":
+			_stampfer(p, z, dauer)
 		"ziel":
 			_ton(p, 0.0, 880.0, 0.22)
 			_ton(p, 0.26, 1318.5, 0.3)
 		_:
 			_ton(p, 0.0, 1046.5, 0.16)
 	return Stimme._zu_wav(Stimme._normieren(p, 0.85))
+
+
+## Schubdüse am Anzug: Zündschlag, dann ein heller Strahl (gefiltertes Rauschen, dessen Farbe schnell fällt) über
+## einem kurzen tiefen Druck. Alles in einer halben Sekunde vorbei.
+static func _duese(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	Bahnklang._stoss(p, 0.0, 95.0, 0.8, 30.0, z)
+	var a := 0.0
+	var b := 0.0
+	var phase := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var huelle := smoothstep(0.0, 0.012, t) * pow(maxf(1.0 - t / dauer, 0.0), 1.7)
+		var hell := lerpf(0.85, 0.18, smoothstep(0.0, dauer * 0.8, t))
+		a += (z.randf_range(-1.0, 1.0) - a) * hell
+		b += (a - b) * 0.06
+		phase += lerpf(210.0, 70.0, smoothstep(0.0, dauer, t)) / RATE
+		p[i] += ((a - b) * 0.9 + sin(TAU * phase) * 0.35 * (1.0 - smoothstep(0.0, 0.3, t))) * huelle
+
+
+## Stampfer: ein tiefer Schlag (Sinus, der schnell fällt), Geröll und Blech darüber, dann rollt der Druck aus.
+static func _stampfer(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	var phase := 0.0
+	var a := 0.0
+	var b := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		phase += lerpf(120.0, 34.0, smoothstep(0.0, 0.22, t)) / RATE
+		var schlag := sin(TAU * phase) * exp(-t * 5.5)
+		a += (z.randf_range(-1.0, 1.0) - a) * 0.35
+		b += (a - b) * 0.04
+		var geroell := (a - b) * exp(-t * 9.0) * 0.7 + b * exp(-t * 3.2) * 1.4
+		p[i] += (schlag * 1.1 + geroell) * smoothstep(0.0, 0.004, t) * (1.0 - smoothstep(dauer - 0.2, dauer, t))
+	Bahnklang._stoss(p, 0.0, 70.0, 1.0, 14.0, z)
+	Bahnklang._blech(p, 0.02, 310.0, 0.3, 16.0)
+	Bahnklang._blech(p, 0.09, 760.0, 0.14, 22.0)
 
 
 ## Reiner Signalton mit weichem Ein- und Ausklang (Lichtschranke, Zeittafel).

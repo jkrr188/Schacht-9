@@ -68,6 +68,9 @@ var lichtmesser: Lichtmesser
 var eigenlicht := 0.0             ## Licht, das der Spieler selbst trägt und das Zombies sehen (Kopflampe)
 var kopflampe: Kopflampe          ## Lampe am Helm: Anzugmodul oder Geisterschicht (sonst null)
 var prallschild: Prallschild      ## Prallschild im Bild (entsteht beim ersten Laden)
+var technik: Anzugtechnik         ## Mark II bis V (spieler/anzugtechnik.gd): baut je Stufe ihre Technik an
+var duesen: Schubduesen           ## Schubdüsen (Mark II), sonst null
+var unverwundbar_bis := -1.0      ## Stellschraube: bis zu dieser Spielzeit trifft kein Schlag (Ausweichsprung)
 var tot := false
 ## Kaufpunkt, auf den der Spieler gerade schaut und der nah genug ist (oder null)
 var kaufpunkt: Kaufpunkt
@@ -149,6 +152,8 @@ func _ready() -> void:
 	lichtmesser = Lichtmesser.new()
 	add_child(lichtmesser)
 	anzug.schild_geladen.connect(_schild_geladen)
+	technik = Anzugtechnik.new().einrichten(self)
+	add_child(technik)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -249,6 +254,8 @@ func _physics_process(delta: float) -> void:
 		_duckt = ducken   # Rutschen ist gerade zu Ende gegangen: wieder stehen, wenn Ducken nicht gehalten wird
 		var rate := (BESCHLEUNIGUNG if richtung != Vector3.ZERO else BREMSEN) if is_on_floor() else LUFTSTEUERUNG
 		horizontal = horizontal.lerp(ziel, 1.0 - exp(-rate * delta))
+	if duesen:
+		horizontal = duesen.tick(delta, eingabe, steuert, _blick.x, horizontal)   # Schubdüsen: der Schub bestimmt das Tempo
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	_boden_zeit = 0.0 if is_on_floor() else _boden_zeit + delta
@@ -267,6 +274,8 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and not _war_am_boden:
 		_landung = clampf(-fall / 8.0, 0.0, 1.0)
 		haltung.landen(_landung)
+		if duesen:
+			duesen.gelandet(fall)
 		if fall < -7.5:
 			erschuettern(0.15 + clampf((-fall - 7.5) / 10.0, 0.0, 0.45))
 		if fall < -4.0:
@@ -359,16 +368,18 @@ func granate_werfen(art: String) -> Granate:
 
 ## Schlag eines Zombies. von = Ort des Angreifers (für die Richtungsanzeige im HUD).
 func schaden_nehmen(menge: float, von: Vector3) -> void:
-	if tot or menge <= 0.0:
+	if tot or menge <= 0.0 or tarnung.uhr < unverwundbar_bis:
 		return
 	# Prallschild: fängt den Schlag ganz ab und stößt den Schlagenden zurück
 	if anzug.schild_faengt(tarnung.uhr, von):
 		_abgeprallt(von)
 		return
 	# Panzerplatte: nach einer Weile Ruhe fängt sie den ersten Schlag zum Teil ab
-	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= Anzug.PLATTE_RUHE:
-		menge *= 1.0 - Anzug.PLATTE_ANTEIL
+	if anzug.hat("panzerplatte") and tarnung.uhr - _letzter_treffer >= anzug.platte_ruhe():
+		menge *= 1.0 - anzug.platte_anteil()
 		anzug.platte_faengt.emit()
+		if anzug.stufe("panzerplatte") >= Anzug.AUSBAU_MAX:
+			anzug.splittert.emit(von)   # Kristallpanzer: Splitter auf alle ringsum (Modulausbau)
 	_letzter_treffer = tarnung.uhr
 	var toedlich := gesundheit.schaden(menge)
 	# Kopf ruckt vom Schlag weg, das Bild bebt, die Waffe wird zur Seite gestoßen
@@ -384,8 +395,10 @@ func schaden_nehmen(menge: float, von: Vector3) -> void:
 		if anzug.injektor_bereit:
 			anzug.injektor_bereit = false
 			gesundheit.tot = false
-			gesundheit.heilen(gesundheit.maximum * 0.55)
-			schub_bis = maxf(schub_bis, tarnung.uhr + Anzug.SCHUB_DAUER)
+			var serum := clampi(anzug.stufe("injektor"), 1, Anzug.AUSBAU_MAX)
+			anzug.injektor_kills = 0
+			gesundheit.heilen(gesundheit.maximum * Anzug.SERUM_HEILUNG[serum])
+			schub_bis = maxf(schub_bis, tarnung.uhr + Anzug.SERUM_DAUER[serum])
 			anzug.injiziert.emit()
 			Steuerung.melden("Notfallinjektor verbraucht")
 		else:
@@ -593,11 +606,15 @@ func _zittern(delta: float) -> Vector3:
 ## Festes Sichtfeld nach Einstellung, beim Zielen gilt die Optik.
 func fov_zusatz() -> float:
 	var zielt := waffe.zielen if waffe else 0.0
-	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt)
+	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt) + (technik.fov() if technik else 0.0)
 
 
 ## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.
 func _getroffen(art: int) -> void:
+	if art == Waffe.KILL and technik and technik.ueber:
+		technik.ueber.kill()   # Überladung (Mark V) lädt mit jedem Kill
+	if art == Waffe.KILL:
+		anzug.kill()   # Injektor ab Stufe 2 lädt sich mit Kills wieder
 	if art == Waffe.KILL and not tot:
 		Trefferpause.ausloesen(get_tree())
 		_kamera_feder.stoss(Vector3(6.0, 0.0, randf_range(-1.0, 1.0) * 10.0))

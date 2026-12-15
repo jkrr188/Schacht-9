@@ -53,6 +53,10 @@ var _module_l: Node3D                         ## Anbauten je Hand (werden bei je
 var _module_r: Node3D
 var _ebene := 2
 var _glut_handschuh: StandardMaterial3D       ## Leuchtstreifen des Schnelllade-Handschuhs
+var _kuppel_glut: StandardMaterial3D           ## Kuppelgeber (Mark IV) auf dem rechten Unterarm
+var _duesen_glut: StandardMaterial3D           ## Schubdüsen (Mark II): Brennkammer-Fenster an beiden Ärmeln
+var _duesen_flammen: Array[MeshInstance3D] = []
+var _duesen_feuer := 0.0
 var _platten: Array[StandardMaterial3D] = []  ## Panzerschienen (blitzen auf, wenn sie einen Schlag abfangen)
 var _fuellung: MeshInstance3D                 ## Injektor-Kartusche
 var _fuellstand := 1.0
@@ -297,6 +301,7 @@ func _module_pruefen(delta: float) -> void:
 		return
 	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
 	stand += "|%d|%d|%s|%s" % [anzug.implantate.size(),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
+	stand += "|m%d|%s" % [anzug.mark, anzug.stufen]
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()
@@ -312,6 +317,17 @@ func _module_pruefen(delta: float) -> void:
 		_glut_handschuh.emission_energy_multiplier = lerpf(_glut_handschuh.emission_energy_multiplier, ziel_glut, 1.0 - exp(-delta * 10.0))
 	if _geber_glut:
 		_geber_glut.emission_energy_multiplier = 1.2 + 0.8 * sin(Time.get_ticks_msec() * 0.004)
+	if _kuppel_glut:
+		# Kuppelgeber: glimmt nach Ladung, strahlt, solange die Kuppel steht oder die Taste gehalten wird
+		_kuppel_glut.emission_energy_multiplier = 0.3 + 1.8 * anzug.kuppel_bereit + 6.0 * anzug.kuppel_halten + (5.0 if anzug.kuppel_rest > 0.0 else 0.0)
+	if _duesen_glut:
+		# Düsen an den Ärmeln: glimmen nach Ladung, flammen beim Schub auf
+		_duesen_feuer = maxf(anzug.schub_feuer, 0.45 if anzug.ueber_rest > 0.0 else 0.0)   # Überladung: die Düsen brennen mit
+		var ladung := clampf(anzug.schub / maxf(float(anzug.schub_ladungen), 1.0), 0.0, 1.0)
+		_duesen_glut.emission_energy_multiplier = 0.5 + 1.6 * ladung + 9.0 * _duesen_feuer
+		for f in _duesen_flammen:
+			f.visible = _duesen_feuer > 0.05
+			f.scale = Vector3(1, 1, _duesen_feuer * randf_range(0.8, 1.2))
 	if _blitz > 0.0:
 		_blitz = maxf(_blitz - delta * 2.5, 0.0)
 		for m in _platten:
@@ -339,10 +355,17 @@ func _module_anbauen() -> void:
 	_fuellung = null
 	_zellen.clear()
 	_geber_glut = null
+	_duesen_glut = null
+	_duesen_flammen.clear()
+	_kuppel_glut = null
 	if anzug == null:
 		return
 	if anzug.schild > 0:
 		_schildgeber()
+	if anzug.mark >= 2:
+		_schubduesen()
+	if anzug.mark >= 4:
+		_kuppelgeber()
 	if anzug.forschung > 0:
 		var sockel := _teil(_module_r, "versuchsreihe")
 		_kasten(sockel, Vector3(0.104,0.11,0.088),Vector3(0,0,0.12),Stoffe.dunkel(),_ebene)
@@ -374,6 +397,15 @@ func _module_anbauen() -> void:
 					for x in [-0.036, 0.036]:
 						for z in [0.14, 0.28]:
 							_kasten(teil, Vector3(0.01, 0.008, 0.01), Vector3(x, 0.062, z), stahl, _ebene)
+					# Ausbau: Verbundpanzer bekommt eine Kristallader, der Kristallpanzer wächst in Splittern aus der Schiene
+					var panzer := anzug.stufe(id)
+					if panzer >= 2:
+						var ader := Stoffe.leucht(Anzug.AUSBAU_FARBE, 1.6 if panzer == 2 else 2.4)
+						_kasten(teil, Vector3(0.012, 0.006, 0.17), Vector3(0, 0.063, 0.21), ader, _ebene)
+						if panzer >= 3:
+							for k: Array in [[-0.026, 0.15, 0.034, 20.0], [0.024, 0.2, 0.046, -14.0], [-0.02, 0.255, 0.03, 26.0], [0.028, 0.29, 0.024, -22.0]]:
+								var splitter := _kasten(teil, Vector3(0.014, float(k[2]), 0.02), Vector3(float(k[0]), 0.06 + float(k[2]) * 0.4, float(k[1])), ader, _ebene)
+								splitter.rotation_degrees = Vector3(18.0, 35.0, float(k[3]))
 			"handschuh":   # Ladeclips am linken Unterarm, Leuchtstreifen über den Knöcheln
 				var teil := _teil(_module_l, id)
 				_glut_handschuh = Stoffe.leucht(farbe, 1.2)
@@ -394,6 +426,14 @@ func _module_anbauen() -> void:
 					_kasten(teil, Vector3(0.036, 0.036, 0.012), Vector3(0, 0.066, z), stahl, _ebene)
 				_kasten(teil, Vector3(0.03, 0.03, 0.108), Vector3(0, 0.066, 0.3), Stoffe.glas(), _ebene)
 				_kasten(teil, Vector3(0.008, 0.008, 0.04), Vector3(0, 0.06, 0.215), stahl, _ebene)
+				var serum := anzug.stufe(id)
+				if serum >= 2:   # Doppelinjektor: zweite Kartusche daneben; Kampfserum: violett und mit Druckring
+					farbe = farbe if serum == 2 else Anzug.SERUM_FARBE
+					_kasten(teil, Vector3(0.022, 0.022, 0.1), Vector3(0.034, 0.058, 0.3), Stoffe.leucht(farbe, 1.6), _ebene)
+					_kasten(teil, Vector3(0.028, 0.028, 0.012), Vector3(0.034, 0.058, 0.245), stahl, _ebene)
+					_kasten(teil, Vector3(0.028, 0.028, 0.012), Vector3(0.034, 0.058, 0.355), stahl, _ebene)
+					if serum >= 3:
+						_kasten(teil, Vector3(0.05, 0.05, 0.01), Vector3(0, 0.066, 0.3), Stoffe.leucht(farbe, 2.2), _ebene)
 				_fuellung = _kasten(teil, Vector3(0.022, 0.022, 0.11), Vector3(0, 0.066, 0.315), Stoffe.leucht(farbe, 2.5), _ebene)
 				_fuellung.position.z = 0.3
 				_fuellstand = 1.0 if anzug.injektor_bereit else 0.0
@@ -409,6 +449,54 @@ func _module_anbauen() -> void:
 		var punkt := _kasten(rechner, Vector3(0.004, 0.009, 0.009), Vector3(-0.059, 0.016 - (i % 3) * 0.015, 0.098 + (i / 3) * 0.022),
 			Stoffe.leucht(f, 2.5), _ebene)
 		punkt.name = "punkt_%s" % anzug.belegt[i]
+		# Ausbau am Rechner: je Stufe über 1 ein Kristallpunkt daneben
+		for n in anzug.stufe(anzug.belegt[i]) - 1:
+			_kasten(rechner, Vector3(0.004, 0.005, 0.004), punkt.position + Vector3(0, 0, -0.008 - n * 0.006), Stoffe.leucht(Anzug.AUSBAU_FARBE, 3.0), _ebene)
+
+
+## Kuppelgeber (Mark IV): auf dem rechten Handrücken ein flacher Sockel mit Feldlinse und drei Abstrahlrippen.
+func _kuppelgeber() -> void:
+	var teil := _teil(_module_r, "kuppelgeber")
+	var gehaeuse := Werkstoffe.stoff("platte", Color(0.16, 0.18, 0.2), DICHTE, 0.6, 0.5)
+	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9)
+	_kuppel_glut = Stoffe.leucht(Schildkuppel.FARBE, 1.5)
+	_kasten(teil, Vector3(0.06, 0.016, 0.07), Vector3(-0.004, 0.058, 0.07), gehaeuse, _ebene)
+	_kasten(teil, Vector3(0.034, 0.012, 0.034), Vector3(-0.004, 0.07, 0.07), kupfer, _ebene)
+	_kasten(teil, Vector3(0.022, 0.006, 0.022), Vector3(-0.004, 0.078, 0.07), _kuppel_glut, _ebene)
+	for z in [0.045, 0.07, 0.095]:
+		_kasten(teil, Vector3(0.004, 0.012, 0.012), Vector3(-0.038, 0.062, z), _kuppel_glut, _ebene)
+
+
+## Schubdüsen (Mark II): an der Außenseite beider Unterarme eine Düsengondel mit Kühlrippen, Brennkammer-Fenster und
+## einer Düse, die nach hinten zeigt. Das Fenster glimmt nach Ladung; beim Schub schlägt eine blaue Flamme heraus.
+func _schubduesen() -> void:
+	var stahl := Werkstoffe.stoff("platte", Color(0.17, 0.18, 0.2), DICHTE, 0.75, 0.38)
+	var dunkel := Werkstoffe.stoff("gummi", Color(0.05, 0.055, 0.06), DICHTE)
+	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9)
+	_duesen_glut = Stoffe.leucht(Marks.FARBE, 1.5)
+	var flamme := StandardMaterial3D.new()
+	flamme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flamme.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flamme.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flamme.albedo_color = Color(Marks.FARBE.lerp(Color(0.2, 0.5, 1.0), 0.4), 0.7)
+	for halter: Node3D in [_module_l, _module_r]:
+		var s := -1.0 if halter == _module_l else 1.0
+		var teil := _teil(halter, "schubduese")
+		# oben auf der Außenkante des Unterarms: so sieht man sie über Kimme und Korn hinweg
+		var x := s * 0.058
+		var y := 0.034
+		_kasten(teil, Vector3(0.034, 0.046, 0.15), Vector3(x, y, 0.085), stahl, _ebene)            # Gondel
+		_kasten(teil, Vector3(0.038, 0.014, 0.03), Vector3(x, y, 0.002), dunkel, _ebene)          # Einlass vorn
+		_kasten(teil, Vector3(0.012, 0.005, 0.085), Vector3(x, y + 0.024, 0.070), _duesen_glut, _ebene)   # Brennkammer-Fenster oben
+		_kasten(teil, Vector3(0.005, 0.016, 0.085), Vector3(x + s * 0.018, y + 0.004, 0.070), _duesen_glut, _ebene)   # … und außen
+		for z in [0.13, 0.143, 0.156]:
+			_kasten(teil, Vector3(0.042, 0.054, 0.006), Vector3(x, y, z), dunkel, _ebene)        # Kühlrippen
+		_kasten(teil, Vector3(0.046, 0.058, 0.024), Vector3(x, y, 0.177), kupfer, _ebene)        # Düsenring
+		_kasten(teil, Vector3(0.03, 0.04, 0.008), Vector3(x, y, 0.191), _duesen_glut, _ebene)
+		_kasten(teil, Vector3(0.1, 0.01, 0.02), Vector3(s * 0.01, 0.052, 0.110), stahl, _ebene)  # Spange über den Ärmel
+		var f := _kasten(teil, Vector3(0.024, 0.032, 0.26), Vector3(x, y, 0.325), flamme, _ebene)
+		f.visible = false
+		_duesen_flammen.append(f)
 
 
 ## Schildgeber auf dem linken Handrücken: flaches Gehäuse über Manschette und Unterarm, vorn eine Feldlinse, oben eine

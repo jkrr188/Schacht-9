@@ -39,6 +39,7 @@ func _alle() -> void:
 	teste_aufsaetze()
 	teste_resonanz()
 	teste_waffenleiter()
+	teste_endbilder()
 	teste_resonanz_wirkungen()
 	teste_sprache()
 	teste_ausruestung()
@@ -50,6 +51,7 @@ func _alle() -> void:
 	teste_schicht()
 	teste_werk()
 	teste_anzugraum()
+	teste_marks()
 	teste_schleusen()
 	teste_boerse()
 	teste_saalplan()
@@ -503,6 +505,63 @@ func teste_fortschritt_und_sonderwaffen() -> void:
 		var m := Waffe.modell_bauen(d)
 		pruefe(not m.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s hat ein eigenes Modell" % id)
 		m.free()
+
+
+## Endbilder der Waffen (waffen/endbilder.gd): Ausbau auf IV, VII, X, eigener Klang ab V, Name und Sonderschuss auf X.
+func teste_endbilder() -> void:
+	pruefe(Endbilder.ausbau(0) == 0 and Endbilder.ausbau(3) == 0 and Endbilder.ausbau(4) == 1 and Endbilder.ausbau(6) == 1 and Endbilder.ausbau(7) == 2
+		and Endbilder.ausbau(9) == 2 and Endbilder.ausbau(10) == 3, "Ausbau ab Stufe IV, VII und X")
+	for kennung: String in Endbilder.WAFFEN:
+		var e: Dictionary = Endbilder.WAFFEN[kennung]
+		pruefe(kennung in Arsenal.ALLE or kennung in Arsenal.SONDER, "Endbild %s gehört zu einer Waffe" % kennung)
+		pruefe(Englisch.TEXTE.has(e.name) and Englisch.TEXTE.has(e.info), "%s: Name und Beschreibung in beiden Sprachen" % e.name)
+		pruefe(Schussklang.ARTEN.has(e.klang), "%s hat seinen eigenen Schussklang" % e.name)
+		for a in [1, 2, 3]:
+			pruefe(Endbild.gibt_es(kennung, a), "%s: Modell für Ausbau %d liegt in assets/waffen/endbild" % [e.name, a])
+		pruefe(Endbild.BAU.has(kennung) and (Endbild.BAU[kennung] as Array).size() == 3, "%s: Anbau für drei Ausbaustufen beschrieben" % e.name)
+		pruefe(Endbilder.name_von(kennung, 9) == "" and Endbilder.name_von(kennung, 10) == e.name, "%s: Name erst auf Stufe X" % e.name)
+		pruefe(Endbilder.klang(kennung, 4, "resonanz") == "resonanz" and Endbilder.klang(kennung, 5, "resonanz") == e.klang, "%s: eigener Klang ab Stufe V" % e.name)
+		pruefe(Endbilder.sonder(kennung, 9) == "" and Endbilder.sonder(kennung, 10) == e.sonder, "%s: Sonderschuss erst auf Stufe X" % e.name)
+	for r: String in Endbilder.REGISTER:
+		pruefe(Englisch.TEXTE.has(r), "Register %s in beiden Sprachen" % r)
+	pruefe(Endbilder.klang("revolver", 10, "resonanz") == "resonanz" and Endbilder.name_von("revolver", 10) == "", "Waffe ohne Endbild bleibt, wie sie ist")
+	pruefe(Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 9) == "Sturmgewehr · Singularität IX"
+		and Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 10) == "Schichtende · Singularität X", "auf Stufe X trägt die Waffe ihren Namen")
+	pruefe(Endbilder.anzeige("pumpgun", "Pumpgun", "echo", 10, 1) == "Die Schrotorgel · Echo X · Schlag", "die Schrotorgel nennt ihr Register")
+	# Schrotorgel
+	pruefe(Endbilder.register_weiter(0) == 1 and Endbilder.register_weiter(2) == 0, "Register laufen im Kreis")
+	var pumpe := Aufsaetze.werte(Arsenal.daten("pumpgun"), [])
+	var faecher := Endbilder.schuss_werte(pumpe, "register", 0, false)
+	var schlag := Endbilder.schuss_werte(pumpe, "register", 1, false)
+	var welle := Endbilder.schuss_werte(pumpe, "register", 2, false)
+	pruefe(faecher.schrot == roundi(pumpe.schrot * 1.5) and faecher.schrot_streuung > pumpe.schrot_streuung, "Fächer: mehr Kugeln, breiter")
+	pruefe(schlag.schrot == pumpe.schrot and schlag.schrot_streuung < pumpe.schrot_streuung * 0.5 and schlag.durchschlag == pumpe.durchschlag + 2
+		and schlag.reichweite_voll > pumpe.reichweite_voll, "Schlag: eng, weit, durchschlägt")
+	pruefe(welle.schrot == pumpe.schrot and is_equal_approx(welle.schrot_streuung, pumpe.schrot_streuung), "Druckwelle: der Schuss selbst bleibt")
+	pruefe(pumpe.schrot == 8 and Endbilder.schuss_werte(pumpe, "", 0, false) == pumpe, "die Werte der Waffe bleiben unberührt")
+	pruefe(Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(1, 0, -4)) and not Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, -9))
+		and not Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(4, 0, -1)) and not Endbilder.in_welle(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, 3)),
+		"Druckwelle trifft nur den Kegel vor der Mündung")
+	# Hornisse
+	pruefe(is_equal_approx(Endbilder.schwarm_faktor(0), 1.0) and is_equal_approx(Endbilder.schwarm_faktor(12), 1.3) and is_equal_approx(Endbilder.schwarm_faktor(99), 1.6),
+		"Hornisse: Dauerfeuer bis +60 %")
+	var koepfe: Array[Vector3] = [Vector3(0.5, 0, -10), Vector3(3, 0, -10), Vector3(0.1, 0, -50)]
+	var hin := Endbilder.kopf_suchen(Vector3.ZERO, Vector3.FORWARD, koepfe)
+	pruefe(hin.is_equal_approx(Vector3(0.5, 0, -10).normalized()), "Hornisse: Kugel biegt zum Kopf im Kegel")
+	pruefe(Endbilder.kopf_suchen(Vector3.ZERO, Vector3.FORWARD, [Vector3(3, 0, -10)] as Array[Vector3]) == Vector3.FORWARD, "kein Kopf im Kegel: Richtung bleibt")
+	# Schichtende
+	var serie := 0
+	var geladen := false
+	for i in Endbilder.STEMPEL_TREFFER:
+		var r := Endbilder.stempeln(serie, true)
+		serie = r[0]
+		geladen = r[1]
+	pruefe(geladen and serie == 0, "Stempeluhr: zwölf Treffer in Folge laden den Bohrschuss")
+	pruefe(Endbilder.stempeln(7, false) == [0, false] and Endbilder.stempeln(3, true) == [4, false], "ein Fehlschuss stellt die Uhr auf null")
+	var gewehr := Aufsaetze.werte(Arsenal.daten("sturmgewehr"), [])
+	var bohr := Endbilder.schuss_werte(gewehr, "stempel", 0, true)
+	pruefe(is_equal_approx(bohr.schaden, gewehr.schaden * Endbilder.BOHRSCHUSS_SCHADEN) and bohr.durchschlag >= 12 and Endbilder.schuss_werte(gewehr, "stempel", 5, false) == gewehr,
+		"Bohrschuss: fünffacher Schaden durch alle hindurch, sonst normale Schüsse")
 
 
 ## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.
@@ -1212,6 +1271,78 @@ func teste_anzugraum() -> void:
 	for text: String in Ruestkammer.MARK_NAMEN.values():
 		pruefe(Englisch.TEXTE.has(text), "%s auf Englisch" % text)
 	pruefe(Englisch.TEXTE.has("Schubdüsen zünden (Probelauf)") and Englisch.TEXTE.has("Düsen kühlen ab"), "Schubstand auf Englisch")
+
+
+## Anzug Mark II bis V: Kosten (gemeinsame Zahlen), Stufen nur aufwärts, Doppeltipp, Schub und Stampfer der Schubdüsen.
+func teste_marks() -> void:
+	var anzug := Anzug.new()
+	pruefe(Anzug.AUSBAU_KRISTALLE.slice(2) == [4, 8] and anzug.stufe("injektor") == 0 and anzug.ausbau_hindernis("injektor") == "Erst einbauen",
+		"Module: Stufe 2 und 3 kosten 4 und 8 Rohkristalle, aufwerten geht erst nach dem Einbau")
+	anzug.einsetzen("injektor")
+	anzug.einsetzen("handschuh")
+	pruefe(anzug.stufe("injektor") == 1 and anzug.aufwerten("injektor") and anzug.aufwerten("injektor") and not anzug.aufwerten("injektor") and anzug.stufe("injektor") == 3,
+		"ein Modul steigt bis Stufe 3")
+	pruefe(not anzug.aufwerten("handschuh") and anzug.ausbau_hindernis("handschuh") == "Kein Ausbau" and anzug.ausbau_name("handschuh") == "Schnelllade-Handschuh", "Module ohne Ausbau bleiben, wie sie sind")
+	for id: String in Anzug.AUSBAU:
+		pruefe(Anzug.AUSBAU[id].size() == 3 and Anzug.AUSBAU_TEXT[id].size() == 3 and Anzug.AUSBAU[id][0] == Anzug.MODULE[id][0], "%s hat drei Stufen mit Namen und Text" % id)
+	anzug.injektor_bereit = false
+	var voll := false
+	for i in Anzug.SERUM_KILLS[3]:
+		voll = anzug.kill()
+	pruefe(voll and anzug.injektor_bereit and not anzug.kill(), "Kampfserum lädt sich nach %d Kills, voll zählt nicht weiter" % Anzug.SERUM_KILLS[3])
+	pruefe(Marks.KRISTALLE.slice(2) == [10, 20, 35, 60] and Marks.PUNKTE.slice(2) == [3000, 6000, 10000, 0] and Marks.BOSSKERNE[5] == 1,
+		"Mark II bis V kosten 10/20/35/60 Rohkristalle, dazu Punkte, Mark V einen Bosskern")
+	pruefe(Marks.kosten(2) == {"kristalle": 10, "punkte": 3000, "bosskerne": 0} and int(Marks.kosten(1).kristalle) == 0 and int(Marks.kosten(6).punkte) == 0,
+		"kosten(stufe) gibt alle drei Preise, außerhalb nichts")
+	pruefe(Marks.NAMEN.size() == Marks.MAX + 1 and Marks.ZIFFERN.size() == Marks.MAX + 1 and Marks.titel(2).begins_with("Mark II · "), "jede Stufe hat Ziffer und Namen")
+	for i in range(1, Marks.MAX + 1):
+		pruefe(Englisch.TEXTE.has(Marks.NAMEN[i]) and (i < 2 or Englisch.TEXTE.has(Markkauf.BESCHREIBUNG[i])), "Mark %d: Name und Beschreibung auch englisch" % i)
+	pruefe(Marks.hindernis(Marks.MAX) != "" and Marks.hindernis(1) == "" and Marks.GEBAUT >= 2, "Mark II ist freigegeben, über Mark V geht nichts")
+	var a := Anzug.new()
+	var stufen: Array[int] = []
+	a.mark_gestiegen.connect(func(s: int): stufen.append(s))
+	pruefe(a.mark == 1 and a.mark_setzen(2) and not a.mark_setzen(2) and not a.mark_setzen(1) and a.mark == 2 and stufen == [2], "die Stufe steigt nur aufwärts und meldet sich einmal")
+	pruefe(a.mark_setzen(9) and a.mark == Marks.MAX, "mehr als Mark V gibt es nicht")
+	# Doppeltipp
+	var d := Marks.Doppeltipp.new()
+	pruefe(not d.tipp(2, 1.0) and d.tipp(2, 1.0 + Marks.DOPPELTIPP * 0.8), "zweimal dieselbe Richtung kurz hintereinander = Doppeltipp")
+	pruefe(not d.tipp(2, 1.3), "ein dritter Druck zählt wieder als erster")
+	pruefe(not d.tipp(3, 1.35) and not d.tipp(2, 1.4), "andere Richtung dazwischen: kein Doppeltipp")
+	pruefe(not d.tipp(0, 5.0) and not d.tipp(0, 5.0 + Marks.DOPPELTIPP * 1.5), "zu langsam getippt: kein Doppeltipp")
+	# Schub: deutlich schneller als der Sprint, trägt knapp drei Meter, endet mit Schwung
+	var weg := 0.0
+	var t := 0.0
+	while t < Marks.SCHUB_DAUER:
+		weg += Marks.schub_tempo(t) / 60.0
+		t += 1.0 / 60.0
+	pruefe(weg > 2.4 and weg < 3.8, "ein Schub trägt etwa drei Meter (%.2f m)" % weg)
+	pruefe(Marks.schub_tempo(0.0) > Spieler.TEMPO_SPRINT * 2.0 and is_equal_approx(Marks.schub_tempo(Marks.SCHUB_DAUER), Marks.SCHUB_ENDE), "er beginnt schnell und endet mit Schwung")
+	pruefe(Marks.SCHUB_SCHUTZ >= Marks.SCHUB_DAUER and Marks.SCHUB_LADUNGEN == 2 and Marks.NACHBRENNER == 3, "der Schutz hält den ganzen Schub, zwei Ladungen, mit Nachbrenner drei")
+	pruefe(Pruefstrecke.LAENGE / Spieler.TEMPO_SPRINT > Marks.PRUEF_ZEIT, "die Prüfstrecke ist zu Fuß nicht unter der Zeit des Nachbrenners zu schaffen")
+	# Stampfer
+	pruefe(is_zero_approx(Marks.stampf_wucht(Marks.STAMPF_AB - 0.1)) and Marks.stampf_wucht(Marks.STAMPF_AB) > 0.2 and is_equal_approx(Marks.stampf_wucht(Marks.STURZ), 1.0),
+		"sanfte Landung stampft nicht, der Sturzflug mit voller Wucht")
+	pruefe(Marks.stampf_radius(1.0) > Marks.stampf_radius(0.3), "mehr Wucht, größerer Umkreis")
+	pruefe(Marks.stampf_schaden(1.0, 0.0) == Marks.STAMPF_SCHADEN.y and Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) - 0.01) < Marks.STAMPF_SCHADEN.y * 0.4
+		and is_zero_approx(Marks.stampf_schaden(1.0, Marks.stampf_radius(1.0) + 0.1)), "Schaden fällt zum Rand auf ein Drittel, dahinter nichts")
+	pruefe(Steuerung.BELEGUNG.has("schub") and Belegung.NAMEN.has("schub") and Englisch.TEXTE.has(Belegung.NAMEN.schub), "die Taste der Schubdüsen ist frei belegbar")
+	pruefe(Anzugklang.ARTEN.has("duese") and Anzugklang.ARTEN.has("stampfer"), "Düse und Stampfer haben ihren Klang")
+	# Schulterdrohne
+	pruefe(Marks.GEBAUT >= 3 and Marks.hindernis(2) == "", "Mark III ist freigegeben")
+	pruefe(Marks.drohne_schaden(10) > Marks.drohne_schaden(1) and is_equal_approx(Marks.drohne_schaden(1), Marks.DROHNE_SCHADEN), "die Drohne wird mit den Wellen stärker")
+	pruefe(Marks.DROHNE_TAKT_STURM < Marks.DROHNE_TAKT * 0.5 and Marks.DROHNE_LADEN > Marks.DROHNE_STURM, "auf Befehl feuert sie viel schneller, danach lädt sie länger als der Angriff dauert")
+	pruefe(Marks.drohne_schaden(1) / Marks.DROHNE_TAKT < 40.0, "von der Schulter ersetzt sie keine Waffe (%.0f Schaden/s)" % (Marks.drohne_schaden(1) / Marks.DROHNE_TAKT))
+	# Schildkuppel
+	pruefe(Marks.GEBAUT >= 4 and is_equal_approx(Marks.KUPPEL_DAUER, 5.0) and Marks.KUPPEL_RADIUS >= 3.0, "Mark IV: die Kuppel steht fünf Sekunden und fasst vier")
+	pruefe(Marks.KUPPEL_LADEN > Marks.KUPPEL_DAUER * 4.0 and Marks.KUPPEL_HALTEN > 0.2, "sie lädt lange und zündet nicht bei einem versehentlichen Tippen")
+	pruefe(Steuerung.BELEGUNG.has("kuppel") and Belegung.NAMEN.has("kuppel") and Englisch.TEXTE.has(Belegung.NAMEN.kuppel) and Anzugklang.ARTEN.has("kuppel"), "Taste und Klang der Kuppel")
+	# Überladung
+	pruefe(Marks.GEBAUT == Marks.MAX and Marks.hindernis(4) == "" and is_equal_approx(Marks.UEBER_DAUER, 10.0) and Marks.UEBER_ZEIT < 0.8, "Mark V: zehn Sekunden Zeitlupe")
+	pruefe(Marks.ueber_brand(20) > Marks.ueber_brand(1) and Marks.UEBER_KILLS >= 20, "das Feuer wächst mit den Wellen, die Ladung braucht viele Kills")
+	pruefe(Steuerung.MAUS.has("ueberladung") and Belegung.NAMEN.has("ueberladung") and Englisch.TEXTE.has(Belegung.NAMEN.ueberladung)
+		and Anzugklang.ARTEN.has("ueberladung") and Anzugklang.ARTEN.has("ueberladung_ende"), "Taste und Klänge der Überladung")
+	pruefe(Steuerung.BELEGUNG.has("drohne") and Belegung.NAMEN.has("drohne") and Englisch.TEXTE.has(Belegung.NAMEN.drohne), "der Angriffsbefehl ist frei belegbar")
+	pruefe(Anzugklang.ARTEN.has("drohnenschuss") and Anzugklang.ARTEN.has("drohnenbefehl"), "Schuss und Befehl der Drohne haben ihren Klang")
 
 
 ## Anzug: Kopflampe als Modul, Prallschild (Ladungen, Nachglühen, Bruch), Griff an den Helm.

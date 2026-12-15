@@ -329,6 +329,8 @@ func _pruefstrecke() -> void:
 	bunker.add_child(stand)
 	stand.aufstellen(bau, bunker, _wand("s", 6.7), Vector3(0, 0, -1), bau.ebene, bau.ebene | Beleuchtung.ALLGEMEIN)
 	bunker.anker["schubstand"] = stand
+	if bunker.anzugstation:
+		bunker.anzugstation.technik_anschliessen(stand, strecke)   # Mark II: Probelauf beim Kauf, Nachbrenner auf der Strecke
 	_schild("PRÜFSTRECKE · SCHUBDÜSEN", _wand("w", 7.5, 5.2) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0075, Color(0.85, 0.82, 0.72, 0.75))
 	_schild("ERST BREMSEN, DANN DIE WAND.", _wand("w", 4.2, 1.7) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0028, Color(0.9, 0.86, 0.7, 0.75), "email")
 	_schild("SCHUBSTAND · NICHT IN DEN STRAHL TRETEN", _wand("s", 6.7, 2.75) + Vector3(0, 0, -0.03), Vector3(0, 0, -1), 0.0028, Color(0.9, 0.86, 0.7, 0.8), "email")
