@@ -4335,16 +4335,27 @@ func teste_lichtblick(b: Bunker) -> void:
 		if (l as Light3D).visible and b.licht.lampe_bei((l as Node3D).global_position, 0.3) == l:
 			fern = l
 	pruefe(fern != null, "Lampenschläger sieht Lampen in abgeschalteten Bereichen")
-	# in Reichweite einer Lampe des Nachbarbereichs geht er an (Waffe und Zombies nehmen dessen Licht an)
-	var west: Rect2 = BunkerPlan.raum("stollen_west").rechteck
-	# Schachthalle, am Stollen zur Brecherhalle: so nah an der Öffnung, dass dessen Lampen hereinreichen (Lichtinseln)
-	for schritt in 8:
-		sp.global_position = Vector3(west.end.x + 0.15 + schritt * 0.15, 0.05, west.get_center().y)
-		if lb._in_reichweite(BunkerPlan.BRECHER, sp.global_position):
-			break
-	pruefe(BunkerPlan.bereich_von(sp.global_position) == BunkerPlan.EINGANG and lb._in_reichweite(BunkerPlan.BRECHER, sp.global_position),
-		"am Stollen zur Brecherhalle reichen dessen Lampen herein")
-	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.BRECHER), 1.0), "Bereich in Lampenreichweite ist an")
+	# in Reichweite einer Lampe des Nachbarbereichs geht er an (Waffe und Zombies nehmen dessen Licht an): eine Stelle
+	# in der Schachthalle suchen, an die Lampen eines Nachbarn hereinreichen (Lichtinseln: das sind nicht viele)
+	var halle: Rect2 = BunkerPlan.raum("eingang").rechteck
+	var nachbar := -1
+	for nb in BunkerPlan.NAMEN.size():
+		if nb == BunkerPlan.EINGANG or BunkerPlan.abstand(BunkerPlan.EINGANG, nb) != 1:
+			continue
+		for gx in int(halle.size.x) + 1:
+			for gz in int(halle.size.y) + 1:
+				var p := Vector3(halle.position.x + gx, 0.05, halle.position.y + gz)
+				if nachbar < 0 and BunkerPlan.bereich_von(p) == BunkerPlan.EINGANG and lb._in_reichweite(nb, p):
+					nachbar = nb
+					sp.global_position = p
+	pruefe(nachbar >= 0, "in der Schachthalle reichen Lampen eines Nachbarbereichs herein")
+	if nachbar >= 0:
+		sp.set_physics_process(false)   # nah an der Wand: nicht wegschieben lassen, nicht fallen
+		sp.velocity = Vector3.ZERO
+		sp.reset_physics_interpolation()
+		pruefe(await warte_bis(func(): return lb.an(nachbar), 1.0), "Bereich in Lampenreichweite ist an (%s, %s, wach %s)" % [
+			BunkerPlan.NAMEN[nachbar], sp.global_position, b.raumschlaf.ist_wach(nachbar)])
+		sp.set_physics_process(true)
 	lb.alle_an()
 	pruefe(await warte_bis(func(): return lb.an(BunkerPlan.KAUE), 0.5) and lb.erzwungen(), "alle_an schaltet für die Spiegelungssonden alle wachen Bereiche ein")
 	pruefe(not b.raumschlaf.ist_wach(BunkerPlan.REAKTOR) and not lb.an(BunkerPlan.REAKTOR), "schlafende Bereiche (Raumschlaf) bleiben auch dann dunkel")
