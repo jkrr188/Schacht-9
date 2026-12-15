@@ -68,6 +68,8 @@ extends SceneTree
 ##            meister=kristallmantel,kammerton (Meisterstücke: Zeichen am Ärmel) · druse=1 (die Drusen der Grube brechen)
 ##            kanal=12 (im Wetterkanal, kanalblick=gier:nick) · alarm=3 (Wachanlage scharf, Sekunden) · warte=4 (Wahlschalter)
 ##            werfer=2 (Wasserwerfer spritzt, Sekunden; werferblick=90:-8 = der Spieler steht selbst am Rohr)
+##            bahn=4 (Schießbahn der Waffenkammer läuft so viele Sekunden; bahnliste=1 füllt die Bestenliste,
+##            bahnalle=1 stellt danach alle Scheiben auf, zwei davon als Kumpel)
 ##            telefon=lohnhalle (vor das Telefon des Raums, es klingelt; telefon=lohnhalle:ohr hebt ab, Untertitel läuft;
 ##            telefonweite=1.6) · kamera=0.6 (vor einen Kameraschirm der Zeche, Gestalt so weit heran; kameraweite=1.2)
 ##            fernschreiben=1 (vor den Fernschreiber, er druckt; fernschreiben=2 liest es auch)
@@ -555,7 +557,7 @@ func _init() -> void:
 				kind._gezeigt = -1.0   # gleich auf dem echten Stand, nicht hinterherlaufend
 		if String(wahl.chor) != "funk" or wahl.has("funk"):
 			c.funk(String(wahl.get("funk", "turbine")))
-	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte") or wahl.has("werfer")):
+	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte") or wahl.has("werfer") or wahl.has("bahn")):
 		await _werk_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("telefon") or wahl.has("kamera") or wahl.has("fernschreiben")):
 		await _verwaltung_zeigen(szene as Bunker, spieler, wahl)
@@ -1406,6 +1408,24 @@ func _werk_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
 		var bis := Time.get_ticks_msec() + int(float(wahl.werfer) * 1000.0)
 		while Time.get_ticks_msec() < bis:
 			await process_frame
+	if wahl.has("bahn"):
+		var sb: Schiessbahn = bunker.anker.schiessbahn
+		if wahl.has("bahnliste"):
+			for e: Array in [[465, 6], [430, 4], [365, 5], [290, 3], [215, 2]]:
+				Werk.bahn_eintragen(sb.liste, e[0], e[1])
+			sb._liste_zeigen()
+		sb.wurf_fest = 7
+		sb.starten()
+		sb.zeit = 0.0
+		var bis := Time.get_ticks_msec() + int(float(wahl.bahn) * 1000.0)
+		while Time.get_ticks_msec() < bis:
+			await process_frame
+		if wahl.has("bahnalle"):
+			sb.set_physics_process(false)
+			for s in sb.scheiben:
+				s.hoch("kumpel" if s.nummer in [2, 7] else "zombie", 99.0)
+			for i in 20:
+				await process_frame
 	if wahl.has("warte"):
 		(bunker.anker.grubensteuerung as Grubensteuerung).waehlen(int(wahl.warte))
 	if wahl.has("alarm"):

@@ -4,9 +4,18 @@ extends Zechenbau
 ## Bunkers. Die runde Tresortür steht offen an ihrem Bock, sobald der Werkschutz drei Sicherungen bekommen hat. Innen
 ## die Waffenwand unter Bernsteinlicht, Gestelle, die Munitionskiste, der Koffer mit den Resonanzkernen, das Sturmgewehr
 ## an der Wand. In einem Gitter liegen noch die Lohntüten der dritten Sohle.
+## Die Nordhälfte ist die Schießbahn des Werkschutzes (Werk: Schiessbahn): Schützenstand mit drei Ständen quer im Raum,
+## dahinter neun Klappscheiben, zwei Hochblenden, die Anzeigetafel und der Kugelfang an der Ostwand.
 ## 16,8 × 16,8 m, 4,4 m hoch. Tür: Westen (Werkschutz).
 
 const TRESOR_Z := -37.0      ## Scharnierbock der Tresortür an der Westwand (südlich der Tür)
+const STAND_X := 50.0        ## Kante des Schützenstands (dort steht der Schütze, die Bahn liegt nach Osten)
+const BAHNEN := [-45.9, -43.6, -41.3]   ## z der drei Bahnen (südlich davon frei: Einstieg an der Ostwand)
+const ZIELE_X := [54.6, 57.0, 59.4]     ## Entfernungen der Klappscheiben …
+const ZIELE_Z := [-0.6, 0.6, 0.0]       ## … und ihr Versatz quer zur Bahn
+const BLENDEN_X := [52.6, 56.3]         ## Hochblenden unter der Decke
+
+var _blendlicht: StandardMaterial3D      ## Lichtleisten der Blenden (hängen mit dem Spot der mittleren Bahn am Netz)
 
 
 func alles() -> void:
@@ -15,6 +24,7 @@ func alles() -> void:
 	_waffenwand()
 	_ausgabe()
 	_lohngeld()
+	_schiessbahn()
 	_licht()
 
 
@@ -39,22 +49,50 @@ func _waffenwand() -> void:
 	_glimmen(mitte + Vector3(0, 0.5, 1.4), Color(1.0, 0.72, 0.4), 3.4, 9.0)
 	_schild("WAFFENKAMMER", _wand("n", 8.4, 3.85) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0055, Color(0.85, 0.82, 0.72, 0.8), "schablone")
 	_schild("AUSGABE NUR AN BEFUGTE", _wand("n", 8.4, 3.36) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0026, Color(0.9, 0.86, 0.7, 0.7), "email")
-	for z: float in [-45.4, -42.4]:
-		_gestell(Vector3(_r.end.x - 0.17, _y, z), -90.0)
-	_gestell(Vector3(58.2, _y, _r.end.y - 0.17), 180.0)
+	for x: float in [55.4, 58.2]:
+		_gestell(Vector3(x, _y, _r.end.y - 0.17), 180.0)
 
 
-## Ausgabe: Sturmgewehr an der Ostwand, Munitionskiste an der Südwand, Koffer mit Resonanzkernen an der Nordwand,
-## Tisch in der Mitte mit einer Stahlkiste.
+## Ausgabe: Sturmgewehr an der Ostwand, Munitionskiste und Koffer mit Resonanzkernen an der Südwand (die Nordhälfte
+## ist Schießbahn).
 func _ausgabe() -> void:
 	bunker.wandkauf("sturmgewehr", _wand("o", 12.8), Vector3(-1, 0, 0))
 	_munitionskiste(_wand("s", 5.6), Vector3(0, 0, -1))
-	_granatkiste(_wand("n", 14.6), Vector3(0, 0, 1), "kern")
-	var tisch := Vector3(53.2, _y, -39.4)
-	bau.block(tisch + Vector3(0, 0.45, 0), Vector3(3.4, 0.9, 1.6), Stoffe.metall(Color(0.22, 0.24, 0.22), 0.6, 0.6))
-	_req("kiste_stahl", tisch + Vector3(-0.6, 0.9, -0.2), 5.0, {}, false)
-	_req("munitionsdose", tisch + Vector3(0.9, 0.9, 0.3), -12.0, {}, false)
-	_strahler(tisch + Vector3(0, _raum.hoehe - 0.3, 0), tisch + Vector3(0, 0.9, 0), 7.0, 40.0, Color(1.0, 0.9, 0.75))
+	_granatkiste(_wand("s", 7.9), Vector3(0, 0, -1), "kern")
+	_strahler(Vector3(52.0, _y + _raum.hoehe - 0.3, -33.0), Vector3(51.8, _y + 0.9, -31.2), 6.0, 44.0, Color(1.0, 0.9, 0.75))
+
+
+## Schießbahn: Schützenstand quer im Raum (Blick nach Osten), neun Klappscheiben, zwei Hochblenden mit Lichtleisten,
+## Anzeigetafel an der ersten Blende, Kugelfang an der Ostwand, Ampel auf einer Trennwand, Bestentafel an der Nordwand.
+## Die Logik ist die Schiessbahn (werk/schiessbahn.gd, Anker „schiessbahn“).
+func _schiessbahn() -> void:
+	var mitte: float = BAHNEN[1]
+	var zur_bahn := Basis(Vector3.UP, deg_to_rad(90.0))    # +z des Modells zeigt nach Osten (zur Bahn)
+	var zum_schuetzen := Basis(Vector3.UP, deg_to_rad(-90.0))
+	var stand := Vector3(STAND_X, _y, mitte)
+	_req("schuetzenstand", stand, 90.0, {}, true, Vector3.ONE, AABB(Vector3(-3.45, 0, 0), Vector3(6.9, 0.95, 0.56)))
+	for k: float in [-3.45, -1.15, 1.15, 3.45]:
+		bau.kollision(Transform3D(zur_bahn, stand + zur_bahn * Vector3(k, 0.95, 0.08)), Vector3(0.12, 1.9, 1.45))
+	_req("kugelfang", Vector3(_r.end.x, _y, mitte), -90.0, {}, true, Vector3.ONE, AABB(Vector3(-3.45, 0, 0), Vector3(6.9, 3.4, 1.22)))
+	for i in 3:
+		_schild(str(i + 1), Vector3(_r.end.x - 0.93, _y + 3.15, BAHNEN[i]), Vector3(-1, 0, 0), 0.0036, Color(0.95, 0.75, 0.2, 0.9), "schablone")
+	_blendlicht = Stoffe.leucht(Color(1.0, 0.86, 0.66), 2.0)
+	for x: float in BLENDEN_X:
+		_req("blende", Vector3(x, _y + _raum.hoehe, mitte), -90.0, {"leucht-blende": _blendlicht}, false)
+	var ziele: Array[Transform3D] = []
+	for i in 3:
+		for j in 3:
+			ziele.append(Transform3D(zum_schuetzen, Vector3(ZIELE_X[j], _y, BAHNEN[i] + ZIELE_Z[j])))
+	var tafel := Transform3D(zum_schuetzen, Vector3(BLENDEN_X[0] - 0.2, _y + _raum.hoehe - 0.8, mitte))
+	var pult := Transform3D(zum_schuetzen, stand + Vector3(0.3, 0.95, 0.75))
+	var ampel := Transform3D(zum_schuetzen, stand + zur_bahn * Vector3(-1.15, 1.95, 0.08))
+	var liste := Transform3D(Basis.IDENTITY, _wand("n", 1.7, 1.25))
+	Schiessbahn.new().aufbauen(bunker, bau, ziele, pult, tafel, ampel, liste, Bunker.ebene_von(BunkerPlan.WAFFENKAMMER))
+	# Linien auf dem Boden: Schützenlinie und die Grenzen der Bahnen
+	var gelb := Stoffe.farbe(Color(0.75, 0.55, 0.12), 0.7)
+	for z: float in [mitte - 3.45, mitte - 1.15, mitte + 1.15, mitte + 3.45]:
+		bau.block(Vector3((STAND_X + 0.6 + _r.end.x - 1.25) / 2.0, _y + 0.004, z), Vector3(_r.end.x - 1.25 - STAND_X - 0.6, 0.008, 0.06), gelb, false, 0.0, false)
+	_schild("SCHIESSBAHN · NUR MIT GEHÖRSCHUTZ", _wand("n", 1.7, 2.75) + Vector3(0, 0, 0.03), Vector3(0, 0, 1), 0.0024, Color(0.9, 0.86, 0.7, 0.8), "email")
 
 
 ## Hinter einem Gitter in der Südwestecke: Regal mit den Lohntüten der dritten Sohle, nie ausgezahlt.
@@ -90,9 +128,24 @@ func _gestell(ort: Vector3, drehung: float) -> void:
 			w.rotation_degrees.z = 75.0
 
 
+## Licht: Neon nur noch im Eingang und vor der Ausgabe; die Bahn bekommt drei Spots vom Stand aus (der mittlere mit
+## Schatten, die einzige Schattenlampe des Raums) und Lichtleisten unter den Blenden, die mit am Netz hängen.
 func _licht() -> void:
 	var h: float = _raum.hoehe
-	for p: Vector2 in [Vector2(49.0, -43.0), Vector2(57.4, -43.0), Vector2(49.0, -35.0), Vector2(57.4, -35.0)]:
-		licht.neonroehre(Vector3(p.x, _y + h - 0.3, p.y), true, p == Vector2(49.0, -43.0), false, true, Color(1.0, 0.9, 0.75), 3.4, 12.0)
-	licht.notlampe(_wand("o", 3.0, 2.8) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0))
+	for p: Vector2 in [Vector2(47.0, -43.0), Vector2(47.0, -35.0), Vector2(56.5, -34.0)]:
+		licht.neonroehre(Vector3(p.x, _y + h - 0.3, p.y), true, false, p.y < -40.0, true, Color(1.0, 0.9, 0.75), 2.8, 11.0)
+	for i in 3:
+		var z: float = BAHNEN[i]
+		_strahler(Vector3(STAND_X + 1.0, _y + h - 0.25, z), Vector3(57.4, _y + 0.9, z), 7.5, 24.0, Color(1.0, 0.9, 0.74), true, i == 1,
+			_blendlicht if i == 1 else null)
+	_strahler(Vector3(BLENDEN_X[1] + 0.3, _y + h - 0.85, BAHNEN[1]), Vector3(_r.end.x - 0.6, _y + 1.2, BAHNEN[1]), 7.5, 75.0,
+		Color(1.0, 0.82, 0.6), true, false)
+	# warmes Licht über dem Schützenstand: die Stände, das Pult, die Ablage
+	for z: float in [BAHNEN[0] + 1.15, BAHNEN[1] + 1.15]:
+		_hallenlampe(Vector3(STAND_X - 0.2, _y + 3.0, z), false, false, 4.5, 75.0)
+	_leuchtband(Vector3(STAND_X + 0.55, _y + 0.86, BAHNEN[0] - 1.1), Vector3(STAND_X + 0.55, _y + 0.86, BAHNEN[2] + 1.1),
+		Stoffe.leucht(Color(1.0, 0.7, 0.35), 1.4), 0.025)
+	# Bilderleuchte der Bestentafel
+	_strahler(_wand("n", 1.7, 2.6) + Vector3(0, 0, 0.45), _wand("n", 1.7, 1.75), 2.5, 50.0, Color(1.0, 0.86, 0.62))
+	licht.notlampe(_wand("o", 14.5, 2.8) + Vector3(-0.07, 0, 0), Vector3(-1, 0, 0))
 	_kabelbahn(_ort(0, h - 0.35, 0.5), _ort(-0.001, h - 0.35, 0.5))

@@ -29,7 +29,7 @@ Der Schacht bleibt, alles andere ist neu (`BunkerPlan.RAEUME` mit `etage = 1`, M
 | Fernmeldezentrale | `FUNK` | `Fernmelde` | Dielen, Handvermittlung hinter Glas, Fernschreiber, acht Schirme mit Regiepult, Röhrensender |
 | Wetterwarte | `LUEFTUNG` | `Wetterwarte` | 10 m hohe Halle, Hauptgrubenlüfter (dreht mit Strom), Bunkerlüfter, Filterbänke, Bude des Wettermanns |
 | Werkschutz | `WERKSCHUTZ` | `Werkschutz` | Sichtbeton mit Unterzügen, drei Arrestzellen, Wache hinter Panzerglas, Brustwehren und Wasserwerfer vor der Waffenkammer |
-| Waffenkammer | `WAFFENKAMMER` | `Waffenkammer` | alter Lohntresor mit runder Tür, Waffenwand, Ausgabe, Gitter mit den Lohntüten der dritten Sohle |
+| Waffenkammer | `WAFFENKAMMER` | `Waffenkammer` | alter Lohntresor mit runder Tür, Waffenwand, Ausgabe an der Südwand, Gitter mit den Lohntüten der dritten Sohle; Nordhälfte Schießbahn mit Klappscheiben |
 
 Vier Bereiche teilen ihre Render-Ebene mit einem Bereich der Kristallgrube (`BunkerPlan.TEILT`: Lohnhalle/Kaue,
 Wagenhalle/Stollen, Werkschutz/Stimmlabor, Grubenwehr/Turbine). Der Raumschlaf ordnet Knoten nach Ebene **und Höhe**
@@ -90,9 +90,22 @@ ohne Ort (sie schlafen nicht mit ihrem Raum), ihre Modelle und Kaufpunkte hänge
   Shader (Kern und Sprühkegel), Nebel entlang des Strahls, Gischt an der Wand, Suchscheinwerfer mit Schatten nur, solange
   jemand oben steht. Modelle in `blender/bunker/zeche_raeume.py` (auch Brustwehr, Wachkameras, Wandflutlicht, Wappen,
   Schlüsselbrett), Klänge in `klang/zecheklang.gd` (`backen.gd -- zeche`: strahl, pumpe, aus, fuellen, klatschen).
+- **Schießbahn in der Waffenkammer** (`Schiessbahn`, `werk/schiessbahn.gd`, `bunker.anker.schiessbahn`, Paket 9): Schützenstand
+  quer im Raum (`Waffenkammer.STAND_X`, drei Stände auf `BAHNEN`), neun `Klappscheibe`n (`werk/klappscheibe.gd`, Ebene 4 wie
+  `Schiessding`, Haken `beschossen`; Kopf ab `KOPF_AB` über der Achse), zwei Hochblenden mit Lichtleisten, Anzeigetafel (Zeit,
+  Punkte, Bestwert, Lampen Silber/Gold), Ampel, Kugelfang an der Ostwand, Bestentafel an der Nordwand. Am Startpult kostet ein
+  Durchgang `BAHN_PREIS` Punkte; nach `BAHN_VORLAUF` s Countdown klappen `BAHN_DAUER` s lang Scheiben hoch, immer schneller
+  (`Werk.bahn_takt`) und kürzer (`bahn_offen`), etwa jede fünfte ist ein Kumpel (`BAHN_KUMPEL_ANTEIL`, nie zwei zugleich,
+  `bahn_naechste`). Wertung `bahn_wertung`: Rumpf/Kopf, flinke Treffer mehr, Kumpel kostet. Ab `BAHN_SILBER` fällt ein
+  Rohkristall aus dem Pult, ab `BAHN_GOLD` zwei (`bahn_lohn`, je Welle höchstens zwei, `lohn_welle`/`lohn_gezahlt`), die
+  Bestenliste hält `BAHN_LISTE` Ergebnisse der Partie (`bahn_eintragen`). Die Glocke ist laut (`Tarnung.laerm`), Treffer aller
+  Spieler zählen; braucht Strom. Tests würfeln fest (`wurf_fest`). Modelle in `zeche_raeume.py` (klappscheibe_fuss/_zombie/
+  _kumpel, kugelfang, schuetzenstand, bahnpult, blende, bahntafel, bahnampel, bestentafel), Klänge klapp, fall, ping, glocke,
+  summer.
 - Klänge in `klang/maschinenklang.gd`: `sirene`, `wecker`, `stellmotor`, `kriechen`.
 - Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5`, `alarm=3` (Wachanlage scharf), `warte=7` (Wahlschalter),
-  `werfer=1.5` (spritzt leer nach Westen) bzw. `werfer=1.5 werferblick=90:-10` (der Spieler steht selbst am Rohr).
+  `werfer=1.5` (spritzt leer nach Westen) bzw. `werfer=1.5 werferblick=90:-10` (der Spieler steht selbst am Rohr),
+  `bahn=2 bahnalle=1 bahnliste=1` (Schießbahn läuft, alle Scheiben oben, Bestenliste gefüllt).
 
 ## Rüstwerk (Grubenwehr)
 
@@ -171,7 +184,8 @@ der Zeche liegt erreichbar am Navigationsnetz. `teste_werk`: Wahlschalter, Lampe
 wieder auf, Schlagwetter tötet und gilt einmal je Welle, ohne Strom geht nichts; Alarm, die Anlage erschießt einen
 Zombie ohne Punkte; Wasserwerfer (`_teste_wasserwerfer`, einzeln `nur=wasserwerfer_allein`): aufsteigen, Rohr folgt
 dem Blick, Strahl drückt einen Zombie zurück und verletzt aus der Nähe ohne Punkte, Tank leer, füllen, ohne Strom still,
-absteigen; Leiter hoch in den Kanal, unsichtbar, über der Grubenwarte wieder hinab. Ohne Szene:
+absteigen; Schießbahn (`_teste_schiessbahn`, einzeln `nur=schiessbahn_allein`): Strom, Start für Punkte, Countdown, Kopf
+vom Stand frei zu treffen, Kumpel kostet, Gold-Lohn einmal je Welle, Bestenliste; Leiter hoch in den Kanal, unsichtbar, über der Grubenwarte wieder hinab. Ohne Szene:
 `teste_werk` in `tests/test_logik.gd` (Weg des Kanals über allen Decken, Ausstiege, Kriechen, Regeln). `teste_verwaltung`
 (Ablauf): Telefon klingelt, abheben, Untertitel, Punkte, verpasst; Durchsage; Fernschreiber druckt und wird gelesen;
 Kamera mit Gestalt und „kein Signal“; Lohnbuchhalter zieht ab und gibt zurück. Betriebsführer in

@@ -2,6 +2,8 @@
 
 Werkschutz: Brustwehr (Betonfertigteil mit Panzerschild), Wasserwerfer des alten Werkschutzes (Stand, Drehteil, Rohr),
 Wassertank mit Schauglas, Überwachungskamera (Halter und Kopf), Wandflutlicht, Schlüsselbrett, Wappen.
+Waffenkammer: Schießbahn mit Klappscheiben (Fuß, Zombie, Kumpel), Kugelfang, Schützenstand mit Startpult, Hochblende,
+Anzeigetafel, Ampel und Bestentafel.
 
 Achsen wie überall im Bausatz: Blender x = Godot x, Blender −y = Godot +z (Vorderseite), z = oben. Wandstücke haben den
 Ursprung an der Wand (Unterkante) und reichen nach −y in den Raum. Bewegliche Teile sind eigene Modelle.
@@ -14,7 +16,7 @@ import math
 from stoffe import *  # noqa: F401,F403
 from stoffe import modell
 from werkzeug import Modell, Stoff
-from zeche import EMAIL, NIET, WARTE, WARTE_DUNKEL, _instrument, _nieten, _warnfeld
+from zeche import EICHE, EICHE_DUNKEL, EMAIL, NIET, TAFEL, WARTE, WARTE_DUNKEL, _instrument, _nieten, _warnfeld
 
 BETON_WEHR = Stoff("beton-wehr", (0.43, 0.43, 0.4), 0.9)              # Fertigteil, heller als die Wände
 BETON_ALT = Stoff("beton-alt", (0.32, 0.32, 0.3), 0.95)
@@ -30,6 +32,21 @@ WERFERGLAS = Stoff("leucht-werfer", (0.92, 0.95, 1.0), 0.3, 0.0, 2.4)
 KAMERA_LED = Stoff("leucht-kamera", (1.0, 0.12, 0.06), 0.3, 0.0, 2.0)
 RIFFELBLECH = Stoff("stahl-riffel", (0.4, 0.41, 0.4), 0.55, 0.35)
 SCHILDLACK = Stoff("lack-email-blau", (0.08, 0.15, 0.32), 0.3, 0.1)
+SAND = Stoff("farbe-sand", (0.55, 0.46, 0.32), 1.0)
+DAEMM = Stoff("stoff-daemm", (0.3, 0.31, 0.28), 1.0)                      # Schallschluckplatten der Stände
+SCHEIBENLACK = Stoff("lack-scheibe", (0.74, 0.7, 0.6), 0.7, 0.0)           # Kreideweiß der Klappscheiben
+TREFFERROT = Stoff("lack-trefferrot", (0.62, 0.08, 0.05), 0.6, 0.0)
+KUMPELBLAU = Stoff("lack-kumpelblau", (0.16, 0.3, 0.55), 0.6, 0.0)
+HELMGELB = Stoff("lack-helmgelb", (0.9, 0.66, 0.12), 0.5, 0.0)
+BLENDEHOLZ = Stoff("holz-blende", (0.36, 0.24, 0.13), 0.7)
+BLENDELICHT = Stoff("leucht-blende", (1.0, 0.86, 0.66), 0.3, 0.0, 1.8)
+PULTKNOPF = Stoff("leucht-pultknopf", (1.0, 0.2, 0.08), 0.3, 0.0, 1.6)
+AMPEL_ROT = Stoff("leucht-ampelrot", (1.0, 0.16, 0.06), 0.3, 0.0, 2.0)
+AMPEL_GELB = Stoff("leucht-ampelgelb", (1.0, 0.7, 0.12), 0.3, 0.0, 2.0)
+AMPEL_GRUEN = Stoff("leucht-ampelgruen", (0.3, 1.0, 0.35), 0.3, 0.0, 2.0)
+MEDAILLE_SILBER = Stoff("leucht-silber", (0.82, 0.86, 0.92), 0.3, 0.0, 1.4)
+MEDAILLE_GOLD = Stoff("leucht-gold", (1.0, 0.74, 0.26), 0.3, 0.0, 1.4)
+TAFELLICHT = Stoff("leucht-bestenlampe", (1.0, 0.86, 0.6), 0.3, 0.0, 2.0)
 
 
 # --- Werkschutz ------------------------------------------------------------------------------------------------------
@@ -350,3 +367,252 @@ def wappen():
     m.kasten((0.02, 0.02, 0.22), (0, -0.06, 0.86), MESSING, 0.004, boden=True)
     m.kasten((0.06, 0.02, 0.02), (0.03, -0.06, 0.88), MESSING, 0.003)
     m.fertig(verdeckung=0.3, wand=0.0, weite=0.2)
+
+
+# --- Waffenkammer: Schießbahn ------------------------------------------------------------------------------------------
+
+@modell
+def klappscheibe_fuss():
+    """Fuß einer Klappscheibe (Ursprung Mitte unten, Schütze vorn = −y): Kasten mit Klappwerk und Feder, davor ein
+    schräges Prallblech, das den Mechanismus vor Treffern schützt. Die Scheibe (klappscheibe_zombie/_kumpel) sitzt
+    auf der Achse bei z = 0,3 und klappt nach hinten (+y) um."""
+    m = Modell("klappscheibe_fuss")
+    m.kasten((0.62, 0.34, 0.24), (0, 0.06, 0.0), STANDGRAU, 0.012, boden=True)
+    m.kasten((0.66, 0.38, 0.03), (0, 0.06, 0.0), STAHL_DUNKEL, 0.004, boden=True)
+    for sx in (-1, 1):
+        m.kasten((0.04, 0.12, 0.14), (sx * 0.24, 0.0, 0.22), STAHL_DUNKEL, 0.006, boden=True)
+        m.zylinder(0.035, 0.05, (sx * 0.24, 0.0, 0.3), STAHL, 12, dreh=(0, 90, 0))
+    m.zylinder(0.02, 0.5, (-0.25, 0.0, 0.3), STAHL, 8, dreh=(0, 90, 0))
+    # Zugfeder und Hubmagnet hinten
+    m.rohr([(0.12, 0.2, 0.12), (0.12, 0.2, 0.26)], 0.03, SCHWARZ, 10)
+    for k in range(5):
+        m.ring(0.03, 0.006, (-0.12, 0.21, 0.12 + k * 0.03), STAHL_HELL, 10, 4)
+    m.rohr([(0.28, 0.22, 0.06), (0.4, 0.4, 0.0)], 0.012, GUMMI, 6)
+    # Prallblech vorn, schräg nach hinten geneigt (bis 0,42 m)
+    m.kasten((0.8, 0.02, 0.5), (0, -0.2, 0.0), PANZER, 0.004, dreh=(-28, 0, 0), boden=True)
+    _nieten(m, (-0.36, -0.235, 0.08), (0.36, -0.235, 0.08), 0.12, 0.01, STAHL)
+    m.kasten((0.8, 0.02, 0.06), (0, -0.26, 0.0), LACK_GELB, 0.0, dreh=(-28, 0, 0), boden=True)
+    # Einschläge im Prallblech
+    for x, z in ((-0.2, 0.25), (0.05, 0.32), (0.26, 0.2), (-0.31, 0.36)):
+        m.zylinder(0.018, 0.006, (x, -0.33 + z * 0.2, z), STAHL_HELL, 8, dreh=(62, 0, 0), fase=0.0)
+    m.fertig(verdeckung=0.5, weite=0.3)
+
+
+def _scheibe(m: Modell, umriss, lack: Stoff, loecher) -> None:
+    """Stahlscheibe mit Lack davor (Umriss in x/Höhe über der Achse) und zwei Laschen hinunter zur Achse."""
+    m.platte(umriss, 0.018, (0, 0.012, 0.0), PANZER, dreh=(90, 0, 0), fase=0.003)
+    innen = [(x * 0.95, 0.03 + z * 0.97) for x, z in umriss]
+    m.platte(innen, 0.004, (0, -0.006, 0.0), lack, dreh=(90, 0, 0), fase=0.0)
+    for sx in (-1, 1):
+        m.kasten((0.05, 0.02, 0.3), (sx * 0.12, 0.03, -0.02), STAHL_DUNKEL, 0.004, boden=True)
+        m.zylinder(0.03, 0.06, (sx * 0.12, 0.0, 0.0), STAHL, 10, dreh=(0, 90, 0))
+    m.kasten((0.04, 0.02, 0.9), (0, 0.032, 0.1), STAHL_DUNKEL, 0.004, boden=True)
+    for x, z in loecher:
+        m.zylinder(0.012, 0.004, (x, -0.011, z), SCHWARZ, 8, dreh=(90, 0, 0), fase=0.0)
+
+
+@modell
+def klappscheibe_zombie():
+    """Klappscheibe „Zombie“ (Ursprung = Klappachse, Schütze vorn = −y): Stahlschnitt eines gebückten Untoten mit
+    ausgestreckten Armen in Kreideweiß, Rumpf 0,06–1,0 m über der Achse, Kopfscheibe mit rotem Ring (Mitte 1,15 m,
+    Radius 0,15 m), Einschusslöcher."""
+    m = Modell("klappscheibe_zombie")
+    umriss = [(-0.2, 0.06), (0.2, 0.06), (0.24, 0.42), (0.3, 0.68), (0.5, 0.6), (0.6, 0.64), (0.62, 0.72), (0.44, 0.82),
+              (0.28, 0.9), (0.1, 0.96), (0.07, 1.02), (-0.07, 1.02), (-0.1, 0.96), (-0.28, 0.9), (-0.5, 0.86),
+              (-0.62, 0.9), (-0.64, 0.82), (-0.46, 0.74), (-0.3, 0.66), (-0.24, 0.42)]
+    _scheibe(m, umriss, SCHEIBENLACK, [(-0.08, 0.5), (0.11, 0.62), (0.02, 0.33), (-0.15, 0.78), (0.4, 0.7)])
+    m.zylinder(0.15, 0.018, (0, 0.012, 1.15), PANZER, 28, dreh=(90, 0, 0), fase=0.003)
+    m.zylinder(0.142, 0.004, (0, -0.006, 1.15), TREFFERROT, 28, dreh=(90, 0, 0), fase=0.0)
+    m.zylinder(0.09, 0.004, (0, -0.009, 1.15), SCHEIBENLACK, 24, dreh=(90, 0, 0), fase=0.0)
+    m.zylinder(0.03, 0.004, (0, -0.012, 1.15), TREFFERROT, 12, dreh=(90, 0, 0), fase=0.0)
+    # gemalte Rippen und Augenhöhlen (dunkel), damit die Silhouette nach Untotem aussieht
+    for k in range(3):
+        m.kasten((0.22 - k * 0.03, 0.003, 0.025), (0, -0.01, 0.62 + k * 0.09), STAHL_DUNKEL, 0.0)
+    for sx in (-1, 1):
+        m.zylinder(0.022, 0.003, (sx * 0.05, -0.013, 1.18), SCHWARZ, 10, dreh=(90, 0, 0), fase=0.0)
+    m.fertig(verdeckung=0.25, boden=False, weite=0.2)
+
+
+@modell
+def klappscheibe_kumpel():
+    """Klappscheibe „Kumpel“ (Ursprung = Klappachse, Schütze vorn = −y): ein Bergmann mit erhobenen Händen in Blau,
+    gelber Helm mit Lampe. Wer ihn trifft, verliert Punkte."""
+    m = Modell("klappscheibe_kumpel")
+    rechts = [(0.2, 0.06), (0.24, 0.5), (0.3, 0.76), (0.36, 0.86), (0.47, 1.3), (0.45, 1.38), (0.37, 1.38), (0.33, 1.3),
+              (0.24, 0.98), (0.1, 0.97), (0.07, 1.02)]
+    links = [(-x, z) for x, z in reversed(rechts)]
+    _scheibe(m, rechts + links, KUMPELBLAU, [(0.33, 1.1), (-0.12, 0.3)])
+    m.zylinder(0.15, 0.018, (0, 0.012, 1.15), PANZER, 28, dreh=(90, 0, 0), fase=0.003)
+    m.zylinder(0.142, 0.004, (0, -0.006, 1.15), SCHEIBENLACK, 28, dreh=(90, 0, 0), fase=0.0)
+    # Helm mit Krempe und Lampe
+    m.platte([(-0.17, 1.2), (0.17, 1.2), (0.15, 1.27), (0.08, 1.33), (-0.08, 1.33), (-0.15, 1.27)], 0.01,
+             (0, -0.008, 0.0), HELMGELB, dreh=(90, 0, 0), fase=0.0)
+    m.kasten((0.4, 0.012, 0.03), (0, -0.014, 1.19), HELMGELB, 0.0)
+    m.zylinder(0.03, 0.006, (0, -0.02, 1.26), AMPEL_GELB, 12, dreh=(90, 0, 0), fase=0.0)
+    # Hosenträger und Reflexstreifen
+    for sx in (-1, 1):
+        m.kasten((0.03, 0.003, 0.4), (sx * 0.1, -0.011, 0.55), HELMGELB, 0.0, boden=True)
+    m.kasten((0.4, 0.003, 0.03), (0, -0.011, 0.32), LACK_WEISS, 0.0)
+    m.fertig(verdeckung=0.25, boden=False, weite=0.2)
+
+
+@modell
+def kugelfang():
+    """Kugelfang an der Stirnwand der Schießbahn (Ursprung Wand/Unterkante, 6,9 m breit, 3,4 m hoch, ragt 1,2 m nach
+    −y): schräge Stahllamellen zwischen Doppel-T-Trägern, unten ein Sandwall mit Holzbohle, oben eine Haube, die
+    Bahngrenzen gelb markiert."""
+    m = Modell("kugelfang")
+    b, h = 6.9, 3.4
+    m.kasten((b, 0.05, h), (0, -0.025, 0.0), STAHL_DUNKEL, 0.004, boden=True)
+    for x in (-b / 2 + 0.08, -1.15, 1.15, b / 2 - 0.08):
+        m.kasten((0.16, 0.02, h), (x, -0.3, 0.0), STANDGRAU, 0.004, boden=True)
+        m.kasten((0.02, 0.5, h), (x, -0.3, 0.0), STANDGRAU, 0.003, boden=True)
+        m.kasten((0.16, 0.02, h), (x, -0.55, 0.0), STANDGRAU, 0.004, boden=True)
+    for k in range(10):
+        z = 0.95 + k * 0.24
+        m.kasten((b - 0.2, 0.36, 0.015), (0, -0.25, z), STANDGRAU, 0.003, dreh=(-38, 0, 0))
+    # Haube oben
+    m.kasten((b, 0.9, 0.03), (0, -0.45, h - 0.12), STAHL_DUNKEL, 0.004, dreh=(12, 0, 0))
+    m.kasten((b, 0.03, 0.3), (0, -0.88, h - 0.4), STANDGRAU, 0.004, boden=True)
+    _warnfeld(m, 0.0, -0.9, h - 0.22, b - 0.1, 0.12, 30)
+    # Sandwall mit Bohle
+    m.platte([(-1.2, 0.0), (0.0, 0.0), (0.0, 0.95), (-0.35, 0.92), (-0.8, 0.5)], b - 0.1, (-(b - 0.1) / 2, 0, 0), SAND,
+             dreh=(90, 0, 90), fase=0.03)
+    m.kasten((b - 0.1, 0.06, 0.24), (0, -1.22, 0.0), HOLZ_DUNKEL, 0.01, boden=True)
+    # Bahngrenzen: gelbe Streifen an den Trägern vor den Lamellen
+    for x in (-1.15, 1.15):
+        m.kasten((0.18, 0.01, 2.4), (x, -0.565, 0.95), LACK_GELB, 0.0, boden=True)
+    m.fertig(verdeckung=0.7, wand=0.0, weite=0.8)
+
+
+@modell
+def schuetzenstand():
+    """Schützenstand quer vor der Schießbahn (Ursprung Mitte unten an der Kante, an der der Schütze steht; die Bahn liegt
+    nach −y): drei Stände zu je 2,3 m, Ablage aus Eiche auf 0,95 m über einer Panzerblende, Trennwände 1,9 m hoch mit
+    Schallschluckplatten, an jeder eine Nummer und ein Gehörschutz. Das Startpult steht auf der Ablage des
+    mittleren Stands (eigenes Modell)."""
+    m = Modell("schuetzenstand")
+    b = 6.9
+    # Panzerblende unter der Ablage, Ablage aus Eiche mit Messingkante
+    m.kasten((b, 0.04, 0.9), (0, -0.52, 0.0), PANZER, 0.005, boden=True)
+    for x in (-2.3, 0.0, 2.3):
+        _nieten(m, (x - 1.05, -0.545, 0.82), (x + 1.05, -0.545, 0.82), 0.15, 0.01, STAHL)
+    m.kasten((b, 0.56, 0.05), (0, -0.28, 0.9), EICHE, 0.01, boden=True)
+    m.kasten((b, 0.02, 0.02), (0, -0.002, 0.93), MESSING, 0.004)
+    m.kasten((b, 0.08, 0.04), (0, -0.48, 0.86), STAHL_DUNKEL, 0.004, boden=True)
+    # Trennwände (Rahmen, Dämmplatten, Eichenkappe)
+    for x in (-3.45, -1.15, 1.15, 3.45):
+        m.kasten((0.08, 1.45, 1.9), (x, -0.08, 0.0), STAHL_DUNKEL, 0.006, boden=True)
+        for sx in (-1, 1):
+            m.kasten((0.012, 1.35, 1.6), (x + sx * 0.046, -0.08, 0.18), DAEMM, 0.0, boden=True)
+            for k in range(4):
+                m.kasten((0.004, 1.35, 0.012), (x + sx * 0.053, -0.08, 0.5 + k * 0.4), STAHL_DUNKEL, 0.0)
+        m.kasten((0.12, 1.5, 0.05), (x, -0.08, 1.9), EICHE, 0.008, boden=True)
+    # Nummernschilder (Email) an den Stirnseiten zur Bahn hin und Gehörschutz an der Wand
+    for i, x in enumerate((-2.3, 0.0, 2.3)):
+        m.kasten((0.34, 0.012, 0.26), (x, -0.55, 0.45), EMAIL, 0.004, boden=True)
+        m.kasten((0.36, 0.008, 0.28), (x, -0.545, 0.44), SCHILDLACK, 0.002, boden=True)
+        hx = x + 1.04
+        m.zylinder(0.008, 0.05, (hx, 0.3, 1.55), MESSING, 6, dreh=(0, 90, 0))
+        m.ring(0.1, 0.012, (hx - 0.06, 0.3, 1.47), STAHL_DUNKEL, 16, 4, dreh=(0, 90, 0))
+        for sy in (-1, 1):
+            m.zylinder(0.055, 0.05, (hx - 0.07, 0.3 + sy * 0.09, 1.38), FEUERROT, 16, dreh=(90, 0, 0))
+    # Fußleiste mit gelber Linie (Schützenlinie)
+    m.kasten((b, 0.1, 0.006), (0, 0.06, 0.0), LACK_GELB, 0.0, boden=True)
+    m.fertig(verdeckung=0.6, weite=0.6)
+
+
+@modell
+def bahnpult():
+    """Startpult der Schießbahn (Ursprung Mitte unten, Bedienseite vorn −y, zur Bahn +y): Keilgehäuse mit rotem
+    Pilztaster, Schlüsselschalter, Sichtfenster der Anzeige (Ziffern setzt Godot) und einer Messingplakette."""
+    m = Modell("bahnpult")
+    # Gehäuse als Keil: vorn (−y, Bediener) 0,08 m hoch, hinten (+y) 0,2 m
+    m.platte([(-0.16, 0.0), (0.16, 0.0), (0.16, 0.2), (-0.16, 0.08)], 0.5, (-0.25, 0, 0), WARTE_DUNKEL,
+             dreh=(90, 0, 90), fase=0.008)
+    w = math.degrees(math.atan2(0.12, 0.32))
+
+    def auf(x: float, y: float, ueber: float = 0.0):
+        z = 0.08 + (y + 0.16) / 0.32 * 0.12
+        return (x, y - math.sin(math.radians(w)) * ueber, z + math.cos(math.radians(w)) * ueber)
+
+    m.kasten((0.46, 0.3, 0.006), auf(0, 0.0, 0.001), WARTE, 0.0, dreh=(w, 0, 0))
+    m.zylinder(0.05, 0.025, auf(0.13, -0.02), STAHL_DUNKEL, 16, dreh=(w, 0, 0))
+    m.drehteil([(0.0, 0.0), (0.05, 0.0), (0.056, 0.02), (0.042, 0.042), (0.0, 0.048)], auf(0.13, -0.02, 0.025),
+               PULTKNOPF, 18, dreh=(w, 0, 0))
+    m.zylinder(0.026, 0.02, auf(-0.02, -0.04), MESSING, 12, dreh=(w, 0, 0))
+    m.kasten((0.006, 0.02, 0.006), auf(-0.02, -0.04, 0.022), SCHWARZ, 0.0, dreh=(w, 0, 0))
+    m.kasten((0.14, 0.08, 0.006), auf(-0.15, 0.04, 0.003), SCHWARZ, 0.0, dreh=(w, 0, 0))
+    m.kasten((0.1, 0.03, 0.004), auf(-0.15, -0.08, 0.003), MESSING, 0.0, dreh=(w, 0, 0))
+    m.fertig(verdeckung=0.4, weite=0.15)
+
+
+@modell
+def blende():
+    """Hochblende über der Schießbahn (Ursprung Mitte oben an der Decke, hängt 0,8 m herab, 6,9 m breit): Stahlkasten
+    mit Holzbeplankung zum Schützen (−y), unten eine Lichtleiste, die nach hinten auf die Bahn strahlt."""
+    m = Modell("blende")
+    b, t = 6.9, 0.8
+    m.kasten((b, 0.28, t), (0, 0, -t), STAHL_DUNKEL, 0.008, boden=True)
+    for k in range(5):
+        m.kasten((b - 0.04, 0.03, 0.15), (0, -0.155, -t + 0.02 + k * 0.155), BLENDEHOLZ, 0.004, boden=True)
+    for x in (-2.6, -0.9, 0.9, 2.6):
+        m.kasten((0.1, 0.32, 0.1), (x, 0, -0.1), STANDGRAU, 0.006, boden=True)
+    m.kasten((b - 0.3, 0.08, 0.03), (0, 0.1, -t - 0.03), STANDGRAU, 0.004, boden=True)
+    m.kasten((b - 0.4, 0.05, 0.012), (0, 0.1, -t - 0.035), BLENDELICHT, 0.0, boden=True)
+    m.fertig(verdeckung=0.4, boden=False, weite=0.4)
+
+
+@modell
+def bahntafel():
+    """Anzeigetafel der Schießbahn (Ursprung Mitte oben, hängt an der Blende, Blick −y, 2,6 × 0,9 m): schwarzes Feld im
+    Messingrahmen mit drei Sichtfenstern (Zeit, Punkte, Bestwert), dazu zwei Medaillenlampen Silber und Gold."""
+    m = Modell("bahntafel")
+    b, h = 2.6, 0.9
+    for sx in (-1, 1):
+        m.kasten((0.03, 0.03, 0.3), (sx * 0.9, 0.0, -0.3), STAHL_DUNKEL, 0.004, boden=True)
+    m.kasten((b, 0.08, h), (0, 0.0, -0.3 - h), WARTE_DUNKEL, 0.01, boden=True)
+    m.kasten((b - 0.08, 0.01, h - 0.08), (0, -0.045, -0.26 - h), TAFEL, 0.0, boden=True)
+    for z in (-0.3, -0.3 - h):
+        m.kasten((b + 0.02, 0.1, 0.03), (0, 0.0, z - 0.015), MESSING, 0.004)
+    for x in (-b / 2, b / 2):
+        m.kasten((0.03, 0.1, h + 0.02), (x, 0.0, -0.31 - h), MESSING, 0.004, boden=True)
+    for x, w in ((-0.82, 0.62), (0.0, 0.8), (0.82, 0.62)):
+        m.kasten((w, 0.012, 0.38), (x, -0.05, -0.92), SCHWARZ, 0.002, boden=True)
+        m.kasten((w + 0.03, 0.006, 0.4), (x, -0.047, -0.93), STAHL_DUNKEL, 0.0, boden=True)
+    for x, s in ((-0.25, MEDAILLE_SILBER), (0.25, MEDAILLE_GOLD)):
+        m.zylinder(0.06, 0.03, (x, -0.06, -1.06), s, 18, dreh=(90, 0, 0))
+        m.ring(0.065, 0.01, (x, -0.075, -1.06), MESSING, 18, 4, dreh=(90, 0, 0))
+    m.fertig(verdeckung=0.4, boden=False, weite=0.3)
+
+
+@modell
+def bahnampel():
+    """Ampel der Schießbahn (Ursprung Mitte unten, Lichter nach −y, 1,1 m hoch): Mast mit Fuß, drei Lichter
+    Rot/Gelb/Grün unter Schirmen. Godot schaltet die Lichter über eigene Stoffe."""
+    m = Modell("bahnampel")
+    m.kasten((0.2, 0.2, 0.02), (0, 0, 0.0), STAHL_DUNKEL, 0.004, boden=True)
+    m.zylinder(0.025, 0.7, (0, 0, 0.02), STANDGRAU, 10)
+    m.kasten((0.16, 0.12, 0.42), (0, 0, 0.7), STAHL_DUNKEL, 0.01, boden=True)
+    for k, s in enumerate((AMPEL_ROT, AMPEL_GELB, AMPEL_GRUEN)):
+        z = 1.03 - k * 0.13
+        m.zylinder(0.048, 0.01, (0, -0.062, z), s, 16, dreh=(90, 0, 0), fase=0.0)
+        m.kasten((0.12, 0.08, 0.008), (0, -0.09, z + 0.055), STAHL_DUNKEL, 0.0, dreh=(-15, 0, 0))
+    m.fertig(verdeckung=0.4, weite=0.2)
+
+
+@modell
+def bestentafel():
+    """Bestenliste der Schießbahn (an der Wand, Ursprung Wand/Unterkante, 1,4 × 1,15 m): Eichentafel mit
+    Messingtitelschild, fünf schwarze Zeilenfelder (Einträge setzt Godot), oben eine Bilderleuchte."""
+    m = Modell("bestentafel")
+    m.kasten((1.4, 0.04, 1.15), (0, -0.02, 0.0), EICHE_DUNKEL, 0.008, boden=True)
+    m.kasten((1.3, 0.015, 1.05), (0, -0.045, 0.05), EICHE, 0.004, boden=True)
+    m.kasten((0.9, 0.01, 0.14), (0, -0.056, 0.88), MESSING, 0.003, boden=True)
+    for k in range(5):
+        m.kasten((1.12, 0.006, 0.12), (0, -0.054, 0.68 - k * 0.15), TAFEL, 0.0, boden=True)
+        m.zylinder(0.03, 0.006, (-0.5, -0.058, 0.74 - k * 0.15), MESSING if k else GOLD, 12, dreh=(90, 0, 0), fase=0.0)
+    m.rohr([(0, -0.03, 1.15), (0, -0.2, 1.3)], 0.01, MESSING, 6)
+    m.zylinder(0.025, 0.9, (-0.45, -0.24, 1.3), MESSING, 12, dreh=(0, 90, 0))
+    m.kasten((0.86, 0.012, 0.02), (0, -0.25, 1.27), TAFELLICHT, 0.0)
+    m.fertig(verdeckung=0.4, wand=0.0, weite=0.2)

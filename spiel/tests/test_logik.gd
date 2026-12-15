@@ -3069,6 +3069,41 @@ func teste_werk() -> void:
 	for t: String in ["Wasserwerfer bedienen", "Wassertank füllen", "Der Tank ist voll", "Der Tank ist leer",
 			"Die Pumpe hat keinen Strom", "Am Wasserwerfer steht schon einer", "Wasserwerfer: %s spritzt, %s steigt ab", "TANK %d %%", "KEIN STROM"]:
 		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
+	# Schießbahn (Waffenkammer): Wertung, Tempo, Lohn je Welle, Bestenliste, Würfel
+	pruefe(Werk.hindernis_bahn(false, false) == "Die Schießbahn hat keinen Strom" and Werk.hindernis_bahn(true, true) == "Die Bahn läuft"
+		and Werk.hindernis_bahn(true, false) == "", "die Schießbahn braucht Strom und startet nur, wenn sie steht")
+	pruefe(Werk.bahn_offen(Werk.BAHN_DAUER) < Werk.bahn_offen(0.0) and Werk.bahn_takt(Werk.BAHN_DAUER) < Werk.bahn_takt(0.0)
+		and Werk.bahn_offen(Werk.BAHN_DAUER) >= 0.9, "die Scheiben kommen schneller und bleiben kürzer, aber nie unter 0,9 s")
+	pruefe(Werk.bahn_wertung("zombie", true, 1.0) > Werk.bahn_wertung("zombie", false, 1.0)
+		and Werk.bahn_wertung("zombie", false, 0.2) == Werk.BAHN_RUMPF + Werk.BAHN_FLINK_BONUS
+		and Werk.bahn_wertung("kumpel", true, 0.1) == Werk.BAHN_KUMPEL and Werk.BAHN_KUMPEL < 0, "Kopf zählt mehr, flink gibt mehr, Kumpel kostet")
+	pruefe(Werk.bahn_lohn(Werk.BAHN_SILBER - 1) == 0 and Werk.bahn_lohn(Werk.BAHN_SILBER) == 1 and Werk.bahn_lohn(Werk.BAHN_GOLD) == 2,
+		"Silber = ein Rohkristall, Gold = zwei")
+	# erreichbar: etwa 40 Scheiben in 30 s, davon ~82 % Zombies; Gold braucht Köpfe, Silber reicht mit Rumpf
+	var scheiben_zahl := 0
+	var t_bahn := 0.2
+	while t_bahn < Werk.BAHN_DAUER:
+		scheiben_zahl += 1
+		t_bahn += Werk.bahn_takt(t_bahn)
+	var zombies_bahn := int(scheiben_zahl * (1.0 - Werk.BAHN_KUMPEL_ANTEIL))
+	pruefe(zombies_bahn * Werk.BAHN_RUMPF >= Werk.BAHN_SILBER and zombies_bahn * Werk.BAHN_RUMPF < Werk.BAHN_GOLD
+		and zombies_bahn * Werk.BAHN_KOPF > Werk.BAHN_GOLD * 1.5, "Silber geht mit Rumpftreffern, Gold nur mit Köpfen (%d Scheiben)" % scheiben_zahl)
+	var bestliste: Array = []
+	for p_bahn: int in [200, 450, 300, 100, 380, 50]:
+		Werk.bahn_eintragen(bestliste, p_bahn, 1)
+	pruefe(bestliste.size() == Werk.BAHN_LISTE and int(bestliste[0].punkte) == 450 and int(bestliste[-1].punkte) == 100
+		and Werk.bahn_eintragen(bestliste, 10, 2) == -1 and Werk.bahn_eintragen(bestliste, 500, 2) == 0, "die Bestenliste sortiert und hält fünf")
+	var wuerfel := RandomNumberGenerator.new()
+	wuerfel.seed = 3
+	var kumpel_zwei := false
+	for i in 200:
+		var w: Array = Werk.bahn_naechste(wuerfel, [0, 1, 2] as Array[int], true)
+		kumpel_zwei = kumpel_zwei or w[1] == "kumpel"
+	pruefe(not kumpel_zwei and Werk.bahn_naechste(wuerfel, [] as Array[int], false)[0] == -1, "nie zwei Kumpel zugleich, ohne freie Scheibe keine")
+	for t: String in ["Schießbahn starten", "Die Schießbahn hat keinen Strom", "Die Bahn läuft", "Kumpel getroffen! %d", "Schießbahn: %d Punkte",
+			"Gold", "Silber", "Lohn dieser Welle schon abgeholt", "Neuer Bestwert!", "ZEIT", "PUNKTE", "BESTWERT", "BESTENLISTE", "ACHTUNG",
+			"BEREIT", "AUS", "%d.   %d   ·   WELLE %d", "SCHIESSBAHN · NUR MIT GEHÖRSCHUTZ", "+%d Rohkristall"]:
+		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
 	for t: String in ["Station wählen: %s", "Wettertüren schließen: %s", "Schlagwetter zünden: %s", "Alarm auslösen: Selbstschussanlagen",
 			"In den Wetterkanal steigen", "Aussteigen: %s", "Die Anlage hat keinen Strom", "Die Warte hat keinen Strom"]:
 		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)

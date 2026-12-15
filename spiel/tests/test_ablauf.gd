@@ -3029,6 +3029,7 @@ func teste_werk(b: Bunker) -> void:
 	pruefe(not wa.scharf and wa.alarm.hindernis(sp) == "Erst in der nächsten Welle wieder", "nach %d s ist Schluss bis zur nächsten Welle" % Werk.ALARM_DAUER)
 	wa.letzte_welle = -1
 	await _teste_wasserwerfer(b)
+	await _teste_schiessbahn(b)
 	# Wetterkanal: Leiter in der Fernmeldezentrale hoch, unsichtbar kriechen, über der Grubenwarte hinab
 	var a: Dictionary = Werk.KANAL_AUSSTIEGE[1]
 	sp.global_position = Wetterkanal.leiter_ort(1, 0.0) + Vector3(a.wand.x, 0.05, a.wand.y) * 0.5
@@ -3068,6 +3069,107 @@ func teste_wasserwerfer_allein() -> void:
 	b.spieler.reset_physics_interpolation()
 	await warte(3.0)
 	await _teste_wasserwerfer(b)
+
+
+## Einzeln: … -- nur=schiessbahn_allein (lädt den Bunker im Wellenmodus, stellt den Spieler an den Schützenstand).
+func teste_schiessbahn_allein() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	b.regie.set_physics_process(false)
+	b.licht.strom_an()
+	b.spieler.global_position = Vector3(48.0, BunkerPlan.ETAGE_HOEHE + 0.05, -36.0)
+	b.spieler.reset_physics_interpolation()
+	await warte(3.0)
+	await _teste_schiessbahn(b)
+
+
+## Die erste Scheibe der Schießbahn, die gerade als art oben steht (oder null).
+func _bahn_oben(sb: Schiessbahn, art: String) -> Klappscheibe:
+	for s in sb.scheiben:
+		if s.oben and s.art == art:
+			return s
+	return null
+
+
+## Schießbahn in der Waffenkammer (werk/schiessbahn.gd, aus teste_werk): Strom, Start für Punkte, Countdown, Scheiben
+## klappen hoch, vom Stand frei zu treffen, Kopf zählt mehr, Kumpel kostet, Ende mit Lohn (je Welle höchstens zwei
+## Rohkristalle) und Bestenliste.
+func _teste_schiessbahn(b: Bunker) -> void:
+	var sp := b.spieler
+	var sb: Schiessbahn = b.anker.get("schiessbahn")
+	pruefe(sb != null and sb.scheiben.size() == Werk.BAHN_SCHEIBEN and BunkerPlan.bereich_von(sb.start.global_position) == BunkerPlan.WAFFENKAMMER,
+		"die Schießbahn steht in der Waffenkammer (%d Scheiben)" % (sb.scheiben.size() if sb else 0))
+	if sb == null:
+		return
+	var regie_lief := b.regie.is_physics_processing()
+	b.regie.set_physics_process(false)
+	var ort_vorher := sp.global_position
+	var vor_pult := Vector3(sb.start.global_position.x - 0.5, BunkerPlan.ETAGE_HOEHE + 0.05, sb.start.global_position.z)
+	_spieler_hin(sp, vor_pult, 1.0, false)
+	await warte(0.3)
+	pruefe(sb.scheiben.all(func(s: Klappscheibe) -> bool: return not s.oben) and not sb.laeuft(), "alle Scheiben liegen, die Bahn steht")
+	b.licht.strom = false
+	pruefe(sb.start.hindernis(sp) == "Die Schießbahn hat keinen Strom", "ohne Strom startet die Schießbahn nicht")
+	b.licht.strom = true
+	b.konto.gutschrift(Werk.BAHN_PREIS)
+	var konto := b.konto.stand
+	sb.wurf_fest = 11
+	pruefe(sb.start.hindernis(sp) == "" and sb.start.benutzen(sp) and b.konto.stand == konto - Werk.BAHN_PREIS and sb.laeuft(),
+		"für %d Punkte startet die Bahn" % Werk.BAHN_PREIS)
+	pruefe(sb.start.hindernis(sp) == "Die Bahn läuft", "solange sie läuft, startet keiner eine zweite")
+	pruefe(await warte_bis(func() -> bool: return sb.zustand == Schiessbahn.LAEUFT, Werk.BAHN_VORLAUF + 1.0), "nach dem Countdown geht es los")
+	pruefe(await warte_bis(func() -> bool: return _bahn_oben(sb, "zombie") != null, 4.0), "eine Zombie-Scheibe klappt hoch")
+	await warte(0.15)
+	var s := _bahn_oben(sb, "zombie")
+	if s != null:
+		var auge := Vector3(sb.start.global_position.x - 0.3, BunkerPlan.ETAGE_HOEHE + 1.6, s.global_position.z)
+		var kopf := s.to_global(Vector3(0, Klappscheibe.ACHSE + 1.15, 0))
+		var abfrage := PhysicsRayQueryParameters3D.create(auge, auge + (kopf - auge) * 1.5, Waffe.MASKE_SCHUSS, [sp.get_rid()])
+		abfrage.collide_with_areas = true
+		var treffer := b.get_world_3d().direct_space_state.intersect_ray(abfrage)
+		pruefe(not treffer.is_empty() and treffer.collider == s, "vom Stand trifft man den Kopf der Scheibe %d frei (%s)" % [s.nummer, treffer.get("collider")])
+		var vorher := sb.punkte
+		Schiessding.melden(s, treffer.get("position", kopf), (kopf - auge).normalized(), 30.0)
+		pruefe(sb.punkte >= vorher + Werk.BAHN_KOPF and sb.kopftreffer == 1 and not s.oben, "Kopftreffer: %d Punkte, die Scheibe kippt" % (sb.punkte - vorher))
+		Schiessding.melden(s, kopf, Vector3.RIGHT, 30.0)
+		pruefe(sb.treffer == 1, "eine liegende Scheibe zählt nicht")
+	var frei: Klappscheibe = null
+	for x in sb.scheiben:
+		if not x.oben:
+			frei = x
+	frei.hoch("kumpel", 3.0)
+	var vorher_k := sb.punkte
+	Schiessding.melden(frei, frei.to_global(Vector3(0, Klappscheibe.ACHSE + 0.5, 0)), Vector3.RIGHT, 30.0)
+	pruefe(sb.punkte == maxi(vorher_k + Werk.BAHN_KUMPEL, 0) and sb.treffer == 1, "ein getroffener Kumpel kostet %d" % -Werk.BAHN_KUMPEL)
+	# Ende: Gold bringt zwei Rohkristalle, ein zweites Gold in derselben Welle nichts mehr
+	var lohn := [-1]
+	sb.beendet.connect(func(_p: int, l: int) -> void: lohn[0] = l)
+	sb.punkte = Werk.BAHN_GOLD + 5
+	sb.zeit = Werk.BAHN_DAUER - 0.05
+	pruefe(await warte_bis(func() -> bool: return not sb.laeuft(), 1.0), "nach %d s läutet die Glocke" % int(Werk.BAHN_DAUER))
+	var mit_schicht := b.schicht != null
+	pruefe(lohn[0] == (2 if mit_schicht else 0) and sb.scheiben.all(func(x: Klappscheibe) -> bool: return not x.oben),
+		"Gold: %d Rohkristalle, alle Scheiben liegen" % lohn[0])
+	pruefe(sb.liste.size() == 1 and int(sb.liste[0].punkte) == Werk.BAHN_GOLD + 5 and str(Werk.BAHN_GOLD + 5) in sb._zeilen[0].text,
+		"das Ergebnis steht auf der Bestenliste")
+	sb.starten()
+	sb.zeit = 0.0
+	await warte(0.1)
+	sb.zeit = Werk.BAHN_DAUER - 0.05
+	sb.punkte = Werk.BAHN_GOLD + 50
+	await warte_bis(func() -> bool: return not sb.laeuft(), 1.0)
+	pruefe(lohn[0] == 0 and int(sb.liste[0].punkte) == Werk.BAHN_GOLD + 50, "in derselben Welle gibt es keinen Lohn mehr, der Bestwert steigt")
+	for k in b.get_children():
+		if k is Rohkristall:
+			k.queue_free()
+	sb.abbrechen()
+	_spieler_hin(sp, ort_vorher, 1.0, false)
+	await warte(0.1)
+	b.regie.set_physics_process(regie_lief)
 
 
 ## Wasserwerfer im Werkschutz (werk/wasserwerfer.gd, aus teste_werk): aufsteigen, spritzen, Zombie zurückdrücken,
