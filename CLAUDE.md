@@ -331,8 +331,10 @@ Blackjack-Tisch mit `Geber` (Zombie, Kopf folgt dem Spieler) und die Geräte `Gr
 (Zahlen ohne Szene in `Saalplan`, je Gerät Hausvorteil, `teste_saalplan`; Tests würfeln nicht über `wurf_fest`).
 Poker: Regeln, Wertung, Rake und KI ohne Szene in `Poker`, eine Hand in `Pokerrunde` (Ereignisse, die der `Pokertisch`,
 `saal.poker`, in Spielzeit zeigt), Tischwahl als Klub-Seiten „tische“/„freier“ (`spielsaal/tischwahl.gd`), Züge am `Pokerpult`;
-Chips = 1/10 Kristall, Haustische mit Preis in `Poker.HAUSTISCHE`. Tests legen Karten mit `stapel_fest`, Gäste-Züge mit `ki_fest`. Bajos Casino-Menü
-hat nur noch Blackjack (`nebenraeume.casino` ist der Kaufpunkt am Blackjack-Tisch). Modelle `blender/bunker/spielsaal.py`, Klänge
-`klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1` (am Tisch `saal=poker saalzug=1 brett=3`).
+Chips = 1/10 Kristall, Haustische mit Preis in `Poker.HAUSTISCHE`. Tests legen Karten mit `stapel_fest`, Gäste-Züge mit `ki_fest`. Blackjack: Regeln
+und Hausvorteil ohne Szene in `Blackjack`, der `Blackjacktisch` (`saal.bj_tisch`, vier Ringe für Koop, Pult `Blackjackpult`)
+teilt aus; Tests legen Karten mit `karten_fest`. Bajos Casino-Menü (nur noch Blackjack) öffnet nur der geheime Tisch der
+Chefetage; `nebenraeume.casino` ist ein Ring am Blackjack-Tisch (Ziel im Grubenplan). Modelle `blender/bunker/spielsaal.py`, Klänge
+`klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1` (am Tisch `saal=poker|blackjack saalzug=1`).
 Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse toruhr=45`
 (im Kompatibilitäts-Renderer reichen die Lampen je Objekt nicht: fürs Foto `rendering/limits/opengl/max_lights_per_object=48` in einer `override.cfg`).

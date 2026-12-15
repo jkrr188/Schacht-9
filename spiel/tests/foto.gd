@@ -239,6 +239,22 @@ func _init() -> void:
 					for i in 40:
 						await process_frame
 					Engine.time_scale = 0.0
+				"blackjack":
+					# am Ring 1 stehen, Einsatz liegt, Hand läuft (Ass + 7 gegen eine 10)
+					var t := saal.bj_tisch
+					t.antreten(spieler, 1)
+					t.einsatz_weiter(1)
+					t.einsatz_weiter(1)
+					t.karten_fest = [12, 8, 31, 22]
+					t.bereit(1)
+					for i in 1800:
+						await process_frame
+						if t.phase == "spiel" and t._schlange.is_empty() and t._warte <= 0.0:
+							break
+					for i in 30:
+						t.uhr = 0.0   # langsame Bilder: die Bedenkzeit nicht ablaufen lassen
+						await process_frame
+					Engine.time_scale = 0.0
 				"tische":
 					b.klub.betreten(spieler, "tische")
 				"lohntuete":

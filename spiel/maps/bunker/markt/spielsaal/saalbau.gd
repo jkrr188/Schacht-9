@@ -25,7 +25,8 @@ var gaeste: Array[Geber] = []
 var sessel: Array[MeshInstance3D] = []
 var poker: Pokertisch
 var tischwahl: Kaufpunkt          ## Empfangspult: öffnet die Tischwahl (Klub-Seite „tische“)
-var blackjack: Kaufpunkt          ## öffnet vorerst Bajos Blackjack im Klub (markt/klub.gd), bis der Tisch selbst gibt
+var blackjack: Kaufpunkt          ## ein Ring des Blackjack-Tischs (nebenraeume.casino: Ziel im Grubenplan)
+var bj_tisch: Blackjacktisch
 var poker_mitte: Vector3
 var blackjack_mitte: Vector3
 var _wellen := false
@@ -146,19 +147,20 @@ func _blackjack() -> void:
 	var d := Saalplan.BLACKJACK_DREH
 	_req("saal_blackjacktisch", blackjack_mitte, d, {"filz-tisch": FILZ_BLACKJACK}, true, Vector3.ONE, AABB(Vector3(-1.5, 0, -0.45), Vector3(3.0, 0.8, 1.95)))
 	_tischsperre(blackjack_mitte, d, AABB(Vector3(-1.5, 0, -0.45), Vector3(3.0, 0.8, 1.95)))
-	_geber(_bei(blackjack_mitte, d, Saalplan.GEBER_BLACKJACK), d, WESTEN[1], 11)
+	var g := _geber(_bei(blackjack_mitte, d, Saalplan.GEBER_BLACKJACK), d, WESTEN[1], 11)
 	_req("saal_lampe", blackjack_mitte + Vector3(0, _raum.hoehe, 0) + Basis(Vector3.UP, deg_to_rad(d)) * Vector3(0, 0, 0.45), d,
 			{"leucht-schirm": Stoffe.leucht(Color(0.15, 0.55, 0.3), 0.8), "leucht-birne": Stoffe.leucht(Color(1.0, 0.8, 0.55), 3.0)}, false)
 	_strahler(_bei(blackjack_mitte, d, Vector3(0, 2.3, 0.45)), _bei(blackjack_mitte, d, Vector3(0, 0.8, 0.45)), 8.0, 66.0, Color(1.0, 0.86, 0.66), false)
-	if not _wellen:
-		return
-	blackjack = Kaufpunkt.new().einrichten(Sprache.t("Blackjack · gegen die Bank"), 0, null, 2.6)
-	bunker.add_child(blackjack)
-	blackjack.position = _bei(blackjack_mitte, d, Vector3(0, 0.95, 1.2))
-	blackjack.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp, "casino"))
+	bj_tisch = Blackjacktisch.new().bauen(bunker, bau.ebene, g)
+	bunker.add_child(bj_tisch)
+	bj_tisch.position = blackjack_mitte
+	bj_tisch.rotation.y = deg_to_rad(d)
+	bj_tisch.aufstellen(_wellen)
+	if _wellen:
+		blackjack = bj_tisch.ringe[1]
 
 
-func _geber(ort: Vector3, dreh: float, weste: Color, saat: int) -> void:
+func _geber(ort: Vector3, dreh: float, weste: Color, saat: int) -> Geber:
 	var g := Geber.new().bauen(false, bau.ebene, weste, saat)
 	g.spieler_holen = _alle_spieler
 	bunker.add_child(g)
@@ -166,6 +168,7 @@ func _geber(ort: Vector3, dreh: float, weste: Color, saat: int) -> void:
 	g.rotation.y = deg_to_rad(dreh)
 	_klotz(ort, Vector3(0.6, 1.8, 0.5), dreh)
 	geber.append(g)
+	return g
 
 
 ## Grubenrad und Druckkessel an der Nordwand, der Schmuggelaufzug in der Westwand.

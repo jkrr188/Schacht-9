@@ -213,7 +213,11 @@ Klänge in `klang/saalklang.gd` (`backen.gd -- saal`).
   und KI ohne Szene in `Poker` (`poker.gd`), eine Hand mit Seitentöpfen in `Pokerrunde` (Ereignisliste, die der Tisch in
   Spielzeit zeigt); Karten sind 3D-Modelle (`saal_karte`) mit Bildern aus `Kartenbild` (ein Atlas), die eigene Hand hängt an
   der Kamera, das `Pokerpult` (CanvasLayer) nimmt die Züge. Für vier Spieler gebaut: jeder Platz kann ein Mensch sein.
-- Blackjack-Tisch mit eigenem Geber; bis zum echten Tisch öffnet er Bajos Casino-Menü (nur noch Blackjack).
+- Blackjack-Tisch mit eigenem Geber (`Blackjacktisch`, `blackjacktisch.gd`, `saal.bj_tisch`): an einen der vier Einsatzringe
+  treten (Koop: jeder Ring ein Spieler), am `Blackjackpult` Einsatz 1–20 ◆ wählen, Geben; Karte, Halten, Verdoppeln. Die Bank
+  zieht bis 16 und auf weiche 17, kein Teilen, Blackjack zahlt 3 : 2 abgerundet (Regeln ohne Szene in `Blackjack`, mit bester
+  Strategie unter 1, `teste_blackjack`). Wegtreten vor dem Austeilen gibt den Einsatz zurück, in der Hand ist er weg; die Tor-Uhr
+  lässt die Runde fertig laufen.
 - `Grubenrad` an der Nordwand: Kristalle in die Mulden Rot, Grün, Schwarz legen (Stufen 1–20), Hebel wirft an. 20 Felder,
   Rot/Schwarz zahlen doppelt, Grün neunfach (Erwartung 0,9).
 - `Druckkessel`: Einsatz wählen, Hahn auf, der Druck steigt; rechtzeitig ablassen zahlt ×0,5 bis ×3,8, wer zu lange wartet,
@@ -225,7 +229,7 @@ Jedes Gerät hat Hausvorteil, Einsatz 1–20 Kristalle, keine Punkte (siehe `tes
 Poker prüfen `teste_poker` (test_logik: Wertung, Seitentöpfe, Rake, KI) und `teste_poker` (test_ablauf: Tischwahl, Hand,
 Aufstehen, Lohntüte, Tor-Uhr); Tests setzen Karten über `stapel_fest` und Züge der Gäste über `ki_fest`.
 Sichtkontrolle: `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1`, am Tisch
-`saal=poker saalzug=1 brett=3|5`, `saal=tische|lohntuete saalzug=1`.
+`saal=poker saalzug=1 brett=3|5`, `saal=blackjack saalzug=1`, `saal=tische|lohntuete saalzug=1`.
 
 ### Rundgang durch den Bunker
 
