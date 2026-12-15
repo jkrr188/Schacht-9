@@ -98,7 +98,7 @@ func _process(_delta: float) -> void:
 	if tisch.mein_zug():
 		anteil = 1.0 - tisch.uhr / float(tisch.regeln.bedenk)
 	balken.color = Color(Auslage.KRIEGT if anteil > 0.35 else Auslage.FEHLT, 0.8 if anteil > 0.0 else 0.0)
-	balken.custom_minimum_size.x = feld.size.x * anteil
+	balken.custom_minimum_size.x = bau.size.x * anteil   # nie breiter als der Inhalt, sonst wächst das Pult
 	balken.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# Neuaufbau nur, wenn sich etwas geändert hat
 	var stand := "%d|%d|%d|%d|%s|%d|%s|%s" % [r.hand_nr, r.am_zug, r.topf(), r.phase, str(tisch.mein_zug()), erhoehen, str(tausch), str(gabe_offen)]
