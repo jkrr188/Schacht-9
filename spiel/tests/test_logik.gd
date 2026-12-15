@@ -1277,6 +1277,10 @@ func teste_anzugraum() -> void:
 
 ## Anzug Mark II bis V: Kosten (gemeinsame Zahlen), Stufen nur aufwärts, Doppeltipp, Schub und Stampfer der Schubdüsen.
 func teste_marks() -> void:
+	pruefe(is_zero_approx(Marks.schild_block(1, false)) and is_equal_approx(Marks.schild_block(2, false), 0.7) and is_equal_approx(Marks.schild_block(4, false), 0.9)
+		and is_equal_approx(Marks.schild_block(5, true), 0.5) and is_equal_approx(Marks.schild_block(2, true), 0.5), "Armschild: 70 %, ab Mark IV 90 %, Elite und Bosse höchstens 50 %")
+	pruefe(Marks.schild_vorn(Vector3.FORWARD, Vector3(0, 0, -2)) and Marks.schild_vorn(Vector3.FORWARD, Vector3(1.6, 0, -1)) and not Marks.schild_vorn(Vector3.FORWARD, Vector3(2, 0, -1))
+		and not Marks.schild_vorn(Vector3.FORWARD, Vector3(0, 0, 2)) and Marks.schild_vorn(Vector3.FORWARD, Vector3.ZERO), "Armschild deckt 120° nach vorn")
 	var anzug := Anzug.new()
 	pruefe(Anzug.AUSBAU_KRISTALLE.slice(2) == [4, 8] and anzug.stufe("injektor") == 0 and anzug.ausbau_hindernis("injektor") == "Erst einbauen",
 		"Module: Stufe 2 und 3 kosten 4 und 8 Rohkristalle, aufwerten geht erst nach dem Einbau")

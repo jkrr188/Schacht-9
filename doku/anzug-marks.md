@@ -77,3 +77,19 @@ Kind der Anzugtechnik).
 
 Man sieht es am Arm (Kristallader und Splitter auf den Panzerschienen, zweite Kartusche, violettes Serum, Kristallpunkte
 am Armbandrechner) und am Schild der Vitrine (Name der Stufe, „Stufe 2 von 3“). Sichtkontrolle: `foto.gd anzugraum=module`.
+
+## Armschild (ab Mark II)
+
+Ein Fächer aus sieben Platten am linken Unterarm mit Kristallfeld (`spieler/armschild.gd`, Zahlen `Marks.SCHILD_*`,
+Modelle `arm_schildnabe`/`arm_schildplatte` aus `blender/bunker/anzugarm.py`, Feld `spieler/armfeld.gdshader`).
+Aktion „blocken“ halten (ab Werk Maustaste 4, frei belegbar): Die linke Hand lässt die Waffe los, der Unterarm liegt
+quer vor der Brust (`Haende.HAND_BLOCK`, gesteuert über `Anzug.block`).
+
+- Schläge von vorn (120°) kommen nur zu 30 % durch, ab Mark IV zu 10 %, bei Elite und Bossen höchstens zur Hälfte.
+- Perfekter Block in den ersten 0,25 s: nichts kommt durch, der Schlagende taumelt, keine Ladung des Prallschilds geht drauf.
+- Energie 100: Geblocktes zieht ab, leer klappt er vier Sekunden funkenschlagend zu, nach 2 s Ruhe lädt er mit 25 je Sekunde.
+- Beim Blocken läuft man 30 % langsamer und die Waffe streut 50 % mehr (`Spieler.block_tempo`, `streu_faktor`).
+- Ab Mark IV ist die Schildkuppel seine Aufladung: Block bei voller Energie eine Sekunde halten.
+- Platten mit einer Ladung des Prallschilds leuchten hell. Im HUD: Fächer und Energieleiste unter der Mark-Raute.
+
+Sichtkontrolle: `foto.gd anzugraum=schild:zu|offen|perfekt|leer[:mark[:ladungen]]`.

@@ -19,7 +19,7 @@ const BELEGUNG := {
 }
 ## Diese Tasten zählen nach dem aufgedruckten Zeichen (deutsches Layout: + neben Ü, - neben .)
 const ZEICHEN := {"maus_schneller": [KEY_PLUS, KEY_KP_ADD], "maus_langsamer": [KEY_MINUS, KEY_KP_SUBTRACT]}
-const MAUS := {"ueberladung": MOUSE_BUTTON_MIDDLE, "schiessen": MOUSE_BUTTON_LEFT, "zielen": MOUSE_BUTTON_RIGHT,
+const MAUS := {"blocken": MOUSE_BUTTON_XBUTTON1, "ueberladung": MOUSE_BUTTON_MIDDLE, "schiessen": MOUSE_BUTTON_LEFT, "zielen": MOUSE_BUTTON_RIGHT,
 	"waffe_weiter": MOUSE_BUTTON_WHEEL_DOWN, "waffe_zurueck": MOUSE_BUTTON_WHEEL_UP}
 ## Nicht belegbar: Diese Tasten (und Start am Gamepad) gelten immer.
 const FEST := ["vollbild", "pause", "grafik", "szene", "messwerte"]

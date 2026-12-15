@@ -5217,6 +5217,7 @@ func teste_mark2(b: Bunker) -> void:
 	await teste_mark3(b)
 	await teste_mark4(b)
 	await teste_mark5(b)
+	await teste_armschild(b)
 	await teste_modulstufen(b)
 	# aufräumen: spätere Teile laufen wieder mit Mark I
 	var dock_ende: Drohnendock = b.anker.get("drohnendock")
@@ -5402,6 +5403,95 @@ func teste_mark5(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return not u.aktiv, Marks.UEBER_DAUER + 3.0), "nach zehn Sekunden reißt sie ab")
 	pruefe(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(sp.tempo_faktor, tempo_vorher) and is_zero_approx(sp.anzug.ueber_rest), "Zeit und Tempo sind wieder wie vorher")
 	z.queue_free()
+	await warte(0.1)
+
+
+## Armschild (ab Mark II): Block von vorn zu 70 % (Mark IV 90 %, Elite 50 %), perfekter Block in der ersten
+## Viertelsekunde, Energie, leer = vier Sekunden zu, langsamer und mehr Streuung, bei voller Energie halten = Kuppel.
+func teste_armschild(b: Bunker) -> void:
+	var sp := b.spieler
+	var a := sp.anzug
+	var s := sp.technik.schild
+	pruefe(s != null and a.mark == 5, "der Anzug trägt den Armschild")
+	if s == null:
+		return
+	var schild_vorher := a.schild
+	a.schild = 0
+	sp.global_position = b.anzugstation.geruest.global_position + Vector3(0, 0.05, 3.2)
+	sp.reset_physics_interpolation()
+	var blick := sp._blick
+	sp._blick = Vector2(180.0, 0.0)   # Blick nach +z
+	var vorn := sp.global_position + Vector3(0, 0, 1.5)
+	var hinten := sp.global_position + Vector3(0, 0, -1.5)
+	sp.gesundheit.rate = 0.0
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	var platte := a.belegt.has("panzerplatte")
+	a.belegt.erase("panzerplatte")
+	a.kuppel_bereit = 0.0   # die Kuppel soll hier nicht zünden
+	await warte(0.1)
+	var voll := sp.gesundheit.wert
+	sp.schaden_nehmen(10.0, vorn)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll - 10.0), "zu: der Schlag trifft voll")
+	s.taste = true
+	await warte(0.1)
+	var z := Zombie.new().einrichten({"leben": 9000.0, "tempo": 0.0, "schaden": 0.0, "ziel": sp})
+	b.add_child(z)
+	z.global_position = vorn
+	z._aufgetaucht()
+	await warte(0.05)
+	pruefe(s.offen and a.block > 0.5 and is_equal_approx(sp.block_tempo, Marks.SCHILD_TEMPO) and is_equal_approx(sp.streu_faktor, Marks.SCHILD_STREUUNG),
+		"Taste halten klappt ihn auf: langsamer, mehr Streuung")
+	pruefe(sp.technik.zeiger.stand().schild and sp.technik.zeiger.stand().schild_offen, "das HUD zeigt den offenen Armschild")
+	sp.gesundheit.wert = voll
+	sp.schaden_nehmen(20.0, vorn)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll) and s.perfekte == 1 and is_equal_approx(a.block_energie, Marks.SCHILD_ENERGIE), "perfekter Block: nichts kommt durch, keine Energie weg")
+	await warte(Marks.SCHILD_PERFEKT + 0.1)
+	sp.schaden_nehmen(20.0, vorn)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll - 2.0) and is_equal_approx(a.block_energie, Marks.SCHILD_ENERGIE - 18.0), "Mark IV und höher: 90 % weg, Energie sinkt um das Geblockte")
+	sp.gesundheit.wert = voll
+	sp.schaden_nehmen(20.0, hinten)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll - 20.0), "von hinten hilft er nicht")
+	a.mark = 2
+	sp.gesundheit.wert = voll
+	sp.schaden_nehmen(20.0, vorn)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll - 6.0), "Mark II: 70 % weg")
+	z.boss = true
+	sp.gesundheit.wert = voll
+	sp.schaden_nehmen(20.0, vorn)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll - 10.0), "Boss: höchstens die Hälfte")
+	z.boss = false
+	a.mark = 5
+	# leer: klappt zu und bleibt vier Sekunden gesperrt, danach lädt er
+	a.block_energie = 5.0
+	sp.gesundheit.wert = voll
+	sp.schaden_nehmen(20.0, vorn)
+	pruefe(is_equal_approx(sp.gesundheit.wert, voll - 15.0) and not s.offen and a.block_gesperrt > 3.9 and is_equal_approx(sp.block_tempo, 1.0), "leer: nur der Rest wird geblockt, er klappt zu")
+	await warte(1.0)
+	pruefe(not s.offen and is_zero_approx(a.block_energie), "gesperrt: auch mit gehaltener Taste bleibt er zu")
+	pruefe(await warte_bis(func(): return s.offen, Marks.SCHILD_LEER + 0.5), "nach vier Sekunden geht er wieder auf")
+	pruefe(await warte_bis(func(): return a.block_energie >= 20.0, 3.0), "nach Ruhe lädt er nach (%.0f)" % a.block_energie)
+	# Mark IV: bei voller Energie halten zündet die Kuppel
+	a.block_energie = Marks.SCHILD_ENERGIE
+	a.kuppel_bereit = 1.0
+	pruefe(s.laedt_kuppel(), "volle Energie und offen: die Kuppel lädt")
+	var kuppel_da := func(): return sp.technik.kuppel != null and is_instance_valid(sp.technik.kuppel)
+	pruefe(await warte_bis(kuppel_da, Marks.SCHILD_KUPPEL + 0.5), "Block eine Sekunde halten: die Schildkuppel steht")
+	if kuppel_da.call():
+		sp.technik.kuppel.queue_free()
+	sp.technik.kuppel = null
+	a.kuppel_bereit = 1.0
+	a.kuppel_halten = 0.0
+	sp.unverwundbar_bis = -1.0
+	s.ablegen()
+	await warte(0.1)
+	pruefe(not s.offen and is_equal_approx(sp.streu_faktor, 1.0), "losgelassen: zu, Streuung wie vorher")
+	z.queue_free()
+	sp._blick = blick
+	sp.gesundheit.rate = Gesundheit.RATE
+	sp.gesundheit.wert = sp.gesundheit.maximum
+	if platte:
+		a.belegt.append("panzerplatte")
+	a.schild = schild_vorher
 	await warte(0.1)
 
 

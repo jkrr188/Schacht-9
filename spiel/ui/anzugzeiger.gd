@@ -44,7 +44,8 @@ func _geschoben(_luft: bool) -> void:
 func stand() -> Dictionary:
 	var a := sp.anzug
 	return {"mark": a.mark, "voll": int(floor(a.schub + 0.001)), "plaetze": a.schub_ladungen, "sichtbar": visible and a.mark >= 2,
-		"ueber": a.mark >= 5, "ueber_voll": a.ueber_ladung >= 1.0, "ueber_laeuft": a.ueber_rest > 0.0, "kuppel": a.mark >= 4, "kuppel_bereit": a.kuppel_bereit >= 1.0, "drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0}
+		"ueber": a.mark >= 5, "ueber_voll": a.ueber_ladung >= 1.0, "ueber_laeuft": a.ueber_rest > 0.0, "kuppel": a.mark >= 4, "kuppel_bereit": a.kuppel_bereit >= 1.0, "drohne": a.mark >= 3, "drohne_bereit": a.drohne_bereit >= 1.0,
+		"schild": a.mark >= Marks.SCHILD_AB, "schild_energie": a.block_energie, "schild_offen": a.block > 0.5, "schild_gesperrt": a.block_gesperrt > 0.0}
 
 
 func _process(delta: float) -> void:
@@ -118,6 +119,23 @@ func _draw() -> void:
 			draw_arc(mitte, RAUTE + 6.0 + 2.0 * sin(_zeit * 6.0), 0, TAU, 48, uf.lerp(Color.WHITE, 0.5 + 0.5 * sin(_zeit * 6.0)), 3.0, true)
 		elif a.ueber_ladung > 0.0:
 			draw_arc(mitte, RAUTE + 6.0, -PI / 2.0, -PI / 2.0 + TAU * a.ueber_ladung, 48, Color(uf, 0.85), 2.2, true)
+	# Armschild (ab Mark II): Energieleiste unter der Reihe, davor ein kleiner Fächer; offen heller, leer rot blinkend
+	if a.mark >= Marks.SCHILD_AB:
+		var o := mitte + Vector2(RAUTE + 30.0, RAUTE + 6.0)
+		var lang := 96.0
+		var gesperrt := a.block_gesperrt > 0.0
+		var sf := Marks.SCHILD_FARBE if not gesperrt else Color(1.0, 0.3, 0.15, 0.5 + 0.5 * signf(sin(_zeit * 14.0)))
+		var nabe := o + Vector2(-12.0, 5.0)
+		for i in 5:
+			var w := PI + PI * (i + 0.5) / 5.0
+			var weit := 9.0 * (0.45 + 0.55 * a.block)
+			draw_line(nabe, nabe + Vector2(cos(w), sin(w)) * weit, sf if a.block > 0.1 or gesperrt else RAND, 2.0, true)
+		draw_rect(Rect2(o, Vector2(lang, 6.0)), DUNKEL)
+		var anteil := a.block_energie / Marks.SCHILD_ENERGIE
+		if gesperrt:
+			anteil = 1.0 - a.block_gesperrt / Marks.SCHILD_LEER
+		draw_rect(Rect2(o, Vector2(lang * anteil, 6.0)), Color(sf, 0.95 if a.block > 0.1 else 0.6) if not gesperrt else Color(1.0, 0.3, 0.15, 0.7))
+		draw_rect(Rect2(o, Vector2(lang, 6.0)), sf if a.block > 0.1 else RAND, false, 1.0)
 	# Fahrtstriche vom Rand zur Mitte, Stoßring beim Stampfer
 	if _fahrt > 0.0 and _winkel.size() == STRICHE:
 		var m := size / 2.0
