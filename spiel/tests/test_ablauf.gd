@@ -3710,6 +3710,42 @@ func teste_endbilder(b: Bunker) -> void:
 				pruefe(w.sonder_geladen and is_equal_approx(z.leben, leben), "Richter: fünf Schuss, die sechste Kammer leuchtet")
 				Sonderschuss.nach(w, true, auge, vorn)
 				pruefe(z.leben < leben and not w.sonder_geladen and w.takt == 0, "Richter: der sechste Schuss ist ein Urteil und explodiert (%.0f Schaden)" % (leben - z.leben))
+			"schlund":
+				var leben := z.leben
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(w.takt > 0 and is_equal_approx(z.leben, leben), "Zwillingsschlund: der erste Lauf ist ein normaler Schuss")
+				var tempo := sp.velocity
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(w.takt == 0 and z.leben < leben and (sp.velocity - tempo).dot(vorn) < -1.0,
+					"Zwillingsschlund: der zweite gleich danach ist ein Feuerstoß (%.0f Schaden), der Schütze fliegt zurück" % (leben - z.leben))
+				sp.velocity = Vector3.ZERO
+			"vermessen":
+				var quer := vorn.cross(Vector3.UP)
+				var andere: Array[Zombie] = []
+				for s in [-1.5, 1.5]:
+					var k := _sucher(b, sp, sp.global_position + vorn * 3.0 + quer * s)
+					k.leben = 1.0e7
+					k.set_physics_process(false)
+					andere.append(k)
+				var e := {"menge": 100.0, "zone": &"koerper", "punkt": z.global_position, "richtung": vorn}
+				var leben := z.leben
+				Sonderschuss.treffer(w, z, e, false)
+				Sonderschuss.treffer(w, andere[0], e, false)
+				pruefe(z.has_meta(Sonderschuss.VERMESSEN) and is_equal_approx(z.leben, leben), "Markscheider: zwei vermessen, noch kein Schnitt")
+				Sonderschuss.treffer(w, andere[1], e, false)
+				pruefe(is_equal_approx(leben - z.leben, 100.0 * Endbilder.MARK_SCHADEN) and andere[0].leben < 1.0e7 and andere[1].leben < 1.0e7
+					and not z.has_meta(Sonderschuss.VERMESSEN), "Markscheider: der dritte vermessen, das Netz teilt alle drei")
+				for k in andere:
+					_testzombie_weg(b, k)
+			"heften":
+				var e := {"menge": 50.0, "zone": &"koerper", "punkt": z.global_position, "richtung": vorn}
+				var leben := z.leben
+				Sonderschuss.treffer(w, z, e, false)
+				Sonderschuss.treffer(w, z, e, false)
+				pruefe(int(z.get_meta(Sonderschuss.NIETEN)) == 2 and z._festgenietet > 0.0, "Vernieter: zwei Nieten, festgeheftet")
+				await warte(Endbilder.NIET_PLATZEN + 0.2)
+				pruefe(is_equal_approx(leben - z.leben, Endbilder.niet_schaden(w.werte.schaden, 2, 0.0)) and not z.has_meta(Sonderschuss.NIETEN),
+					"Vernieter: die Nieten platzen (%.0f Schaden)" % (leben - z.leben))
 		w._endbild._process(0.1)
 		w._endbild.schuss()
 		w._endbild._process(0.05)

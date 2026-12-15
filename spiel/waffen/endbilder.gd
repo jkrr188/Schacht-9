@@ -28,6 +28,12 @@ const WAFFEN := {
 		"info": "Treffer nähen Zombies aneinander, der Schaden springt über"},
 	"revolver": {"name": "Der Richter", "klang": "richter", "sonder": "urteil",
 		"info": "Der sechste Schuss jeder Trommel ist ein Urteil und explodiert"},
+	"doppelflinte": {"name": "Der Zwillingsschlund", "klang": "zwillingsschlund", "sonder": "schlund",
+		"info": "Beide Läufe kurz hintereinander: ein Feuerstoß zerreißt alles davor und wirft dich zurück"},
+	"zerleger": {"name": "Der Markscheider", "klang": "markscheider", "sonder": "vermessen",
+		"info": "Treffer vermessen Zombies, beim dritten teilt ein Netz aus Licht alle drei"},
+	"nietkanone": {"name": "Der Vernieter", "klang": "vernieter", "sonder": "heften",
+		"info": "Nieten heften Zombies fest, kurz darauf platzen sie"},
 }
 
 # Schrotorgel: Jedes Durchladen zieht das nächste Register.
@@ -75,6 +81,26 @@ const NAHT_HOECHSTENS := 4          ## so viele andere höchstens
 const URTEIL_SCHUSS := 6
 const URTEIL_RADIUS := 3.5          ## Meter
 const URTEIL_SCHADEN := 3.0         ## × Schaden der Waffe in der Mitte, zum Rand halb so viel
+
+# Zwillingsschlund: Beide Läufe kurz hintereinander, der zweite Schuss wird zum Feuerstoß.
+const SCHLUND_FENSTER := 0.4        ## Sekunden zwischen den beiden Schüssen
+const SCHLUND_WEITE := 8.0          ## Meter vor der Mündung
+const SCHLUND_WINKEL := 50.0        ## halber Öffnungswinkel in Grad
+const SCHLUND_SCHADEN := 0.8        ## × volle Ladung für jeden im Kegel
+const SCHLUND_TEMPO := 12.0         ## so schnell fliegen sie weg
+const SCHLUND_RUECKSTOSS := 7.0     ## so schnell fliegt der Schütze zurück (m/s)
+
+# Markscheider: Treffer vermessen Zombies; ist der dritte vermessen, teilt das Lichtnetz alle drei.
+const MARK_ZIELE := 3
+const MARK_DAUER := 8.0             ## Sekunden, die eine Vermessung hält
+const MARK_SCHADEN := 1.5           ## × Schaden des auslösenden Treffers für jeden der drei
+
+# Vernieter: Jeder Treffer heftet fest (auch ohne Wand); nach kurzer Zeit platzen die Nieten.
+const NIET_FEST := 1.8              ## Sekunden festgenietet
+const NIET_PLATZEN := 1.2           ## Sekunden bis die Nieten platzen
+const NIET_SCHADEN := 0.6           ## × Schaden der Waffe je Niete, im Umkreis
+const NIET_RADIUS := 2.2            ## Meter
+const NIET_HOECHSTENS := 5          ## mehr Nieten zählen nicht
 
 
 static func hat(kennung: String) -> bool:
@@ -187,12 +213,29 @@ static func stempeln(serie: int, traf: bool) -> Array:
 
 ## Schrotorgel, Register Druckwelle: Steht dieser Ort im Kegel vor der Mündung?
 static func in_welle(start: Vector3, richtung: Vector3, ort: Vector3) -> bool:
+	return in_kegel(start, richtung, ort, WELLE_WEITE, WELLE_WINKEL)
+
+
+## Steht ort im flachen Kegel vor start (weite in Metern, winkel = halber Öffnungswinkel)?
+static func in_kegel(start: Vector3, richtung: Vector3, ort: Vector3, weite: float, winkel: float) -> bool:
 	var hin := ort - start
 	hin.y = 0.0
 	var flach := Vector3(richtung.x, 0.0, richtung.z)
-	if hin.length() > WELLE_WEITE or flach.length() < 0.01:
+	if hin.length() > weite or flach.length() < 0.01:
 		return false
-	return hin.length() < 0.6 or hin.normalized().dot(flach.normalized()) >= cos(deg_to_rad(WELLE_WINKEL))
+	return hin.length() < 0.6 or hin.normalized().dot(flach.normalized()) >= cos(deg_to_rad(winkel))
+
+
+## Zwillingsschlund: Wird dieser Schuss zum Feuerstoß? (letzter = Physikbild des vorigen Schusses, 0 = keiner)
+static func schlund(letzter: int, jetzt: int, tps: int) -> bool:
+	return letzter > 0 and jetzt - letzter <= int(SCHLUND_FENSTER * tps)
+
+
+## Vernieter: Schaden beim Platzen für einen Zombie in abstand Metern, der nieten Nieten trägt.
+static func niet_schaden(schaden: float, nieten: int, abstand: float) -> float:
+	if abstand > NIET_RADIUS or nieten <= 0:
+		return 0.0
+	return schaden * NIET_SCHADEN * mini(nieten, NIET_HOECHSTENS) * lerpf(1.0, 0.5, abstand / NIET_RADIUS)
 
 
 ## Schüsse je Umlauf eines Zählwerks (Stempeluhr, Dienstmarke, Trommel), 0 = keins.

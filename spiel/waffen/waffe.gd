@@ -508,7 +508,7 @@ func schiessen() -> bool:
 	if not kann_schiessen():
 		return false
 	if not magazin.schiessen():
-		_spiele_klein(Klang.klick(), 0.0)
+		_spiele_klein(Klang.klick(), 1.0)
 		_abklingen = 0.25
 		if magazin.kann_nachladen():
 			nachladen()

@@ -56,6 +56,13 @@ const BAU := {
 		{"ersetzt": ["magazin", "lauf"], "muendung": Vector2(1.95, 0.17)},
 		{"ersetzt": ["magazin", "lauf"], "muendung": Vector2(1.95, 0.17), "weg": [Rect2(0.46, -0.85, 0.44, 0.72)]},
 	],
+	"doppelflinte": [
+		{"ersetzt": ["lauf"], "muendung": Vector2(2.0, 0.19), "weg": [Rect2(0.55, 0.02, 2.1, 0.62)]},
+		{"ersetzt": ["lauf", "seite"], "muendung": Vector2(2.1, 0.19), "weg": [Rect2(0.55, 0.02, 2.1, 0.62)]},
+		{"ersetzt": ["lauf", "seite"], "muendung": Vector2(2.22, 0.19), "weg": [Rect2(0.55, 0.02, 2.1, 0.62)]},
+	],
+	"zerleger": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
+	"nietkanone": [{"ersetzt": []}, {"ersetzt": []}, {"ersetzt": []}],
 	"revolver": [
 		{"ersetzt": ["lauf"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},
 		{"ersetzt": ["lauf", "seite"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},

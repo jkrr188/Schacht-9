@@ -685,6 +685,219 @@ def richter(w, ausbau):
             w.bolzen(x, 0.16, -0.16, 0.022, 0.006, "kristall", n=10)
 
 
+# ---------------------------------------------------------------------------------------------------- Zwillingsschlund
+# Doppelflinte (Bunkerstahl): Läufe nebeneinander y 0.19, z ±0.133, r ≈ 0.13, bis x 2.54; Basküle bei x 0.5,
+# Schaft bis x −1.58, Griff bis y −0.89. Die eigenen Läufe ersetzen die alten (Endbild.BAU „weg“).
+
+DF_Y = 0.19
+DF_Z = 0.133
+
+
+def schlund_laeufe(w, ende, glut=False):
+    """Abgesägte Läufe mit Stahlbändern, oben die Laufschiene mit Korn."""
+    for s in (-1, 1):
+        w.rohr(0.56, ende, 0.12, DF_Y, "dunkel", z=s * DF_Z, bohrung=0.085, tiefe=0.3, n=20)
+        if glut:   # die vordere Hälfte glüht durch: Glutringe zwischen den Bändern
+            for x in (ende - 0.38, ende - 0.22):
+                w.ring(x, x + 0.07, 0.118, 0.126, "glut", y=DF_Y, z=s * DF_Z, n=20)
+    w.kasten(0.56, ende - 0.02, 0.28, 0.335, 0.08, "stahl", fase=0.008)                 # Laufschiene
+    w.bolzen(ende - 0.08, 0.36, 0.0, 0.022, 0.03, "messing", n=10)                      # Korn
+    w.kasten(0.56, ende - 0.04, 0.05, 0.11, 0.07, "dunkel", fase=0.008)                 # untere Schiene
+    w.gruppe("fest")
+    for x in (0.95, ende - 0.52, ende - 0.12):
+        band(w, x, x + 0.07, [(DF_Y, -DF_Z, 0.12), (DF_Y, DF_Z, 0.12)], "stahl", dicke=0.026)
+
+
+def zaehne(w, x, y, z, r, anzahl, stoff, laenge=0.1, dicke=0.03):
+    """Zähne rund um eine Mündung, nach vorn und leicht nach außen."""
+    for k in range(anzahl):
+        a = math.tau * (k + 0.5) / anzahl
+        zahn = w.dreh([(x, 0.0), (x, dicke), (x + laenge, 0.0)], stoff, y=y + math.cos(a) * r, z=z + math.sin(a) * r, n=4)
+        w.drehe(zahn, math.degrees(math.cos(a)) * 0.25, (x, y + math.cos(a) * r))
+
+
+def zwillingsschlund(w, ausbau):
+    """Zwillingsschlund (Doppelflinte): ein Maul mit zwei Kehlen. Abgesägt mit Stahlbändern; ab VII glühen die Läufe,
+    Zähne an den Mündungen; auf X vier Läufe im Quadrat in einem Maul aus Kristall."""
+    if ausbau < 3:
+        ende = 2.0
+        schlund_laeufe(w, ende, glut=ausbau >= 2)
+        if ausbau >= 2:
+            w.gruppe("fest")
+            for s in (-1, 1):
+                w.ring(ende - 0.05, ende + 0.02, 0.1, 0.14, "zinn", y=DF_Y, z=s * DF_Z, n=20)
+                zaehne(w, ende + 0.02, DF_Y, s * DF_Z, 0.115, 7, "zinn", laenge=0.09, dicke=0.026)
+        return
+    # vier Läufe im Quadrat, durch einen Block aus Stahl gefasst, vorn das Maul aus Kristall
+    ende = 2.08
+    for y in (0.1, 0.28):
+        for s in (-1, 1):
+            w.rohr(0.56, ende, 0.085, y, "dunkel", z=s * 0.1, bohrung=0.06, tiefe=0.3, n=16)
+            w.ring(ende - 0.34, ende - 0.28, 0.083, 0.09, "glut", y=y, z=s * 0.1, n=16)
+    w.gruppe("fest")
+    for x in (0.9, 1.45):
+        w.kasten(x, x + 0.09, 0.0, 0.38, 0.4, "stahl", fase=0.012)
+        for s in (-1, 1):
+            w.niete(x + 0.045, 0.19, s * 0.2, "messing", r=0.02, hoehe=0.012)
+    w.kasten(0.56, ende - 0.1, 0.37, 0.41, 0.06, "stahl", fase=0.006)                    # Schiene oben
+    w.gruppe("fest")
+    # Maul: Kristallkragen, der sich nach vorn öffnet, mit Zähnen am Rand; innen dunkel
+    w.dreh([(ende - 0.12, 0.2), (ende - 0.12, 0.25), (ende + 0.1, 0.27), (ende + 0.14, 0.255), (ende + 0.02, 0.2)],
+           "kristall", y=0.19, n=24, ring=True)
+    w.dreh([(ende - 0.14, 0.0), (ende - 0.14, 0.21), (ende - 0.02, 0.21), (ende - 0.02, 0.0)], "dunkel", y=0.19, n=24)
+    w.ring(ende - 0.16, ende - 0.1, 0.2, 0.27, "messing", y=0.19, n=24)
+    zaehne(w, ende + 0.12, 0.19, 0.0, 0.25, 10, "kristall", laenge=0.12, dicke=0.03)
+    w.bolzen(ende + 0.1, 0.45, 0.0, 0.022, 0.03, "messing", n=10)                        # Korn über dem Maul
+    w.kasten(ende + 0.06, ende + 0.14, 0.4, 0.44, 0.03, "stahl", fase=0.004)
+
+
+# ---------------------------------------------------------------------------------------------------- Markscheider
+# Zerleger (Sonderwaffe, Bunkerstahl): Gehäuse x −0.4 … 1.0, Lauf mit Mantel bis x 2.43 (Mitte y ≈ 0.14), Platte oben
+# vorn bis y 0.62, Griff bis y −0.8, Breite z ±0.31 … 0.35. Visier oben (Sondermodell.VISIER_OBEN): Anbauten nur seitlich.
+
+def messschiene(w, x0, x1, y, z, teilung=0.1):
+    """Messschiene aus Messing mit schwarzer Teilung und Nonius."""
+    w.kasten(x0, x1, y - 0.035, y + 0.035, 0.03, "messing", z=z, fase=0.006)
+    k = 0
+    x = x0 + 0.04
+    while x < x1 - 0.03:
+        lang = 0.03 if k % 5 == 0 else 0.016
+        w.kasten(x, x + 0.008, y + 0.035 - lang, y + 0.036, 0.034, "schwarz", z=z, fase=0.0)
+        x += teilung / 2
+        k += 1
+    w.kasten(x0 + 0.3, x0 + 0.42, y - 0.045, y + 0.045, 0.045, "dunkel", z=z, fase=0.006)       # Nonius-Schieber
+
+
+def theodolit(w, x, y, z):
+    """Theodolit seitlich am Gehäuse: Fuß mit Teilkreis, darüber das Fernrohr im Bügel (dreht sich)."""
+    w.bolzen(x, y, z + 0.02, 0.17, 0.05, "messing", n=28, kopf=0.008)                      # Teilkreis
+    for k in range(24):
+        a = math.tau * k / 24
+        w.kasten(x + math.cos(a) * 0.155, x + math.cos(a) * 0.155 + 0.008, y + math.sin(a) * 0.155,
+                 y + math.sin(a) * 0.155 + 0.008, 0.06, "schwarz", z=z + 0.02, fase=0.0)
+    w.gruppe("dreh_theodolit", (x, y, z - 0.08))
+    w.bolzen(x, y, z - 0.04, 0.12, 0.06, "dunkel", n=20, kopf=0.006)
+    for s in (-1, 1):
+        w.kasten(x + s * 0.1 - 0.02, x + s * 0.1 + 0.02, y - 0.02, y + 0.16, 0.05, "messing", z=z - 0.1, fase=0.005)
+    w.rohr(x - 0.2, x + 0.22, 0.05, y + 0.12, "dunkel", z=z - 0.1, n=14, fase=0.006)
+    w.ring(x + 0.16, x + 0.24, 0.05, 0.064, "messing", y=y + 0.12, z=z - 0.1, n=14)
+    w.rohr(x + 0.22, x + 0.25, 0.042, y + 0.12, "kristall", z=z - 0.1, n=14, fase=0.0)     # Objektiv
+    w.ring(x - 0.22, x - 0.17, 0.04, 0.056, "messing", y=y + 0.12, z=z - 0.1, n=14)
+    w.gruppe("fest")
+
+
+def markscheider(w, ausbau):
+    """Der Markscheider (Zerleger): vermisst, bevor er teilt. Messschienen am Lauf; ab VII ein drehender Theodolit
+    links am Gehäuse; auf X ein Stativ aus Licht vor der Mündung, das die Ziele vorzeichnet."""
+    for s in (-1, 1):
+        messschiene(w, 1.05, 2.3, 0.1, s * 0.3)
+        for x in (1.15, 2.15):
+            w.kasten(x, x + 0.05, 0.03, 0.17, 0.62, "stahl", fase=0.006)                   # Schellen
+    w.gruppe("fest")
+    # Lot unter der Mündung
+    w.rohr(2.2, 2.22, 0.006, -0.2, "messing", n=6, fase=0.0)
+    w.kasten(2.205, 2.215, -0.32, -0.18, 0.01, "messing", fase=0.0)
+    lot = w.dreh([(2.18, 0.0), (2.18, 0.02), (2.21, 0.035), (2.24, 0.0)], "messing", y=-0.34, n=10)
+    w.drehe(lot, -90.0, (2.21, -0.34))
+    if ausbau >= 2:
+        w.kasten(0.35, 0.85, -0.05, 0.2, 0.1, "dunkel", z=-0.36, fase=0.01)              # Sockel am Gehäuse
+        theodolit(w, 0.6, 0.08, -0.43)
+    if ausbau == 3:
+        # Stativ aus Licht: drei Kristallstäbe laufen vor der Mündung zusammen, Messingfassungen, Lichtkern
+        spitze = (2.85, 0.14, 0.0)
+        fuesse = [(2.38, 0.42, 0.0), (2.38, -0.1, 0.24), (2.38, -0.1, -0.24)]
+        for fx, fy, fz in fuesse:
+            dx, dy, dz = spitze[0] - fx, spitze[1] - fy, spitze[2] - fz
+            laenge = math.sqrt(dx * dx + dy * dy + dz * dz)
+            stab = w.rohr(fx, fx + laenge, 0.016, fy, "kristall", z=fz, n=8, fase=0.0)
+            w.drehe(stab, math.degrees(math.atan2(dy, math.hypot(dx, dz))), (fx, fy))
+            if abs(fz) > 1e-6:
+                from mathutils import Matrix
+                # um die Hochachse zur Spitze schwenken (Godot y = Blender z)
+                p0 = (fx, -fz, fy)
+                stab.data.transform(Matrix.Translation(p0) @ Matrix.Rotation(math.atan2(-dz, dx), 4, "Z") @ Matrix.Translation(
+                    tuple(-c for c in p0)))
+            w.bolzen(fx, fy, fz, 0.035, 0.05, "messing", n=10)
+        w.gruppe("lauf", (spitze[0], spitze[1], 0.0))
+        w.dreh([(spitze[0] - 0.05, 0.0), (spitze[0], 0.04), (spitze[0] + 0.05, 0.0)], "lampe", y=spitze[1], n=8)
+        w.gruppe("fest")
+        # Lichtgitter am Gehäuse: Glasplatte mit Kristallnetz
+        w.kasten(-0.2, 0.3, 0.05, 0.4, 0.02, "glas", z=-0.34, fase=0.004)
+        for i in range(4):
+            w.kasten(-0.18 + i * 0.13, -0.17 + i * 0.13, 0.07, 0.38, 0.026, "kristall", z=-0.34, fase=0.0)
+            w.kasten(-0.18, 0.28, 0.08 + i * 0.09, 0.09 + i * 0.09, 0.026, "kristall", z=-0.34, fase=0.0)
+
+
+# ---------------------------------------------------------------------------------------------------------- Vernieter
+# Nietkanone (Sonderwaffe, Bunkerstahl): Lauf y ≈ 0.14 (−0.14 … 0.42) bis x 2.19 mit Kühlringen, Gehäuse x −0.54 … 0.9,
+# Magazin unten bei x 0.8 bis y −0.68, Zielrohr oben hinten bis y 0.76. Anbauten seitlich (z < −0.3) und unten.
+
+def nietgurt(w, glut=False):
+    """Kettenzufuhr: Kasten links unten, Gurt mit Nieten in einem Bogen hinauf ins Gehäuse."""
+    w.gruppe("fest")
+    w.kasten(0.05, 0.62, -0.62, -0.2, 0.22, "dunkel", z=-0.38, fase=0.02)
+    w.kasten(0.03, 0.64, -0.24, -0.18, 0.25, "stahl", z=-0.38, fase=0.008)
+    w.niete(0.12, -0.4, -0.5, "messing", r=0.022)
+    w.niete(0.55, -0.4, -0.5, "messing", r=0.022)
+    stoff = "glut" if glut else "messing"
+    for k in range(9):
+        t = k / 8
+        a = math.pi * 0.5 * t
+        y = -0.2 + t * 0.34
+        x = 0.6 + 0.3 * math.sin(a)
+        w.kasten(x - 0.03, x + 0.03, y - 0.02, y + 0.02, 0.12, "stahl", z=-0.38, fase=0.004)        # Kettenglied
+        w.bolzen(x, y, -0.45, 0.022, 0.08, stoff, n=8, kopf=0.012)                                # Niet
+    w.gruppe("fest")
+
+
+def gluehofen(w):
+    """Glühofen links am Gehäuse: Ziegelkasten mit Klappe, durch das Gitter glüht es, oben ein Schlot."""
+    w.kasten(0.95, 1.55, -0.12, 0.36, 0.18, "dunkel", z=-0.38, fase=0.02)
+    w.kasten(1.05, 1.45, -0.02, 0.26, 0.05, "glut", z=-0.47, fase=0.0)
+    for i in range(5):
+        w.kasten(1.06 + i * 0.09, 1.08 + i * 0.09, -0.03, 0.27, 0.07, "stahl", z=-0.48, fase=0.0)
+    w.kasten(1.02, 1.48, 0.27, 0.31, 0.08, "messing", z=-0.47, fase=0.004)
+    w.kasten(1.02, 1.48, -0.07, -0.03, 0.08, "messing", z=-0.47, fase=0.004)
+    w.rohr(1.42, 1.5, 0.06, 0.4, "stahl", z=-0.38, n=12)
+    schlot = w.rohr(0.0, 0.16, 0.045, 0.0, "dunkel", n=12, fase=0.0)
+    w.verschiebe(schlot, 1.46, 0.34, -0.38)
+    w.drehe(schlot, 90.0, (1.46, 0.34))
+    w.ring(1.4, 1.52, 0.04, 0.07, "messing", y=0.34, z=-0.38, n=12)
+    for x in (1.0, 1.5):
+        w.niete(x, 0.3, -0.48, "messing", r=0.018)
+        w.niete(x, -0.06, -0.48, "messing", r=0.018)
+
+
+def vernieter(w, ausbau):
+    """Der Vernieter (Nietkanone): heftet, was ihm vor die Köpfe kommt. Kettenzufuhr mit Nieten; ab VII der Glühofen
+    am Gehäuse, die Nieten glühen weiß; auf X zwei Köpfe und ein Druckschlauch nach hinten zum Rücken."""
+    # Nietkopf vorn am Lauf: Stahlring mit Zahnkranz
+    w.ring(2.12, 2.24, 0.2, 0.3, "stahl", y=0.14, n=24)
+    zaehne(w, 2.24, 0.14, 0.0, 0.25, 10, "zinn", laenge=0.07, dicke=0.025)
+    nietgurt(w, glut=ausbau >= 2)
+    if ausbau >= 2:
+        w.gruppe("fest")
+        gluehofen(w)
+    if ausbau == 3:
+        w.gruppe("fest")
+        # zweiter Kopf links unter dem Lauf: kurzer Nietkopf mit Zahnkranz und Glutkern
+        w.rohr(1.2, 2.05, 0.1, -0.1, "dunkel", z=-0.28, bohrung=0.05, tiefe=0.2, n=18)
+        for x in (1.35, 1.55, 1.75):
+            w.ring(x, x + 0.06, 0.1, 0.13, "rot", y=-0.1, z=-0.28, n=18)
+        w.ring(1.95, 2.08, 0.08, 0.14, "stahl", y=-0.1, z=-0.28, n=18)
+        w.rohr(1.99, 2.03, 0.05, -0.1, "glut", z=-0.28, n=12, fase=0.0)
+        zaehne(w, 2.08, -0.1, -0.28, 0.11, 8, "zinn", laenge=0.06, dicke=0.022)
+        w.kasten(1.25, 1.95, -0.02, 0.06, 0.12, "stahl", z=-0.22, fase=0.006)               # Steg zum Hauptlauf
+        # Druckschlauch: aus dem Gehäuse nach hinten und unten (zum Rücken des Schützen), mit Messingschellen
+        punkte = [(-0.4, 0.25, -0.34), (-0.7, 0.18, -0.4), (-0.95, 0.02, -0.42), (-1.15, -0.2, -0.4), (-1.3, -0.45, -0.36)]
+        for (x0, y0, z0), (x1, y1, z1) in zip(punkte, punkte[1:]):
+            laenge = math.dist((x0, y0, z0), (x1, y1, z1))
+            stueck = w.rohr(x0 - laenge, x0, 0.055, y0, "gummi", z=z0, n=12, fase=0.0)
+            w.drehe(stueck, math.degrees(math.atan2(y0 - y1, x0 - x1)), (x0, y0))
+            w.ring(x0 - 0.04, x0 + 0.02, 0.05, 0.068, "messing", y=y0, z=z0, n=12)
+        w.kasten(-0.45, -0.3, 0.15, 0.36, 0.1, "messing", z=-0.32, fase=0.01)               # Anschluss
+
+
 WAFFEN = {
     "pumpgun": schrotorgel,
     "maschinenpistole": hornisse,
@@ -693,6 +906,9 @@ WAFFEN = {
     "wachpistole": nachtwaechter,
     "schnellfeuerpistole": naeherin,
     "revolver": richter,
+    "doppelflinte": zwillingsschlund,
+    "zerleger": markscheider,
+    "nietkanone": vernieter,
 }
 
 
