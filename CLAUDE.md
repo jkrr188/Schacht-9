@@ -221,15 +221,32 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   zusammengelegtes Netz je Stück); Einträge mit „ziel“ sind `Schwachstelle`n (Area3D auf Ebene 4 ohne „zone“: Waffen melden sie
   über `Schiessding.melden`, das Schild hält). Licht am Gegner nur über `Gegnerlicht` (Bereichsebene, aus im Raumschlaf).
   Etagen-Bosse: Zahlen in `Bosse` (`gegner/boss/bosse.gd`), Verhalten erbt `Bossverhalten` (Helfer, Schwachstellen, Lichter);
-  Bosswellen ab `Wellen.BOSS_AB` jede `BOSS_ALLE`-te Welle in `Regie.boss_rufen` (`bosswellen_an`, im Run aus). `Zombie.boss`:
+  Bosswellen ab `Wellen.BOSS_AB` jede `BOSS_ALLE`-te Welle in `Regie.boss_rufen` (`bosswellen_an`, im Run aus). Bossleben hängt an der
+  Waffenleiter (`Bosse.leiter_faktor(welle)`: etwa 12 s Dauerfeuer bei erwarteter Stufe, auch Zwischen- und Quest-Bosse; Koop über `Bosse.spieler`). `Zombie.boss`:
   keine Glieder ab, die Regie zieht ihn nie zurück, sondern setzt ihn näher. Behaviors hängen vor `add_child` am Zombie:
   Aufbau mit `call_deferred`, weil `Zombie._ready` erst danach läuft. Sichtkontrolle: `foto.gd gegner=grubenvogt,wuehler
   gegnerraum=kantine strom=1` (gegnerdreh=180 von hinten, gegnerzug=1 mit Angriffen).
+- Elite (`gegner/elite/`, ab `Wellen.ELITE_AB`): Zahlen und Rechenlogik ohne Szene in `Elite` (`ARTEN`: Panzerhauer,
+  Splitterläufer, Drusenkoloss; Anteil und Leben stehen bei den Wellen), der `Kristallpanzer` hängt als Node am Zombie
+  (`Zombie.panzer`, `mindern` vor jedem Treffer): 70 % weg, solange die Waffe unter Stufe VI ist (`Elite.waffenstufe`
+  liest das Feld `stufe` der Waffe in `Waffe.schiesst`; ohne Schützen, also Granate, Kern, Echo, zählt die Waffe in der Hand,
+  die Grubenbahn über `Elite.stufe_quelle` als VI, Relikte als VI bzw. X). Treffer von hinten zählen voll, die offene Ader
+  im Rücken ist die `Schwachstelle` „ader“ (zerschossen = Panzer platzt ab, `brechen`). Panzerteile in `blender/gegner.py`
+  (Stoffe „kristall-…“ bekommen `Montur.kristall_stoff`), Klänge in `klang/eliteklang.gd` (`backen.gd -- elite`). Die Regie
+  mischt sie nur ein (`Elite.waehlen` in `_spawne`). Tests stellen die Stufe mit `Elite.stufe_fest`.
+  Sichtkontrolle: `foto.gd gegner=panzerhauer,splitterlaeufer,drusenkoloss panzer=abprall|durch|bruch gegnerdreh=180`.
 - Anzug (`spieler/anzug.gd`, Station `kaufen/anzugstation.gd`, Modelle `blender/bunker/anzug.py`): Das Modul „kopflampe“ setzt die
   `Kopflampe` der Geisterschicht ohne Akku und stärker an den Helm (`Spieler.kopflampe`, die linke Hand greift über `Anzug.helmgriff`
   an den Kopf). Der Prallschild ist kein Modul, sondern Ladungen (`Anzug.schild`, an der Station gekauft): `Spieler.schaden_nehmen`
   fragt zuerst `Anzug.schild_faengt`, das Bild macht `spieler/prallschild.gd` (Shader-Hülle um die Kamera, Ebene der Waffe).
   Sichtkontrolle: `foto.gd module=panzerplatte,kopflampe schild=1|2|3 helm=1`.
+- Anzugraum (hinter der Rüstkammer, `maps/bunker/ruestkammer.gd`, Modelle `blender/bunker/anzugraum.py`, Klänge `klang/anzugklang.gd`,
+  `backen.gd -- anzug`): Vor der Anzugstation steht das `Anzuggeruest` (`kaufen/anzuggeruest.gd`, `anzugstation.geruest`): vier
+  Werkzeugarme aus zwei Gliedern (Winkel aus `Anzuggeruest.greifen`), Show über `aufruesten(spieler, art)` → `show_fertig`; dort lädt man
+  den Prallschild. Haken für Mark II–V: `Anzugstation.mark_setzen(stufe)` (Mark-Leiter, Röhren an der Nordwand über `roehre_anmelden`),
+  `geruest.markkauf` und `Drohnendock.kauf` (Kaufpunkte), `Drohnendock.abgeben()`, `Schubstand.zuenden()`,
+  `Pruefstrecke` (Zeitmessung in `messen(ort, delta)`, Signale `gestartet`/`gemessen`). Alle hängen in `bunker.anker`
+  (`anzuggeruest`, `drohnendock`, `pruefstrecke`, `schubstand`). Sichtkontrolle: `foto.gd anzugraum=show:1.5|show:1.2:innen|schub|dock|lauf|mark:3`.
 - Anzug Mark II bis V (`doku/anzug-marks.md`): Stufen, Kosten und alle Zahlen ohne Szene in `Marks` (`spieler/marks.gd`,
   `GEBAUT` = bis zu welcher Stufe kaufbar), die Stufe steht in `Anzug.mark` (`mark_setzen`, Signal `mark_gestiegen`). Was eine
   Stufe am Spieler tut, baut `Anzugtechnik` an (Kind des Spielers, eigenes HUD-Zeichen `ui/anzugzeiger.gd` je Spieler); der
@@ -261,11 +278,17 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `SCHADEN`. Die sechs Resonanzen sind die Art der Waffe; `Waffe.resonanz_stufe` ist nur noch ihre Form (1 = Stufe I–IV, 2 = ab V,
   `Waffenleiter.effekt`), `resonanz_setzen(art, 1|2)` bleibt für Editor, Karten und Belohnungen (Stufe I bzw. mindestens V). Auf
   III, VI und IX wählt man eine Mutation (`MUTATIONEN`, `Waffe.mutationen`, `hat_mutation`), ihre Wirkung steht in `magie/mutation.gd`
-  (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird am Stimmpult (`kaufen/resonanzwahl.gd`, Menü
-  `kaufen/mutationswahl.gd`); die Zahlen der Leiter sind gemeinsame Zahlen des Umbaus „Langzeitspaß“. Relikte behalten ihre zwei
-  Stufen für Punkte. Die Stufen gehören in einer Partie zur Waffenart des Spielers: `Arsenal.gemerkt` hebt Stufe, Resonanz und
-  Mutationen einer abgegebenen Waffe auf und gibt sie zurück, wenn er dieselbe Art wieder nimmt (`tausch_hinweis` für Kaufpunkte).
-  Sichtkontrolle: `foto.gd pult=0 mutation=0`.
+  (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird Stufe I–III am Stimmpult (`kaufen/resonanzwahl.gd`,
+  `Waffenleiter.STIMMWERK_BIS`), Stufe IV–X und die Mutationen im Rüstwerk; die Zahlen der Leiter sind gemeinsame Zahlen des
+  Umbaus „Langzeitspaß“. Relikte behalten ihre zwei Stufen für Punkte. Die Stufen gehören in einer Partie zur Waffenart des Spielers:
+  `Arsenal.gemerkt` hebt Stufe, Resonanz und Mutationen einer abgegebenen Waffe auf und gibt sie zurück, wenn er dieselbe Art
+  wieder nimmt (`tausch_hinweis` für Kaufpunkte). Sichtkontrolle: `foto.gd pult=0`.
+- Rüstwerk (Grubenwehr, Abschnitt in `doku/zeche.md`): `Ruestwerk` (`kaufen/ruestwerk.gd`, Anker `ruestwerk`) ist Sockel, Kreisel und
+  sechs Arme mit der Show (`aufladen`, parallele Tweens, Signal `fertig(waffe)`, im Raumschlaf sofort fertig), gekauft wird an der
+  Ablage (`Ruestkauf`, Kasse `Ruestwerk.kasse`). `Mutationspult` (drei Hebel, kostenlos, `offener_platz`), `Pruefstand` (Platte auf
+  Ebene 4, Schaden je Treffer und je Sekunde), `Meisterwand` (`zeche/meisterwand.gd`: Vitrine je Waffe, Zeile von Trupp 4 auf der
+  Einsatztafel). Modelle `blender/bunker/ruestwerk.py`, Klänge `klang/ruestklang.gd` (`backen.gd -- ruest`). Einzeltest
+  `nur=ruestwerk_allein`, Sichtkontrolle `foto.gd ruestwerk=7:3.4 strom=1 mutationen=1 treffer=1`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

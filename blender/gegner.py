@@ -522,6 +522,251 @@ def ehrennadel():
     m.fertig(verdeckung=0.3, boden=False)
 
 
+# --- Elite: Kristallpanzer (spiel/gegner/elite/) --------------------------------------------------------------------
+# Die Ader ist den Elite-Zombies als Panzer über Brust, Kopf und Arme gewachsen: dunkler Rauchkristall in Schuppen,
+# dazwischen kalt leuchtende Nähte. Nur im Rücken ist die Kruste aufgebrochen, dort glüht die offene Ader heiß
+# (Schwachstelle). Stoffe mit „kristall“ im Namen bekommen in Godot das glatte Kristall-Material (Montur).
+
+RAUCH = Stoff("kristall-rauch", (0.07, 0.13, 0.2), 0.18, 0.5)
+RAUCH_HELL = Stoff("kristall-hell", (0.2, 0.42, 0.55), 0.12, 0.4)
+EIS = Stoff("kristall-eis", (0.5, 0.82, 0.92), 0.1, 0.3)
+WUNDE = Stoff("leucht-wunde", (1.0, 0.33, 0.04), 0.3, 0.0, 2.2)
+KRUSTE = Stoff("kruste", (0.045, 0.04, 0.045), 0.9)
+
+
+def _schuppe(m: Modell, groesse, ort, dreh=(0, 0, 0), s: Stoff = RAUCH) -> None:
+    """Eine Schuppe des Panzers: Platte mit breit gebrochenen Kanten (eine Facette je Kante)."""
+    m.kasten(groesse, ort, s, fase=min(groesse) * 0.42, dreh=dreh, segmente=1)
+
+
+def _stock(m: Modell, ort, liste, s: Stoff = RAUCH_HELL, spitze: Stoff = EIS) -> None:
+    """Ein Kristallstock: mehrere Zacken um einen Fuß. liste = [(dx, dy, dz, (dreh), länge, dicke), …]; die längste
+    Zacke jedes Stocks ist heller (Eis), damit der Stock Tiefe bekommt."""
+    lang = max(e[4] for e in liste)
+    for dx, dy, dz, dreh, laenge, dicke in liste:
+        _zacke(m, (ort[0] + dx, ort[1] + dy, ort[2] + dz), dreh, laenge, dicke, spitze if laenge == lang else s)
+
+
+def _naht(m: Modell, von, nach, dicke: float = 0.012, s: Stoff = ADER) -> None:
+    """Leuchtende Naht zwischen zwei Schuppen (dünner Stab von–nach)."""
+    m.rohr([von, nach], dicke * 0.5, s, 4)
+
+
+@modell
+def kristallbrust():
+    """Brustpanzer des Panzerhauers: ein Bug aus zwei großen Schuppen vor dem Brustbein, je drei Rippenschuppen, die
+    um die Flanken greifen, Kragenzacken am Hals und zwei Kristallstöcke auf den Schultern (links größer). Der Rücken
+    bleibt frei. Ursprung = Mitte der Vorderseite der Brust, die Front zeigt nach −y."""
+    m = Modell("kristallbrust")
+    for sx in (-1, 1):
+        _schuppe(m, (0.25, 0.07, 0.46), (sx * 0.105, -0.045, 0.01), (0, sx * 4, sx * 20))            # Bug
+        _schuppe(m, (0.14, 0.045, 0.16), (sx * 0.07, -0.085, 0.13), (-12, 0, sx * 24), RAUCH_HELL)   # Auflage oben
+        for k, z in enumerate((0.15, 0.0, -0.15)):
+            _schuppe(m, (0.17, 0.05, 0.135), (sx * 0.235, -0.01 + k * 0.004, z), (0, sx * (8 - k * 5), sx * 38))
+            _schuppe(m, (0.06, 0.3, 0.13), (sx * 0.292, 0.15, z + 0.005), (0, sx * (6 - k * 4), sx * 4))   # Flanke
+            _naht(m, (sx * 0.16, -0.062, z + 0.07), (sx * 0.3, 0.0, z + 0.075))
+        _schuppe(m, (0.2, 0.3, 0.07), (sx * 0.24, 0.13, 0.255), (0, sx * -14, 0))                    # Schulterdach
+    _naht(m, (0, -0.118, 0.22), (0, -0.112, -0.2), 0.02)
+    _schuppe(m, (0.11, 0.06, 0.13), (0, -0.09, -0.19), (20, 0, 45), RAUCH_HELL)                      # Schlussstein
+    # Kragen: kurze Zacken schützen den Hals
+    for x, dreh, lang in ((-0.15, (24, -22, 0), 0.2), (-0.06, (34, -8, 0), 0.16), (0.06, (34, 8, 0), 0.15), (0.15, (24, 22, 0), 0.19)):
+        _zacke(m, (x, -0.05, 0.2), dreh, lang, 0.032, RAUCH_HELL)
+    # Schulterstöcke: links (x < 0 ist die rechte Körperseite des Zombies im Bild links) groß, rechts klein
+    _stock(m, (-0.27, 0.12, 0.27), [(0, 0, 0, (-8, -22, 0), 0.5, 0.062), (0.07, 0.05, 0, (-22, 6, 0), 0.34, 0.048),
+        (-0.07, -0.04, -0.01, (10, -44, 0), 0.36, 0.05), (-0.02, 0.1, 0, (-40, -18, 0), 0.28, 0.04),
+        (0.05, -0.08, 0, (22, -6, 0), 0.24, 0.036), (-0.1, 0.05, -0.03, (-14, -66, 0), 0.26, 0.04)])
+    _stock(m, (0.27, 0.12, 0.27), [(0, 0, 0, (-6, 26, 0), 0.3, 0.05), (-0.06, 0.06, 0, (-26, 4, 0), 0.22, 0.04),
+        (0.07, -0.03, -0.01, (8, 50, 0), 0.24, 0.042), (0.02, 0.1, 0, (-44, 22, 0), 0.18, 0.034)])
+    m.fertig(verdeckung=0.55, boden=False)
+
+
+@modell
+def kristallhaube():
+    """Haube des Panzerhauers: Die Ader ist über Schädel, Stirn und Wangen gewachsen, ein Steg über der Nase lässt
+    zwei Sehschlitze frei, darüber ein Kamm aus Zacken. Der Hinterkopf ist offen. Ursprung = Mitte des Kopfkastens."""
+    m = Modell("kristallhaube")
+    k = KOPF
+    _schuppe(m, (0.36, 0.4, 0.09), (0, -0.04, k + 0.02), (6, 0, 0))                       # Scheitel
+    for sx in (-1, 1):
+        _schuppe(m, (0.27, 0.07, 0.17), (sx * 0.125, -k - 0.012, 0.15), (-8, 0, sx * 10))            # Stirn
+        _schuppe(m, (0.07, 0.34, 0.2), (sx * (k + 0.012), -0.07, 0.13), (0, sx * 8, 0))               # Schläfe
+        _schuppe(m, (0.065, 0.26, 0.2), (sx * (k + 0.01), -0.1, -0.08), (0, sx * -6, 0), RAUCH_HELL)  # Wange
+        _schuppe(m, (0.17, 0.06, 0.16), (sx * 0.15, -k - 0.008, -0.13), (10, 0, sx * -12))            # Kiefer
+        _naht(m, (sx * 0.03, -k - 0.045, 0.06), (sx * 0.22, -k - 0.03, 0.065), 0.01)                  # Brauen
+    _schuppe(m, (0.07, 0.07, 0.24), (0, -k - 0.03, -0.03), (6, 0, 0), RAUCH_HELL)                     # Nasensteg
+    # Kamm von der Stirn nach hinten, wird höher
+    for i, (y, lang, dick, neig) in enumerate(((-0.2, 0.17, 0.036, 26), (-0.1, 0.24, 0.042, 6), (0.0, 0.3, 0.048, -10),
+            (0.09, 0.24, 0.042, -26), (0.16, 0.17, 0.034, -42))):
+        _zacke(m, (0.0 if i % 2 == 0 else 0.03, y, k + 0.04), (neig, 0, 0), lang, dick, EIS if i == 2 else RAUCH_HELL)
+    _zacke(m, (-0.17, -0.02, k + 0.02), (-8, -34, 0), 0.2, 0.036, RAUCH_HELL)
+    _zacke(m, (0.18, 0.04, k + 0.0), (-18, 40, 0), 0.15, 0.03, RAUCH_HELL)
+    m.fertig(verdeckung=0.5, boden=False)
+
+
+def _armschuppen(m: Modell, von: float, bis: float, radius: float = 0.1) -> None:
+    """Vier Schuppen rund um den Unterarm (längs z von–bis), außen eine Naht."""
+    lang = bis - von
+    mitte = (von + bis) * 0.5
+    for w, s in ((0, RAUCH), (90, RAUCH), (180, RAUCH_HELL), (270, RAUCH)):
+        r = math.radians(w)
+        _schuppe(m, (0.13, 0.045, lang), (math.sin(r) * radius, -math.cos(r) * radius, mitte), (0, 0, w), s)
+    _naht(m, (0.0, -radius - 0.026, von + 0.03), (0.0, -radius - 0.026, bis - 0.03), 0.012)
+
+
+@modell
+def kristallschiene():
+    """Armschiene des Panzerhauers: vier Schuppen um den Unterarm, am Ellbogen zwei Zacken. Ursprung = Mitte, längs z
+    (+z zur Faust)."""
+    m = Modell("kristallschiene")
+    _armschuppen(m, -0.14, 0.14)
+    _zacke(m, (0.0, 0.09, -0.08), (-60, 0, 0), 0.2, 0.034, RAUCH_HELL)
+    _zacke(m, (0.05, 0.08, 0.0), (-50, 20, 0), 0.14, 0.028, EIS)
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def splitterbrust():
+    """Harnisch des Splitterläufers: schmale, scharfe Schuppen wie ein Schrägband von der Schulter zur Hüfte, darunter
+    ein Brustbein-Splitter; über der Schulter stehen lange Nadeln nach hinten ab (er zieht sie beim Rennen wie eine
+    Mähne hinter sich her). Ursprung = Mitte der Vorderseite der Brust."""
+    m = Modell("splitterbrust")
+    for i in range(5):
+        a = i / 4.0
+        x = -0.2 + a * 0.4
+        z = 0.2 - a * 0.4
+        _schuppe(m, (0.2, 0.05, 0.13), (x, -0.03 - 0.012 * (i % 2), z), (0, -38, (i - 2) * 9), RAUCH if i % 2 == 0 else RAUCH_HELL)
+        if i < 4:
+            _naht(m, (x + 0.02, -0.066, z - 0.07), (x + 0.12, -0.066, z - 0.03), 0.01)
+    _schuppe(m, (0.14, 0.05, 0.3), (0.13, -0.03, 0.08), (0, 6, -8))
+    _schuppe(m, (0.14, 0.05, 0.24), (-0.14, -0.03, -0.1), (0, -6, 8))
+    for sx in (-1, 1):
+        for z in (0.12, -0.06):
+            _schuppe(m, (0.05, 0.26, 0.15), (sx * 0.285, 0.13, z), (0, sx * 5, sx * 3))
+    # Nadeln über der Schulter, nach hinten gefegt
+    _stock(m, (-0.24, 0.1, 0.25), [(0, 0, 0, (-58, -10, 0), 0.62, 0.034), (0.06, 0.0, 0.0, (-66, 4, 0), 0.5, 0.03),
+        (-0.06, 0.02, -0.02, (-50, -24, 0), 0.46, 0.03), (0.02, -0.04, 0.0, (-38, -6, 0), 0.34, 0.028),
+        (-0.03, 0.06, 0.0, (-74, -14, 0), 0.4, 0.026)])
+    _stock(m, (0.24, 0.1, 0.25), [(0, 0, 0, (-60, 12, 0), 0.4, 0.03), (-0.05, 0.02, 0.0, (-70, 0, 0), 0.32, 0.026),
+        (0.04, -0.03, 0.0, (-44, 20, 0), 0.26, 0.026)])
+    m.fertig(verdeckung=0.5, boden=False)
+
+
+@modell
+def splitterkamm():
+    """Kopf des Splitterläufers: eine Maske aus zwei Kieferschuppen, die Stirn frei, und über dem Schädel ein hoher,
+    nach hinten gefegter Kamm aus dünnen Klingen. Ursprung = Mitte des Kopfkastens."""
+    m = Modell("splitterkamm")
+    k = KOPF
+    for sx in (-1, 1):
+        _schuppe(m, (0.25, 0.06, 0.2), (sx * 0.115, -k - 0.012, -0.11), (8, 0, sx * -16))
+        _schuppe(m, (0.06, 0.24, 0.18), (sx * (k + 0.01), -0.1, -0.1), (0, sx * -8, 0), RAUCH_HELL)
+        _zacke(m, (sx * 0.12, -k - 0.03, -0.2), (150, sx * 14, 0), 0.14, 0.03, RAUCH_HELL)          # Hauer am Kinn
+    _naht(m, (0, -k - 0.045, -0.02), (0, -k - 0.045, -0.2), 0.012)
+    _schuppe(m, (0.2, 0.36, 0.07), (0, 0.0, k + 0.015), (0, 0, 0))
+    for i, (y, lang, neig) in enumerate(((-0.17, 0.26, -24), (-0.08, 0.38, -36), (0.02, 0.5, -48), (0.1, 0.44, -58), (0.17, 0.3, -70))):
+        m.kasten((0.05, 0.11, lang), (0.0, y + math.sin(math.radians(-neig)) * lang * 0.5, k + 0.03 + math.cos(math.radians(neig)) * lang * 0.5),
+                 EIS if i == 2 else RAUCH_HELL, fase=0.013, dreh=(neig, 0, 0), segmente=1)
+    # zwei Seitenklingen fächern den Kamm auf, damit er auch von vorn liest
+    for sx in (-1, 1):
+        m.kasten((0.04, 0.1, 0.34), (sx * 0.14, 0.04, k + 0.15), RAUCH_HELL, fase=0.015, dreh=(-40, sx * 30, 0), segmente=1)
+        m.kasten((0.035, 0.09, 0.24), (sx * 0.2, 0.0, k + 0.07), RAUCH, fase=0.013, dreh=(-34, sx * 52, 0), segmente=1)
+    m.fertig(verdeckung=0.5, boden=False)
+
+
+@modell
+def kristallklinge():
+    """Armklinge des Splitterläufers: Schiene um den Unterarm, aus dem Handrücken wächst eine lange Kristallklinge über
+    die Faust hinaus, zwei kurze daneben. Ursprung = Griffpunkt der Faust, die Klinge zeigt nach +z."""
+    m = Modell("kristallklinge")
+    _armschuppen(m, -0.36, -0.1, 0.095)
+    m.kasten((0.036, 0.1, 0.7), (0.0, -0.1, 0.2), EIS, fase=0.016, dreh=(4, 0, 0), segmente=1)
+    m.zylinder(0.03, 0.2, (0.0, -0.105, 0.52), EIS, 4, dreh=(4, 0, 0), fase=0.0, radius_oben=0.003)
+    _zacke(m, (0.06, -0.09, -0.08), (8, 10, 0), 0.34, 0.03, RAUCH_HELL)
+    _zacke(m, (-0.06, -0.09, -0.1), (10, -12, 0), 0.26, 0.028, RAUCH_HELL)
+    _naht(m, (0.0, -0.155, -0.08), (0.0, -0.165, 0.46), 0.012)
+    m.fertig(verdeckung=0.4, boden=False)
+
+
+@modell
+def drusenpanzer():
+    """Panzer des Drusenkolosses: dicke Schollen über Brust und Bauch, breite Flanken, und auf beiden Schultern eine
+    aufgebrochene Druse, aus der mannshohe Zacken stehen. Ursprung = Mitte der Vorderseite der Brust."""
+    m = Modell("drusenpanzer")
+    for sx in (-1, 1):
+        _schuppe(m, (0.3, 0.11, 0.3), (sx * 0.15, -0.06, 0.13), (-6, sx * 6, sx * 12))
+        _schuppe(m, (0.28, 0.1, 0.26), (sx * 0.14, -0.07, -0.13), (8, sx * 4, sx * -8), RAUCH_HELL if sx > 0 else RAUCH)
+        _schuppe(m, (0.18, 0.08, 0.5), (sx * 0.33, 0.0, 0.0), (0, sx * 4, sx * 44))
+        _schuppe(m, (0.09, 0.36, 0.46), (sx * 0.385, 0.2, 0.0), (0, sx * 4, sx * 3))
+        _naht(m, (sx * 0.02, -0.125, 0.0), (sx * 0.3, -0.1, 0.01), 0.018)
+        # Druse auf der Schulter: dunkle Schale, innen Zacken
+        m.polster((0.34, 0.36, 0.2), (sx * 0.33, 0.14, 0.22), KRUSTE, rund=2.6, teilung=4, boden=True)
+    _naht(m, (0, -0.13, 0.28), (0, -0.135, -0.26), 0.026)
+    _schuppe(m, (0.2, 0.1, 0.2), (0, -0.1, 0.0), (0, 0, 45), RAUCH_HELL)
+    _stock(m, (-0.33, 0.14, 0.36), [(0, 0, 0, (-6, -14, 0), 0.72, 0.085), (0.09, 0.05, 0, (-20, 10, 0), 0.5, 0.066),
+        (-0.09, -0.04, 0, (12, -36, 0), 0.52, 0.07), (-0.02, 0.11, 0, (-38, -10, 0), 0.4, 0.056),
+        (0.07, -0.09, 0, (26, 4, 0), 0.34, 0.05), (-0.13, 0.06, -0.02, (-10, -58, 0), 0.38, 0.056)])
+    _stock(m, (0.33, 0.14, 0.36), [(0, 0, 0, (-10, 20, 0), 0.52, 0.075), (-0.08, 0.06, 0, (-26, -4, 0), 0.38, 0.058),
+        (0.09, -0.03, 0, (8, 44, 0), 0.4, 0.06), (0.02, 0.11, 0, (-42, 16, 0), 0.3, 0.05), (-0.05, -0.09, 0, (24, 0, 0), 0.26, 0.044)])
+    for x, dreh, lang in ((-0.2, (30, -24, 0), 0.24), (-0.07, (40, -8, 0), 0.18), (0.08, (40, 8, 0), 0.18), (0.2, (30, 24, 0), 0.22)):
+        _zacke(m, (x, -0.07, 0.25), dreh, lang, 0.042, RAUCH_HELL)
+    m.fertig(verdeckung=0.55, boden=False)
+
+
+@modell
+def drusenhaube():
+    """Kopf des Drusenkolosses: fast ganz zugewachsen, nur ein schmaler Sehschlitz glüht; rechts ist ein Horn aus der
+    Schläfe gebrochen. Der Hinterkopf ist offen. Ursprung = Mitte des Kopfkastens."""
+    m = Modell("drusenhaube")
+    k = KOPF
+    _schuppe(m, (0.5, 0.44, 0.13), (0, -0.04, k + 0.03), (5, 0, 0))
+    _schuppe(m, (0.5, 0.1, 0.19), (0, -k - 0.02, 0.145), (-6, 0, 0))                       # Stirn
+    _schuppe(m, (0.5, 0.1, 0.25), (0, -k - 0.02, -0.12), (6, 0, 0), RAUCH_HELL)            # Maul
+    m.kasten((0.4, 0.02, 0.034), (0, -k - 0.012, 0.025), ADER, fase=0.004)                 # Sehschlitz
+    for sx in (-1, 1):
+        _schuppe(m, (0.1, 0.36, 0.42), (sx * (k + 0.02), -0.06, 0.02), (0, sx * 4, 0))
+        _zacke(m, (sx * 0.13, -k - 0.05, -0.22), (160, sx * 16, 0), 0.16, 0.04, RAUCH_HELL)
+    _stock(m, (0.2, -0.04, k + 0.02), [(0, 0, 0, (4, 34, 0), 0.44, 0.07), (-0.06, 0.06, 0, (-22, 10, 0), 0.26, 0.05),
+        (0.05, -0.06, -0.02, (24, 52, 0), 0.24, 0.046)])
+    _zacke(m, (-0.16, 0.0, k + 0.05), (-6, -20, 0), 0.2, 0.05, RAUCH_HELL)
+    m.fertig(verdeckung=0.5, boden=False)
+
+
+@modell
+def kristallfaust():
+    """Faust des Drusenkolosses: Die Hand steckt in einem Kristallklumpen wie in einem Schlägel, Schuppen den Unterarm
+    hinauf. Ursprung = Griffpunkt der Faust, der Klumpen sitzt bei +z."""
+    m = Modell("kristallfaust")
+    _armschuppen(m, -0.4, -0.12, 0.13)
+    m.polster((0.3, 0.3, 0.32), (0, 0, -0.1), KRUSTE, rund=2.8, teilung=4, boden=True)
+    for dreh, lang, dick, s in (((0, 0, 0), 0.4, 0.085, EIS), ((38, 0, 0), 0.3, 0.07, RAUCH_HELL), ((-38, 0, 0), 0.3, 0.07, RAUCH_HELL),
+            ((0, 40, 0), 0.3, 0.07, RAUCH_HELL), ((0, -40, 0), 0.3, 0.07, RAUCH_HELL), ((70, 30, 0), 0.22, 0.056, RAUCH),
+            ((-70, -30, 0), 0.22, 0.056, RAUCH), ((64, -50, 0), 0.2, 0.05, RAUCH), ((-64, 50, 0), 0.2, 0.05, RAUCH)):
+        _zacke(m, (0, 0, 0.06), dreh, lang, dick, s)
+    m.ring(0.15, 0.014, (0, 0, -0.1), ADER, 8, 4)
+    m.fertig(verdeckung=0.45, boden=False)
+
+
+@modell
+def kristallader():
+    """Die offene Ader im Rücken (Schwachstelle der Elite): Die Kruste ist aufgeplatzt, in dem Riss liegt die Ader bloß
+    und glüht heiß, drumherum stehen die Schollen wie ein aufgebrochener Rand. Ursprung = Mitte der Rückseite der
+    Brust, reicht nach +y (hinten)."""
+    m = Modell("kristallader")
+    m.polster((0.34, 0.05, 0.42), (0, 0.0, -0.21), KRUSTE, rund=3.0, teilung=4, boden=True)
+    m.polster((0.17, 0.1, 0.3), (0, 0.02, -0.15), WUNDE, rund=2.2, teilung=5, boden=True)        # die Ader
+    for x, z, r in ((0.05, 0.11, 0.045), (-0.06, 0.04, 0.05), (0.04, -0.07, 0.04), (-0.03, -0.13, 0.034)):
+        m.kugel(r, (x, 0.075, z), WUNDE, 8)
+    for w in range(0, 360, 45):                                                                  # Risse in die Kruste
+        r = math.radians(w + 12)
+        _naht(m, (math.cos(r) * 0.07, 0.05, math.sin(r) * 0.12), (math.cos(r) * 0.16, 0.03, math.sin(r) * 0.2), 0.012, WUNDE)
+    # aufgebrochener Rand: Schollen stehen nach hinten ab
+    for w, lang in ((20, 0.15), (70, 0.12), (115, 0.16), (160, 0.12), (205, 0.15), (250, 0.11), (295, 0.16), (340, 0.12)):
+        r = math.radians(w)
+        x, z = math.cos(r) * 0.17, math.sin(r) * 0.21
+        _schuppe(m, (0.1, 0.05, lang), (x, 0.045, z), (-55, 0, w - 90), RAUCH if w % 50 else RAUCH_HELL)
+    m.fertig(verdeckung=0.5, boden=False)
+
+
 if __name__ == "__main__":
     argumente = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if "--liste" in argumente:

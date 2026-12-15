@@ -46,6 +46,7 @@ func _alle() -> void:
 	teste_fortschritt_und_sonderwaffen()
 	teste_spezialgegner()
 	teste_etagen_gegner()
+	teste_elite()
 	teste_run()
 	teste_schicht()
 	teste_werk()
@@ -761,10 +762,30 @@ func teste_etagen_gegner() -> void:
 	pruefe(Bosse.fuer_etage(7) == Bosse.ETAGEN[-1] and Bosse.fuer_etage(-1) == Bosse.ETAGEN[0], "Etage außerhalb: nächster Boss")
 	var w := Bosse.werte("grubenvogt", Wellen.Stufe.NORMAL, Wellen.BOSS_AB, null)
 	pruefe(w.boss == true and w.spezial == "grubenvogt" and w.sorte == "grubenvogt", "Werte des Bosses: Sorte, Art, Boss")
-	nahe(w.leben, float(Bosse.ARTEN.grubenvogt.leben), "erste Bosswelle auf Normal: Grundleben")
-	pruefe(Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 2) > Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 1)
-		and Bosse.leben("gastgeber", Wellen.Stufe.LEICHT, 1) < Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 1),
+	nahe(w.leben, roundf(float(Bosse.ARTEN.grubenvogt.leben) * Bosse.leiter_faktor(Wellen.BOSS_AB)), "erste Bosswelle auf Normal: Grundleben mal Leiter")
+	pruefe(Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 10) > Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 5)
+		and Bosse.leben("gastgeber", Wellen.Stufe.LEICHT, 5) < Bosse.leben("gastgeber", Wellen.Stufe.NORMAL, 5),
 		"Bossleben: mehr mit jeder Bosswelle, weniger auf Leicht")
+	# Bossleben hängt an der Waffenleiter: bei erwarteter Stufe 9 bis 15 s Dauerfeuer eines Sturmgewehrs
+	var ziel_faktor := {5: 3.3, 10: 5.0, 15: 9.5, 20: 14.0, 25: 17.0}
+	for welle: int in ziel_faktor:
+		var f := Bosse.leiter_faktor(welle)
+		pruefe(absf(f - float(ziel_faktor[welle])) < float(ziel_faktor[welle]) * 0.06, "Welle %d: Faktor etwa %.1f (ist %.2f)" % [welle, ziel_faktor[welle], f])
+		var dps := Bosse.BEZUG_DPS * Waffenleiter.schaden_faktor(Bosse.erwartete_stufe(welle))
+		for art: String in Bosse.ETAGEN:
+			var zeit := Bosse.leben(art, Wellen.Stufe.NORMAL, welle) / dps
+			pruefe(zeit >= 9.0 and zeit <= 15.0, "%s in Welle %d: %.1f s Dauerfeuer bei erwarteter Stufe" % [art, welle, zeit])
+		pruefe(Bosse.leben("grubenvogt", Wellen.Stufe.NORMAL, welle) / Bosse.BEZUG_DPS > 24.0, "Welle %d: ohne Ausbau wird der Boss zur Wand" % welle)
+	pruefe(Bosse.erwartete_stufe(1) == 0 and Bosse.erwartete_stufe(3) == 1 and Bosse.erwartete_stufe(13) == 6 and Bosse.erwartete_stufe(40) == 10,
+		"erwartete Stufe: n etwa in Welle 2n + 1")
+	nahe(Bosse.leiter_faktor(30) - Bosse.leiter_faktor(25), Bosse.NACH_LEITER, "nach Stufe X wächst der Faktor um 3 je Bosswelle")
+	nahe(Bosse.leiter_faktor(35) - Bosse.leiter_faktor(25), 2.0 * Bosse.NACH_LEITER, "… und weiter")
+	pruefe(Bosse.leben("schichtfuehrer", Wellen.Stufe.NORMAL, 8) > Bosse.leben("schichtfuehrer", Wellen.Stufe.NORMAL, 3), "Zwischenbosse folgen derselben Leiter")
+	nahe(Bosse.koop_faktor(1), 1.0, "allein: kein Zuschlag")
+	nahe(Bosse.koop_faktor(4), 3.25, "zu viert: Leben × 3,25")
+	Bosse.spieler = 2
+	nahe(Bosse.leben("grubenvogt", Wellen.Stufe.NORMAL, 5), roundf(3000.0 * Bosse.leiter_faktor(5) * 1.75), "Stellschraube Koop wirkt")
+	Bosse.spieler = 1
 	pruefe(not Wellen.ist_bosswelle(4) and Wellen.ist_bosswelle(5) and not Wellen.ist_bosswelle(6) and Wellen.ist_bosswelle(10)
 		and Wellen.ist_bosswelle(15), "Bosswellen: 5, 10, 15 …")
 	pruefe(Wellen.bossnummer(4) == 0 and Wellen.bossnummer(5) == 1 and Wellen.bossnummer(9) == 1 and Wellen.bossnummer(10) == 2,
@@ -3557,3 +3578,80 @@ func teste_schleusen() -> void:
 	pruefe(p.is_equal_approx(Vector2(0, -0.5)), "Spähschirm: Norden ist oben")
 	pruefe(Schleusen.schirm_punkt(tor + Vector3(20, 0, 0), tor, 12.0) == Vector2.INF, "Spähschirm: zu weit weg fehlt")
 	pruefe(Schleusen.DUESE_PAUSE > Schleusen.NOTSCHOTT_DAUER, "Düse lädt länger, als das Notschott unten bleibt")
+
+
+## Elite mit Kristallpanzer (gegner/elite/elite.gd): Anteil und Leben der Welle, Panzer, Rücken, Waffenstufe.
+func teste_elite() -> void:
+	var z := RandomNumberGenerator.new()
+	z.seed = 23
+	pruefe(Elite.waehlen(Wellen.ELITE_AB - 1, z) == "" and Elite.verfuegbar(Wellen.ELITE_AB - 1).is_empty(), "vor der Elite-Phase kommt keiner")
+	pruefe(Elite.verfuegbar(15) == ["panzerhauer", "splitterlaeufer"] and Elite.verfuegbar(18).size() == 3, "zwei Arten ab Welle 15, der Koloss ab 18")
+	var zaehler := {}
+	for i in 20000:
+		var art := Elite.waehlen(20, z)
+		zaehler[art] = int(zaehler.get(art, 0)) + 1
+	var erwartet := 20000.0 * Wellen.elite_anteil(20)
+	var elite := 20000 - int(zaehler.get("", 0))
+	pruefe(absf(elite - erwartet) < erwartet * 0.12, "Welle 20: etwa %.0f Elite von 20000 (%d)" % [erwartet, elite])
+	pruefe(zaehler.size() == 4 and int(zaehler.get("panzerhauer", 0)) > int(zaehler.get("splitterlaeufer", 0))
+		and int(zaehler.get("splitterlaeufer", 0)) > int(zaehler.get("drusenkoloss", 0)),
+		"alle drei Arten kommen, der Panzerhauer am häufigsten (%s)" % [zaehler])
+	# Leben: im Schnitt genau das Dreifache der Welle (gemeinsame Zahl des Plans)
+	var summe := 0.0
+	var gewicht := 0.0
+	for art: String in Elite.ARTEN:
+		var a: Dictionary = Elite.ARTEN[art]
+		summe += float(a.leben) * float(a.gewicht)
+		gewicht += float(a.gewicht)
+		pruefe(ZombieKoerper.SORTEN.has(art) and Montur.SORTEN.has(art), "%s hat Körper und Panzer" % art)
+		pruefe(not art in ZombieKoerper.VARIANTEN and not Spezialgegner.ARTEN.has(art), "%s kommt nur als Elite" % art)
+		pruefe(Englisch.TEXTE.has(a.name) and Englisch.TEXTE.has(a.text), "%s ist übersetzt" % art)
+		var hat_ader := false
+		for eintrag: Dictionary in Montur.SORTEN[art]:
+			hat_ader = hat_ader or (eintrag.get("ziel", "") == "ader" and eintrag.anker == "ruecken")
+			pruefe(ResourceLoader.exists(Montur.ORDNER + String(eintrag.modell) + ".glb"), "Modell %s ist da" % eintrag.modell)
+		pruefe(hat_ader, "%s hat die offene Ader im Rücken" % art)
+	nahe(summe / gewicht, 1.0, "Lebensfaktoren der Arten ergeben im Schnitt das Elite-Leben")
+	var basis := {"sorte": "kumpel", "leben": 400.0, "tempo": 3.0, "gang": Wellen.Gang.TRABEN, "schaden": 40.0, "verwest": true}
+	var hauer := Elite.werte("panzerhauer", basis, 20)
+	nahe(float(hauer.leben), 400.0 * Wellen.ELITE_LEBEN, "Panzerhauer: dreifaches Leben")
+	pruefe(hauer.sorte == "panzerhauer" and not hauer.verwest and basis.sorte == "kumpel", "eigene Sorte, die Vorlage bleibt heil")
+	var laeufer := Elite.werte("splitterlaeufer", basis, 20)
+	pruefe(int(laeufer.gang) == Wellen.Gang.RENNEN and float(laeufer.tempo) > Wellen.TEMPO_HORDE.x and float(laeufer.tempo) < 7.0,
+		"der Splitterläufer rennt, bleibt aber unter dem Sprint des Spielers (%.2f)" % float(laeufer.tempo))
+	var koloss := Elite.werte("drusenkoloss", basis, 20)
+	pruefe(float(koloss.leben) > float(hauer.leben) and float(koloss.tempo) < 3.0 and float(koloss.schaden) > 40.0, "der Koloss ist zäh, langsam und schlägt hart")
+	# Panzer: 70 % weg unter Stufe VI, von hinten und ab VI voll
+	nahe(Elite.durch(100.0, 5, false), 30.0, "Stufe V von vorn: 30 von 100 kommen durch")
+	nahe(Elite.durch(100.0, 0, false), 30.0, "ohne Stufe ebenso")
+	nahe(Elite.durch(100.0, 6, false), 100.0, "ab Stufe VI schlägt die Kugel durch")
+	nahe(Elite.durch(100.0, 0, true), 100.0, "von hinten zählt jeder Treffer voll")
+	nahe(Elite.durch(100.0, 0, false, false), 100.0, "ist der Panzer ab, schützt nichts mehr")
+	var blick := Vector3(0, 0, 1)
+	pruefe(Elite.von_hinten(blick, Vector3(0, 0, 1)) and not Elite.von_hinten(blick, Vector3(0, 0, -1)), "Kugel in Blickrichtung = von hinten, entgegen = von vorn")
+	pruefe(not Elite.von_hinten(blick, Vector3(1, 0, 0)) and Elite.von_hinten(blick, Vector3(0.5, 0, 1)), "von der Seite hält der Panzer, schräg von hinten nicht")
+	pruefe(not Elite.von_hinten(blick, Vector3.UP), "von oben (ohne Richtung) hält er")
+	# Waffenstufe: Feld „stufe“ der Waffenleiter, sonst die Resonanzstufe; ohne Schütze 0
+	pruefe(Elite.waffenstufe(null) == 0, "ohne Waffe Stufe 0")
+	# ohne Schützen (Granate, Kern, Echo) zählt die Waffe in der Hand, die Bahn als VI, Relikte als VI bzw. X
+	var hand := Waffe.new()
+	hand.stufe = 8
+	pruefe(Elite.waffenstufe(null, hand) == 8, "Granate und Echo zählen mit der Stufe der Waffe in der Hand")
+	var schuetze := Waffe.new()
+	schuetze.stufe = 3
+	pruefe(Elite.waffenstufe(schuetze, hand) == 3, "wer schießt, zählt mit seiner eigenen Stufe")
+	schuetze.relikt = "Null Kelvin"
+	schuetze.stufe = 1
+	pruefe(Elite.waffenstufe(schuetze) == 6, "Relikt Stufe 1 zählt als VI und bricht den Panzer")
+	schuetze.stufe = 2
+	pruefe(Elite.waffenstufe(schuetze) == 10, "Relikt Stufe 2 zählt als X")
+	Elite.stufe_quelle = Elite.BAHN
+	pruefe(Elite.waffenstufe(null) == 6 and Elite.BAHN >= Elite.BRICHT_AB, "die Grubenbahn zählt als Stufe VI")
+	Elite.stufe_quelle = -1
+	hand.free()
+	schuetze.free()
+	Elite.stufe_fest = 7
+	pruefe(Elite.waffenstufe(null) == 7, "die Stellschraube legt die Stufe fest")
+	Elite.stufe_fest = -1
+	for art: String in Eliteklang.ARTEN:
+		pruefe(Eliteklang.rechnen(art).data.size() > 1000, "Klang elite_%s lässt sich rechnen" % art)

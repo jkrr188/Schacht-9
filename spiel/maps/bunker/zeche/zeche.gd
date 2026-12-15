@@ -30,7 +30,7 @@ const VERWALTUNG := [
 	["haengebank", "o", 16.3, "s", 2.0, 5.5],
 	["lohnhalle", "n", 12.0, "w", 2.0, 5.0],
 	["wagenhalle", "s", 13.6, "n", 20.0, 5.5],
-	["grubenwehr", "w", 8.2, "o", 4.5, 3.8],
+	["grubenwehr", "s", 5.8, "o", 4.5, 3.8],
 	["archiv", "o", 16.0, "w", 2.0, 3.5],
 	["leitstand", "w", 13.6, "s", 2.0, 4.6],
 	["funkzentrale", "n", 13.6, "o", 2.0, 3.6],

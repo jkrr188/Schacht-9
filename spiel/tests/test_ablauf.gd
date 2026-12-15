@@ -90,6 +90,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_etagen_gegner_im_testraum()
 	Engine.time_scale = 1.0
+	await teste_elite_im_testraum()
+	Engine.time_scale = 1.0
 	await teste_rudel_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_zerlegen_im_testraum()
@@ -3551,6 +3553,138 @@ func teste_werkbank(b: Bunker) -> void:
 	pruefe(sp.waffe.hat_aufsatz("schalldaempfer") and sp.waffe.magazin.groesse == 45, "Munition kaufen behält die Aufsätze")
 
 
+## Nur das Rüstwerk, mit eigenem Bunker (… -- nur=ruestwerk_allein).
+func teste_ruestwerk_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	b.regie.set_physics_process(false)
+	b.licht.strom_an()
+	await warte(4.0)
+	b.spieler.waffe.stufe_setzen("singularitaet", 3)
+	await teste_ruestwerk(b, b.spieler.waffe)
+
+
+## Rüstwerk in der Grubenwehr: Stufe IV bis X an der Ablage, Mutationen am Pult, Prüfstand, Wand der Meisterstücke.
+## w steht auf Singularität III (ohne Mutation). Der Spieler steht danach wieder, wo er war.
+func teste_ruestwerk(b: Bunker, w: Waffe) -> void:
+	var sp := b.spieler
+	var rw: Ruestwerk = b.anker.get("ruestwerk")
+	var pult: Mutationspult = b.anker.get("mutationspult")
+	var stand: Pruefstand = b.anker.get("pruefstand")
+	var wand: Meisterwand = b.anker.get("meisterwand")
+	pruefe(rw != null and pult != null and stand != null and wand != null, "Rüstwerk, Mutationspult, Prüfstand und Meisterwand stehen")
+	if rw == null or pult == null or stand == null or wand == null:
+		return
+	pruefe(BunkerPlan.bereich_von(rw.global_position) == BunkerPlan.GRUBENWEHR and rw.arme.size() == 6 and rw._ringe.size() == 3
+		and wand.lichter.size() == 13, "es steht in der Grubenwehr: sechs Arme, drei Ringe, 13 Vitrinen (%d)" % wand.lichter.size())
+	for e: Node3D in b.einstiege:
+		if int(e.bereich) == BunkerPlan.GRUBENWEHR:
+			var raus: Vector3 = ((e.ausgang - e.global_position) * Vector3(1, 0, 1)).normalized()
+			var von: Vector3 = Vector3(e.ausgang.x, rw.global_position.y + 0.9, e.ausgang.z)
+			var abfrage := PhysicsRayQueryParameters3D.create(von, von + raus * 1.2, 1)
+			pruefe(b.get_world_3d().direct_space_state.intersect_ray(abfrage).is_empty(), "vor dem Einstieg bei %s ist frei" % e.ausgang)
+	var ort_vorher := sp.global_position
+	sp.global_position = rw.global_transform * (Ruestwerk.ABLAGE + Vector3(0, 0.05, 1.2))   # der Bereich muss wach sein
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	# Der Grubenplan führt ins Rüstwerk, sobald die Waffe am Stimmwerk ausgereizt ist oder eine Mutation offen hat
+	var lotse := Grubenplan.new(b)
+	lotse.ort = sp.global_position
+	pruefe(lotse._ruestziel() and lotse.kapitel == "RÜSTWERK" and lotse.ziel.distance_to(rw.global_position) < 8.0,
+		"Grubenplan: Ziel im Rüstwerk bei Stufe %d (%s)" % [sp.waffe.stufe if sp.waffe else -1, lotse.titel])
+	lotse.free()
+	var kauf := rw.kauf
+	var strom := rw.strom_da
+	rw.strom_da = func() -> bool: return false
+	pruefe(kauf.hindernis(sp) == "Kein Strom", "ohne Strom läuft das Rüstwerk nicht")
+	rw.strom_da = func() -> bool: return true
+	# Armgeometrie: Die Spitze erreicht den Punkt, den die Winkel anfahren sollen
+	var p := Ruestwerk.winkel(1.0, 0.9)
+	var spitze := Vector2(Ruestwerk.OBERARM * sin(p.x) + (Ruestwerk.UNTERARM + Ruestwerk.KOPF) * sin(p.x + p.y),
+		Ruestwerk.OBERARM * cos(p.x) + (Ruestwerk.UNTERARM + Ruestwerk.KOPF) * cos(p.x + p.y))
+	pruefe(spitze.distance_to(Vector2(1.0, 0.9)) < 0.01 and p.y > 0.0, "die Arme rechnen ihre Gelenke richtig (%s)" % spitze)
+	# unter Stufe III schickt es zum Stimmwerk
+	w.stufe_setzen("singularitaet", 2)
+	pruefe(kauf.hindernis(sp) == "Erst am Stimmwerk bis Stufe III stimmen" and kauf.stufe == 0, "unter Stufe III erst zum Stimmwerk")
+	w.stufe_setzen("singularitaet", 3)
+	# Mutationspult: Stufe III ist erreicht, der Platz ist offen; ein Hebel setzt die Mutation, kostenlos
+	pruefe(Mutationspult.offener_platz(w) == 0 and pult.hebel.size() == 3, "das Pult bietet die Mutation von Stufe III an")
+	var hebel := pult.hebel[0]
+	pruefe(hebel.hindernis(sp) == "" and hebel.text.begins_with("Überschlag"), "der erste Hebel trägt Überschlag (%s)" % hebel.text)
+	await warte(0.5)
+	pruefe(pult.platz == 0 and pult._schilder[2].text == "BOHRER", "die Schilder am Pult zeigen die drei Mutationen (%s)" % pult._schilder[2].text)
+	b.schicht.kristalle = 60
+	pruefe(hebel.benutzen(sp) and w.hat_mutation("ueberschlag") and b.schicht.kristalle == 60 and w.stufe == 3, "Hebel gezogen: Überschlag, kostet nichts")
+	pruefe(Mutationspult.offener_platz(w) == -1 and hebel.hindernis(sp).begins_with("Keine Mutation offen"), "danach ist nichts mehr offen")
+	# Ablage: Stufe IV für 7 Rohkristalle, Show mit Guss, Armen und Schuss
+	pruefe(kauf.hindernis(sp) == "" and kauf.stufe == 4 and kauf.kristalle == Waffenleiter.kristalle(4) and kauf.text.begins_with("Singularität IV für"),
+		"die Ablage bietet Stufe IV an (%s)" % kauf.text)
+	b.schicht.kristalle = 3
+	pruefe(kauf.hindernis(sp) == "Zu wenig Rohkristalle" and not kauf.benutzen(sp), "ohne Rohkristalle keine Stufe")
+	b.schicht.kristalle = 60
+	var schaden := w.werte.schaden
+	pruefe(kauf.benutzen(sp) and b.schicht.kristalle == 53 and rw.beschaeftigt and rw.stufe_laeuft == 4 and w.in_kammer and not w.kann_schiessen(),
+		"Stufe IV gekauft: die Waffe liegt im Kreisel")
+	pruefe(kauf.hindernis(sp) == "Das Rüstwerk arbeitet" and rw._schwebe != null, "währenddessen kein zweiter Auftrag")
+	pruefe(await warte_bis(func(): return rw.arme[0].arbeitet and rw.arme[3].arbeitet, Ruestwerk.ARBEIT[0] + 1.0), "Schweißbrenner und Niethammer arbeiten zusammen")
+	var nah := rw.spitze(0).distance_to(rw.global_position + Vector3(0, Ruestwerk.WAFFE_Y, 0))
+	pruefe(await warte_bis(func(): return rw.spitze(0).distance_to(rw.global_position + Vector3(0, Ruestwerk.WAFFE_Y, 0)) < 0.45, 1.0),
+		"die Spitze fährt an die Waffe (%.2f m)" % nah)
+	pruefe(float(rw.fluss.get_shader_parameter("kopf")) > 1.0, "der flüssige Kristall läuft durch die Rinne")
+	pruefe(await warte_bis(func(): return rw._strahl.visible, Ruestwerk.SCHUSS), "der Kristall schießt aus dem Brunnen in die Waffe")
+	pruefe(await warte_bis(func(): return not w.in_kammer, Ruestwerk.DAUER), "die Waffe kommt zurück")
+	pruefe(w.stufe == 4 and w.hat_mutation("ueberschlag") and is_equal_approx(w.werte.schaden, schaden / 2.4 * 3.0) and rw.dunkel == 0,
+		"Stufe IV: Schaden × 3, Mutation bleibt, das Licht bleibt an")
+	pruefe(int(rw.gebaut.get(Arsenal.kennung(w.daten), 0)) == 4 and int(wand.stufen.get(Arsenal.kennung(w.daten), 0)) == 4
+		and wand.tafel.text.contains("IV") and wand.lichter[Arsenal.kennung(w.daten)].emission_energy_multiplier > Meisterwand.RUHE,
+		"die Vitrine der Waffe leuchtet, die Einsatztafel nennt sie (%s)" % wand.tafel.text.replace("\n", " "))
+	await warte(1.8)
+	pruefe(not rw.is_processing() and (rw.arme[0].ist as Vector2).is_equal_approx(Ruestwerk.RUHE), "danach ruht das Rüstwerk")
+	# Stufe VII: das Netz bricht kurz ein und kommt wieder; Stufe VI öffnet den zweiten Platz am Pult
+	w.stufe_setzen("singularitaet", 6)
+	pruefe(Mutationspult.offener_platz(w) == 1 and pult.hebel[2].hindernis(sp) == "" and pult.hebel[2].text.begins_with("Rausch"), "Stufe VI: zweiter Platz offen")
+	if b.licht.strom:
+		pruefe(kauf.benutzen(sp), "Stufe VII gekauft")
+		pruefe(await warte_bis(func(): return rw.dunkel == 1 and b.licht.netz_faktor < 0.1, Ruestwerk.SCHUSS + 1.0), "Stufe VII: beim Schuss bricht das Netz ein")
+		pruefe(await warte_bis(func(): return b.licht.netz_faktor > 0.9, Ruestwerk.DUNKEL_DAUER + 1.0), "danach kommt der Strom zurück")
+		pruefe(await warte_bis(func(): return not w.in_kammer, Ruestwerk.DAUER), "die Waffe kommt mit Stufe VII zurück")
+		pruefe(w.stufe == 7, "Stufe VII (%d)" % w.stufe)
+		await warte(4.0)   # bis alle Lampen wieder brennen
+	# Stufe X braucht einen Bosskern, danach ist Schluss
+	w.stufe_setzen("singularitaet", 9)
+	b.schicht.kristalle = 60
+	var kerne: int = b.nebenraeume.reliquien.kerne
+	b.nebenraeume.reliquien.kerne = 0
+	pruefe(kauf.hindernis(sp) == "Bosskern fehlt" and kauf.stufe == 10 and kauf.kristalle == 30 and kauf.bosskerne == 1, "Stufe X: 30 Rohkristalle und ein Bosskern (%s)" % kauf.text)
+	b.nebenraeume.reliquien.kerne = 1
+	pruefe(kauf.hindernis(sp) == "" and Ruestwerk.kasse(b, kauf.kristalle, kauf.bosskerne) == "" and b.nebenraeume.reliquien.kerne == 0 and b.schicht.kristalle == 30,
+		"mit Bosskern geht es, er wird eingezogen")
+	b.nebenraeume.reliquien.kerne = kerne
+	w.stufe_setzen("singularitaet", 10)
+	pruefe(kauf.hindernis(sp) == "Schon höchste Stufe", "über Stufe X geht es nicht")
+	# Prüfstand: ein Schuss auf die Platte zeigt den Schaden
+	sp.global_position = stand.global_position + stand.global_basis.z * 4.0 + Vector3(0, 0.05, 0)
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+	var ziel := stand.global_position + Vector3(0, 1.45, 0) - sp.kamera.global_position
+	sp._blick = Vector2(rad_to_deg(atan2(-ziel.x, -ziel.z)), rad_to_deg(asin(ziel.normalized().y)))
+	await warte(0.2)
+	sp.waffe._schuss_strahlen()
+	pruefe(stand.treffer == 1 and is_equal_approx(stand.letzter, w.werte.schaden * maxi(w.werte.schrot, 1)) and stand._zahl.text == str(roundi(stand.letzter))
+		and stand.je_sekunde() > 0.0, "der Prüfstand zeigt den Schaden des Schusses (%s)" % stand._zahl.text)
+	rw.strom_da = strom
+	w.stufe_setzen("singularitaet", 3)
+	w.mutationen = ["", "", ""]
+	sp.global_position = ort_vorher
+	sp.velocity = Vector3.ZERO
+	sp.reset_physics_interpolation()
+	await warte(0.3)
+
+
 func teste_resonanzkammer(b: Bunker) -> void:
 	var k := b.resonanzkammer
 	pruefe(k != null and k.wahlen.size() == Resonanz.ARTEN.size(), "Resonanzkammer bietet alle Resonanzen an")
@@ -3627,7 +3761,7 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	k.wahlen[1].hindernis(sp)
 	pruefe(k.wahlen[1].umstimmen and k.wahlen[1].stufe == 1 and k.wahlen[1].kristalle == Waffenleiter.UMSTIMMEN,
 		"ein anderer Kristall stimmt die Waffe nur um (%s)" % k.wahlen[1].text)
-	# Stufe III: erst die Mutation wählen, bezahlt wird mit der Wahl; große Show mit drei Schlägen, Strahl und Überschwingen
+	# Stufe III: die letzte am Stimmwerk, große Show mit drei Schlägen, Strahl und Überschwingen; die Mutation gibt es im Rüstwerk
 	w.stufe_setzen("singularitaet", 2)
 	var nah := _sucher(b, sp, k.global_position + k.global_basis * Vector3(2.5, 0, 0.5))
 	nah.leben = 1.0e7
@@ -3635,34 +3769,25 @@ func teste_resonanzkammer(b: Bunker) -> void:
 	pruefe(k.ueberschwingen() >= 1 and nah._stoss.length() > 1.0, "das Überschwingen wirft Zombies in der Nähe weg")
 	nah._stoss = Vector3.ZERO
 	wahl.hindernis(sp)
-	pruefe(wahl.stufe == 3 and wahl.platz == 0 and wahl.text.ends_with("Rohkristalle") and wahl.text.contains("Mutation"), "Stufe III bietet eine Mutation an (%s)" % wahl.text)
+	pruefe(wahl.stufe == 3 and wahl.text.ends_with("Rohkristalle") and wahl.text.contains("Mutation"), "Stufe III nennt die Mutation im Rüstwerk (%s)" % wahl.text)
 	b.schicht.kristalle = 50
-	pruefe(wahl.benutzen(sp) and Mutationswahl.offen != null and b.schicht.kristalle == 50 and not k.beschaeftigt, "E öffnet die Wahl der Mutation, noch ist nichts bezahlt")
-	await process_frame
-	pruefe(Mutationswahl.offen.knoepfe.size() == 3 and wahl.hindernis(sp) != "", "drei Karten zur Wahl, solange kein zweiter Auftrag")
-	Mutationswahl.offen.schliessen()
-	await process_frame
-	pruefe(Mutationswahl.offen == null and b.schicht.kristalle == 50 and w.stufe == 2, "Schließen kostet nichts")
-	pruefe(wahl.benutzen(sp) and Mutationswahl.offen != null, "noch einmal geöffnet")
-	await process_frame
-	Mutationswahl.offen.waehlen("ueberschlag")
-	pruefe(b.schicht.kristalle == 50 - Waffenleiter.kristalle(3) and k.stufe_laeuft == 3, "Überschlag gewählt: 5 Rohkristalle, die Kammer läuft")
+	pruefe(wahl.benutzen(sp) and b.schicht.kristalle == 50 - Waffenleiter.kristalle(3) and k.stufe_laeuft == 3, "Stufe III: 5 Rohkristalle, die Kammer läuft ohne Menü")
 	pruefe(await warte_bis(func(): return k._strahl.visible, Resonanzkammer.dauer(3)), "Stufe III: Strahl auf die Waffe")
 	pruefe(await warte_bis(func(): return nah._stoss.length() > 1.0, Resonanzkammer.dauer(3)), "das Finale wirft den Zombie neben der Kammer weg")
 	pruefe(await warte_bis(func(): return not w.in_kammer, Resonanzkammer.dauer(3) + 2.0), "Waffe kommt nach Stufe III zurück")
-	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[2].size() and w.stufe == 3 and w.hat_mutation("ueberschlag") and w.anzeige_name().ends_with("Singularität III"),
-		"Stufe III: drei Hammerschläge, die Waffe trägt Überschlag (%s)" % w.anzeige_name())
+	pruefe(k.schlaege == Resonanzkammer.SCHLAEGE[2].size() and w.stufe == 3 and w.mutationen[0] == "" and w.anzeige_name().ends_with("Singularität III"),
+		"Stufe III: drei Hammerschläge, die Mutation ist noch offen (%s)" % w.anzeige_name())
 	nah.queue_free()
-	# Stufe X braucht einen Bosskern, danach ist Schluss
+	# ab Stufe IV verweist das Stimmwerk auf das Rüstwerk; Umstimmen geht weiter
+	pruefe(wahl.hindernis(sp) == "Ab Stufe IV im Rüstwerk der Zeche" and wahl.im_ruestwerk and not wahl.benutzen(sp) and w.stufe == 3,
+		"Stufe IV gibt es am Stimmwerk nicht (%s)" % wahl.text)
+	k.wahlen[1].hindernis(sp)
+	pruefe(k.wahlen[1].umstimmen and k.wahlen[1].hindernis(sp) == "", "Umstimmen geht am Stimmwerk auf jeder Stufe")
+	await teste_ruestwerk(b, w)
 	w.stufe_setzen("singularitaet", 9)
-	pruefe(w.hat_mutation("ueberschlag") and w.resonanz_stufe == 2, "höhere Stufen behalten die Mutation, ab V ist die Resonanz entfesselt")
-	var kerne: int = b.nebenraeume.reliquien.kerne
-	b.nebenraeume.reliquien.kerne = 0
-	pruefe(wahl.hindernis(sp) == "Bosskern fehlt" and wahl.stufe == 10 and wahl.kristalle == 30, "Stufe X: 30 Rohkristalle und ein Bosskern (%s)" % wahl.text)
-	b.nebenraeume.reliquien.kerne = 1
-	pruefe(wahl.hindernis(sp) == "" and wahl.bezahlen() and b.nebenraeume.reliquien.kerne == 0, "mit Bosskern geht es, er wird eingezogen")
-	b.nebenraeume.reliquien.kerne = kerne
+	w.mutationen[0] = "ueberschlag"
 	w.stufe_setzen("singularitaet", 10)
+	pruefe(w.hat_mutation("ueberschlag") and w.resonanz_stufe == 2, "höhere Stufen behalten die Mutation, ab V ist die Resonanz entfesselt")
 	wahl.hindernis(sp)
 	pruefe(wahl.stufe == 0 and wahl.hindernis(sp) == "Schon höchste Stufe", "über Stufe X geht es nicht")
 	b.schicht.kristalle = kasse
@@ -8336,6 +8461,86 @@ func teste_langnacht() -> void:
 	Steuerung.herausforderungen = Herausforderungen.new()
 	b.queue_free()
 	await process_frame
+
+
+## Elite im Testraum (gegner/elite/): Der Kristallpanzer mindert Treffer von vorn, von hinten und ab Stufe VI nicht;
+## die offene Ader im Rücken ist eine Schwachstelle, und ist sie zerschossen, platzt der Panzer ab.
+## Einzeln: … -- nur=elite_im_testraum
+func teste_elite_im_testraum() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	for art: String in Elite.ARTEN:
+		var werte := Elite.werte(art, {"sorte": "kumpel", "leben": 300.0, "tempo": 1.0, "gang": Wellen.Gang.SCHLURFEN, "schaden": 0.0, "ziel": sp}, 20)
+		var z := Zombie.new().einrichten(werte)
+		var panzer := Elite.ausstatten(z, art)
+		raum.add_child(z)
+		z.global_position = Vector3(0, 0.05, 4.0)
+		z.rotation.y = PI   # schaut zum Spieler (nach −z)
+		z.reset_physics_interpolation()
+		z._aufgetaucht()
+		z.set_physics_process(false)
+		for i in 3:
+			await physics_frame
+		pruefe(z.panzer == panzer and z.get_meta("elite", "") == art, "%s trägt den Panzer und ist als Elite markiert" % art)
+		pruefe(z._figur.ausruestung.size() == Montur.SORTEN[art].size(), "%s: alle Stücke sitzen (%d)" % [art, z._figur.ausruestung.size()])
+		var ader := panzer.ader()
+		pruefe(ader != null and absf(ader.max_leben - z.max_leben * Elite.ADER_LEBEN) < 0.01, "%s: die Ader hält 30 %% seines Lebens" % art)
+		var brust := z.global_position + Vector3(0, 1.2, 0)
+		var blick := z.global_basis.z
+		var vorher := z.leben
+		z.treffer(100.0, &"koerper", brust, -blick)
+		pruefe(absf(vorher - z.leben - 30.0) < 0.01 and panzer.abgeprallt == 1, "%s: von vorn kommen 30 von 100 durch (%.1f)" % [art, vorher - z.leben])
+		vorher = z.leben
+		z.treffer(100.0, &"kopf", brust, -blick)
+		pruefe(absf(vorher - z.leben - 30.0) < 0.01, "%s: auch der Kopf steckt unter Kristall" % art)
+		vorher = z.leben
+		z.treffer(100.0, &"koerper", brust, blick)
+		pruefe(absf(vorher - z.leben - 100.0) < 0.01, "%s: von hinten zählt der Treffer voll" % art)
+		Elite.stufe_fest = Elite.BRICHT_AB
+		vorher = z.leben
+		z.treffer(100.0, &"koerper", brust, -blick)
+		pruefe(absf(vorher - z.leben - 100.0) < 0.01 and panzer.durchschlagen == 1, "%s: Stufe VI schlägt durch" % art)
+		Elite.stufe_fest = -1
+		# die Ader: von hinten ist sie das Erste, was eine Kugel trifft; ein Schuss darauf zählt stärker
+		vorher = z.leben
+		if ader:
+			var mitte := (ader.get_child(0) as Node3D).global_position
+			var abfrage := PhysicsRayQueryParameters3D.create(mitte - blick * 3.0, mitte + blick * 0.5, Waffe.MASKE_SCHUSS, [sp.get_rid()])
+			abfrage.collide_with_areas = true
+			var t := raum.get_world_3d().direct_space_state.intersect_ray(abfrage)
+			pruefe(t.get("collider") == ader, "%s: von hinten gezielt trifft die Kugel die Ader (%s)" % [art, t.get("collider")])
+			Schiessding.melden(ader, mitte, blick, 40.0)
+		pruefe(absf(vorher - z.leben - 40.0 * Elite.ADER_FAKTOR) < 0.01 and not panzer.gebrochen, "%s: Treffer in die Ader zählt anderthalbfach (%.1f)" % [art, vorher - z.leben])
+		z.leben = z.max_leben * 10.0   # er soll das Zerschießen der Ader überleben
+		if ader:
+			Schiessding.melden(ader, ader.global_position, blick, ader.leben + 1.0)
+		for i in 3:
+			await physics_frame
+		var sichtbar := 0
+		for stueck in z._figur.ausruestung:
+			if is_instance_valid(stueck) and stueck.visible:
+				sichtbar += 1
+		pruefe(panzer.gebrochen and sichtbar == 0 and not z.ist_tot(), "%s: die Ader ist zerschossen, der Panzer platzt ab (%d Stücke noch dran)" % [art, sichtbar])
+		vorher = z.leben
+		z.treffer(100.0, &"koerper", brust, -blick)
+		pruefe(absf(vorher - z.leben - 100.0) < 0.01, "%s: ohne Panzer zählt auch von vorn alles" % art)
+		z.zurueckziehen()
+		for i in 3:
+			await physics_frame
+	for k in raum.get_children():
+		if k is RigidBody3D and String(k.name).begins_with("Montur"):
+			k.queue_free()
+	for i in 3:
+		await physics_frame
 
 
 ## Serie und Ausraster als Zeichen unten in der Mitte (ui/kampfzeiger.gd): nur zu sehen, wenn es etwas zu zeigen gibt.

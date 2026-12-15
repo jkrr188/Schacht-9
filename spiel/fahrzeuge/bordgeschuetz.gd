@@ -201,7 +201,9 @@ func _schuss(sp: Spieler) -> void:
 		var menge := Bahnwerte.GESCHUETZ_SCHADEN * schaden_faktor * (2.0 if zone == &"kopf" else 1.0) * (0.6 if getroffen.size() > 0 else 1.0) * sp.schaden_faktor
 		getroffen[id] = true
 		if is_instance_valid(gegner) and not gegner.ist_tot():
+			Elite.stufe_quelle = Elite.BAHN   # das Bordgeschütz bricht Kristallpanzer (gegner/elite/)
 			gegner.treffer(menge, zone, punkt, richtung)
+			Elite.stufe_quelle = -1
 			Effekte.blut(welt, punkt, richtung, zone == &"kopf")
 			Effekte.schadenszahl(welt, punkt, menge, zone == &"kopf")
 		if getroffen.size() >= 2:

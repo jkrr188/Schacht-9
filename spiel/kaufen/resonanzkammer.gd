@@ -179,6 +179,14 @@ func aufstellen(bau: Bau, ort: Vector3, blick: Vector3, konto: Konto, ebene := 1
 	schild.layers = ebene
 	schild.double_sided = false
 	add_child(schild)
+	# Wegweiser: Das Stimmwerk stimmt nur bis Stufe III, weiter geht es im Rüstwerk der Zeche.
+	var weiter: Label3D = schild.duplicate()
+	weiter.text = "STUFE I BIS III · AB IV: RÜSTWERK, GRUBENWEHR"
+	weiter.font_size = 40
+	weiter.pixel_size = 0.0016
+	weiter.modulate = Color(0.55, 0.9, 0.95, 0.9)
+	weiter.position = Vector3(0, 3.39, 0.247)
+	add_child(weiter)
 	_summen = AudioStreamPlayer3D.new()
 	_summen.position = Vector3(0, 1.5, 0)
 	_summen.stream = Klang.schleife("res://assets/klang/forceField_000.ogg")
