@@ -269,6 +269,7 @@ const TEXTE := {
 	"Mittel": "Medium",
 	"Leistung": "Performance",
 	"Bildratengrenze": "Frame rate limit",
+	"3D-Auflösung (HUD bleibt scharf)": "3D resolution (HUD stays sharp)",
 	"Aus": "Off",
 	"An": "On",
 	"stumm": "muted",

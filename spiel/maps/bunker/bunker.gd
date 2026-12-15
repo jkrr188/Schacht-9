@@ -212,7 +212,10 @@ func _umgebung() -> void:
 	u.sdfgi_enabled = true
 	u.sdfgi_use_occlusion = true
 	u.sdfgi_energy = 1.0
-	u.sdfgi_cascades = 4
+	# Drei Stufen reichen im Bunker: Die dritte deckt rund 50 m um den Spieler ab, weiter sieht man durch keinen Raum,
+	# und dort ist es ohnehin dunkel (Lampen blenden ab 26 m aus, Nebel endet bei 48 m). Die vierte kostete bei jedem
+	# Bild Rechenzeit für die Lichtsonden und beim Gehen fürs Nachziehen, ohne etwas zum Bild beizutragen.
+	u.sdfgi_cascades = 3
 	u.sdfgi_min_cell_size = 0.2
 	u.ssr_enabled = true
 	u.ssr_max_steps = 96

@@ -13,9 +13,17 @@ const MSAA := [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MS
 const NACHGLAETTEN := [Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_FXAA,
 	Viewport.SCREEN_SPACE_AA_FXAA]
 const SSR_SCHRITTE := [64, 48, 32, 32]
-## Nebelgitter (Breite/Höhe, Tiefe): Die Tiefe 64 reicht für 48 m Nebelweite, 96 kostete ein Drittel mehr.
-const NEBEL_GITTER := [Vector2i(96, 64), Vector2i(80, 64), Vector2i(64, 64), Vector2i(64, 64)]
+## Nebelgitter (Breite/Höhe, Tiefe): Die Tiefe 64 reicht für 48 m Nebelweite, 96 kostete ein Drittel mehr. Ultra rechnet
+## dasselbe Gitter wie Hoch: Der Staub liegt nur noch unter den Lampen (Lichtstimmung), feiner sieht man ihn nicht.
+const NEBEL_GITTER := [Vector2i(80, 64), Vector2i(80, 64), Vector2i(64, 64), Vector2i(64, 64)]
+## 3D-Auflösung (Einstellung): Anteil der Bildpunkte je Achse, unter 100 % mit FSR 1 hochgerechnet und nachgeschärft.
+## Das HUD bleibt scharf. 90 % spart rund ein Fünftel der Bildpunkte; durch die Helmkamera (Rand, Rauschen) sieht man
+## es kaum. Die Stufe Leistung rechnet ohnehin mit 67 % (FSR 2).
+const AUFLOESUNGEN := [1.0, 0.9, 0.8, 0.67]
+const SCHAERFE := 0.25   ## FSR-Schärfe (0 = am schärfsten, 2 = weich)
 
+## Gewählte 3D-Auflösung (Einstellungen.aufloesung, hier gespiegelt, damit messen.py sie ohne Einstellungen setzen kann).
+static var aufloesung := 1.0
 ## Zum Vergleichen mit messen.py (alt=1): Kantenglättung, Spiegelungen, Nebel und indirektes Licht wie vor Dezember 2026.
 static var wie_frueher := false
 
@@ -64,6 +72,10 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 	if stufe == LEISTUNG:
 		ansicht.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 		ansicht.scaling_3d_scale = 0.67
+	elif aufloesung < 0.999:
+		ansicht.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		ansicht.scaling_3d_scale = aufloesung
+		ansicht.fsr_sharpness = SCHAERFE
 	else:
 		ansicht.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		ansicht.scaling_3d_scale = 1.0

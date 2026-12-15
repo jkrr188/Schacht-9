@@ -2546,6 +2546,7 @@ func teste_einstellungen() -> void:
 	Einstellungen.setze_bildrate(77)
 	pruefe(Einstellungen.bildrate == 0, "unbekannte Bildratengrenze heißt keine")
 	Einstellungen.bildrate = 144
+	Einstellungen.aufloesung = 0.9
 	Einstellungen.vsync = true
 	Einstellungen.vollbild = false
 	Steuerung.setze_maus_stufe(1.5)
@@ -2564,11 +2565,14 @@ func teste_einstellungen() -> void:
 	pruefe(is_equal_approx(Einstellungen.sichtfeld, 80.0) and is_equal_approx(Einstellungen.lautstaerke_von("Raum"), 0.3)
 		and Einstellungen.lautstaerke_von("Master") == 0.0 and Einstellungen.bildrate == 144 and Einstellungen.vsync
 		and not Einstellungen.vollbild, "Einstellungen überstehen Speichern und Laden")
+	pruefe(Einstellungen.aufloesung == 0.9 and Grafik.aufloesung == 0.9, "3D-Auflösung übersteht Speichern und Laden")
 	pruefe(is_equal_approx(float(cfg.get_value("maus", "stufe")), 1.5) and is_equal_approx(float(cfg.get_value("maus", "visier")), 0.5), "Maus wird gespeichert")
 	var kaputt := ConfigFile.new()
 	kaputt.set_value("einstellungen", "lautstaerke", {"Master": "laut", 3: 0.5, "Raum": 9.0})
 	kaputt.set_value("einstellungen", "sichtfeld", 10.0)
+	kaputt.set_value("einstellungen", "aufloesung", 0.55)
 	Einstellungen.laden(kaputt)
+	pruefe(Einstellungen.aufloesung == 1.0, "unbekannte 3D-Auflösung heißt volle Auflösung")
 	pruefe(Einstellungen.lautstaerke_von("Master") == 1.0 and Einstellungen.lautstaerke_von("Raum") == 1.0
 		and Einstellungen.sichtfeld == Einstellungen.SICHTFELD_MIN, "kaputte Werte werden beim Laden bereinigt")
 	Einstellungen.zurueck(stand)

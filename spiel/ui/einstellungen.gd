@@ -21,6 +21,8 @@ static var lautstaerke := {"Master": 1.0, "Raum": 1.0, "Schuss": 1.0, "Musik": 1
 static var vollbild := true
 static var vsync := false
 static var bildrate := 0
+## 3D-Auflösung (Anteil je Achse, einer aus Grafik.AUFLOESUNGEN): unter 1 rechnet FSR 1 hoch, das HUD bleibt scharf.
+static var aufloesung := 1.0
 
 
 ## Senkrechtes Sichtfeld (wie Camera3D.fov) zu einem waagerechten in 16:9 und zurück.
@@ -59,6 +61,14 @@ static func setze_vollbild(an: bool) -> void:
 static func setze_vsync(an: bool) -> void:
 	vsync = an
 	_fenster_anwenden()
+
+
+static func setze_aufloesung(anteil: float) -> void:
+	aufloesung = anteil if Grafik.AUFLOESUNGEN.has(anteil) else 1.0
+	Grafik.aufloesung = aufloesung
+	var baum := Engine.get_main_loop() as SceneTree
+	if baum:
+		Grafik.anwenden(baum, Steuerung.grafik_stufe)
 
 
 static func setze_bildrate(grenze: int) -> void:
@@ -118,6 +128,12 @@ static func laden(cfg: ConfigFile) -> void:
 	vsync = bool(cfg.get_value(ABSCHNITT, "vsync", false))
 	var grenze := int(cfg.get_value(ABSCHNITT, "bildrate", 0))
 	bildrate = grenze if grenze in GRENZEN else 0
+	var anteil := float(cfg.get_value(ABSCHNITT, "aufloesung", 1.0))
+	aufloesung = 1.0
+	for a: float in Grafik.AUFLOESUNGEN:
+		if is_equal_approx(a, anteil):
+			aufloesung = a
+	Grafik.aufloesung = aufloesung
 	Sprache.setze(str(cfg.get_value(ABSCHNITT, "sprache", Sprache.STANDARD)))
 
 
@@ -128,6 +144,7 @@ static func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT, "vollbild", vollbild)
 	cfg.set_value(ABSCHNITT, "vsync", vsync)
 	cfg.set_value(ABSCHNITT, "bildrate", bildrate)
+	cfg.set_value(ABSCHNITT, "aufloesung", aufloesung)
 	cfg.set_value(ABSCHNITT, "sprache", Sprache.aktuell)
 
 
