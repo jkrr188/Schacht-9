@@ -223,6 +223,32 @@ func _init() -> void:
 					saal.aufzug.waehlen()
 					saal.aufzug.wurf_fest = 100
 					saal.aufzug.bestellen()
+				"poker":
+					# am Tisch sitzen, eine Hand bis zum Flop (pokerzug=Ass-König o. ä. über stapel_fest)
+					var t := saal.poker
+					t.eroeffnen(Pokertisch.frei_regeln(10, Poker.BLINDS[0], 30.0, "schnell", String(wahl.get("variante", "holdem"))))
+					t.ki_fest = "mitgehen"
+					t.platz_nehmen(spieler, 2)
+					t.stapel_fest = [51, 38, 11, 24, 12, 25, 50, 37, 23, 9, 22, 4]
+					for i in 1800:
+						await process_frame
+						if t.runde.laeuft() and t.runde.tisch.size() >= int(wahl.get("brett", 3)) and t._schlange.is_empty():
+							break
+						if t.mein_zug() and not t.zug("schieben"):
+							t.zug("mitgehen")
+					for i in 40:
+						await process_frame
+					Engine.time_scale = 0.0
+				"tische":
+					b.klub.betreten(spieler, "tische")
+				"lohntuete":
+					var t := saal.poker
+					t.eroeffnen(Pokertisch.haus_regeln("lohntuete"))
+					t.platz_nehmen(spieler, 2)
+					for i in Poker.SITZE:
+						if i != 2:
+							t.runde.sitze[i].chips = 0
+					t._hand_ende()
 		var warten := float(wahl.get("warte", 8.0 if wahl.saal == "aufzug" else (1.4 if wahl.saal == "tuer" else 0.6)))
 		for i in roundi(warten * 60.0):
 			await process_frame

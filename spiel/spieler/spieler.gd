@@ -516,6 +516,8 @@ func am_boden() -> bool:
 
 func _kaufpunkt_suchen() -> void:
 	kaufpunkt = null
+	if platz and platz.ohne_kaufpunkte:
+		return
 	var auge := kamera.global_position
 	var blick := -kamera.global_basis.z
 	var bester := -1.0

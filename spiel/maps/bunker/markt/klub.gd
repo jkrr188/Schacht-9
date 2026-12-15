@@ -6,6 +6,7 @@ extends CanvasLayer
 const Regeln := preload("res://maps/bunker/markt/handel.gd")
 const Auslage := preload("res://maps/bunker/markt/auslage.gd")
 var griffe := preload("res://schicht/handgriffe.gd").new()
+var tischwahl := preload("res://maps/bunker/markt/spielsaal/tischwahl.gd").new()   ## Pokertisch im Spielsaal
 var b: Bunker
 var rahmen := CenterContainer.new()
 var rollen := ScrollContainer.new()
@@ -56,6 +57,7 @@ var ergebnis := {}
 func starten(welt: Bunker) -> void:
 	b = welt
 	griffe.einrichten(b,self)
+	tischwahl.einrichten(self)
 	layer = 76
 	los.randomize()
 	# Das Layout richtet sich nach dem Fenster und nach der aktuellen Seite.
@@ -371,6 +373,10 @@ func menue(wo: String, text := "", gut := true) -> void:
 			_hinterzimmer()
 		"casino":
 			_casino()
+		"tische":
+			tischwahl.tische()
+		"freier":
+			tischwahl.freier()
 	_fokus()
 
 

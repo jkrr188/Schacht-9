@@ -1516,6 +1516,7 @@ func teste_nebenraeume_allein() -> void:
 	await teste_klub(b)
 	await teste_boerse(b)
 	await teste_spielsaal(b)
+	await teste_poker(b)
 	teste_notnetz(b)
 	var laden := n.reliquien
 	var alt := laden.zuletzt
@@ -8409,6 +8410,84 @@ func teste_spielsaal(b: Bunker) -> void:
 	pruefe(g.kopf.rotation.y > 0.35, "der Geber dreht den Kopf zum Spieler (%.2f)" % g.kopf.rotation.y)
 	b.schicht.kristalle = 7
 	_spieler_hin(sp, n._ziel("markt") + Boersenbau.ANKUNFT, 1.0, false)
+	await warte(0.2)
+
+
+## Pokertisch im Spielsaal (markt/spielsaal/pokertisch.gd): Tischwahl am Pult, Platz nehmen kauft Chips, eine Hand läuft mit
+## Stammgästen durch (Chips bleiben erhalten, Bajo nimmt den Rake), Aufstehen zahlt aus, Bajos Lohntüte gibt eine Gabe, die
+## Tor-Uhr lässt die Hand fertig laufen und zahlt dann aus (Regeln und KI prüft test_logik).
+func teste_poker(b: Bunker) -> void:
+	var saal := b.nebenraeume.boerse.saal
+	var t: Pokertisch = saal.poker
+	var sp := b.spieler
+	var k := b.klub
+	pruefe(not t.offen and t.plaetze.size() == 4 and t.sitze.size() == 4, "der Pokertisch wartet mit vier Plätzen")
+	var fenster := root.size
+	root.size = Vector2i(1280, 720)
+	b.schicht.kristalle = 40
+	var pult := saal.tischwahl.global_position
+	var zum_tisch := Vector3(saal.poker_mitte.x - pult.x, 0, saal.poker_mitte.z - pult.z).normalized()
+	await _am_tisch(b, Vector3(pult.x, saal.poker_mitte.y, pult.z) + zum_tisch * 1.4, pult, saal.tischwahl)
+	pruefe(k.feld.visible and k.seite == "tische", "das Pult öffnet die Tischwahl")
+	await _klub_klick(b, "Freier Tisch")
+	pruefe(k.seite == "freier", "der freie Tisch zeigt seine Regeln")
+	await _klub_klick(b, "Tisch eröffnen")
+	await process_frame
+	pruefe(t.offen and t.menschen() == [t.spieler_an.find(sp)] and sp.platz in t.plaetze and not k.feld.visible,
+		"Tisch eröffnet, der Spieler sitzt")
+	pruefe(b.schicht.kristalle == 30 and t.pult.visible and not sp.waffe.visible, "Buy-in 10 ◆, Pult offen, Waffe weg")
+	var mein := t.spieler_an.find(sp)
+	pruefe(int(t.runde.sitze[mein].chips) == 100 and t.gaeste[mein] == null, "100 Chips, der Stammgast ist aufgestanden")
+	t.ki_fest = "mitgehen"
+	var spielen := func() -> void:
+		if t.mein_zug() and not t.zug("schieben"):
+			t.zug("mitgehen")
+	pruefe(await warte_bis(func():
+		spielen.call()
+		return t.runde.hand_nr >= 1 and not t.runde.laeuft() and t._schlange.is_empty(), 60.0), "eine Hand läuft durch")
+	var summe := 0
+	for s: Dictionary in t.runde.sitze:
+		summe += int(s.chips)
+	pruefe(summe + t.runde.letzter_rake == 400 and t.runde.letzter_rake <= Poker.RAKE_MAX * Poker.CHIPS_JE_KRISTALL,
+		"Chips bleiben erhalten, Bajo nimmt den Rake (%d + %d)" % [summe, t.runde.letzter_rake])
+	var chips := int(t.runde.sitze[mein].chips)
+	var vorher := b.schicht.kristalle
+	pruefe(t.aufstehen(mein) == chips / 10 and b.schicht.kristalle == vorher + chips / 10, "Aufstehen zahlt den Stapel aus")
+	pruefe(sp.platz == null and not t.offen and not t.pult.visible and sp.waffe.visible, "der Tisch schließt, die Waffe ist zurück")
+	# Bajos Lohntüte: alle Stammgäste pleite = Gabe nach Wahl
+	b.schicht.kristalle = 30
+	pruefe(t.eroeffnen(Pokertisch.haus_regeln("lohntuete")) and t.platz_nehmen(sp, 1) and b.schicht.kristalle == 20, "Lohntüte eröffnet")
+	var gewonnen := []
+	t.preis.connect(func(wer: Spieler, art: String): gewonnen.append(art), CONNECT_ONE_SHOT)
+	for i in Poker.SITZE:
+		if i != 1:
+			t.runde.sitze[i].chips = 0
+	var faktor := sp.schaden_faktor
+	t._hand_ende()
+	pruefe(gewonnen == ["gabe"] and t.pult.gabe_offen, "Tisch leer gespielt: die Lohntüte geht auf")
+	await process_frame
+	var gabe: Button = null
+	for knopf: Button in t.pult.find_children("*", "Button", true, false):
+		if String(knopf.get_meta("titel", "")) == Poker.LOHNTUETE[0]:
+			gabe = knopf
+	pruefe(gabe != null, "sechs Gaben zur Wahl")
+	if gabe:
+		gabe.pressed.emit()
+	pruefe(is_equal_approx(sp.schaden_faktor, faktor * (1.0 + 0.08 * Poker.GABE_FAKTOR)) and not t.pult.gabe_offen, "Gabe ×1,5: Impuls")
+	sp.schaden_faktor = faktor
+	t._hand_ende()
+	pruefe(gewonnen.size() == 1 and t.gaeste[0] != null and int(t.runde.sitze[0].chips) > 0, "der Preis kommt nur einmal, neue Gäste setzen sich")
+	# Tor-Uhr: die laufende Hand wird fertig gespielt, dann zahlt Bajo aus
+	pruefe(await warte_bis(func(): return t.runde.laeuft(), 10.0), "die nächste Hand beginnt")
+	t.letzte_hand()
+	pruefe(sp.platz != null and t.letzte, "letzte Hand: man sitzt noch")
+	pruefe(await warte_bis(func():
+		spielen.call()
+		return sp.platz == null, 60.0) and not t.offen, "nach der Hand steht man auf")
+	t.ki_fest = ""
+	root.size = fenster
+	b.schicht.kristalle = 7
+	_spieler_hin(sp, b.nebenraeume._ziel("markt") + Boersenbau.ANKUNFT, 1.0, false)
 	await warte(0.2)
 
 

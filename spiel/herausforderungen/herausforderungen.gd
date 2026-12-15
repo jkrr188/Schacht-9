@@ -28,6 +28,7 @@ const WERTE := {
 	"gesamt_kopf": {"name": "Kopfschüsse", "gruppe": "gesamt", "summe": true},
 	"gesamt_partien": {"name": "Partien und Runs", "gruppe": "gesamt", "summe": true},
 	"gesamt_bosse": {"name": "Etagen-Bosse besiegt", "gruppe": "gesamt", "summe": true},
+	"saal_direktor": {"name": "Direktorentisch gesprengt", "gruppe": "gesamt", "summe": true},
 }
 const GRUPPEN := {"wellen": "Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
 ## Tarnungen der Waffen. „farbe“ ist die Kennfarbe (Felder in den Menüs), „art“ das Muster aus waffen/tarnmuster.gd
@@ -52,6 +53,7 @@ const LACKIERUNGEN := {
 	"asche": {"name": "Dienstmarke", "farbe": Color("485061"), "art": "motiv", "stil": "illustration"},
 	"knochen": {"name": "Totenvogel", "farbe": Color("427272"), "art": "motiv", "stil": "illustration"},
 	"kern": {"name": "Das Erwachen", "farbe": Color("e26c14"), "art": "motiv", "stil": "illustration"},
+	"direktorenlack": {"name": "Direktorenlack", "farbe": Color("c9a03c"), "art": "motiv", "stil": "material"},
 }
 const LISTE := {
 	"erste_schicht": {"titel": "Erste Schicht", "text": "Im Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3, "lackierung": "kohlefaser"},
@@ -74,6 +76,7 @@ const LISTE := {
 	"scharfrichter": {"titel": "Scharfrichter", "text": "Insgesamt 300 Kopfschüsse", "wert": "gesamt_kopf", "ziel": 300, "splitter": 6, "lackierung": "stoersignal"},
 	"vorgesetzte": {"titel": "Vorgesetzte", "text": "Einen Etagen-Boss besiegen", "wert": "gesamt_bosse", "ziel": 1, "splitter": 5, "lackierung": "mitternacht"},
 	"betriebsrat": {"titel": "Betriebsrat", "text": "Insgesamt 10 Etagen-Bosse besiegen", "wert": "gesamt_bosse", "ziel": 10, "splitter": 12},
+	"direktorentisch": {"titel": "Direktorentisch", "text": "In Bajos Spielsaal den Direktorentisch sprengen", "wert": "saal_direktor", "ziel": 1, "splitter": 4, "lackierung": "direktorenlack"},
 }
 
 var werte := {}                 ## Schlüssel aus WERTE → Zahl (fehlt = noch nichts)

@@ -328,8 +328,11 @@ Welle (Steckbrief je Welle, Pfand). Tests würfeln nicht (`werk.wurf_fest`). Die
 Quoten aus `Boerse.GRUBE_KAEMPFER`, gesetzt wird am Wettstand in Schritten, die Glocke startet (`laeuten`). Hinter der Tresortür (Westwand) liegt Bajos Spielsaal (`markt/spielsaal/`, Räume `tresorgang` und
 `spielsaal`, beide mit `kammer = "markt"`): `Saalbau` (`boerse.saal`, erbt `Zechenbau`) stellt `Tresortuer`, Poker- und
 Blackjack-Tisch mit `Geber` (Zombie, Kopf folgt dem Spieler) und die Geräte `Grubenrad`, `Druckkessel`, `Schmuggelaufzug` auf
-(Zahlen ohne Szene in `Saalplan`, je Gerät Hausvorteil, `teste_saalplan`; Tests würfeln nicht über `wurf_fest`). Bajos Casino-Menü
+(Zahlen ohne Szene in `Saalplan`, je Gerät Hausvorteil, `teste_saalplan`; Tests würfeln nicht über `wurf_fest`).
+Poker: Regeln, Wertung, Rake und KI ohne Szene in `Poker`, eine Hand in `Pokerrunde` (Ereignisse, die der `Pokertisch`,
+`saal.poker`, in Spielzeit zeigt), Tischwahl als Klub-Seiten „tische“/„freier“ (`spielsaal/tischwahl.gd`), Züge am `Pokerpult`;
+Chips = 1/10 Kristall, Haustische mit Preis in `Poker.HAUSTISCHE`. Tests legen Karten mit `stapel_fest`, Gäste-Züge mit `ki_fest`. Bajos Casino-Menü
 hat nur noch Blackjack (`nebenraeume.casino` ist der Kaufpunkt am Blackjack-Tisch). Modelle `blender/bunker/spielsaal.py`, Klänge
-`klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1`.
+`klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1` (am Tisch `saal=poker saalzug=1 brett=3`).
 Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse toruhr=45`
 (im Kompatibilitäts-Renderer reichen die Lampen je Objekt nicht: fürs Foto `rendering/limits/opengl/max_lights_per_object=48` in einer `override.cfg`).
