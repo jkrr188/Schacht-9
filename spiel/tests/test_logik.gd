@@ -555,7 +555,7 @@ func teste_endbilder() -> void:
 		pruefe(Endbilder.sonder(kennung, 9) == "" and Endbilder.sonder(kennung, 10) == e.sonder, "%s: Sonderschuss erst auf Stufe X" % e.name)
 	for r: String in Endbilder.REGISTER:
 		pruefe(Englisch.TEXTE.has(r), "Register %s in beiden Sprachen" % r)
-	pruefe(Endbilder.klang("doppelflinte", 10, "resonanz") == "resonanz" and Endbilder.name_von("doppelflinte", 10) == "", "Waffe ohne Endbild bleibt, wie sie ist")
+	pruefe(Endbilder.klang("keine", 10, "resonanz") == "resonanz" and Endbilder.name_von("keine", 10) == "", "Waffe ohne Endbild bleibt, wie sie ist")
 	pruefe(Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 9) == "Sturmgewehr · Singularität IX"
 		and Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 10) == "Schichtende · Singularität X", "auf Stufe X trägt die Waffe ihren Namen")
 	pruefe(Endbilder.anzeige("pumpgun", "Pumpgun", "echo", 10, 1) == "Die Schrotorgel · Echo X · Schlag", "die Schrotorgel nennt ihr Register")
@@ -620,6 +620,18 @@ func teste_endbilder() -> void:
 	# Richter
 	pruefe(is_equal_approx(Endbilder.urteil_schaden(10.0, 0.0), 30.0) and Endbilder.urteil_schaden(10.0, 3.0) < 30.0
 		and Endbilder.urteil_schaden(10.0, 3.0) > 15.0 and Endbilder.urteil_schaden(10.0, 4.0) == 0.0, "Richter: Urteil explodiert, nach außen schwächer")
+	# Zwillingsschlund
+	pruefe(Endbilder.schlund(100, 110, 60) and not Endbilder.schlund(100, 140, 60) and not Endbilder.schlund(0, 10, 60),
+		"Zwillingsschlund: nur zwei Schüsse kurz hintereinander werden zum Feuerstoß")
+	pruefe(Endbilder.in_kegel(Vector3.ZERO, Vector3.FORWARD, Vector3(2, 0, -6), Endbilder.SCHLUND_WEITE, Endbilder.SCHLUND_WINKEL)
+		and not Endbilder.in_kegel(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, -9), Endbilder.SCHLUND_WEITE, Endbilder.SCHLUND_WINKEL)
+		and not Endbilder.in_kegel(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, 4), Endbilder.SCHLUND_WEITE, Endbilder.SCHLUND_WINKEL),
+		"Feuerstoß trifft den breiten Kegel vor der Mündung")
+	# Vernieter
+	pruefe(is_equal_approx(Endbilder.niet_schaden(100.0, 2, 0.0), 100.0 * Endbilder.NIET_SCHADEN * 2)
+		and is_equal_approx(Endbilder.niet_schaden(100.0, 99, 0.0), 100.0 * Endbilder.NIET_SCHADEN * Endbilder.NIET_HOECHSTENS)
+		and Endbilder.niet_schaden(100.0, 2, Endbilder.NIET_RADIUS + 0.1) == 0.0 and Endbilder.niet_schaden(100.0, 0, 0.0) == 0.0,
+		"Vernieter: je mehr Nieten, desto stärker platzen sie (mit Obergrenze), nur im Umkreis")
 
 
 ## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.

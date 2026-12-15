@@ -10,12 +10,19 @@ extends RefCounted
 ##   laterne (Nachtwächter): Kopftreffer blenden (Meta GEBLENDET am Zombie), Geblendete nehmen doppelten Schaden.
 ##   naht (Näherin): Treffer nähen an (Meta GENAEHT), trifft sie einen Angenähten, springt Schaden auf die anderen.
 ##   urteil (Richter): Die sechste Kammer ist das Urteil: Explosion am Einschlag.
+##   schlund (Zwillingsschlund): Zwei Schüsse kurz hintereinander, der zweite wird zum Feuerstoß (takt = Bild des ersten).
+##   vermessen (Markscheider): Treffer vermessen (Meta VERMESSEN), beim dritten teilt das Lichtnetz alle drei.
+##   heften (Vernieter): Jeder Treffer nietet fest (Meta NIETEN zählt), kurz darauf platzen die Nieten.
 
 const WEISS := Color(0.95, 0.95, 1.0)
 const GEBLENDET := &"geblendet_bis"     ## Meta am Zombie: Physikbild, bis zu dem die Laterne ihn blendet
 const GENAEHT := &"genaeht_bis"         ## Meta am Zombie: Physikbild, bis zu dem der Faden der Näherin hält
 const LATERNE := Color(1.0, 0.78, 0.42)
 const FADEN := Color(0.95, 0.3, 0.38)
+const VERMESSEN := &"vermessen_bis"     ## Meta am Zombie: Physikbild, bis zu dem die Vermessung hält
+const NIETEN := &"nieten"               ## Meta am Zombie: so viele Nieten stecken, bis sie platzen
+const MESSLICHT := Color(0.3, 1.0, 0.85)
+const NIETGLUT := Color(1.0, 0.62, 0.25)
 
 
 static func art(w: Waffe) -> String:
@@ -105,6 +112,13 @@ static func nach(w: Waffe, traf: bool, start: Vector3, mitte: Vector3) -> void:
 				w._spiele_klein(Klang.schlitten(), 0.8)   # die Marke rastet ein, die letzte Kammer dreht vor
 				if is_instance_valid(w._endbild):
 					w._endbild.wow(0.3)
+		"schlund":
+			var jetzt := Engine.get_physics_frames()
+			if Endbilder.schlund(w.takt, jetzt, Engine.physics_ticks_per_second):
+				w.takt = 0
+				_feuerstoss(w, start, mitte)
+			else:
+				w.takt = jetzt
 
 
 ## Vor dem Treffer auf einen Gegner: Schaden für genau ihn (Nachtwächter: Geblendete doppelt).
@@ -134,6 +148,10 @@ static func treffer(w: Waffe, gegner: Object, e: Dictionary, tot: bool) -> void:
 						w._endbild.wow(0.25)
 		"naht":
 			_naehen(w, z, e, jetzt, tps)
+		"vermessen":
+			_vermessen(w, z, e, jetzt, tps)
+		"heften":
+			_heften(w, z)
 
 
 ## Näherin: Faden an den Getroffenen; war er schon angenäht, springt Schaden auf die anderen Angenähten.
@@ -266,3 +284,109 @@ static func _urteil(w: Waffe, ort: Vector3) -> void:
 		Effekte.schadenszahl(welt, brust, menge, false)
 	Waffe.schiesst = null
 	_wow(w, 1.0)
+
+
+## Zwillingsschlund: Feuerstoß aus beiden Kehlen. Alles im Kegel nimmt Schaden und fliegt, der Schütze fliegt zurück.
+static func _feuerstoss(w: Waffe, start: Vector3, mitte: Vector3) -> void:
+	var welt := w.get_tree().current_scene
+	var menge := w.werte.schaden * maxi(w.werte.schrot, 1) * Endbilder.SCHLUND_SCHADEN
+	Waffe.schiesst = w
+	for z in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if not (z is Zombie) or z.ist_tot() or not Endbilder.in_kegel(start, mitte, z.global_position, Endbilder.SCHLUND_WEITE,
+				Endbilder.SCHLUND_WINKEL):
+			continue
+		var hin: Vector3 = (z.global_position - start).normalized()
+		var punkt: Vector3 = z.global_position + Vector3(0, 1.1, 0)
+		var tot: bool = z.treffer(menge, &"koerper", punkt, hin)
+		if tot:
+			w.abschuss(false)
+		else:
+			z.wegblasen(hin, Endbilder.SCHLUND_TEMPO)
+		Effekte.schadenszahl(welt, punkt, menge, false)
+	Waffe.schiesst = null
+	var sp := w.spieler
+	if sp and sp.platz == null:
+		var zurueck := Vector3(-mitte.x, 0.0, -mitte.z).normalized() * Endbilder.SCHLUND_RUECKSTOSS
+		sp.velocity += zurueck + Vector3(0, 2.0, 0)
+	_wow(w, 1.2)
+	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Color(1.0, 0.6, 0.25)
+	var von := w._muendung.global_position
+	for i in 4:
+		Schussspur.ring(welt, start + mitte * (0.7 + i * 1.3), mitte, 0.35 + 0.45 * i, farbe, 0.6, 2.4 + i, 0.28 + 0.06 * i)
+	Effekte.funken(welt, von, mitte, 30)
+	Effekte.lichtblitz(welt, start + mitte * 3.0, farbe, 8.0, 9.0, 0.4)
+
+
+## Markscheider: vermisst den Getroffenen; sind drei vermessen, teilt das Netz aus Licht alle drei.
+static func _vermessen(w: Waffe, z: Zombie, e: Dictionary, jetzt: int, tps: int) -> void:
+	z.set_meta(VERMESSEN, jetzt + int(Endbilder.MARK_DAUER * tps))
+	Resonanztreffer.aufleuchten(z, MESSLICHT, 1.0, 0.4)
+	var welt := w.get_tree().current_scene
+	var vermessen: Array[Zombie] = [z]
+	for k in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if k != z and k is Zombie and not k.ist_tot() and k.has_meta(VERMESSEN) and int(k.get_meta(VERMESSEN)) > jetzt:
+			vermessen.append(k)
+	if vermessen.size() < Endbilder.MARK_ZIELE:
+		# Messlinie vom Schützen zum Vermessenen: man sieht, wer schon im Netz ist
+		if w._muendung:
+			Schussspur.spur(welt, [w._muendung.global_position, z.global_position + Vector3(0, 1.2, 0)], 0.008,
+				Wirkung._leucht(MESSLICHT, 0.7), 0.25)
+		return
+	vermessen = vermessen.slice(0, Endbilder.MARK_ZIELE)
+	var orte: Array[Vector3] = []
+	for k in vermessen:
+		orte.append(k.global_position + Vector3(0, 1.2, 0))
+	# das Netz: ein Dreieck aus Licht, dann schneidet es
+	Schussspur.spur(welt, orte + [orte[0]], 0.03, Wirkung._leucht(MESSLICHT.lerp(Color.WHITE, 0.3), 0.95), 0.5)
+	var menge := float(e.menge) * Endbilder.MARK_SCHADEN
+	Waffe.schiesst = w
+	for i in vermessen.size():
+		var k := vermessen[i]
+		k.remove_meta(VERMESSEN)
+		var tot: bool = k.treffer(menge, &"koerper", orte[i], Vector3.UP)
+		if tot:
+			w.abschuss(false)
+		Effekte.schadenszahl(welt, orte[i], menge, false)
+		Effekte.lichtblitz(welt, orte[i], MESSLICHT, 2.5, 3.0, 0.25)
+	Waffe.schiesst = null
+	_wow(w, 0.8)
+
+
+## Vernieter: Niete rein, festgeheftet; die erste Niete stellt die Uhr, bis alle platzen.
+static func _heften(w: Waffe, z: Zombie) -> void:
+	var nieten := int(z.get_meta(NIETEN)) if z.has_meta(NIETEN) else 0
+	z.set_meta(NIETEN, nieten + 1)
+	z.festnieten(Endbilder.NIET_FEST)
+	Resonanztreffer.aufleuchten(z, NIETGLUT, 0.8, 0.3)
+	if nieten == 0:
+		w.get_tree().create_timer(Endbilder.NIET_PLATZEN, false).timeout.connect(
+			Sonderschuss.platzen.bind(w.get_instance_id(), z.get_instance_id()))
+
+
+## Die Nieten platzen: Schaden im Umkreis nach Anzahl der Nieten (auch wenn der Zombie schon tot ist).
+static func platzen(waffe_id: int, zombie_id: int) -> void:
+	var z := instance_from_id(zombie_id) as Zombie
+	var w := instance_from_id(waffe_id) as Waffe
+	if z == null or w == null or not z.is_inside_tree() or not w.is_inside_tree():
+		return
+	var nieten := int(z.get_meta(NIETEN)) if z.has_meta(NIETEN) else 0
+	z.remove_meta(NIETEN)
+	var mitte := z.global_position + Vector3(0, 1.0, 0)
+	var welt := w.get_tree().current_scene
+	Effekte.funken(welt, mitte, Vector3.UP, 12 + 4 * nieten)
+	Effekte.lichtblitz(welt, mitte, NIETGLUT, 4.0, 5.0, 0.3)
+	Schussspur.ring(welt, mitte, Vector3.UP, 0.3, NIETGLUT, 0.5, 3.5, 0.3, 0.6)
+	Tarnung.laerm(w.get_tree(), mitte, 18.0)
+	Waffe.schiesst = w
+	for k in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if not (k is Zombie) or k.ist_tot():
+			continue
+		var brust: Vector3 = k.global_position + Vector3(0, 1.0, 0)
+		var menge := Endbilder.niet_schaden(w.werte.schaden, nieten, brust.distance_to(mitte))
+		if menge <= 0.0:
+			continue
+		var tot: bool = k.treffer(menge, &"koerper", brust, (brust - mitte).normalized())
+		if tot:
+			w.abschuss(false)
+		Effekte.schadenszahl(welt, brust, menge, false)
+	Waffe.schiesst = null

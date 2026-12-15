@@ -95,6 +95,18 @@ const ARTEN := {
 	"richter": {"knack": 1.15, "knack_hz": 1700.0, "knack_ab": 300.0, "knall": 1.2, "knall_hz": 640.0, "knall_ab": 24.0, "biss": 3.6,
 		"druck": 1.6, "druck_hz": [110.0, 46.0], "druck_ab": 13.0, "mechanik": [[0.008, 3100.0, 0.16, 24.0], [0.11, 620.0, 0.3, 14.0]],
 		"wand": 0.6, "grollen": 0.65, "dauer": 1.5, "laut": 0.97, "singen": [196.0, 185.0, 0.28]},
+	# Der Zwillingsschlund: zwei Kehlen, ein Brüllen: breiter, tiefer Schrotschlag mit langem Grollen
+	"zwillingsschlund": {"knack": 0.75, "knack_hz": 1300.0, "knack_ab": 220.0, "knall": 1.35, "knall_hz": 430.0, "knall_ab": 17.0, "biss": 4.2,
+		"druck": 2.0, "druck_hz": [98.0, 40.0], "druck_ab": 9.5, "mechanik": [[0.06, 1800.0, 0.12, 40.0]],
+		"wand": 0.7, "grollen": 0.9, "dauer": 1.8, "laut": 0.99},
+	# Der Markscheider: sauberer, harter Schlag, danach klingt das Messgerät hell wie eine Stimmgabel
+	"markscheider": {"knack": 1.1, "knack_hz": 2600.0, "knack_ab": 480.0, "knall": 1.1, "knall_hz": 900.0, "knall_ab": 34.0, "biss": 3.2,
+		"druck": 1.5, "druck_hz": [118.0, 48.0], "druck_ab": 15.0, "mechanik": [[0.02, 3500.0, 0.12, 60.0]],
+		"wand": 0.55, "grollen": 0.5, "dauer": 1.3, "laut": 0.94, "singen": [1760.0, 1740.0, 0.16]},
+	# Der Vernieter: Pressluftstoß und Hammerschlag auf Blech
+	"vernieter": {"knack": 0.7, "knack_hz": 1700.0, "knack_ab": 300.0, "knall": 1.0, "knall_hz": 620.0, "knall_ab": 30.0, "biss": 3.0,
+		"druck": 1.4, "druck_hz": [110.0, 50.0], "druck_ab": 16.0, "mechanik": [[0.03, 980.0, 0.4, 36.0], [0.07, 1470.0, 0.22, 50.0]],
+		"wand": 0.5, "grollen": 0.45, "dauer": 1.1, "laut": 0.92, "zisch": 0.5},
 	# Handgranate (waffen/granate.gd): tiefer, breiter Schlag, Splitter klirren, langes Grollen im Beton
 	"explosion": {"knack": 0.6, "knack_hz": 900.0, "knack_ab": 150.0, "knall": 1.4, "knall_hz": 240.0, "knall_ab": 8.0, "biss": 4.8,
 		"druck": 2.4, "druck_hz": [72.0, 30.0], "druck_ab": 5.0, "mechanik": [[0.05, 3100.0, 0.08, 30.0], [0.09, 2300.0, 0.06, 26.0]],
