@@ -723,3 +723,43 @@ def saal_teppich():
     m.platte(_stadion(2.2, 1.4, 18), 0.004, G(0, 0.0125, 0), Stoff("stoff-teppichgold", (0.4, 0.28, 0.1), 1.0), fase=0.0)
     m.platte(_stadion(2.14, 1.34, 18), 0.004, G(0, 0.0135, 0), Stoff("stoff-teppich", (0.26, 0.05, 0.05), 1.0), fase=0.0)
     m.fertig(verdeckung=0.0, boden=False, strahlen=4)
+
+
+def _rundeck(hx: float, hz: float, r: float, n: int = 4) -> list:
+    """Rechteck mit runden Ecken (x, y in Blender), gegen den Uhrzeigersinn."""
+    p = []
+    for ecke, (cx, cy) in enumerate(((hx - r, -hz + r), (hx - r, hz - r), (-hx + r, hz - r), (-hx + r, -hz + r))):
+        for i in range(n + 1):
+            w = -math.pi / 2 + math.pi / 2 * (ecke + i / n)
+            p.append((cx + r * math.cos(w), cy + r * math.sin(w)))
+    return p
+
+
+KARTE_VORN = Stoff("karte-vorn", (0.9, 0.87, 0.78), 0.55)
+KARTE_RUECKEN = Stoff("karte-ruecken", (0.32, 0.05, 0.06), 0.6)
+KARTE_GOLD = Stoff("karte-gold", (0.75, 0.55, 0.2), 0.35, 0.6)
+
+
+@modell
+def saal_karte():
+    """Spielkarte 63 × 88 mm, Ursprung in der Mitte der Unterseite, Bildseite oben (+y). Rücken dunkelrot mit goldenem
+    Rahmen und Raute (die „09“ des Klubs); Rang und Farbe setzt Godot als Schrift auf die Bildseite."""
+    m = Modell("saal_karte")
+    m.platte(_rundeck(0.0315, 0.044, 0.004), 0.0006, G(0, 0, 0), KARTE_RUECKEN, fase=0.0)
+    m.platte(_rundeck(0.0313, 0.0438, 0.0038), 0.0004, G(0, 0.0006, 0), KARTE_VORN, fase=0.0)
+    # Rücken: Rahmen und Raute knapp unter der Karte
+    for (x, z, bx, bz) in ((0, 0.0395, 0.054, 0.0015), (0, -0.0395, 0.054, 0.0015), (0.027, 0, 0.0015, 0.08), (-0.027, 0, 0.0015, 0.08)):
+        K(m, bx, 0.0002, bz, x, -0.0002, z, KARTE_GOLD, 0.0)
+    raute = [(0.0, -0.016), (0.011, 0.0), (0.0, 0.016), (-0.011, 0.0)]
+    m.platte(raute, 0.0002, G(0, -0.0002, 0), KARTE_GOLD, fase=0.0)
+    m.fertig(verdeckung=0.0, boden=False, strahlen=4)
+
+
+@modell
+def saal_knopf():
+    """Geberknopf: Messingscheibe mit Elfenbeinring, 7 cm, liegt vor dem, der gibt."""
+    m = Modell("saal_knopf")
+    m.zylinder(0.035, 0.009, G(0, 0, 0), MESSING, 24, fase=0.0015)
+    m.zylinder(0.026, 0.002, G(0, 0.009, 0), ELFENBEIN, 24, fase=0.0)
+    m.zylinder(0.012, 0.0025, G(0, 0.009, 0), MESSING, 6, fase=0.0)
+    m.fertig(verdeckung=0.0, boden=False, strahlen=4)

@@ -55,6 +55,7 @@ func _alle() -> void:
 	teste_schleusen()
 	teste_boerse()
 	teste_saalplan()
+	teste_poker()
 	teste_verwaltung()
 	teste_grusel()
 	teste_quest()
@@ -3394,7 +3395,7 @@ func teste_waffenoptik() -> void:
 		var stil := str(Herausforderungen.LACKIERUNGEN[id].get("stil", ""))
 		if stil != "":
 			stile[stil] += 1
-	pruefe(stile.material == 6 and stile.illustration == 12, "Tarnungen in beiden Stilen (%s)" % [stile])
+	pruefe(stile.material == 7 and stile.illustration == 12, "Tarnungen in beiden Stilen (%s)" % [stile])
 	# Werkstoffe für Hände, Wunderwaffen und Aufsätze: nahtlose Kacheln, je Art und Farbe ein geteilter Stoff
 	for art: String in Werkstoffe.ARTEN:
 		var k := Werkstoffe.kachel_bild(art)
@@ -3615,6 +3616,116 @@ func teste_chor() -> void:
 
 
 ## Bajos Spielsaal (maps/bunker/markt/spielsaal/saalplan.gd): Einsätze 1–20 Kristalle, jedes Gerät mit Hausvorteil.
+func _k(r: int, f := 0) -> int:   # Karte: Rang 0 = Zwei … 12 = Ass, Farbe 0 … 3
+	return f * 13 + r
+
+
+func teste_poker() -> void:
+	var w := Poker.wert
+	var royal: int = w.call([_k(12), _k(11), _k(10), _k(9), _k(8), _k(2, 1), _k(3, 2)])
+	var vierling: int = w.call([_k(5), _k(5, 1), _k(5, 2), _k(5, 3), _k(12, 1)])
+	var full: int = w.call([_k(4), _k(4, 1), _k(4, 2), _k(9, 3), _k(9, 1)])
+	var flush: int = w.call([_k(1), _k(4), _k(7), _k(9), _k(11)])
+	var strasse: int = w.call([_k(4), _k(5, 1), _k(6, 2), _k(7, 3), _k(8, 1)])
+	var rad: int = w.call([_k(12), _k(0, 1), _k(1, 2), _k(2, 3), _k(3, 1)])
+	var drilling: int = w.call([_k(7), _k(7, 1), _k(7, 2), _k(1, 3), _k(3, 1)])
+	var zwei: int = w.call([_k(7), _k(7, 1), _k(3, 2), _k(3, 3), _k(12, 1)])
+	var paar: int = w.call([_k(7), _k(7, 1), _k(3, 2), _k(5, 3), _k(12, 1)])
+	var hoch: int = w.call([_k(0), _k(2, 1), _k(5, 2), _k(7, 3), _k(12, 1)])
+	pruefe(royal > vierling and vierling > full and full > flush and flush > strasse and strasse > rad and rad > drilling
+		and drilling > zwei and zwei > paar and paar > hoch, "Poker: Reihenfolge der Hände von Straßenflush bis höchste Karte")
+	pruefe(Poker.kategorie(royal) == 8 and Poker.kategorie(rad) == 4 and Poker.kategorie(hoch) == 0, "Poker: Kategorien, A-2-3-4-5 ist eine Straße")
+	pruefe(w.call([_k(12), _k(12, 1), _k(5), _k(2, 2), _k(0, 3)]) > w.call([_k(11), _k(11, 1), _k(12, 2), _k(10, 3), _k(9)]),
+		"Poker: Paar Asse schlägt Paar Könige")
+	pruefe(w.call([_k(9), _k(9, 1), _k(9, 2), _k(4), _k(4, 1), _k(4, 2), _k(0)]) == w.call([_k(9), _k(9, 1), _k(9, 2), _k(4), _k(4, 1)]),
+		"Poker: zwei Drillinge sind ein Full House")
+	pruefe(Poker.rake(100, true) == 10 and Poker.rake(1000, true) == 30 and Poker.rake(100, false) == 0,
+		"Poker: Rake 10 %, höchstens 3 Kristalle, ohne Flop nichts")
+	pruefe(Poker.auszahlung(99) == 9 and Poker.auszahlung(-5) == 0, "Poker: Auszahlung in ganzen Kristallen, Rest bleibt bei Bajo")
+	# Eine Hand heads-up: Blinds, Passen ohne Rake
+	var r := Pokerrunde.new()
+	r.setzen(0, "Du", 100, true)
+	r.setzen(2, "Gast", 100, false)
+	r.starten()
+	pruefe(r.knopf == 0 and int(r.sitze[0].einsatz) == r.klein and int(r.sitze[2].einsatz) == r.gross and r.am_zug == 0,
+		"Poker: heads-up setzt der Knopf den kleinen Blind und beginnt")
+	pruefe(not r.handeln(2, "schieben") and r.handeln(0, "passen") and r.phase == Pokerrunde.Phase.ENDE
+		and int(r.sitze[2].chips) == 101 and r.letzter_rake == 0, "Poker: wer passt, verliert seinen Blind, ohne Flop kein Rake")
+	# Bis zum Ende: feste Karten, Asse gegen Könige
+	r.stapel_fest = [_k(12), _k(11), _k(12, 1), _k(11, 1), _k(0, 2), _k(4, 3), _k(7, 2), _k(9, 3), _k(2, 2)]
+	r.starten()   # Knopf jetzt Platz 2, gegeben wird links vom Knopf
+	var asse: int = 0 if Poker.rang(r.sitze[0].karten[0]) == 12 else 2
+	pruefe(r.handeln(r.am_zug, "erhoehen", 20) and r.handeln(r.am_zug, "mitgehen"), "Poker: erhöhen und mitgehen vor dem Flop")
+	pruefe(r.tisch.size() == 3 and r.strasse == 1, "Poker: Flop liegt nach der ersten Setzrunde")
+	for _n in 6:
+		if r.phase == Pokerrunde.Phase.SETZEN:
+			r.handeln(r.am_zug, "schieben")
+	pruefe(r.phase == Pokerrunde.Phase.ENDE and r.tisch.size() == 5 and r.letzter_rake == 4
+		and int(r.sitze[asse].chips) + int(r.sitze[2 - asse].chips) == 200 - 4, "Poker: Asse gewinnen, Bajo nimmt 10 % vom Pot")
+	pruefe(int(r.sitze[asse].chips) > int(r.sitze[2 - asse].chips), "Poker: die bessere Hand bekommt den Pot")
+	# Seitentopf: drei Spieler alles drin mit verschiedenen Stapeln
+	var s := Pokerrunde.new()
+	s.setzen(0, "A", 30, true)
+	s.setzen(1, "B", 80, false)
+	s.setzen(2, "C", 200, false)
+	s.stapel_fest = [_k(12), _k(11), _k(10), _k(12, 1), _k(11, 1), _k(10, 1), _k(0, 2), _k(4, 3), _k(7, 2), _k(9, 3), _k(2, 2)]
+	s.starten()
+	var vorher := 310
+	for _n in 10:
+		if s.phase == Pokerrunde.Phase.SETZEN:
+			s.handeln(s.am_zug, "alles")
+	var summe := 0
+	for p in s.sitze:
+		summe += int(p.chips)
+	pruefe(s.phase == Pokerrunde.Phase.ENDE and summe + s.letzter_rake == vorher, "Poker: Seitentöpfe verlieren und erfinden keine Chips")
+	pruefe(s.letzter_rake == 30, "Poker: Rake höchstens 3 Kristalle (30 Chips)")
+	# Grubenpoker: fünf Karten, einmal tauschen
+	var g := Pokerrunde.new()
+	g.variante = "grubenpoker"
+	g.setzen(1, "Du", 100, true)
+	g.setzen(3, "Gast", 100, false)
+	g.starten()
+	pruefe((g.sitze[1].karten as Array).size() == 5, "Grubenpoker: fünf Karten auf die Hand")
+	g.handeln(g.am_zug, "mitgehen")
+	g.handeln(g.am_zug, "schieben")
+	pruefe(g.phase == Pokerrunde.Phase.TAUSCH, "Grubenpoker: nach der ersten Setzrunde wird getauscht")
+	var alt: Array = (g.sitze[g.am_zug].karten as Array).duplicate()
+	var wer := g.am_zug
+	g.tauschen(wer, [0, 1, 2, 3])
+	pruefe(int(alt[3]) == int(g.sitze[wer].karten[3]) and int(alt[0]) != int(g.sitze[wer].karten[0]), "Grubenpoker: höchstens drei Karten tauschen")
+	g.tauschen(g.am_zug, [])
+	pruefe(g.phase == Pokerrunde.Phase.SETZEN, "Grubenpoker: nach dem Tausch zweite Setzrunde")
+	# Viele Hände nur Stammgäste: keine Chips verloren außer Rake, Bajo verdient
+	var t := Pokerrunde.new()
+	t.los.seed = 9
+	for i in 4:
+		t.setzen(i, "G%d" % i, 150, false)
+	var rake_summe := 0
+	var gut := true
+	for _h in 60:
+		if not t.starten():
+			break
+		for _z in 60:
+			if not t.laeuft():
+				break
+			t.ki_handeln(t.am_zug, Poker.FREI_GESCHICK)
+		rake_summe += t.letzter_rake
+		var chips := 0
+		for p in t.sitze:
+			chips += int(p.chips)
+		gut = gut and t.phase == Pokerrunde.Phase.ENDE and chips + rake_summe == 600
+	pruefe(gut, "Poker: Stammgäste spielen jede Hand zu Ende, Chips + Rake bleiben gleich")
+	pruefe(rake_summe > 0, "Poker: auf Dauer gewinnt Bajo (Rake)")
+	pruefe(Poker.staerke([_k(12), _k(12, 1)], [], 1, true, t.los, 300) > 0.75 and Poker.staerke([_k(0), _k(5, 1)], [], 3, true, t.los, 300) < 0.25,
+		"Poker: Asse sind stark, 2-7 ist schwach")
+	for id: String in Poker.HAUSTISCHE:
+		var h: Dictionary = Poker.HAUSTISCHE[id]
+		pruefe(int(h.buyin) in Poker.BUYINS and float(h.geschick) > Poker.FREI_GESCHICK - 0.1, "Haustisch %s: Buy-in wie am freien Tisch" % id)
+	var direktor: Dictionary = Herausforderungen.LISTE["direktorentisch"]
+	pruefe(Herausforderungen.WERTE.has(String(direktor.wert)) and String(direktor.lackierung) == Poker.LACK
+		and ResourceLoader.exists("res://waffen/tarnungen/%s.png" % Poker.LACK), "Direktorentisch: der Direktorenlack ist eine Herausforderung mit Motiv")
+
+
 func teste_saalplan() -> void:
 	pruefe(Saalplan.naechster_einsatz(0) == 1 and Saalplan.naechster_einsatz(3) == 5 and Saalplan.naechster_einsatz(20) == 1
 		and Saalplan.naechster_einsatz(5, 7) == 1 and Saalplan.naechster_einsatz(0, 0) == 0, "Einsatz in Stufen bis 20, dann von vorn, nie mehr als da ist")

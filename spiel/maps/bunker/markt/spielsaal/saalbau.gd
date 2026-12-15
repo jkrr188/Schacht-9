@@ -23,6 +23,8 @@ var aufzug: Schmuggelaufzug
 var geber: Array[Geber] = []      ## [Pokertisch, Blackjack-Tisch]
 var gaeste: Array[Geber] = []
 var sessel: Array[MeshInstance3D] = []
+var poker: Pokertisch
+var tischwahl: Kaufpunkt          ## Empfangspult: öffnet die Tischwahl (Klub-Seite „tische“)
 var blackjack: Kaufpunkt          ## öffnet vorerst Bajos Blackjack im Klub (markt/klub.gd), bis der Tisch selbst gibt
 var poker_mitte: Vector3
 var blackjack_mitte: Vector3
@@ -91,6 +93,11 @@ func _huelle_schmuck() -> void:
 			Vector3.ONE, AABB(Vector3(-0.42, 0, -0.25), Vector3(0.84, 1.3, 0.5)))
 	_schild("TISCHE", _bei(_im(Saalplan.PULT), 180.0, Vector3(0, 1.36, 0.27)), Vector3.FORWARD, 0.0012, GOLDSCHRIFT, "messing")
 	_schein(_bei(_im(Saalplan.PULT), 180.0, Vector3(-0.3, 1.5, -0.1)), Color(0.6, 1.0, 0.7), 0.5, 2.0)
+	if _wellen:
+		tischwahl = Kaufpunkt.new().einrichten(Sprache.t("Tische wählen · Poker"), 0, null, 2.2)
+		bunker.add_child(tischwahl)
+		tischwahl.position = _bei(_im(Saalplan.PULT), 180.0, Vector3(0, 1.15, 0.3))
+		tischwahl.benutzt.connect(func(sp: Spieler): bunker.klub.betreten(sp, "tische"))
 	# Bodenläufer von der Tür zum Pult
 	var tuer_z := (BunkerPlan.raum("tresorgang").rechteck as Rect2).get_center().y
 	bau.block(Vector3(_r.end.x - 2.6, _y + 0.006, tuer_z), Vector3(5.0, 0.012, 1.3), Stoffe.farbe(Color(0.26, 0.05, 0.05), 1.0), false, 0.0, false)
@@ -108,14 +115,16 @@ func _poker() -> void:
 		var ort := _bei(poker_mitte, d, Saalplan.SITZE[i])
 		var dreh := d + Saalplan.sitz_dreh(i)
 		sessel.append(_req("saal_sessel", ort, dreh, {"leder": Color(0.24, 0.1, 0.05)}, true, Vector3.ONE, AABB(Vector3(-0.32, 0, -0.32), Vector3(0.64, 0.6, 0.62))))
-		if i == 0 or i == 3:
-			var g := Geber.new().bauen(true, bau.ebene, WESTEN[i], 31 + i)
-			g.spieler_holen = _alle_spieler
-			bunker.add_child(g)
-			g.position = ort + Vector3(0, 0.02, 0)
-			g.rotation.y = deg_to_rad(dreh)
+	poker = Pokertisch.new().bauen(bunker, bau.ebene)
+	bunker.add_child(poker)
+	poker.position = poker_mitte
+	poker.rotation.y = deg_to_rad(d)
+	poker.aufstellen()
+	geber.append(poker.geber)
+	_klotz(_bei(poker_mitte, d, Saalplan.GEBER_POKER), Vector3(0.6, 1.8, 0.5), d)
+	for g: Variant in poker.gaeste:
+		if g != null:
 			gaeste.append(g)
-	_geber(_bei(poker_mitte, d, Saalplan.GEBER_POKER), d, WESTEN[0], 7)
 	_req("saal_lampe", poker_mitte + Vector3(0, _raum.hoehe, 0), d, {"leucht-schirm": Stoffe.leucht(Color(0.15, 0.55, 0.3), 0.8),
 			"leucht-birne": Stoffe.leucht(Color(1.0, 0.8, 0.55), 3.0)}, false)
 	_strahler(poker_mitte + Vector3(0, 2.3, 0), poker_mitte + Vector3(0, 0.8, 0), 9.0, 66.0, Color(1.0, 0.88, 0.68), false, true)

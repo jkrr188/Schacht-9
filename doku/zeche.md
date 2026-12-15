@@ -202,8 +202,17 @@ außerhalb des Wellenmodus heißt es „Geschlossene Gesellschaft“. Gebaut von
 `Zechenbau`, aufgerufen von `Boersenbau._tresor`), Zahlen ohne Szene in `Saalplan`, Modelle in `blender/bunker/spielsaal.py`,
 Klänge in `klang/saalklang.gd` (`backen.gd -- saal`).
 
-- Pokertisch mit vier Clubsesseln, Zombie-Geber (`Geber`: Kopf folgt dem nächsten Spieler) und zwei Stammgästen. Gespielt wird
-  ab dem nächsten Schritt (Paket 8, Teil 2).
+- Pokertisch mit vier Clubsesseln, Zombie-Geber (`Geber`: Kopf folgt dem nächsten Spieler) und Zombie-Stammgästen
+  (`Pokertisch`, `markt/spielsaal/pokertisch.gd`, `saal.poker`). Am Empfangspult (oder an einem Sessel des leeren Tischs)
+  öffnet sich die Tischwahl (Klub-Seiten „tische“/„freier“, `tischwahl.gd`): der freie Tisch mit eigenen Regeln (Buy-in
+  5/10/15/20 ◆, Blinds 1/2 oder 2/4, Bedenkzeit 15/30 s, Tempo, Hold'em oder Grubenpoker mit einmal Tauschen) und Bajos
+  drei Haustische mit Preis einmal je Partie und Spieler (Lohntüte: Gabe ×1,5; Steigerrunde ab Welle 6: +1 Waffenstufe bis
+  IX; Direktorentisch ab Welle 10: Wespe bzw. Schlagwetter und der Direktorenlack). Den Preis gibt es, wenn alle
+  Stammgäste pleite sind. Ein Chip ist 1/10 Kristall, Bajo nimmt 10 % vom Topf, höchstens 3 ◆ je Hand; Aufstehen zahlt
+  den Stapel aus, ein Treffer lässt aufspringen, die Tor-Uhr lässt die Hand fertig laufen (`letzte_hand`). Regeln, Wertung
+  und KI ohne Szene in `Poker` (`poker.gd`), eine Hand mit Seitentöpfen in `Pokerrunde` (Ereignisliste, die der Tisch in
+  Spielzeit zeigt); Karten sind 3D-Modelle (`saal_karte`) mit Bildern aus `Kartenbild` (ein Atlas), die eigene Hand hängt an
+  der Kamera, das `Pokerpult` (CanvasLayer) nimmt die Züge. Für vier Spieler gebaut: jeder Platz kann ein Mensch sein.
 - Blackjack-Tisch mit eigenem Geber; bis zum echten Tisch öffnet er Bajos Casino-Menü (nur noch Blackjack).
 - `Grubenrad` an der Nordwand: Kristalle in die Mulden Rot, Grün, Schwarz legen (Stufen 1–20), Hebel wirft an. 20 Felder,
   Rot/Schwarz zahlen doppelt, Grün neunfach (Erwartung 0,9).
@@ -213,7 +222,10 @@ Klänge in `klang/saalklang.gd` (`backen.gd -- saal`).
   (Erwartung 0,82).
 
 Jedes Gerät hat Hausvorteil, Einsatz 1–20 Kristalle, keine Punkte (siehe `teste_saalplan`). Tests würfeln nicht (`wurf_fest`).
-Sichtkontrolle: `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1`.
+Poker prüfen `teste_poker` (test_logik: Wertung, Seitentöpfe, Rake, KI) und `teste_poker` (test_ablauf: Tischwahl, Hand,
+Aufstehen, Lohntüte, Tor-Uhr); Tests setzen Karten über `stapel_fest` und Züge der Gäste über `ki_fest`.
+Sichtkontrolle: `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1`, am Tisch
+`saal=poker saalzug=1 brett=3|5`, `saal=tische|lohntuete saalzug=1`.
 
 ### Rundgang durch den Bunker
 
