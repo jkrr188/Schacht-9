@@ -17,6 +17,8 @@ const MAGAZIN_JE_ZWEI := 0.1     ## Magazin und Reserve: +10 % je zwei Stufen
 const BOSSKERN_AB := 10          ## diese Stufe braucht zusätzlich einen Bosskern
 const AB_ENTFESSELT := 5         ## ab hier wirkt die Resonanz in ihrer zweiten Form
 const MUTATION_AUF := [3, 6, 9]  ## Stufen, auf denen man eine Mutation wählt (Platz 0, 1, 2)
+const STIMMWERK_BIS := 3         ## bis zu dieser Stufe verkauft das Stimmwerk (Resonanzkammer)
+const RUESTWERK_AB := 4          ## ab hier nur im Rüstwerk der Zeche; Mutationen wählt man dort am Mutationspult
 const UMSTIMMEN := 2             ## Rohkristalle, um die Resonanz einer Waffe zu wechseln (Stufe und Mutationen bleiben)
 
 ## Was die drei Plätze bedeuten (Überschrift im Wahlmenü).

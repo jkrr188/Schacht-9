@@ -45,6 +45,8 @@ STATUS = Stoff("leucht-status", (0.3, 1.0, 0.45), 0.3, 0.0, 1.5)         # Lämp
 SPITZE = Stoff("leucht-spitze", (0.75, 0.9, 1.0), 0.2, 0.0, 3.0)         # Arbeitsspitze eines Werkzeugs
 VITRINE = Stoff("leucht-vitrine", (1.0, 0.82, 0.55), 0.3, 0.0, 1.6)      # Lichtleiste einer Vitrine
 ANZEIGE = Stoff("leucht-anzeige", (1.0, 0.55, 0.15), 0.3, 0.0, 0.6)      # Glimmfeld (Prüfstand, Ablage)
+VITRINENGLAS = Stoff("glas-vitrine", (0.8, 0.9, 0.95), 0.04, 0.0, 0.0, 0.07)
+OFEN = Stoff("lack-ofen", (0.3, 0.12, 0.08), 0.6, 0.5)                    # Mantel der Schmelze: eingebranntes Oxidrot
 KRISTALLGLAS = Stoff("glas-kristall", (0.8, 0.95, 1.0), 0.03, 0.0, 0.0, 0.3)
 
 SOCKEL_R = 1.95        # Radius des Sockels
@@ -489,9 +491,9 @@ def schmelze():
     oy = -0.82      # Mitte des Ofens
     # Ofen: Mantel in drei Schüssen, Bänder, Nieten
     m.drehteil([(0.0, 0.22), (0.86, 0.22), (0.86, 0.34), (0.8, 0.38), (0.8, 2.1), (0.74, 2.3), (0.5, 2.52), (0.36, 2.6), (0.36, 2.9),
-                (0.0, 2.9)], (0, oy, 0), GUSS, 32)
+                (0.0, 2.9)], (0, oy, 0), OFEN, 32)
     for zz in (0.42, 1.02, 1.62, 2.08):
-        _reif(m, 0.8, 0.83, zz, zz + 0.07, WEHR_DUNKEL, 32, (0, oy, 0))
+        _reif(m, 0.8, 0.83, zz, zz + 0.07, GUSS, 32, (0, oy, 0))
         for i in range(16):
             x, y, _ = _polar(0.836, i * 22.5 + 11.0)
             _niete(m, (x, oy + y, zz + 0.035), 0.014)
@@ -678,7 +680,7 @@ def meistervitrine():
         m.kasten((0.05, 0.3, 1.5), (s * (b / 2 - 0.025), -0.15, 1.1), EICHE, 0.006, boden=True)
         m.kasten((0.014, 0.014, 1.38), (s * (b / 2 - 0.058), -0.3, 1.16), MESSING, 0.003, boden=True)
     m.kasten((b, 0.3, 0.06), (0, -0.15, 1.1), EICHE, 0.006, boden=True)
-    m.kasten((b - 0.1, 0.006, 1.38), (0, -0.296, 1.16), GLAS, 0.0, boden=True)
+    m.kasten((b - 0.1, 0.006, 1.38), (0, -0.296, 1.16), VITRINENGLAS, 0.0, boden=True)
     for zz in (1.16, 2.54):
         m.kasten((b - 0.1, 0.014, 0.014), (0, -0.3, zz), MESSING, 0.003)
     # Haken für die Waffe (zwei Gabeln aus Messing)

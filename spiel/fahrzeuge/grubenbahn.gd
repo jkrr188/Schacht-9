@@ -421,7 +421,9 @@ func _rammen(d: float) -> float:
 		rammstoesse += 1
 		var punkt := z.global_position + Vector3(0, 0.9, 0)
 		var richtung := (vor + zur_seite * 0.7 + Vector3(0, 0.25, 0)).normalized()
+		Elite.stufe_quelle = Elite.BAHN   # die Bahn bricht Kristallpanzer (gegner/elite/)
 		var tot := z.treffer(r.schaden, &"koerper", punkt, richtung)
+		Elite.stufe_quelle = -1
 		if not tot and is_instance_valid(z):
 			z.stossen(richtung, 2.2)
 		Effekte.pixelblut(bunker, punkt, richtung, 22 if tot else 12, 4.5)

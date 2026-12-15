@@ -8,6 +8,7 @@ extends RefCounted
 ## (Schwachstelle, gegner/schwachstelle.gd), nicht den Zombie dahinter; „haelt“ nimmt dabei keinen Schaden (Schild).
 ## Die Netze werden einmal geladen und geteilt: Alles Matte wird zu einem Netz mit einem Material zusammengelegt (die
 ## Farbe steht in den Eckfarben), Leuchtendes und Glas bleiben eigene Flächen – so kostet ein Stück ein bis zwei Draw Calls.
+## Stoffe, deren Name mit „kristall“ beginnt, legt es ebenso zu einer Fläche zusammen, aber mit dem glatten Kristall-Material.
 
 const ORDNER := "res://assets/gegner/ausruestung/"
 const MASS := 1.0 / 1.5         ## Modelle sind in Metern für einen Blockmann mit Skala 1,5 gebaut
@@ -46,10 +47,23 @@ const SORTEN := {
 		{"modell": "haeckel", "anker": "hand_r", "dreh": Vector3(180, 0, 0)}],
 	"schichtfuehrer": [{"modell": "grubenhelm", "anker": "kopf"},
 		{"modell": "schichtlampe", "anker": "hand_l", "dreh": Vector3(180, 0, 0)}],
+	# Elite (gegner/elite/): Kristallpanzer vorn, im Rücken die offene Ader (ihr Leben setzt Kristallpanzer)
+	"panzerhauer": [{"modell": "kristallhaube", "anker": "kopf"}, {"modell": "kristallbrust", "anker": "brust"},
+		{"modell": "kristallschiene", "anker": "hand_r", "versatz": Vector3(0, -0.2, 0)},
+		{"modell": "kristallschiene", "anker": "hand_l", "versatz": Vector3(0, -0.2, 0), "dreh": Vector3(0, 180, 0)},
+		{"modell": "kristallader", "anker": "ruecken", "ziel": "ader", "leben": 100.0}],
+	"splitterlaeufer": [{"modell": "splitterkamm", "anker": "kopf"}, {"modell": "splitterbrust", "anker": "brust"},
+		{"modell": "kristallklinge", "anker": "hand_r"}, {"modell": "kristallklinge", "anker": "hand_l"},
+		{"modell": "kristallader", "anker": "ruecken", "groesse": 0.9, "ziel": "ader", "leben": 100.0}],
+	"drusenkoloss": [{"modell": "drusenhaube", "anker": "kopf"}, {"modell": "drusenpanzer", "anker": "brust"},
+		{"modell": "kristallfaust", "anker": "hand_r"},
+		{"modell": "kristallschiene", "anker": "hand_l", "versatz": Vector3(0, -0.22, 0), "groesse": 1.5},
+		{"modell": "kristallader", "anker": "ruecken", "groesse": 1.3, "ziel": "ader", "leben": 100.0}],
 }
 
 static var _netze := {}         ## Modell → Mesh (zusammengelegt, Materialien gesetzt)
 static var _matt: StandardMaterial3D
+static var _kristall: StandardMaterial3D
 static var _leucht := {}        ## Farbe/Energie → Material
 
 
@@ -135,12 +149,17 @@ static func netz_von(name: String) -> Mesh:
 	var alt: Mesh = quelle.mesh
 	var matt := SurfaceTool.new()
 	var hat_matt := false
+	var kristall := SurfaceTool.new()
+	var hat_kristall := false
 	var eigene: Array[Dictionary] = []
 	for i in alt.get_surface_count():
 		var stoff := alt.surface_get_material(i) as BaseMaterial3D
 		var name_stoff := stoff.resource_name if stoff else ""
 		if name_stoff.begins_with("leucht") or name_stoff.begins_with("glas"):
 			eigene.append({"nummer": i, "stoff": _eigener_stoff(name_stoff, stoff)})
+		elif name_stoff.begins_with("kristall"):
+			kristall.append_from(alt, i, Transform3D.IDENTITY)
+			hat_kristall = true
 		else:
 			matt.append_from(alt, i, Transform3D.IDENTITY)
 			hat_matt = true
@@ -148,6 +167,9 @@ static func netz_von(name: String) -> Mesh:
 	if hat_matt:
 		netz = matt.commit()
 		netz.surface_set_material(0, matt_stoff())
+	if hat_kristall:
+		kristall.commit(netz)
+		netz.surface_set_material(netz.get_surface_count() - 1, kristall_stoff())
 	for e: Dictionary in eigene:
 		var flaeche := SurfaceTool.new()
 		flaeche.append_from(alt, e.nummer, Transform3D.IDENTITY)
@@ -167,6 +189,24 @@ static func matt_stoff() -> StandardMaterial3D:
 		_matt.metallic = 0.3
 		_matt.metallic_specular = 0.45
 	return _matt
+
+
+## Gemeinsames Material aller Kristallteile (Panzer der Elite): glatt und spiegelnd, Farbe aus den Eckfarben, dazu ein
+## schwaches kaltes Leuchten von innen, damit die Facetten auch im Dunkeln lesbar bleiben.
+static func kristall_stoff() -> StandardMaterial3D:
+	if _kristall == null:
+		_kristall = StandardMaterial3D.new()
+		_kristall.vertex_color_use_as_albedo = true
+		_kristall.roughness = 0.16
+		_kristall.metallic = 0.45
+		_kristall.metallic_specular = 0.9
+		_kristall.emission_enabled = true
+		_kristall.emission = Color(0.1, 0.32, 0.42)
+		_kristall.emission_energy_multiplier = 0.55
+		_kristall.rim_enabled = true
+		_kristall.rim = 0.6
+		_kristall.rim_tint = 0.5
+	return _kristall
 
 
 static func _eigener_stoff(name_stoff: String, alt: BaseMaterial3D) -> Material:

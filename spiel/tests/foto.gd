@@ -26,7 +26,8 @@ extends SceneTree
 ##            wirkung=nova (Seelennova: drei Seelenlichter, Leben tief) · stimmwerk=echo:2 (Resonanzkammer arbeitet; stimmzeit=2.5
 ##            Sekunden in die Show, dann steht alles still; ohne ansichten= Fotos von vorn, blicke=abstand,seite,nick;…)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
-##            mutation=0 (Wahlmenü der Mutationen: 0 = Stufe III, 1 = VI, 2 = IX)
+##            ruestwerk=7:3.2 (Rüstwerk der Zeche: Waffe auf Stufe 7 heben, nach 3,2 s Show anhalten; ruestwerk=0 nur der Raum;
+##            mutationen=1 offene Mutation am Pult, treffer=1 Schuss auf den Prüfstand; ohne ansichten= fünf Fotos)
 ##            pult=2 (Blick auf Kristall 2 des Stimmpults: er hebt sich und glüht; pultweite=1.0 Meter davor)
 ##            kammer=1 (Geheimkammer offen) · kammer=pad (Zahlenpad auf dem Schirm)
 ##            kammertuer=kapelle (Siegeltür einer der sechs Kammern aus Nebenraeume.KAMMERN offen)
@@ -41,7 +42,8 @@ extends SceneTree
 ##            gegnerraum=kantine (vorher in diesen Raum aus BunkerPlan.RAEUME_ROH, Blick nach Norden),
 ##            gegnerdreh=135 (Grad, um die sie sich vom Spieler weg drehen),
 ##            gegnerzug=1 ihr Verhalten läuft (Angriffe der Bosse, Graben, Werfen; sonst stehen sie still),
-##            verwest=1 (verwest und zerfetzt wie in der Kristallgrube), lauern=liegt|steht|mix (Zombie.lauern))
+##            verwest=1 (verwest und zerfetzt wie in der Kristallgrube), lauern=liegt|steht|mix (Zombie.lauern);
+##            Elite: gegner=panzerhauer,splitterlaeufer,drusenkoloss mit panzer=abprall|durch|bruch (panzerzeit=0.12 s danach))
 ##            lauerer=x:z:gier:liegt;… oder lauerer=kaue:3 · ereignis=grubengas ereignisort=x:z ereigniszeit=3 ·
 ##            grubenlampe=1 (Grusel der Kristallgrube, _grusel_zeigen)
 ##            quest=band:2 (Tonband 2 läuft, mit Untertitel) · quest=haspel:0.6 (die Haspel läuft, Seil zu 60 % oben) ·
@@ -288,10 +290,8 @@ func _init() -> void:
 		await _stimmwerk_zeigen(szene as Bunker, spieler, String(wahl.stimmwerk), float(wahl.get("stimmzeit", "2.5")), wahl)
 	if wahl.has("pult") and szene is Bunker and not wahl.has("ansichten"):
 		wahl["ansichten"] = _pult_blick(szene as Bunker, int(wahl.pult), float(wahl.get("pultweite", "1.0")))
-	if wahl.has("mutation"):
-		# mutation=0|1|2: Wahlmenü der Mutationen (Waffenleiter Stufe III, VI, IX), am besten mit pult=0
-		var platz := clampi(int(wahl.mutation), 0, 2)
-		szene.add_child(Mutationswahl.new().zeigen(platz, Waffenleiter.MUTATION_AUF[platz], Resonanz.farbe_von(Resonanz.ARTEN.keys()[platz])))
+	if wahl.has("ruestwerk") and szene is Bunker:
+		await _ruestwerk_zeigen(szene as Bunker, spieler, String(wahl.ruestwerk), wahl)
 	if wahl.has("wirkung"):
 		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
@@ -551,11 +551,17 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 			werte.schaden = 0.0
 		elif Spezialgegner.ARTEN.has(art):
 			werte = Spezialgegner.werte(art, werte)
+		elif Elite.ARTEN.has(art):
+			werte = Elite.werte(art, werte)
+			werte.leben = 1.0e6
 		var z := Zombie.new().einrichten(werte)
 		if Bosse.ARTEN.has(art):
 			Bosse.ausstatten(z, art, Wellen.Stufe.NORMAL)
 		else:
 			Spezialgegner.ausstatten(z)
+		var panzer := Elite.ausstatten(z, art)
+		if panzer and not w.has("gegnerzug"):
+			panzer.set_physics_process(false)
 		welt.add_child(z)
 		if not w.has("gegnerzug"):
 			for b in z.get_children():
@@ -574,6 +580,23 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 	var ende := Time.get_ticks_msec() + int(float(w.get("gegnerzeit", "1.5")) * 1000.0)
 	while Time.get_ticks_msec() < ende:
 		await process_frame
+	if w.has("panzer"):   # Elite: abprall = Kugeln prallen vorn ab, durch = schlagen durch (Stufe VI), bruch = Panzer platzt
+		for z in welt.get_children():
+			if z is Zombie and (z as Zombie).panzer != null:
+				var p: Kristallpanzer = (z as Zombie).panzer
+				var brust: Vector3 = (z as Zombie).global_position + Vector3(0, 1.25, 0) + (z as Zombie).global_basis.z * 0.3
+				match String(w.panzer):
+					"bruch":
+						p.brechen()
+					_:
+						Elite.stufe_fest = Elite.BRICHT_AB if String(w.panzer) == "durch" else 0
+						for k in 3:
+							p._funken_ab = 0.0
+							(z as Zombie).treffer(40.0, &"koerper", brust + Vector3(randf_range(-0.15, 0.15), randf_range(-0.2, 0.2), 0), -(z as Zombie).global_basis.z)
+						Elite.stufe_fest = -1
+		var nach := Time.get_ticks_msec() + int(float(w.get("panzerzeit", "0.12")) * 1000.0)
+		while Time.get_ticks_msec() < nach:
+			await process_frame
 
 
 ## Grusel der Kristallgrube: lauerer=x:z:gier:liegt|steht;… (Lauernde an diesen Orten, gier in Grad) oder
@@ -797,6 +820,45 @@ func _stimmwerk_zeigen(b: Bunker, sp: Spieler, wert: String, zeit: float, wahl: 
 		await process_frame
 	Engine.time_scale = 0.0001
 	b.hud._ansage.visible = false   # „Der Strom ist an“ verdeckt sonst das Schild
+
+
+## ruestwerk=stufe:zeit: Rüstwerk in der Grubenwehr. Die Waffe steht vorher eine Stufe darunter, zeit Sekunden Show.
+func _ruestwerk_zeigen(b: Bunker, sp: Spieler, wert: String, wahl: Dictionary) -> void:
+	var rw: Ruestwerk = b.anker.get("ruestwerk")
+	if rw == null or sp.waffe == null:
+		return
+	var teile := wert.split(":")
+	var stufe := int(teile[0])
+	var zeit := float(teile[1]) if teile.size() > 1 else 3.2
+	var m := rw.global_position
+	sp.global_position = m + Vector3(1.2, 0.05, 4.6)
+	sp.reset_physics_interpolation()
+	for i in 30:
+		await process_frame
+	if not wahl.has("ansichten"):
+		var liste: Array[String] = []
+		for a: Array in [["werk", 1.4, 5.6, 14.0, 4.0], ["nah", -2.6, 3.4, -37.0, 6.0], ["schmelze", -1.0, 3.6, 62.0, 2.0], ["pult", 2.4, 1.3, -72.0, -4.0],
+				["wand", 0.5, -1.5, 0.0, 6.0], ["stand", -3.6, 3.4, 162.0, 6.0], ["raum", 0.0, 9.0, 0.0, 3.0]]:
+			liste.append("ruestwerk_%s:%.2f:%.2f:%.1f:%.1f:%.2f" % [a[0], m.x + a[1], m.z + a[2], a[3], a[4], m.y])
+		wahl["ansichten"] = ";".join(liste)
+	rw.strom_da = func() -> bool: return true
+	b.schicht.kristalle = 99
+	if wahl.has("mutationen"):
+		sp.waffe.stufe_setzen("singularitaet", 6)
+	if wahl.has("treffer"):
+		(b.anker.pruefstand as Pruefstand).beschossen(b.anker.pruefstand.global_position + Vector3(0, 1.4, 0), Vector3.FORWARD, 348.0)
+	if stufe >= Ruestwerk.AB_STUFE:
+		sp.waffe.stufe_setzen("ueberspannung", stufe - 1)
+		(b.anker.meisterwand as Meisterwand).eintragen(sp.waffe)
+		Engine.time_scale = 0.12
+		rw.aufladen(sp, stufe)
+		while rw._zeit < zeit and rw.beschaeftigt:
+			await process_frame
+		Engine.time_scale = 0.0001
+	else:
+		for i in 30:
+			await process_frame
+	b.hud._ansage.visible = false
 
 
 ## pult=2: Blick auf Kristall i des Stimmpults (pultweite = Meter vor dem Pult), damit er sich im Blick hebt und glüht.

@@ -3,8 +3,8 @@ extends Kaufpunkt
 ## Ein Kristall am Pult der Resonanzkammer: E hebt die Waffe in der Hand eine Stufe der Waffenleiter höher
 ## (magie/waffenleiter.gd). Ohne Resonanz stimmt der Kristall sie auf seine Resonanz (Stufe I); der Kristall ihrer
 ## eigenen Resonanz gibt die nächste Stufe bis X, ein anderer stimmt sie nur um (Stufe und Mutationen bleiben).
-## Bezahlt wird mit Rohkristallen aus dem Schichtwerk, Stufe X kostet dazu einen Bosskern. Auf Stufe III, VI und IX
-## wählt man zuerst eine Mutation (Mutationswahl), bezahlt wird erst mit der Wahl.
+## Das Stimmwerk verkauft nur Stufe I bis III (Waffenleiter.STIMMWERK_BIS); IV bis X gibt es im Rüstwerk der Zeche
+## (kaufen/ruestwerk.gd), die Mutationen dort am Mutationspult. Bezahlt wird mit Rohkristallen aus dem Schichtwerk.
 ## Relikte behalten ihre zwei Stufen für Punkte. Ohne Konto (Schießstand, Testraum) ist alles frei.
 
 var art := ""
@@ -12,7 +12,7 @@ var kammer: Resonanzkammer
 var stufe := 1        ## was gerade angeboten wird (0 = schon höchste Stufe)
 var kristalle := 0    ## was es in Rohkristallen kostet
 var bosskerne := 0
-var platz := -1       ## Platz der Mutation, die zu dieser Stufe gehört (-1 = keine)
+var im_ruestwerk := false   ## die nächste Stufe gibt es nur im Rüstwerk
 var umstimmen := false
 
 
@@ -30,7 +30,7 @@ func vorbereiten(sp: Spieler) -> void:
 	kosten = 0
 	kristalle = 0
 	bosskerne = 0
-	platz = -1
+	im_ruestwerk = false
 	umstimmen = false
 	var name := Resonanz.name_von(art)
 	if w == null:
@@ -44,18 +44,18 @@ func vorbereiten(sp: Spieler) -> void:
 		return
 	var a := Waffenleiter.angebot(w.resonanz, w.stufe, art)
 	stufe = a.stufe
-	platz = a.platz
 	umstimmen = a.umstimmen
 	if stufe <= 0:
 		text = name
 		return
 	if umstimmen:
 		text = tr("Auf %s umstimmen") % name
-	elif platz >= 0:
-		text = tr("%s %s für %s · %s") % [name, Waffenleiter.roemisch(stufe), tr(w.daten.name), tr("Mutation wählen")]
-	elif stufe == Waffenleiter.AB_ENTFESSELT:
-		# das Entfesseln nennt den Effekt, den es freischaltet
-		text = tr("%s %s für %s · %s") % [name, Waffenleiter.roemisch(stufe), tr(w.daten.name), Resonanz.zwei_name(art)]
+	elif stufe > Waffenleiter.STIMMWERK_BIS:
+		im_ruestwerk = true
+		text = tr("%s %s · nur im Rüstwerk der Zeche") % [name, Waffenleiter.roemisch(stufe)]
+		return
+	elif a.platz >= 0:
+		text = tr("%s %s für %s · %s") % [name, Waffenleiter.roemisch(stufe), tr(w.daten.name), tr("Mutation im Rüstwerk")]
 	else:
 		text = tr("%s %s für %s") % [name, Waffenleiter.roemisch(stufe), tr(w.daten.name)]
 	if konto == null:
@@ -70,11 +70,11 @@ func vorbereiten(sp: Spieler) -> void:
 func _pruefen(sp: Spieler) -> String:
 	if sp == null or sp.waffe == null:
 		return "Keine Waffe in der Hand"
+	if im_ruestwerk:
+		return "Ab Stufe IV im Rüstwerk der Zeche"
 	var grund := kammer.hindernis_fuer(sp.waffe, stufe)
 	if grund != "":
 		return grund
-	if Mutationswahl.offen != null:
-		return "-"
 	return _kasse_fehlt()
 
 
@@ -117,21 +117,5 @@ func _benutzt(sp: Spieler) -> void:
 	if Waffe.SIEGEL.has(w.relikt):
 		kammer.aufladen(sp, w.resonanz, stufe)
 		return
-	if platz < 0:
-		if bezahlen():
-			kammer.aufladen(sp, art, stufe)
-		return
-	# Mutation: erst wählen, dann zahlen. Schließt man das Menü, ist nichts bezahlt.
-	var menue := Mutationswahl.new().zeigen(platz, stufe, Resonanz.farbe_von(art))
-	menue.gewaehlt.connect(_mutation_gewaehlt.bind(weakref(sp), stufe))
-	get_tree().current_scene.add_child(menue)
-
-
-func _mutation_gewaehlt(mutation: String, ref: WeakRef, ziel: int) -> void:
-	var sp := ref.get_ref() as Spieler
-	if sp == null or sp.tot or sp.waffe == null:
-		return
-	vorbereiten(sp)
-	if stufe != ziel or kammer.hindernis_fuer(sp.waffe, stufe) != "" or not bezahlen():
-		return
-	kammer.aufladen(sp, art, stufe, mutation)
+	if bezahlen():
+		kammer.aufladen(sp, art, stufe)
