@@ -262,11 +262,17 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `SCHADEN`. Die sechs Resonanzen sind die Art der Waffe; `Waffe.resonanz_stufe` ist nur noch ihre Form (1 = Stufe I–IV, 2 = ab V,
   `Waffenleiter.effekt`), `resonanz_setzen(art, 1|2)` bleibt für Editor, Karten und Belohnungen (Stufe I bzw. mindestens V). Auf
   III, VI und IX wählt man eine Mutation (`MUTATIONEN`, `Waffe.mutationen`, `hat_mutation`), ihre Wirkung steht in `magie/mutation.gd`
-  (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird am Stimmpult (`kaufen/resonanzwahl.gd`, Menü
-  `kaufen/mutationswahl.gd`); die Zahlen der Leiter sind gemeinsame Zahlen des Umbaus „Langzeitspaß“. Relikte behalten ihre zwei
-  Stufen für Punkte. Die Stufen gehören in einer Partie zur Waffenart des Spielers: `Arsenal.gemerkt` hebt Stufe, Resonanz und
-  Mutationen einer abgegebenen Waffe auf und gibt sie zurück, wenn er dieselbe Art wieder nimmt (`tausch_hinweis` für Kaufpunkte).
-  Sichtkontrolle: `foto.gd pult=0 mutation=0`.
+  (nur direkte Treffer, aufgerufen in `Waffe._schuss_strahlen`). Gekauft wird Stufe I–III am Stimmpult (`kaufen/resonanzwahl.gd`,
+  `Waffenleiter.STIMMWERK_BIS`), Stufe IV–X und die Mutationen im Rüstwerk; die Zahlen der Leiter sind gemeinsame Zahlen des
+  Umbaus „Langzeitspaß“. Relikte behalten ihre zwei Stufen für Punkte. Die Stufen gehören in einer Partie zur Waffenart des Spielers:
+  `Arsenal.gemerkt` hebt Stufe, Resonanz und Mutationen einer abgegebenen Waffe auf und gibt sie zurück, wenn er dieselbe Art
+  wieder nimmt (`tausch_hinweis` für Kaufpunkte). Sichtkontrolle: `foto.gd pult=0`.
+- Rüstwerk (Grubenwehr, Abschnitt in `doku/zeche.md`): `Ruestwerk` (`kaufen/ruestwerk.gd`, Anker `ruestwerk`) ist Sockel, Kreisel und
+  sechs Arme mit der Show (`aufladen`, parallele Tweens, Signal `fertig(waffe)`, im Raumschlaf sofort fertig), gekauft wird an der
+  Ablage (`Ruestkauf`, Kasse `Ruestwerk.kasse`). `Mutationspult` (drei Hebel, kostenlos, `offener_platz`), `Pruefstand` (Platte auf
+  Ebene 4, Schaden je Treffer und je Sekunde), `Meisterwand` (`zeche/meisterwand.gd`: Vitrine je Waffe, Zeile von Trupp 4 auf der
+  Einsatztafel). Modelle `blender/bunker/ruestwerk.py`, Klänge `klang/ruestklang.gd` (`backen.gd -- ruest`). Einzeltest
+  `nur=ruestwerk_allein`, Sichtkontrolle `foto.gd ruestwerk=7:3.4 strom=1 mutationen=1 treffer=1`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

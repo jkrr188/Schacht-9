@@ -294,6 +294,8 @@ func _nebenher() -> bool:
 		titel = k.jobtext()
 		ziel = k.ziel
 		_weg(k.gebiet())
+	elif _ruestziel():
+		pass
 	elif b.regie.ausfahrt and not b.regie.endkampf:
 		kapitel = txt("ABHOLUNG", "EXTRACTION")
 		titel = txt("Ausfahren (optional)", "Extract (optional)")
@@ -314,6 +316,27 @@ func _nebenher() -> bool:
 		ziel = b.nebenraeume.einlass.global_position
 		_weg(BunkerPlan.HAENGEBANK)
 	return false
+
+
+## Die Waffe in der Hand ist am Stimmwerk ausgereizt (Stufe III) oder hat eine Mutation offen: Weg ins Rüstwerk
+## der Grubenwehr (sonst findet es niemand).
+func _ruestziel() -> bool:
+	var w := b.spieler.waffe
+	if w == null or w.resonanz == "" or Waffe.SIEGEL.has(w.relikt):
+		return false
+	var mutation := Mutationspult.offener_platz(w) >= 0
+	if not mutation and w.stufe != Waffenleiter.STIMMWERK_BIS:
+		return false
+	var anker: Node3D = b.anker.get("mutationspult" if mutation else "ruestwerk")
+	if anker == null:
+		return false
+	kapitel = txt("RÜSTWERK", "FORGE")
+	titel = txt("Mutation wählen", "Choose a mutation") if mutation else txt("Waffe auf Stufe IV bringen", "Take the weapon to level IV")
+	hinweis = txt("Mutationspult · Grubenwehr, Zeche", "Mutation console · mine rescue, colliery") if mutation \
+			else txt("Rüstwerk · Grubenwehr, Zeche", "Forge · mine rescue, colliery")
+	ziel = anker.global_position
+	_weg(BunkerPlan.GRUBENWEHR)
+	return true
 
 
 func _einstieg_fertig() -> bool:

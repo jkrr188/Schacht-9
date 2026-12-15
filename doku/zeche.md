@@ -23,7 +23,7 @@ Der Schacht bleibt, alles andere ist neu (`BunkerPlan.RAEUME` mit `etage = 1`, M
 | Hängebank | `HAENGEBANK` | `Haengebank` | Ziegelhalle, Schachtgerüst über dem Korb, Kreiselwipper, Bude des Anschlägers, Prellbock |
 | Lohnhalle | `LOHNHALLE` | `Lohnhalle` | Terrazzo, Kacheln, Gusssäulen, Kronleuchter, vier Schalter mit Glas, Markenschrank, Bahnsteig |
 | Wagenhalle | `WAGENHALLE` | `Wagenhalle` | dunkler Ziegel, Brückenkran, Kehrschleife mit Drehscheibe, Schott und Rampensignal oben an der Zahnradrampe |
-| Grubenwehr | `GRUBENWEHR` | `Grubenwehr` | weiße Kacheln, Geräteregale, Prüfstände, Einsatztafel, Glasbüro des Wehrführers |
+| Grubenwehr | `GRUBENWEHR` | `Grubenwehr` | weiße Kacheln, in der Mitte das **Rüstwerk** (siehe unten), Schmelze, Mutationspult, Wand der Meisterstücke, Prüfstand, Einsatztafel, Glasbüro des Wehrführers |
 | Markscheiderei | `ARCHIV` | `Markscheiderei` | Täfelung, Bankierslampen, Rollregale, Leuchttisch, Grubenriss, Aktenvernichter |
 | Grubenwarte | `LEITSTAND` | `Grubenwarte` | Teak, Lochdecke, Grubenbild, Steuerpult, Lagebild, Glasbüro mit dem Ausweis der Direktion |
 | Fernmeldezentrale | `FUNK` | `Fernmelde` | Dielen, Handvermittlung hinter Glas, Fernschreiber, acht Schirme mit Regiepult, Röhrensender |
@@ -81,6 +81,33 @@ ohne Ort (sie schlafen nicht mit ihrem Raum), ihre Modelle und Kaufpunkte hänge
   brennen, solange jemand drin ist. Ein Platz: im Koop einer zur Zeit.
 - Klänge in `klang/maschinenklang.gd`: `sirene`, `wecker`, `stellmotor`, `kriechen`.
 - Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5`, `alarm=3` (Wachanlage scharf), `warte=7` (Wahlschalter).
+
+## Rüstwerk (Grubenwehr)
+
+Die Grubenwehr ist die Waffenschmiede des späten Spiels: Das Stimmwerk unten stimmt eine Waffe nur bis Stufe III
+(`Waffenleiter.STIMMWERK_BIS`), Stufe IV bis X und alle Mutationen gibt es nur hier.
+
+- **Rüstwerk** (`kaufen/ruestwerk.gd`, Anker `ruestwerk`): Sockel mit Krone in der Raummitte, darin ein Kreisel aus drei
+  Ringen, in dem die Waffe schwebt, und sechs Werkzeugarme (Schweißer, Fräse, Bohrer, Nieter, Greifer, Nadel; zwei
+  Gelenke, `Ruestwerk.winkel`). Gekauft wird an der Ablage (`kaufen/ruestkauf.gd`: immer die nächste Stufe der Resonanz,
+  die die Waffe trägt; Preis aus `Waffenleiter`, Kasse `Ruestwerk.kasse`). Die Show dauert 8 s (`Ruestwerk.aufladen`,
+  parallele Tweens): Waffe in den Kreisel, Arme paarweise, Guss durch die Bodenrinne, Schuss aus der Krone, Ausgabe.
+  Ab Stufe VII bricht kurz das Netz ein (`Beleuchtung.spannung`), der Lärm lockt über `Tarnung.laerm`. Schläft der
+  Bereich mitten in der Show ein, ist die Waffe sofort fertig. Braucht Strom.
+- **Schmelze** an der Westwand: Ofen mit Glut, flüssiger Kristall läuft durch die Rinne zum Sockel (ein Shader nach
+  Weltkoordinaten, `Ruestwerk.fluss`).
+- **Mutationspult** (`kaufen/mutationspult.gd`, Anker `mutationspult`): drei Hebel vor drei Glasröhren. Sie zeigen die
+  drei Mutationen des ersten offenen Platzes, dessen Stufe (III, VI, IX) die Waffe erreicht hat; ein Hebel setzt sie,
+  kostenlos.
+- **Wand der Meisterstücke** (`zeche/meisterwand.gd`, Anker `meisterwand`): 13 Vitrinen an der Nordwand, eine je Waffe.
+  Was im Rüstwerk gebaut wurde, leuchtet dort mit Resonanz und Stufe; die letzte Arbeit steht in der Spalte von Trupp 4
+  auf der Einsatztafel.
+- **Prüfstand** (`kaufen/pruefstand.gd`, Anker `pruefstand`): Stahlplatte zum Beschießen (Ebene von `Schiessding`), die
+  Anzeige nennt den Schaden des Treffers und den Schaden je Sekunde.
+
+Modelle in `blender/bunker/ruestwerk.py`, Klänge in `klang/ruestklang.gd` (`backen.gd -- ruest`). Einzeltest:
+`nur=ruestwerk_allein`. Sichtkontrolle: `foto.gd ruestwerk=7:3.4 strom=1` (Stufe:Sekunden in der Show, `mutationen=1`,
+`treffer=1`).
 
 ## Verwaltungs-Grusel (grusel/)
 
