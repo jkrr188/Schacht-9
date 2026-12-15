@@ -289,6 +289,17 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Ebene 4, Schaden je Treffer und je Sekunde), `Meisterwand` (`zeche/meisterwand.gd`: Vitrine je Waffe, Zeile von Trupp 4 auf der
   Einsatztafel). Modelle `blender/bunker/ruestwerk.py`, Klänge `klang/ruestklang.gd` (`backen.gd -- ruest`). Einzeltest
   `nur=ruestwerk_allein`, Sichtkontrolle `foto.gd ruestwerk=7:3.4 strom=1 mutationen=1 treffer=1`.
+- Endbilder (`waffen/endbilder.gd` Zahlen ohne Szene, `waffen/endbild.gd` Anbau, `waffen/sonderschuss.gd` Wirkung): Eine Waffe mit
+  Eintrag in `Endbilder.WAFFEN` bekommt ab Stufe IV, VII und X eigene Ausbauteile statt des Resonanz-Aufsatzes
+  (`assets/waffen/endbild/<kennung>_<1|2|3>.glb` aus `blender/endbilder.py`), ab V einen eigenen Schussklang (`Schussklang.ARTEN`,
+  `backen.gd -- endbild`) und auf X Namen und Sonderschuss (Schrotorgel: Register wechselt beim Durchladen, Hornisse: Dauerfeuer
+  wird schneller und sucht Köpfe, Schichtende: Stempeluhr lädt nach zwölf Treffern den Bohrschuss). Im glb sagt der Anfang des
+  Knotennamens die Bewegung (`fest`, `dreh`, `lauf`, `pump`, `balg`, `stoss`, `zeiger`, `zug`, `ton0`…), der Name der Fläche den
+  Stoff (`Endbild.STOFFE`, `kristall` = Farbe der Resonanz). Was ein Ausbau an der Waffe ersetzt, steht in `Endbild.BAU`. Die
+  Grundmodelle in `assets/waffen/*.glb` sind die Bunkerstahl-Modelle ohne Blender-Quelle: Maße aus dem glb lesen, nie
+  `blender/schusswaffen.py` laufen lassen. Zustand je Waffe in `Waffe.takt` und `Waffe.sonder_geladen`. Sichtkontrolle:
+  `tests/foto_endbild.gd -- <ordner> waffe=pumpgun stufen=4,7,10 blick=seite breit=1`, in der Hand `foto.gd waffenstufe=10`.
+  Einzeltest: `nur=endbilder_allein`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

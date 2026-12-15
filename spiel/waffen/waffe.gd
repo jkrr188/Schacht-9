@@ -941,7 +941,8 @@ func _resonanz_zeigen() -> void:
 	var streifen := BoxMesh.new()
 	streifen.size = Vector3(0.005, 0.009, clampf(_vorn * 0.48, 0.04, 0.17))
 	streifen.material = stoff
-	for seite in ([-1, 1] if relikt.is_empty() else []):
+	# Leiterbahnen nur, solange die Waffe noch keine eigenen Ausbauteile trägt (Endbild)
+	for seite in ([-1, 1] if relikt.is_empty() and not is_instance_valid(_endbild) else []):
 		var netz := MeshInstance3D.new()
 		netz.mesh = streifen
 		netz.layers = EBENE_WAFFE

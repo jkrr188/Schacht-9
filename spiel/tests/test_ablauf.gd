@@ -309,6 +309,7 @@ func teste_bunker() -> void:
 	await teste_wandkauf(b)
 	await teste_werkbank(b)
 	await teste_resonanzkammer(b)
+	await teste_endbilder(b)
 	await teste_resonanz_aussehen(b)
 	await teste_strom(b)
 	await teste_chor(b)
@@ -3550,6 +3551,92 @@ func teste_werkbank(b: Bunker) -> void:
 	sp.arsenal.wechseln(0)
 	sp.arsenal.geben(Arsenal.daten("sturmgewehr"))
 	pruefe(sp.waffe.hat_aufsatz("schalldaempfer") and sp.waffe.magazin.groesse == 45, "Munition kaufen behält die Aufsätze")
+
+
+## Einzeln: … -- nur=endbilder_allein (lädt den Bunker selbst).
+func teste_endbilder_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	await warte_bis(b.navigation_bereit, 60.0)
+	await teste_endbilder(b)
+
+
+## Endbilder der Waffen (waffen/endbild.gd, sonderschuss.gd): Ausbauteile ab IV, VII, X, Name, Klang und Sonderschuss.
+func teste_endbilder(b: Bunker) -> void:
+	var sp := b.spieler
+	var vorn := -sp.kamera.global_basis.z
+	vorn.y = 0.0
+	vorn = vorn.normalized()
+	var auge := sp.kamera.global_position
+	# Freie Richtung suchen: Der Testzombie braucht Platz und freie Sicht, egal wo der Teil davor den Spieler stehen ließ
+	var raum := b.get_world_3d().direct_space_state
+	for i in 16:
+		var dreh := vorn.rotated(Vector3.UP, TAU * i / 16.0)
+		if raum.intersect_ray(PhysicsRayQueryParameters3D.create(auge, auge + dreh * 4.5, 1)).is_empty() \
+				and raum.intersect_ray(PhysicsRayQueryParameters3D.create(auge + Vector3(0, -1.0, 0), auge + Vector3(0, -1.0, 0) + dreh * 4.5, 1)).is_empty():
+			vorn = dreh
+			break
+	for kennung: String in Endbilder.WAFFEN:
+		var w := Waffe.new()
+		sp.kamera.add_child(w)
+		w.einrichten(Arsenal.daten(kennung), sp, sp.kamera)
+		w.set_process(false)
+		w.visible = false
+		var name: String = Endbilder.WAFFEN[kennung].name
+		w.stufe_setzen("echo", 3)
+		pruefe(w._endbild == null and w._optik._aufsatz.visible, "%s: bis Stufe III ohne Ausbau, mit Resonator" % name)
+		for stufe in [4, 7, 10]:
+			w.stufe_setzen("echo", stufe)
+			pruefe(is_instance_valid(w._endbild) and w._endbild.ausbau == Endbilder.ausbau(stufe)
+				and not w._endbild.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s: Ausbau %d hängt an der Waffe" % [name, Endbilder.ausbau(stufe)])
+			pruefe(not w._optik._aufsatz.visible and w._optik._glut != null, "%s Stufe %d: eigene Teile statt Resonator, die Glut bleibt" % [name, stufe])
+		pruefe(w.anzeige_name().begins_with(Sprache.t(name)) and w.werte.klang == Endbilder.WAFFEN[kennung].klang, "%s: Name und eigener Klang (%s)" % [name, w.anzeige_name()])
+		var schaden := w.werte.schaden
+		var z := _sucher(b, sp, sp.global_position + vorn * 3.0)
+		z.leben = 1.0e7
+		z.set_physics_process(false)
+		match Sonderschuss.art(w):
+			"register":
+				pruefe(w.anzeige_name().ends_with("Fächer") and Sonderschuss.werte_fuer(w).schrot > w.werte.schrot, "Schrotorgel beginnt mit dem Fächer")
+				Sonderschuss.durchgeladen(w)
+				pruefe(w.takt == 1 and w.anzeige_name().ends_with("Schlag") and Sonderschuss.tonhoehe(w) < 1.1, "Durchladen zieht das Register Schlag")
+				Sonderschuss.durchgeladen(w)
+				var leben := z.leben
+				Sonderschuss.nach(w, false, auge, vorn)
+				pruefe(z.leben < leben and z._stoss.length() > 1.0, "Druckwelle wirft den Zombie vor der Mündung zurück (%.0f Schaden)" % (leben - z.leben))
+				Sonderschuss.durchgeladen(w)
+				pruefe(w.takt == 0, "nach der Druckwelle wieder der Fächer")
+			"schwarm":
+				var faktor := 1.0
+				for i in Endbilder.SCHWARM_SCHUESSE + 2:
+					faktor = Sonderschuss.feuerrate(w)
+				pruefe(is_equal_approx(faktor, 1.0 + Endbilder.SCHWARM_TEMPO) and Sonderschuss.tonhoehe(w) > 1.1, "Hornisse: Dauerfeuer auf vollem Tempo (× %.1f)" % faktor)
+				var kopf := z.global_position + Vector3(0, 1.55, 0)
+				var knapp := (kopf + vorn.cross(Vector3.UP) * 0.12 - auge).normalized()
+				pruefe(Sonderschuss.richtung(w, auge, knapp).is_equal_approx((kopf - auge).normalized()), "Hornisse: knapp daneben gezielt, die Kugel sucht den Kopf")
+				await warte(Endbilder.SCHWARM_PAUSE + 0.2)
+				pruefe(is_equal_approx(Sonderschuss.feuerrate(w), 1.0), "nach einer Pause beginnt sie von vorn")
+			"stempel":
+				for i in Endbilder.STEMPEL_TREFFER - 1:
+					Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(w.takt == Endbilder.STEMPEL_TREFFER - 1 and not w.sonder_geladen and Sonderschuss.werte_fuer(w) == w.werte, "Stempeluhr zählt die Treffer")
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(w.sonder_geladen and is_equal_approx(Sonderschuss.werte_fuer(w).schaden, schaden * Endbilder.BOHRSCHUSS_SCHADEN), "zwölf Treffer: der Bohrschuss ist geladen")
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(not w.sonder_geladen and w.takt == 0 and is_equal_approx(w.werte.schaden, schaden), "nach dem Bohrschuss beginnt die Uhr von vorn")
+				Sonderschuss.nach(w, true, auge, vorn)
+				Sonderschuss.nach(w, false, auge, vorn)
+				pruefe(w.takt == 0, "ein Fehlschuss stellt die Uhr auf null")
+		w._endbild._process(0.1)
+		w._endbild.schuss()
+		w._endbild._process(0.05)
+		w.stufe_setzen("", 0)
+		pruefe(w._endbild == null and w.anzeige_name() == Sprache.t(w.daten.name), "%s: ohne Stufe wieder die blanke Waffe" % name)
+		_testzombie_weg(b, z)
+		w.queue_free()
+	await process_frame
 
 
 ## Nur das Rüstwerk, mit eigenem Bunker (… -- nur=ruestwerk_allein).
