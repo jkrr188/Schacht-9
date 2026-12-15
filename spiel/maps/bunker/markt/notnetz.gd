@@ -88,9 +88,7 @@ func _antwort(sp: Spieler, i: int) -> void:
 			sp.gesundheit.heilen(15)
 			lohn += "   +15 HP"
 		elif etage == 1:
-			bunker.nebenraeume.schluessel += 1
-			bunker.nebenraeume._preise()
-			lohn += "   "+Sprache.t("+1 Universalschlüssel")
+			lohn += "   +%d ◆" % bunker.nebenraeume.schluessel_fund()
 		else:
 			bunker.konto.gutschrift(3500)
 			lohn += "   +3500 P"

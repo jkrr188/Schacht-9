@@ -219,8 +219,6 @@ func _vorrat() -> void:
 	if not b.nebenraeume or b.regie is RunRegie:
 		return
 	var teile := PackedStringArray()
-	if b.nebenraeume.schluessel > 0:
-		teile.append(tr("Schlüssel × %d") % b.nebenraeume.schluessel)
 	if b.nebenraeume.reliquien.kerne > 0:
 		teile.append(tr("Bosskerne × %d") % b.nebenraeume.reliquien.kerne)
 	if Steuerung.modus == Steuerung.WELLEN:

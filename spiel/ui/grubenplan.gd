@@ -689,14 +689,8 @@ func _ortsaufgabe() -> void:
 			ziel = t.griff.global_position
 			if n.offen.has(id):
 				hinweis = txt("Schott gratis wieder öffnen.", "Reopen the bulkhead for free.")
-			elif n.schluessel == 0:
-				hinweis = txt("Schlüssel am Förderkorb kaufen.", "Buy a key at the lift.")
-				ziel = Vector3.INF
-				for automat: Kaufpunkt in n.automaten:
-					if automat.aktiv and (not ziel.is_finite() or ort.distance_squared_to(automat.global_position) < ort.distance_squared_to(ziel)):
-						ziel = automat.global_position
 			else:
-				hinweis = txt("1 Schlüssel · %s", "1 key · %s") % tr(Nebenraeume.KAMMERN[id][1])
+				hinweis = txt("%d Rohkristalle · %s", "%d raw crystals · %s") % [Boerse.KAMMER_KRISTALLE, tr(Nebenraeume.KAMMERN[id][1])]
 			return
 		if not n.offen.has(id) or lokal.z >= 0 or lokal.z < -12:
 			continue

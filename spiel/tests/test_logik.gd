@@ -3496,8 +3496,15 @@ func teste_boerse() -> void:
 	for w in 6:
 		var s: Dictionary = Boerse.kopfgeld(w)
 		arten[s.id] = true
-		pruefe(Englisch.TEXTE.has(String(s.name)) and Englisch.TEXTE.has(String(s.zeile)) and int(s.lohn) > Boerse.KOPFGELD_PFAND, "Steckbrief „%s“ lohnt sich" % s.name)
+		pruefe(Englisch.TEXTE.has(String(s.name)) and Englisch.TEXTE.has(String(s.zeile)) and int(s.ziel) > 0, "Steckbrief „%s“ ist übersetzt" % s.name)
 	pruefe(arten.size() == Boerse.KOPFGELD.size(), "jede Welle hängt ein anderer Steckbrief aus")
+	pruefe(Boerse.kopfgeld_lohn(3) == 3 and Boerse.kopfgeld_lohn(10) == 3 and Boerse.kopfgeld_lohn(11) == 4 and Boerse.KOPFGELD_PFAND == 1, "Kopfgeld: Pfand 1, Lohn 3, nach Welle 10 dann 4")
+	# Schlüssel, Ruf und Casino in Kristallen
+	pruefe(Boerse.KAMMER_KRISTALLE == 6 and Boerse.SCHLUESSEL_WERT == 2 and Boerse.SCHLUESSEL_WERT * Boerse.SCHLUESSEL_FUNDE <= 10 and Boerse.HINTERZIMMER == 8,
+		"Siegelkammer 6 Kristalle, alte Schlüsselfunde geben zusammen höchstens 10, Hinterzimmer 8")
+	pruefe(Boerse.FARBE_GEWINN * 0.5 < Boerse.FARBE_EINSATZ and 0.6 * 1 + 0.32 * 2 + 0.08 * 5 < Boerse.KISTE_EINSATZ, "im Casino gewinnt auf Dauer die Bank")
+	var handel := preload("res://maps/bunker/markt/handel.gd")
+	pruefe(float(handel.angebot(5, 0)) / handel.angebot(0, 0) <= 1.15, "Ruf hebt Bajos Preis um höchstens 15 %")
 	# Die Grube
 	var paar := Boerse.paarung(4, 7)
 	pruefe(paar.size() == 2 and paar[0] != paar[1] and Boerse.GRUBE_KAEMPFER.has(paar[0]) and Boerse.GRUBE_KAEMPFER.has(paar[1]) and paar == Boerse.paarung(4, 7),

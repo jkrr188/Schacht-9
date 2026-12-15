@@ -171,7 +171,7 @@ func _kill(z: Zombie, zone: StringName) -> void:
 	erlegt += 1
 	if erlegt < int(steckbrief.ziel):
 		return
-	var lohn := int(steckbrief.lohn) + Boerse.KOPFGELD_PFAND
+	var lohn := Boerse.kopfgeld_lohn(steckbrief_welle) + Boerse.KOPFGELD_PFAND
 	bunker.schicht.kristall_nehmen(lohn)
 	bunker.hud.ansage(Sprache.t("Kopfgeld kassiert · +%d Kristalle") % lohn, Color(0.95, 0.85, 0.6))
 	steckbrief = {}

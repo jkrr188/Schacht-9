@@ -37,4 +37,4 @@ static func kiste(wurf: int) -> int:
 
 
 static func angebot(stufe: int, versuch: int) -> int:
-	return 450 + 50*stufe + 125*versuch
+	return 450 + 13*stufe + 125*versuch   # Ruf: höchstens +15 %

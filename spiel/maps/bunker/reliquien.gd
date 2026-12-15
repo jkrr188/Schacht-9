@@ -290,7 +290,7 @@ func markt() -> void:
 	var p := _wand("n",4.4)
 	_leuchtkasten("PFANDHAUS",p+Vector3.UP*2.52,Vector3.BACK,2.4,GLUT)
 	_req("markenschrank",p,0,{},false,Vector3.ONE*0.68)
-	var tausch := Kaufpunkt.new().einrichten("1 Schlüssel gegen 950 Punkte tauschen",0,null)
+	var tausch := Kaufpunkt.new().einrichten("2 Rohkristalle gegen 950 Punkte tauschen",0,null)
 	tausch.position = p+Vector3(0,1.35,0.45)
 	tausch.pruefung = _pfand
 	tausch.benutzt.connect(_tauschen)
@@ -318,13 +318,12 @@ func _praemie(_z: Zombie, zone: StringName) -> void:
 
 
 func _pfand(_sp: Spieler) -> String:
-	return "Kein Schlüssel" if bunker.nebenraeume.schluessel <= 0 else ""
+	return "Zu wenig Rohkristalle" if bunker.schicht == null or int(bunker.schicht.kristalle) < 2 else ""
 
 
 func _tauschen(_sp: Spieler) -> void:
-	bunker.nebenraeume.schluessel -= 1
-	bunker.nebenraeume._preise()
-	bunker.konto.gutschrift(950)
+	if bunker.schicht.kristall_ausgeben(2):
+		bunker.konto.gutschrift(950)
 
 
 func _wechsel(_welle := 0) -> void:

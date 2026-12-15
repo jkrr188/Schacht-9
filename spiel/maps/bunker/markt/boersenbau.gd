@@ -295,7 +295,8 @@ func tafeln() -> void:
 			wechsel.text = Sprache.t("1 Rohkristall kaufen · %d Punkte") % werk.wechselpreis()
 	if steckbrief:
 		var s: Dictionary = werk.steckbrief if not werk.steckbrief.is_empty() else werk.aushang()
-		steckbrief.text = "%s · %s · +%d" % [Sprache.t(String(s.name)), Sprache.t(String(s.zeile)) % int(s.ziel), int(s.lohn)]
+		steckbrief.text = "%s · %s · +%d" % [Sprache.t(String(s.name)), Sprache.t(String(s.zeile)) % int(s.ziel),
+				Boerse.kopfgeld_lohn(werk.steckbrief_welle if not werk.steckbrief.is_empty() else (bunker.regie.welle + 1 if bunker.regie else 1))]
 
 
 ## Bar an der Südwand: vier Drinks, jeder ein Glas auf dem Tresen. Einer wirkt bis zum Ende der nächsten Welle.

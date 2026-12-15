@@ -1386,8 +1386,8 @@ func teste_nebenraeume_allein() -> void:
 		pruefe(not pfad.is_empty() and pfad[-1].distance_to(ziel)<1, "Terrasse erreichbar")
 	var stegweg := NavigationServer3D.map_get_path(karte,Vector3(4.8,12,-34),b.anker.maschinensteg,true)
 	pruefe(not stegweg.is_empty() and stegweg[-1].distance_to(b.anker.maschinensteg)<1, "Maschinensteg erreichbar")
-	var autom := n.automaten[0]
-	pruefe(n.tueren.size() == 6 and n.schluessel == 1, "Start")
+	pruefe(n.tueren.size() == 6 and n.schluesselfunde == (1 if Schichtwerk.funde_an else 0), "Start: der alte Startschlüssel gibt zwei Kristalle (nur mit Funden)")
+	var funde_vorher := n.schluesselfunde
 	b.konto.gutschrift(100000)
 	pruefe(n.startwahl[0].benutzen(sp) and not n.startwahl[1].benutzen(sp), "Genau eine Startkiste")
 	pruefe(n.generator.benutzen(sp), "Notstrom starten")
@@ -1399,7 +1399,7 @@ func teste_nebenraeume_allein() -> void:
 	for i in 6:
 		n._laden(null, &"")
 		pruefe(n.echo_zellen[i].material_override != standby,"Echo schaltet Zelle %d" % i)
-	pruefe(n.schluessel == 2, "Zusatzschlüssel")
+	pruefe(n.schluesselfunde == funde_vorher + 1, "Notstrom gibt Kristalle statt eines Schlüssels")
 	var lotse := Grubenplan.new(b)
 	for t in n.tueren:
 		var id := String(t.name).trim_prefix("Siegel_")
@@ -1410,12 +1410,10 @@ func teste_nebenraeume_allein() -> void:
 		var a := t.global_position + t.global_basis.z * 1.6
 		var weg := NavigationServer3D.map_get_path(karte, a, ziel, true)
 		pruefe(weg.is_empty() or weg[-1].distance_to(ziel) > 1, id + " verschlossen")
-		if n.schluessel == 0:
-			pruefe(not t.griff.benutzen(sp), "Kein Schlüssel")
-			var stand := b.konto.stand
-			var preis := autom.kosten
-			pruefe(autom.benutzen(sp) and b.konto.stand == stand - preis, "Kauf")
-		pruefe(t.griff.benutzen(sp) and not t.griff.benutzen(sp), id + " einmal öffnen")
+		b.schicht.kristalle = Boerse.KAMMER_KRISTALLE - 1
+		pruefe(not t.griff.benutzen(sp), id + " bleibt ohne sechs Kristalle zu")
+		b.schicht.kristalle = Boerse.KAMMER_KRISTALLE
+		pruefe(t.griff.benutzen(sp) and not t.griff.benutzen(sp) and b.schicht.kristalle == 0, id + " einmal öffnen für sechs Kristalle")
 		lotse.ort = ziel
 		lotse._ortsaufgabe()
 		pruefe(lotse.ziel == n.beute[id].global_position,id+" führt zum kostenlosen Implantat")
@@ -1484,8 +1482,7 @@ func teste_nebenraeume_allein() -> void:
 			sp.waffe.resonanz_setzen(sp.waffe.resonanz,2)
 		pruefe(sp.waffe._netz_ganz != modell and sp.waffe._netz_ganz == Waffe.Reliquiar.netz(sp.waffe.relikt,2),id+" neue Geometrie II")
 		pruefe(n.beute[id].benutzen(sp) and not n.beute[id].benutzen(sp), id + " einmal looten")
-	pruefe(not autom.aktiv and not n.automaten[1].aktiv, "Ausverkauft")
-	pruefe(not n.schluessel_noetig() and n.generator.text.contains("1250"),"bei genug Schlüsseln Punkte anzeigen")
+	pruefe(not n.schluessel_noetig() and n.generator.text.contains("1250"),"sind alle Kammern offen, zahlt der Notstrom Punkte")
 	await teste_kammern_begehbar(b)
 	n.osttor.oeffnen()
 	await warte_bis(func(): return not b._backt and b.navigation_bereit(), 120.0)
@@ -1541,12 +1538,12 @@ func teste_nebenraeume_allein() -> void:
 	lotse._ortsaufgabe()
 	pruefe(lotse.ziel == h.global_position, "leere Kammer führt zum Innenhebel")
 	lotse.free()
-	pruefe(h.benutzen(sp) and tuer.offen and n.schluessel == 0, "gratis wieder öffnen")
+	pruefe(h.benutzen(sp) and tuer.offen, "gratis wieder öffnen")
 	await tuer.fahrt.finished
 	pruefe(h.benutzen(sp), "erneut schließen")
 	await tuer.fahrt.finished
 	sp.global_position = tuer.to_global(Vector3(0,0,1.5))
-	pruefe(n.rueckruf.eis.benutzen(sp) and not n.rueckruf.eis.aktiv and tuer.offen and n.schluessel == 0, "Außenkontakt ohne erneuten Kauf")
+	pruefe(n.rueckruf.eis.benutzen(sp) and not n.rueckruf.eis.aktiv and tuer.offen, "Außenkontakt ohne erneuten Kauf")
 	pruefe(not n.ausgang.benutzen(sp) and not n.labor.aktiv, "noch gesperrt")
 	b.regie.statistik.zeit = Regie.ABHOLUNG - 0.1
 	b.regie._physics_process(0.2)
@@ -7551,14 +7548,16 @@ func teste_klub(b: Bunker) -> void:
 	root.size = Vector2i(800,450)
 	await _am_tisch(b,markt+Boersenbau.SPIELTISCH+Vector3(1.75,0,0),markt+Boersenbau.SPIELTISCH+Vector3(0,0.82,0),b.nebenraeume.casino)
 	punkte = b.konto.stand
+	b.schicht.kristalle = 12
 	await _klub_klick(b,"Blackjack")
-	pruefe(k.hand.size()==2 and k.stapel.size()==48 and b.konto.stand==punkte-250,"Blackjack gibt vier Karten")
+	pruefe(k.hand.size()==2 and k.stapel.size()==48 and b.konto.stand==punkte and b.schicht.kristalle==12-Boerse.BLACKJACK_EINSATZ,"Blackjack gibt vier Karten, gesetzt wird in Kristallen")
 	await _klub_klick(b,"Halten")
 	pruefe(k.hand.is_empty(),"Blackjack rechnet ab")
 	await _klub_klick(b,"Rot oder Schwarz")
 	await _klub_klick(b,"Schwarz")
+	b.schicht.kristalle = 8
 	await _klub_klick(b,"Versiegelte Kiste")
-	pruefe(b.schicht.kristalle>7,"Kiste liefert Kristalle")
+	pruefe(b.schicht.kristalle>=8-Boerse.KISTE_EINSATZ+1,"Kiste kostet Kristalle und liefert welche")
 	await _klub_klick(b,"Grubendruck")
 	pruefe(k.einsatz==1,"Druck gestartet")
 	await _klub_klick(b,"Druck ablassen")
@@ -7617,8 +7616,21 @@ func _klub_bilder(b: Bunker) -> void:
 		var reste := _reste(k)
 		pruefe(reste.is_empty(),"Klub nach %s auf Englisch (%s)" % [zug.get_method(),reste])
 	Sprache.setze("de")
-	k.zu()
+	var steine_alt: int = b.schicht.kristalle
 	k.ruf = 0
+	k.hinten_frei = false
+	b.schicht.kristalle = Boerse.HINTERZIMMER - 1
+	k.menue("bajo")
+	k._hinten()
+	pruefe(k.seite != "hinten" and not k.hinten_frei, "Hinterzimmer bleibt ohne acht Kristalle zu")
+	b.schicht.kristalle = Boerse.HINTERZIMMER
+	k._hinten()
+	pruefe(k.seite == "hinten" and k.hinten_frei and b.schicht.kristalle == 0, "Hinterzimmer: einmalig acht Kristalle, Ruf spielt keine Rolle")
+	k.menue("bajo")
+	k._hinten()
+	pruefe(k.seite == "hinten" and b.schicht.kristalle == 0, "danach ist der Eintritt frei")
+	b.schicht.kristalle = steine_alt
+	k.zu()
 
 
 func _am_tisch(b: Bunker, ort: Vector3, ziel: Vector3, erwartet: Kaufpunkt) -> void:
@@ -7774,7 +7786,7 @@ func teste_boersenwerk(b: Bunker) -> void:
 	werk._kill(puppe, &"kopf")
 	Nahkampf.schlaegt = null
 	puppe.free()
-	pruefe(werk.steckbrief.is_empty() and b.schicht.kristalle == 2 + int(brief.lohn) + Boerse.KOPFGELD_PFAND, "geschafft: Lohn und Pfand in Kristallen")
+	pruefe(werk.steckbrief.is_empty() and b.schicht.kristalle == 2 + Boerse.kopfgeld_lohn(welle + 1) + Boerse.KOPFGELD_PFAND, "geschafft: Lohn und Pfand in Kristallen")
 	b.regie.welle = echte
 	b.schicht.kristalle = 1
 	werk.kopfgeld_annehmen(sp)
@@ -7814,7 +7826,7 @@ func teste_notnetz(b: Bunker) -> void:
 	var karte := b.get_world_3d().navigation_map
 	var vorher := b.schicht.kristalle
 	var ruf := b.klub.ruf
-	var schluessel := b.nebenraeume.schluessel
+	var funde: int = b.nebenraeume.schluesselfunde
 	for etage in 3:
 		for i in 4:
 			var nr := netz.naechster(b.spieler.position,etage)
@@ -7827,8 +7839,8 @@ func teste_notnetz(b: Bunker) -> void:
 			pruefe(nah.distance_to(a)<1.0 and nah.distance_to(k.position-Vector3.UP*1.45)<2.2,"SOS erreichbar %s · %s / %s"%[netz.ORTE[nr][0],a,nah])
 			pruefe(k.benutzen(b.spieler) and not k.benutzen(b.spieler),"Notruf zählt einmal")
 		pruefe(netz.naechster(b.spieler.position,etage)==-1 and netz.erledigt[etage]==4,"Funkstrecke beendet")
-	pruefe(b.schicht.kristalle==vorher+12 and b.klub.ruf==ruf+6 and b.nebenraeume.schluessel==schluessel+1,"Belohnungen aus drei Etagen")
-	b.nebenraeume.schluessel = schluessel
+	pruefe(b.schicht.kristalle==vorher+12+(Boerse.SCHLUESSEL_WERT if b.nebenraeume.schluesselfunde>funde else 0) and b.klub.ruf==ruf+6,"Belohnungen aus drei Etagen")
+	b.nebenraeume.schluesselfunde = funde
 	b.nebenraeume._preise()
 
 

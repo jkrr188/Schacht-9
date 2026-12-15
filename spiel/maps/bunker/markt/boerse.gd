@@ -111,10 +111,34 @@ static func drink(id: String, wurf := 0.0) -> Dictionary:
 ## sonst ist das Pfand weg. Die Tafel zeigt je Welle einen anderen Steckbrief.
 const KOPFGELD_PFAND := 1
 const KOPFGELD := [
-	{"id": "kopf", "name": "Kopfjäger", "zeile": "%d Kopfschüsse", "ziel": 12, "lohn": 5},
-	{"id": "spezial", "name": "Sonderfall", "zeile": "%d Spezialgegner", "ziel": 2, "lohn": 6},
-	{"id": "nah", "name": "Handarbeit", "zeile": "%d im Nahkampf", "ziel": 6, "lohn": 5},
+	{"id": "kopf", "name": "Kopfjäger", "zeile": "%d Kopfschüsse", "ziel": 12},
+	{"id": "spezial", "name": "Sonderfall", "zeile": "%d Spezialgegner", "ziel": 2},
+	{"id": "nah", "name": "Handarbeit", "zeile": "%d im Nahkampf", "ziel": 6},
 ]
+const KOPFGELD_LOHN := 3          ## Rohkristalle bis Welle KOPFGELD_SPAET …
+const KOPFGELD_LOHN_SPAET := 4    ## … und danach
+const KOPFGELD_SPAET := 10
+
+
+## Lohn für ein Kopfgeld, das in dieser Welle zählt (das Pfand kommt obendrauf zurück).
+static func kopfgeld_lohn(welle: int) -> int:
+	return KOPFGELD_LOHN if welle <= KOPFGELD_SPAET else KOPFGELD_LOHN_SPAET
+
+
+## Schlüssel, Chips und Ruf gehen in Rohkristallen auf: Eine Siegelkammer kostet KAMMER_KRISTALLE; was früher einen
+## Universalschlüssel gab (Start, Notstrom, Echo-Auftrag, SOS-Netz, VIP), gibt SCHLUESSEL_WERT Kristalle, höchstens
+## SCHLUESSEL_FUNDE-mal je Partie. Ruf ist nur noch ein stiller Zähler der Geschäfte: Das Hinterzimmer kostet einmalig
+## HINTERZIMMER Kristalle, Bajos Aufschlag aus Ruf bleibt unter 15 %.
+const KAMMER_KRISTALLE := 6
+const SCHLUESSEL_WERT := 2
+const SCHLUESSEL_FUNDE := 5
+const HINTERZIMMER := 8
+
+## Casino: gesetzt wird nur in Rohkristallen, jedes Spiel zahlt im Schnitt weniger aus, als es kostet.
+const BLACKJACK_EINSATZ := 2      ## Gewinn das Doppelte, Gleichstand zurück (die Bank zieht nach dem Spieler)
+const FARBE_EINSATZ := 4
+const FARBE_GEWINN := 7           ## halbe Chance: im Schnitt 3,5 für 4
+const KISTE_EINSATZ := 2          ## Inhalt 1, 2 oder 5 (Handel.kiste): im Schnitt 1,64
 
 
 ## Steckbrief, der für diese Welle aushängt.
