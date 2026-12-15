@@ -13,6 +13,7 @@ extends SceneTree
 ##   godot --headless --path spiel --script res://klang/backen.gd -- endbild     nur die Schussklänge der Waffen-Endbilder
 ##   godot --headless --path spiel --script res://klang/backen.gd -- elite       nur die Klänge der Elite (Kristallpanzer)
 ##   godot --headless --path spiel --script res://klang/backen.gd -- anzug       nur die Klänge des Anzugraums
+##   godot --headless --path spiel --script res://klang/backen.gd -- zeche       nur die Klänge der aufgewerteten Zeche-Räume
 ## Danach einmal importieren (godot --headless --path spiel --import) und die .wav samt .import einchecken.
 
 
@@ -69,6 +70,12 @@ func _init() -> void:
 		print("Anzugklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 		quit()
 		return
+	if "zeche" in OS.get_cmdline_user_args():
+		for art in Zecheklang.ARTEN:
+			Zecheklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Zecheklang.pfad(art)))
+		print("Zecheklänge fertig in %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
+		quit()
+		return
 	if "maschinen" in OS.get_cmdline_user_args():
 		for art in Maschinenklang.ARTEN:
 			Maschinenklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Maschinenklang.pfad(art)))
@@ -115,6 +122,9 @@ func _init() -> void:
 	for art in Anzugklang.ARTEN:
 		Anzugklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Anzugklang.pfad(art)))
 		print("anzug_%s gebacken" % art)
+	for art in Zecheklang.ARTEN:
+		Zecheklang.rechnen(art).save_to_wav(ProjectSettings.globalize_path(Zecheklang.pfad(art)))
+		print("zeche_%s gebacken" % art)
 	for art in Schussklang.ARTEN:
 		for v in Schussklang.VARIANTEN:
 			var wav := Schussklang.rechnen(art, v)

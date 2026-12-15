@@ -28,7 +28,7 @@ Der Schacht bleibt, alles andere ist neu (`BunkerPlan.RAEUME` mit `etage = 1`, M
 | Grubenwarte | `LEITSTAND` | `Grubenwarte` | Teak, Lochdecke, Grubenbild, Steuerpult, Lagebild, Glasbüro mit dem Ausweis der Direktion |
 | Fernmeldezentrale | `FUNK` | `Fernmelde` | Dielen, Handvermittlung hinter Glas, Fernschreiber, acht Schirme mit Regiepult, Röhrensender |
 | Wetterwarte | `LUEFTUNG` | `Wetterwarte` | 10 m hohe Halle, Hauptgrubenlüfter (dreht mit Strom), Bunkerlüfter, Filterbänke, Bude des Wettermanns |
-| Werkschutz | `WERKSCHUTZ` | `Werkschutz` | Sichtbeton, drei Arrestzellen, Wache hinter Panzerglas, Brustwehren vor der Waffenkammer |
+| Werkschutz | `WERKSCHUTZ` | `Werkschutz` | Sichtbeton mit Unterzügen, drei Arrestzellen, Wache hinter Panzerglas, Brustwehren und Wasserwerfer vor der Waffenkammer |
 | Waffenkammer | `WAFFENKAMMER` | `Waffenkammer` | alter Lohntresor mit runder Tür, Waffenwand, Ausgabe, Gitter mit den Lohntüten der dritten Sohle |
 
 Vier Bereiche teilen ihre Render-Ebene mit einem Bereich der Kristallgrube (`BunkerPlan.TEILT`: Lohnhalle/Kaue,
@@ -79,8 +79,20 @@ ohne Ort (sie schlafen nicht mit ihrem Raum), ihre Modelle und Kaufpunkte hänge
   (`Werk.kriechen`) und steigt am Gitter über einem Raum aus. Zwischen Raum und Kanal blendet es kurz schwarz. Der Kanal
   zeichnet auf der Ebene der Melder (`Raumschlaf.EBENE_MELDER`), keine Lampe der Räume erreicht ihn; eigene Birnen
   brennen, solange jemand drin ist. Ein Platz: im Koop einer zur Zeit.
+- **Wasserwerfer im Werkschutz** (`Wasserwerfer`, `werk/wasserwerfer.gd`, `bunker.anker.wasserwerfer`, Paket 9 des Umbaus
+  „Langzeitspaß“): Stand mit Treppe zwischen den Brustwehren vor der Waffenkammer (`Werkschutz.STAND`), der Tank in der
+  Nordostecke (`Werkschutz.TANK`), ein Schlauch dazwischen. Wer am Schild „bedienen“ drückt, steht auf einem `Platz`, Drehteil
+  und Rohr folgen dem Blick (Gier in Weltkoordinaten), die eigene Waffe ruht (`Waffe.ruht`). Schießen = Strahl: jeder Zombie im
+  Kegel (`Werk.im_strahl`, Weite bis zur Wand, `WASSER_WEITE`) wird über `Zombie.wegblasen` zurückgedrückt (`wasser_stoss`,
+  Elite `WASSER_ELITE`, Bosse gar nicht), bis `WASSER_NAH` m tut er weh (Anteil am Leben eines normalen Zombies der Welle, ohne
+  Punkte). Der Tank hält `WASSER_TANK` s Strahl, beginnt zu `WASSER_START` voll und wird am Tank für `WASSER_PREIS` gefüllt
+  (Säule im Schauglas, Anzeige „TANK %“ am Schild). Die Pumpe braucht Strom; springen oder E steigt ab. Bild: zwei Kegel mit
+  Shader (Kern und Sprühkegel), Nebel entlang des Strahls, Gischt an der Wand, Suchscheinwerfer mit Schatten nur, solange
+  jemand oben steht. Modelle in `blender/bunker/zeche_raeume.py` (auch Brustwehr, Wachkameras, Wandflutlicht, Wappen,
+  Schlüsselbrett), Klänge in `klang/zecheklang.gd` (`backen.gd -- zeche`: strahl, pumpe, aus, fuellen, klatschen).
 - Klänge in `klang/maschinenklang.gd`: `sirene`, `wecker`, `stellmotor`, `kriechen`.
-- Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5`, `alarm=3` (Wachanlage scharf), `warte=7` (Wahlschalter).
+- Sichtkontrolle: `foto.gd kanal=8 kanalblick=-90:-5`, `alarm=3` (Wachanlage scharf), `warte=7` (Wahlschalter),
+  `werfer=1.5` (spritzt leer nach Westen) bzw. `werfer=1.5 werferblick=90:-10` (der Spieler steht selbst am Rohr).
 
 ## Rüstwerk (Grubenwehr)
 
@@ -157,7 +169,9 @@ oben an der Reinraumwand im Privatlabor der Chefetage.
 den Weg frei, Panzerglas hält, Druck sprengt; jeder Raum der Zeche ist zu mehr als der Hälfte begehbar, jeder Kaufpunkt
 der Zeche liegt erreichbar am Navigationsnetz. `teste_werk`: Wahlschalter, Lampen zählen, Wettertüren bremsen und gehen
 wieder auf, Schlagwetter tötet und gilt einmal je Welle, ohne Strom geht nichts; Alarm, die Anlage erschießt einen
-Zombie ohne Punkte; Leiter hoch in den Kanal, unsichtbar, über der Grubenwarte wieder hinab. Ohne Szene:
+Zombie ohne Punkte; Wasserwerfer (`_teste_wasserwerfer`, einzeln `nur=wasserwerfer_allein`): aufsteigen, Rohr folgt
+dem Blick, Strahl drückt einen Zombie zurück und verletzt aus der Nähe ohne Punkte, Tank leer, füllen, ohne Strom still,
+absteigen; Leiter hoch in den Kanal, unsichtbar, über der Grubenwarte wieder hinab. Ohne Szene:
 `teste_werk` in `tests/test_logik.gd` (Weg des Kanals über allen Decken, Ausstiege, Kriechen, Regeln). `teste_verwaltung`
 (Ablauf): Telefon klingelt, abheben, Untertitel, Punkte, verpasst; Durchsage; Fernschreiber druckt und wird gelesen;
 Kamera mit Gestalt und „kein Signal“; Lohnbuchhalter zieht ab und gibt zurück. Betriebsführer in

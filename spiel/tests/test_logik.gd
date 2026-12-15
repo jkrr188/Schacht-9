@@ -3051,6 +3051,24 @@ func teste_werk() -> void:
 	pruefe(k.fuer_treffer(&"kopf", true) == 0 and k.stand == Konto.START, "Treffer der Anlage bringen keine Punkte")
 	k.ohne_punkte = false
 	pruefe(k.fuer_treffer(&"kopf", true) > 0, "danach zählen Treffer wieder")
+	# Wasserwerfer: Strom und Tank, Kegel, Stoß nimmt mit der Weite ab, Elite steht fester
+	pruefe(Werk.hindernis_wasser(false, 1.0) == "Die Pumpe hat keinen Strom", "ohne Strom spritzt der Wasserwerfer nicht")
+	pruefe(Werk.hindernis_wasser(true, 0.0) == "Der Tank ist leer", "leerer Tank spritzt nicht")
+	pruefe(Werk.hindernis_wasser(true, 0.2) == "", "mit Strom und Wasser spritzt er")
+	var duese := Vector3(1, 1, 1)
+	pruefe(is_equal_approx(Werk.im_strahl(duese, Vector3.FORWARD, 20.0, duese + Vector3(0.3, 0, -6.0)), 6.0), "mitten im Strahl: Abstand 6 m")
+	pruefe(Werk.im_strahl(duese, Vector3.FORWARD, 20.0, duese + Vector3(0, 0, 2.0)) < 0.0, "hinter der Düse trifft er nicht")
+	pruefe(Werk.im_strahl(duese, Vector3.FORWARD, 20.0, duese + Vector3(3.0, 0, -4.0)) < 0.0, "neben dem Kegel trifft er nicht")
+	pruefe(Werk.im_strahl(duese, Vector3.FORWARD, 5.0, duese + Vector3(0, 0, -7.0)) < 0.0, "hinter der Wand trifft er nicht")
+	pruefe(Werk.im_strahl(duese, Vector3.FORWARD, 40.0, duese + Vector3(0, 0, -Werk.WASSER_WEITE - 1.0)) < 0.0, "weiter als die Weite reicht er nicht")
+	pruefe(Werk.strahl_radius(10.0) > Werk.strahl_radius(1.0), "der Strahl weitet sich auf")
+	pruefe(Werk.wasser_stoss(1.0, false) > Werk.wasser_stoss(12.0, false), "aus der Nähe drückt er stärker")
+	pruefe(Werk.wasser_stoss(4.0, true) < Werk.wasser_stoss(4.0, false), "Elite steht fester")
+	pruefe(Werk.wasser_stoss(Werk.WASSER_WEITE, false) >= 3.0, "auch am Ende stößt er noch spürbar")
+	pruefe(Werk.WASSER_START > 0.0 and Werk.WASSER_START < 1.0 and Werk.WASSER_TANK >= 10.0, "zu Beginn ein Teil im Tank, voll hält er lange")
+	for t: String in ["Wasserwerfer bedienen", "Wassertank füllen", "Der Tank ist voll", "Der Tank ist leer",
+			"Die Pumpe hat keinen Strom", "Am Wasserwerfer steht schon einer", "Wasserwerfer: %s spritzt, %s steigt ab", "TANK %d %%", "KEIN STROM"]:
+		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
 	for t: String in ["Station wählen: %s", "Wettertüren schließen: %s", "Schlagwetter zünden: %s", "Alarm auslösen: Selbstschussanlagen",
 			"In den Wetterkanal steigen", "Aussteigen: %s", "Die Anlage hat keinen Strom", "Die Warte hat keinen Strom"]:
 		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)

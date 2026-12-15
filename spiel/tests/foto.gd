@@ -54,6 +54,7 @@ extends SceneTree
 ##            quest=obersteiger (er steigt auf der Förderinsel aus) · quest=ader:1 (Mutterader wach, Phase 1 bis 3;
 ##            ader:1:offen = Knoten zerschlagen, das Herz liegt frei; ader:2:puls / ader:2:saat = Angriff läuft) ·
 ##            quest=sieg (Endbild) · questzeit=2.0 Sekunden bis zum Foto (Geheimquest, _quest_zeigen)
+##            hud=0 (ohne Anzeigen und Waffe, für Raumfotos)
 ##            hell=1.5 (Arbeitslicht: Grundlicht in dieser Stärke, um Formen zu prüfen; nicht das Bild im Spiel)
 ##            bahn=akku,pflug,licht,geschuetz (Ausbau der Grubenbahn) · bahnort=gleis:s (0 = Ring, 1 = Werkstattgleis,
 ##            2 = Gleis zur Zeche über die Zahnradrampe) · weiche=1|zeche (Werkstatt- bzw. Zechenweiche gestellt)
@@ -66,6 +67,7 @@ extends SceneTree
 ##            maschinenblick=0.4 Blick zwischen Maschine (0) und Pult (1), maschinennick=-5) · marke=steiger (Schichtmarke nehmen) · brett=1 (vor das Markenbrett)
 ##            meister=kristallmantel,kammerton (Meisterstücke: Zeichen am Ärmel) · druse=1 (die Drusen der Grube brechen)
 ##            kanal=12 (im Wetterkanal, kanalblick=gier:nick) · alarm=3 (Wachanlage scharf, Sekunden) · warte=4 (Wahlschalter)
+##            werfer=2 (Wasserwerfer spritzt, Sekunden; werferblick=90:-8 = der Spieler steht selbst am Rohr)
 ##            telefon=lohnhalle (vor das Telefon des Raums, es klingelt; telefon=lohnhalle:ohr hebt ab, Untertitel läuft;
 ##            telefonweite=1.6) · kamera=0.6 (vor einen Kameraschirm der Zeche, Gestalt so weit heran; kameraweite=1.2)
 ##            fernschreiben=1 (vor den Fernschreiber, er druckt; fernschreiben=2 liest es auch)
@@ -553,10 +555,15 @@ func _init() -> void:
 				kind._gezeigt = -1.0   # gleich auf dem echten Stand, nicht hinterherlaufend
 		if String(wahl.chor) != "funk" or wahl.has("funk"):
 			c.funk(String(wahl.get("funk", "turbine")))
-	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte")):
+	if szene is Bunker and (wahl.has("kanal") or wahl.has("alarm") or wahl.has("warte") or wahl.has("werfer")):
 		await _werk_zeigen(szene as Bunker, spieler, wahl)
 	if szene is Bunker and (wahl.has("telefon") or wahl.has("kamera") or wahl.has("fernschreiben")):
 		await _verwaltung_zeigen(szene as Bunker, spieler, wahl)
+	if wahl.get("hud", "1") == "0":
+		# Raumfotos ohne Anzeigen und ohne Waffe in der Hand
+		for ebene in szene.find_children("*", "CanvasLayer", true, false):
+			(ebene as CanvasLayer).visible = false
+		spieler.waffe.visible = false
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
@@ -1383,8 +1390,22 @@ func _fuhrpark_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> voi
 
 
 ## Mechaniken der Zeche (werk/): kanal=weg (im Wetterkanal, kanalblick=gier:nick), alarm=sekunden (Wachanlage
-## ausgelöst, so lange laufen lassen), warte=station (Wahlschalter der Grubenwarte auf diese Station).
+## ausgelöst, so lange laufen lassen), warte=station (Wahlschalter der Grubenwarte auf diese Station), werfer=sekunden
+## (Wasserwerfer spritzt so lange; mit werferblick=gier:nick steht der Spieler selbst am Rohr, sonst spritzt er leer).
 func _werk_zeigen(bunker: Bunker, spieler: Spieler, wahl: Dictionary) -> void:
+	if wahl.has("werfer"):
+		var ww: Wasserwerfer = bunker.anker.wasserwerfer
+		ww.tank = 1.0
+		if wahl.has("werferblick"):
+			ww.aufsteigen(spieler)
+			var b := String(wahl.werferblick).split(":")
+			spieler._blick = Vector2(float(b[0]), float(b[1]) if b.size() > 1 else 0.0)
+			if not wahl.has("ansichten"):
+				wahl["ansichten"] = "werfer"
+		ww.druecken = true
+		var bis := Time.get_ticks_msec() + int(float(wahl.werfer) * 1000.0)
+		while Time.get_ticks_msec() < bis:
+			await process_frame
 	if wahl.has("warte"):
 		(bunker.anker.grubensteuerung as Grubensteuerung).waehlen(int(wahl.warte))
 	if wahl.has("alarm"):

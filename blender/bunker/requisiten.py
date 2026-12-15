@@ -34,6 +34,7 @@ import maschinen  # noqa: E402,F401
 import schilder  # noqa: E402,F401
 import quest  # noqa: E402,F401
 import zeche  # noqa: E402,F401
+import zeche_raeume  # noqa: E402,F401
 import ruestwerk  # noqa: E402,F401
 import boerse  # noqa: E402,F401
 import spielsaal  # noqa: E402,F401
