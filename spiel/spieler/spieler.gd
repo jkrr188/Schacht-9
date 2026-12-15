@@ -50,6 +50,7 @@ var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
 var block_tempo := 1.0           ## Armschild offen: so viel langsamer (Anzugtechnik)
+var arme_weg := 0.0              ## Armschau im Anzuggerüst: so weit ist die Waffe unten (0..1), solange schießt und schlägt man nicht
 var streu_faktor := 1.0          ## … und so viel mehr streut die Waffe
 var tempo_faktor := 1.0          ## Stellschraube von außen: mal jedem Tempo (Wasser der Grube)
 var nahkampf_faktor := 1.0       ## Schicht (Hauer, Scharfer Schliff): mal jedem Schlag

@@ -11,6 +11,8 @@ var zeiger: Anzugzeiger
 var drohne: Schulterdrohne
 var kuppel: Schildkuppel          ## die stehende Schildkuppel (Mark IV), sonst null
 var schild: Armschild             ## Armschild am linken Unterarm (ab Mark II)
+var rand: Visierrand              ## Visier-Rand an den Bildkanten (ab Mark II, abschaltbar)
+var schau: Armschau               ## Show in der Ich-Sicht (hängt an der Kamera, entsteht beim ersten Mal)
 var ueber: Ueberladung            ## Überladung (Mark V), sonst null
 var ausbau: Modulausbau           ## Module auf Stufe 2 und 3 (Splitter, Brennstrahl, Serum)
 var kuppel_taste := false         ## hält die Kuppel-Taste von außen (Tests)
@@ -36,6 +38,8 @@ func _stufe(stufe: int) -> void:
 		add_child(ebene)
 		zeiger = Anzugzeiger.new().einrichten(sp)
 		ebene.add_child(zeiger)
+		rand = Visierrand.new().einrichten(sp)
+		ebene.add_child(rand)
 	if stufe >= 2 and duesen == null:
 		duesen = Schubduesen.new().einrichten(sp)
 		add_child(duesen)
@@ -52,6 +56,16 @@ func _stufe(stufe: int) -> void:
 		drohne = Schulterdrohne.new().einrichten(sp, start)
 		sp.get_parent().add_child(drohne)
 		sp.anzug.drohne_bereit = 1.0
+
+
+## Show des Anzuggerüsts in der Ich-Sicht: arbeit Sekunden Werkzeug an den Armen, dann Hände drehen (0 = nur drehen).
+func schau_starten(arbeit := 0.0) -> bool:
+	if sp.kamera == null:
+		return false
+	if schau == null:
+		schau = Armschau.new().einrichten(sp)
+		sp.kamera.add_child(schau)
+	return schau.starten(arbeit)
 
 
 ## Zündet die Schildkuppel am Ort des Spielers. false, solange sie lädt oder noch eine steht.
@@ -100,6 +114,8 @@ func fov() -> float:
 
 ## Legt alle Technik wieder ab, der Anzug ist wieder Mark I (Tests).
 func ablegen() -> void:
+	if schau:
+		schau.ablegen()
 	if duesen:
 		duesen.queue_free()
 	duesen = null
@@ -127,6 +143,7 @@ func ablegen() -> void:
 	if zeiger:
 		zeiger.get_parent().queue_free()
 	zeiger = null
+	rand = null
 	sp.anzug.mark = 1
 	sp.anzug.schub_ladungen = Marks.SCHUB_LADUNGEN
 	sp.anzug.schub_feuer = 0.0

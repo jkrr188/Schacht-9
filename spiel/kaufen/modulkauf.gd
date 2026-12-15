@@ -73,6 +73,8 @@ func _gekauft(sp: Spieler) -> void:
 		sp.modul_einsetzen(modul)
 		if station:
 			station.verbinden(sp.anzug)
+	if sp.technik and modul in ["panzerplatte", "injektor"]:
+		sp.technik.schau_starten()   # was am Arm sitzt, betrachtet man kurz
 	if is_inside_tree():
 		Effekte.klang_bei(get_parent(), Klang.kaufen(), global_position, -4.0, 1.25 if ausbau else 1.0)
 		Effekte.klang_bei(get_parent(), Klang.schlitten(), global_position, -8.0)

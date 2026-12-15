@@ -206,7 +206,8 @@ func technik_anschliessen(stand: Schubstand, strecke: Pruefstrecke) -> void:
 func _mark_gekauft(sp: Spieler) -> void:
 	_mark_kunde = sp
 	_mark_ziel = sp.anzug.mark + 1
-	geruest.aufruesten(sp, "mark")
+	if geruest.aufruesten(sp, "mark") and sp.technik:
+		sp.technik.schau_starten(Anzuggeruest.DAUER)   # in der Ich-Sicht: Werkzeug an den eigenen Armen, dann betrachten
 	if is_inside_tree():
 		Effekte.klang_bei(get_parent(), Klang.kaufen(), geruest.markkauf.global_position, -4.0)
 
@@ -598,7 +599,8 @@ func _schild_gekauft(sp: Spieler) -> void:
 	sp.anzug.schild_laden()
 	verbinden(sp.anzug)
 	if geruest:
-		geruest.aufruesten(sp, "schild")   # die Arme setzen den Schildgeber an
+		if geruest.aufruesten(sp, "schild") and geruest.im_geruest(sp) and sp.technik:   # die Arme setzen den Schildgeber an
+			sp.technik.schau_starten(Anzuggeruest.DAUER)
 	if is_inside_tree():
 		Effekte.klang_bei(get_parent(), Klang.kaufen(), schildkauf.global_position, -4.0)
 		Effekte.klang_bei(get_parent(), Klang.datei("forceField_000.ogg"), schildkauf.global_position, -6.0)

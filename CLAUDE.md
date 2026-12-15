@@ -265,7 +265,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Armschild ab Mark II (`spieler/armschild.gd`, Zahlen `Marks.SCHILD_*`, Aktion „blocken“): `Spieler.schaden_nehmen` fragt
   `perfekt(von)` vor dem Prallschild und `faengt(menge, von)` danach; Bild in `Haende._armschild` (Modelle aus
   `blender/bunker/anzugarm.py`, Haltung über `Anzug.block` und `Haende.zur_kamera`), Stellschrauben `block_tempo`/`streu_faktor`.
-  Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber|module|schild:offen`.
+  Ich-Sicht: Technik und Module sitzen als Modelle an den Ärmeln (`Haende._modell`, `arm_*.glb`), die Show des Gerüsts hebt
+  die eigenen Arme ins Bild (`spieler/armschau.gd` an der Kamera, `Anzugtechnik.schau_starten`, Waffe unten über
+  `Spieler.arme_weg`), der `Visierrand` (`ui/visierrand.gd`) ist über `Einstellungen.visier` abschaltbar.
+  Sichtkontrolle: `foto.gd anzugraum=duesen|stampf|drohne|kuppel|ueber|module|schild:offen|arme:5:3.56:3`.
 - Sprache (`sprache/`): Texte im Code bleiben deutsch, jeder neue sichtbare Text bekommt eine Zeile in `Englisch.TEXTE`
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.

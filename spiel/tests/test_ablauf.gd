@@ -5282,6 +5282,7 @@ func teste_mark2(b: Bunker) -> void:
 	await teste_mark4(b)
 	await teste_mark5(b)
 	await teste_armschild(b)
+	await teste_armschau(b)
 	await teste_modulstufen(b)
 	# aufräumen: spätere Teile laufen wieder mit Mark I
 	var dock_ende: Drohnendock = b.anker.get("drohnendock")
@@ -5557,6 +5558,39 @@ func teste_armschild(b: Bunker) -> void:
 		a.belegt.append("panzerplatte")
 	a.schild = schild_vorher
 	await warte(0.1)
+
+
+## Anzug in der Ich-Sicht: Die Show hebt die eigenen Arme ins Bild (Waffe unten, kein Schuss), die Stufen sitzen als
+## Modelle an den Ärmeln, der Visier-Rand liegt an den Bildkanten und lässt sich abschalten.
+func teste_armschau(b: Bunker) -> void:
+	var sp := b.spieler
+	var t := sp.technik
+	pruefe(sp.anzug.mark == 5 and t.rand != null, "Mark V: der Visier-Rand hängt am Anzug")
+	if t.rand == null:
+		return
+	var visier := Einstellungen.visier
+	Einstellungen.visier = true
+	await warte(0.1)
+	pruefe(bool(t.rand.stand().sichtbar) and t.rand.stand().teile == ["ecken", "peilskala", "schienen", "kristall"], "Visier-Rand ist zu sehen, auf Mark V mit allen Teilen (%s)" % [t.rand.stand()])
+	Einstellungen.visier = false
+	await warte(0.1)
+	pruefe(not bool(t.rand.stand().sichtbar), "in den Einstellungen abgeschaltet: kein Rand")
+	Einstellungen.visier = visier
+	var haende: Haende = sp.waffe._haende if sp.waffe else null
+	if haende:
+		var teile := haende.anbauten()
+		pruefe("schubduese" in teile and "kristallader" in teile and "armschild" in teile, "Düsen, Kristalladern und Armschild sitzen an den Ärmeln (%s)" % [teile])
+	pruefe(t.schau_starten(0.6) and t.schau.laeuft() and not t.schau_starten(0.6), "die Show in der Ich-Sicht beginnt, eine zweite nicht")
+	await warte(0.5)
+	pruefe(sp.arme_weg > 0.9 and t.schau.visible, "die Arme sind oben, die Waffe ist unten (%.2f)" % sp.arme_weg)
+	pruefe(sp.waffe == null or sp.waffe.nahkampf_weg() > 0.9, "solange schießt man nicht")
+	var schau_teile := t.schau._haende.anbauten()
+	pruefe("schubduese" in schau_teile, "auch die Arme der Show tragen die Technik (%s)" % [schau_teile])
+	pruefe(await warte_bis(func(): return not t.schau.laeuft(), t.schau.dauer() + 1.0), "danach senken sich die Arme")
+	pruefe(is_zero_approx(sp.arme_weg) and not t.schau.visible, "die Waffe kommt zurück")
+	pruefe(t.schau_starten() and is_equal_approx(t.schau.dauer(), Armschau.HEBEN + Armschau.BLICK + Armschau.SENKEN), "ohne Werkzeug: nur heben, drehen, senken")
+	t.schau.ablegen()
+	pruefe(is_zero_approx(sp.arme_weg), "abgelegt: Waffe frei")
 
 
 ## Module in drei Stufen: An der Vitrine wertet man ein eingebautes Modul für Rohkristalle auf (4 und 8). Kristallpanzer

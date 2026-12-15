@@ -58,6 +58,7 @@ func _ready() -> void:
 	_regler(links, "sichtfeld", "Sichtfeld", Einstellungen.SICHTFELD_MIN, Einstellungen.SICHTFELD_MAX, 1.0,
 		roundf(Einstellungen.sichtfeld), _sichtfeld)
 	_schalter(links,"bodycam","Helmet cam (vignette, grain)" if Sprache.englisch() else "Helmkamera (Rand, Rauschen)",Einstellungen.bodycam,_bodycam)
+	_schalter(links, "visierrand", "Visier-Rand des Anzugs (ab Mark II)", Einstellungen.visier, _visierrand)
 	_schalter(links, "umkehren", "Blick umkehren (hoch und runter)", Steuerung.blick_umkehren, _umkehren)
 	_schalter(links, "zielhilfe", "Zielhilfe am Gamepad (Blick über Gegnern ruhiger)", Steuerung.zielhilfe, _zielhilfe)
 	links.add_child(UiStil.abstand(14 * _k))
@@ -157,6 +158,7 @@ func zuruecksetzen() -> void:
 	Steuerung.setze_visier_faktor(0.7)
 	Steuerung.setze_pad_stufe(1.0)
 	Einstellungen.bodycam = true
+	Einstellungen.visier = true
 	Steuerung.blick_umkehren = false
 	Steuerung.zielhilfe = true
 	Einstellungen.setze_sichtfeld(Einstellungen.waagerecht(Waffe.FOV_HUEFTE))
@@ -187,6 +189,11 @@ func _pad(wert: float) -> void:
 	Steuerung.setze_pad_stufe(wert)
 	_geaendert = true
 	_zeigen()
+
+
+func _visierrand(an: bool) -> void:
+	Einstellungen.visier = an
+	_geaendert = true
 
 
 func _bodycam(an: bool) -> void:
@@ -275,6 +282,7 @@ func _zeigen() -> void:
 	for i in grenzen.size():
 		grenzen[i].set_pressed_no_signal(Einstellungen.GRENZEN[i] == Einstellungen.bildrate)
 	(schalter.bodycam as Button).set_pressed_no_signal(Einstellungen.bodycam)
+	(schalter.visierrand as Button).set_pressed_no_signal(Einstellungen.visier)
 	(schalter.umkehren as Button).set_pressed_no_signal(Steuerung.blick_umkehren)
 	(schalter.zielhilfe as Button).set_pressed_no_signal(Steuerung.zielhilfe)
 	(schalter.vollbild as Button).set_pressed_no_signal(Einstellungen.vollbild)
