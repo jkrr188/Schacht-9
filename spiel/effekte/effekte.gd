@@ -34,7 +34,7 @@ static func einschlag(welt: Node, punkt: Vector3, normale: Vector3) -> void:
 	loch.rotate_object_local(Vector3.UP, randf() * TAU)
 	_loecher.append(loch)
 	if _loecher.size() > MAX_LOECHER:
-		var alt: Node = _loecher.pop_front()
+		var alt = _loecher.pop_front()   # ohne Typ: Löcher einer verlassenen Map sind schon frei
 		if is_instance_valid(alt):
 			alt.queue_free()
 	_partikel(welt, punkt, normale, _funken(), 14, 6.0, 0.25, Vector3(0.015, 0.015, 0.015))
@@ -70,7 +70,7 @@ static func explosion(welt: Node, ort: Vector3) -> void:
 	fleck.rotate_object_local(Vector3.UP, randf() * TAU)
 	_loecher.append(fleck)
 	if _loecher.size() > MAX_LOECHER:
-		var alt: Node = _loecher.pop_front()
+		var alt = _loecher.pop_front()   # ohne Typ: Löcher einer verlassenen Map sind schon frei
 		if is_instance_valid(alt):
 			alt.queue_free()
 	klang_bei(welt, Klang.schuss("explosion"), ort, 6.0, randf_range(0.92, 1.05))

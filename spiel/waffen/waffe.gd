@@ -69,6 +69,8 @@ var kamera: Camera3D
 var zielen := 0.0                ## 0 = Hüfte, 1 = Visier
 var laedt_nach := false
 var _abklingen := 0.0
+var salve_rest := 0          ## Salvenabzug: so viele Schuss der laufenden Salve kommen noch
+var _doppel_flink := false   ## Doppelmagazin: beim nächsten Nachladen ist das zweite Magazin dran (schnell)
 var _modell: Node3D
 var inspektion := 0.0
 var serie := ""
@@ -410,7 +412,11 @@ func _process(delta: float) -> void:
 		if laedt_nach and werte.einzeln_laden and magazin.inhalt > 0 and Input.is_action_just_pressed("schiessen"):
 			nachladen_abbrechen()
 		var drueckt := Input.is_action_just_pressed("schiessen") if werte.halbautomatisch else Input.is_action_pressed("schiessen")
-		if drueckt:
+		if werte.salve > 1:
+			if drueckt and salve_rest <= 0:
+				salve_rest = werte.salve
+			salve_weiter()
+		elif drueckt:
 			schiessen()
 		if Input.is_action_just_pressed("nachladen") and nahkampf_weg() <= 0.0 and not spieler.benutzt_gerade():
 			nachladen()
@@ -435,6 +441,26 @@ func _process(delta: float) -> void:
 	_laser_aktualisieren(delta)
 	var ziel_fov := lerpf(FOV_HUEFTE, werte.fov_visier, ease(zielen, -2.0))
 	kamera.fov = lerpf(kamera.fov, ziel_fov + spieler.fov_zusatz(), 1.0 - exp(-delta * 18.0))
+
+
+## Salvenabzug: feuert den nächsten Schuss der Salve, sobald die Waffe wieder kann; nach dem letzten kurz Pause.
+## Leeres Magazin oder Nachladen beendet die Salve.
+func salve_weiter() -> void:
+	if salve_rest <= 0:
+		return
+	if laedt_nach or magazin.inhalt <= 0:
+		salve_rest = 0
+		if magazin.inhalt <= 0:
+			schiessen()   # Klicken und Nachladen wie sonst
+		return
+	if not kann_schiessen():
+		return
+	if not schiessen():
+		salve_rest = 0
+		return
+	salve_rest -= 1
+	if salve_rest <= 0:
+		_abklingen += Aufsaetze.SALVE_PAUSE
 
 
 func kann_schiessen() -> bool:
@@ -480,7 +506,8 @@ func schiessen() -> bool:
 		_lack_aufleuchten(Color(1.7, 1.24, 1.0), 0.22)
 	_blitz_netz.rotation.z = randf() * TAU
 	_tritt = 65.0 * charakter.y
-	spieler.rueckstoss_geben(rueckstoss.schuss(werte) * lerpf(1.0, 0.55, zielen))
+	var gestuetzt := Aufsaetze.rueckstoss_faktor(aufsaetze, spieler.tarnung != null and spieler.tarnung.duckt)
+	spieler.rueckstoss_geben(rueckstoss.schuss(werte) * lerpf(1.0, 0.55, zielen) * gestuetzt)
 	_schuss_strahlen()
 	if werte.repetieren:
 		# Pumpgun: kurz nach dem Knall durchladen, dabei fliegt die Hülse
@@ -659,21 +686,27 @@ func nachladen() -> void:
 		_einzeln_laden()
 		return
 	_spiele_klein(Klang.magazin_raus(), 1.0)
+	# Doppelmagazin: abwechselnd nur umdrehen (schnell) und ganz wechseln
+	var zeit := werte.nachladezeit
+	if aufsaetze.has("doppelmagazin"):
+		_doppel_flink = not _doppel_flink
+		if _doppel_flink:
+			zeit *= Aufsaetze.DOPPEL_FLINK
 	# Zeitpunkte für die Hände: dieselben wie die Klänge unten (Magazin sitzt, durchladen)
-	var gesamt := 0.25 + werte.nachladezeit * 0.6 + maxf(0.04, werte.nachladezeit * 0.4 - 0.25)
+	var gesamt := 0.25 + zeit * 0.6 + maxf(0.04, zeit * 0.4 - 0.25)
 	_lade_dauer = gesamt * (spieler.nachlade_faktor if spieler else 1.0)
-	_lade_rein = (0.25 + werte.nachladezeit * 0.35) / gesamt
-	_lade_hebel = _lade_rein + werte.nachladezeit * 0.25 / gesamt
+	_lade_rein = (0.25 + zeit * 0.35) / gesamt
+	_lade_hebel = _lade_rein + zeit * 0.25 / gesamt
 	_lade_phase = 0.0001
 	var t := create_tween()
 	t.set_speed_scale(1.0 / spieler.nachlade_faktor if spieler else 1.0)
 	_lade_tween = t
 	t.tween_property(self, "_nachlade_dreh", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_interval(werte.nachladezeit * 0.35)
+	t.tween_interval(zeit * 0.35)
 	t.tween_callback(func(): _spiele_klein(Klang.magazin_rein(), 1.0))
-	t.tween_interval(werte.nachladezeit * 0.25)
+	t.tween_interval(zeit * 0.25)
 	t.tween_callback(func(): _spiele_klein(Klang.schlitten(), 1.0))
-	t.tween_property(self, "_nachlade_dreh", 0.0, maxf(0.04, werte.nachladezeit * 0.4 - 0.25)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(self, "_nachlade_dreh", 0.0, maxf(0.04, zeit * 0.4 - 0.25)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_callback(_nachladen_fertig)
 
 

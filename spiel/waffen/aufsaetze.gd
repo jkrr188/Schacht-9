@@ -16,27 +16,42 @@ const ALLE := {
 	"rotpunkt": {"name": "Rotpunktvisier", "platz": "optik", "preis": 500, "info": "ruhiger zielen"},
 	"holo": {"name": "Holovisier", "platz": "optik", "preis": 750, "info": "genauer zielen, auch aus der Hüfte"},
 	"zielfernrohr": {"name": "Zielfernrohr", "platz": "optik", "preis": 1000, "info": "vergrößert stark, weit tödlich"},
+	"prisma": {"name": "Prismenvisier", "platz": "optik", "preis": 1250, "info": "dreifach vergrößert, grünes Absehen"},
 	"schalldaempfer": {"name": "Schalldämpfer", "platz": "lauf", "preis": 750, "info": "Zombies hören Schüsse kaum"},
 	"langer_lauf": {"name": "Langer Lauf", "platz": "lauf", "preis": 750, "info": "mehr Schaden und Reichweite"},
 	"kurzlauf": {"name": "Kurzlauf", "platz": "lauf", "preis": 500, "info": "handlich aus der Hüfte, kürzere Reichweite"},
 	"praezisionslauf": {"name": "Präzisionslauf", "platz": "lauf", "preis": 1000, "info": "trifft genau, auch auf Distanz"},
 	"schwerer_lauf": {"name": "Schwerer Lauf", "platz": "lauf", "preis": 1250, "info": "viel mehr Schaden, durchschlägt einen Zombie, langsamer"},
+	"muendungsbremse": {"name": "Mündungsbremse", "platz": "lauf", "preis": 750, "info": "kaum Rückstoß, aber laut"},
 	"griff": {"name": "Griff", "platz": "unterlauf", "preis": 500, "info": "weniger Rückstoß"},
 	"laser": {"name": "Laser", "platz": "unterlauf", "preis": 750, "info": "trifft aus der Hüfte"},
+	"zweibein": {"name": "Zweibein", "platz": "unterlauf", "preis": 750, "info": "ruhig im Visier, geduckt fast ohne Rückstoß"},
 	"magazin_gross": {"name": "Großes Magazin", "platz": "magazin", "preis": 1000, "info": "anderthalbmal so viel Schuss"},
 	"trommel": {"name": "Trommelmagazin", "platz": "magazin", "preis": 1500, "info": "75 Schuss, lädt langsam"},
 	"schnellwechsel": {"name": "Schnellwechsel", "platz": "magazin", "preis": 750, "info": "lädt viel schneller nach"},
 	"gurt": {"name": "Munitionsgurt", "platz": "magazin", "preis": 2000, "info": "100 Schuss Dauerfeuer"},
+	"doppelmagazin": {"name": "Doppelmagazin", "platz": "magazin", "preis": 1250, "info": "jedes zweite Nachladen geht blitzschnell"},
 	"klappschaft": {"name": "Klappschaft", "platz": "schaft", "preis": 500, "info": "wendig, schneller im Ziel"},
 	"praezisionsschaft": {"name": "Präzisionsschaft", "platz": "schaft", "preis": 750, "info": "ruhig, kaum Rückstoß"},
+	"patronenschaft": {"name": "Patronenschaft", "platz": "schaft", "preis": 750, "info": "trägt doppelt so viel Reserve"},
 	"schnellabzug": {"name": "Schnellabzug", "platz": "abzug", "preis": 1000, "info": "schießt deutlich schneller"},
 	"feinabzug": {"name": "Feinabzug", "platz": "abzug", "preis": 1000, "info": "Einzelfeuer, viel mehr Schaden"},
+	"salvenabzug": {"name": "Salvenabzug", "platz": "abzug", "preis": 1250, "info": "Dreierstoß: drei schnelle Schuss je Druck"},
 }
 
 const FOV_ZIELFERNROHR := 15.0
 const FOV_ROTPUNKT := 42.0
+const FOV_PRISMA := 30.0
+const LAERM_BREMSE := 1.4        ## so viel weiter hört man Schüsse mit Mündungsbremse
+const ZWEIBEIN_GEDUCKT := 0.3    ## Rückstoß geduckt mit Zweibein
+const DOPPEL_FLINK := 0.35       ## Nachladezeit, wenn das zweite Magazin des Doppelmagazins dran ist
+const SALVE := 3                 ## Schuss je Druck mit Salvenabzug
+const SALVE_TAKT := 13.0         ## Schuss pro Sekunde innerhalb einer Salve (mindestens)
+const SALVE_PAUSE := 0.22        ## Pause nach einer Salve (Sekunden)
+const PATRONEN_RESERVE := 2.0
 const SCHUSSKLANG_GEDAEMPFT := "gedaempft"
 const ROT := Color(1.0, 0.12, 0.08)
+const GRUEN := Color(0.25, 1.0, 0.35)
 
 
 static func name_von(id: String) -> String:
@@ -160,7 +175,33 @@ static func werte(d: WaffenDaten, liste: Array) -> WaffenDaten:
 				w.schaden *= 1.3
 				w.kopf_faktor *= 1.2
 				w.streuung_visier *= 0.7
+			"prisma":
+				w.streuung_visier *= 0.4
+				w.reichweite_voll *= 1.4
+				w.reichweite_null *= 1.25
+				w.fov_visier = FOV_PRISMA
+			"muendungsbremse":
+				w.rueckstoss_hoch *= 0.5
+				w.rueckstoss_seite *= 0.55
+				w.streuung_huefte *= 0.9
+			"zweibein":
+				w.rueckstoss_hoch *= 0.75
+				w.streuung_visier *= 0.6
+				w.streuung_huefte *= 1.15
+			"salvenabzug":
+				w.halbautomatisch = true
+				w.salve = SALVE
+				w.feuerrate = maxf(w.feuerrate * 1.6, SALVE_TAKT)
+				w.rueckstoss_hoch *= 0.85
+	# Reserve zuletzt, damit die Magazin-Aufsätze sie nicht überschreiben (Reihenfolge der Liste egal)
+	if liste.has("patronenschaft"):
+		w.reserve = roundi(w.reserve * PATRONEN_RESERVE)
 	return w
+
+
+## Rückstoß-Faktor im Moment des Schusses: Mit Zweibein stützt man sich geduckt ab.
+static func rueckstoss_faktor(liste: Array, duckt: bool) -> float:
+	return ZWEIBEIN_GEDUCKT if duckt and liste.has("zweibein") else 1.0
 
 
 static func _magazin(w: WaffenDaten, d: WaffenDaten, groesse: int, nachladen: float) -> void:
@@ -171,7 +212,9 @@ static func _magazin(w: WaffenDaten, d: WaffenDaten, groesse: int, nachladen: fl
 
 ## Wie weit Zombies einen Schuss hören.
 static func hoerweite(liste: Array) -> float:
-	return Tarnung.LAERM_GEDAEMPFT if liste.has("schalldaempfer") else Tarnung.LAERM_SCHUSS
+	if liste.has("schalldaempfer"):
+		return Tarnung.LAERM_GEDAEMPFT
+	return Tarnung.LAERM_SCHUSS * (LAERM_BREMSE if liste.has("muendungsbremse") else 1.0)
 
 
 # --- Aussehen ------------------------------------------------------------------------------------
@@ -202,16 +245,16 @@ static func modell(id: String, ebene := 1, form := {}) -> Node3D:
 	for netz: MeshInstance3D in teil.find_children("*", "MeshInstance3D", true, false):
 		netz.layers = ebene
 	n.add_child(teil)
-	if id in ["rotpunkt", "holo"]:
+	if id in ["rotpunkt", "holo", "prisma"]:
 		var punkt := MeshInstance3D.new()
 		var quad := QuadMesh.new()
-		quad.size = Vector2.ONE * (0.0016 if id == "rotpunkt" else 0.006)
+		quad.size = Vector2.ONE * (0.0016 if id == "rotpunkt" else 0.006 if id == "holo" else 0.0045)
 		var leucht := StandardMaterial3D.new()
 		leucht.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		leucht.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		leucht.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		leucht.albedo_color = ROT
-		leucht.albedo_texture = _ring_textur() if id == "holo" else _punkt_textur()
+		leucht.albedo_color = GRUEN if id == "prisma" else ROT
+		leucht.albedo_texture = _punkt_textur() if id == "rotpunkt" else _kreuz_textur() if id == "prisma" else _ring_textur()
 		leucht.no_depth_test = true
 		leucht.render_priority = 2
 		quad.material = leucht
@@ -304,9 +347,28 @@ static func _punkt_textur() -> Texture2D:
 	return _textur(func(d: float) -> float: return 1.0 - smoothstep(0.35, 1.0, d))
 
 
+## Absehen des Prismenvisiers: Punkt mit Winkel darunter (Chevron) und zwei Strichen zur Seite.
+static func _kreuz_textur() -> Texture2D:
+	return _textur_xy(func(p: Vector2) -> float:
+		var punkt := 1.0 - smoothstep(0.05, 0.11, p.length())
+		var winkel := 1.0 - smoothstep(0.03, 0.07, absf(p.y - 0.2 - absf(p.x) * 0.9)) if p.y > 0.12 and absf(p.x) < 0.3 else 0.0
+		var striche := 1.0 - smoothstep(0.02, 0.05, absf(p.y)) if absf(p.x) > 0.5 and absf(p.x) < 0.95 else 0.0
+		return maxf(punkt, maxf(winkel, striche)))
+
+
 static func _ring_textur() -> Texture2D:
 	return _textur(func(d: float) -> float:
 		return maxf(1.0 - smoothstep(0.03, 0.09, absf(d - 0.85)), 1.0 - smoothstep(0.04, 0.1, d)))
+
+
+## Wie _textur, nur mit dem Ort im Bild (-1 … 1, y nach unten) statt des Abstands zur Mitte.
+static func _textur_xy(form: Callable) -> Texture2D:
+	var bild := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var p := Vector2(x - 31.5, y - 31.5) / 32.0
+			bild.set_pixel(x, y, Color(1, 1, 1, clampf(form.call(p), 0.0, 1.0)))
+	return ImageTexture.create_from_image(bild)
 
 
 static func _textur(form: Callable) -> Texture2D:

@@ -95,13 +95,14 @@ func _werkbank() -> void:
 	bau.block(wand + Vector3(2.4, 0.012, 0), Vector3(0.1, 0.02, 3.1), gelb, false, 0.0, false)
 	_leuchtkasten("WERKBANK · AUFSÄTZE", wand + Vector3(0, 3.25, 0), blick, 2.8, BERNSTEIN, 0.42)
 	licht.haengelampe(wand + Vector3(1.3, 3.9, 0), false, false, 5.0, 46.0)
-	_werkzeugtafel(wand + Vector3(0.02, 1.9, -2.6), blick)
+	# Werkzeugtafel und Schilder so, dass keins über dem Leuchtkasten oder der Lochwand liegt
+	_werkzeugtafel(wand + Vector3(0.02, 1.95, -2.8), blick, 0.002)
 	# Drehbank und Teileregale im Nordwesten (die Ecke am Lüftungsschacht bleibt frei)
 	_req("drehbank", _ort(5.2, 0, 4.6), 90.0)
 	_regal(_ort(7.0, 0, 1.45))
 	_regal(_ort(11.4, 0, 1.45))
 	_req("werkzeugschrank", _ort(0.3, 0, 5.4), 90.0)
-	_schild("AUFSATZ MONTIERT? ZWEIMAL PRÜFEN.", _wand("w", 5.8, 3.0) + Vector3(0.03, 0, 0), Vector3(1, 0, 0), 0.0032, Color(0.9, 0.86, 0.7, 0.75), "email")
+	_schild("AUFSATZ MONTIERT? ZWEIMAL PRÜFEN.", wand + Vector3(0.03, 3.95, 0), Vector3(1, 0, 0), 0.0026, Color(0.9, 0.86, 0.7, 0.75), "email")
 
 
 ## Schießbahn an der Südwand: Brüstung, Kugelfang aus Sandsäcken, Dosen und Flaschen auf dem Brett, zwei Pappkameraden.

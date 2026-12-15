@@ -308,7 +308,8 @@ func _schrank(wand: Vector3, normale: Vector3, farbe: Color) -> void:
 	_req("schrank", wand + normale * 0.25, rad_to_deg(atan2(normale.x, normale.z)), {"lack-schrank": farbe})
 
 ## Werkzeugtafel: Lochblech mit Umrissen und ein paar hängenden Werkzeugen (Blöcke).
-func _werkzeugtafel(ort: Vector3, normale: Vector3) -> void:
+## schild = Größe der Schrift darüber (ein schmaler Platz neben anderen Schildern braucht eine kleinere).
+func _werkzeugtafel(ort: Vector3, normale: Vector3, schild := 0.0035) -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
 	var b := Basis(Vector3.UP, deg_to_rad(dreh))
 	bau.block(ort + normale * 0.03, Vector3(2.2, 1.3, 0.05), Stoffe.farbe(Color(0.2, 0.22, 0.2), 0.8), false, dreh, false)
@@ -321,7 +322,7 @@ func _werkzeugtafel(ort: Vector3, normale: Vector3) -> void:
 		bau.block(ort + b * Vector3(x, 0.25 - laenge - 0.07, 0.07), Vector3(0.07, 0.16, 0.04), griff if i % 2 == 0 else _dunkel, false, dreh, false)
 	bau.block(ort + b * Vector3(0.75, 0.42, 0.07), Vector3(0.5, 0.08, 0.03), stahl, false, dreh, false)
 	bau.block(ort + b * Vector3(-0.5, 0.45, 0.07), Vector3(0.36, 0.12, 0.04), _dunkel, false, dreh, false)
-	_schild("WERKZEUG ZURÜCKHÄNGEN", ort + b * Vector3(0, 0.82, 0.03), normale, 0.0035, Color(0.9, 0.86, 0.7, 0.7), "email")
+	_schild("WERKZEUG ZURÜCKHÄNGEN", ort + b * Vector3(0, 0.82, 0.03), normale, schild, Color(0.9, 0.86, 0.7, 0.7), "email")
 
 
 ## Abzug: Laborkasten an der Wand mit Glasfront, innen dunkel, oben ein Abluftrohr.

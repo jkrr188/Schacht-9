@@ -193,8 +193,36 @@ func teste_aufsaetze() -> void:
 		"Sturmgewehr mit Kurzlauf, Klappschaft und Schnellabzug feuert wie eine MP (%.1f)" % ak_mp.feuerrate)
 	pruefe(Aufsaetze.werte(Arsenal.daten("maschinenpistole"), ["trommel"]).magazin == 75, "Trommel: 75 Schuss in der MP")
 	pruefe(Aufsaetze.werte(ak_roh, ["gurt"]).magazin == 100, "Gurt: 100 Schuss")
-	var reihen := Werkbank.verteilen(Aufsaetze.ALLE.keys())
-	pruefe(reihen[0].size() + reihen[1].size() == Aufsaetze.ALLE.size() and absi(reihen[0].size() - reihen[1].size()) <= 4, "Werkbank: zwei ähnlich lange Reihen (%d/%d)" % [reihen[0].size(), reihen[1].size()])
+	var reihen := Werkbank.verteilen(Aufsaetze.ALLE.keys(), Werkbank.REIHEN.size())
+	var laengen: Array[int] = []
+	var am_stueck := true
+	for reihe: Array in reihen:
+		laengen.append(reihe.size())
+		for i in reihe.size() - 1:
+			# ein Platz endet in seiner Reihe, er taucht in keiner späteren wieder auf
+			if Aufsaetze.platz_von(reihe[i]) != Aufsaetze.platz_von(reihe[i + 1]):
+				for spaeter: Array in reihen.slice(reihen.find(reihe) + 1):
+					am_stueck = am_stueck and not spaeter.any(func(id: String) -> bool: return Aufsaetze.platz_von(id) == Aufsaetze.platz_von(reihe[i]))
+	pruefe(laengen.reduce(func(a: int, b: int) -> int: return a + b, 0) == Aufsaetze.ALLE.size() and laengen.max() - laengen.min() <= 4
+		and laengen.max() * Werkbank.ABSTAND <= Werkbank.BREITE, "Werkbank: %d ähnlich lange Reihen, die auf die Wand passen (%s)" % [reihen.size(), laengen])
+	pruefe(am_stueck, "Werkbank: kein Platz wird auf zwei Reihen zerrissen")
+	# Neue Aufsätze: Prismenvisier, Mündungsbremse, Zweibein, Doppelmagazin, Patronenschaft, Salvenabzug
+	var mpd := Arsenal.daten("maschinenpistole")
+	pruefe(Aufsaetze.werte(mpd, ["prisma"]).fov_visier == Aufsaetze.FOV_PRISMA and Aufsaetze.werte(mpd, ["prisma"]).streuung_visier < mpd.streuung_visier * 0.5,
+		"Prismenvisier vergrößert mittel und ist genau")
+	pruefe(Aufsaetze.werte(mpd, ["muendungsbremse"]).rueckstoss_hoch < mpd.rueckstoss_hoch * 0.6 and Aufsaetze.hoerweite(["muendungsbremse"]) > Tarnung.LAERM_SCHUSS,
+		"Mündungsbremse: kaum Rückstoß, aber weiter zu hören")
+	pruefe(Aufsaetze.rueckstoss_faktor(["zweibein"], true) < 0.5 and Aufsaetze.rueckstoss_faktor(["zweibein"], false) == 1.0
+		and Aufsaetze.rueckstoss_faktor([], true) == 1.0, "Zweibein stützt nur geduckt")
+	var patronen := Aufsaetze.werte(mpd, ["patronenschaft", "magazin_gross"])
+	pruefe(patronen.reserve == Aufsaetze.werte(mpd, ["magazin_gross", "patronenschaft"]).reserve
+		and patronen.reserve == roundi(Aufsaetze.werte(mpd, ["magazin_gross"]).reserve * Aufsaetze.PATRONEN_RESERVE),
+		"Patronenschaft verdoppelt die Reserve, egal in welcher Reihenfolge (%d)" % patronen.reserve)
+	var salve := Aufsaetze.werte(Arsenal.daten("dienstpistole"), ["salvenabzug"])
+	pruefe(salve.salve == Aufsaetze.SALVE and salve.halbautomatisch and salve.feuerrate >= Aufsaetze.SALVE_TAKT and mpd.salve == 0,
+		"Salvenabzug: Dreierstoß je Druck, schnell in der Salve")
+	pruefe(Aufsaetze.passt("doppelmagazin", mpd) == "" and Aufsaetze.passt("doppelmagazin", Arsenal.daten("pumpgun")) != "",
+		"Doppelmagazin nur an Stangenmagazine")
 	var mp := Arsenal.daten("maschinenpistole")
 	var ak := Arsenal.daten("sturmgewehr")
 	var pistole := Arsenal.daten("dienstpistole")
@@ -287,7 +315,7 @@ func teste_ausruestung() -> void:
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "zauber", "stufe": 2}).resonanz == "", "Editor: unbekannte Resonanz fällt weg")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "echo", "stufe": 0}).resonanz == "", "Editor: Resonanz braucht Stufe")
 	var mp := Arsenal.daten("maschinenpistole")
-	pruefe(Ausruestung.auswahl("magazin", mp) == ["magazin_gross", "trommel", "schnellwechsel"], "Editor: Magazine für die MP, kein Gurt")
+	pruefe(Ausruestung.auswahl("magazin", mp) == ["magazin_gross", "trommel", "schnellwechsel", "doppelmagazin"], "Editor: Magazine für die MP, kein Gurt")
 	pruefe(Ausruestung.auswahl("schaft", Arsenal.daten("dienstpistole")).is_empty(), "Editor: kein Schaft für Pistolen")
 	for kennung: String in Arsenal.ALLE:
 		var d := Arsenal.daten(kennung)

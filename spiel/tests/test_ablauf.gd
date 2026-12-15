@@ -3554,6 +3554,32 @@ func teste_werkbank(b: Bunker) -> void:
 	sp.arsenal.wechseln(0)
 	sp.arsenal.geben(Arsenal.daten("sturmgewehr"))
 	pruefe(sp.waffe.hat_aufsatz("schalldaempfer") and sp.waffe.magazin.groesse == 45, "Munition kaufen behält die Aufsätze")
+	# Salvenabzug: ein Druck, drei Schuss, dann Pause
+	w = sp.waffe
+	b.konto.gutschrift(5000)
+	pruefe(_aufsatzkauf(b, "salvenabzug").benutzen(sp) and w.werte.salve == Aufsaetze.SALVE and w.werte.halbautomatisch, "Salvenabzug am Sturmgewehr")
+	await warte_bis(func(): return w.ist_bereit(), 2.0)
+	w._abklingen = 0.0
+	var vor_salve := w.magazin.inhalt
+	w.salve_rest = w.werte.salve
+	for i in 90:
+		w.salve_weiter()
+		if w.salve_rest <= 0:
+			break
+		await process_frame
+	pruefe(vor_salve - w.magazin.inhalt == Aufsaetze.SALVE and w._abklingen >= Aufsaetze.SALVE_PAUSE * 0.5,
+		"Dreierstoß: drei Schuss, danach kurze Pause (%d Schuss)" % (vor_salve - w.magazin.inhalt))
+	# Doppelmagazin: abwechselnd schnell (zweites Magazin umdrehen) und langsam (beide wechseln)
+	pruefe(_aufsatzkauf(b, "doppelmagazin").benutzen(sp) and w._magazin_halter.get_child_count() == 1, "Doppelmagazin hängt im Magazinhalter")
+	var dauer: Array[float] = []
+	for i in 2:
+		w.magazin.inhalt = 0
+		w._abklingen = 0.0
+		w.nachladen()
+		dauer.append(w._lade_dauer)
+		await warte_bis(func(): return not w.laedt_nach, 6.0)
+	pruefe(dauer.size() == 2 and dauer[0] < dauer[1] * 0.75 and w.magazin.inhalt == w.magazin.groesse,
+		"Doppelmagazin: erstes Nachladen schnell, zweites normal (%s)" % [dauer])
 
 
 ## Einzeln: … -- nur=endbilder_allein (lädt den Bunker selbst).
@@ -6474,7 +6500,7 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	# Kompatibilität: an der Pumpgun kein Griff und kein Dämpfer, an der Doppelflinte keine Optik
 	ed.reihen.unterlauf.pressed.emit()
 	var ids := ed.optionen.map(func(b: Button): return b.get_meta("id"))
-	pruefe(ed.aktiver_platz == "unterlauf" and ids == ["", "laser"], "Editor: am Unterlauf der Pumpgun nur der Laser (%s)" % [ids])
+	pruefe(ed.aktiver_platz == "unterlauf" and ids == ["", "laser", "zweibein"], "Editor: am Unterlauf der Pumpgun Laser und Zweibein (%s)" % [ids])
 	ed.optionen[1].pressed.emit()
 	pruefe(ed._namen.unterlauf.text == "Laser" and ed.vorschau.hat_aufsatz("laser") and ed.optionen[1].button_pressed, "Editor: Laser an der Vorschau")
 	ed.platz_waehlen("lauf")
