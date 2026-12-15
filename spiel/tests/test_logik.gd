@@ -555,7 +555,7 @@ func teste_endbilder() -> void:
 		pruefe(Endbilder.sonder(kennung, 9) == "" and Endbilder.sonder(kennung, 10) == e.sonder, "%s: Sonderschuss erst auf Stufe X" % e.name)
 	for r: String in Endbilder.REGISTER:
 		pruefe(Englisch.TEXTE.has(r), "Register %s in beiden Sprachen" % r)
-	pruefe(Endbilder.klang("revolver", 10, "resonanz") == "resonanz" and Endbilder.name_von("revolver", 10) == "", "Waffe ohne Endbild bleibt, wie sie ist")
+	pruefe(Endbilder.klang("doppelflinte", 10, "resonanz") == "resonanz" and Endbilder.name_von("doppelflinte", 10) == "", "Waffe ohne Endbild bleibt, wie sie ist")
 	pruefe(Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 9) == "Sturmgewehr · Singularität IX"
 		and Endbilder.anzeige("sturmgewehr", "Sturmgewehr", "singularitaet", 10) == "Schichtende · Singularität X", "auf Stufe X trägt die Waffe ihren Namen")
 	pruefe(Endbilder.anzeige("pumpgun", "Pumpgun", "echo", 10, 1) == "Die Schrotorgel · Echo X · Schlag", "die Schrotorgel nennt ihr Register")
@@ -593,6 +593,33 @@ func teste_endbilder() -> void:
 	var bohr := Endbilder.schuss_werte(gewehr, "stempel", 0, true)
 	pruefe(is_equal_approx(bohr.schaden, gewehr.schaden * Endbilder.BOHRSCHUSS_SCHADEN) and bohr.durchschlag >= 12 and Endbilder.schuss_werte(gewehr, "stempel", 5, false) == gewehr,
 		"Bohrschuss: fünffacher Schaden durch alle hindurch, sonst normale Schüsse")
+	# Letzte Instanz und Richter: Zähler bis zum besonderen Schuss
+	for art: String in ["instanz", "urteil"]:
+		var takt := 0
+		var bereit := false
+		var besondere: Array[int] = []
+		for schuss in range(1, 31):
+			if bereit:
+				besondere.append(schuss)
+			var z := Endbilder.zaehlen(takt, art, bereit)
+			takt = z[0]
+			bereit = z[1]
+		var n := Endbilder.schritte(art)
+		pruefe(besondere.size() == 30 / n and besondere[0] == n and besondere[1] == 2 * n, "%s: jeder %d. Schuss ist besonders (%s)" % [art, n, str(besondere)])
+	var dienst := Aufsaetze.werte(Arsenal.daten("dienstpistole"), [])
+	var doppel := Endbilder.schuss_werte(dienst, "instanz", 0, true)
+	pruefe(is_equal_approx(doppel.schaden, dienst.schaden * Endbilder.INSTANZ_SCHADEN) and doppel.durchschlag >= 20
+		and Endbilder.schuss_werte(dienst, "instanz", 3, false) == dienst, "Letzte Instanz: Doppelschuss stark und durch alle, sonst normal")
+	# Nachtwächter
+	pruefe(is_equal_approx(Endbilder.laterne_schaden(10.0, 200, 100), 20.0) and is_equal_approx(Endbilder.laterne_schaden(10.0, 100, 100), 10.0),
+		"Nachtwächter: Geblendete nehmen doppelten Schaden, bis die Blendung endet")
+	# Näherin
+	var genaeht: Array[Vector3] = [Vector3(0, 0, 0), Vector3(8, 0, 0), Vector3(2, 0, 0), Vector3(20, 0, 0), Vector3(1, 0, 0), Vector3(3, 0, 0),
+		Vector3(4, 0, 0)]
+	pruefe(Array(Endbilder.naht_ziele(Vector3.ZERO, genaeht)) == [4, 2, 5, 6], "Näherin: Schaden springt zu den nächsten vier, nicht zu sich selbst und nicht zu weit")
+	# Richter
+	pruefe(is_equal_approx(Endbilder.urteil_schaden(10.0, 0.0), 30.0) and Endbilder.urteil_schaden(10.0, 3.0) < 30.0
+		and Endbilder.urteil_schaden(10.0, 3.0) > 15.0 and Endbilder.urteil_schaden(10.0, 4.0) == 0.0, "Richter: Urteil explodiert, nach außen schwächer")
 
 
 ## Stufenleiter I bis X (magie/waffenleiter.gd): Kosten, Schaden, Mutationen und die Gegenprobe der Balance.

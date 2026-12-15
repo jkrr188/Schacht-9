@@ -11,9 +11,9 @@ extends Node3D
 ##   pump      fährt beim Durchladen mit dem Vorderschaft zurück
 ##   balg      wird bei jedem Schuss um sein Gelenk flachgedrückt und füllt sich wieder
 ##   stoss     schlägt bei jedem Schuss kurz zurück (Verschluss, Stempel)
-##   zeiger    dreht sich um die Querachse z nach dem Takt der Waffe (Stempeluhr: STEMPEL_TREFFER Schritte je Umlauf)
+##   zeiger    dreht sich um die Querachse z nach dem Takt der Waffe (Endbilder.schritte je Umlauf: Stempeluhr, Marke, Trommel)
 ##   zug       rastet längs x je Takt eine Stufe weiter (Registerzug)
-##   ton0 …    leuchtet, wenn der Takt der Waffe diese Zahl hat (Register der Schrotorgel)
+##   ton0 …    leuchtet, wenn der Takt der Waffe diese Zahl hat (Register der Schrotorgel, Kammer des Richters)
 ## Die Flächen heißen nach ihrem Stoff (STOFFE); „kristall“ leuchtet in der Farbe der Resonanz, „glut“ glüht mit der
 ## Hitze des Laufs, „lampe“ leuchtet warm.
 
@@ -40,6 +40,26 @@ const BAU := {
 		{"ersetzt": ["lauf"], "muendung": Vector2(3.34, 0.16)},
 		{"ersetzt": ["lauf"], "muendung": Vector2(3.34, 0.16)},
 		{"ersetzt": ["lauf", "magazin"], "muendung": Vector2(3.34, 0.16), "magazin_weg": true},
+	],
+	"dienstpistole": [
+		{"ersetzt": ["lauf"], "muendung": Vector2(1.44, 0.23)},
+		{"ersetzt": ["lauf"], "muendung": Vector2(1.44, 0.23)},
+		{"ersetzt": ["lauf"], "muendung": Vector2(1.44, 0.23)},
+	],
+	"wachpistole": [
+		{"ersetzt": ["lauf"], "muendung": Vector2(1.72, 0.22)},
+		{"ersetzt": ["lauf", "unterlauf"], "muendung": Vector2(1.72, 0.22)},
+		{"ersetzt": ["lauf", "unterlauf", "magazin"], "muendung": Vector2(1.72, 0.22)},
+	],
+	"schnellfeuerpistole": [
+		{"ersetzt": ["magazin"]},
+		{"ersetzt": ["magazin", "lauf"], "muendung": Vector2(1.95, 0.17)},
+		{"ersetzt": ["magazin", "lauf"], "muendung": Vector2(1.95, 0.17), "weg": [Rect2(0.46, -0.85, 0.44, 0.72)]},
+	],
+	"revolver": [
+		{"ersetzt": ["lauf"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},
+		{"ersetzt": ["lauf", "seite"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},
+		{"ersetzt": ["lauf", "seite"], "muendung": Vector2(1.78, 0.2), "weg": [Rect2(0.8, 0.02, 1.0, 0.45)]},
 	],
 }
 
@@ -115,7 +135,7 @@ static func verdeckt(waffe: String, stufe_ausbau: int) -> Array[Rect2]:
 	var bau := _bau(waffe, stufe_ausbau)
 	for r: Rect2 in bau.get("weg", []):
 		aus.append(r)
-	if bau.get("magazin_weg", false) and Halterungen.hat(waffe):
+	if bau.get("magazin_weg", false) and Halterungen.hat(waffe) and ((Halterungen.WAFFEN[waffe] as Dictionary).magazin as Dictionary).has("teil"):
 		aus.append((Halterungen.WAFFEN[waffe] as Dictionary).magazin.teil)
 	return aus
 
@@ -310,8 +330,8 @@ func _stellen(naeher: float) -> void:
 		k.scale.y = 1.0 - 0.45 * ease(_stoss, 0.6) - 0.1 * atem
 	for e in _stossteile:
 		(e.knoten as Node3D).position.x = (e.ort as Vector3).x - 0.07 * _stoss
-	var schritte := Endbilder.REGISTER.size() if not _zug.is_empty() else Endbilder.STEMPEL_TREFFER
-	var ziel_winkel := TAU * (1.0 if geladen else float(takt) / Endbilder.STEMPEL_TREFFER)
+	var schritte := maxi(Endbilder.schritte(String((Endbilder.WAFFEN.get(kennung, {}) as Dictionary).get("sonder", ""))), 1)
+	var ziel_winkel := TAU * (1.0 if geladen else float(takt) / schritte)
 	_zeiger_winkel = lerp_angle(_zeiger_winkel, ziel_winkel, naeher)
 	var tick := 0.035 * exp(-fposmod(_zeit, 1.0) * 9.0)   # die Uhr tickt jede Sekunde
 	for k in _zeiger:

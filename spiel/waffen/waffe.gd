@@ -660,6 +660,7 @@ func _strahlen() -> Vector3:
 		if not is_instance_valid(gegner) or gegner.ist_tot():
 			continue
 		var kopf: bool = e.zone == &"kopf"
+		e.menge = Sonderschuss.vor_treffer(self, gegner, e.menge)   # Endbild auf X: Nachtwächter trifft Geblendete doppelt
 		var tot: bool = gegner.treffer(e.menge, e.zone, e.punkt, e.richtung)
 		if tot and gegner is Zombie:
 			abschuss(kopf)
@@ -667,6 +668,7 @@ func _strahlen() -> Vector3:
 			Wirkung.ausloesen(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
 			if stufe >= Waffenleiter.MUTATION_AUF[0] and relikt == "":
 				Mutation.treffer(self, gegner, e.menge, e.zone, e.punkt, e.richtung, tot)
+		Sonderschuss.treffer(self, gegner, e, tot)   # Endbild auf X: blenden, annähen
 		if relikt != "" and gegner is Zombie and welt is Bunker:
 			_siegel_treffer(welt, gegner, e, tot)
 		if tot and (_lack_id in ["kern", "reaktor", "stoersignal","meister3"] or int(Steuerung.herausforderungen.abschuesse.get(serie,0))>=10000):

@@ -296,7 +296,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Eintrag in `Endbilder.WAFFEN` bekommt ab Stufe IV, VII und X eigene Ausbauteile statt des Resonanz-Aufsatzes
   (`assets/waffen/endbild/<kennung>_<1|2|3>.glb` aus `blender/endbilder.py`), ab V einen eigenen Schussklang (`Schussklang.ARTEN`,
   `backen.gd -- endbild`) und auf X Namen und Sonderschuss (Schrotorgel: Register wechselt beim Durchladen, Hornisse: Dauerfeuer
-  wird schneller und sucht Köpfe, Schichtende: Stempeluhr lädt nach zwölf Treffern den Bohrschuss). Im glb sagt der Anfang des
+  wird schneller und sucht Köpfe, Schichtende: Stempeluhr lädt nach zwölf Treffern den Bohrschuss; Letzte Instanz
+  (Dienstpistole): jeder 15. Schuss ein Doppelschuss, Nachtwächter (Wachpistole): Kopftreffer blenden, Näherin
+  (Schnellfeuerpistole): Treffer nähen Zombies aneinander, Richter (Revolver): jeder 6. Schuss explodiert). Zähler laufen über
+  `Endbilder.schritte`/`zaehlen`, Wirkung je Treffer über die Haken `Sonderschuss.vor_treffer`/`treffer` in `Waffe._strahlen`. Im glb sagt der Anfang des
   Knotennamens die Bewegung (`fest`, `dreh`, `lauf`, `pump`, `balg`, `stoss`, `zeiger`, `zug`, `ton0`…), der Name der Fläche den
   Stoff (`Endbild.STOFFE`, `kristall` = Farbe der Resonanz). Was ein Ausbau an der Waffe ersetzt, steht in `Endbild.BAU`. Die
   Grundmodelle in `assets/waffen/*.glb` sind die Bunkerstahl-Modelle ohne Blender-Quelle: Maße aus dem glb lesen, nie
