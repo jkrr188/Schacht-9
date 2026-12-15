@@ -247,6 +247,26 @@ Spur, ab dann steht sie im Schichtzettel. Am Ende steht ein **Sieg** (die Partie
 - Sichtkontrolle: `foto.gd quest=band:2`, `quest=haspel:0.6`, `quest=obersteiger`, `quest=ader:2:offen` (auch `:puls`,
   `:saat`), `quest=sieg`, dazu `questzeit=2.0`; Bosse einzeln mit `gegner=obersteiger,schichtfuehrer gegnerraum=kantine`.
 
+## Anzugraum (`maps/bunker/ruestkammer.gd`, `kaufen/`)
+
+Der Anzugraum hinter der Rüstkammer (22,4 × 15,4 m, 7 m hoch) ist ein Hauptort der Partie: Hier wächst der Anzug.
+
+- **Anzuggerüst** (`Anzuggeruest`) in der Achse vom Eingang, unter dem Lichtring: Plattform, zwei Säulen, ein Ring mit
+  vier Werkzeugarmen (Schweißer, Greifer, Taster, Schrauber). Wer hineintritt, wird erkannt (die Arme senken sich ein
+  Stück). Beim Laden des Prallschilds (Kaufpunkt in der Mitte) fahren die Arme aus und arbeiten 2,8 s am eigenen Anzug:
+  Lichtbogen, Funken, Schrauber, am Ende die Freigabe. An der rechten Säule die Mark-Leiter (I bis V).
+- **Anzugstation** dahinter an der Nordwand: wie bisher sechs Module in Vitrinen, jetzt im Gehäuse aus Blender.
+- **Röhren Mark II bis V** links und rechts der Station: Schubdüsen, Schulterdrohne, Schildkuppel, Überladung, jede mit
+  dem Anzug samt Ausbausätzen hinter Milchglas und rotem Licht, bis `Anzugstation.mark_setzen` die Stufe freigibt.
+- **Prüfstrecke** im Westen (`Pruefstrecke`): 9 m Bahn mit drei Lichttoren und Prallwand, die Zeittafel stoppt jeden Lauf
+  und merkt sich die Bestzeit der Partie. An der Südwand der **Schubstand** (`Schubstand`): Probelauf der Düsen am Pult,
+  laut (lockt Zombies), danach kühlen sie 6 s.
+- **Drohnen-Dock** im Osten (`Drohnendock`): Die Schulterdrohne lädt im Ring, hebt ab und schaut dem nach, der näher kommt.
+
+Die Mechanik der Stufen (Paket „Anzug Mark II–V“) setzt auf den Haken auf: `mark_setzen`, `geruest.aufruesten` und
+`show_fertig`, `geruest.markkauf`, `Drohnendock.kauf`/`abgeben`, `Schubstand.zuenden`, `Pruefstrecke.gemessen`.
+Sichtkontrolle: `foto.gd anzugraum=show:1.5 | show:1.2:innen | schub | dock | lauf | mark:3`.
+
 ## Was noch kommt
 1. ✓ Neuer Grundriss: Krater, Stollen, Stationen mit eigenen Hüllen, Blender-Modelle; alles Bestehende umgezogen.
 2. ✓ Grubenbahn (selbst fahren: Fahrhebel, Weiche, erst Handdraisine, dann Lok mit Räumer, Scheinwerfer, Bordgeschütz;
