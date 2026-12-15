@@ -35,6 +35,7 @@ import quest  # noqa: E402,F401
 import zeche  # noqa: E402,F401
 import ruestwerk  # noqa: E402,F401
 import boerse  # noqa: E402,F401
+import spielsaal  # noqa: E402,F401
 from stoffe import MODELLE  # noqa: E402
 
 # --- Ausgabe ---------------------------------------------------------------------------------------------------------

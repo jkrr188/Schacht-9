@@ -310,7 +310,7 @@ Im Wellenmodus initialisiert Bunker den Klub nach dem Schichtwerk. Handel und Ca
 Jeder Handel ist eine Karte „Du gibst → Du bekommst“ mit Bildern statt Text (`markt/auslage.gd`: Münzen, Karten, Reiter, Spielkarten, Druckuhr;
 Bilder in `markt/marktbilder.gd`, Unbekanntes zeichnet `Skillbilder`). Karten sind Knöpfe ohne Text, ihr Titel steht im Meta `titel`
 (Tests klicken danach, der Fokus kehrt nach dem Neuaufbau dorthin zurück). Neues Angebot: Karte mit `a.karte(…, a.tausch(gibt, kriegt, knapp))`,
-neues Bild als Zweig in `zeichnen` (marktbilder.gd). Sichtkontrolle: `foto.gd markt=waren|tauschtisch|runde|druck`.
+neues Bild als Zweig in `zeichnen` (marktbilder.gd). Sichtkontrolle: `foto.gd markt=waren|tauschtisch|runde`.
 Der Markt ist die **Tiefe Börse**: Halle 25 × 20 m im alten Wetterschacht (Raum `markt`, Boden 3,2 m über der Zeche, südlich des
 Wetterkanals, darum der Stollen vom Schachttor an der Hängebank). `Boersenbau` (`markt/boersenbau.gd`, erbt `Zechenbau`) baut sie für
 `Nebenraeume._markt`: Käfig „die Grube“ mit Tribünen, drei Buden aus Grubenwagen (`BUDEN`: Ware, Bajo, Aufträge, je ein Kaufpunkt auf
@@ -325,5 +325,11 @@ denselben Kurs), Bar (ein Drink bis zum Ende der nächsten Welle über `sprint_f
 (`Waffe.uebertakt` 0–3 über Stufe X, `uebertakt_setzen`, platzt = zurück auf `UEBERTAKT_FALL`) und das Kopfgeld für die nächste
 Welle (Steckbrief je Welle, Pfand). Tests würfeln nicht (`werk.wurf_fest`). Die Kämpfe in der Grube führt der `Grubenkampf`
 (`markt/grubenkampf.gd`, `boerse.kampf`): je Welle zwei Figuren ohne Verstand aus `ZombieKoerper.laden` (keine Zombies der Regie),
-Quoten aus `Boerse.GRUBE_KAEMPFER`, gesetzt wird am Wettstand in Schritten, die Glocke startet (`laeuten`). Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse toruhr=45`
+Quoten aus `Boerse.GRUBE_KAEMPFER`, gesetzt wird am Wettstand in Schritten, die Glocke startet (`laeuten`). Hinter der Tresortür (Westwand) liegt Bajos Spielsaal (`markt/spielsaal/`, Räume `tresorgang` und
+`spielsaal`, beide mit `kammer = "markt"`): `Saalbau` (`boerse.saal`, erbt `Zechenbau`) stellt `Tresortuer`, Poker- und
+Blackjack-Tisch mit `Geber` (Zombie, Kopf folgt dem Spieler) und die Geräte `Grubenrad`, `Druckkessel`, `Schmuggelaufzug` auf
+(Zahlen ohne Szene in `Saalplan`, je Gerät Hausvorteil, `teste_saalplan`; Tests würfeln nicht über `wurf_fest`). Bajos Casino-Menü
+hat nur noch Blackjack (`nebenraeume.casino` ist der Kaufpunkt am Blackjack-Tisch). Modelle `blender/bunker/spielsaal.py`, Klänge
+`klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1`.
+Sichtkontrolle: `foto.gd boerse=halle|tor|grube|buden|stuhl|kopfgeld|tresor|sued|bar|wechsel|presse toruhr=45`
 (im Kompatibilitäts-Renderer reichen die Lampen je Objekt nicht: fürs Foto `rendering/limits/opengl/max_lights_per_object=48` in einer `override.cfg`).

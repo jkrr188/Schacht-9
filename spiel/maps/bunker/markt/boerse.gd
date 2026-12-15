@@ -134,11 +134,9 @@ const SCHLUESSEL_WERT := 2
 const SCHLUESSEL_FUNDE := 5
 const HINTERZIMMER := 8
 
-## Casino: gesetzt wird nur in Rohkristallen, jedes Spiel zahlt im Schnitt weniger aus, als es kostet.
+## Casino: gesetzt wird nur in Rohkristallen, jedes Spiel zahlt im Schnitt weniger aus, als es kostet. Grubenrad,
+## Druckkessel und Kiste stehen als Geräte im Spielsaal (Saalplan).
 const BLACKJACK_EINSATZ := 2      ## Gewinn das Doppelte, Gleichstand zurück (die Bank zieht nach dem Spieler)
-const FARBE_EINSATZ := 4
-const FARBE_GEWINN := 7           ## halbe Chance: im Schnitt 3,5 für 4
-const KISTE_EINSATZ := 2          ## Inhalt 1, 2 oder 5 (Handel.kiste): im Schnitt 1,64
 
 
 ## Steckbrief, der für diese Welle aushängt.

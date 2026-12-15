@@ -257,12 +257,17 @@ func _nebenher() -> bool:
 	if b.nebenraeume._im_markt(ort):
 		kapitel = "KLUB 09"
 		titel = txt("Bajo am Tresen", "Bajo at the bar")
-		hinweis = txt("Handel & Jobs · Karten am Tisch", "Trade & jobs · cards at the table")
+		hinweis = txt("Handel & Jobs · Spielsaal hinter dem Tresor", "Trade & jobs · gaming hall behind the vault")
 		ziel = b.nebenraeume.tresen.global_position
 		if b.spieler.kaufpunkt == b.nebenraeume.casino:
 			ziel = b.nebenraeume.casino.global_position
 			titel = txt("Am Kartentisch", "At the card table")
-			hinweis = txt("Vier Spiele", "Four games")
+			hinweis = txt("Blackjack · gegen die Bank", "Blackjack · against the house")
+		elif b.nebenraeume.im_saal(ort):
+			kapitel = txt("BAJOS SPIELSAAL", "BAJO'S GAMING HALL")
+			titel = txt("Spieltische", "Gaming tables")
+			hinweis = txt("Grubenrad · Druckkessel · Schmuggelaufzug · Blackjack", "Mine wheel · pressure boiler · smuggler's lift · blackjack")
+			ziel = b.nebenraeume.casino.global_position if b.nebenraeume.casino else ort
 		elif k.auftrag >= 0 and k.stand >= 6:
 			hinweis = k.jobtext()
 		if fokus == 1 or b.regie.ausfahrt:
@@ -273,7 +278,7 @@ func _nebenher() -> bool:
 	if b.anker.has("salontisch") and b.anker.salontisch.aktiv and ort.distance_to(b.anker.salontisch.position) < 5:
 		kapitel = "KLUB 09   /   21"
 		titel = txt("Am Tisch", "At the table")
-		hinweis = txt("Vier Spiele", "Four games")
+		hinweis = txt("Blackjack · gegen die Bank", "Blackjack · against the house")
 		ziel = b.anker.salontisch.position
 		return true
 	if b.spieler.kaufpunkt and b.spieler.kaufpunkt in netz.punkte:

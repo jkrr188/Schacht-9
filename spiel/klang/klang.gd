@@ -210,6 +210,22 @@ static func ruest(art: String) -> AudioStream:
 	return strom
 
 
+## Bajos Spielsaal (Saalklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet. Schleifen
+## (Saalklang.SCHLEIFEN) laufen rund.
+static func saal(art: String) -> AudioStream:
+	var schluessel := StringName("saal_" + art)
+	if not _cache.has(schluessel):
+		var datei := datei_unter(Saalklang.pfad(art)) as AudioStreamWAV
+		var strom: AudioStreamWAV = datei if datei != null else Saalklang.rechnen(art)
+		if art in Saalklang.SCHLEIFEN:
+			strom = strom.duplicate()
+			strom.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			strom.loop_begin = 0
+			strom.loop_end = int(float(Saalklang.ARTEN[art]) * strom.mix_rate)
+		_cache[schluessel] = strom
+	return _cache[schluessel]
+
+
 ## Geheimquest „Die letzte Schicht“ (Questklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet.
 static func quest(art: String) -> AudioStream:
 	var strom := datei_unter(Questklang.pfad(art))

@@ -37,9 +37,6 @@ var lieferung := -1
 var post: Kaufpunkt
 var ziel := Vector3.INF
 var ort := Vector3.ZERO
-var einsatz := 0
-var druckzeit := 0.0
-var grenze := 0.0
 var a := Auslage.new(1.0)
 var schleier := ColorRect.new()
 var bau := VBoxContainer.new()
@@ -54,7 +51,6 @@ var knoepfe := HBoxContainer.new()
 var spruch := ""
 var fokus_titel := ""
 var ergebnis := {}
-var uhr: Auslage.Druckuhr
 
 
 func starten(welt: Bunker) -> void:
@@ -161,7 +157,6 @@ func zu() -> void:
 	schleier.hide()
 	set_process(false)
 	seite = ""
-	uhr = null
 	griffe.aktion = ""
 	if not b.regie.vorbei and not b.spieler.tot:
 		Steuerung.fangen()
@@ -194,7 +189,6 @@ func _leeren() -> void:
 	for kind in liste.get_children()+reiter.get_children()+knoepfe.get_children()+boerse.get_children():
 		kind.get_parent().remove_child(kind)
 		kind.queue_free()
-	uhr = null
 	rollen.scroll_vertical = 0
 	reiter.hide()
 	linie.show()
@@ -720,15 +714,9 @@ func _casino() -> void:
 	if not hand.is_empty():
 		_blackjack()
 		return
-	if einsatz > 0:
-		_zeiger()
-		return
-	_seite("Casino",tr("Die Bank gewinnt. Meistens."))
-	var g := _gitter(4)
-	var spiele := [["Blackjack",tr("Näher an 21 als die Bank"),"karte",Auslage.KNOCHEN,[_k(Boerse.BLACKJACK_EINSATZ)],[_k(2*Boerse.BLACKJACK_EINSATZ)],b.schicht.kristalle < Boerse.BLACKJACK_EINSATZ,_geben],
-		["Rot oder Schwarz",tr("Eine Karte, halbe Chance"),"rad",Color("c84a35"),[_k(Boerse.FARBE_EINSATZ)],[_k(Boerse.FARBE_GEWINN)],b.schicht.kristalle < Boerse.FARBE_EINSATZ,_farben],
-		["Versiegelte Kiste",tr("Meist 1, oft 2, selten 5 Rohkristalle"),"kiste",Auslage.MESSING,[_k(Boerse.KISTE_EINSATZ)],[_k("1–5")],b.schicht.kristalle < Boerse.KISTE_EINSATZ,_kiste],
-		["Grubendruck",tr("Ablassen, bevor es knallt"),"druck",Auslage.KNOCHEN,[_k(1)],[_k("1–4")],b.schicht.kristalle < 1,_druck]]
+	_seite("Casino",tr("Grubenrad, Druckkessel und versiegelte Kisten stehen nebenan im Saal."))
+	var g := _gitter(1)
+	var spiele := [["Blackjack",tr("Näher an 21 als die Bank"),"karte",Auslage.KNOCHEN,[_k(Boerse.BLACKJACK_EINSATZ)],[_k(2*Boerse.BLACKJACK_EINSATZ)],b.schicht.kristalle < Boerse.BLACKJACK_EINSATZ,_geben]]
 	for s: Array in spiele:
 		var k := a.karte(s[0],s[1],s[2],s[3],a.tausch(s[4],s[5],s[6],"",""),true,"",s[6])
 		_verbinden(k,s[7])
@@ -748,25 +736,6 @@ func _ergebnis() -> void:
 		"blackjack":
 			reihe.add_child(_blatt(tr("Bank · %d") % Regeln.wert(ergebnis.bank),ergebnis.bank,false,70))
 			reihe.add_child(_blatt(tr("Du · %d") % Regeln.wert(ergebnis.hand),ergebnis.hand,false,70))
-		"farbe":
-			var karte := Auslage.Spielkarte.new(1,0 if ergebnis.karte == 0 else 2,a.px(70))
-			reihe.add_child(karte)
-			reihe.add_child(_ansage(tr("Rot") if ergebnis.karte == 0 else tr("Schwarz"),ergebnis.karte == ergebnis.wahl))
-		"kiste":
-			reihe.add_child(a.bild("kiste",Auslage.MESSING,70))
-			for i in int(ergebnis.fund):
-				reihe.add_child(a.bild("kristall",Auslage.KRISTALL,46))
-		"druck":
-			var u := Auslage.Druckuhr.new(a.px(170))
-			u.wert = ergebnis.wert
-			reihe.add_child(u)
-			reihe.add_child(_ansage(tr("Überdruck") if ergebnis.platzt else "+%d" % ergebnis.n,not ergebnis.platzt))
-
-
-func _ansage(text: String, gut: bool) -> Label:
-	var l := a.text(text,30,Auslage.KRIEGT if gut else Color("ff8a70"))
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return l
 
 
 ## Grüner Filz als Spieltisch.
@@ -854,85 +823,9 @@ func _halten() -> void:
 	menue("casino",text,gewinn > 0)
 
 
-func _farben() -> void:
-	seite = "casino"
-	_seite("Rot oder Schwarz",tr("Farbe wählen · %d Rohkristalle Einsatz") % Boerse.FARBE_EINSATZ,"",true)
-	var g := _gitter(2)
-	for i in 2:
-		var k := a.karte(["Rot","Schwarz"][i],"",["rot","schwarz"][i],[Color("e0483a"),Auslage.KNOCHEN][i],a.tausch([_k(Boerse.FARBE_EINSATZ)],[_k(Boerse.FARBE_GEWINN)],
-			b.schicht.kristalle < Boerse.FARBE_EINSATZ,"",""),true)
-		_verbinden(k,_farbe.bind(i))
-		g.add_child(k)
-	_fokus()
-
-
-func _farbe(i: int) -> void:
-	if not b.schicht.kristall_ausgeben(Boerse.FARBE_EINSATZ):
-		menue("casino",tr("Zu wenig Rohkristalle"),false)
-		return
-	var karte := los.randi_range(0,1)
-	if karte == i:
-		b.schicht.kristall_nehmen(Boerse.FARBE_GEWINN)
-	ergebnis = {"art": "farbe", "karte": karte, "wahl": i}
-	menue("casino",(tr("Rot") if karte==0 else tr("Schwarz"))+" · %d ◆" % (Boerse.FARBE_GEWINN if karte==i else 0),karte == i)
-
-
-func _kiste() -> void:
-	if not b.schicht.kristall_ausgeben(Boerse.KISTE_EINSATZ):
-		menue("casino",tr("Zu wenig Rohkristalle"),false)
-		return
-	var n := los.randi_range(1,100)
-	var fund := Regeln.kiste(n)
-	b.schicht.kristall_nehmen(fund)
-	ergebnis = {"art": "kiste", "fund": fund}
-	menue("casino",tr("Schmuggelkiste · %d Rohkristalle") % fund,fund > 1)
-
-
-func _druck() -> void:
-	if not b.schicht.kristall_ausgeben(1):
-		menue("casino",tr("Zu wenig Rohkristalle"),false)
-		return
-	einsatz = 1
-	druckzeit = 0
-	grenze = los.randf_range(4.7,7.2)
-	menue("casino")
-
-
-func _zeiger() -> void:
-	_seite("Grubendruck",tr("Ablassen, bevor es knallt. Ab 65 % gibt es 2, ab 90 % 4 Kristalle."))
-	var mitte := CenterContainer.new()
-	liste.add_child(mitte)
-	uhr = Auslage.Druckuhr.new(a.px(360))
-	mitte.add_child(uhr)
-	var r := _reihe()
-	var ab := a.knopf("Druck ablassen","druck",Auslage.KNOCHEN,false,24,320)
-	_verbinden(ab,_stopp)
-	r.add_child(ab)
-	set_process(true)
-
-
 func _process(delta: float) -> void:
 	if seite == "maschine":
 		griffe.tick(delta)
-		return
-	druckzeit += delta
-	if druckzeit >= grenze:
-		einsatz = 0
-		ergebnis = {"art": "druck", "wert": Regeln.druck(druckzeit,6.8)/100.0, "platzt": true, "n": 0}
-		menue("casino",tr("Überdruck · Kristall verloren"),false)
-	elif uhr:
-		uhr.wert = Regeln.druck(druckzeit,6.8)/100.0
-		uhr.zittern = los.randf_range(-1.0,1.0)*0.06*pow(uhr.wert,3.0)
-		uhr.queue_redraw()
-
-
-func _stopp() -> void:
-	var wert := Regeln.druck(druckzeit,6.8)
-	einsatz = 0
-	var n := 4 if wert >= 90 else (2 if wert>=65 else 1)
-	b.schicht.kristall_nehmen(n)
-	ergebnis = {"art": "druck", "wert": wert/100.0, "platzt": false, "n": n}
-	menue("casino",tr("Auszahlung · %d Rohkristalle") % n)
 
 
 func _nullmarkt() -> void:

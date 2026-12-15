@@ -255,6 +255,10 @@ const RAEUME_ROH := [
 	{"name": "zugang_gold", "bereich": SALON, "etage": 2, "rechteck": Rect2(38, 7.5, 2, 2), "hoehe": 2.8, "boden": "marmor", "linien": false, "kammer": "gold", "gang": true},
 	{"name": "gold", "bereich": SALON, "etage": 2, "rechteck": Rect2(40, 5.5, 6, 6), "hoehe": 4.0, "boden": "marmor", "linien": false, "kammer": "gold"},
 	{"name": "markt", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-9, 18.6, 18, 14), "boden_y": 3.2, "hoehe": 7.6, "boden": "ziegel", "linien": false, "kammer": "markt"},
+	# Bajos Spielsaal im alten Lohntresor (markt/spielsaal/): hinter der Tresortür in der Westwand der Halle, südlich der
+	# Wetterwarte. Der Tresorgang berührt Halle und Saal, sonst nichts: So entstehen genau diese zwei Durchgänge.
+	{"name": "tresorgang", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-10.5, 29.5, 1.5, 2.2), "boden_y": 3.2, "hoehe": 3.0, "boden": "stahl", "linien": false, "kammer": "markt", "gang": true},
+	{"name": "spielsaal", "bereich": HAENGEBANK, "etage": 1, "rechteck": Rect2(-22.5, 28.5, 12, 9), "boden_y": 3.2, "hoehe": 4.6, "boden": "kachel", "linien": false, "kammer": "markt"},
 ]
 
 ## Preise steigen mit dem Weg um den Ring: die ersten Stationen neben der Schachthalle sind billig, Alter Stollen, Krater

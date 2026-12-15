@@ -187,12 +187,33 @@ Die Menüs zeigen jeden Handel als Karte: links in Rot, was man gibt, rechts in 
 trotzdem und Bajo sagt, was fehlt. Oben stehen die Börse und Bajos Satz, darunter die Reiter Handel, Waren, Aufträge und
 Hinterzimmer (mit Schloss unter zwei Sternen), unten die letzte Abrechnung mit Münzen (−2 Kristalle, +550 Punkte). Waren tragen
 ihr Siegel als Stempel: 09 echt, 90 gefälscht. Im Casino liegen Blackjack-Karten auf grünem Filz, nach der Runde bleibt das Blatt
-liegen; der Grubendruck hat eine Druckuhr (grün bis 65 %, orange bis 90 %, dann rot), deren Zeiger mit dem Druck zittert.
+liegen.
 Bausteine in `markt/auslage.gd` (Münzen, Karten, Knöpfe, Reiter, Spielkarten, Druckuhr), die Bilder zeichnet
 `markt/marktbilder.gd` nur aus Linien und Flächen. Die Handgriffe der Maschinen nutzen dieselbe Tafel als Liste.
 
 Für Fotos mit `spiel/tests/foto.gd` gibt es `markt=schieber`, `markt=tausch`, `markt=waren`, `markt=jobs`, `markt=tauschtisch`,
-`markt=hinterzimmer`, `markt=casino`, `markt=blackjack`, `markt=runde`, `markt=farben` und `markt=druck`.
+`markt=hinterzimmer`, `markt=casino`, `markt=blackjack` und `markt=runde`.
+
+### Bajos Spielsaal
+
+Hinter der Tresortür in der Westwand der Tiefen Börse liegt der alte Lohntresor, heute Bajos Spielsaal (Raum `spielsaal`,
+12 × 9 Rohmaß, über den kurzen Gang `tresorgang` mit der Halle verbunden). Die Tür öffnet sich mit dem Handrad und bleibt offen;
+außerhalb des Wellenmodus heißt es „Geschlossene Gesellschaft“. Gebaut von `Saalbau` (`markt/spielsaal/saalbau.gd`, erbt
+`Zechenbau`, aufgerufen von `Boersenbau._tresor`), Zahlen ohne Szene in `Saalplan`, Modelle in `blender/bunker/spielsaal.py`,
+Klänge in `klang/saalklang.gd` (`backen.gd -- saal`).
+
+- Pokertisch mit vier Clubsesseln, Zombie-Geber (`Geber`: Kopf folgt dem nächsten Spieler) und zwei Stammgästen. Gespielt wird
+  ab dem nächsten Schritt (Paket 8, Teil 2).
+- Blackjack-Tisch mit eigenem Geber; bis zum echten Tisch öffnet er Bajos Casino-Menü (nur noch Blackjack).
+- `Grubenrad` an der Nordwand: Kristalle in die Mulden Rot, Grün, Schwarz legen (Stufen 1–20), Hebel wirft an. 20 Felder,
+  Rot/Schwarz zahlen doppelt, Grün neunfach (Erwartung 0,9).
+- `Druckkessel`: Einsatz wählen, Hahn auf, der Druck steigt; rechtzeitig ablassen zahlt ×0,5 bis ×3,8, wer zu lange wartet,
+  verliert den Einsatz (Dampf, lockt Zombies). Beste Strategie unter 0,92.
+- `Schmuggelaufzug` in der Westwand: Kiste bestellen, sie kommt versiegelt hoch und enthält halb, gleich oder zweieinhalbfach
+  (Erwartung 0,82).
+
+Jedes Gerät hat Hausvorteil, Einsatz 1–20 Kristalle, keine Punkte (siehe `teste_saalplan`). Tests würfeln nicht (`wurf_fest`).
+Sichtkontrolle: `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1`.
 
 ### Rundgang durch den Bunker
 
@@ -204,7 +225,7 @@ Im Wellenmodus zeigt der Grubenplan die Notrufstationen im geöffneten Teil der 
 | Mirza | Wagenhalle, Grubenwehr, Markscheiderei, Fernmeldezentrale | Ein Universalschlüssel |
 | Vera | Konferenzsaal, Bibliothek, Speisesaal, Privatlabor | 3500 Punkte |
 
-Bei der Ankunft im Klub zum Tresen gehen und auf Bajo schauen. Die Medizin steht separat rechts. Für das Casino auf den Filz des runden Tischs schauen. Auch der geheime Tisch beim Salon öffnet die vier Spiele, sobald der einmalige Pot eingesammelt ist. Blackjack und Grubendruck lassen sich nach Schließen des Menüs am Tisch fortsetzen.
+Bei der Ankunft im Klub zum Tresen gehen und auf Bajo schauen. Die Medizin steht separat rechts. Blackjack und die Glücksspiel-Geräte stehen im Spielsaal hinter der Tresortür. Auch der geheime Tisch beim Salon öffnet Blackjack, sobald der einmalige Pot eingesammelt ist. Blackjack lässt sich nach Schließen des Menüs am Tisch fortsetzen.
 
 Der Test `nebenraeume_allein` prüft die Blickauswahl am Tresen und Tisch, die Fenstergrenzen, Mausklicks bei zwei Auflösungen und die einmaligen Belohnungen im Notnetz.
 
