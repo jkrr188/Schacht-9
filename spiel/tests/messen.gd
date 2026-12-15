@@ -7,12 +7,16 @@ extends SceneTree
 ##         [raumschlaf=aus]   (alle Räume wach lassen, zum Vergleich mit dem Raumschlaf: sonst ruhen Räume, die mehr als
 ##                             einen Raum vom Spieler entfernt sind, und alles auf anderen Etagen)
 ##         [alt=1]            (Kantenglättung, Spiegelungen, Nebel wie vor Dezember 2026: Grafik.wie_frueher)
+##         [kosten=1]         (auf Ultra: was jeder Effekt kostet; an jedem Blickpunkt wird ein Effekt nach dem anderen
+##                             abgeschaltet bzw. ersetzt und gemessen, wie viel Bildzeit das spart, am Ende im Mittel)
+##         [aufloesung=0.9]   (3D-Auflösung wie in den Einstellungen: 1, 0.9, 0.8 oder 0.67)
 ##         [fotos=/ordner]    (nach jeder Messung ein Bild <stufe>-<ansicht>.png, zum Vergleich zweier Läufe)
 ## Mit --gpu-profile (macht messen.py) druckt Godot jedes Bild die Zeit jedes Arbeitsschritts; die Zeilen
 ## „MESSUNG …“ grenzen ab, welche Bilder zu welcher Stufe und Ansicht gehören.
 ## Stufen: 0 Ultra, 1 Hoch, 2 Mittel, 3 Leistung (siehe Grafik).
 
-## Blickpunkte im Rohmaß des Grundrisses (x, z, Blickrichtung: 0 = Norden, 90 = Westen, -90 = Osten, 180 = Süden)
+## Blickpunkte im Rohmaß des Grundrisses (x, z, Blickrichtung: 0 = Norden, 90 = Westen, -90 = Osten, 180 = Süden,
+## Etage: ohne = Kristallgrube, 1 = Zeche, 2 = Chefetage)
 const ANSICHTEN := {
 	"halle": [0.0, 9.0, 0.0],
 	"brecher": [-16.0, 5.0, 90.0],
@@ -21,7 +25,15 @@ const ANSICHTEN := {
 	"turbine": [33.0, 37.5, 180.0],
 	"reaktor": [0.0, 46.5, 180.0],
 	"krater": [0.0, 15.2, 180.0],       # vom Balkon der Schachthalle: der ganze Krater im Bild
+	"lohnhalle": [0.0, -8.0, 0.0, 1],
+	"leitstand": [14.0, -3.0, -90.0, 1],
+	"bibliothek": [-12.5, 24.0, 90.0, 2],   # die Chefetage zeichnet am meisten (Bücher, Regale)
+	"direktion": [0.0, 29.0, 180.0, 2],
 }
+
+## Was kosten=1 an jedem Blickpunkt abschaltet oder ersetzt (Name → Art), siehe _variante.
+const VARIANTEN := ["ohne SDFGI", "ohne SSIL", "ohne SSR", "ohne SSAO", "ohne Nebel", "ohne Glow", "ohne Schatten",
+	"Schatten weich niedrig", "ohne MSAA (nur SMAA)", "TAA statt MSAA+SMAA", "3D 90 % (FSR 1)", "3D 80 % (FSR 1)"]
 
 
 func _init() -> void:
@@ -63,14 +75,17 @@ func _init() -> void:
 	print("Auflösung %s, Renderer %s, Ladezeit Bunker %.1f s" % [root.get_visible_rect().size,
 		RenderingServer.get_current_rendering_driver_name(), ladezeit])
 	Grafik.wie_frueher = wahl.has("alt")
+	Grafik.aufloesung = float(wahl.get("aufloesung", "1.0"))
 	var tabelle: Array[String] = []
+	var ersparnis := {}   ## Variante → [Summe GPU, Summe Bild, Anzahl] (kosten=1)
 	for stufe in stufen:
 		Steuerung.grafik_stufe = stufe
 		Grafik.anwenden(self, stufe)
 		var summe := [0.0, 0.0, 0.0, 0.0]
 		for name in namen:
 			var o: Array = ANSICHTEN[name]
-			var ort := BunkerPlan.strecken(Vector3(o[0], 0.05, o[1]))
+			var etage: int = o[3] if o.size() > 3 else 0
+			var ort := BunkerPlan.strecken(Vector3(o[0], etage * BunkerPlan.ETAGE_HOEHE + 0.05, o[1]), etage)
 			spieler.global_position = ort
 			spieler.velocity = Vector3.ZERO
 			spieler.reset_physics_interpolation()
@@ -104,16 +119,89 @@ func _init() -> void:
 			tabelle.append(zeile)
 			summe[0] += bild
 			summe[1] += gpu / bilder
+			if wahl.has("kosten") and stufe == Grafik.ULTRA:
+				for z in horde:
+					z.process_mode = Node.PROCESS_MODE_DISABLED   # stehen bleiben, sonst stehen sie bald vor der Kamera
+				for v: String in VARIANTEN:
+					_variante(v, true)
+					await _warten(v)
+					var m := await _miss(bilder / 2)
+					_variante(v, false)
+					await _warten(v)
+					var spar := [gpu / bilder - m[1], bild - m[0]]
+					var e: Array = ersparnis.get(v, [0.0, 0.0, 0])
+					ersparnis[v] = [e[0] + spar[0], e[1] + spar[1], e[2] + 1]
+					var k := "  %-24s spart GPU %5.2f ms, Bild %5.2f ms   (%s)" % [v, spar[0], spar[1], name]
+					print(k)
+					tabelle.append(k)
 			for z in horde:
 				z.queue_free()
 		var n := float(namen.size())
 		var schnitt := "%-8s %-10s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms" % [Grafik.NAMEN[stufe], "SCHNITT", summe[0] / n, 1000.0 * n / summe[0], summe[1] / n]
 		print(schnitt)
 		tabelle.append(schnitt)
+	if not ersparnis.is_empty():
+		tabelle.append("\nUltra: was jeder Effekt im Mittel aller Blickpunkte kostet (spart = so viel schneller ohne ihn)")
+		var reihen := ersparnis.keys()
+		reihen.sort_custom(func(a: String, b: String) -> bool: return ersparnis[a][0] > ersparnis[b][0])
+		for v: String in reihen:
+			var e: Array = ersparnis[v]
+			tabelle.append("  %-24s spart GPU %5.2f ms, Bild %5.2f ms" % [v, e[0] / e[2], e[1] / e[2]])
 	print("\n--- Ergebnis ---")
 	for z in tabelle:
 		print(z)
 	quit()
+
+
+## Eine Variante für kosten=1 setzen (an) oder Ultra wiederherstellen (aus).
+func _variante(v: String, an: bool) -> void:
+	var welt := get_first_node_in_group(Grafik.GRUPPE_UMGEBUNG) as WorldEnvironment
+	var u := welt.environment
+	if not an:
+		RenderingServer.positional_soft_shadow_filter_set_quality(
+			ProjectSettings.get_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality"))
+		root.use_taa = false
+		u.glow_enabled = true
+		Grafik.anwenden(self, Grafik.ULTRA)
+		return
+	match v:
+		"ohne SDFGI": u.sdfgi_enabled = false
+		"ohne SSIL": u.ssil_enabled = false
+		"ohne SSR": u.ssr_enabled = false
+		"ohne SSAO": u.ssao_enabled = false
+		"ohne Nebel": u.volumetric_fog_enabled = false
+		"ohne Glow": u.glow_enabled = false
+		"ohne Schatten":
+			for l in get_nodes_in_group(Grafik.GRUPPE_SCHATTEN):
+				(l as Light3D).shadow_enabled = false
+		"Schatten weich niedrig":
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+		"ohne MSAA (nur SMAA)": root.msaa_3d = Viewport.MSAA_DISABLED
+		"TAA statt MSAA+SMAA":
+			root.msaa_3d = Viewport.MSAA_DISABLED
+			root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			root.use_taa = true
+		"3D 90 % (FSR 1)", "3D 80 % (FSR 1)":
+			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			root.scaling_3d_scale = 0.9 if v.begins_with("3D 90") else 0.8
+
+
+## Nach einer Variante einschwingen: Wer die globale Beleuchtung oder die Auflösung umstellt, baut SDFGI neu auf.
+func _warten(v: String) -> void:
+	var bilder := 90 if v == "ohne SDFGI" or v.begins_with("3D") else 20
+	for i in bilder:
+		await process_frame
+
+
+## Mittlere Bildzeit und GPU-Zeit über so viele Bilder: [Bild, GPU] in ms.
+func _miss(bilder: int) -> Array:
+	var ansicht := root.get_viewport_rid()
+	var gpu := 0.0
+	var start := Time.get_ticks_usec()
+	for i in bilder:
+		await process_frame
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(ansicht)
+	return [(Time.get_ticks_usec() - start) / 1000.0 / bilder, gpu / bilder]
 
 
 ## Welche Bereiche gerade Lampen an haben (Lichtblick), als Anfangsbuchstaben.

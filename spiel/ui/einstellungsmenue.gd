@@ -14,6 +14,7 @@ var regler := {}                 ## Name → HSlider (maus, visier, pad, sichtfe
 var werte := {}                  ## Name → Label rechts neben dem Regler
 var stufen: Array[Button] = []   ## Grafikstufen
 var grenzen: Array[Button] = []  ## Bildratengrenze
+var aufloesungen: Array[Button] = []  ## 3D-Auflösung (Grafik.AUFLOESUNGEN)
 var schalter := {}               ## Name → Button (umkehren, zielhilfe, vollbild, vsync, messwerte)
 var sprachen: Array[Button] = [] ## Deutsch / English (Sprache.SPRACHEN)
 var zurueck: Button
@@ -69,6 +70,12 @@ func _ready() -> void:
 	_abschnitt(rechts, "Grafik")
 	rechts.add_child(_text("Stufe", 18, Color(KNOCHEN, 0.6)))
 	stufen = _wahl(rechts, Grafik.NAMEN, Steuerung.grafik_stufe, _grafik, 128)
+	rechts.add_child(UiStil.abstand(6 * _k))
+	rechts.add_child(_text("3D-Auflösung (HUD bleibt scharf)", 18, Color(KNOCHEN, 0.6)))
+	var anteile := []
+	for a: float in Grafik.AUFLOESUNGEN:
+		anteile.append("%d %%" % roundi(a * 100.0))
+	aufloesungen = _wahl(rechts, anteile, Grafik.AUFLOESUNGEN.find(Einstellungen.aufloesung), _aufloesung, 100)
 	rechts.add_child(UiStil.abstand(6 * _k))
 	rechts.add_child(_text("Bildratengrenze", 18, Color(KNOCHEN, 0.6)))
 	var namen := []
@@ -165,6 +172,7 @@ func zuruecksetzen() -> void:
 	for bus: String in Einstellungen.BUSSE:
 		Einstellungen.setze_lautstaerke(bus, 1.0)
 	Einstellungen.setze_bildrate(0)
+	Einstellungen.setze_aufloesung(1.0)
 	Einstellungen.setze_vsync(false)
 	Steuerung.setze_grafik(Grafik.HOCH)
 	_geaendert = true
@@ -230,6 +238,12 @@ func _grafik(stufe: int) -> void:
 	_zeigen()
 
 
+func _aufloesung(i: int) -> void:
+	Einstellungen.setze_aufloesung(Grafik.AUFLOESUNGEN[i])
+	_geaendert = true
+	_zeigen()
+
+
 func _grenze(i: int) -> void:
 	Einstellungen.setze_bildrate(Einstellungen.GRENZEN[i])
 	_geaendert = true
@@ -281,6 +295,8 @@ func _zeigen() -> void:
 		stufen[i].set_pressed_no_signal(i == Steuerung.grafik_stufe)
 	for i in grenzen.size():
 		grenzen[i].set_pressed_no_signal(Einstellungen.GRENZEN[i] == Einstellungen.bildrate)
+	for i in aufloesungen.size():
+		aufloesungen[i].set_pressed_no_signal(is_equal_approx(Grafik.AUFLOESUNGEN[i], Einstellungen.aufloesung))
 	(schalter.bodycam as Button).set_pressed_no_signal(Einstellungen.bodycam)
 	(schalter.visierrand as Button).set_pressed_no_signal(Einstellungen.visier)
 	(schalter.umkehren as Button).set_pressed_no_signal(Steuerung.blick_umkehren)

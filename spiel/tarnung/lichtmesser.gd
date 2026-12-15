@@ -8,14 +8,13 @@ const TAKT := 0.1                ## Sekunden zwischen zwei Messungen
 const STRAHLEN := 6              ## so viele der hellsten Lampen werden auf Schatten geprüft
 const STREU := 0.12              ## verdeckte Lampen tragen noch so viel bei (Streulicht von Wänden)
 const MIN_BEITRAG := 0.004       ## schwächere Lampen zählen nicht
-const NEU_SUCHEN := 4.0          ## Sekunden, nach denen die Lampen neu eingesammelt werden
 const MASKE_WELT := 1
 
 ## Optional: Render-Ebene an einem Ort. Lampen, die diese Ebene nicht beleuchten, zählen dort nicht
 ## (im Bunker leuchtet jede Lampe nur in ihrem Bereich, siehe Bunker.ebene_von). 0 = keine Einschränkung.
 var ebene_bei: Callable
 var lampen: Array[Light3D] = []
-var _suchen := 0.0
+var _gesucht := false   ## einmal die ganze Map durchsucht; danach meldet der Baum neue und entfernte Lampen
 
 
 ## Abklingen über die Entfernung, wie Godot es für Punkt- und Kegellichter rechnet.
@@ -58,25 +57,56 @@ static func beitrag(l: Light3D, ort: Vector3) -> float:
 	return 0.0
 
 
+## Sammelt alle Lampen der Map einmal ein. Danach hält der Baum die Liste aktuell (node_added/node_removed): Die Map
+## alle paar Sekunden ganz zu durchsuchen (fast 20.000 Knoten) kostete im Bunker jedes Mal ein spürbares Ruckeln.
 func neu_suchen() -> void:
 	lampen.clear()
 	var wurzel := get_tree().current_scene if is_inside_tree() else null
 	if wurzel == null:
 		return
-	var traeger := get_parent()
 	for n in wurzel.find_children("*", "Light3D", true, false):
-		# eigene Lichter (Mündungsfeuer) zählen nicht, Schüsse verraten den Spieler ohnehin
-		if traeger and traeger.is_ancestor_of(n):
-			continue
-		lampen.append(n as Light3D)
-	_suchen = NEU_SUCHEN
+		if _zaehlt(n):
+			lampen.append(n as Light3D)
+	_gesucht = true
+	var baum := get_tree()
+	if not baum.node_added.is_connected(_neu):
+		baum.node_added.connect(_neu)
+		baum.node_removed.connect(_weg)
+
+
+## Eigene Lichter (Mündungsfeuer, Kopflampe) zählen nicht, Schüsse verraten den Spieler ohnehin.
+func _zaehlt(n: Node) -> bool:
+	if not n is Light3D:
+		return false
+	var traeger := get_parent()
+	return not (traeger and traeger.is_ancestor_of(n))
+
+
+func _neu(n: Node) -> void:
+	if n is Light3D and _zaehlt(n):
+		var wurzel := get_tree().current_scene
+		if wurzel and wurzel.is_ancestor_of(n) and not lampen.has(n):
+			lampen.append(n as Light3D)
+
+
+func _weg(n: Node) -> void:
+	if n is Light3D:
+		lampen.erase(n)
+
+
+func _exit_tree() -> void:
+	var baum := get_tree()
+	if baum.node_added.is_connected(_neu):
+		baum.node_added.disconnect(_neu)
+		baum.node_removed.disconnect(_weg)
+	_gesucht = false
 
 
 ## Helligkeit als Mittel über die Punkte (z. B. Hüfte und Kopf).
 func messen(punkte: Array[Vector3]) -> float:
 	if punkte.is_empty() or not is_inside_tree():
 		return 0.0
-	if _suchen <= 0.0 or lampen.is_empty():
+	if not _gesucht:
 		neu_suchen()
 	var mitte := Vector3.ZERO
 	for p in punkte:
@@ -122,6 +152,3 @@ static func _frei(raum: PhysicsDirectSpaceState3D, l: Light3D, p: Vector3) -> bo
 	var abfrage := PhysicsRayQueryParameters3D.create(von, p, MASKE_WELT)
 	return raum.intersect_ray(abfrage).is_empty()
 
-
-func _process(delta: float) -> void:
-	_suchen -= delta

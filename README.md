@@ -417,6 +417,11 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   bleiben immer stehen. Den Raumgraphen dafür liefert `BunkerPlan.abstand`. Die Werkstoffe (`Stoffe`) rechnen jede
   Rauschtextur und jedes Paneelmuster nur einmal und die Rauschbilder parallel, so lädt der Bunker in wenigen Sekunden.
   Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln), zum Vergleich `raumschlaf=aus`.
+  `python3 messen.py stufen=0 kosten=1` misst auf Ultra an elf Blickpunkten (alle drei Etagen), was jeder Effekt kostet
+  (SDFGI, SSIL, Spiegelungen, Nebel, Schatten, MSAA) und was TAA oder 90 %/80 % 3D-Auflösung sparen würden.
+  Die Einstellung **3D-Auflösung** (100/90/80/67 %) rechnet das 3D-Bild kleiner und mit FSR 1 hoch, das HUD bleibt scharf
+  (`Grafik.AUFLOESUNGEN`). Die globale Beleuchtung hat im Bunker drei Stufen (reicht rund 50 m weit). Der Lichtmesser
+  des Spielers durchsucht die Map nur einmal, danach meldet der Baum neue und entfernte Lampen (früher alle 4 s ein Ruckler).
 
 ## Spielen
 
