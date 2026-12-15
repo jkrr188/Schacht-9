@@ -15,7 +15,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(vec2(p.x * seiten, p.y)) / length(vec2(seiten, 1.0));   // 1 in den Ecken
 	float abfall = pow(smoothstep(0.38, 1.05, r), 1.6) * rand;
-	vec2 k = floor(FRAGCOORD.xy * 0.75) + vec2(takt * 17.13, takt * 41.7);
+	vec2 k = floor(FRAGCOORD.xy) + vec2(takt * 17.13, takt * 41.7);   // je Bildpunkt: feines Korn, keine Klötzchen
 	float n = (korn(k) + korn(k + 0.37) - 1.0) * rauschen;   // etwa glockenförmig um 0
 	COLOR = vec4(vec3(max(n, 0.0)), clamp(abfall + max(-n, 0.0), 0.0, 1.0));
 }

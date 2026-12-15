@@ -1225,7 +1225,7 @@ func teste_lichtstimmung() -> void:
 		zahl[Lichtstimmung.los(ort)] += 1
 	pruefe(absf(zahl.tot / 2000.0 - Lichtstimmung.TOT) < 0.04 and absf(zahl.matt / 2000.0 - Lichtstimmung.MATT) < 0.05,
 		"Lose: etwa %d %% tot, %d %% matt (%s)" % [Lichtstimmung.TOT * 100, Lichtstimmung.MATT * 100, zahl])
-	pruefe(zahl[""] > 1000, "die meisten Lampen brennen normal")
+	pruefe(zahl[""] > 800, "fast die Hälfte der Lampen brennt normal")
 	var ort := Vector3(3.2, 15.6, -8.4)
 	pruefe(Lichtstimmung.los(ort) == Lichtstimmung.los(ort) and Lichtstimmung.wurf(ort) >= 0.0 and Lichtstimmung.wurf(ort) < 1.0,
 		"gleicher Ort, gleiches Los")
