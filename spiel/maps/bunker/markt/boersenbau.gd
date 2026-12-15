@@ -40,6 +40,9 @@ var presse: Kaufpunkt
 var kurstafel: Label3D
 var steckbrief: Label3D
 var _stempel: Node3D
+var kampf: Grubenkampf         ## die Kämpfe in der Grube (nur im Wellenmodus)
+var wetten: Array[Kaufpunkt] = []   ## Rot, Blau
+var glocke: Kaufpunkt
 
 
 func bauen(n: Nebenraeume) -> void:
@@ -123,7 +126,8 @@ func _tor() -> void:
 	_schein(wand + Vector3(0, 3.3, 1.6), Color(1.0, 0.5, 0.22), 2.4, 7.5)
 
 
-## Die Grube: Käfig unter dem Schacht (rundum fest, Kämpfer kommen in PR „Grube“), zwei Tribünen, der Wettstand.
+## Die Grube: Käfig unter dem Schacht (rundum fest), zwei Tribünen, der Wettstand mit Quotentafel, zwei Wetten und Glocke
+## (Grubenkampf).
 func _grube() -> void:
 	var c := m + KAEFIG
 	_req("boerse_kaefig", c, 0.0, {}, false)
@@ -142,6 +146,24 @@ func _grube() -> void:
 	var vorn := Basis(Vector3.UP, deg_to_rad(160.0)) * Vector3.BACK
 	wetttafel = _schild("DIE GRUBE\nRUHETAG", _bei(stand, 160.0, Vector3(0, 2.25, -0.335)), vorn, 0.0042, KREIDE, "kreide")
 	_schein(_bei(stand, 160.0, Vector3(0, 2.6, 0.9)), GLUEHEN, 2.0, 5.0)
+	if Steuerung.modus != Steuerung.WELLEN:
+		return
+	wetttafel.font_size = 64
+	kampf = Grubenkampf.new().einrichten(bunker, wetttafel)
+	bunker.add_child(kampf)
+	kampf.position = c + Vector3(0, 0.12, 0)
+	for i in 2:
+		var k := _punkt(_bei(stand, 160.0, Vector3(-0.55 + i * 0.5, 1.2, 0.55)), "", 0, 1.9)
+		k.pruefung = func(_sp: Spieler) -> String:
+			k.text = Sprache.t("%d Kristalle auf %s setzen · %s ×%s") % [Boerse.GRUBE_SCHRITT, Sprache.t(Grubenkampf.ECKEN[i]), kampf.name_von(i),
+					Boerse.quotentext(kampf.chance_von(i))]
+			return kampf.wett_hindernis(i)
+		k.benutzt.connect(func(_sp: Spieler): kampf.setzen(i))
+		wetten.append(k)
+	glocke = _punkt(_bei(stand, 160.0, Vector3(0.6, 1.25, 0.55)), Sprache.t("Glocke läuten · der Kampf beginnt"), 0, 1.9)
+	glocke.pruefung = func(_sp: Spieler) -> String:
+		return "" if kampf.zustand == Grubenkampf.WETTEN else (Sprache.t("Der Kampf läuft") if kampf.zustand == Grubenkampf.KAMPF else Sprache.t("Nächste Welle wieder"))
+	glocke.benutzt.connect(func(_sp: Spieler): kampf.laeuten())
 
 
 ## Drei Buden aus aufgeschnittenen Grubenwagen an der Ostwand: Ware, Bajo selbst (Handel, Tausch, Hinterzimmer),

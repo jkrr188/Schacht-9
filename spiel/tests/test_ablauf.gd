@@ -7780,6 +7780,31 @@ func teste_boersenwerk(b: Bunker) -> void:
 	werk.kopfgeld_annehmen(sp)
 	werk._welle(werk.steckbrief_welle + 1)
 	pruefe(werk.steckbrief.is_empty() and b.schicht.kristalle == 0, "nicht geschafft: Pfand weg")
+	# Die Grube: setzen, läuten, Auszahlung
+	var kampf := bau.kampf
+	pruefe(kampf != null and kampf.zustand == Grubenkampf.WETTEN and kampf._figuren.size() == 2 and bau.wetttafel.text.contains("×"), "in der Grube stehen zwei Kämpfer, die Tafel nennt die Quoten")
+	if kampf != null:
+		b.schicht.kristalle = 10
+		pruefe(bau.wetten[0].benutzen(sp) and bau.wetten[0].benutzen(sp) and kampf.einsatz == 4 and b.schicht.kristalle == 6, "zweimal auf Rot gesetzt: 4 Kristalle")
+		pruefe(not bau.wetten[1].benutzen(sp), "nur eine Ecke je Kampf")
+		var soll := Boerse.gewinn(4, kampf.chance_von(0))
+		kampf.wurf_fest = 0.0
+		pruefe(bau.glocke.benutzen(sp) and kampf.zustand == Grubenkampf.KAMPF and not bau.glocke.benutzen(sp), "die Glocke startet den Kampf")
+		pruefe(await warte_bis(func(): return kampf.zustand == Grubenkampf.AUS, Boerse.GRUBE_DAUER + 3.0), "der Kampf endet")
+		pruefe(kampf.sieger == 0 and b.schicht.kristalle == 6 + soll and bau.wetttafel.text.contains(tr("ROT")), "Rot siegt: Auszahlung nach Quote")
+		pruefe(not bau.wetten[0].benutzen(sp), "bis zur nächsten Welle ist Ruhe")
+		kampf.aufstellen(b.regie.welle + 1)
+		b.schicht.kristalle = 4
+		kampf.setzen(1)
+		kampf.wurf_fest = 0.0
+		kampf.laeuten()
+		kampf.zeit = Boerse.GRUBE_DAUER - 0.2
+		pruefe(await warte_bis(func(): return kampf.zustand == Grubenkampf.AUS, 3.0) and b.schicht.kristalle == 2, "falsche Ecke: Einsatz weg")
+		kampf.aufstellen(b.regie.welle + 2)
+		kampf.setzen(0)
+		kampf.aufstellen(b.regie.welle + 3)
+		pruefe(b.schicht.kristalle == 2 and kampf.einsatz == 0, "kommt die nächste Welle vor der Glocke, gibt Bajo den Einsatz zurück")
+		kampf.wurf_fest = -1.0
 	b.schicht.kristalle = steine
 	b.konto.stand = kasse
 

@@ -120,3 +120,46 @@ const KOPFGELD := [
 ## Steckbrief, der für diese Welle aushängt.
 static func kopfgeld(welle: int) -> Dictionary:
 	return KOPFGELD[posmod(welle, KOPFGELD.size())]
+
+
+## Die Grube: Je Welle treten zwei Zombies im Käfig an (Rot gegen Blau). Die Kraft gibt die Chance, die Quote ist der
+## faire Wert abzüglich Bajos Anteil. Gesetzt wird in Rohkristallen, in Schritten bis GRUBE_MAX auf eine Ecke.
+const GRUBE_KAEMPFER := {"laborant": 2.0, "arbeiter": 3.0, "techniker": 3.0, "kumpel": 3.5, "wachmann": 4.0, "werkschuetzer": 4.5,
+	"soldat": 5.0, "tuersteher": 6.0, "koloss": 8.0}
+const GRUBE_SCHRITT := 2
+const GRUBE_MAX := 20
+const GRUBE_ANTEIL := 0.1       ## Bajos Anteil an jeder Quote
+const GRUBE_DAUER := 9.0        ## Sekunden Spielzeit je Kampf
+const GRUBE_HIEBE := 7          ## so viele Schläge fallen, der letzte entscheidet
+
+
+## Zwei verschiedene Kämpfer für diese Welle (derselbe Wurf gibt dieselbe Paarung).
+static func paarung(welle: int, saat := 0) -> Array[String]:
+	var z := RandomNumberGenerator.new()
+	z.seed = hash([welle, saat, "grube"])
+	var namen: Array = GRUBE_KAEMPFER.keys()
+	var rot: String = namen[z.randi() % namen.size()]
+	namen.erase(rot)
+	return [rot, namen[z.randi() % namen.size()]]
+
+
+## Chance, dass der Erste gewinnt.
+static func grube_chance(rot: String, blau: String) -> float:
+	var a := float(GRUBE_KAEMPFER.get(rot, 1.0))
+	var b := float(GRUBE_KAEMPFER.get(blau, 1.0))
+	return a / (a + b)
+
+
+## Quote für einen Kämpfer mit dieser Chance, auf eine Stelle gerundet, mindestens 1,1.
+static func quote(chance: float) -> float:
+	return maxf(1.1, snappedf((1.0 - GRUBE_ANTEIL) / clampf(chance, 0.05, 0.95), 0.1))
+
+
+## Auszahlung für einen gewonnenen Einsatz (der Einsatz ist darin enthalten).
+static func gewinn(einsatz: int, chance: float) -> int:
+	return maxi(einsatz + 1, roundi(einsatz * quote(chance))) if einsatz > 0 else 0
+
+
+## „1,8“ für die Tafel.
+static func quotentext(chance: float) -> String:
+	return ("%.1f" % quote(chance)).replace(".", ",")

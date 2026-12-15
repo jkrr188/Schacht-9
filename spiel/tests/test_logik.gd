@@ -3471,7 +3471,7 @@ func teste_boerse() -> void:
 		"Warnungen bei 60, 30 und 10 Sekunden, jede einmal")
 	for t: String in ["Das Tor hält noch %d Sekunden", "Das Tor ist auf. Bajo wirft dich raus.", "Tor zu · ab nächster Welle", "Bajos Ware", "Bajos Aufträge",
 			"Der Stuhl · Implantate", "Kopfgeld für die nächste Welle annehmen", "Kopfgeld läuft · %d / %d", "WECHSELSTUBE", "ÜBERTAKTUNG", "Übertakten auf %s · %d ◆ · %d %% platzen", "Wetterschnaps", "Kopfjäger", "DAS TOR HÄLT", "WARE", "AUFTRÄGE",
-			"DER STUHL", "drei Stück. raus geht keins.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT"]:
+			"DER STUHL", "drei Stück. raus geht keins.", "KOPFGELD", "GESCHLOSSENE GESELLSCHAFT", "DIE GRUBE\nRUHETAG", "GESUCHT", "%s SIEGT\nnächste Welle wieder", "Glocke läuten · der Kampf beginnt"]:
 		pruefe(Englisch.TEXTE.has(t), "„%s“ ist übersetzt" % t)
 	# Wechselstube: 2000 für den ersten, jeder weitere 250 mehr
 	pruefe(Boerse.wechselpreis(0) == 2000 and Boerse.wechselpreis(1) == 2250 and Boerse.wechselpreis(4) == 3000, "Kurs der Wechselstube steigt je Kristall um 250")
@@ -3498,6 +3498,18 @@ func teste_boerse() -> void:
 		arten[s.id] = true
 		pruefe(Englisch.TEXTE.has(String(s.name)) and Englisch.TEXTE.has(String(s.zeile)) and int(s.lohn) > Boerse.KOPFGELD_PFAND, "Steckbrief „%s“ lohnt sich" % s.name)
 	pruefe(arten.size() == Boerse.KOPFGELD.size(), "jede Welle hängt ein anderer Steckbrief aus")
+	# Die Grube
+	var paar := Boerse.paarung(4, 7)
+	pruefe(paar.size() == 2 and paar[0] != paar[1] and Boerse.GRUBE_KAEMPFER.has(paar[0]) and Boerse.GRUBE_KAEMPFER.has(paar[1]) and paar == Boerse.paarung(4, 7),
+		"die Grube stellt je Welle zwei verschiedene Kämpfer, derselbe Wurf dieselben")
+	for sorte: String in Boerse.GRUBE_KAEMPFER:
+		pruefe(ZombieKoerper.SORTEN.has(sorte) and Englisch.TEXTE.has(String(Grubenkampf.NAMEN.get(sorte, sorte.capitalize()))), "Kämpfer „%s“ gibt es und er ist übersetzt" % sorte)
+	var stark := Boerse.grube_chance("koloss", "laborant")
+	pruefe(is_equal_approx(stark, 0.8) and is_equal_approx(Boerse.grube_chance("laborant", "koloss"), 0.2), "die Kraft gibt die Chance")
+	pruefe(is_equal_approx(Boerse.quote(0.5), 1.8) and is_equal_approx(Boerse.quote(0.8), 1.1) and is_equal_approx(Boerse.quote(0.2), 4.5), "Quote = fair minus Bajos Anteil")
+	pruefe(Boerse.gewinn(10, 0.5) == 18 and Boerse.gewinn(2, 0.8) == 3 and Boerse.gewinn(0, 0.5) == 0 and Boerse.quotentext(0.2) == "4,5", "Auszahlung nach Quote, mindestens ein Kristall Gewinn")
+	for c: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		pruefe(c * Boerse.quote(c) < 1.0 or is_equal_approx(Boerse.quote(c), 1.1), "auf Dauer gewinnt Bajo (Chance %.2f)" % c)
 
 
 func teste_schleusen() -> void:

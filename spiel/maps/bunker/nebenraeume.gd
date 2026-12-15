@@ -489,6 +489,8 @@ func start() -> void:
 	boerse.uhr.starten()
 	if boerse.werk:
 		boerse.werk.starten()
+	if boerse.kampf:
+		boerse.kampf.starten()
 		bunker.regie.welle_beginnt.connect(func(_n: int): boerse.tafeln())
 	if Steuerung.modus == Steuerung.WELLEN:
 		bunker.regie.boss_besiegt.connect(reliquien.bosskern)
