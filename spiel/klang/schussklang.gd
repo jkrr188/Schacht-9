@@ -79,6 +79,22 @@ const ARTEN := {
 	"schichtende": {"knack": 1.2, "knack_hz": 2100.0, "knack_ab": 420.0, "knall": 1.15, "knall_hz": 860.0, "knall_ab": 36.0, "biss": 3.3,
 		"druck": 1.4, "druck_hz": [128.0, 50.0], "druck_ab": 18.0, "mechanik": [[0.045, 760.0, 0.42, 48.0], [0.085, 1140.0, 0.26, 70.0]],
 		"wand": 0.5, "grollen": 0.45, "dauer": 0.95, "laut": 0.9},
+	# Die Letzte Instanz: trockener Dienstknall, der Kompensator zischt kurz nach oben, hart ausklingendes Metall
+	"instanz": {"knack": 1.0, "knack_hz": 2800.0, "knack_ab": 560.0, "knall": 1.05, "knall_hz": 1200.0, "knall_ab": 50.0, "biss": 2.7,
+		"druck": 1.25, "druck_hz": [150.0, 60.0], "druck_ab": 22.0, "mechanik": [[0.03, 3100.0, 0.22, 100.0], [0.062, 2350.0, 0.16, 85.0]],
+		"wand": 0.44, "grollen": 0.34, "dauer": 0.95, "laut": 0.86, "zisch": 0.35},
+	# Der Nachtwächter: dumpfer, warmer Schlag, danach klirrt das Laternenglas leise nach
+	"nachtwaechter": {"knack": 0.9, "knack_hz": 1900.0, "knack_ab": 380.0, "knall": 1.1, "knall_hz": 820.0, "knall_ab": 32.0, "biss": 3.0,
+		"druck": 1.3, "druck_hz": [124.0, 52.0], "druck_ab": 17.0, "mechanik": [[0.05, 4200.0, 0.14, 24.0], [0.09, 5300.0, 0.08, 30.0]],
+		"wand": 0.5, "grollen": 0.46, "dauer": 1.2, "laut": 0.9},
+	# Die Näherin: kurz und spitz wie ein Nadelstich, darunter rattert die Spule
+	"naeherin": {"knack": 0.9, "knack_hz": 3400.0, "knack_ab": 780.0, "knall": 0.9, "knall_hz": 1650.0, "knall_ab": 80.0, "biss": 2.3,
+		"druck": 0.85, "druck_hz": [180.0, 84.0], "druck_ab": 38.0, "mechanik": [[0.018, 3600.0, 0.24, 140.0], [0.036, 2700.0, 0.14, 150.0]],
+		"wand": 0.32, "grollen": 0.18, "dauer": 0.48, "laut": 0.75, "surren": [160.0, 190.0, 0.26]},
+	# Der Richter: schwerer, tiefer Schlag wie ein Hammer aufs Pult, die Kristalltrommel singt tief nach
+	"richter": {"knack": 1.15, "knack_hz": 1700.0, "knack_ab": 300.0, "knall": 1.2, "knall_hz": 640.0, "knall_ab": 24.0, "biss": 3.6,
+		"druck": 1.6, "druck_hz": [110.0, 46.0], "druck_ab": 13.0, "mechanik": [[0.008, 3100.0, 0.16, 24.0], [0.11, 620.0, 0.3, 14.0]],
+		"wand": 0.6, "grollen": 0.65, "dauer": 1.5, "laut": 0.97, "singen": [196.0, 185.0, 0.28]},
 	# Handgranate (waffen/granate.gd): tiefer, breiter Schlag, Splitter klirren, langes Grollen im Beton
 	"explosion": {"knack": 0.6, "knack_hz": 900.0, "knack_ab": 150.0, "knall": 1.4, "knall_hz": 240.0, "knall_ab": 8.0, "biss": 4.8,
 		"druck": 2.4, "druck_hz": [72.0, 30.0], "druck_ab": 5.0, "mechanik": [[0.05, 3100.0, 0.08, 30.0], [0.09, 2300.0, 0.06, 26.0]],

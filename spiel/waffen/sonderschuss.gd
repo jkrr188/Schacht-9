@@ -6,8 +6,16 @@ extends RefCounted
 ##   register (Schrotorgel): Jedes Durchladen zieht das nächste Register: Fächer, Schlag, Druckwelle.
 ##   schwarm (Hornisse): Dauerfeuer wird schneller, die Kugeln biegen zum nächsten Kopf im Kegel.
 ##   stempel (Schichtende): Die Stempeluhr zählt Treffer in Folge; voll = der nächste Schuss ist ein Bohrschuss.
+##   instanz (Letzte Instanz): Jeder fünfzehnte Schuss geht als Doppelschuss durch alles (sonder_geladen = die Marke glüht).
+##   laterne (Nachtwächter): Kopftreffer blenden (Meta GEBLENDET am Zombie), Geblendete nehmen doppelten Schaden.
+##   naht (Näherin): Treffer nähen an (Meta GENAEHT), trifft sie einen Angenähten, springt Schaden auf die anderen.
+##   urteil (Richter): Die sechste Kammer ist das Urteil: Explosion am Einschlag.
 
 const WEISS := Color(0.95, 0.95, 1.0)
+const GEBLENDET := &"geblendet_bis"     ## Meta am Zombie: Physikbild, bis zu dem die Laterne ihn blendet
+const GENAEHT := &"genaeht_bis"         ## Meta am Zombie: Physikbild, bis zu dem der Faden der Näherin hält
+const LATERNE := Color(1.0, 0.78, 0.42)
+const FADEN := Color(0.95, 0.3, 0.38)
 
 
 static func art(w: Waffe) -> String:
@@ -34,8 +42,10 @@ static func tonhoehe(w: Waffe) -> float:
 			return Endbilder.REGISTER_TON[posmod(w.takt, Endbilder.REGISTER.size())]
 		"schwarm":
 			return lerpf(1.0, 1.14, (Endbilder.schwarm_faktor(w.takt) - 1.0) / Endbilder.SCHWARM_TEMPO)
-		"stempel":
+		"stempel", "instanz":
 			return 0.78 if w.sonder_geladen else 1.0
+		"urteil":
+			return 0.72 if w.sonder_geladen else 1.0
 	return 1.0
 
 
@@ -81,6 +91,80 @@ static func nach(w: Waffe, traf: bool, start: Vector3, mitte: Vector3) -> void:
 		"register":
 			if posmod(w.takt, Endbilder.REGISTER.size()) == 2:
 				_druckwelle(w, start, mitte)
+		"instanz", "urteil":
+			var war := w.sonder_geladen
+			var r := Endbilder.zaehlen(w.takt, art(w), war)
+			w.takt = r[0]
+			w.sonder_geladen = r[1]
+			if war:
+				if art(w) == "instanz":
+					_doppelschuss(w, mitte)
+				else:
+					_urteil(w, w._einschlag)
+			elif w.sonder_geladen:
+				w._spiele_klein(Klang.schlitten(), 0.8)   # die Marke rastet ein, die letzte Kammer dreht vor
+				if is_instance_valid(w._endbild):
+					w._endbild.wow(0.3)
+
+
+## Vor dem Treffer auf einen Gegner: Schaden für genau ihn (Nachtwächter: Geblendete doppelt).
+static func vor_treffer(w: Waffe, gegner: Object, menge: float) -> float:
+	if art(w) == "laterne" and gegner is Node and (gegner as Node).has_meta(GEBLENDET):
+		return Endbilder.laterne_schaden(menge, int((gegner as Node).get_meta(GEBLENDET)), Engine.get_physics_frames())
+	return menge
+
+
+## Nach dem Treffer auf einen Gegner (e: Treffer aus Waffe._strahlen mit menge, zone, punkt, richtung).
+static func treffer(w: Waffe, gegner: Object, e: Dictionary, tot: bool) -> void:
+	if tot or not (gegner is Zombie) or not w.is_inside_tree():
+		return
+	var z := gegner as Zombie
+	var jetzt := Engine.get_physics_frames()
+	var tps := Engine.physics_ticks_per_second
+	match art(w):
+		"laterne":
+			if e.zone == &"kopf":
+				var neu := not (z.has_meta(GEBLENDET) and int(z.get_meta(GEBLENDET)) > jetzt)
+				z.set_meta(GEBLENDET, jetzt + int(Endbilder.LATERNE_DAUER * tps))
+				if neu:
+					Wirkung._laehmen(z, Endbilder.LATERNE_TAUMELN, LATERNE)
+					var welt := w.get_tree().current_scene
+					Effekte.lichtblitz(welt, z.global_position + Vector3(0, 1.6, 0), LATERNE, 3.0, 3.0, 0.35)
+					if is_instance_valid(w._endbild):
+						w._endbild.wow(0.25)
+		"naht":
+			_naehen(w, z, e, jetzt, tps)
+
+
+## Näherin: Faden an den Getroffenen; war er schon angenäht, springt Schaden auf die anderen Angenähten.
+static func _naehen(w: Waffe, z: Zombie, e: Dictionary, jetzt: int, tps: int) -> void:
+	var war := z.has_meta(GENAEHT) and int(z.get_meta(GENAEHT)) > jetzt
+	z.set_meta(GENAEHT, jetzt + int(Endbilder.NAHT_DAUER * tps))
+	var welt := w.get_tree().current_scene
+	var hier := z.global_position + Vector3(0, 1.1, 0)
+	var andere: Array[Zombie] = []
+	var orte: Array[Vector3] = []
+	for k in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if k == z or not (k is Zombie) or k.ist_tot() or not k.has_meta(GENAEHT) or int(k.get_meta(GENAEHT)) <= jetzt:
+			continue
+		andere.append(k)
+		orte.append(k.global_position + Vector3(0, 1.1, 0))
+	var ziele := Endbilder.naht_ziele(hier, orte)
+	if ziele.is_empty():
+		return
+	var anteil := float(e.menge) * Endbilder.NAHT_ANTEIL if war else 0.0
+	for i in ziele:
+		var k := andere[i]
+		# der Faden spannt sich zwischen beiden (auch beim ersten Stich: man sieht, wer zusammenhängt)
+		var mitte := (hier + orte[i]) * 0.5 + Vector3(0, 0.25, 0)
+		Schussspur.spur(welt, [hier, mitte, orte[i]], 0.012, Wirkung._leucht(FADEN, 0.9), 0.35 if anteil > 0.0 else 0.2)
+		if anteil <= 0.0:
+			continue
+		var tot: bool = k.treffer(anteil, &"koerper", orte[i], (orte[i] - hier).normalized())
+		if tot:
+			w.abschuss(false)
+		Effekte.schadenszahl(welt, orte[i], anteil, false)
+		Resonanztreffer.aufleuchten(k, FADEN, 1.2, 0.3)
 
 
 ## Pumpgun durchgeladen: Die Schrotorgel zieht das nächste Register.
@@ -139,4 +223,46 @@ static func _bohrspur(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 	Schussspur.ring(welt, w._muendung.global_position + mitte * 0.4, mitte, 0.12, farbe, 0.5, 3.0, 0.3)
 	Effekte.lichtblitz(welt, ende, farbe, 3.0, 5.0, 0.3)
 	Effekte.funken(welt, ende, -mitte, 24)
+	_wow(w, 1.0)
+
+
+## Letzte Instanz: Der zweite Lauf feuert mit, die Dienstmarke blitzt.
+static func _doppelschuss(w: Waffe, mitte: Vector3) -> void:
+	var welt := w.get_tree().current_scene
+	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
+	var von := w._muendung.global_position
+	var unten := -w.kamera.global_basis.y * 0.035
+	for versatz in [Vector3.ZERO, unten]:
+		Schussspur.spur(welt, [von + versatz, w._einschlag + versatz], 0.02, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.5), 0.95), 0.3)
+	Schussspur.ring(welt, von + mitte * 0.3, mitte, 0.06, farbe, 0.6, 3.0, 0.25)
+	Effekte.funken(welt, w._einschlag, -mitte, 16)
+	_wow(w, 0.9)
+
+
+## Richter: Das Urteil schlägt am Einschlag ein: Explosion in der Farbe der Resonanz, Schaden nach Abstand.
+static func _urteil(w: Waffe, ort: Vector3) -> void:
+	var welt := w.get_tree().current_scene
+	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Color(1.0, 0.7, 0.3)
+	var mitte := ort - (ort - w.kamera.global_position).normalized() * 0.3
+	Effekte.explosion(welt, mitte)
+	Effekte.lichtblitz(welt, mitte, farbe, 9.0, 9.0, 0.5)
+	for i in 2:
+		Schussspur.ring(welt, mitte, Vector3.UP, 0.4 + 0.5 * i, farbe, 0.5, 4.0 + 2.0 * i, 0.35 + 0.1 * i, 0.6)
+	Tarnung.laerm(w.get_tree(), ort, 30.0)
+	Waffe.schiesst = w
+	for z in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
+		if not (z is Zombie) or z.ist_tot():
+			continue
+		var brust: Vector3 = z.global_position + Vector3(0, 1.0, 0)
+		var menge := Endbilder.urteil_schaden(w.werte.schaden, brust.distance_to(mitte))
+		if menge <= 0.0:
+			continue
+		var hin := (brust - mitte).normalized()
+		var tot: bool = z.treffer(menge, &"koerper", brust, hin)
+		if tot:
+			w.abschuss(false)
+		else:
+			z.wegblasen(hin, 6.0)
+		Effekte.schadenszahl(welt, brust, menge, false)
+	Waffe.schiesst = null
 	_wow(w, 1.0)

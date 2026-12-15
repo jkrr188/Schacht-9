@@ -20,6 +20,14 @@ const WAFFEN := {
 		"info": "Dauerfeuer wird immer schneller, die Kugeln suchen Köpfe"},
 	"sturmgewehr": {"name": "Schichtende", "klang": "schichtende", "sonder": "stempel",
 		"info": "Zwölf Treffer in Folge laden einen Bohrschuss, der alles durchschlägt"},
+	"dienstpistole": {"name": "Die Letzte Instanz", "klang": "instanz", "sonder": "instanz",
+		"info": "Jeder fünfzehnte Schuss ist ein Doppelschuss, der alles durchschlägt"},
+	"wachpistole": {"name": "Der Nachtwächter", "klang": "nachtwaechter", "sonder": "laterne",
+		"info": "Kopftreffer blenden, Geblendete nehmen doppelten Schaden"},
+	"schnellfeuerpistole": {"name": "Die Näherin", "klang": "naeherin", "sonder": "naht",
+		"info": "Treffer nähen Zombies aneinander, der Schaden springt über"},
+	"revolver": {"name": "Der Richter", "klang": "richter", "sonder": "urteil",
+		"info": "Der sechste Schuss jeder Trommel ist ein Urteil und explodiert"},
 }
 
 # Schrotorgel: Jedes Durchladen zieht das nächste Register.
@@ -46,6 +54,27 @@ const SCHWARM_WEITE := 30.0
 const STEMPEL_TREFFER := 12
 const BOHRSCHUSS_SCHADEN := 5.0     ## × Schaden
 const BOHRSCHUSS_DURCHSCHLAG := 12  ## Zombies, die er zusätzlich durchschlägt (ohne Wucht zu verlieren)
+
+# Letzte Instanz: Jeder INSTANZ_SCHUSS-te Schuss geht als Doppelschuss aus beiden Läufen.
+const INSTANZ_SCHUSS := 15
+const INSTANZ_SCHADEN := 2.5        ## × Schaden
+const INSTANZ_DURCHSCHLAG := 20     ## schlägt praktisch alles durch, ohne Wucht zu verlieren
+
+# Nachtwächter: Ein Kopftreffer blendet mit der Laterne; Geblendete taumeln kurz und nehmen mehr Schaden.
+const LATERNE_DAUER := 3.0          ## Sekunden geblendet
+const LATERNE_FAKTOR := 2.0         ## × Schaden auf Geblendete
+const LATERNE_TAUMELN := 0.8        ## Sekunden, die er dabei stehen bleibt
+
+# Näherin: Jeder Treffer näht den Zombie an; trifft sie einen Angenähten, springt ein Teil des Schadens auf die anderen.
+const NAHT_DAUER := 6.0             ## Sekunden, die ein Faden hält
+const NAHT_ANTEIL := 0.5            ## so viel vom Schaden springt auf jeden anderen
+const NAHT_WEITE := 9.0             ## Meter vom Getroffenen
+const NAHT_HOECHSTENS := 4          ## so viele andere höchstens
+
+# Richter: Die sechste Kammer der Trommel ist das Urteil: Explosion am Einschlag.
+const URTEIL_SCHUSS := 6
+const URTEIL_RADIUS := 3.5          ## Meter
+const URTEIL_SCHADEN := 3.0         ## × Schaden der Waffe in der Mitte, zum Rand halb so viel
 
 
 static func hat(kennung: String) -> bool:
@@ -109,6 +138,12 @@ static func schuss_werte(w: WaffenDaten, art: String, takt: int, geladen: bool) 
 				s.reichweite_voll = w.reichweite_voll * SCHLAG_REICHWEITE
 				s.reichweite_null = w.reichweite_null * SCHLAG_REICHWEITE
 		return s
+	if art == "instanz" and geladen:
+		var s := w.duplicate() as WaffenDaten
+		s.schaden = w.schaden * INSTANZ_SCHADEN
+		s.durchschlag = w.durchschlag + INSTANZ_DURCHSCHLAG
+		s.min_faktor = 1.0
+		return s
 	if art == "stempel" and geladen:
 		var s := w.duplicate() as WaffenDaten
 		s.schaden = w.schaden * BOHRSCHUSS_SCHADEN
@@ -158,3 +193,52 @@ static func in_welle(start: Vector3, richtung: Vector3, ort: Vector3) -> bool:
 	if hin.length() > WELLE_WEITE or flach.length() < 0.01:
 		return false
 	return hin.length() < 0.6 or hin.normalized().dot(flach.normalized()) >= cos(deg_to_rad(WELLE_WINKEL))
+
+
+## Schüsse je Umlauf eines Zählwerks (Stempeluhr, Dienstmarke, Trommel), 0 = keins.
+static func schritte(art: String) -> int:
+	match art:
+		"register":
+			return REGISTER.size()
+		"stempel":
+			return STEMPEL_TREFFER
+		"instanz":
+			return INSTANZ_SCHUSS
+		"urteil":
+			return URTEIL_SCHUSS
+	return 0
+
+
+## Letzte Instanz und Richter: der Zähler nach einem Schuss. [neuer Takt, true = der nächste Schuss ist der besondere].
+## Der besondere Schuss selbst stellt den Zähler auf null (zaehlen mit geladen = true).
+static func zaehlen(takt: int, art: String, geladen: bool) -> Array:
+	if geladen:
+		return [0, false]
+	var neu := takt + 1
+	return [neu, neu >= schritte(art) - 1]
+
+
+## Nachtwächter: Schaden auf einen Gegner, der bis bis_frame geblendet ist (jetzt = aktuelles Physikbild).
+static func laterne_schaden(menge: float, bis_frame: int, jetzt: int) -> float:
+	return menge * LATERNE_FAKTOR if bis_frame > jetzt else menge
+
+
+## Näherin: Welche der angenähten Orte bekommen den übergesprungenen Schaden? (Indizes, nächste zuerst)
+static func naht_ziele(ort: Vector3, angenaeht: Array[Vector3]) -> Array[int]:
+	var nah: Array = []
+	for i in angenaeht.size():
+		var d := ort.distance_to(angenaeht[i])
+		if d > 0.05 and d <= NAHT_WEITE:
+			nah.append([d, i])
+	nah.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var aus: Array[int] = []
+	for e: Array in nah.slice(0, NAHT_HOECHSTENS):
+		aus.append(int(e[1]))
+	return aus
+
+
+## Richter: Schaden des Urteils in diesem Abstand von der Mitte (0 außerhalb).
+static func urteil_schaden(schaden: float, abstand: float) -> float:
+	if abstand > URTEIL_RADIUS:
+		return 0.0
+	return schaden * URTEIL_SCHADEN * lerpf(1.0, 0.5, abstand / URTEIL_RADIUS)

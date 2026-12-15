@@ -465,10 +465,234 @@ def schichtende(w, ausbau):
         foerderband(w)
 
 
+# ---------------------------------------------------------------------------------------------------------- Pistolen
+# Dienstpistole (Bunkerstahl): Schlitten x −0.37 … 0.88 / y −0.13 … 0.40 / z ±0.15, Lauf bis x 1.09 auf y 0.23,
+# Griff x −0.38 … 0.07 / y −0.84 … −0.10 (nach hinten geneigt), Abzugsbügel x 0.05 … 0.45 / y −0.45 … −0.13,
+# Visierlinie y 0.46. Die Wachpistole hat denselben Rahmen und den Lauf bis x 1.36, die Schnellfeuerpistole dazu
+# Laufmantel x 0.53 … 1.45 / y −0.03 … 0.18 / z ±0.16 und das Magazin vorn x 0.49 … 0.85 / y −0.80 … −0.11.
+
+PI_Y = 0.23
+
+
+def kompensator(w, unten=0.12, doppelt=False):
+    """Verlängerter Schlitten mit Kompensator in einem Stück: läuft schmaler nach vorn, oben schräge Gasschlitze,
+    seitlich Entlüftungen; doppelt = reicht hinunter bis vor den zweiten Lauf."""
+    tief = -0.07 if doppelt else unten
+    form = [(0.84, unten), (1.12, unten), (1.16, tief), (1.4, tief + 0.01), (1.44, tief + 0.05), (1.44, 0.33), (1.4, 0.38),
+            (0.84, 0.39)]
+    block = w.profil(form, 0.27, "dunkel", fase=0.018, seg=2)
+    schnitte = []
+    for i in range(3):   # schräge Gasschlitze oben
+        schlitz = w.kasten(1.18 + i * 0.075, 1.215 + i * 0.075, 0.3, 0.46, 0.2, "stahl", fase=0.0, behalten=False)
+        w.drehe(schlitz, -25.0, (1.2 + i * 0.075, 0.38))
+        schnitte.append(schlitz)
+    for i in range(2):   # seitliche Entlüftungen
+        schnitte.append(w.kasten(1.2 + i * 0.1, 1.27 + i * 0.1, 0.17, 0.27, 0.4, "stahl", fase=0.0, behalten=False))
+    schnitte.append(w.rohr(1.3, 1.46, 0.05, PI_Y, "stahl", n=14, fase=0.0, behalten=False))
+    if doppelt:
+        schnitte.append(w.rohr(1.3, 1.46, 0.042, 0.02, "stahl", n=14, fase=0.0, behalten=False))
+    w.schneide(block, *schnitte)
+    w.rohr(1.2, 1.4, 0.04, PI_Y, "kupfer", n=12, fase=0.0)                                 # Kupferkern hinter den Schlitzen
+    w.kasten(0.84, 0.88, unten - 0.005, 0.395, 0.285, "messing", fase=0.006)               # Naht zum Schlitten
+    for x in (0.93, 0.98, 1.03):
+        w.kasten(x, x + 0.022, 0.2, 0.37, 0.285, "stahl", fase=0.0)                        # Griffrillen vorn
+    w.ring(1.42, 1.455, 0.05, 0.072, "messing", y=PI_Y, n=16)
+    for s in (-1, 1):
+        w.niete(1.06, 0.15, s * 0.135, "messing", r=0.014, hoehe=0.008)
+
+
+def kristallkammer(w):
+    """Fenster in der linken Griffschale: Messingrahmen mit zwei Stegen, dahinter ein Kristallsplitter in Glas."""
+    z = -0.185
+    w.profil([(-0.27, -0.3), (0.0, -0.3), (-0.05, -0.66), (-0.31, -0.66)], 0.03, "messing", z=z, fase=0.008)
+    w.profil([(-0.24, -0.33), (-0.03, -0.33), (-0.07, -0.63), (-0.28, -0.63)], 0.02, "schwarz", z=z - 0.012, fase=0.0)
+    # Splitter: sechseckige Säule, schräg wie der Griff
+    splitter = w.profil([(-0.16, -0.35), (-0.11, -0.39), (-0.13, -0.6), (-0.18, -0.62), (-0.22, -0.57), (-0.2, -0.38)], 0.03,
+                        "kristall", z=z - 0.024, fase=0.008)
+    w.bolzen(-0.155, -0.48, z - 0.03, 0.105, 0.008, "glas", n=16)
+    for y in (-0.42, -0.55):
+        w.kasten(-0.27, -0.02, y, y + 0.014, 0.01, "messing", z=z - 0.038, fase=0.0)
+    w.niete(-0.27, -0.32, z - 0.015, "messing", r=0.012, hoehe=0.006)
+    w.niete(-0.07, -0.64, z - 0.015, "messing", r=0.012, hoehe=0.006)
+    w.rohr(0.0, 0.48, 0.016, -0.07, "kupfer", z=-0.16, n=8, fase=0.0)                     # Leitung zum Lauf
+    return splitter
+
+
+def instanz(w, ausbau):
+    """Die Letzte Instanz (Dienstpistole): ein Dienstgerät, das zu Ende ermittelt. Verlängerter Schlitten mit
+    Kompensator; ab VII die Kristallkammer im Griff; auf X der zweite Lauf darunter und die Dienstmarke mit Zählwerk."""
+    kompensator(w, doppelt=ausbau == 3)
+    if ausbau >= 2:
+        kristallkammer(w)
+    if ausbau == 3:
+        # zweiter Lauf unter dem ersten, mit Schellen am Rahmen, eigene Mündung im Kompensator
+        w.rohr(0.42, 1.44, 0.06, 0.02, "stahl", bohrung=0.036, tiefe=0.2, n=18)
+        for x in (0.5, 0.8):
+            w.ring(x, x + 0.05, 0.06, 0.078, "messing", y=0.02, n=18)
+        # Dienstmarke links am Schlitten: Messingschild, Kristallstern, darüber das Zählwerk bis fünfzehn
+        mx, my, z = 0.36, 0.25, -0.16
+        w.profil([(mx - 0.13, my + 0.11), (mx + 0.13, my + 0.11), (mx + 0.12, my - 0.03), (mx, my - 0.12), (mx - 0.12, my - 0.03)],
+                 0.02, "messing", z=z - 0.008, fase=0.006)
+        w.profil([(mx - 0.1, my + 0.09), (mx + 0.1, my + 0.09), (mx + 0.09, my - 0.02), (mx, my - 0.095), (mx - 0.09, my - 0.02)],
+                 0.012, "dunkel", z=z - 0.02, fase=0.0)
+        stern = []
+        for k in range(10):
+            a = math.tau * k / 10 + math.pi / 2
+            r = 0.06 if k % 2 == 0 else 0.026
+            stern.append((mx + math.cos(a) * r, my + 0.005 + math.sin(a) * r))
+        w.profil(stern, 0.012, "kristall", z=z - 0.028, fase=0.0)
+        for k in range(15):   # Teilung des Zählwerks rund um den Stern
+            a = math.tau * k / 15 + math.pi / 2
+            w.bolzen(mx + math.cos(a) * 0.078, my + 0.005 + math.sin(a) * 0.078, z - 0.03, 0.006, 0.006, "email", n=6)
+        w.gruppe("zeiger", (mx, my + 0.005, z - 0.036))
+        w.profil([(mx - 0.005, my + 0.005), (mx + 0.005, my + 0.005), (mx + 0.002, my + 0.085), (mx - 0.002, my + 0.085)],
+                 0.006, "rot", z=z - 0.036, fase=0.0)
+        w.gruppe("fest")
+
+
+def senkrecht(w, kontur, stoff, x, y, z=0.0, n=16, ring=False):
+    """Drehteil mit senkrechter Achse: kontur = (Höhe über y, r)-Paare; Achse bei (x, z)."""
+    teil = w.dreh(kontur, stoff, y=0.0, z=z, n=n, ring=ring)
+    w.drehe(teil, 90.0, (0.0, 0.0))
+    w.verschiebe(teil, dx=x, dy=y)
+    return teil
+
+
+def laterne(w, x, y):
+    """Sturmlaterne unter dem Lauf: Messingfuß, Glaszylinder, vier Stäbe, Kegeldach mit Ring, innen die Flamme;
+    oben ein Bügel zum Rahmen. y = Unterkante."""
+    senkrecht(w, [(0.0, 0.0), (0.0, 0.13), (0.015, 0.15), (0.04, 0.15), (0.045, 0.12), (0.045, 0.0)], "messing", x, y, n=20)
+    senkrecht(w, [(0.045, 0.105), (0.215, 0.105)], "glas", x, y, n=20, ring=False)
+    senkrecht(w, [(0.05, 0.0), (0.05, 0.035), (0.11, 0.022), (0.165, 0.0)], "lampe", x, y, n=10)     # Flamme
+    senkrecht(w, [(0.045, 0.0), (0.045, 0.02), (0.06, 0.02), (0.06, 0.0)], "dunkel", x, y, n=10)     # Docht
+    for k in range(4):
+        a = math.tau * (k + 0.5) / 4
+        stab = w.rohr(0.04, 0.225, 0.012, 0.0, "messing", z=math.sin(a) * 0.118, n=6, fase=0.0)
+        w.drehe(stab, 90.0, (0.0, 0.0))
+        w.verschiebe(stab, dx=x + math.cos(a) * 0.118, dy=y)
+    senkrecht(w, [(0.215, 0.0), (0.215, 0.15), (0.235, 0.15), (0.29, 0.06), (0.31, 0.045), (0.31, 0.0)], "messing", x, y, n=20)
+    w.ring(x - 0.012, x + 0.012, 0.03, 0.05, "messing", y=y + 0.335, n=12)                       # Tragring oben
+    w.kasten(x - 0.13, x + 0.13, y + 0.3, -0.06, 0.1, "dunkel", fase=0.01)                       # Bügel zum Rahmen
+    w.kasten(x - 0.15, x + 0.15, -0.1, -0.04, 0.14, "messing", fase=0.008)
+
+
+def nachtwaechter(w, ausbau):
+    """Der Nachtwächter (Wachpistole): macht die Runde mit Laterne. Messingbeschläge und langer Lauf; ab VII die
+    Laterne unter dem Lauf; auf X das Trommelmagazin aus Laternenglas mit warmem Licht."""
+    w.rohr(1.3, 1.7, 0.07, 0.22, "stahl", bohrung=0.04, tiefe=0.2, n=18)              # langer Lauf
+    w.dreh([(1.62, 0.07), (1.62, 0.09), (1.66, 0.1), (1.72, 0.1), (1.72, 0.07)], "messing", y=0.22, n=18, ring=True)
+    w.ring(1.36, 1.42, 0.07, 0.095, "messing", y=0.22, n=18)
+    for x in (-0.3, 0.7):                                                                # Messingbeschläge am Schlitten
+        w.kasten(x, x + 0.05, 0.11, 0.39, 0.31, "messing", fase=0.008)
+    for s in (-1, 1):
+        for x in (0.0, 0.45):
+            w.niete(x, 0.25, s * 0.155, "messing", r=0.02, hoehe=0.01)
+    if ausbau >= 2:
+        laterne(w, 0.97, -0.38)
+    if ausbau == 3:
+        # Trommelmagazin aus Laternenglas unter dem Griff: Messingreifen, Glasdeckel, innen glimmt es
+        mx, my = -0.22, -1.0
+        w.kasten(-0.36, -0.06, -0.9, -0.8, 0.22, "dunkel", fase=0.01)                    # Hals am Griff
+        w.bolzen(mx, my, 0.0, 0.24, 0.3, "messing", n=28, kopf=0.02)
+        for z in (-0.16, 0.16):
+            w.bolzen(mx, my, z, 0.2, 0.025, "glas", n=24)
+        w.gruppe("lauf", (mx, my, 0.0))
+        w.bolzen(mx, my, 0.0, 0.17, 0.27, "lampe", n=12)
+        w.gruppe("fest")
+        for k in range(6):
+            a = math.tau * k / 6
+            w.niete(mx + math.cos(a) * 0.21, my + math.sin(a) * 0.21, -0.17, "stahl", r=0.016)
+
+
+def naeherin(w, ausbau):
+    """Die Näherin (Schnellfeuerpistole): näht im Takt der Nähmaschine. Stangenmagazin und Drahtschaft; ab VII
+    der gelochte Kühlmantel mit glühendem Lauf; auf X zwei Läufe nebeneinander und die Fadenspule als Trommel."""
+    if ausbau < 3:
+        w.profil([(0.5, -0.78), (0.84, -0.78), (0.95, -1.5), (0.61, -1.5)], 0.18, "dunkel", fase=0.015)   # Stangenmagazin
+        for y in (-1.0, -1.3):
+            w.kasten(0.56, 0.92, y, y + 0.05, 0.2, "stahl", fase=0.006)
+        w.kasten(0.6, 0.98, -1.56, -1.5, 0.22, "messing", fase=0.01)
+    # Drahtschaft hinter dem Griff: zwei Drähte, Schulterbügel
+    for s in (-1, 1):
+        draht = w.rohr(-1.15, -0.32, 0.018, 0.0, "stahl", z=s * 0.09, n=8, fase=0.0)
+        w.drehe(draht, -8.0, (-0.32, 0.0))
+    w.kasten(-1.2, -1.12, -0.4, 0.12, 0.24, "gummi", fase=0.02)
+    w.kasten(-0.4, -0.3, -0.12, 0.08, 0.22, "stahl", fase=0.01)
+    if ausbau >= 2:
+        mantel = w.rohr(1.42, 1.86, 0.12, 0.17, "dunkel", n=20, fase=0.0)
+        w.schneide(mantel, *[w.bolzen(1.48 + i * 0.07, 0.17, 0.0, 0.02, 0.4, "stahl", n=8, behalten=False) for i in range(5)])
+        w.rohr(1.4, 1.95, 0.055, 0.17, "glut", bohrung=0.03, tiefe=0.2, n=14)
+        w.ring(1.84, 1.88, 0.12, 0.14, "kupfer", y=0.17, n=20)
+    if ausbau == 3:
+        # zweiter Lauf daneben, gemeinsame Mündungsplatte; die Fadenspule sitzt im Magazinschacht und dreht sich
+        w.rohr(1.42, 1.95, 0.05, 0.17, "glut", z=-0.15, bohrung=0.028, tiefe=0.2, n=14)
+        w.kasten(1.88, 1.94, 0.04, 0.3, 0.36, "messing", z=-0.06, fase=0.01)
+        w.kasten(0.5, 0.86, -0.3, -0.1, 0.22, "dunkel", fase=0.015)
+        w.gruppe("lauf", (0.0, -0.5, 0.0))
+        w.dreh([(0.48, 0.0), (0.48, 0.24), (0.52, 0.24), (0.52, 0.15), (0.84, 0.15), (0.84, 0.24), (0.88, 0.24), (0.88, 0.0)],
+               "messing", y=-0.5, n=20)
+        w.dreh([(0.53, 0.15), (0.53, 0.205), (0.83, 0.205), (0.83, 0.15)], "rot", y=-0.5, n=20, ring=True)    # Faden
+        for k in range(6):
+            band_ = w.rohr(0.53, 0.83, 0.008, -0.5 + 0.207, "rot", n=6, fase=0.0)
+            w.drehe(band_, 6.0 if k % 2 else -6.0, (0.68, -0.293))
+            w.rolle(band_, 60.0 * k, y=-0.5)
+        w.gruppe("fest")
+        w.bolzen(0.68, -0.5, -0.0, 0.05, 0.52, "kristall", n=10)                         # Achse aus Kristall
+        w.kasten(0.6, 0.76, -0.78, -0.72, 0.5, "stahl", fase=0.01)
+        # Nadel unter der Mündung
+        w.dreh([(1.9, 0.0), (1.9, 0.016), (2.12, 0.0)], "zinn", y=0.02, z=-0.07, n=8)
+
+
+def richter(w, ausbau):
+    """Der Richter (Revolver): spricht das Urteil. Schwerer achtkantiger Lauf; ab VII die Trommel aus Kristall;
+    auf X der Hammer als Richterhammer und die Gravur im Rahmen."""
+    w.dreh([(0.62, 0.0), (0.62, 0.17), (1.68, 0.17), (1.68, 0.0)], "dunkel", y=0.2, n=8, versatz=0.5, fase=0.006)
+    w.ring(1.68, 1.76, 0.05, 0.15, "messing", y=0.2, n=16)
+    w.rohr(1.6, 1.78, 0.05, 0.2, "stahl", bohrung=0.035, tiefe=0.15, n=14)
+    for x in (0.8, 1.2):
+        w.kasten(x, x + 0.05, 0.04, 0.37, 0.26, "messing", fase=0.006)
+    # Korn als Rampe auf dem Achtkant (das alte Korn sitzt auf dem abgebauten Lauf)
+    w.profil([(1.44, 0.34), (1.6, 0.34), (1.6, 0.55), (1.55, 0.55)], 0.05, "dunkel", fase=0.006)
+    w.kasten(1.565, 1.59, 0.5, 0.535, 0.056, "messing", fase=0.003)
+    if ausbau >= 2:
+        # Kristalltrommel: Mantel mit sechs Kehlen, darin die Kammern aus Kristall (auf X leuchtet die nächste)
+        mantel = w.dreh([(0.07, 0.0), (0.07, 0.29), (0.1, 0.32), (0.56, 0.32), (0.6, 0.29), (0.6, 0.0)], "dunkel", y=0.155, n=30)
+        w.schneide(mantel, *[w.rohr(0.12, 0.55, 0.075, 0.155 + math.cos(math.tau * k / 6) * 0.3, "stahl",
+                                    z=math.sin(math.tau * k / 6) * 0.3, n=12, fase=0.0, behalten=False) for k in range(6)])
+        w.ring(0.07, 0.1, 0.29, 0.335, "messing", y=0.155, n=30)
+        w.ring(0.57, 0.6, 0.29, 0.335, "messing", y=0.155, n=30)
+        for k in range(6):
+            a = math.tau * k / 6
+            if ausbau == 3:
+                w.gruppe("ton%d" % k)
+            w.rohr(0.1, 0.57, 0.06, 0.155 + math.cos(a) * 0.255, "kristall", z=math.sin(a) * 0.255, n=10, fase=0.0)
+        w.gruppe("fest")
+    if ausbau == 3:
+        # Richterhammer statt des Hahns: Kopf quer, Messingbänder, schlägt bei jedem Schuss
+        w.gruppe("stoss", (0.0, 0.0, 0.0))
+        w.bolzen(-0.31, 0.35, 0.0, 0.055, 0.28, "holz", n=14, kopf=0.012)      # bleibt unter der Visierlinie
+        for z in (-0.1, 0.1):
+            w.bolzen(-0.31, 0.35, z, 0.062, 0.03, "messing", n=14, kopf=0.004)
+        w.kasten(-0.33, -0.29, 0.22, 0.31, 0.05, "holz", fase=0.008)
+        w.gruppe("fest")
+        # Gravur: Messingplatte auf dem Rahmen, Waage und Linien eingraviert
+        w.profil([(-0.2, 0.02), (0.06, 0.02), (0.06, 0.28), (-0.16, 0.28)], 0.016, "messing", z=-0.15, fase=0.004)
+        for y in (0.07, 0.11, 0.23):
+            w.kasten(-0.16, 0.03, y, y + 0.008, 0.006, "schwarz", z=-0.16, fase=0.0)
+        w.kasten(-0.07, -0.06, 0.12, 0.22, 0.006, "schwarz", z=-0.16, fase=0.0)
+        w.kasten(-0.13, 0.0, 0.205, 0.215, 0.006, "schwarz", z=-0.16, fase=0.0)
+        for x in (-0.12, 0.0):
+            w.bolzen(x, 0.16, -0.16, 0.022, 0.006, "kristall", n=10)
+
+
 WAFFEN = {
     "pumpgun": schrotorgel,
     "maschinenpistole": hornisse,
     "sturmgewehr": schichtende,
+    "dienstpistole": instanz,
+    "wachpistole": nachtwaechter,
+    "schnellfeuerpistole": naeherin,
+    "revolver": richter,
 }
 
 

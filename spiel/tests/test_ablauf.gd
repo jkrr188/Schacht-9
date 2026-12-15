@@ -3673,6 +3673,43 @@ func teste_endbilder(b: Bunker) -> void:
 				Sonderschuss.nach(w, true, auge, vorn)
 				Sonderschuss.nach(w, false, auge, vorn)
 				pruefe(w.takt == 0, "ein Fehlschuss stellt die Uhr auf null")
+			"instanz":
+				for i in Endbilder.INSTANZ_SCHUSS - 1:
+					Sonderschuss.nach(w, false, auge, vorn)
+				pruefe(w.sonder_geladen and is_equal_approx(Sonderschuss.werte_fuer(w).schaden, schaden * Endbilder.INSTANZ_SCHADEN)
+					and Sonderschuss.werte_fuer(w).durchschlag >= Endbilder.INSTANZ_DURCHSCHLAG, "Letzte Instanz: nach 14 Schuss ist der Doppelschuss geladen")
+				Sonderschuss.nach(w, false, auge, vorn)
+				pruefe(not w.sonder_geladen and w.takt == 0 and Sonderschuss.werte_fuer(w) == w.werte, "der fünfzehnte Schuss ist raus, die Marke zählt von vorn")
+			"laterne":
+				var e := {"menge": 10.0, "zone": &"koerper", "punkt": z.global_position, "richtung": vorn}
+				Sonderschuss.treffer(w, z, e, false)
+				pruefe(is_equal_approx(Sonderschuss.vor_treffer(w, z, 10.0), 10.0), "Nachtwächter: ein Körpertreffer blendet nicht")
+				e.zone = &"kopf"
+				Sonderschuss.treffer(w, z, e, false)
+				pruefe(z.has_meta(Sonderschuss.GEBLENDET) and is_equal_approx(Sonderschuss.vor_treffer(w, z, 10.0), 20.0),
+					"Nachtwächter: ein Kopftreffer blendet, der Geblendete nimmt doppelten Schaden")
+				z.set_meta(Sonderschuss.GEBLENDET, Engine.get_physics_frames())   # Blendung abgelaufen (ohne zu warten: die Welle läuft weiter)
+				pruefe(is_equal_approx(Sonderschuss.vor_treffer(w, z, 10.0), 10.0), "die Blendung vergeht")
+			"naht":
+				var z2 := _sucher(b, sp, sp.global_position + vorn * 3.0 + vorn.cross(Vector3.UP) * 1.5)
+				z2.leben = 1.0e7
+				z2.set_physics_process(false)
+				var e := {"menge": 100.0, "zone": &"koerper", "punkt": z.global_position, "richtung": vorn}
+				var leben2 := z2.leben
+				Sonderschuss.treffer(w, z2, e, false)
+				Sonderschuss.treffer(w, z, e, false)
+				pruefe(is_equal_approx(z2.leben, leben2), "Näherin: der erste Stich näht nur an")
+				Sonderschuss.treffer(w, z, e, false)
+				pruefe(is_equal_approx(leben2 - z2.leben, 100.0 * Endbilder.NAHT_ANTEIL), "Näherin: der zweite Stich lässt den Schaden auf den Angenähten springen (%.0f)" % (leben2 - z2.leben))
+				_testzombie_weg(b, z2)
+			"urteil":
+				w._einschlag = z.global_position + Vector3(0, 1.0, 0)
+				var leben := z.leben
+				for i in Endbilder.URTEIL_SCHUSS - 1:
+					Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(w.sonder_geladen and is_equal_approx(z.leben, leben), "Richter: fünf Schuss, die sechste Kammer leuchtet")
+				Sonderschuss.nach(w, true, auge, vorn)
+				pruefe(z.leben < leben and not w.sonder_geladen and w.takt == 0, "Richter: der sechste Schuss ist ein Urteil und explodiert (%.0f Schaden)" % (leben - z.leben))
 		w._endbild._process(0.1)
 		w._endbild.schuss()
 		w._endbild._process(0.05)
