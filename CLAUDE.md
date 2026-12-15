@@ -300,8 +300,14 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Knotennamens die Bewegung (`fest`, `dreh`, `lauf`, `pump`, `balg`, `stoss`, `zeiger`, `zug`, `ton0`…), der Name der Fläche den
   Stoff (`Endbild.STOFFE`, `kristall` = Farbe der Resonanz). Was ein Ausbau an der Waffe ersetzt, steht in `Endbild.BAU`. Die
   Grundmodelle in `assets/waffen/*.glb` sind die Bunkerstahl-Modelle ohne Blender-Quelle: Maße aus dem glb lesen, nie
-  `blender/schusswaffen.py` laufen lassen. Zustand je Waffe in `Waffe.takt` und `Waffe.sonder_geladen`. Sichtkontrolle:
-  `tests/foto_endbild.gd -- <ordner> waffe=pumpgun stufen=4,7,10 blick=seite breit=1`, in der Hand `foto.gd waffenstufe=10`.
+  `blender/schusswaffen.py` laufen lassen. Zustand je Waffe in `Waffe.takt` und `Waffe.sonder_geladen`. Das Spektakel (nur Bild, keine Zahlen) macht `Endbildschau`
+  (`waffen/endbildschau.gd`, Kind des Endbilds, Tabelle `STIL` je Waffe in Modellmaßen): Dampf aus Ventilen, Funken und
+  Hitzeflimmern nach Dauerfeuer, Licht an der Waffe ab VII (auf X stark), eigenes Mündungsbild/Leuchtspur ab VII
+  (`Endbild.schuss_bild`, Maße in Modelleinheiten, die Waffe in der Hand ist klein) und `wow` beim Sonderschuss
+  (`Sonderschuss._wow`: Beben, Rückstoß, Blitz). Steigt der Ausbau, zeigt `Waffe._aufstieg_zeigen` die Aufstiegs-Show
+  (`Endbild.aufbauen`) mit Blick auf die Waffe. Sichtkontrolle:
+  `tests/foto_endbild.gd -- <ordner> waffe=pumpgun stufen=4,7,10 blick=seite breit=1`, in der Hand `foto.gd waffenstufe=10` (`schuesse=3 standbild=1 warten=4` hält das Mündungsbild fest, `aufbau=0.7`,
+  `besichtigen=1.2`, `hitze=1`, `wow=1`).
   Einzeltest: `nur=endbilder_allein`.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`

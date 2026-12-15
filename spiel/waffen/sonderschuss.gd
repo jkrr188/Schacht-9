@@ -22,6 +22,8 @@ static func feuerrate(w: Waffe) -> float:
 	var pause := int(Endbilder.SCHWARM_PAUSE * Engine.physics_ticks_per_second)
 	w.takt = w.takt + 1 if jetzt - w._letzter_schuss <= pause else 0
 	w._letzter_schuss = jetzt
+	if w.takt == Endbilder.SCHWARM_SCHUESSE:
+		_wow(w, 0.5)   # volles Tempo: der Schwarm ist los
 	return Endbilder.schwarm_faktor(w.takt)
 
 
@@ -74,6 +76,8 @@ static func nach(w: Waffe, traf: bool, start: Vector3, mitte: Vector3) -> void:
 			if r[1]:
 				w.sonder_geladen = true
 				w._spiele_klein(Klang.schlitten(), 0.7)   # die Uhr stempelt
+				if is_instance_valid(w._endbild):
+					w._endbild.wow(0.4)
 		"register":
 			if posmod(w.takt, Endbilder.REGISTER.size()) == 2:
 				_druckwelle(w, start, mitte)
@@ -84,6 +88,20 @@ static func durchgeladen(w: Waffe) -> void:
 	if art(w) == "register":
 		w.takt = Endbilder.register_weiter(w.takt)
 		w.munition_geaendert.emit(w.magazin.inhalt, w.magazin.reserve)   # das HUD nennt das neue Register
+
+
+## Der Sonderschuss geht los: Bild bebt, Rückstoß tritt, Licht an der Mündung, die Waffe glüht nach.
+static func _wow(w: Waffe, staerke: float) -> void:
+	if not w.is_inside_tree():
+		return
+	if is_instance_valid(w._endbild):
+		w._endbild.wow(staerke)
+	if w.spieler:
+		w.spieler.erschuettern(0.32 * staerke)
+		w.spieler.rueckstoss_geben(w.rueckstoss.schuss(w.werte) * staerke)
+	w._tritt += 70.0 * staerke
+	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
+	Effekte.lichtblitz(w.get_tree().current_scene, w._muendung.global_position, farbe, 7.0 * staerke, 7.0, 0.45)
 
 
 ## Register Druckwelle: Alle im Kegel vor der Mündung fliegen zurück und nehmen Schaden.
@@ -103,6 +121,7 @@ static func _druckwelle(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 			z.wegblasen(hin, Endbilder.WELLE_TEMPO)
 		Effekte.schadenszahl(welt, punkt, menge, false)
 	Waffe.schiesst = null
+	_wow(w, 1.0)
 	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
 	# drei Ringe laufen als Kegel von der Mündung weg
 	for i in 3:
@@ -119,3 +138,5 @@ static func _bohrspur(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 	Schussspur.spur(welt, [w._muendung.global_position, ende], 0.035, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.4), 0.95), 0.4)
 	Schussspur.ring(welt, w._muendung.global_position + mitte * 0.4, mitte, 0.12, farbe, 0.5, 3.0, 0.3)
 	Effekte.lichtblitz(welt, ende, farbe, 3.0, 5.0, 0.3)
+	Effekte.funken(welt, ende, -mitte, 24)
+	_wow(w, 1.0)

@@ -3621,6 +3621,21 @@ func teste_endbilder(b: Bunker) -> void:
 			pruefe(is_instance_valid(w._endbild) and w._endbild.ausbau == Endbilder.ausbau(stufe)
 				and not w._endbild.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s: Ausbau %d hängt an der Waffe" % [name, Endbilder.ausbau(stufe)])
 			pruefe(not w._optik._aufsatz.visible and w._optik._glut != null, "%s Stufe %d: eigene Teile statt Resonator, die Glut bleibt" % [name, stufe])
+			var schau := w._endbild.schau
+			pruefe(w._aufstieg_offen and is_instance_valid(schau) and (schau._licht != null) == (stufe >= 7)
+				and not schau._ventile.is_empty(), "%s Stufe %d: Aufstiegs-Show wartet, Ventile dampfen, Licht erst ab VII" % [name, stufe])
+		var eb := w._endbild
+		eb.aufbauen()
+		eb._process(0.3)
+		var klein := eb._teile.any(func(k: MeshInstance3D) -> bool: return k.scale.x < 0.5)
+		for i in int(Endbild.AUFBAU_DAUER / 0.1) + 1:
+			eb._process(0.1)
+		pruefe(klein and eb._aufbau < 0.0 and eb._teile.all(func(k: MeshInstance3D) -> bool: return k.scale.x > 0.99)
+			and eb._zuendung > 0.0, "%s: Teile setzen sich nacheinander, der Kristall zündet" % name)
+		var welt := b.get_tree().current_scene
+		var vorher := welt.get_child_count() if welt else 0
+		eb.schuss_bild(auge + vorn * 0.5, auge + vorn * 8.0, vorn)
+		pruefe((welt == null or welt.get_child_count() > vorher) and eb.schau._blitz > 0.0, "%s: eigener Schuss mit Mündungsbild und Licht an der Waffe" % name)
 		pruefe(w.anzeige_name().begins_with(Sprache.t(name)) and w.werte.klang == Endbilder.WAFFEN[kennung].klang, "%s: Name und eigener Klang (%s)" % [name, w.anzeige_name()])
 		var schaden := w.werte.schaden
 		var z := _sucher(b, sp, sp.global_position + vorn * 3.0)
