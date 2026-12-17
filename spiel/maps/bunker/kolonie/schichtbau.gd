@@ -9,6 +9,7 @@ const TAFEL := Vector3(-1.85, 0, -5.4)     ## von der Hallenmitte aus
 const SCHMELZE := Vector3(1.9, 0, -5.4)
 const KARTEN_X := [-0.82, 0.0, 0.82]       ## Kartenfächer auf der Tafel (wie blender/bunker/kolonie.py)
 const HAKEN_Z := [1.85, 1.3, 0.75]         ## Sprossen des Waffengestells
+const BEFEHL := Vector3(-7.0, 0, -1.9)     ## Tafel des Schichtbefehls im Bahnhof (Weltmaße, Front nach Süden zum Start)
 
 
 func alles() -> void:
@@ -73,6 +74,31 @@ func alles() -> void:
 		k.aktiv = false
 		bunker.add_child(k)
 		stand.schmelzpunkte.append(k)
+	_befehlstafel()
+
+
+## Tafel des Schichtbefehls im Bahnhof, links vom Portal zur Barbarastraße, mit der Front zum Startpunkt.
+func _befehlstafel() -> void:
+	_in("haengebank")
+	var ort := Vector3(BEFEHL.x, _y, BEFEHL.z)
+	var t := Befehlstafel.new()
+	t.name = "Befehlstafel"
+	bunker.add_child(t)
+	bunker.anker["befehlstafel"] = t
+	t.licht_stoff = leucht("befehl", Color(1.0, 0.62, 0.22), 2.4).duplicate()
+	_req("befehlstafel", ort, 0.0, {"leucht-befehl": t.licht_stoff}, true, Vector3.ONE, AABB(Vector3(-1.3, 0, -0.3), Vector3(2.6, 3.0, 0.6)))
+	var b := Basis.IDENTITY
+	t.kopf = _text(ort + Vector3(0, 2.4, 0.13), b, 0.0021, Color(0.92, 0.88, 0.8))
+	t.titel = _text(ort + Vector3(0, 1.98, 0.08), b, 0.0042, Color(1.0, 0.7, 0.3))
+	t.segen = _text(ort + Vector3(0, 1.42, 0.08), b, 0.0016, Color(0.55, 0.95, 0.6))
+	t.fluch = _text(ort + Vector3(0, 1.08, 0.08), b, 0.0016, Color(1.0, 0.45, 0.35))
+	for l in [t.segen, t.fluch]:
+		l.width = 2.0 / l.pixel_size
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var marke := _text(ort + Vector3(0, 0.48, 0.09), b, 0.0016, Color(0.15, 0.1, 0.05))
+	marke.text = "SCHACHT 09"
+	t.schein = _glimmen(ort + Vector3(0, 2.5, 1.0), Color(1.0, 0.62, 0.22), 0.9, 5.0)
+	t.zeigen("")
 
 
 ## Drehung (Grad) für ein Modell mit Front nach +z, das von ort zu ziel schaut.

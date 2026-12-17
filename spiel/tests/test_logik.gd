@@ -4012,6 +4012,16 @@ func teste_akte() -> void:
 	pruefe(is_equal_approx(Akte.faktor("", "punkte"), 1.0) and is_equal_approx(Akte.faktor("lohntag", "leben"), 1.0), "ohne Karte bleibt alles")
 	var angebot := Akte.angebote(z, "pumpgun")
 	pruefe(angebot.size() == Akte.ANGEBOTE and not angebot.has("pumpgun"), "die eigene Waffe hängt nicht an der Umschmelze")
+	# Schichtbefehle: jeder hat Titel, Segen und Fluch (auch englisch), Faktoren multiplizieren sich mit der Karte
+	for id: String in Akte.BEFEHLE:
+		var b: Dictionary = Akte.BEFEHLE[id]
+		pruefe(b.has("titel") and b.has("segen") and b.has("fluch") and Englisch.TEXTE.has(b.titel) and Englisch.TEXTE.has(b.segen)
+			and Englisch.TEXTE.has(b.fluch), "Schichtbefehl %s: Titel, Segen, Fluch (DE/EN)" % id)
+	pruefe(is_equal_approx(Akte.faktor_mit("lohntag", "stromsperre", "punkte"), 1.5 * 1.25)
+		and is_equal_approx(Akte.faktor_mit("", "", "anzahl"), 1.0), "Karte und Befehl wirken zusammen")
+	pruefe(Akte.bosskerne("doppelschicht", "sonderschicht") == 2 and Akte.bosskerne("", "") == 0, "Bosskerne aus Karte und Befehl")
+	z.seed = 3
+	pruefe(Akte.BEFEHLE.has(Akte.befehl_ziehen(z)), "ein Befehl wird gewürfelt")
 
 
 func teste_saalplan() -> void:

@@ -10,6 +10,8 @@ signal gewandelt(akt: int)
 
 var akt := 1
 var licht_netz: Beleuchtung
+## Gruppe, unter der die nächsten Anmeldungen stehen (brand, kristall …): Ein Schichtbefehl kann sie vorziehen.
+var gruppe := ""
 var _teile: Array[Dictionary] = []
 
 
@@ -56,7 +58,26 @@ func akt_setzen(neu: int) -> void:
 		gewandelt.emit(akt)
 
 
+## Alles einer Gruppe kommt einen Akt früher (Schichtbefehl, Akte.BEFEHLE): sichtbar ab/bis einen Akt vor, Licht,
+## Stoff und Schrift zeigen in Mk I schon das Bild von Mk II.
+func vorziehen(name: String) -> void:
+	for t in _teile:
+		if t.get("gruppe", "") != name:
+			continue
+		if t.art == "sichtbar":
+			t.ab = maxi(1, int(t.ab) - 1)
+			if int(t.bis) < 99:
+				t.bis = maxi(1, int(t.bis) - 1)
+		else:
+			for feld in ["farben", "werte", "texte"]:
+				var a: Array = t.get(feld, [])
+				if a.size() == 3:
+					t[feld] = [a[1], a[2], a[2]]
+		_anwenden(t)
+
+
 func _dazu(t: Dictionary) -> void:
+	t["gruppe"] = gruppe
 	_teile.append(t)
 	_anwenden(t)
 

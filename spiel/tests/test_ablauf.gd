@@ -1289,6 +1289,7 @@ func teste_quest_allein() -> void:
 ## Zechenkolonie (maps/bunker/kolonie/): eigener Plan auf einer Etage, Einstiege und Rohrpost auf dem Netz, Bajos Börse
 ## mit Spielsaal; danach gilt wieder der alte Bunker (… -- nur=kolonie_allein).
 func teste_kolonie_allein() -> void:
+	Schichtwechsel.befehl_fest = "-"   # ohne Schichtbefehl: Karten wirken allein; vorziehen prüft _teste_kolonie_kippt
 	Steuerung.frei = false
 	Steuerung.modus = Steuerung.WELLEN
 	change_scene_to_file(Steuerung.KOLONIE)
@@ -1407,6 +1408,19 @@ func _teste_kolonie_kippt(b: Bunker, wandel: Wandel) -> void:
 		"im dritten Akt ist die Kneipe ausgebrannt, Kristall bricht durch")
 	var violett := wandel._teile.filter(func(t: Dictionary): return t.art == "licht" and t.farben[2] == Koloniebau.VIOLETT)
 	pruefe(violett.size() > 10, "Licht der Kolonie kippt ins Violett (%d Lampen)" % violett.size())
+	# Schichtbefehl Grubenbrand: die Kneipe brennt schon im ersten Akt
+	wandel.akt_setzen(1)
+	pruefe(braende.all(func(k: Brand): return not k.visible), "im ersten Akt brennt nichts")
+	wandel.vorziehen("brand")
+	pruefe(braende.all(func(k: Brand): return k.visible) and gluten.all(func(k: Brand): return not k.visible), "Grubenbrand: die Kneipe brennt schon in Akt I")
+	wandel.akt_setzen(2)
+	pruefe(gluten.all(func(k: Brand): return k.visible) and braende.all(func(k: Brand): return not k.visible), "… und ist in Akt II schon ausgebrannt")
+	var tafel: Befehlstafel = b.anker.get("befehlstafel")
+	pruefe(tafel != null, "Tafel des Schichtbefehls im Bahnhof")
+	if tafel:
+		tafel.zeigen("stromsperre")
+		pruefe(tafel.titel.text == "STROMSPERRE", "die Tafel zeigt den Befehl (%s)" % tafel.titel.text)
+	Schichtwechsel.befehl_fest = ""
 
 
 ## Sind alle Teile des Wandels, die ab diesem Akt erscheinen, sichtbar (an) bzw. alle unsichtbar?

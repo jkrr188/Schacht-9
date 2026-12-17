@@ -91,6 +91,16 @@ Nicht nur die Armory, die ganze Kolonie wandelt sich mit dem Akt (Baukasten in `
   `klang/kolonieklang.gd` (`backen.gd -- kolonie`).
 - Sichtkontrolle: `foto.gd szene=kolonie hell=0.5 hud=0 mk=1|2|3 "ansichten=strasse:0:-6:0:-4:12;strasse2:0:-36:180:-4:12;kapelle:13.5:-11.2:-90:-3:12;feuer:-13:-14:60:-14:12;hof:-20:5:130:-10:12"`.
 
+## Schichtbefehle
+
+Zu Beginn jeder Partie würfelt der Schichtwechsel einen **Schichtbefehl** (`Akte.BEFEHLE`, `Schichtwechsel.befehl`), der die
+ganze Partie gilt: Faktoren wie die Umbaukarten (`Akte.faktor_mit` multipliziert Karte und Befehl, `Akte.bosskerne`) und
+Besonderes: `vorziehen` holt eine Gruppe des Wandels einen Akt früher (`Wandel.gruppe` beim Anmelden, `Wandel.vorziehen`:
+Grubenbrand = die Kneipe brennt schon in Akt I, Kristallflut = Kristall einen Akt früher), `netz` drosselt die Spannung
+(Stromsperre), `schmelze_voll` schmilzt ohne Verlust um. Die `Befehlstafel` (`kolonie/befehlstafel.gd`, Modell
+`befehlstafel`, Anker `befehlstafel`) steht im Bahnhof links vom Portal, die Ansage kommt beim Start. Tests und Fotos setzen
+`Schichtwechsel.befehl_fest` (`"-"` = keiner; `foto.gd befehl=grubenbrand|kristallflut|stromsperre|akkord|schmelze|sonderschicht`).
+
 ## Stolperfallen
 
 - Räume, die sich berühren, bekommen über die ganze gemeinsame Kante einen Durchgang: Häuser stehen darum mit Abstand,

@@ -793,3 +793,31 @@ def armory_schild():
         for z in (0.15, 0.95):
             m.kugel(0.025, (dx * 2.3, -0.105, z), STAHL, 8)
     m.fertig(verdeckung=0.4, weite=0.4, strahlen=16)
+
+
+BEFEHLSLICHT = Stoff("leucht-befehl", (1.0, 0.62, 0.22), 0.3, 0.0, 2.4, eigen=True)
+
+
+@modell
+def befehlstafel():
+    """Tafel des Schichtbefehls im Bahnhof (2,4 × 3,0 m, frei stehend, Front −y): zwei Stahlstützen auf Füßen mit
+    Warnanstrich, schwarzes Brett mit genietetem Rahmen, oben ein Kopf mit Lichtleiste (leucht-befehl, färbt Godot je
+    Befehl um) unter einem Blechschirm, unten ein Messingschild mit der 09."""
+    m = Modell("befehlstafel")
+    for dx in (-1.1, 1.1):
+        m.kasten((0.34, 0.5, 0.08), (dx, 0, 0), STAHL_DUNKEL, 0.01, boden=True)
+        for i in range(3):
+            m.kasten((0.06, 0.02, 0.22), (dx - 0.1 + i * 0.1, -0.26, 0.1), WARN, 0.0, dreh=(0, 35, 0), boden=True)
+        m.kasten((0.12, 0.12, 2.95), (dx, 0, 0.08), STAHL_DUNKEL, 0.01, boden=True)
+    m.kasten((2.36, 0.1, 1.9), (0, 0.0, 0.62), STAHL, 0.008, boden=True)
+    m.kasten((2.2, 0.06, 1.76), (0, -0.04, 0.69), SCHWARZ, 0.004, boden=True)
+    for x in (-1.1, 1.1):
+        for z in (0.68, 1.5, 2.44):
+            m.kugel(0.022, (x * 0.98, -0.06, z), STAHL, 8)
+    # Kopf mit Lichtleiste und Schirm
+    m.kasten((2.44, 0.22, 0.34), (0, 0.0, 2.58), STAHL_DUNKEL, 0.01, boden=True)
+    m.kasten((2.2, 0.04, 0.08), (0, -0.12, 2.68), BEFEHLSLICHT, 0.0, boden=True)
+    m.kasten((2.5, 0.42, 0.04), (0, -0.16, 2.95), STAHL, 0.004, dreh=(-12, 0, 0), boden=True)
+    # Messingschild unten
+    m.kasten((0.7, 0.04, 0.2), (0, -0.06, 0.38), MESSING, 0.004, boden=True)
+    m.fertig(verdeckung=0.45, weite=0.4, strahlen=16)

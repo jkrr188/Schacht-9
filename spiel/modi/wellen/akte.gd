@@ -33,6 +33,24 @@ const KARTEN := {
 		"punkte": 1.3, "funde": 1.2, "tempo": 1.2},
 }
 
+## Schichtbefehle: Zu Beginn jeder Partie würfelt die Kolonie einen Befehl, der für die ganze Partie gilt (Faktoren wie bei
+## den Karten, dazu Besonderes): vorziehen = Gruppen des Wandels kommen einen Akt früher (brand: die Kneipe brennt schon in
+## Akt I; kristall: Kristall bricht einen Akt früher durch) · netz: Spannung im Netz · schmelze_voll: Umschmelzen ohne Verlust.
+const BEFEHLE := {
+	"grubenbrand": {"titel": "Grubenbrand", "segen": "Rohkristalle × 1,25", "fluch": "die Kneipe brennt schon in Akt I",
+		"funde": 1.25, "vorziehen": ["brand"]},
+	"kristallflut": {"titel": "Kristallflut", "segen": "Rohkristalle × 1,4", "fluch": "Kristall einen Akt früher · Zombies 15 % zäher",
+		"funde": 1.4, "leben": 1.15, "vorziehen": ["kristall"]},
+	"stromsperre": {"titel": "Stromsperre", "segen": "Punkte × 1,25 · im Dunkeln sieht man dich schlechter",
+		"fluch": "das Netz gibt nur 30 %", "punkte": 1.25, "netz": 0.3},
+	"akkord": {"titel": "Akkordschicht", "segen": "Punkte × 1,2 · Rohkristalle × 1,2", "fluch": "25 % mehr Zombies",
+		"punkte": 1.2, "funde": 1.2, "anzahl": 1.25},
+	"schmelze": {"titel": "Heiße Schmelze", "segen": "Umschmelzen ohne Verlust", "fluch": "Zombies 10 % schneller",
+		"tempo": 1.1, "schmelze_voll": true},
+	"sonderschicht": {"titel": "Sonderschicht", "segen": "jeder Akt-Boss: ein Bosskern mehr", "fluch": "Akt-Bosse 50 % zäher",
+		"boss": 1.5, "bosskern": 1},
+}
+
 
 ## Akt (1 …) zu einer Welle; Welle 0 (vor dem Start) gehört zum ersten.
 static func akt_von(welle: int) -> int:
@@ -83,6 +101,22 @@ static func karten_ziehen(zufall: RandomNumberGenerator) -> Array[String]:
 ## Faktor einer Wirkung der Karte (1 = unverändert, ohne Karte auch 1).
 static func faktor(karte: String, wirkung: String) -> float:
 	return float(KARTEN.get(karte, {}).get(wirkung, 1.0))
+
+
+## Faktor aus Umbaukarte und Schichtbefehl zusammen.
+static func faktor_mit(karte: String, befehl: String, wirkung: String) -> float:
+	return faktor(karte, wirkung) * float(BEFEHLE.get(befehl, {}).get(wirkung, 1.0))
+
+
+## Bosskerne obendrauf, wenn der Akt-Boss fällt (Karte und Befehl).
+static func bosskerne(karte: String, befehl: String) -> int:
+	return int(KARTEN.get(karte, {}).get("bosskern", 0)) + int(BEFEHLE.get(befehl, {}).get("bosskern", 0))
+
+
+## Schichtbefehl der Partie würfeln.
+static func befehl_ziehen(zufall: RandomNumberGenerator) -> String:
+	var alle: Array = BEFEHLE.keys()
+	return String(alle[zufall.randi_range(0, alle.size() - 1)])
 
 
 ## Waffen für die Schmelze: ANGEBOTE verschiedene, nicht die in der Hand.

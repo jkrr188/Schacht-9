@@ -16,6 +16,8 @@ var bunker: Bunker
 var phase := Phase.AKT
 var akt := 1
 var karte := ""                         ## Umbaukarte des laufenden Akts ("" = keine)
+var befehl := ""                        ## Schichtbefehl der ganzen Partie (Akte.BEFEHLE)
+static var befehl_fest := ""            ## Tests und Fotos: dieser Befehl statt gewürfelt ("-" = keiner)
 var angebot: Array[String] = []         ## drei Karten auf der Tafel
 var wahl := -1                          ## gewählte Karte (−1 = noch keine: dann würfelt Bajo)
 var schmelz_angebot: Array[String] = [] ## drei Waffen an der Umschmelze
@@ -31,6 +33,9 @@ func einrichten(b: Bunker) -> Schichtwechsel:
 	bunker = b
 	name = "Schichtwechsel"
 	_zufall.randomize()
+	befehl = befehl_fest if befehl_fest != "" else Akte.befehl_ziehen(_zufall)
+	if not Akte.BEFEHLE.has(befehl):
+		befehl = ""
 	stand = b.anker.get("schichtstand")
 	b.regie.welle_endet.connect(_welle_endet)
 	b.regie.welle_beginnt.connect(_welle_beginnt)
@@ -39,6 +44,7 @@ func einrichten(b: Bunker) -> Schichtwechsel:
 
 
 func _ready() -> void:
+	_befehl_anwenden()
 	_anwenden()
 	if stand:
 		stand.zeigen(self)
@@ -151,7 +157,7 @@ func umschmelzen(sp: Spieler, i: int) -> bool:
 		return false
 	var alt := sp.waffe
 	var art := alt.resonanz
-	var stufe := Akte.umschmelzen(alt.stufe)
+	var stufe: int = alt.stufe if Akte.BEFEHLE.get(befehl, {}).get("schmelze_voll", false) else Akte.umschmelzen(alt.stufe)
 	var d := Arsenal.daten(schmelz_angebot[i])
 	if d == null:
 		return false
@@ -191,10 +197,10 @@ func tor_auf() -> void:
 
 ## Stellschrauben für den laufenden Akt setzen (Karte und Akt).
 func _anwenden() -> void:
-	bunker.konto.faktor = Akte.faktor(karte, "punkte")
+	bunker.konto.faktor = Akte.faktor_mit(karte, befehl, "punkte")
 	if bunker.schicht:
-		bunker.schicht.fund_faktor = Akte.faktor(karte, "funde")
-	bunker.regie.pause_faktor = Akte.faktor(karte, "pause")
+		bunker.schicht.fund_faktor = Akte.faktor_mit(karte, befehl, "funde")
+	bunker.regie.pause_faktor = Akte.faktor_mit(karte, befehl, "pause")
 	var rw: Ruestwerk = bunker.anker.get("ruestwerk")
 	if rw:
 		rw.bis_stufe = Akte.ruestwerk_bis(akt)
@@ -203,28 +209,45 @@ func _anwenden() -> void:
 		wandel.akt_setzen(akt)
 
 
+## Schichtbefehl der Partie: Gruppen des Wandels vorziehen, Netz drosseln, ansagen.
+func _befehl_anwenden() -> void:
+	var b: Dictionary = Akte.BEFEHLE.get(befehl, {})
+	if b.is_empty():
+		return
+	var wandel = bunker.anker.get("wandel")
+	if wandel:
+		for g in b.get("vorziehen", []):
+			wandel.vorziehen(String(g))
+	if b.has("netz") and bunker.licht:
+		bunker.licht.spannung(float(b.netz))
+	var tafel = bunker.anker.get("befehlstafel")
+	if tafel:
+		tafel.zeigen(befehl)
+	_ansage(Sprache.t("SCHICHTBEFEHL · %s\n%s · %s") % [Sprache.t(String(b.titel)).to_upper(), Sprache.t(String(b.segen)), Sprache.t(String(b.fluch))])
+
+
 func _welle_beginnt(_n: int) -> void:
-	var f := Akte.faktor(karte, "anzahl")
+	var f := Akte.faktor_mit(karte, befehl, "anzahl")
 	if f != 1.0:
 		bunker.regie.zu_spawnen = maxi(1, roundi(bunker.regie.zu_spawnen * f))
 
 
 ## Stellschraube der Regie: Leben und Tempo neuer Zombies nach der Karte, der Akt-Boss nach „boss“.
 func zombie_werte(werte: Dictionary) -> Dictionary:
-	if karte == "":
+	if karte == "" and befehl == "":
 		return werte
 	if werte.has("leben"):
-		werte["leben"] = float(werte.leben) * Akte.faktor(karte, "leben") * (Akte.faktor(karte, "boss") if werte.get("boss", false) else 1.0)
+		werte["leben"] = float(werte.leben) * Akte.faktor_mit(karte, befehl, "leben") * (Akte.faktor_mit(karte, befehl, "boss") if werte.get("boss", false) else 1.0)
 	if werte.has("tempo"):
-		werte["tempo"] = float(werte.tempo) * Akte.faktor(karte, "tempo")
+		werte["tempo"] = float(werte.tempo) * Akte.faktor_mit(karte, befehl, "tempo")
 	return werte
 
 
 func _boss_besiegt(_boss: Zombie) -> void:
-	var extra := int(Akte.KARTEN.get(karte, {}).get("bosskern", 0))
+	var extra := Akte.bosskerne(karte, befehl)
 	if extra > 0 and bunker.nebenraeume and bunker.nebenraeume.reliquien:
 		bunker.nebenraeume.reliquien.kerne += extra
-		_ansage(Sprache.t("Doppelschicht · ein Bosskern mehr"))
+		_ansage(Sprache.t("Doppelschicht · ein Bosskern mehr") if extra == 1 else Sprache.t("Akt-Boss · %d Bosskerne mehr") % extra)
 
 
 func _waffe() -> Waffe:

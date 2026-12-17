@@ -23,9 +23,11 @@ func _kneipe() -> void:
 	var glueck := _neonschrift("GLÜCK AUF", _wand("n", 12.6, 2.7), Vector3.BACK, 0.0052, NEON)
 	var w := _wandel()
 	if w:
+		w.gruppe = "brand"
 		var aus := Color(0.12, 0.08, 0.06)
 		w.text(pils, ["PILS", "PILS", "PILS"], [KOHLE, Color(1.0, 0.18, 0.05), aus])
 		w.text(glueck, ["GLÜCK AUF", "GLÜCK AUF", "GLÜCK AUF"], [NEON, Color(0.4, 0.2, 0.15), aus])
+		w.gruppe = ""
 	# Kegelbahn an der Südwand, Kegel am Ende in der Raute
 	var bahn := Vector3(r.position.x + 0.6, _y, r.end.y - 0.95)
 	_req("kegelbahn", bahn, 0.0, {}, true, Vector3.ONE, AABB(Vector3(0, 0, -1.1), Vector3(13.4, 0.4, 1.95)))
@@ -71,6 +73,7 @@ func _brennt() -> void:
 	rauch.albedo_color = Color(0.05, 0.045, 0.04, 0.55)
 	rauch.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var h: float = _raum.hoehe
+	_gruppe("brand")
 	_ab_akt(2, 2, func():
 		for k in 2:
 			var decke := bau.block(_mitte(h - 0.35 - k * 0.45), Vector3(r.size.x - 0.2, 0.02, r.size.y - 0.2), rauch, false, 0.0, false)
@@ -78,6 +81,7 @@ func _brennt() -> void:
 	_ab_akt(3, 99, func():
 		for p in herde:
 			bau.block(p + Vector3(0, 0.006, 0), Vector3(2.6, 0.012, 2.2), russ, false, fposmod(p.x * 31.0, 90.0), false))
+	_gruppe("")
 	var bahn := Vector3(r.position.x + 0.6, _y, r.end.y - 0.95)
 	_kristallbruch(bahn + Vector3(12.1, 0.1, 0.0), 1.15)
 	_kristallbruch(bahn + Vector3(6.0, 0.1, 0.0), 0.5, 2)
