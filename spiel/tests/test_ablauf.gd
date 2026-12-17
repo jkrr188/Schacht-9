@@ -82,6 +82,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_finale_allein()
 	Engine.time_scale = 1.0
+	await teste_kolonie_allein()
+	Engine.time_scale = 1.0
 	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
@@ -1282,6 +1284,95 @@ func teste_quest_allein() -> void:
 	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
 		(k as AudioStreamPlayer3D).stop()
 	await warte(0.2)
+
+
+## Zechenkolonie (maps/bunker/kolonie/): eigener Plan auf einer Etage, Einstiege und Rohrpost auf dem Netz, Bajos Börse
+## mit Spielsaal; danach gilt wieder der alte Bunker (… -- nur=kolonie_allein).
+func teste_kolonie_allein() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file(Steuerung.KOLONIE)
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null and b.kolonie and BunkerPlan.kolonie, "Zechenkolonie lädt mit eigenem Plan")
+	if b == null:
+		return
+	await warte_bis(b.navigation_bereit, 60.0)
+	await warte(0.5)
+	pruefe(not BunkerPlan.raum("strasse").is_empty() and BunkerPlan.raum("ruestkammer").is_empty() and BunkerPlan.raum("kaue").is_empty(),
+		"die Kolonie hat ihre Räume, nicht die des alten Bunkers")
+	pruefe(BunkerPlan.RAEUME.all(func(r: Dictionary): return int(r.etage) == 1), "alles auf einer Etage")
+	pruefe(BunkerPlan.NAMEN[BunkerPlan.LOHNHALLE] == "Barbarastraße" and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Bahnhof", "Bereiche heißen nach der Kolonie")
+	pruefe(b.licht.strom, "die Kolonie hat von Anfang an Strom")
+	pruefe(b.resonanzkammer == null and b.chor != null and b.chor.schlaeft(), "keine Grube, die Geschichte schläft")
+	var karte := b.get_world_3d().navigation_map
+	await warte_bis(func(): return NavigationServer3D.map_get_closest_point_owner(karte, BunkerPlan.START) != RID(), 30.0)
+	var fern := []
+	for e: Dictionary in BunkerPlan.EINSTIEGE:
+		var vor: Vector3 = e.ort + e.get("blick", Vector3.ZERO) * 1.2
+		if NavigationServer3D.map_get_closest_point(karte, vor).distance_to(vor) > 1.0:
+			fern.append(str(e.ort))
+	pruefe(fern.is_empty(), "jeder Einstieg mündet aufs Netz (%s)" % ", ".join(fern))
+	var stationen := b.rohrpost.stationen if b.rohrpost else []
+	pruefe(stationen.size() == 4 and stationen.all(func(st: Node3D):
+		return NavigationServer3D.map_get_closest_point(karte, st.global_position).distance_to(st.global_position) < 1.5),
+		"vier Rohrpost-Stationen, alle erreichbar")
+	var n := b.nebenraeume
+	pruefe(n != null and n.boerse != null and n.boerse.saal != null and n.boerse.saal.poker != null, "Bajos Börse mit Spielsaal und Pokertisch")
+	var plan := _grubenplan(b)
+	if plan:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel.begins_with("ZECHENKOLONIE · SCHICHT I"), "Zielleiste zeigt die Kolonie (%s)" % plan.kapitel)
+	await _teste_schichtwechsel(b)
+	b.queue_free()
+	await process_frame
+	BunkerPlan.plan_setzen(false)
+	pruefe(not BunkerPlan.raum("kaue").is_empty() and BunkerPlan.raum("strasse").is_empty() and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Hängebank",
+		"danach gilt wieder der alte Bunker")
+
+
+## Schichtwechsel der Kolonie (kolonie/schichtwechsel.gd): Bajo läutet nach dem Akt, holt herein, macht dicht; Karte,
+## Umschmelzen, Glocke, dann der nächste Akt mit seinen Stellschrauben.
+func _teste_schichtwechsel(b: Bunker) -> void:
+	var w := b.schichtwechsel
+	pruefe(w != null and w.stand != null and w.akt == 1 and w.phase == Schichtwechsel.Phase.AKT, "Schichtwechsel steht, erster Akt")
+	if w == null:
+		return
+	var sp := b.spieler
+	sp.gesundheit.wert = 1.0e9
+	w.wurf_fest = 2
+	b.regie.welle_endet.emit(Akte.WELLEN_JE_AKT)
+	pruefe(w.phase == Schichtwechsel.Phase.EINLASS and b.regie.halt and w.angebot.size() == 3 and w.schmelz_angebot.size() == 3,
+		"nach der fünften Welle läutet Bajo: Einlass, Regie hält, drei Karten und drei Waffen")
+	pruefe(w.stand.kartenpunkte.all(func(k: Kaufpunkt): return k.aktiv) and not w.stand.glocke.aktiv, "Karten wählbar, Glocke erst, wenn dicht")
+	w.rest = 0.0
+	await warte_bis(func(): return w.phase == Schichtwechsel.Phase.DICHT, 2.0)
+	pruefe(w.dicht and b.nebenraeume._im_markt(sp.global_position), "wer draußen bleibt, den holt Bajo herein: dicht")
+	pruefe(b.nebenraeume._ausgang_frei(sp, BunkerPlan.HAENGEBANK) != "" and w.stand.glocke.aktiv, "solange dicht, kein Weg hinaus; die Glocke läutet")
+	var plan := _grubenplan(b)
+	if plan:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel == "SCHICHTWECHSEL" and plan.schritte.size() == 3 and plan.schritte[0][1] == Grubenplan.JETZT,
+			"Zielleiste: Schichtwechsel, erst die Umbaukarte (%s)" % plan.titel)
+	w.karte_waehlen(1)
+	var gewaehlt := w.angebot[1]
+	pruefe(w.stand.koepfe[1].text == String(Akte.KARTEN[gewaehlt].titel).to_upper(), "die Tafel zeigt die Karten")
+	var alt := Arsenal.kennung(sp.waffe.daten)
+	pruefe(w._schmelz_frei(sp) != "", "ohne Stufe nichts umzuschmelzen")
+	sp.waffe.stufe_setzen("echo", 10)
+	pruefe(w.umschmelzen(sp, 0) and Arsenal.kennung(sp.waffe.daten) == w.schmelz_angebot[0] and sp.waffe.stufe == 9
+		and sp.waffe.resonanz == "echo" and Arsenal.kennung(sp.waffe.daten) != alt, "Umschmelzen: andere Waffe, Stufe X wird IX, Resonanz bleibt")
+	pruefe(not w.umschmelzen(sp, 1) and w._schmelz_frei(sp) == "Einmal je Schichtwechsel", "nur einmal je Schichtwechsel")
+	w.stand.glocke.benutzt.emit(sp)
+	pruefe(w.phase == Schichtwechsel.Phase.AKT and w.akt == 2 and not w.dicht and not b.regie.halt and w.karte == gewaehlt,
+		"die Glocke öffnet: zweiter Akt mit der gewählten Karte")
+	pruefe(is_equal_approx(b.konto.faktor, Akte.faktor(gewaehlt, "punkte")) and is_equal_approx(b.regie.pause_faktor, Akte.faktor(gewaehlt, "pause")),
+		"Segen und Fluch wirken (Punkte %.2f, Pause %.2f)" % [b.konto.faktor, b.regie.pause_faktor])
+	var rw: Ruestwerk = b.anker.get("ruestwerk")
+	pruefe(rw == null or rw.bis_stufe == 7, "im zweiten Akt baut das Rüstwerk bis VII")
+	pruefe(b.nebenraeume._ausgang_frei(sp, BunkerPlan.HAENGEBANK) == "", "das Tor ist wieder offen")
 
 
 ## Finale der Geschichte „Der Chor“ (Kapitel 4): Ader im Krater, Wahl an der Haspel, Ausfahrt, Ende „Die Grube
@@ -6712,7 +6803,7 @@ func teste_menue() -> void:
 		return
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
-	pruefe(m.eintraege.size() == 5, "Bunker, Run, Geisterschicht, Grube und Schießstand zur Wahl")
+	pruefe(m.eintraege.size() == 6, "Bunker, Zechenkolonie, Run, Geisterschicht, Grube und Schießstand zur Wahl")
 	var tonspur := root.get_node_or_null("Tonspur") as Musik
 	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
 		"im Hauptmenü läuft das Thema")
@@ -6767,7 +6858,7 @@ func teste_menue() -> void:
 	while Steuerung.startwaffe != "pumpgun":
 		m.waffe_waehlen(1)
 	Steuerung.modus = Steuerung.RUN
-	m.eintraege[3].pressed.emit()
+	m.eintraege[4].pressed.emit()
 	pruefe(Steuerung.modus == Steuerung.WELLEN, "Maps außer dem Run setzen den Modus zurück")
 	pruefe(m.startet and current_scene == m, "Map-Wahl blendet erst ab, dann wechselt die Map")
 	await warte_bis(func(): return current_scene is Grube and current_scene.is_node_ready(), 20.0)

@@ -38,6 +38,7 @@ import zeche_raeume  # noqa: E402,F401
 import ruestwerk  # noqa: E402,F401
 import boerse  # noqa: E402,F401
 import spielsaal  # noqa: E402,F401
+import kolonie  # noqa: E402,F401
 from stoffe import MODELLE  # noqa: E402
 
 # --- Ausgabe ---------------------------------------------------------------------------------------------------------

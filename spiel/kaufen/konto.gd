@@ -18,6 +18,7 @@ const KILL_MEUCHELN := 100     ## … und für einen lautlosen von hinten
 var stand := START
 var verdient := 0   ## Summe aller Gutschriften (für die Statistik am Ende)
 var ohne_punkte := false   ## Stellschraube: Treffer von Anlagen (Selbstschussanlage im Werk) bringen solange nichts
+var faktor := 1.0          ## Stellschraube: Punkte je Treffer/Kill (Umbaukarten der Kolonie, modi/wellen/akte.gd)
 
 
 ## Startpunkte einer Wellen-Partie: im freien Modus reichlich zum Testen, im normalen Modus muss man haushalten.
@@ -42,7 +43,7 @@ static func wert(zone: StringName, toedlich: bool, nahkampf := 0) -> int:
 func fuer_treffer(zone: StringName, toedlich: bool, nahkampf := 0) -> int:
 	if ohne_punkte:
 		return 0
-	var menge := wert(zone, toedlich, nahkampf)
+	var menge := roundi(wert(zone, toedlich, nahkampf) * faktor)
 	gutschrift(menge)
 	return menge
 

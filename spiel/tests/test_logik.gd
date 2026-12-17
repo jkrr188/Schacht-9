@@ -57,6 +57,7 @@ func _alle() -> void:
 	teste_boerse()
 	teste_implantate()
 	teste_saalplan()
+	teste_akte()
 	teste_poker()
 	teste_blackjack()
 	teste_verwaltung()
@@ -3979,6 +3980,38 @@ func teste_blackjack() -> void:
 	los.seed = 21
 	var ev := Blackjack.erwartung(60000, 4, los)
 	pruefe(ev < 0.995 and ev > 0.94, "Blackjack: Bajo gewinnt auch gegen die beste Strategie (%.3f)" % ev)
+
+
+## Akte der Zechenkolonie (modi/wellen/akte.gd): Wellen je Akt, Umschmelzen, Umbaukarten, Rüstwerk je Akt.
+func teste_akte() -> void:
+	pruefe(Akte.akt_von(0) == 1 and Akte.akt_von(5) == 1 and Akte.akt_von(6) == 2 and Akte.akt_von(20) == 4, "Akt zu Welle")
+	pruefe(Akte.ist_aktende(5) and Akte.ist_aktende(10) and not Akte.ist_aktende(0) and not Akte.ist_aktende(7), "Akt endet mit der Bosswelle")
+	pruefe(Akte.WELLEN_JE_AKT == Wellen.BOSS_ALLE, "ein Akt dauert genau bis zur nächsten Bosswelle")
+	pruefe(Akte.umschmelzen(10) == 9 and Akte.umschmelzen(0) == 0, "Umschmelzen: X wird IX, ohne Stufe bleibt nichts")
+	for stufe in range(1, 11):
+		var neu := Akte.umschmelzen(stufe)
+		pruefe(neu <= stufe and Waffenleiter.kristalle_bis(neu) <= Waffenleiter.kristalle_bis(stufe) * Akte.SCHMELZ_REST + 0.001,
+			"Umschmelzen kostet etwas (Stufe %d → %d)" % [stufe, neu])
+	pruefe(Akte.ruestwerk_bis(1) == Waffenleiter.STIMMWERK_BIS and Akte.ruestwerk_bis(2) == 7 and Akte.ruestwerk_bis(3) == 10
+		and Akte.ruestwerk_bis(9) == 10, "Rüstwerk baut je Akt höher (III, VII, X)")
+	var z := RandomNumberGenerator.new()
+	z.seed = 7
+	var karten := Akte.karten_ziehen(z)
+	pruefe(karten.size() == 3 and karten[0] != karten[1] and karten[1] != karten[2] and karten[0] != karten[2], "drei verschiedene Umbaukarten")
+	for id: String in Akte.KARTEN:
+		var k: Dictionary = Akte.KARTEN[id]
+		var gut := 0
+		var schlecht := 0
+		for wirkung in ["punkte", "funde", "bosskern"]:
+			gut += 1 if Akte.faktor(id, wirkung) > 1.0 or (wirkung == "bosskern" and k.has("bosskern")) else 0
+		for wirkung in ["anzahl", "leben", "tempo", "boss"]:
+			gut += 1 if Akte.faktor(id, wirkung) < 1.0 else 0
+			schlecht += 1 if Akte.faktor(id, wirkung) > 1.0 else 0
+		schlecht += 1 if Akte.faktor(id, "punkte") < 1.0 or Akte.faktor(id, "pause") < 1.0 else 0
+		pruefe(gut > 0 and schlecht > 0 and k.has("titel") and k.has("segen") and k.has("fluch"), "Karte %s hat Segen und Fluch" % id)
+	pruefe(is_equal_approx(Akte.faktor("", "punkte"), 1.0) and is_equal_approx(Akte.faktor("lohntag", "leben"), 1.0), "ohne Karte bleibt alles")
+	var angebot := Akte.angebote(z, "pumpgun")
+	pruefe(angebot.size() == Akte.ANGEBOTE and not angebot.has("pumpgun"), "die eigene Waffe hängt nicht an der Umschmelze")
 
 
 func teste_saalplan() -> void:

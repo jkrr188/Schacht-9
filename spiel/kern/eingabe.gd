@@ -29,6 +29,7 @@ const DATEI := "user://einstellungen.cfg"
 const MENUE := "res://ui/menue.tscn"
 const GRUPPE_MENUE := &"menue"
 const BUNKER := "res://maps/bunker/bunker.tscn"
+const KOLONIE := "res://maps/bunker/kolonie/kolonie.tscn"   ## Zechenkolonie unter Tage (eine Etage, Räume wandeln sich)
 const GRUBE := "res://maps/grube/grube.tscn"
 const SCHIESSSTAND := "res://maps/schiessstand/schiessstand.tscn"
 const WELLEN := "wellen"                ## Modi im Bunker: Wellen (modi/wellen/), Run (modi/runs/) oder Geisterschicht

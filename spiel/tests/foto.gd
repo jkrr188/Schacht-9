@@ -109,6 +109,8 @@ func _init() -> void:
 		(func(): Steuerung.frei = true; Steuerung.herausforderungen.setze_lackierung(lack)).call_deferred()
 	var karte: String = wahl.get("szene", "bunker")
 	var pfad := Steuerung.MENUE if karte == "menue" else "res://maps/%s/%s.tscn" % [karte, karte]
+	if karte == "kolonie":
+		pfad = Steuerung.KOLONIE
 	change_scene_to_file.call_deferred(pfad)
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame
@@ -193,6 +195,30 @@ func _init() -> void:
 		for i in 12:
 			await process_frame
 		get_root().get_texture().get_image().save_png("%s/boerse_%s.png" % [ordner,wahl.boerse])
+		quit()
+		return
+	if wahl.has("schichtwechsel") and szene is Bunker:
+		# Schichtwechsel in Bajos Börse (kolonie/schichtwechsel.gd): schichtwechsel=tafel|schmelze|gestell|halle
+		var b := szene as Bunker
+		var w := b.schichtwechsel
+		w.wurf_fest = 3
+		w.einlass()
+		w.dichtmachen()
+		w.karte_waehlen(1)
+		var m := Schichtwechsel.ankunft() - Boersenbau.ANKUNFT
+		var blicke := {"tafel": [Schichtbau.TAFEL + Vector3(0.3, 0, -2.6), Schichtbau.TAFEL + Vector3(0, 1.6, 0)],
+			"schmelze": [Schichtbau.SCHMELZE + Vector3(-0.3, 0, -2.5), Schichtbau.SCHMELZE + Vector3(0.3, 1.3, 0)],
+			"gestell": [Schichtbau.SCHMELZE + Vector3(-0.9, 0, -1.9), Schichtbau.SCHMELZE + Vector3(-0.85, 1.3, 0)],
+			"halle": [Boersenbau.ANKUNFT + Vector3(-0.8, 0, -0.6), Vector3(0, 1.4, -3.0)]}
+		var blick: Array = blicke.get(String(wahl.schichtwechsel), blicke.halle)
+		_quest_hin(spieler, m + blick[0], m + blick[1])
+		if wahl.get("hud", "1") == "0":
+			for ebene in szene.find_children("*", "CanvasLayer", true, false):
+				(ebene as CanvasLayer).visible = false
+			spieler.waffe.visible = false
+		for i in 12:
+			await process_frame
+		get_root().get_texture().get_image().save_png("%s/schichtwechsel_%s.png" % [ordner, wahl.schichtwechsel])
 		quit()
 		return
 	if wahl.has("saal") and szene is Bunker:

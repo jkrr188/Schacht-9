@@ -5,6 +5,10 @@ extends Node3D
 
 const MUNITION_PREIS := 250
 
+## Zechenkolonie unter Tage (maps/bunker/kolonie/): eine Etage mit eigenem Grundriss (KoloniePlan) statt der drei
+## Etagen des Bunkers. Grube, Zeche und Chefetage samt ihrer Systeme gibt es dann nicht (Abfrage über BunkerPlan.kolonie).
+@export var kolonie := false
+
 ## Eine Sicherung wurde aufgehoben (anzahl = so viele hat man jetzt); die Waffenkammer braucht BunkerPlan.SICHERUNGEN.
 signal sicherung_gefunden(anzahl: int)
 signal stromhebel_gezogen            ## nur mit strom_abfangen (Run: Der Hauptschalter fährt erst die Turbine an)
@@ -26,6 +30,7 @@ var strom_abfangen := false  ## der Stromhebel schaltet nicht selbst, sondern me
 var schicht: Schichtwerk     ## Marke und Ausbauten der Schicht in der Kristallgrube (schicht/schichtwerk.gd)
 var grusel: Grubengrusel     ## Lauernde, Schreckmomente, Ereignisse der Grube, Strom-Show (grusel/grubengrusel.gd)
 var quest: Questwerk         ## Geheimquest „Die letzte Schicht“ mit Obersteiger und Mutterader (quest/questwerk.gd)
+var schichtwechsel: Schichtwechsel   ## Akte und Schichtwechsel in Bajos Börse, nur in der Zechenkolonie (kolonie/schichtwechsel.gd)
 var chor: Chorwerk           ## Geschichte „Der Chor“: Chor-Pegel und Kapitel, nur im Wellenmodus (quest/chorwerk.gd)
 var verwaltung: Zechengrusel ## Verwaltungs-Grusel der Zeche: Telefone, Durchsagen, Fernschreiber, Kameras (grusel/)
 var einstiege: Array[Einstieg] = []
@@ -94,6 +99,7 @@ static func ebene_bei(ort: Vector3) -> int:
 
 
 func _ready() -> void:
+	BunkerPlan.plan_setzen(kolonie)
 	_zufall.randomize()
 	Klang.raum_hall()
 	bau = Bau.new(self)
@@ -105,15 +111,19 @@ func _ready() -> void:
 		_raum(i)
 	var huelle := get_child_count()   # bis hier Raumhülle, danach Einrichtung (schläft mit ihrem Bereich, Raumschlaf)
 	Leben.sammlung_anlegen(self)
-	Kristallgrube.new(self).alles()
-	Ruestkammer.new(self).alles()
-	Zeche.new(self).alles()   # mittlere Etage (zeche/)
-	Chefetage.new(self).alles()
-	Geheimkammer.new(self).alles()
+	if kolonie:
+		Kolonie.new(self).alles()   # Zechenkolonie (kolonie/)
+	else:
+		Kristallgrube.new(self).alles()
+		Ruestkammer.new(self).alles()
+		Zeche.new(self).alles()   # mittlere Etage (zeche/)
+		Chefetage.new(self).alles()
+		Geheimkammer.new(self).alles()
 	nebenraeume = Nebenraeume.new(self)
 	nebenraeume.bauen()
-	Leitsystem.new(self).alles()
-	Fundstuecke.new(self).alles()
+	if not kolonie:
+		Leitsystem.new(self).alles()
+		Fundstuecke.new(self).alles()
 	rohrpost = Rohrpost.new()
 	add_child(rohrpost)
 	rohrpost.aufstellen(self)
@@ -180,7 +190,12 @@ func _ready() -> void:
 		nacht.starten(self)
 	licht.strom_ist_an.connect(_strom_ist_an)
 	licht.strom_kommt.connect(_belichtung_fangen)
-	if Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
+	if kolonie:
+		licht.strom_an()   # die Kolonie hat keinen Hauptschalter: Laternen und Fenster brennen von Anfang an
+		if Steuerung.modus == Steuerung.WELLEN:
+			schichtwechsel = Schichtwechsel.new().einrichten(self)
+			add_child(schichtwechsel)
+	if not kolonie and Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)
 	else:
 		nebenraeume.start()
@@ -317,6 +332,24 @@ func _stil(raum: Dictionary) -> Dictionary:
 		"waffenkammer", "gang_waffenkammer":   # Tresorraum aus Stahl
 			return {"wand": Stoffe.paneel(Color(0.25, 0.26, 0.25), 1.2, 0.45, 0.7), "sockel": Stoffe.riffelblech(Color(0.16, 0.17, 0.17)), "hoehe": 0.9,
 				"streifen": true, "band": Color(0.85, 0.15, 0.1), "decke": Stoffe.paneel(Color(0.16, 0.17, 0.17), 1.2, 0.5, 0.6)}
+		# Zechenkolonie (kolonie/): Straßen und Plätze in Felshallen, die Häuserfronten stehen davor
+		"strasse", "platz", "gasse", "hinterhof":
+			return {"wand": Stoffe.fels(Color(0.24, 0.22, 0.2)), "sockel": Stoffe.fels(Color(0.16, 0.15, 0.14)), "hoehe": 0.6, "streifen": false,
+				"decke": Stoffe.fels(Color(0.15, 0.14, 0.13))}
+		"portal", "gang_hof":
+			return {"wand": Stoffe.ziegel(Color(0.4, 0.17, 0.11)), "sockel": Stoffe.schalbeton(Color(0.3, 0.3, 0.29)), "hoehe": 0.9, "streifen": false}
+		"kneipe", "gang_kneipe", "gang_kneipe_hof":   # verrauchter Ocker über dunkler Täfelung
+			return {"wand": Stoffe.putz(Color(0.55, 0.42, 0.24)), "sockel": Stoffe.taefelung(Color(0.22, 0.12, 0.06)), "hoehe": 1.4, "streifen": true,
+				"band": Color(0.55, 0.38, 0.16), "decke": Stoffe.putz(Color(0.3, 0.24, 0.16))}
+		"lohnbuero", "gang_lohn":
+			return {"wand": Stoffe.putz(Color(0.72, 0.68, 0.56)), "sockel": Stoffe.fliesen(Color(0.2, 0.42, 0.35), 0.3), "hoehe": 1.8, "streifen": true,
+				"band": Color(0.12, 0.2, 0.17), "decke": Stoffe.putz(Color(0.6, 0.58, 0.5))}
+		"verwaltung", "gang_verwaltung":
+			return {"wand": Stoffe.putz(Color(0.62, 0.6, 0.52)), "sockel": Stoffe.taefelung(Color(0.3, 0.19, 0.1)), "hoehe": 1.4, "streifen": true,
+				"band": Color(0.62, 0.46, 0.2), "decke": Stoffe.putz(Color(0.52, 0.5, 0.44))}
+		"lichtspiele", "gang_kino", "gang_kino_bahnhof":   # Kinosaal: Ochsenblut über Nussbaum, schwarze Decke
+			return {"wand": Stoffe.farbe(Color(0.3, 0.06, 0.06), 0.9), "sockel": Stoffe.taefelung(Color(0.2, 0.11, 0.06)), "hoehe": 1.3, "streifen": true,
+				"band": Color(0.75, 0.56, 0.22), "decke": Stoffe.farbe(Color(0.04, 0.035, 0.035), 0.9)}
 		"markt":                       # Tiefe Börse im alten Wetterschacht: rußiger Klinker über geteertem Beton
 			return {"wand": Stoffe.ziegel(Color(0.2, 0.1, 0.08)), "sockel": Stoffe.schalbeton(Color(0.2, 0.2, 0.19)), "hoehe": 1.2, "streifen": false,
 				"decke": Stoffe.metall(Color(0.07, 0.07, 0.075), 0.8, 0.5)}
@@ -404,6 +437,8 @@ func _raum(i: int) -> void:
 			boden = Stoffe.schachbrett(Color(0.56, 0.53, 0.43), Color(0.13, 0.2, 0.17), 0.7)
 		"ziegel":
 			boden = Stoffe.pflaster()
+		"kopfstein":   # Basaltpflaster der Kolonie (kolonie/)
+			boden = Stoffe.pflaster(Color(0.24, 0.22, 0.21), 0.95)
 		"klinker":
 			boden = Stoffe.schachbrett(Color(0.5, 0.26, 0.16), Color(0.72, 0.66, 0.52), 0.6)
 		"fels":

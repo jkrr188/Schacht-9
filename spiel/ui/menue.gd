@@ -12,6 +12,8 @@ extends Control
 
 const EINTRAEGE := [
 	{"titel": "Bunker", "text": "Wellen überleben, Schotte kaufen, den Strom einschalten", "pfad": Steuerung.BUNKER, "animation": "Walk"},
+	{"titel": "Zechenkolonie", "text": "Neu: Wellen in der Kolonie unter Tage – Straße, Kneipe, Kino, Bajos Börse", "pfad": Steuerung.KOLONIE,
+		"animation": "Walk"},
 	{"titel": "Run", "text": "Von der Brecherhalle bis zur Chefetage: Proben bergen, Reaktorwesen besiegen, Schacht 9 versiegeln", "pfad": Steuerung.BUNKER,
 		"modus": Steuerung.RUN, "animation": "Run"},
 	{"titel": "Geisterschicht", "text": "Gruselmodus: kein Licht, nur deine Kopflampe – und die sehen sie auch", "pfad": Steuerung.BUNKER,

@@ -22,12 +22,21 @@ var _lauf: Tween
 var _zufall := RandomNumberGenerator.new()
 
 
+## Stationen in der Zechenkolonie: Bereich, Raum, Wand, Meter entlang der Wand (wie oben).
+const KOLONIE := [
+	[BunkerPlan.LOHNHALLE, "strasse", "n", 8.4],
+	[BunkerPlan.LEITSTAND, "platz", "s", 31.5],
+	[BunkerPlan.ARCHIV, "kneipe", "w", 2.0],
+	[BunkerPlan.FUNK, "lichtspiele", "o", 14.0],
+]
+
+
 func aufstellen(b: Bunker) -> void:
 	bunker = b
 	_zufall.randomize()
 	bleibt = _zufall.randi_range(3, 5)
 	# Bereich, Raum, Wand (n/s/w/o), Meter entlang der Wand (ab West bzw. Nord): Die Station steht 0,3 m vor der Wand.
-	for eintrag: Array in [
+	var liste: Array = [
 		[BunkerPlan.EINGANG, "eingang", "w", 11.6],
 		[BunkerPlan.BRECHER, "brecherhalle", "n", 15.9],
 		[BunkerPlan.STIMMLABOR, "stimmlabor", "s", 12.6],
@@ -35,7 +44,10 @@ func aufstellen(b: Bunker) -> void:
 		[BunkerPlan.WERKSTATT, "ruestkammer", "w", 12.0],
 		[BunkerPlan.LEITSTAND, "leitstand", "o", 4.2],   # mittlere Etage
 		[BunkerPlan.KAUE, "kaue", "n", 20.6],
-	]:
+	]
+	if BunkerPlan.kolonie:   # Zechenkolonie (kolonie/kolonieplan.gd)
+		liste = KOLONIE
+	for eintrag: Array in liste:
 		var raum := BunkerPlan.raum(eintrag[1])
 		var r: Rect2 = raum.rechteck
 		var t: float = eintrag[3]

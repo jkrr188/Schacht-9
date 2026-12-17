@@ -1,0 +1,72 @@
+# Zechenkolonie unter Tage
+
+Neue Map im Hauptmenü („Zechenkolonie“, Wellenmodus): eine einzige Etage statt drei. Die alte Zeche (mittlere Etage) wird zur
+Bergarbeitersiedlung in einer Felshalle: Barbarastraße mit Häuserzeilen, Marktplatz mit Kapelle, Kneipe mit Kegelbahn,
+Lichtspiele, Lohnbüro, Hintergasse und Hinterhof. Was Joni mag, bleibt: Rüstwerk, Waffenkammer (Schießbahn), Werkschutz,
+Bajos Börse mit dem Spielsaal (Poker, Blackjack). Der alte Drei-Etagen-Bunker (Run, Geisterschicht, Geschichte) bleibt
+unverändert.
+
+Plan für die nächsten Schritte (Konzept-Doc „Schacht 9: Die wandelnde Kolonie“): Akte à fünf Wellen, zwischen den Akten macht
+Bajos Börse dicht (Saferoom zum Umrüsten), draußen bauen sich Räume um (Raumvorrat, Armory Mk1–Mk3), Schichtbefehle würfeln
+jede Partie neu.
+
+## Aufbau
+
+- Grundriss: `maps/bunker/kolonie/kolonieplan.gd` (`KoloniePlan`, Rohmaß wie `BunkerPlan`, alles auf Etage 1 bei y = 12).
+  Die Kolonie ist dieselbe Szene `Bunker` mit `kolonie = true` (`kolonie/kolonie.tscn`). `Bunker._ready` ruft zuerst
+  `BunkerPlan.plan_setzen(kolonie)`: Die statischen Tabellen (`RAEUME`, `NAMEN`, `SCHOTTE`, `KORB_HALTE`, `EINSTIEGE`,
+  `PLAETZE`, `START`, Nachbarn, Abstände) zeigen dann auf den Plan der Kolonie, beim nächsten Bunker wieder auf den alten.
+  `BunkerPlan` holt den Kolonieplan zur Laufzeit (`_kp()`), sonst hängen die Konstanten beider Klassen im Kreis.
+- Die Bereiche (Render-Ebenen) bleiben die der Zeche, nur umbenannt (`KoloniePlan.UMBENANNT`): Hängebank = Bahnhof,
+  Lohnhalle = Barbarastraße, Leitstand = Marktplatz, Archiv = Hintergasse (Kneipe, Gasse, Hof), Funk = Lichtspiele,
+  Lüftung = Lüfterhaus, Wagenhalle = Depot, Grubenwehr = Rüstwerk. Häuser teilen sich einen Bereich.
+- Gebaut wird in `Kolonie.alles()` (`kolonie/kolonie.gd`): Hängebank, Wagenhalle, Grubenwehr (Rüstwerk), Wetterwarte,
+  Werkschutz und Waffenkammer sind die Klassen der Zeche, neu sind `Barbarastrasse` (mit Portal, Lohnbüro, Gasse),
+  `Marktplatz` (mit Kapelle und Verwaltung), `Kneipe` (mit Hinterhof) und `Lichtspiele` (Leinwand `Kinoleinwand`:
+  Shader mit Filmkorn, Startband und Titeln). Gemeinsames in `Koloniebau` (erbt `Zechenbau`): `_haus`, `_hausschild`,
+  `_laterne`, `_fuell` (Fülllicht unter der Felsdecke), `_lichterkette`, `_ausbau` (Stahlbögen), `_neonschrift`,
+  `_felsnasen`.
+- Grube, Chefetage, Kristallgrube, Rüstkammer, Leitsystem und Fundstücke baut die Kolonie nicht; die Geschichte „Der Chor“
+  schläft (kein Grubenfunk), die Kolonie hat von Anfang an Strom. Bajos Börse erreicht man über den Lastenaufzug im
+  Bahnhof (`Nebenraeume._markt`, zweiter Ausgang auf den Marktplatz). Die Rohrpost hat vier Stationen
+  (`Rohrpost.KOLONIE`). Die Zielleiste zeigt `Grubenplan._kolonie`.
+- Böden: `kopfstein` (Straße, Platz, Gasse, Hof). Stile der neuen Räume in `Bunker._stil`.
+- Modelle: `blender/bunker/kolonie.py` (Zechenhäuser in drei Formen, Hausdurchfahrt, Gaslaterne, Trinkhalle, Litfaßsäule,
+  Parkbank, Marktstand, Kapelle, Barbara, Zeichen 09, Kneipentheke, Kegelbahn, Kinosessel, Kinobühne, Projektor,
+  Taubenschlag, Waschkessel). Fenster leuchten über `leucht-fenster` (je Haus umfärbbar: warm, hell, fernseh, dunkel).
+
+## Akte und Schichtwechsel
+
+Eine Partie hat Akte (Schichten) zu je fünf Wellen: Früh-, Mittag-, Nacht- und Ewige Schicht, danach endlos weiter.
+Jeder Akt endet mit der Bosswelle. Zahlen und Regeln ohne Szene stehen in `Akte` (`modi/wellen/akte.gd`).
+
+- Nach der Bosswelle läutet Bajo (`Schichtwechsel.einlass`, `bunker.schichtwechsel`): Die Regie hält an (`Regie.halt`),
+  und die Toruhr der Börse steht offen. Wer in `Akte.EINLASS` Sekunden nicht in der Börse ist, den holt Bajo mit dem
+  Lastenaufzug herein. Dann ist dicht (`dichtmachen`): Kein Ausgang führt hinaus (`Nebenraeume._ausgang_frei`).
+- Drinnen, zwischen Ankunft und Grube (`Schichtbau`, Anker `schichtstand`, Bild `Schichtstand`), steht die
+  **Schichttafel** mit drei **Umbaukarten** (`Akte.KARTEN`, je Segen und Fluch für den ganzen nächsten Akt). Daneben
+  steht die **Umschmelze**: Einmal je Schichtwechsel schmilzt man die Waffe in der Hand auf eine von drei Waffen am Gestell
+  um. Die neue Waffe behält Resonanz und etwa 80 % der Rohkristalle (`Akte.umschmelzen`: X wird IX), die Mutationen
+  wählt man neu. Pokern, Wetten, Bar und Stuhl gehen wie immer.
+- Die **Schichtglocke** (oder `Akte.RUHE_MAX`) öffnet das Tor (`tor_auf`): Der nächste Akt beginnt mit der gewählten
+  Karte, ohne Wahl würfelt Bajo eine. Die Karte wirkt nur über Stellschrauben: `Konto.faktor`, `Schichtwerk.fund_faktor`,
+  `Regie.pause_faktor`, `Schichtwechsel.zombie_werte` (über `Regie.chor_werte`), Anzahl in `_welle_beginnt`, Bosskern in
+  `_boss_besiegt`. Das Rüstwerk baut je Akt höher (`Ruestwerk.bis_stufe`, `Akte.RUESTWERK_BIS`: III, VII, X).
+- Die Zielleiste zeigt Schicht, Einlass mit Countdown und die Schritte im Schichtwechsel (`Grubenplan._kolonie`).
+- Modelle `schichttafel` und `umschmelze` in `blender/bunker/kolonie.py`.
+
+## Stolperfallen
+
+- Räume, die sich berühren, bekommen über die ganze gemeinsame Kante einen Durchgang: Häuser stehen darum mit Abstand,
+  verbunden über kurze Gänge.
+- Einstiege (1,5 m davor) und Kaufplätze frei halten; neue Häuser an einer Wand nicht vor einen Einstieg stellen.
+- Neue sichtbare Texte (Schilder, Gassenschilder) brauchen ihre Zeile in `Englisch.TEXTE`.
+
+## Prüfen
+
+- Test: `teste_kolonie_allein` in `test_ablauf.gd` (eigener Plan, Einstiege und Rohrpost auf dem Netz, Börse mit Spielsaal,
+  danach gilt wieder der alte Bunker; Schichtwechsel mit Einlass, Hereinholen, Karte, Umschmelzen und Glocke über
+  `_teste_schichtwechsel`, Tests würfeln mit `wurf_fest`). Einzeln: `… -- nur=kolonie_allein`. Zahlen: `teste_akte` in
+  `test_logik.gd`.
+- Schichtwechsel im Bild: `foto.gd szene=kolonie hell=0.8 hud=0 schichtwechsel=tafel|schmelze|gestell|halle`.
+- Fotos: `foto.gd szene=kolonie hell=0.5 hud=0 "ansichten=strasse:0:-6:0:-3:12;platz:10:-11:-90:2:12;kneipe:-11:-16:90:-8:12;kino:24:22:0:-3:12"`.
