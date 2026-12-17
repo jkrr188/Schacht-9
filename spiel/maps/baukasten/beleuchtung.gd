@@ -348,6 +348,14 @@ func umstellen(l: Light3D, energie: float, farbe: Color) -> void:
 	l.visible = energie > 0.01
 
 
+## Grundhelligkeit einer Lampe, wie das Netz sie sich merkt (nach der Lichtstimmung); sonst ihre jetzige Energie.
+func energie_von(l: Light3D) -> float:
+	for e in _netz:
+		if e.licht == l:
+			return float(e.energie)
+	return l.light_energy
+
+
 ## Anteil 0 = aus, 1 = volle Helligkeit (mal der Spannung im Netz). Unsichtbare Lichter kosten nichts.
 func _setze(e: Dictionary, anteil: float) -> void:
 	_setze_roh(e, anteil * netz_faktor)

@@ -20,6 +20,10 @@ func alles() -> void:
 	leinwand.licht = _strahler(projektor + Vector3(0, 1.1, -0.5), ziel, 5.0, 14.0, Color(1.0, 0.95, 0.82), false)
 	leinwand.schein = _glimmen(ziel + Vector3(0, -0.4, -3.0), Color(0.9, 0.88, 0.8), 1.4, 14.0)
 	bau.wurzel.add_child(leinwand)
+	var w := _wandel()
+	if w:
+		leinwand.titel_fuer(w.akt)
+		w.gewandelt.connect(leinwand.titel_fuer)
 	# Vorführkabine: Podest mit Projektor über dem Eingang
 	var holz := Stoffe.holz(Color(0.2, 0.11, 0.06), 0.5)
 	bau.block(projektor + Vector3(0, -0.95, 0.4), Vector3(3.6, 0.3, 2.4), holz)

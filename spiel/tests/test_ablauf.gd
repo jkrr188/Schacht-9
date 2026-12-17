@@ -1379,6 +1379,34 @@ func _teste_schichtwechsel(b: Bunker) -> void:
 	pruefe(rw != null and rw.bis_stufe == 7, "im zweiten Akt baut das Rüstwerk bis VII")
 	pruefe(wandel != null and wandel.akt == 2 and _mk_teile(wandel, 2, true) and _mk_teile(wandel, 3, false), "die Armory steht als Mk II da")
 	pruefe(b.nebenraeume._ausgang_frei(sp, BunkerPlan.HAENGEBANK) == "", "das Tor ist wieder offen")
+	await _teste_kolonie_kippt(b, wandel)
+
+
+## Die ganze Kolonie wandelt sich mit (Akt II: die Kneipe brennt, Rotlicht, Kristall keimt; Akt III: Glut, Kristall).
+func _teste_kolonie_kippt(b: Bunker, wandel: Wandel) -> void:
+	var sp := b.spieler
+	var herde := b.find_children("*", "Brand", true, false)
+	var braende := herde.filter(func(k: Brand): return not k.glut)
+	var gluten := herde.filter(func(k: Brand): return k.glut)
+	pruefe(braende.size() == 3 and gluten.size() == 3, "drei Brandherde in der Kneipe (%d, %d)" % [braende.size(), gluten.size()])
+	if braende.is_empty() or gluten.is_empty():
+		return
+	pruefe(braende.all(func(k: Brand): return k.visible) and gluten.all(func(k: Brand): return not k.visible), "im zweiten Akt brennt die Kneipe")
+	var herd := braende[0] as Brand
+	sp.global_position = herd.global_position + Vector3(0.4, 0.1, 0)
+	sp.gesundheit.rate = 0.0
+	sp.gesundheit.wert = 100.0
+	await warte(1.2)
+	pruefe(sp.gesundheit.wert < 90.0 and herd.is_visible_in_tree(), "wer ins Feuer läuft, verbrennt sich (%.0f)" % sp.gesundheit.wert)
+	sp.global_position = herd.global_position + Vector3(0, 0.1, 4.5)
+	sp.gesundheit.wert = 1.0e9
+	var kino := b.find_children("*", "Kinoleinwand", true, false)
+	pruefe(not kino.is_empty() and (kino[0] as Kinoleinwand).titel[0] == "SPÄTVORSTELLUNG", "die Lichtspiele zeigen die Spätvorstellung")
+	wandel.akt_setzen(3)
+	pruefe(braende.all(func(k: Brand): return not k.visible) and gluten.all(func(k: Brand): return k.visible) and _mk_teile(wandel, 3, true),
+		"im dritten Akt ist die Kneipe ausgebrannt, Kristall bricht durch")
+	var violett := wandel._teile.filter(func(t: Dictionary): return t.art == "licht" and t.farben[2] == Koloniebau.VIOLETT)
+	pruefe(violett.size() > 10, "Licht der Kolonie kippt ins Violett (%d Lampen)" % violett.size())
 
 
 ## Sind alle Teile des Wandels, die ab diesem Akt erscheinen, sichtbar (an) bzw. alle unsichtbar?

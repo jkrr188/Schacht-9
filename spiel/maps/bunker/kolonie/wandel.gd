@@ -23,9 +23,23 @@ func licht(l: Light3D, farben: Array, energien: Array) -> void:
 	_dazu({"art": "licht", "knoten": l, "farben": farben, "werte": energien})
 
 
-## Leuchtender Stoff: Farbe und Stärke je Mk.
-func stoff(s: StandardMaterial3D, farben: Array, staerken: Array) -> void:
-	_dazu({"art": "stoff", "stoff": s, "farben": farben, "werte": staerken})
+## Lampe: Farbe je Mk, Helligkeit als Faktor auf ihre Grundhelligkeit (so bleibt die Lichtstimmung erhalten).
+func licht_faktor(l: Light3D, farben: Array, faktoren: Array) -> void:
+	var grund := licht_netz.energie_von(l) if licht_netz else l.light_energy
+	var energien := []
+	for f in faktoren:
+		energien.append(grund * float(f))
+	licht(l, farben, energien)
+
+
+## Leuchtender Stoff: Farbe und Stärke je Mk. Ohne staerken nur die Farbe (Stoffe, deren Stärke das Netz stellt, etwa
+## das Glas der Laternen). Ein Stoff wird nur einmal angemeldet (Fenster teilen sich ihr Material über viele Häuser).
+## dunkler: so viel dunkler als das Leuchten ist die Grundfarbe (0 = wie Stoffe.leucht).
+func stoff(s: StandardMaterial3D, farben: Array, staerken := [], dunkler := 0.6) -> void:
+	for t in _teile:
+		if t.get("stoff") == s:
+			return
+	_dazu({"art": "stoff", "stoff": s, "farben": farben, "werte": staerken, "dunkler": dunkler})
 
 
 ## Schrift: Text und Farbe je Mk (Texte werden übersetzt).
@@ -70,8 +84,13 @@ func _anwenden(t: Dictionary) -> void:
 		"stoff":
 			var s: StandardMaterial3D = t.stoff
 			s.emission = t.farben[i]
-			s.albedo_color = Color(t.farben[i]).darkened(0.6 if float(t.werte[i]) > 0.5 else 0.9)
-			s.emission_energy_multiplier = float(t.werte[i])
+			var werte: Array = t.werte
+			var dunkler: float = t.dunkler
+			if werte.is_empty():
+				s.albedo_color = Color(t.farben[i]).darkened(dunkler)
+				return
+			s.albedo_color = Color(t.farben[i]).darkened(dunkler if float(werte[i]) > 0.5 else 0.9)
+			s.emission_energy_multiplier = float(werte[i])
 		"text":
 			var l: Label3D = t.knoten
 			if not is_instance_valid(l):

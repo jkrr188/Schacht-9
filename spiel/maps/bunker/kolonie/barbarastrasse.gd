@@ -21,7 +21,7 @@ func _strasse() -> void:
 	_haus("zechenhaus_giebel", "w", 14.7, "warm")
 	_haus("hausdurchfahrt", "w", 23.1, "hell")
 	_hausschild("ZUM FÖRDERKORB", "w", 23.1, 3.78, 0.38, 0.0056)
-	_neonschrift("KNEIPE", _wand("w", 23.1, 5.5) + Vector3(0.35, 0, 0), Vector3.RIGHT, 0.009, KOHLE)
+	var kneipe := _neonschrift("KNEIPE", _wand("w", 23.1, 5.5) + Vector3(0.35, 0, 0), Vector3.RIGHT, 0.009, KOHLE)
 	_haus("zechenhaus_laden", "w", 30.1, "fernseh")
 	_hausschild("KONSUM", "w", 30.1 + 0.35, 3.66, 0.47, 0.0075)
 	# Ostseite: Wohnhaus, Gasse mit Einstieg, Kolonialwaren; an der Ecke zum Platz die Trinkhalle
@@ -29,7 +29,9 @@ func _strasse() -> void:
 	_haus("zechenhaus_laden", "o", 13.3, "hell")
 	_hausschild("KOLONIALWAREN", "o", 13.3 + 0.35, 3.66, 0.47, 0.0052)
 	var bude := _wand("o", 18.4) + Vector3(-1.45, 0, 0)
-	_req("trinkhalle", bude, -90.0, {"leucht-auslage": leucht("auslage", Color(1.0, 0.82, 0.58), 1.6)}, true, Vector3.ONE,
+	var auslage := leucht("auslage", Color(1.0, 0.82, 0.58), 1.6)
+	_auslage_wandeln(auslage)
+	_req("trinkhalle", bude, -90.0, {"leucht-auslage": auslage}, true, Vector3.ONE,
 		AABB(Vector3(-1.7, 0, -1.4), Vector3(3.4, 3.4, 2.8)))
 	_schild("TRINKHALLE", bude + Vector3(-1.48, 3.38, 0), Vector3.LEFT, 0.0042, Color(1.0, 0.85, 0.5, 0.95), "messing")
 	_glimmen(bude + Vector3(-2.2, 1.8, 0), Color(1.0, 0.8, 0.5), 1.4, 6.0)
@@ -38,7 +40,7 @@ func _strasse() -> void:
 	_req("zeichen09", zeichen + Vector3(0, -1.3, 0.02), 0.0, {"leucht-neon": leucht("neon", NEON, 3.2), "leucht-glut": leucht("glut", KOHLE, 3.0)}, false)
 	_glimmen(zeichen + Vector3(0, 0, 1.6), NEON, 2.2, 12.0)
 	_neonschrift("ZECHENKOLONIE  SCHACHT 09", zeichen + Vector3(0, -1.95, 0.02), Vector3.BACK, 0.0068, NEON, false)
-	_neonschrift("GLÜCK AUF", zeichen + Vector3(0, 1.75, 0.02), Vector3.BACK, 0.0058, KOHLE, false)
+	var gruss := _neonschrift("GLÜCK AUF", zeichen + Vector3(0, 1.75, 0.02), Vector3.BACK, 0.0058, KOHLE, false)
 	# Südwand neben dem Bahnhofsportal: ein Wohnhaus
 	_haus("zechenhaus", "s", 13.3, "dunkel")
 	_gassenschild("Barbarastraße", _wand("o", 7.4) + Vector3(-0.05, 0, 0), Vector3.LEFT)
@@ -62,6 +64,27 @@ func _strasse() -> void:
 		bau.block(Vector3(x, _y + 0.03, _r.get_center().y), Vector3(0.28, 0.06, _r.size.y - 0.2), bord, false, 0.0, false)
 		bau.block(Vector3(x - signf(x) * 0.3, _y + 0.006, _r.get_center().y), Vector3(0.3, 0.012, _r.size.y - 0.2), rinne, false, 0.0, false)
 	_gleisstueck(Vector3(-1.4, _y, _r.position.y + 0.4), Vector3(-1.4, _y, _r.end.y - 0.2))
+	_strasse_wandel(kneipe, gruss)
+
+
+## Wandel der Straße: In Akt II brennt die Kneipe (Rundumleuchte über der Durchfahrt, die Leuchtschrift zuckt nur noch),
+## der Gruß über dem Zeichen 09 wird zur Losung des Akts; ab Akt II keimt Kristall in den Rinnen, in Akt III bricht er
+## mannshoch durchs Pflaster.
+func _strasse_wandel(kneipe: Label3D, gruss: Label3D) -> void:
+	var w := _wandel()
+	if w == null:
+		return
+	w.text(kneipe, ["KNEIPE", "KNEIPE", "KNEIPE"], [KOHLE, Color(1.0, 0.2, 0.06), Color(0.16, 0.1, 0.08)])
+	w.text(gruss, ["GLÜCK AUF", "SCHICHT HÄLT", "ES WÄCHST"], [KOHLE, Color(1.0, 0.24, 0.08), VIOLETT])
+	_rotlicht(_wand("w", 23.1, 4.75) + Vector3(0.45, 0, 0), 2, 2)
+	_rotlicht(_wand("n", 3.0, 6.2) + Vector3(0, 0, 0.4), 2, 2, 7.0)
+	_kristallbruch(Vector3(5.1, _y, -33.0), 0.6, 2)
+	_kristallbruch(Vector3(-5.1, _y, -17.4), 0.55, 2)
+	_kristallbruch(Vector3(5.0, _y, -23.8), 1.3)
+	_kristallbruch(Vector3(-5.0, _y, -31.0), 1.45)
+	_kristallbruch(Vector3(-5.2, _y, -8.6), 1.1)
+	_kristallbruch(_wand("n", 1.6) + Vector3(0, 0, 0.3), 1.2, 3, 0.0, true)
+	_kristallbruch(_wand("o", 24.2) + Vector3(-0.3, 0, 0), 1.0, 3, -90.0, true)
 
 
 ## Bahnhofsportal: kurzer Torbogen vom Bahnhof in die Straße, mit Schild und zwei Laternen.
@@ -115,3 +138,6 @@ func _gasse() -> void:
 	_fuell(_mitte(7.5), 0.9, 18.0)
 	_gassenschild("Hintergasse", _wand("o", 3.0) + Vector3(-0.05, 0, 0), Vector3.LEFT)
 	_felsnasen("w", 5, 6.5)
+	_kristallbruch(_wand("w", 9.0) + Vector3(0.35, 0, 0), 0.6, 2, 90.0, true)
+	_kristallbruch(_wand("w", 19.5) + Vector3(0.35, 0, 0), 1.25, 3, 90.0, true)
+	_kristallbruch(_wand("o", 28.5) + Vector3(-0.35, 0, 0), 0.9, 3, -90.0, true)

@@ -51,6 +51,13 @@ func _platz() -> void:
 	_felsnasen("n", 6, 9.4)
 	_felsnasen("s", 6, 9.4)
 	_gassenschild("Barbaraplatz", _wand("n", 9.8) + Vector3(0, 0, 0.05), Vector3.BACK)
+	# Wandel: Rotlicht über der Durchfahrt zum Werkschutz in Akt II, Kristall in den Ecken
+	_rotlicht(_wand("n", 27.3, 4.75) + Vector3(0, 0, 0.45), 2, 2)
+	_kristallbruch(_ort(0.8, 0, 0.8), 0.7, 2)
+	_kristallbruch(_ort(32.8, 0, 15.8), 0.65, 2)
+	_kristallbruch(_wand("n", 23.8) + Vector3(0, 0, 0.35), 1.3, 3, 0.0, true)
+	_kristallbruch(_ort(1.0, 0, 15.6), 1.2)
+	_kristallbruch(_ort(32.6, 0, 0.9), 1.05)
 
 
 ## Leuchtreklame der Glückauf-Lichtspiele über der Durchfahrt: Kasten mit Glühbirnenrand und Schrift.
@@ -60,7 +67,12 @@ func _kinoreklame(ort: Vector3) -> void:
 	var rot := leucht("kinorot", Color(0.95, 0.16, 0.1), 2.2)
 	bau.block(ort + n * 0.71, Vector3(5.2, 1.3, 0.02), rot, false, 0.0, false)
 	_schild("GLÜCKAUF", ort + n * 0.73 + Vector3(0, 0.22, 0), n, 0.0085, Color(1.0, 0.94, 0.8, 1.0), "druck").shaded = false
-	_schild("LICHTSPIELE", ort + n * 0.73 + Vector3(0, -0.36, 0), n, 0.0046, Color(1.0, 0.94, 0.8, 1.0), "druck").shaded = false
+	var unten := _schild("LICHTSPIELE", ort + n * 0.73 + Vector3(0, -0.36, 0), n, 0.0046, Color(1.0, 0.94, 0.8, 1.0), "druck")
+	unten.shaded = false
+	if _wandel():
+		var creme := Color(1.0, 0.94, 0.8, 1.0)
+		_wandel().text(unten, ["LICHTSPIELE", "SPÄTVORSTELLUNG", "LETZTE VORSTELLUNG"], [creme, creme, Color(0.92, 0.86, 1.0, 1.0)])
+		_wandel().stoff(rot, [Color(0.95, 0.16, 0.1), Color(1.0, 0.1, 0.04), Color(0.45, 0.16, 0.85)], [2.2, 2.6, 2.4], 0.0)
 	var lagen := []
 	for i in 23:
 		lagen.append(Transform3D(Basis.IDENTITY, ort + n * 0.74 + Vector3(-2.6 + i * 5.2 / 22.0, 0.72, 0)))
@@ -82,27 +94,53 @@ func _kapelle() -> void:
 	_req("kapelle", mitte, -90.0, {}, true, Vector3.ONE, AABB(Vector3(-3.75, 0, -5.2), Vector3(7.5, 9.0, 11.2)))
 	_req("barbara", mitte + Vector3(-7.6, 0, 0), -90.0, {"leucht-laterne": leucht("kerze", Color(1.0, 0.7, 0.35), 2.6)}, true,
 		Vector3.ONE, AABB(Vector3(-0.45, 0, -0.5), Vector3(0.9, 2.6, 1.0)))
-	_glimmen(mitte + Vector3(-8.2, 1.2, 0), Color(1.0, 0.68, 0.32), 1.2, 4.0)
+	var kerzenschein := _glimmen(mitte + Vector3(-8.2, 1.2, 0), Color(1.0, 0.68, 0.32), 1.2, 4.0)
 	_strahler(mitte + Vector3(-10.5, 6.5, 0), mitte + Vector3(-7.6, 1.8, 0), 6.0, 22.0, Color(1.0, 0.86, 0.66))
 	for s: float in [-1.0, 1.0]:
 		for k in 3:
 			var x: float = [-2.93, 0.0, 2.93][k]
-			_glimmen(mitte + Vector3(x, 3.4, s * 4.6), [Color(0.9, 0.2, 0.1), Color(1.0, 0.65, 0.2), Color(0.2, 0.35, 0.95)][k], 0.9, 4.5)
+			var bunt: Color = [Color(0.9, 0.2, 0.1), Color(1.0, 0.65, 0.2), Color(0.2, 0.35, 0.95)][k]
+			var fenster := _glimmen(mitte + Vector3(x, 3.4, s * 4.6), bunt, 0.9, 4.5)
+			if _wandel():
+				_wandel().licht_faktor(fenster, [bunt, bunt, VIOLETT], [1.0, 1.0, 1.6])
 	_glimmen(mitte + Vector3(-6.0, 7.2, 0), Color(1.0, 0.65, 0.2), 1.0, 5.0)
 	_schild("ST. BARBARA", mitte + Vector3(-5.12, 5.25, 0), Vector3.LEFT, 0.005, MESSING, "messing")
 	# Rückseite zur Verwaltung: zwei Spitzfenster aus Buntglas, dazwischen die Gedenktafel mit Grablichtern
 	var hinten := mitte + Vector3(5.22, 0, 0)
 	for z: float in [-2.1, 2.1]:
-		var glas := leucht("kapellfenster_%d" % int(z), Color(0.85, 0.35, 0.15) if z < 0 else Color(0.25, 0.35, 0.9), 0.7)
+		var farbe := Color(0.85, 0.35, 0.15) if z < 0 else Color(0.25, 0.35, 0.9)
+		var glas := leucht("kapellfenster_%d" % int(z), farbe, 0.7)
 		bau.block(hinten + Vector3(0.02, 3.6, z), Vector3(0.06, 2.6, 0.8), glas, false, 0.0, false)
 		bau.block(hinten + Vector3(0.03, 5.05, z), Vector3(0.06, 0.5, 0.5), glas, false, 45.0, false)
 		bau.block(hinten + Vector3(0.06, 3.6, z), Vector3(0.05, 2.7, 0.05), Stoffe.farbe(Color(0.06, 0.05, 0.04), 0.8), false, 0.0, false)
-		_glimmen(hinten + Vector3(1.0, 3.6, z), glas.emission, 0.7, 4.0)
+		var schein := _glimmen(hinten + Vector3(1.0, 3.6, z), farbe, 0.7, 4.0)
+		if _wandel():
+			_wandel().stoff(glas, [farbe, farbe, VIOLETT], [0.7, 0.7, 1.6], 0.0)
+			_wandel().licht_faktor(schein, [farbe, farbe, VIOLETT], [1.0, 1.0, 1.7])
 	_tafel("GLÜCK AUF\nDEN KUMPELN\nVON SCHACHT 9", hinten + Vector3(0.05, 2.1, 0), Vector3.RIGHT, Vector2(1.4, 1.0), 0.003, true)
 	var flamme := {"leucht-flamme": Stoffe.leucht(Color(1.0, 0.62, 0.3), 3.0)}
 	_req("kerzen", hinten + Vector3(0.4, 0, -0.3), 90.0, flamme, false)
 	_req("kerzen", hinten + Vector3(0.45, 0, 0.4), 70.0, flamme, false)
 	_glimmen(hinten + Vector3(0.6, 0.6, 0), Color(1.0, 0.4, 0.15), 1.0, 3.5)
+	_altar(mitte, kerzenschein)
+
+
+## Wandel der Kapelle: In Akt II stellt die Kolonie Kerzen zu Füßen der Heiligen auf (Schein wird größer), in Akt III
+## wird sie zum Kristallaltar: Kristalle wachsen um die Heilige, violettes Licht fällt aus den Fenstern.
+func _altar(mitte: Vector3, kerzenschein: OmniLight3D) -> void:
+	var w := _wandel()
+	if w == null:
+		return
+	var heilige := mitte + Vector3(-7.6, 0, 0)
+	var flamme := {"leucht-flamme": Stoffe.leucht(Color(1.0, 0.62, 0.3), 3.0)}
+	_ab_akt(2, 99, func():
+		for k in 6:
+			var winkel := deg_to_rad(-70.0 + k * 28.0)
+			_req("kerzen", heilige + Vector3(-cos(winkel) * 1.05, 0, sin(winkel) * 1.05), k * 53.0, flamme, false))
+	w.licht_faktor(kerzenschein, [Color(1.0, 0.68, 0.32), Color(1.0, 0.6, 0.26), VIOLETT], [1.0, 1.8, 1.6])
+	for z: float in [-1.15, 1.15]:
+		_kristallbruch(heilige + Vector3(0.35, 0, z), 0.95, 3, 90.0 if z > 0 else 270.0)
+	_kristallbruch(heilige + Vector3(1.4, 0, 0), 1.35, 3, 270.0, true)
 
 
 ## Zechenverwaltung: Büro des Steigers mit Schreibtischen, Aktenschränken, Grubenbild und Kartentisch.
