@@ -4,6 +4,8 @@ extends Node3D
 ## Wer im Feld steht, läuft mit w.dornen_bremse seines Tempos (Zombie.zeitfeld_setzen) und nimmt alle TAKT Sekunden
 ## w.dornen_schaden × Waffenschaden. Nach w.dornen_dauer ziehen sich die Dornen zurück. Höchstens HOECHSTENS Felder
 ## zugleich. Alle Dornen sind ein Netz (ein Zeichenaufruf), ohne Schatten und ohne Lampe.
+## Krone „Kristallwald“ (Grad X, w.berst_schaden > 0): am Ende bersten die Dornen und schießen Splitter in alle
+## Richtungen (berst_schaden × Waffenschaden im Feld und einen Meter darum). stufe = Grad 1 bis 10.
 
 const GRUPPE := &"dornenfelder"
 const HOECHSTENS := 4
@@ -30,7 +32,7 @@ static func wachsen(welt: Node, ort: Vector3, werte: Dictionary, waffen_schaden:
 	feld.w = werte
 	feld.grundschaden = waffen_schaden
 	feld.farbe = f
-	feld.stufe = int(werte.get("stufe", 2))
+	feld.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 2)))))
 	feld.radius = float(werte.get("dornen_radius", 2.2))
 	feld.rest = float(werte.get("dornen_dauer", 3.0))
 	welt.add_child(feld)
@@ -65,7 +67,7 @@ func _ready() -> void:
 	for i in anzahl:
 		var winkel := z.randf() * TAU
 		var abstand := sqrt(z.randf()) * radius
-		var laenge := z.randf_range(0.35, 0.95) * (1.0 - abstand / radius * 0.4)
+		var laenge := z.randf_range(0.35, 0.95) * (1.0 - abstand / radius * 0.4) * (0.7 + 0.15 * Resonanz.pracht(stufe))
 		var dorn := Schussspur.kristall_mesh(laenge * 0.13, laenge, glas)
 		var neig := Vector3(cos(winkel), 0, sin(winkel)) * z.randf_range(0.1, 0.45) + Vector3.UP
 		var b := Schussspur.basis_zu(neig.normalized())
@@ -131,6 +133,42 @@ func vergehen() -> void:
 	for ref in _drin.values():
 		_loesen(ref)
 	_drin.clear()
+	if float(w.get("berst_schaden", 0.0)) > 0.0:
+		_bersten()
+		_dornen.visible = false
+		var weg := create_tween()
+		weg.tween_interval(0.1)
+		weg.tween_callback(queue_free)
+		return
 	var t := create_tween()
 	t.tween_property(_dornen, "scale", Vector3(1.0, 0.02, 1.0), 0.3).set_ease(Tween.EASE_IN)
 	t.tween_callback(queue_free)
+
+
+## Kristallwald: die Dornen zerspringen, Splitter fliegen nach allen Seiten und treffen alles im Feld und knapp darum.
+func _bersten() -> void:
+	var welt := get_parent()
+	var mitte := global_position + Vector3(0, 0.5, 0)
+	var glas := Wirkung._leucht(farbe.lightened(0.2), 0.95)
+	var splitter := Schussspur.teilchen(welt, mitte, Schussspur.kristall_mesh(0.04, 0.2, glas), 48, 0.9)
+	splitter.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	splitter.emission_sphere_radius = radius * 0.6
+	splitter.direction = Vector3.UP
+	splitter.spread = 80.0
+	splitter.initial_velocity_min = 4.0
+	splitter.initial_velocity_max = 9.0
+	splitter.angular_velocity_min = -720.0
+	splitter.angular_velocity_max = 720.0
+	splitter.gravity = Vector3(0, -12.0, 0)
+	Schussspur.ring(welt, global_position + Vector3(0, 0.08, 0), Vector3.UP, 0.3, farbe, 1.0, (radius + 1.0) / 0.3, 0.3, 0.93)
+	Effekte.lichtblitz(welt, mitte, farbe, 3.0, radius + 3.0)
+	Effekte.klang_bei(welt, Klang.resonanz_klang("splitter"), mitte, 2.0, 0.8)
+	var weite := radius + 1.0
+	for z in Wirkung.ziele(get_tree()):
+		var n := z as Node3D
+		var weg := n.global_position - global_position
+		if absf(weg.y) > HOEHE or Vector2(weg.x, weg.z).length() > weite:
+			continue
+		var raus := Vector3(weg.x, 0.4, weg.z).normalized()
+		Wirkung._schaden(n, grundschaden * float(w.berst_schaden), n.global_position + Vector3(0, 0.8, 0), raus, welt, farbe,
+			"kristallsaat", stufe)

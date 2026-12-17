@@ -34,7 +34,7 @@ static func werfen(sp: Spieler, art_: String) -> Granate:
 	g.werfer = weakref(sp)
 	if art_ == "kern" and sp.waffe:
 		g.resonanz = sp.waffe.resonanz if sp.waffe.resonanz_stufe > 0 else ""
-		g.stufe = maxi(sp.waffe.resonanz_stufe, 1)
+		g.stufe = maxi(sp.waffe.resonanz_grad(), 1)   # Grad 1 bis 10: der Kern wächst mit der Waffenstufe
 		g.grundschaden = maxf(sp.waffe.werte.schaden, 60.0)
 	var welt := sp.get_parent()
 	welt.add_child(g)
@@ -205,6 +205,7 @@ static func _frei(welt: Node, a: Vector3, b: Vector3) -> bool:
 
 ## Resonanzkern zündet bei ort: Grundschlag im Umkreis (Waffenschaden × Granaten.KERN_SCHADEN), dann die Resonanz
 ## im Großen. art "" = Schockkern: lähmt alle Getroffenen.
+## stufe_ = Grad der Resonanz (1 bis 10, Resonanz.werte).
 static func kern_zuenden(welt: Node, ort: Vector3, art_: String, stufe_: int, basis_: float, sp: Spieler) -> void:
 	var farbe := Resonanz.farbe_von(art_) if art_ != "" else SCHOCK_FARBE
 	var mitte := ort + Vector3(0, 0.3, 0)
@@ -230,20 +231,18 @@ static func kern_zuenden(welt: Node, ort: Vector3, art_: String, stufe_: int, ba
 					(z as Zombie).festnieten(Granaten.SCHOCK_LAEHMUNG)
 					Resonanztreffer.aufleuchten(z, farbe, 1.4, 0.5, true)
 		"singularitaet":
-			var w := Resonanz.singularitaet(stufe_)
-			w.stufe = stufe_
+			var w := Resonanz.werte("singularitaet", stufe_)
 			w.radius = float(w.radius) * 1.3
 			Wirkung.singularitaet(welt, ort, w, basis_, farbe)
 		"ueberspannung":
-			var w := Resonanz.ueberspannung(stufe_)
-			w.stufe = stufe_
+			var w := Resonanz.werte("ueberspannung", stufe_)
 			w.ziele = int(w.ziele) * 2
 			w.laehmung = float(w.laehmung) * 2.0
 			if not getroffene.is_empty():
 				Wirkung.ueberspannung(welt, getroffene[0], w, basis_, farbe)
 		"echo":
 			# der Schlag hallt noch zweimal nach, jedes Mal schwächer
-			var w := Resonanz.echo(stufe_)
+			var w := Resonanz.werte("echo", stufe_)
 			var halter := Node3D.new()
 			welt.add_child(halter)
 			halter.global_position = mitte
@@ -253,20 +252,17 @@ static func kern_zuenden(welt: Node, ort: Vector3, art_: String, stufe_: int, ba
 				t.tween_callback(Granate._echo_puls.bind(halter, basis_ * Granaten.KERN_SCHADEN * float(w.anteil) * pow(0.7, i), farbe, stufe_))
 			t.tween_callback(halter.queue_free)
 		"kristallsaat":
-			var w := Resonanz.kristallsaat(stufe_)
-			w.stufe = stufe_
+			var w := Resonanz.werte("kristallsaat", stufe_)
 			for z in getroffene:
 				Wirkung.kristall(welt, z, z.global_position + Vector3(0, 1.0, 0), w, basis_, farbe)
 		"seelenfaden":
-			var w := Resonanz.seelenfaden(stufe_)
-			w.stufe = stufe_
+			var w := Resonanz.werte("seelenfaden", stufe_)
 			if is_instance_valid(sp):
 				Wirkung.seelenfaden(welt, mitte, sp, float(w.heilung) * 2.0, farbe)
 				for i in int(w.lichter):
 					Seelenlicht.rufen(welt, mitte, sp, w, basis_, farbe)
 		"zeitriss":
-			var w := Resonanz.zeitriss(stufe_)
-			w.stufe = stufe_
+			var w := Resonanz.werte("zeitriss", stufe_)
 			w.radius = float(w.radius) * 1.3
 			w.dauer = float(w.dauer) * 1.3
 			Wirkung.zeitriss(welt, mitte, w, farbe)

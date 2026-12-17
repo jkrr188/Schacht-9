@@ -23,69 +23,63 @@ static func _glueck(chance: float) -> bool:
 ## Nach einem Treffer der Waffe. menge = Schaden dieses Treffers, tot = der Treffer hat getötet.
 static func ausloesen(waffe: Waffe, ziel: Node3D, menge: float, zone: StringName, punkt: Vector3, richtung: Vector3, tot: bool) -> void:
 	var art := waffe.resonanz
-	var stufe := waffe.resonanz_stufe
-	if art == "" or stufe <= 0 or not waffe.is_inside_tree() or not is_instance_valid(ziel):
+	var grad := waffe.resonanz_grad()   # Waffenstufe I bis X: alles wächst mit (Resonanz.werte, Resonanz.pracht)
+	if art == "" or grad <= 0 or not waffe.is_inside_tree() or not is_instance_valid(ziel):
 		return
 	var welt := waffe.get_tree().current_scene
 	if not is_instance_valid(welt):
 		return
 	var farbe := Resonanz.farbe_von(art)
 	var basis := waffe.werte.schaden
-	Resonanztreffer.treffer(welt, ziel, art, stufe, punkt, richtung, tot, waffe.spieler)
+	var w := Resonanz.werte(art, grad)
+	Resonanztreffer.treffer(welt, ziel, art, grad, punkt, richtung, tot, waffe.spieler)
 	match art:
 		"singularitaet":
-			var w := Resonanz.singularitaet(stufe)
-			w.stufe = stufe
 			if _geladen(waffe, art, int(w.ladung), float(w.pause)):
 				singularitaet(welt, punkt, w, basis, farbe)
 		"ueberspannung":
 			if not is_instance_valid(ziel):
 				return
-			var w := Resonanz.ueberspannung(stufe)
-			w.stufe = stufe
 			if tot:
-				# Kurzschluss: ein aufgeladener Zombie entlädt sich im Sterben (Stufe II: jeder Kill)
+				# Kurzschluss: ein aufgeladener Zombie entlädt sich im Sterben (ab Form II: jeder Kill)
 				var ladung := int(ziel.get_meta(LADUNG_META, 0))
-				if ladung > 0 or stufe >= Resonanz.STUFEN:
+				if ladung > 0 or int(w.stufe) >= Resonanz.STUFEN:
 					ziel.set_meta(LADUNG_META, 0)
 					var k := w.duplicate()
 					k.schaden = float(w.schaden) * float(w.kurzschluss)
 					ueberspannung(welt, ziel, k, basis, farbe)
 				return
-			var r := Resonanz.aufladen(int(ziel.get_meta(LADUNG_META, 0)), stufe)
+			var r := Resonanz.laden(int(ziel.get_meta(LADUNG_META, 0)), int(w.ladung))
 			ziel.set_meta(LADUNG_META, r[0])
-			_funken(welt, punkt, farbe, 4)
+			_funken(welt, punkt, farbe, 3 + grad)
 			if r[1]:
 				var ort := ziel.global_position
 				ueberspannung(welt, ziel, w, basis, farbe)
 				if int(w.get("kugelblitz", 0)) > 0:
 					Kugelblitz.rufen(welt, ort + Vector3(0, Kugelblitz.HOEHE, 0), w, basis, farbe)
+				if int(w.get("schlaege", 0)) > 0:
+					gewitter(welt, ort, w, basis, farbe)
 		"echo":
-			var w := Resonanz.echo(stufe)
-			echo(welt, waffe, ziel, menge * float(w.anteil), zone, richtung, float(w.verzug), farbe, stufe, float(w.sprung), float(w.nachhall))
+			echo(welt, waffe, ziel, menge * float(w.anteil), zone, richtung, float(w.verzug), farbe, grad, float(w.sprung),
+				float(w.nachhall), int(w.get("kette", 0)))
 			if tot and float(w.rache) > 0.0 and welt is Node3D:
-				# Stufe II: der Geisterschütze rächt den Kill am nächsten Zombie
+				# ab Form II: der Geisterschütze rächt den Kill am nächsten Zombie
 				var neu := _naechstes(welt as Node3D, ziel.global_position + Vector3(0, 1.0, 0), float(w.sprung), ziel)
 				if neu:
 					_echo_schuss(welt, _echo_ursprung(waffe), weakref(neu), neu.global_position, basis * float(w.rache), &"koerper",
-						(neu.global_position - ziel.global_position).normalized(), 0.12, farbe, stufe, float(w.sprung), 0.0, weakref(waffe))
+						(neu.global_position - ziel.global_position).normalized(), 0.12, farbe, grad, float(w.sprung), 0.0, weakref(waffe),
+						int(w.get("kette", 0)))
 		"kristallsaat":
-			var w := Resonanz.kristallsaat(stufe)
-			w.stufe = stufe
 			if not tot and _glueck(float(w.chance)):
 				kristall(welt, ziel, punkt, w, basis, farbe)
 		"seelenfaden":
-			var w := Resonanz.seelenfaden(stufe)
-			w.stufe = stufe
 			var sp := waffe.spieler
 			if tot:
-				seelenfaden(welt, punkt, sp, float(w.heilung), farbe)
+				seelenfaden(welt, punkt, sp, float(w.heilung), farbe, grad)
 				Seelenlicht.rufen(welt, punkt, sp, w, basis, farbe)
 			elif is_instance_valid(sp) and float(w.raub) > 0.0:
 				sp.gesundheit.heilen(menge * float(w.raub))
 		"zeitriss":
-			var w := Resonanz.zeitriss(stufe)
-			w.stufe = stufe
 			if _geladen(waffe, art, int(w.ladung), float(w.pause)):
 				zeitriss(welt, punkt, w, farbe)
 
@@ -115,7 +109,7 @@ static func ziele(baum: SceneTree) -> Array:
 	return baum.get_nodes_in_group(Resonanz.GRUPPE_ZIELE).filter(func(z): return is_instance_valid(z) and not (z.has_method("ist_tot") and z.ist_tot()))
 
 
-## art und stufe: tötet der Effekt, stirbt das Ziel den Tod dieser Resonanz (Resonanztod).
+## art und stufe (Grad 1 bis 10): tötet der Effekt, stirbt das Ziel den Tod dieser Resonanz (Resonanztod).
 ## Gibt true zurück, wenn dieser Schaden tötet.
 static func _schaden(ziel: Node, menge: float, punkt: Vector3, richtung: Vector3, welt: Node, farbe: Color, art := "", stufe := 1) -> bool:
 	if not is_instance_valid(ziel) or (ziel.has_method("ist_tot") and ziel.ist_tot()):
@@ -181,7 +175,8 @@ static func ueberspannung(welt: Node, quelle: Node3D, w: Dictionary, basis: floa
 			nahe.append([d, z])
 	nahe.sort_custom(func(a, b): return a[0] < b[0])
 	var schaden: float = basis * float(w.schaden)
-	var stufe := int(w.get("stufe", 1))
+	var stufe := int(w.get("grad", Resonanz.grad_von_form(int(w.get("stufe", 1)))))
+	var p := Resonanz.pracht(stufe)
 	_schaden(quelle, schaden, von, Vector3.ZERO, welt, farbe, "ueberspannung", stufe)
 	_laehmen(quelle, float(w.get("laehmung", 0.0)), farbe)
 	var letzter := von
@@ -192,30 +187,85 @@ static func ueberspannung(welt: Node, quelle: Node3D, w: Dictionary, basis: floa
 		var nach := z.global_position + Vector3(0, 1.1, 0)
 		if not raum.intersect_ray(PhysicsRayQueryParameters3D.create(letzter, nach, 1)).is_empty():
 			continue
-		blitz(welt, letzter, nach, farbe, 0.22)
+		blitz(welt, letzter, nach, farbe, 0.22 + 0.04 * p, 0.012 + 0.006 * p)
 		if not _schaden(z, schaden * 0.75, nach, (nach - letzter).normalized(), welt, farbe, "ueberspannung", stufe):
 			_laehmen(z, float(w.get("laehmung", 0.0)), farbe)
 		letzter = nach
 		anzahl += 1
 		if anzahl >= int(w.ziele):
 			break
-	_funken(welt, von, farbe, 7)
+	_funken(welt, von, farbe, int(5 + 3 * p))
+	if p >= 2.0:
+		Schussspur.ring(welt, von - Vector3(0, 1.0, 0), Vector3.UP, 0.3, farbe, minf(0.4 + 0.15 * p, 1.0), radius * 0.5 / 0.3, 0.3, 0.94)
+
+
+## Krone der Überspannung „Gewitter“: Blitzschläge fahren von der Decke (oder aus 6 m Höhe) in die Zombies um ort.
+static func gewitter(welt: Node, ort: Vector3, w: Dictionary, basis: float, farbe: Color) -> void:
+	if not (welt is Node3D):
+		return
+	var raum := (welt as Node3D).get_world_3d().direct_space_state
+	var nahe: Array = []
+	var radius := float(w.radius)
+	for z in ziele(welt.get_tree()):
+		var d := (z as Node3D).global_position.distance_squared_to(ort)
+		if d <= radius * radius:
+			nahe.append([d, z])
+	nahe.sort_custom(func(a, b): return a[0] < b[0])
+	var schlaege := 0
+	var grad := int(w.get("grad", Resonanz.GRADE))
+	var hell := farbe.lerp(Color.WHITE, 0.55)
+	for eintrag: Array in nahe:
+		var z: Node3D = eintrag[1]
+		var boden := z.global_position
+		var oben := boden + Vector3(randf_range(-0.6, 0.6), 6.0, randf_range(-0.6, 0.6))
+		var decke := raum.intersect_ray(PhysicsRayQueryParameters3D.create(boden + Vector3(0, 1.6, 0), oben, 1))
+		if not decke.is_empty():
+			oben = (decke.position as Vector3) - Vector3(0, 0.05, 0)
+		var ref: WeakRef = weakref(z)
+		var schlag := func():
+			var opfer := ref.get_ref() as Node3D
+			if not is_instance_valid(opfer) or not opfer.is_inside_tree():
+				return
+			var fuss := opfer.global_position
+			blitz(welt, oben, fuss + Vector3(0, 0.05, 0), hell, 0.32, 0.05)
+			blitz(welt, oben, fuss + Vector3(0, 1.0, 0), farbe, 0.22, 0.02)
+			Schussspur.ring(welt, fuss + Vector3(0, 0.06, 0), Vector3.UP, 0.25, farbe, 1.0, 9.0, 0.35, 0.92)
+			Effekte.lichtblitz(welt, fuss + Vector3(0, 1.2, 0), farbe, 3.0, 5.0)
+			_funken(welt, fuss + Vector3(0, 0.2, 0), hell, 16)
+			Effekte.klang_bei(welt, Klang.resonanz_klang("blitz"), fuss, 0.0, randf_range(0.55, 0.7))
+			if not _schaden(opfer, basis * float(w.get("schlag_schaden", 2.5)), fuss + Vector3(0, 1.1, 0), Vector3.DOWN, welt,
+					farbe, "ueberspannung", grad):
+				_laehmen(opfer, float(w.get("laehmung", 1.0)), farbe)
+		if schlaege == 0:
+			schlag.call()
+		else:
+			var t := welt.create_tween()
+			t.tween_interval(0.07 * schlaege)
+			t.tween_callback(schlag)
+		schlaege += 1
+		if schlaege >= int(w.get("schlaege", 0)):
+			break
 
 
 ## Gezackter, leuchtender Strahl von a nach b, der nach dauer verschwindet.
-static func blitz(welt: Node, a: Vector3, b: Vector3, farbe: Color, dauer: float) -> void:
+static func blitz(welt: Node, a: Vector3, b: Vector3, farbe: Color, dauer: float, dicke := 0.018) -> void:
 	var wurzel := Node3D.new()
 	welt.add_child(wurzel)
 	var stoff := _leucht(farbe, 1.0)
 	var punkte: Array[Vector3] = [a]
 	var schritte := 7
 	var quer := (b - a).cross(Vector3.UP).normalized()
+	if a.distance_to(b) > 3.0:
+		schritte = 12
+		quer = (b - a).cross(Vector3.RIGHT).normalized() if absf((b - a).normalized().y) > 0.9 else quer
 	for i in range(1, schritte):
 		var t := float(i) / schritte
 		var zacke := quer * randf_range(-0.25, 0.25) + Vector3.UP * randf_range(-0.2, 0.2)
+		if absf((b - a).normalized().y) > 0.9:
+			zacke = Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
 		punkte.append(a.lerp(b, t) + zacke)
 	punkte.append(b)
-	_bogen(wurzel, punkte, 0.018, stoff)
+	_bogen(wurzel, punkte, dicke, stoff)
 	var t2 := wurzel.create_tween()
 	t2.tween_interval(dauer)
 	t2.tween_callback(wurzel.queue_free)
@@ -224,11 +274,11 @@ static func blitz(welt: Node, a: Vector3, b: Vector3, farbe: Color, dauer: float
 # --- Echo: Geisterschuss kommt zurück, springt weiter, wenn das Ziel schon tot ist -------------------------
 
 static func echo(welt: Node, waffe: Waffe, ziel: Node3D, menge: float, zone: StringName, richtung: Vector3, verzug: float, farbe: Color,
-		stufe := 1, sprung := 0.0, nachhall := 0.0) -> void:
+		stufe := 1, sprung := 0.0, nachhall := 0.0, kette := 0) -> void:
 	if not is_instance_valid(waffe.kamera) or not is_instance_valid(ziel):
 		return
 	_echo_schuss(welt, _echo_ursprung(waffe), weakref(ziel), ziel.global_position, menge, zone, richtung, verzug, farbe,
-		stufe, sprung, nachhall, weakref(waffe))
+		stufe, sprung, nachhall, weakref(waffe), kette)
 
 
 ## Woher die Echos kommen: Stufe II aus dem Geisterschützen neben der Waffe (ResonanzOptik), sonst aus der Mündung.
@@ -242,8 +292,10 @@ static func _echo_ursprung(waffe: Waffe, feuern := false) -> Vector3:
 ## Ein Geisterschuss von von auf das Ziel hinter ref (zuletzt bei ort). Ist es tot, springt er vom Toten zum nächsten
 ## Zombie im Umkreis sprung. nachhall > 0: danach kommt noch ein Echo mit diesem Anteil (das selbst nicht nachhallt).
 ## quelle: die Waffe, aus der es kommt (dann startet es dort, wo sie bzw. ihr Geisterschütze beim Abfeuern ist).
+## stufe = Grad 1 bis 10 (Dicke der Spur, Funken). kette > 0 (Krone „Geisterchor“): tötet das Echo, hallt es noch
+## kette Mal zum nächsten Zombie weiter.
 static func _echo_schuss(welt: Node, von: Vector3, ref: WeakRef, ort: Vector3, menge: float, zone: StringName, richtung: Vector3,
-		verzug: float, farbe: Color, stufe: int, sprung: float, nachhall: float, quelle: WeakRef = null) -> void:
+		verzug: float, farbe: Color, stufe: int, sprung: float, nachhall: float, quelle: WeakRef = null, kette := 0) -> void:
 	var warten := welt.create_tween()
 	warten.tween_interval(verzug)
 	warten.tween_callback(func():
@@ -265,21 +317,32 @@ static func _echo_schuss(welt: Node, von: Vector3, ref: WeakRef, ort: Vector3, m
 			weg = (ziel.global_position - zuletzt).normalized()
 			Schussspur.ring(welt, start, weg, 0.12, farbe, 0.5, 2.6, 0.22)
 		var nach := ziel.global_position + Vector3(0, 1.3 if zone == &"kopf" else 1.0, 0)
-		var spur := _faden(start, nach, 0.008, _leucht(farbe * Color(1, 1, 1, 0.55), 0.55))
+		var p := Resonanz.pracht(stufe)
+		var spur := _faden(start, nach, 0.004 + 0.004 * p, _leucht(farbe * Color(1, 1, 1, 0.55), minf(0.4 + 0.15 * p, 0.95)))
 		welt.add_child(spur)
 		var t := spur.create_tween()
-		t.tween_property(spur, "scale", Vector3(0.1, 1.0, 0.1), 0.18)
+		t.tween_property(spur, "scale", Vector3(0.1, 1.0, 0.1), 0.14 + 0.03 * p)
 		t.tween_callback(spur.queue_free)
-		if ziel.treffer(menge, zone, nach, weg):
+		if p >= 2.5:
+			Schussspur.ring(welt, nach, -weg, 0.08, farbe, 0.6, 1.5 + p, 0.25)
+		var getoetet: bool = ziel.treffer(menge, zone, nach, weg)
+		if getoetet:
 			Resonanztod.ausloesen(welt, ziel, "echo", stufe, weg)
 		else:
 			Resonanztreffer.aufleuchten(ziel, farbe, 1.0)
 		Effekte.schadenszahl(welt, nach, menge, zone == &"kopf")
-		_funken(welt, nach, farbe, 6)
+		_funken(welt, nach, farbe, int(4 + 2 * p))
 		Effekte.klang_bei(welt, Klang.resonanz_klang("echo"), nach, -6.0, randf_range(0.95, 1.1))
+		if getoetet and kette > 0 and welt is Node3D:
+			# Geisterchor: das Echo hallt vom Toten zum Nächsten weiter, mit voller Wucht
+			var weiter := _naechstes(welt as Node3D, nach, maxf(sprung, 6.0), ziel)
+			if weiter:
+				Schussspur.ring(welt, nach, (weiter.global_position - ziel.global_position).normalized(), 0.12, farbe.lightened(0.3), 0.8, 3.0, 0.25)
+				_echo_schuss(welt, nach, weakref(weiter), weiter.global_position, menge, zone,
+					(weiter.global_position - ziel.global_position).normalized(), 0.1, farbe, stufe, sprung, 0.0, null, kette - 1)
 		if nachhall > 0.0:
 			_echo_schuss(welt, nach + Vector3(0, 0.3, 0), weakref(ziel), ziel.global_position, menge * nachhall, zone, weg, verzug,
-				farbe, stufe, sprung, 0.0))
+				farbe, stufe, sprung, 0.0, null, kette))
 
 
 # --- Kristallsaat: Kristalle wachsen aus der Wunde, bremsen und platzen (magie/kristallkeim.gd) -------------
@@ -290,7 +353,7 @@ static func kristall(welt: Node, ziel: Node3D, punkt: Vector3, w: Dictionary, ba
 
 # --- Seelenfaden: Kill zieht einen roten Faden zum Spieler und heilt --------------------------------------
 
-static func seelenfaden(welt: Node, ort: Vector3, sp: Spieler, heilung: float, farbe: Color) -> void:
+static func seelenfaden(welt: Node, ort: Vector3, sp: Spieler, heilung: float, farbe: Color, grad := 1) -> void:
 	if sp == null or not is_instance_valid(sp):
 		return
 	var brust := sp.global_position + Vector3(0, 1.1, 0)
@@ -302,7 +365,15 @@ static func seelenfaden(welt: Node, ort: Vector3, sp: Spieler, heilung: float, f
 	for i in range(1, 9):
 		var t := i / 8.0
 		punkte.append(ort.lerp(brust, t) + Vector3(0, sin(t * PI) * 0.8, 0))
-	_bogen(wurzel, punkte, 0.012, stoff)
+	var p := Resonanz.pracht(grad)
+	_bogen(wurzel, punkte, 0.008 + 0.004 * p, stoff)
+	if p >= 2.0:
+		# ab Form II ein zweiter, gegenläufiger Faden: der Strang dreht sich zum Spieler
+		var zwei: Array[Vector3] = [ort]
+		for i in range(1, 9):
+			var t := i / 8.0
+			zwei.append(ort.lerp(brust, t) + Vector3(0, sin(t * PI) * 0.5, 0) + (brust - ort).cross(Vector3.UP).normalized() * sin(t * TAU) * 0.25)
+		_bogen(wurzel, zwei, 0.006 + 0.003 * p, stoff)
 	var tw := wurzel.create_tween()
 	tw.tween_interval(0.25)
 	tw.tween_property(stoff, "albedo_color:a", 0.0, 0.35)
@@ -319,29 +390,53 @@ static func zeitriss(welt: Node, ort: Vector3, w: Dictionary, farbe: Color) -> Z
 	feld.faktor = w.faktor
 	feld.radius = w.radius
 	feld.schuld = float(w.get("schuld", 0.0))
-	feld.stufe = int(w.get("stufe", 1))
+	feld.stufe = int(w.get("grad", Resonanz.grad_von_form(int(w.get("stufe", 1)))))
 	feld.stillstand = float(w.get("stillstand", 0.0))
+	feld.bruch = float(w.get("bruch", 0.0))
+	feld.bruch_anteil = float(w.get("bruch_anteil", 0.0))
 	feld.farbe = farbe
 	welt.add_child(feld)
 	feld.global_position = ort
 	# Dünne Ringe zeigen den Wirkungsbereich ohne die ganze Sicht einzufärben.
 	var sicht := Node3D.new()
 	feld.add_child(sicht)
-	for i in 2:
+	var p := Resonanz.pracht(feld.stufe)
+	var ringe := 2 + int((p - 1.0) * 1.5)   # Grad I zwei Ringe, X sechs
+	for i in ringe:
 		var netz := MeshInstance3D.new()
 		var ring := TorusMesh.new()
 		ring.outer_radius = feld.radius * (1.0 - i * 0.075)
-		ring.inner_radius = ring.outer_radius - 0.035
+		ring.inner_radius = ring.outer_radius - (0.035 if i < 2 else 0.022)
 		ring.rings = 32
 		ring.ring_segments = 6
-		ring.material = _leucht(farbe, 0.84 - i * 0.4)
+		ring.material = _leucht(farbe, maxf(0.84 - i * 0.4, 0.3) if i < 2 else 0.35)
 		netz.mesh = ring
 		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		netz.position.y = -0.5 + i * 0.12
-		netz.rotation.x = i * 0.065
+		netz.position.y = -0.5 + i * 0.12 if i < 2 else -0.5 + 0.35 * (i - 1)
+		netz.rotation.x = i * 0.065 if i < 2 else 0.25 * (i - 1)
+		netz.rotation.z = 0.0 if i < 2 else 0.4 * (i - 1)
 		sicht.add_child(netz)
+		if i >= 2:
+			# höhere Grade: schräge Ringe kreisen um die Blase wie Zeiger einer großen Uhr
+			var dreh := netz.create_tween().set_loops()
+			dreh.tween_property(netz, "rotation:y", TAU * (1.0 if i % 2 == 0 else -1.0), 3.0 + i).as_relative()
 	if feld.stillstand > 0.0:
 		_zifferblatt(sicht, feld, farbe)
+	if p >= 2.5:
+		# Sand der Zeit rieselt in der Blase nach oben
+		var sand := CPUParticles3D.new()
+		sand.amount = int(10 * p)
+		sand.lifetime = 1.6
+		sand.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		sand.emission_sphere_radius = feld.radius * 0.8
+		var korn := BoxMesh.new()
+		korn.size = Vector3.ONE * 0.03
+		korn.material = _leucht(farbe.lightened(0.3), 0.8)
+		sand.mesh = korn
+		sand.gravity = Vector3(0, 0.6, 0)
+		sand.initial_velocity_max = 0.2
+		sand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sicht.add_child(sand)
 	sicht.scale = Vector3.ONE * 0.05
 	var t := feld.create_tween()
 	t.tween_property(sicht, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

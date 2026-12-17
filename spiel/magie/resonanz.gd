@@ -5,6 +5,7 @@ extends RefCounted
 ## doppelter Schaden und mehr, deutlich sichtbar, der Effekt in voller Form. Stufe II („entfesselt“) legt kräftig nach
 ## und schaltet je Resonanz einen eigenen Effekt frei (STUFE_ZWEI), dazu eigenen Schussklang und Glut an der Waffe.
 ## Alte Speicherstände mit Stufe III werden beim Laden auf II begrenzt (Ausruestung.bereinigen, Waffe.resonanz_setzen).
+## Mit der Waffenleiter (I bis X) wachsen die Effekte stetig mit (Grade, werte(), pracht(), KRONE auf X).
 ## Die Effekte selbst baut Wirkung (magie/wirkung.gd). Hier steht nur Rechenlogik ohne Szene, damit sie headless
 ## getestet werden kann.
 
@@ -15,7 +16,7 @@ const ROEMISCH := ["", "I", "II"]
 
 ## Was Stufe II je Resonanz freischaltet (Name und kurze Beschreibung, für Kammer und Waffeneditor).
 const STUFE_ZWEI := {
-	"singularitaet": ["Tochterlöcher", "der Kollaps reißt zwei kleine Löcher auf, die Entkommene wieder einfangen"],
+	"singularitaet": ["Tochterlöcher", "der Kollaps reißt kleine Löcher auf, die Entkommene wieder einfangen"],
 	"ueberspannung": ["Kugelblitz", "jede Entladung lässt einen Kugelblitz zurück, der durch die Horde zieht"],
 	"echo": ["Geisterschütze", "ein Geisterbild der Waffe schwebt neben dir, feuert die Echos und rächt jeden Kill"],
 	"kristallsaat": ["Dornenfeld", "platzende Kristalle lassen Dornen aus dem Boden schießen, die bremsen und schneiden"],
@@ -92,71 +93,197 @@ static func _s(stufe: int) -> int:
 	return clampi(stufe, 1, STUFEN) - 1
 
 
-# --- Werte der Effekte je Stufe (Schaden als Vielfaches des Waffenschadens) ----------------------------
+# --- Grade: die Effekte wachsen mit der Waffenstufe I bis X ------------------------------------------------
+# Jede Stufe der Waffenleiter macht den Effekt ihrer Resonanz größer, schneller und prächtiger (Grad 1 bis 10).
+# Grad 1 entspricht der alten Form I, Grad 5 (AB_ZWEI) der alten Form II mit ihrem zweiten Effekt (STUFE_ZWEI),
+# Grad 10 krönt jede Resonanz mit einem dritten Effekt (KRONE). Dazwischen steigen die Zahlen stetig (_k), das Bild
+# wächst mit pracht(). Relikte haben keine Leiter: Form I zählt als Grad RELIKT[1], Form II als RELIKT[2].
+
+const GRADE := 10
+const AB_ZWEI := 5            ## ab diesem Grad wirkt die zweite Form (Waffenleiter.AB_ENTFESSELT)
+const KRONE_AB := 10          ## auf diesem Grad die Krone
+const RELIKT := [0, 4, 8]     ## Grad eines Relikts in Form I bzw. II
+## Wie prächtig das Bild ist (Funken, Ringe, Größe, Glut); 1 und 2 sind die alten Formen I und II.
+const PRACHT := [1.0, 1.15, 1.3, 1.45, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5]
+
+## Was Grad X je Resonanz zusätzlich tut (Name und kurze Beschreibung, für Kammer, Rüstwerk und Waffeneditor).
+const KRONE := {
+	"singularitaet": ["Schwarzer Stern", "jedes Tochterloch reißt beim Kollaps noch ein Loch auf: eine Kaskade aus Implosionen"],
+	"ueberspannung": ["Gewitter", "jede Entladung ruft Blitzschläge von der Decke auf die Zombies in der Nähe"],
+	"echo": ["Geisterchor", "tötet ein Echo, hallt es weiter zum nächsten Zombie, bis zu dreimal"],
+	"kristallsaat": ["Kristallwald", "Dornenfelder bersten am Ende und schießen Splitter in alle Richtungen"],
+	"seelenfaden": ["Seelensturm", "Seelenlichter stürzen sich bis zu dreimal auf Zombies, bevor sie verglühen"],
+	"zeitriss": ["Zeitbruch", "die Blase zerspringt wie Glas und zahlt die Zeitschuld ein zweites Mal aus"],
+}
+
+
+## Was auf genau diesem Grad dazukommt (Name des zweiten Effekts auf AB_ZWEI, der Krone auf X), sonst "".
+static func neu_auf(art: String, grad: int) -> String:
+	if grad == AB_ZWEI:
+		return zwei_name(art)
+	if grad == KRONE_AB:
+		return krone_name(art)
+	return ""
+
+
+static func grad_von_form(form: int) -> int:
+	return [0, 1, AB_ZWEI][clampi(form, 0, STUFEN)]
+
+
+## Form auf diesem Grad: 0 keine, 1 (Grad 1 bis 4), 2 (ab AB_ZWEI).
+static func form(grad: int) -> int:
+	if grad <= 0:
+		return 0
+	return 2 if grad >= AB_ZWEI else 1
+
+
+static func krone(grad: int) -> bool:
+	return grad >= KRONE_AB
+
+
+static func pracht(grad: int) -> float:
+	return float(PRACHT[clampi(grad, 1, GRADE) - 1])
+
+
+static func krone_name(art: String) -> String:
+	return Sprache.t(KRONE[art][0]) if KRONE.has(art) else ""
+
+
+static func krone_info(art: String) -> String:
+	return Sprache.t(KRONE[art][1]) if KRONE.has(art) else ""
+
+
+## Stetig steigender Wert: a auf Grad 1, b auf AB_ZWEI, c auf Grad 10 (dazwischen gerade Linien).
+static func _k(grad: int, a: float, b: float, c: float) -> float:
+	var g := clampi(grad, 1, GRADE)
+	if g <= AB_ZWEI:
+		return lerpf(a, b, float(g - 1) / float(AB_ZWEI - 1))
+	return lerpf(b, c, float(g - AB_ZWEI) / float(GRADE - AB_ZWEI))
+
+
+## Wie _k, aber erst ab AB_ZWEI (darunter 0): der zweite Effekt wächst von b bis c.
+static func _k2(grad: int, b: float, c: float) -> float:
+	return _k(grad, 0.0, b, c) if grad >= AB_ZWEI else 0.0
+
+
+## Alle Werte einer Resonanz auf diesem Grad (1 bis 10), mit "stufe" (Form) und "grad".
+static func werte(art: String, grad: int) -> Dictionary:
+	var g := clampi(grad, 1, GRADE)
+	var w: Dictionary = {}
+	match art:
+		"singularitaet":
+			w = _singularitaet(g)
+		"ueberspannung":
+			w = _ueberspannung(g)
+		"echo":
+			w = _echo(g)
+		"kristallsaat":
+			w = _kristallsaat(g)
+		"seelenfaden":
+			w = _seelenfaden(g)
+		"zeitriss":
+			w = _zeitriss(g)
+	w.stufe = form(g)
+	w.grad = g
+	w.krone = krone(g)
+	return w
+
+
+# --- Werte der Effekte (Schaden als Vielfaches des Waffenschadens; der wächst mit der Leiter selbst) ---------
+# Die Funktionen mit Namen der Resonanz nehmen die alte Form 1 oder 2 (Grad 1 bzw. AB_ZWEI); neue Aufrufe nehmen werte().
 
 ## Singularität „Ereignishorizont“: jeder ladung-te Treffer reißt ein Loch auf. Es fängt alle Zombies im radius ein,
 ## zieht sie mit sog m/s zusammen und zerreibt sie im Kern (schaden je Takt); jeder Kill darin verlängert es um hunger
 ## Sekunden. Am Ende kollabiert es: kollaps × Schaden im kollaps_radius, Druckwelle nach außen.
-## Stufe II „Tochterlöcher“: der Kollaps reißt toechter kleine Löcher (tochter_dauer s, halber Radius) auf.
+## Ab V „Tochterlöcher“: der Kollaps reißt toechter kleine Löcher (tochter_dauer s, halber Radius) auf.
+## Krone „Schwarzer Stern“: jedes Tochterloch reißt beim Kollaps noch enkel Löcher auf.
 static func singularitaet(stufe: int) -> Dictionary:
-	var i := _s(stufe)
-	return {"ladung": [6, 4][i], "radius": [5.0, 6.8][i], "dauer": [2.4, 3.4][i],
-		"sog": [5.8, 8.5][i], "schaden": [0.38, 0.65][i], "kollaps": [3.0, 5.5][i],
-		"kollaps_radius": [3.2, 4.2][i], "hunger": 0.4, "hunger_max": 2.0, "pause": 1.0,
-		"toechter": [0, 2][i], "tochter_dauer": 1.4}
+	return werte("singularitaet", grad_von_form(stufe))
+
+
+static func _singularitaet(g: int) -> Dictionary:
+	return {"ladung": roundi(_k(g, 6, 4, 3)), "radius": _k(g, 5.0, 6.8, 9.0), "dauer": _k(g, 2.4, 3.4, 4.6),
+		"sog": _k(g, 5.8, 8.5, 11.0), "schaden": _k(g, 0.38, 0.65, 0.9), "kollaps": _k(g, 3.0, 5.5, 8.0),
+		"kollaps_radius": _k(g, 3.2, 4.2, 5.6), "hunger": _k(g, 0.4, 0.4, 0.6), "hunger_max": _k(g, 2.0, 2.0, 3.0),
+		"pause": _k(g, 1.0, 1.0, 0.7), "toechter": 0 if g < AB_ZWEI else (2 if g < 8 else (3 if g < KRONE_AB else 4)),
+		"tochter_dauer": _k(g, 1.4, 1.4, 1.8), "enkel": 1 if krone(g) else 0}
 
 
 ## Überspannung „Kurzschluss“: so viele Treffer bis zur Entladung, Reichweite des Bogens, wie viele er trifft, Schaden.
 ## Wen der Bogen trifft, der zuckt laehmung Sekunden gelähmt. Stirbt ein aufgeladener Zombie, springt seine Ladung
-## trotzdem über (kurzschluss = Anteil des Bogenschadens). Stufe II „Kugelblitz“: jede Entladung lässt einen Kugelblitz
-## zurück (höchstens Kugelblitz.HOECHSTENS), der kugel_dauer s lang alle kugel_takt s den Nächsten im Umkreis
-## kugel_weite trifft (kugel_schaden × Waffenschaden, kurze Lähmung).
+## trotzdem über (kurzschluss = Anteil des Bogenschadens). Ab V „Kugelblitz“: jede Entladung lässt einen Kugelblitz
+## zurück (höchstens kugel_max), der kugel_dauer s lang alle kugel_takt s den Nächsten im Umkreis
+## kugel_weite trifft (kugel_schaden × Waffenschaden, kurze Lähmung). Krone „Gewitter“: jede Entladung ruft
+## schlaege Blitzschläge von oben auf Zombies im radius (schlag_schaden × Waffenschaden, Lähmung).
 static func ueberspannung(stufe: int) -> Dictionary:
-	var i := _s(stufe)
-	return {"ladung": [5, 4][i], "radius": [6.0, 8.5][i], "ziele": [4, 8][i],
-		"schaden": [3.5, 5.5][i], "laehmung": [0.65, 1.2][i], "kurzschluss": [0.6, 1.0][i],
-		"kugelblitz": [0, 1][i], "kugel_dauer": 4.0, "kugel_takt": 0.35, "kugel_weite": 4.5, "kugel_schaden": 1.2}
+	return werte("ueberspannung", grad_von_form(stufe))
+
+
+static func _ueberspannung(g: int) -> Dictionary:
+	return {"ladung": roundi(_k(g, 5, 4, 3)), "radius": _k(g, 6.0, 8.5, 11.0), "ziele": roundi(_k(g, 4, 8, 12)),
+		"schaden": _k(g, 3.5, 5.5, 7.5), "laehmung": _k(g, 0.65, 1.2, 1.8), "kurzschluss": _k(g, 0.6, 1.0, 1.3),
+		"kugelblitz": 1 if g >= AB_ZWEI else 0, "kugel_max": roundi(_k(g, 3, 3, 5)), "kugel_dauer": _k(g, 4.0, 4.0, 6.0),
+		"kugel_takt": _k(g, 0.35, 0.35, 0.22), "kugel_weite": _k(g, 4.5, 4.5, 6.0), "kugel_schaden": _k(g, 1.2, 1.2, 1.6),
+		"schlaege": 3 if krone(g) else 0, "schlag_schaden": 2.5}
 
 
 ## Echo „Widerhall“: Anteil des Treffers, der als Geisterschuss zurückkommt, und nach wie vielen Sekunden. Ist das Ziel
-## dann tot, springt das Echo zum nächsten Zombie im Umkreis sprung. Stufe II „Geisterschütze“: ein zweites Echo mit
+## dann tot, springt das Echo zum nächsten Zombie im Umkreis sprung. Ab V „Geisterschütze“: ein zweites Echo mit
 ## dem Anteil nachhall, und jeder Kill lässt das Geisterbild auf den nächsten Zombie feuern (rache × Waffenschaden).
+## Krone „Geisterchor“: tötet ein Echo, hallt es weiter zum Nächsten (höchstens kette Mal).
 static func echo(stufe: int) -> Dictionary:
-	var i := _s(stufe)
-	return {"anteil": [0.5, 0.85][i], "verzug": 0.35, "sprung": [7.0, 10.0][i],
-		"nachhall": [0.0, 0.5][i], "rache": [0.0, 1.6][i]}
+	return werte("echo", grad_von_form(stufe))
+
+
+static func _echo(g: int) -> Dictionary:
+	return {"anteil": _k(g, 0.5, 0.85, 1.1), "verzug": _k(g, 0.35, 0.35, 0.25), "sprung": _k(g, 7.0, 10.0, 14.0),
+		"nachhall": _k2(g, 0.5, 0.8), "rache": _k2(g, 1.6, 2.6), "kette": 3 if krone(g) else 0}
 
 
 ## Kristallsaat „Splitterbrut“: Chance pro Treffer, Zeit bis zum Platzen, Splitter-Radius, Schaden. Der Träger läuft
-## mit bremse seines Tempos; stirbt er vorher, platzt der Kristall sofort. Stufe II: Splitter säen mit Chance saat neue
+## mit bremse seines Tempos; stirbt er vorher, platzt der Kristall sofort. Ab V: Splitter säen mit Chance saat neue
 ## Kristalle in die Getroffenen (höchstens tiefe Generationen), und jedes Platzen hinterlässt ein „Dornenfeld“
 ## (dornen_radius, dornen_dauer s; darin bremse dornen_bremse und je Takt dornen_schaden × Waffenschaden).
+## Krone „Kristallwald“: am Ende bersten die Dornen (berst_schaden × Waffenschaden im Feld und knapp darum).
 static func kristallsaat(stufe: int) -> Dictionary:
-	var i := _s(stufe)
-	return {"chance": [0.3, 0.5][i], "zeit": 1.2, "radius": [3.3, 4.4][i],
-		"schaden": [4.8, 7.5][i], "bremse": [0.65, 0.5][i], "saat": [0.0, 0.6][i], "tiefe": 2,
-		"dornen_radius": [0.0, 2.2][i], "dornen_dauer": 3.0, "dornen_bremse": 0.4, "dornen_schaden": 0.7}
+	return werte("kristallsaat", grad_von_form(stufe))
+
+
+static func _kristallsaat(g: int) -> Dictionary:
+	return {"chance": _k(g, 0.3, 0.5, 0.7), "zeit": _k(g, 1.2, 1.2, 0.9), "radius": _k(g, 3.3, 4.4, 5.5),
+		"schaden": _k(g, 4.8, 7.5, 10.0), "bremse": _k(g, 0.65, 0.5, 0.35), "saat": _k2(g, 0.6, 0.8),
+		"tiefe": 3 if krone(g) else 2, "dornen_radius": _k2(g, 2.2, 3.2), "dornen_dauer": _k(g, 3.0, 3.0, 4.5),
+		"dornen_bremse": _k(g, 0.4, 0.4, 0.25), "dornen_schaden": _k(g, 0.7, 0.7, 1.0), "berst_schaden": 4.0 if krone(g) else 0.0}
 
 
 ## Seelenfaden „Seelenwacht“: Heilung pro Kill, Anteil des Schadens, der bei Treffern zurückfließt. Jeder Kill ruft
 ## ein Seelenlicht (höchstens lichter), das um den Spieler kreist und sich auf den ersten Zombie stürzt, der ihm näher
-## als weite kommt (licht_schaden × Waffenschaden). Stufe II „Seelennova“: fällt das Leben unter nova_schwelle, platzen
+## als weite kommt (licht_schaden × Waffenschaden). Ab V „Seelennova“: fällt das Leben unter nova_schwelle, platzen
 ## alle Lichter in einer Nova (nova_schaden × Waffenschaden je Licht im nova_radius, Stoß, nova_heilung je Licht),
-## danach nova_pause Sekunden Ruhe.
+## danach nova_pause Sekunden Ruhe. Krone „Seelensturm“: ein Licht stürzt sich sturz Mal, bevor es verglüht.
 static func seelenfaden(stufe: int) -> Dictionary:
-	var i := _s(stufe)
-	return {"heilung": [11.0, 22.0][i], "raub": [0.02, 0.06][i], "lichter": [2, 3][i],
-		"licht_schaden": [3.5, 5.5][i], "weite": 4.5, "licht_dauer": 30.0,
-		"nova_schwelle": [0.0, 0.35][i], "nova_radius": 6.0, "nova_schaden": 3.0, "nova_heilung": 15.0, "nova_pause": 20.0}
+	return werte("seelenfaden", grad_von_form(stufe))
+
+
+static func _seelenfaden(g: int) -> Dictionary:
+	return {"heilung": _k(g, 11.0, 22.0, 30.0), "raub": _k(g, 0.02, 0.06, 0.09), "lichter": roundi(_k(g, 2, 3, 5)),
+		"licht_schaden": _k(g, 3.5, 5.5, 7.5), "weite": _k(g, 4.5, 4.5, 6.0), "licht_dauer": 30.0,
+		"nova_schwelle": _k2(g, 0.35, 0.5), "nova_radius": _k(g, 6.0, 6.0, 8.0), "nova_schaden": _k(g, 3.0, 3.0, 4.0),
+		"nova_heilung": _k(g, 15.0, 15.0, 20.0), "nova_pause": _k(g, 20.0, 20.0, 12.0), "sturz": 3 if krone(g) else 1}
 
 
 ## Zeitriss „Zeitschuld“: jeder ladung-te Treffer reißt eine Blase auf (Radius, Dauer, Tempo-Faktor darin). Was Zombies
 ## in der Blase an Schaden nehmen, wird gemerkt und beim Platzen noch einmal ausgezahlt (Anteil schuld).
-## Stufe II „Stillstand“: die ersten stillstand Sekunden steht die Zeit für alle darin ganz still.
+## Ab V „Stillstand“: die ersten stillstand Sekunden steht die Zeit für alle darin ganz still.
+## Krone „Zeitbruch“: die Blase zerspringt, nach bruch Sekunden zahlt sie die Schuld noch einmal (Anteil bruch_anteil).
 static func zeitriss(stufe: int) -> Dictionary:
-	var i := _s(stufe)
-	return {"ladung": [8, 6][i], "radius": [4.5, 6.0][i], "dauer": [3.5, 5.0][i],
-		"faktor": [0.33, 0.15][i], "schuld": [0.6, 1.0][i], "pause": 2.0, "stillstand": [0.0, 1.4][i]}
+	return werte("zeitriss", grad_von_form(stufe))
+
+
+static func _zeitriss(g: int) -> Dictionary:
+	return {"ladung": roundi(_k(g, 8, 6, 4)), "radius": _k(g, 4.5, 6.0, 8.0), "dauer": _k(g, 3.5, 5.0, 6.5),
+		"faktor": _k(g, 0.33, 0.15, 0.08), "schuld": _k(g, 0.6, 1.0, 1.5), "pause": _k(g, 2.0, 2.0, 1.5),
+		"stillstand": _k2(g, 1.4, 2.4), "bruch": 0.45 if krone(g) else 0.0, "bruch_anteil": 0.6 if krone(g) else 0.0}
 
 
 ## Zählt einen Treffer zu stand hinzu; [neuer Stand, true], wenn noetig erreicht ist (dann beginnt es wieder bei 0).

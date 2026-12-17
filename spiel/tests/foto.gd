@@ -9,7 +9,7 @@ extends SceneTree
 ##            module=panzerplatte,kopflampe (Anzugmodule einbauen; Anzugstation und HUD zeigen sie), schild=1 (Prallschild laden;
 ##            schild=2: einen Schlag abfangen, schild=3: zerbrechen lassen) · helm=1 (mit module=kopflampe: die linke Hand
 ##            greift gerade an den Helm)
-##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:2)
+##            editor=1 (nur szene=menue: Waffeneditor offen, mit waffe=, aufsaetze= und resonanz=echo:7, Stufe I bis X)
 ##            resonanz=zeitriss:2 (in einer Map: Resonanz an der Waffe in der Hand)
 ##            waffenstufe=10 (Waffe in der Hand auf Stufe I bis X: Endbild ab IV, VII, X; takt=1 Register bzw. Trefferserie,
 ##            geladen=1 Sonderschuss wartet; hitze=1 nach Dauerfeuer, standbild=1 hält den letzten Schuss fest, wow=1 nach dem Sonderschuss, aufbau=0.7 Aufstiegs-Show bis
@@ -23,7 +23,7 @@ extends SceneTree
 ##            run=1 (Bunker als Run) · karten=1 (Run: Kartenwahl zeigen) · boss=1 (Run: Reaktorwesen wecken)
 ##            siegel=1 (Run: Akt 2, Versiegelung im Privatlabor läuft; Ansicht mit 6. Wert 24)
 ##            sprache=en (Oberfläche auf Englisch; nicht gespeichert)
-##            wirkung=singularitaet:2 (Resonanz an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
+##            wirkung=singularitaet:7 (Resonanz auf Waffenstufe I–X an fünf Zombies vor dem Spieler auslösen) · wirkzeit=0.8 (Sekunden bis zum Foto)
 ##            wirkung=nova (Seelennova: drei Seelenlichter, Leben tief) · stimmwerk=echo:2 (Resonanzkammer arbeitet; stimmzeit=2.5
 ##            Sekunden in die Show, dann steht alles still; ohne ansichten= Fotos von vorn, blicke=abstand,seite,nick;…)
 ##            wirkung=granate (Handgranate zwischen den Zombies, mit zeitlupe=0.03) · wirkung=kern:zeitriss:2 (Resonanzkern, kern: = Schockkern)
@@ -120,7 +120,7 @@ func _init() -> void:
 			var teile := String(wahl.get("resonanz", ":0")).split(":")
 			Steuerung.startwaffe = kennung
 			Steuerung.ausruestung[kennung] = {"aufsaetze": Array(String(wahl.get("aufsaetze", "")).split(",", false)),
-				"resonanz": teile[0], "stufe": int(teile[1]) if teile.size() > 1 else 1}
+				"resonanz": teile[0], "stufe": int(teile[1]) if teile.size() > 1 else 1, "leiter": true}   # Stufe I bis X
 			(szene as Hauptmenue).editor_oeffnen()
 		if wahl.has("skilltree"):
 			# Skilltree-Seite mit Beispielstand (nur für das Foto, nicht gespeichert)
@@ -451,6 +451,7 @@ func _init() -> void:
 		await _ruestwerk_zeigen(szene as Bunker, spieler, String(wahl.ruestwerk), wahl)
 	if wahl.has("wirkung"):
 		wahl_zeitlupe = float(wahl.get("zeitlupe", "1.0"))
+		wahl_wirkbilder = int(wahl.get("wirkbilder", "0"))
 		await _wirkung_zeigen(szene, spieler, String(wahl.wirkung), float(wahl.get("wirkzeit", "0.8")))
 	if szene is Bunker and (szene as Bunker).regie is Geisterregie:
 		await _geister_zeigen(szene as Bunker, wahl)
@@ -633,6 +634,7 @@ func _init() -> void:
 	quit()
 
 
+var wahl_wirkbilder := 0   ## wirkbilder=48: Foto nach so vielen Bildern (mit --fixed-fps 60 genau 0,8 s Spielzeit)
 var wahl_zeitlupe := 1.0   ## zeitlupe=0.03: Spieltempo während der Wirkung (Explosionen festhalten)
 
 
@@ -889,11 +891,11 @@ func _zufall_dreh(i: int) -> float:
 func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> void:
 	var teile := wert.split(":")
 	var art := teile[0]
-	var stufe := int(teile[1]) if teile.size() > 1 else Resonanz.STUFEN
+	var stufe := int(teile[1]) if teile.size() > 1 else Resonanz.GRADE   # Waffenstufe I bis X (Grad der Effekte)
 	if art == "kern":
-		stufe = int(teile[2]) if teile.size() > 2 else 2
+		stufe = int(teile[2]) if teile.size() > 2 else Resonanz.GRADE
 	if Resonanz.ARTEN.has(art):
-		sp.waffe.resonanz_setzen(art, stufe)
+		sp.waffe.stufe_setzen(art, stufe)
 	var vorne := -sp.kamera.global_basis.z
 	vorne.y = 0.0
 	vorne = vorne.normalized()
@@ -923,12 +925,11 @@ func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> vo
 		"kern":
 			Granate.kern_zuenden(welt, mitte.global_position - vorne * 1.2, teile[1] if teile.size() > 1 else "", stufe, 80.0, sp)
 		"ueberspannung":
-			for i in int(Resonanz.ueberspannung(stufe).ladung):
+			for i in int(Resonanz.werte("ueberspannung", stufe).ladung):
 				Wirkung.ausloesen(sp.waffe, mitte, 10.0, &"koerper", punkt, vorne, false)
 		"nova":
 			# Seelennova: Lichter um den Spieler, das Leben fällt unter die Schwelle
-			var w := Resonanz.seelenfaden(2)
-			w.stufe = 2
+			var w := Resonanz.werte("seelenfaden", maxi(stufe, Resonanz.AB_ZWEI))
 			for i in int(w.lichter):
 				Seelenlicht.rufen(welt, sp.global_position + Vector3(0, 1.2, 0), sp, w, 40.0, Resonanz.farbe_von("seelenfaden"))
 			for i in 3:
@@ -942,6 +943,14 @@ func _wirkung_zeigen(welt: Node3D, sp: Spieler, wert: String, zeit: float) -> vo
 		_:
 			Wirkung.ausloesen(sp.waffe, mitte, 10.0, &"koerper", punkt, vorne, false)
 	Wirkung.immer = false
+	if wahl_wirkbilder > 0:
+		# genau so viele Bilder Spielzeit (mit --fixed-fps 60: wirkbilder/60 s), egal wie langsam Xvfb zeichnet; danach
+		# steht das Bild fast still (zeitlupe gilt erst dann)
+		Engine.time_scale = 1.0
+		for i in wahl_wirkbilder:
+			await process_frame
+		Engine.time_scale = minf(float(wahl_zeitlupe), 0.02)
+		return
 	var ende := Time.get_ticks_msec() + int(zeit * 1000.0)
 	while Time.get_ticks_msec() < ende:
 		await process_frame

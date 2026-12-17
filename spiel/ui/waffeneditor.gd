@@ -199,7 +199,7 @@ func resonanz_waehlen(schritt: int) -> void:
 func stufe_setzen(stufe: int) -> void:
 	if eintrag.resonanz == "":
 		return
-	eintrag.stufe = clampi(stufe, 1, Resonanz.STUFEN)
+	eintrag.stufe = clampi(stufe, 1, Waffenleiter.STUFEN)
 	_uebernehmen()
 
 
@@ -358,9 +358,13 @@ func _uebernehmen(speichern := true) -> void:
 	resonanz_knopf.add_theme_color_override("font_hover_color", farbe if art != "" else Hauptmenue.KNOCHEN)
 	_resonanz_info.text = str(Resonanz.ARTEN[art].info) if art != "" else "Magie aus der Resonanzkammer: stärker plus Spezialeffekt"
 	resonanz_knopf.tooltip_text = tr(_resonanz_info.text)
-	if art != "" and int(eintrag.stufe) >= Resonanz.STUFEN:
-		# Stufe II schaltet den eigenen Effekt frei
-		_resonanz_info.text = tr(Resonanz.ARTEN[art].info) + "\n" + tr("Stufe II · %s: %s") % [Resonanz.zwei_name(art), Resonanz.zwei_info(art)]
+	if art != "":
+		# Was die Stufe kann: ab V der zweite Effekt, auf X die Krone (sonst als Ausblick, gedämpft)
+		var st := int(eintrag.stufe)
+		var zeilen: Array[String] = [tr(Resonanz.ARTEN[art].info)]
+		zeilen.append(("" if st >= Resonanz.AB_ZWEI else "· ") + tr("Ab V · %s: %s") % [Resonanz.zwei_name(art), Resonanz.zwei_info(art)])
+		zeilen.append(("" if st >= Resonanz.KRONE_AB else "· ") + tr("Auf X · %s: %s") % [Resonanz.krone_name(art), Resonanz.krone_info(art)])
+		_resonanz_info.text = "\n".join(zeilen)
 	_resonanz_info.add_theme_color_override("font_color", Color(farbe, 0.85) if art != "" else Color(1, 1, 1, 0.35))
 	for i in stufen.size():
 		stufen[i].disabled = art == ""
@@ -396,7 +400,7 @@ func _werte_zeigen(probe := "", probe_platz := "") -> void:
 	var w := vorschau.werte
 	if probe_platz != "":
 		w = Aufsaetze.werte(nackt, Ausruestung.belegen(eintrag.aufsaetze, probe_platz, probe))
-		Resonanz.verstaerken(w, eintrag.resonanz, int(eintrag.stufe))
+		Waffenleiter.verstaerken(w, eintrag.resonanz, int(eintrag.stufe))
 	for zeile: Array in WERTE:
 		var feld: String = zeile[1]
 		var stellen: int = zeile[4]
@@ -799,14 +803,19 @@ func _rechts() -> void:
 	var vor := menue._knopf(">", 22, Vector2(40, 44))
 	vor.pressed.connect(resonanz_waehlen.bind(1))
 	reihe.add_child(vor)
+	# Stufen I bis X der Waffenleiter in einer eigenen Reihe (früher nur die zwei Formen I und II)
+	var stufen_reihe := HBoxContainer.new()
+	stufen_reihe.add_theme_constant_override("separation", 4)
+	spalte.add_child(stufen_reihe)
 	var stufen_gruppe := ButtonGroup.new()
 	stufen_gruppe.allow_unpress = false
-	for i in Resonanz.STUFEN:
-		var b := menue._knopf(Resonanz.ROEMISCH[i + 1], 20, Vector2(52, 44))
+	for i in Waffenleiter.STUFEN:
+		var b := menue._knopf(Waffenleiter.roemisch(i + 1), 17, Vector2(44, 40))
 		b.toggle_mode = true
 		b.button_group = stufen_gruppe
 		b.pressed.connect(stufe_setzen.bind(i + 1))
-		reihe.add_child(b)
+		b.tooltip_text = tr("Stufe %s") % Waffenleiter.roemisch(i + 1)
+		stufen_reihe.add_child(b)
 		stufen.append(b)
 	_resonanz_info = menue._text("", 15, Color(1, 1, 1, 0.35))
 	_resonanz_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

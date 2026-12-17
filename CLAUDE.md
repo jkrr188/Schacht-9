@@ -302,7 +302,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Einsatztafel). Modelle `blender/bunker/ruestwerk.py`, Klänge `klang/ruestklang.gd` (`backen.gd -- ruest`). Einzeltest
   `nur=ruestwerk_allein`, Sichtkontrolle `foto.gd ruestwerk=7:3.4 strom=1 mutationen=1 treffer=1`.
 - Endbilder (`waffen/endbilder.gd` Zahlen ohne Szene, `waffen/endbild.gd` Anbau, `waffen/sonderschuss.gd` Wirkung): Eine Waffe mit
-  Eintrag in `Endbilder.WAFFEN` bekommt ab Stufe IV, VII und X eigene Ausbauteile statt des Resonanz-Aufsatzes
+  Eintrag in `Endbilder.WAFFEN` bekommt ab Stufe IV, VII und X eigene Ausbauteile (der Resonanz-Aufsatz bleibt daneben sichtbar)
   (`assets/waffen/endbild/<kennung>_<1|2|3>.glb` aus `blender/endbilder.py`), ab V einen eigenen Schussklang (`Schussklang.ARTEN`,
   `backen.gd -- endbild`) und auf X Namen und Sonderschuss (Schrotorgel: Register wechselt beim Durchladen, Hornisse: Dauerfeuer
   wird schneller und sucht Köpfe, Schichtende: Stempeluhr lädt nach zwölf Treffern den Bohrschuss; Letzte Instanz

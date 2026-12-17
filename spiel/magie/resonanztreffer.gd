@@ -14,7 +14,8 @@ static func treffer(welt: Node, ziel: Node3D, art: String, stufe: int, punkt: Ve
 	if not is_instance_valid(ziel) or not Resonanz.ARTEN.has(art):
 		return
 	var farbe := Resonanz.farbe_von(art)
-	Wirkung._funken(welt, punkt, farbe, 3 + stufe * 2)
+	var pr := Resonanz.pracht(stufe)   # stufe = Grad 1 bis 10
+	Wirkung._funken(welt, punkt, farbe, int(3 + pr * 2))
 	_zeichen(welt, art, stufe, punkt, richtung, farbe)
 	if tot:
 		Resonanztod.ausloesen(welt, ziel, art, stufe, richtung, spieler)
@@ -22,9 +23,10 @@ static func treffer(welt: Node, ziel: Node3D, art: String, stufe: int, punkt: Ve
 	var rest := 0.0
 	if art == "ueberspannung":
 		# Ladung nach diesem Treffer (Wirkung zählt sie gleich danach hoch); bei der Entladung wieder 0
-		var r := Resonanz.aufladen(int(ziel.get_meta(Wirkung.LADUNG_META, 0)), stufe)
-		rest = 0.0 if r[1] else float(r[0]) / float(Resonanz.ueberspannung(stufe).ladung) * 0.7
-	aufleuchten(ziel, farbe, 0.8 + stufe * 0.2, rest, art == "ueberspannung")
+		var ladung := int(Resonanz.werte("ueberspannung", stufe).ladung)
+		var r := Resonanz.laden(int(ziel.get_meta(Wirkung.LADUNG_META, 0)), ladung)
+		rest = 0.0 if r[1] else float(r[0]) / float(ladung) * 0.7
+	aufleuchten(ziel, farbe, 0.8 + pr * 0.2, rest, art == "ueberspannung")
 
 
 ## Lässt den Körper aufleuchten und über 0,2 s auf rest abklingen (0 = Hülle wieder weg).
@@ -70,7 +72,8 @@ static func huellen_netze(ziel: Node3D) -> Array[MeshInstance3D]:
 
 ## Kleines Zeichen der Resonanz an der Wunde.
 static func _zeichen(welt: Node, art: String, stufe: int, punkt: Vector3, richtung: Vector3, farbe: Color) -> void:
-	var k := 1.0 + 0.25 * stufe
+	var pr := Resonanz.pracht(stufe)   # stufe = Grad 1 bis 10
+	var k := 1.0 + 0.25 * pr
 	match art:
 		"singularitaet":
 			# winziges Loch, das in sich zusammenfällt
@@ -92,7 +95,7 @@ static func _zeichen(welt: Node, art: String, stufe: int, punkt: Vector3, richtu
 			t.tween_property(loch, "scale", Vector3.ONE * 0.05, 0.22).from(Vector3.ONE * 1.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
 			t.tween_callback(loch.queue_free)
 		"ueberspannung":
-			for i in stufe + 1:
+			for i in int(pr) + 1:
 				var weg := Vector3(randf_range(-1, 1), randf_range(-0.8, 0.8), randf_range(-1, 1)).normalized() * randf_range(0.2, 0.4)
 				Wirkung.blitz(welt, punkt, punkt + weg, farbe.lightened(0.3), 0.06)
 		"echo":
@@ -101,7 +104,7 @@ static func _zeichen(welt: Node, art: String, stufe: int, punkt: Vector3, richtu
 			t.tween_interval(0.08)
 			t.tween_callback(func(): Schussspur.ring(welt, punkt, richtung, 0.08 * k, farbe, 0.6, 2.4, 0.22))
 		"kristallsaat":
-			var p := Schussspur.teilchen(welt, punkt, Schussspur.kristall_mesh(0.012 * k, 0.05 * k, Wirkung._leucht(farbe.lightened(0.2), 1.0)), 2 + stufe * 2, 0.5)
+			var p := Schussspur.teilchen(welt, punkt, Schussspur.kristall_mesh(0.012 * k, 0.05 * k, Wirkung._leucht(farbe.lightened(0.2), 1.0)), int(2 + pr * 2), 0.5)
 			p.direction = -richtung
 			p.spread = 60.0
 			p.initial_velocity_min = 1.5
@@ -109,7 +112,7 @@ static func _zeichen(welt: Node, art: String, stufe: int, punkt: Vector3, richtu
 			p.gravity = Vector3(0, -9.0, 0)
 			p.particle_flag_align_y = true
 		"seelenfaden":
-			var p := Schussspur.teilchen(welt, punkt, Schussspur.kugel_mesh(0.018 * k, Wirkung._leucht(farbe, 0.7)), 3 + stufe * 2, 0.7)
+			var p := Schussspur.teilchen(welt, punkt, Schussspur.kugel_mesh(0.018 * k, Wirkung._leucht(farbe, 0.7)), int(3 + pr * 2), 0.7)
 			p.direction = Vector3.UP
 			p.spread = 50.0
 			p.initial_velocity_min = 0.3
@@ -118,4 +121,4 @@ static func _zeichen(welt: Node, art: String, stufe: int, punkt: Vector3, richtu
 			p.damping_min = 0.6
 			p.damping_max = 1.2
 		"zeitriss":
-			Schussspur.ring(welt, punkt, -richtung, 0.1 * k, farbe, 0.3, 1.6 + stufe * 0.3, 0.5)
+			Schussspur.ring(welt, punkt, -richtung, 0.1 * k, farbe, 0.3, 1.6 + pr * 0.3, 0.5)

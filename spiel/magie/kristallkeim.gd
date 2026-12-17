@@ -32,7 +32,7 @@ static func saeen(welt: Node, ziel: Node3D, punkt: Vector3, werte: Dictionary, w
 	k.w = werte
 	k.grundschaden = waffen_schaden
 	k.farbe = f
-	k.stufe = int(werte.get("stufe", 1))
+	k.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 1)))))   # Grad 1 bis 10
 	k.tiefe = generation
 	k.traeger = weakref(ziel)
 	k._dauer = float(werte.zeit) * (0.75 if generation > 0 else 1.0)
@@ -43,6 +43,7 @@ static func saeen(welt: Node, ziel: Node3D, punkt: Vector3, werte: Dictionary, w
 	k._versatz = ziel.global_transform.affine_inverse() * punkt
 	if ziel is Zombie:
 		(ziel as Zombie).zeitfeld_setzen(k.get_instance_id(), float(werte.bremse))
+		Resonanztreffer.aufleuchten(ziel, f, 1.0, 0.12 + 0.03 * Resonanz.pracht(k.stufe))   # der Wirt schimmert grün, bis es platzt
 	return true
 
 
@@ -50,16 +51,28 @@ func _ready() -> void:
 	add_to_group(Wirkung.GRUPPE_DAUER)
 	add_to_group(GRUPPE)
 	var stoff := Wirkung._leucht(farbe, 0.85)
-	for i in 5:
+	var p := Resonanz.pracht(stufe)
+	for i in int(3 + 2 * p):   # Grad I fünf Spitzen, X zehn und länger
 		var spitze := MeshInstance3D.new()
 		var prisma := PrismMesh.new()
-		prisma.size = Vector3(0.08, randf_range(0.25, 0.45), 0.08)
+		prisma.size = Vector3(0.1, randf_range(0.35, 0.6) * (0.85 + 0.15 * p), 0.1)
 		prisma.material = stoff
 		spitze.mesh = prisma
 		spitze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		spitze.rotation = Vector3(randf_range(-1.1, 1.1), randf() * TAU, randf_range(-1.1, 1.1))
 		add_child(spitze)
-	scale = Vector3.ONE * 0.1
+	# leuchtender Kern: man sieht schon von Weitem, dass in diesem Zombie etwas wächst
+	var kern := MeshInstance3D.new()
+	var kugel := SphereMesh.new()
+	kugel.radius = 0.09 + 0.02 * p
+	kugel.height = kugel.radius * 2.0
+	kugel.radial_segments = 8
+	kugel.rings = 4
+	kugel.material = Wirkung._leucht(farbe.lightened(0.5), 0.95)
+	kern.mesh = kugel
+	kern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(kern)
+	scale = Vector3.ONE * 0.4
 
 
 func _process(delta: float) -> void:
@@ -73,7 +86,9 @@ func _process(delta: float) -> void:
 	global_position = _ort
 	_zeit += delta
 	var t := clampf(_zeit / _dauer, 0.0, 1.0)
-	scale = Vector3.ONE * lerpf(0.1, 1.0, t * t)
+	# wächst, und kurz vor dem Platzen pocht er immer schneller
+	var puls := 1.0 + 0.12 * t * t * sin(_zeit * (8.0 + 30.0 * t))
+	scale = Vector3.ONE * lerpf(0.4, 1.0, t * t) * puls
 	if _zeit >= _dauer:
 		platzen()
 
@@ -84,7 +99,9 @@ func platzen() -> void:
 	_geplatzt = true
 	var welt := get_parent()
 	var mitte := _ort
-	Wirkung._funken(welt, mitte, farbe, 24)
+	var p := Resonanz.pracht(stufe)
+	Wirkung._funken(welt, mitte, farbe, int(16 + 8 * p))
+	Schussspur.ring(welt, mitte, Vector3.UP, 0.2, farbe.lightened(0.3), 0.5 + 0.15 * p, float(w.radius) * (0.5 + 0.15 * p) / 0.2, 0.25, 0.9)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("splitter"), mitte, -1.0)
 	var alt := traeger.get_ref() as Node3D
 	var weiter := tiefe < int(w.tiefe) and float(w.saat) > 0.0
@@ -125,6 +142,8 @@ func _loesen() -> void:
 		return
 	if z is Zombie:
 		(z as Zombie).zeitfeld_setzen(get_instance_id(), 1.0)
+		if not (z as Zombie).ist_tot() and z.is_inside_tree():
+			Resonanztreffer.aufleuchten(z, farbe, 0.6)   # Schimmer ab
 	if z.has_meta(Wirkung.KRISTALL_META):
 		z.remove_meta(Wirkung.KRISTALL_META)
 

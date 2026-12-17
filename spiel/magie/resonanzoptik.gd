@@ -8,7 +8,8 @@ extends Node3D
 ## Waffe._resonanz_zeigen baut es (Kind von _resonanzbahn), Waffe._schuss_strahlen ruft schuss() mit dem Treffpunkt.
 
 var art := ""
-var stufe := 0
+var stufe := 0                          ## Form 1 oder 2 (Bauteil aus Blender)
+var grad := 1                           ## Waffenstufe I bis X: Glut, Licht, Spur und Mündungsring wachsen mit
 var _a := 2                             ## Ausbau der Bauteile: 2 = Stufe I, 3 = Stufe II (voll mit Licht und Teilchen)
 var farbe := Color.WHITE
 var _waffe: Waffe
@@ -41,7 +42,8 @@ var _kristalle_gesetzt := 0
 
 
 ## Legt die Glut als material_overlay über alle Netze des Modells (skala = Skalierung des Modells, für das Raster).
-static func glut_anlegen(modell: Node, f: Color, s: int, skala: float, staerke := 1.0) -> ShaderMaterial:
+## s: Pracht (1 = Form I, 2 = Form II, bis 3,5 auf Stufe X; Resonanz.pracht).
+static func glut_anlegen(modell: Node, f: Color, s: float, skala: float, staerke := 1.0) -> ShaderMaterial:
 	var stoff := ShaderMaterial.new()
 	stoff.shader = GLUT
 	stoff.set_shader_parameter("farbe", f)
@@ -73,7 +75,7 @@ static func glut_entfernen(modell: Node) -> void:
 
 ## Glut an die Waffe in der Hand (nach einrichten, damit die Geisterbilder des Echos sie nicht mitnehmen).
 func glut_an(modell: Node, skala: float) -> void:
-	_glut = glut_anlegen(modell, farbe, stufe, skala)
+	_glut = glut_anlegen(modell, farbe, Resonanz.pracht(grad), skala)
 
 
 ## w: die Waffe, quer: halbe Breite des Modells (Meter, im Halter).
@@ -81,6 +83,7 @@ func einrichten(w: Waffe, quer: float) -> void:
 	_waffe = w
 	art = w.resonanz
 	stufe = clampi(w.resonanz_stufe, 1, Resonanz.STUFEN)
+	grad = maxi(w.resonanz_grad(), 1)
 	_a = stufe + 1
 	farbe = Resonanz.farbe_von(art)
 	var g: float = [0.75, 1.0, 1.25][_a - 1] * clampf(0.75 + w._vorn, 0.9, 1.2)
@@ -125,7 +128,7 @@ func einrichten(w: Waffe, quer: float) -> void:
 		_licht = OmniLight3D.new()
 		_licht.light_color = farbe
 		_licht.omni_range = 0.32
-		_licht_kraft = 0.7
+		_licht_kraft = 0.7 * (1.0 + (Resonanz.pracht(grad) - 2.0) * 0.5)   # V wie bisher, X etwa doppelt
 		_licht.light_energy = _licht_kraft
 		_licht.shadow_enabled = false
 		_licht.position = mitte + Vector3(-0.03, 0.02, 0)
@@ -187,8 +190,8 @@ func schuss(ende: Vector3) -> void:
 		return
 	var welt := get_tree().current_scene
 	var von := _waffe._muendung.global_position
-	Schussspur.zeichnen(welt, art, stufe, von, ende, farbe)
-	Schussspur.muendungsring(welt, von, (ende - von).normalized(), farbe, stufe)
+	Schussspur.zeichnen(welt, art, grad, von, ende, farbe)
+	Schussspur.muendungsring(welt, von, (ende - von).normalized(), farbe, grad)
 	_klang.pitch_scale = randf_range(0.94, 1.06)
 	_klang.volume_db = [-15.0, -12.0, -9.0][_a - 1] + (-4.0 if _waffe.gedaempft() else 0.0)
 	_klang.play()
@@ -439,7 +442,7 @@ func echo_ursprung(feuern := false) -> Vector3:
 	if feuern:
 		_schuetze_stoss = 1.0
 		if is_inside_tree():
-			Schussspur.muendungsring(get_tree().current_scene, ort, -_waffe._halter.global_basis.z, farbe, stufe)
+			Schussspur.muendungsring(get_tree().current_scene, ort, -_waffe._halter.global_basis.z, farbe, grad)
 	return ort
 
 
