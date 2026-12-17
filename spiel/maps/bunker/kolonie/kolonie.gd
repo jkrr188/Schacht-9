@@ -16,3 +16,4 @@ func alles() -> void:
 	Marktplatz.new(bunker).alles()
 	Kneipe.new(bunker).alles()
 	Lichtspiele.new(bunker).alles()
+	Schichtbau.new(bunker).alles()     # Schichttafel und Umschmelze in Bajos Börse

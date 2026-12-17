@@ -712,6 +712,8 @@ func _seite(sp: Spieler, innen: bool) -> String:
 func _ausgang_frei(sp: Spieler, gebiet: int) -> String:
 	if _seite(sp, true) != "":
 		return "-"
+	if bunker.schichtwechsel and bunker.schichtwechsel.dicht:
+		return "Bajo hat dichtgemacht · erst Tor öffnen"
 	if gebiet == BunkerPlan.HAENGEBANK:
 		return ""
 	return _frei(sp, gebiet)

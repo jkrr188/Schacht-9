@@ -668,3 +668,71 @@ def waschkessel():
     m.drehteil([(0.0, 0.0), (0.46, 0.0), (0.4, 0.06), (0.06, 0.12), (0.0, 0.16)], (0, 0, 1.19), MESSING, 20)
     m.rohr([(0.35, 0.35, 0.8), (0.35, 0.35, 2.6)], 0.07, GUSS, 10)
     m.fertig(verdeckung=0.5, weite=0.4, strahlen=24)
+
+
+# --- Schichtwechsel in Bajos Börse -------------------------------------------------------------------------------------
+
+KARTENLICHT = Stoff("leucht-karte", (1.0, 0.74, 0.4), 0.3, 0.0, 1.4, eigen=True)
+TAFELGRUEN = Stoff("farbe-tafelgruen", (0.08, 0.13, 0.1), 0.95)
+
+
+@modell
+def schichttafel():
+    """Bajos Schichttafel (2,8 × 3,1 m, frei stehend): Gestell aus Grubenholz mit Messingbeschlägen, oben das Schild für
+    den Akt, darunter drei Kartenfächer mit eigener Lampe (Umbaukarten), rechts die Schichtglocke am Galgen."""
+    m = Modell("schichttafel")
+    for dx in (-1.35, 1.35):
+        m.kasten((0.16, 0.5, 0.1), (dx, 0, 0), EICHE_DUNKEL, 0.01, boden=True)
+        m.kasten((0.14, 0.14, 3.0), (dx, 0, 0.1), EICHE, 0.012, boden=True)
+        m.kasten((0.18, 0.18, 0.06), (dx, 0, 3.1), MESSING, 0.006, boden=True)
+    m.kasten((2.84, 0.12, 0.14), (0, 0, 0.7), EICHE_DUNKEL, 0.01, boden=True)
+    m.kasten((2.6, 0.08, 2.05), (0, 0.02, 0.84), TAFELGRUEN, 0.01, boden=True)
+    m.kasten((2.84, 0.14, 0.12), (0, 0, 2.9), EICHE_DUNKEL, 0.01, boden=True)
+    # Schild für den Akt
+    m.kasten((2.2, 0.06, 0.42), (0, -0.05, 2.4), SCHWARZ, 0.006, boden=True)
+    for x in (-1.12, 1.12):
+        m.kasten((0.04, 0.08, 0.46), (x, -0.06, 2.38), MESSING, 0.003, boden=True)
+    # drei Kartenfächer mit Rahmen, Leuchtfläche und Schirmlampe darüber
+    for x in (-0.82, 0.0, 0.82):
+        m.kasten((0.66, 0.05, 1.12), (x, -0.04, 1.06), MESSING, 0.004, boden=True)
+        m.kasten((0.58, 0.04, 1.04), (x, -0.06, 1.1), KARTENLICHT, 0.002, boden=True)
+        m.rohr([(x, 0.0, 2.32), (x, -0.22, 2.32), (x, -0.32, 2.22)], 0.012, MESSING, 8)
+        m.drehteil([(0.0, 0.0), (0.09, 0.0), (0.03, 0.08), (0.0, 0.08)], (x, -0.32, 2.14), LACK_GRUEN, 14)
+    # Schichtglocke am Galgen rechts
+    m.rohr([(1.35, 0.0, 3.1), (1.35, 0.0, 3.3), (1.85, 0.0, 3.3)], 0.03, GUSS, 10)
+    m.drehteil([(0.0, 0.0), (0.2, 0.0), (0.17, 0.06), (0.1, 0.28), (0.04, 0.34), (0.0, 0.34)], (1.85, 0.0, 2.86), MESSING, 20)
+    m.kugel(0.04, (1.85, 0.0, 2.84), GUSS, 8)
+    m.fertig(verdeckung=0.55, weite=0.5, strahlen=24)
+
+
+SCHMELZGLUT = Stoff("leucht-schmelzglut", (1.0, 0.42, 0.1), 0.3, 0.0, 2.6, eigen=True)
+
+
+@modell
+def umschmelze():
+    """Bajos Umschmelze (2,6 m breit, frei stehend, Front −y): gemauerte Esse mit glühendem Tiegel unter einer Haube aus
+    Kupfer, Abzugsrohr nach oben, links ein Blasebalg, rechts das Gestell mit drei Haken für die Waffen zur Wahl."""
+    m = Modell("umschmelze")
+    m.kasten((1.3, 1.1, 0.9), (-0.45, 0, 0), ZIEGEL_BRAUN, 0.02, boden=True)
+    m.kasten((1.4, 1.2, 0.08), (-0.45, 0, 0.9), GUSS, 0.01, boden=True)
+    m.kasten((0.9, 0.7, 0.06), (-0.45, -0.05, 0.98), SCHMELZGLUT, 0.01, boden=True)
+    m.drehteil([(0.0, 0.0), (0.26, 0.0), (0.32, 0.36), (0.34, 0.4), (0.0, 0.4)], (-0.45, -0.05, 1.0), GUSS, 20)
+    m.zylinder(0.27, 0.02, (-0.45, -0.05, 1.38), SCHMELZGLUT, 20)
+    for dx, dy in ((-0.7, -0.3), (-0.2, -0.3), (-0.45, 0.3)):
+        m.rohr([(dx, dy, 0.98), (-0.45, -0.05, 1.36)], 0.015, GUSS, 6)
+    m.drehteil([(0.0, 0.0), (0.7, 0.0), (0.66, 0.06), (0.2, 0.62), (0.16, 0.7), (0.0, 0.7)], (-0.45, 0.0, 1.9), MESSING, 24)
+    m.rohr([(-0.45, 0.0, 2.55), (-0.45, 0.0, 3.6)], 0.14, GUSS, 14)
+    for dx in (-1.0, 0.1):
+        m.kasten((0.08, 0.08, 1.0), (dx, -0.5, 0.9), GUSS, 0.004, boden=True)
+    # Blasebalg links
+    m.kasten((0.5, 0.3, 0.06), (-1.3, -0.2, 0.55), EICHE_DUNKEL, 0.01, dreh=(0, 12, 0), boden=True)
+    m.kasten((0.46, 0.28, 0.16), (-1.3, -0.2, 0.62), LEDER, 0.02, boden=True)
+    m.rohr([(-1.05, -0.2, 0.7), (-0.9, -0.2, 0.75)], 0.03, MESSING, 8)
+    # Waffengestell rechts
+    for dx in (0.45, 1.25):
+        m.kasten((0.1, 0.1, 2.0), (dx, 0.1, 0), EICHE_DUNKEL, 0.01, boden=True)
+    for z in (0.75, 1.3, 1.85):
+        m.kasten((0.9, 0.08, 0.06), (0.85, 0.06, z), EICHE, 0.006, boden=True)
+        for dx in (0.6, 1.1):
+            m.rohr([(dx, 0.02, z + 0.03), (dx, -0.12, z + 0.08)], 0.012, MESSING, 6)
+    m.fertig(verdeckung=0.55, weite=0.5, strahlen=24)

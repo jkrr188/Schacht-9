@@ -37,6 +37,8 @@ var statistik := {"welle": 0, "kills": 0, "kopfschuesse": 0, "punkte": 0, "zeit"
 var boss: Zombie               ## der Boss der laufenden (oder letzten) Bosswelle
 var endkampf := false          ## die Mutterader kämpft (quest/questwerk.gd): keine neuen Wellen, Musik in der Boss-Schicht
 var bosswellen_an := true      ## der Run hat seine eigenen Bosse (RunRegie)
+var halt := false              ## Stellschraube: die Pause läuft nicht ab (Schichtwechsel der Kolonie)
+var pause_faktor := 1.0        ## Stellschraube: Länge der Wellenpause
 
 var _pause := Wellen.PAUSE_ERSTE
 var _bis_naechster := 0.0
@@ -71,6 +73,8 @@ func _physics_process(delta: float) -> void:
 	if endkampf:
 		return   # das Finale der Geheimquest gehört der Mutterader und ihrer Brut
 	if not laeuft:
+		if halt:
+			return
 		_pause -= delta
 		if _pause <= 0.0:
 			_naechste_welle()
@@ -93,7 +97,7 @@ func _physics_process(delta: float) -> void:
 		_nachzuegler_pruefen()
 	if zu_spawnen == 0 and lebend.is_empty() and _boss_in < 0.0 and _helferliste.is_empty():
 		laeuft = false
-		_pause = Wellen.PAUSE
+		_pause = Wellen.PAUSE * pause_faktor
 		welle_endet.emit(welle)
 
 
@@ -217,6 +221,8 @@ func zombie_werte(werte: Dictionary) -> Dictionary:
 
 ## Der Chor-Pegel (quest/chorwerk.gd) macht neue Gegner zäher; Unterklassen, die zombie_werte überschreiben, rufen das mit.
 func chor_werte(werte: Dictionary) -> Dictionary:
+	if bunker.schichtwechsel != null:
+		werte = bunker.schichtwechsel.zombie_werte(werte)
 	if bunker.chor != null:
 		return bunker.chor.zombie_werte(werte)
 	return werte

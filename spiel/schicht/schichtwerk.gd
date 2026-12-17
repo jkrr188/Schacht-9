@@ -26,6 +26,7 @@ var marken_gehabt: Array[String] = []     ## Startausrüstung gibt es je Marke n
 var kills := 0
 var serie := 0                            ## Kills am Stück, ohne selbst getroffen zu werden (Zweige.SERIE)
 var ohne_fund := 0                        ## Kills seit dem letzten Rohkristall (Zweige.FUND_PECH)
+var fund_faktor := 1.0                    ## Stellschraube: Chance auf Rohkristalle von Zombies (Umbaukarten der Kolonie)
 var stehauf_frei := true
 var widerhall_ab := 0.0
 var funken_ab := 0.0
@@ -507,7 +508,7 @@ func fund_fuer(z: Zombie, zone: StringName = &"") -> int:
 		return Zweige.FUND_ELITE
 	if z.spezial != "":
 		return 1 if _zufall.randf() < Zweige.FUND_SPEZIAL else 0
-	if _zufall.randf() < Zweige.fund_chance(zone, ohne_fund):
+	if _zufall.randf() < Zweige.fund_chance(zone, ohne_fund) * fund_faktor:
 		ohne_fund = 0
 		return 1
 	ohne_fund += 1

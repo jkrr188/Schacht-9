@@ -1323,12 +1323,56 @@ func teste_kolonie_allein() -> void:
 	if plan:
 		plan.rest = 0.0
 		plan._process(0.0)
-		pruefe(plan.kapitel == "ZECHENKOLONIE", "Zielleiste zeigt die Kolonie (%s)" % plan.kapitel)
+		pruefe(plan.kapitel.begins_with("ZECHENKOLONIE · SCHICHT I"), "Zielleiste zeigt die Kolonie (%s)" % plan.kapitel)
+	await _teste_schichtwechsel(b)
 	b.queue_free()
 	await process_frame
 	BunkerPlan.plan_setzen(false)
 	pruefe(not BunkerPlan.raum("kaue").is_empty() and BunkerPlan.raum("strasse").is_empty() and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Hängebank",
 		"danach gilt wieder der alte Bunker")
+
+
+## Schichtwechsel der Kolonie (kolonie/schichtwechsel.gd): Bajo läutet nach dem Akt, holt herein, macht dicht; Karte,
+## Umschmelzen, Glocke, dann der nächste Akt mit seinen Stellschrauben.
+func _teste_schichtwechsel(b: Bunker) -> void:
+	var w := b.schichtwechsel
+	pruefe(w != null and w.stand != null and w.akt == 1 and w.phase == Schichtwechsel.Phase.AKT, "Schichtwechsel steht, erster Akt")
+	if w == null:
+		return
+	var sp := b.spieler
+	sp.gesundheit.wert = 1.0e9
+	w.wurf_fest = 2
+	b.regie.welle_endet.emit(Akte.WELLEN_JE_AKT)
+	pruefe(w.phase == Schichtwechsel.Phase.EINLASS and b.regie.halt and w.angebot.size() == 3 and w.schmelz_angebot.size() == 3,
+		"nach der fünften Welle läutet Bajo: Einlass, Regie hält, drei Karten und drei Waffen")
+	pruefe(w.stand.kartenpunkte.all(func(k: Kaufpunkt): return k.aktiv) and not w.stand.glocke.aktiv, "Karten wählbar, Glocke erst, wenn dicht")
+	w.rest = 0.0
+	await warte_bis(func(): return w.phase == Schichtwechsel.Phase.DICHT, 2.0)
+	pruefe(w.dicht and b.nebenraeume._im_markt(sp.global_position), "wer draußen bleibt, den holt Bajo herein: dicht")
+	pruefe(b.nebenraeume._ausgang_frei(sp, BunkerPlan.HAENGEBANK) != "" and w.stand.glocke.aktiv, "solange dicht, kein Weg hinaus; die Glocke läutet")
+	var plan := _grubenplan(b)
+	if plan:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel == "SCHICHTWECHSEL" and plan.schritte.size() == 3 and plan.schritte[0][1] == Grubenplan.JETZT,
+			"Zielleiste: Schichtwechsel, erst die Umbaukarte (%s)" % plan.titel)
+	w.karte_waehlen(1)
+	var gewaehlt := w.angebot[1]
+	pruefe(w.stand.koepfe[1].text == String(Akte.KARTEN[gewaehlt].titel).to_upper(), "die Tafel zeigt die Karten")
+	var alt := Arsenal.kennung(sp.waffe.daten)
+	pruefe(w._schmelz_frei(sp) != "", "ohne Stufe nichts umzuschmelzen")
+	sp.waffe.stufe_setzen("echo", 10)
+	pruefe(w.umschmelzen(sp, 0) and Arsenal.kennung(sp.waffe.daten) == w.schmelz_angebot[0] and sp.waffe.stufe == 9
+		and sp.waffe.resonanz == "echo" and Arsenal.kennung(sp.waffe.daten) != alt, "Umschmelzen: andere Waffe, Stufe X wird IX, Resonanz bleibt")
+	pruefe(not w.umschmelzen(sp, 1) and w._schmelz_frei(sp) == "Einmal je Schichtwechsel", "nur einmal je Schichtwechsel")
+	w.stand.glocke.benutzt.emit(sp)
+	pruefe(w.phase == Schichtwechsel.Phase.AKT and w.akt == 2 and not w.dicht and not b.regie.halt and w.karte == gewaehlt,
+		"die Glocke öffnet: zweiter Akt mit der gewählten Karte")
+	pruefe(is_equal_approx(b.konto.faktor, Akte.faktor(gewaehlt, "punkte")) and is_equal_approx(b.regie.pause_faktor, Akte.faktor(gewaehlt, "pause")),
+		"Segen und Fluch wirken (Punkte %.2f, Pause %.2f)" % [b.konto.faktor, b.regie.pause_faktor])
+	var rw: Ruestwerk = b.anker.get("ruestwerk")
+	pruefe(rw == null or rw.bis_stufe == 7, "im zweiten Akt baut das Rüstwerk bis VII")
+	pruefe(b.nebenraeume._ausgang_frei(sp, BunkerPlan.HAENGEBANK) == "", "das Tor ist wieder offen")
 
 
 ## Finale der Geschichte „Der Chor“ (Kapitel 4): Ader im Krater, Wahl an der Haspel, Ausfahrt, Ende „Die Grube
