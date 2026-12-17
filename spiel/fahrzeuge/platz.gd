@@ -15,6 +15,8 @@ var titel := ""          ## z. B. „Fahrerplatz“ (Anzeige)
 var kopf := -1.0         ## Augenhöhe über dem Platz (< 0: wie im Stehen); im Wetterkanal kriecht man
 var verbirgt := false    ## Zombies sehen nicht, wer hier ist (Wetterkanal, werk/wetterkanal.gd)
 var ohne_kaufpunkte := false   ## wer hier sitzt, sucht keine Kaufpunkte (Pokertisch: Züge über das Pult)
+var tisch := false       ## Platz an einem Spieltisch (markt/spielsaal/): Pult mit freier Maus, die Waffe ruht, die Tor-Uhr steht
+var sichtfeld := 0.0     ## Grad, um die sich das Sichtfeld hier ändert (Spieltisch: enger, der Tisch rückt näher)
 
 var _von := Vector3.ZERO
 var _zeit := 0.0

@@ -1,15 +1,11 @@
 class_name Blackjackpult
-extends CanvasLayer
+extends Tischpult
 ## Das Pult am Blackjack-Tisch für den eigenen Spieler (unten in der Mitte, Aussehen wie die Klub-Menüs): zwischen den
 ## Runden Einsatz wählen und „Geben“, in der Hand Karte, Halten, Verdoppeln; dazu die eigenen Karten als Bilder und
-## was die Bank zeigt. Die Partie läuft weiter; Mausfang ist aus, solange man am Tisch steht.
+## was die Bank zeigt. Die Partie läuft weiter; Mausfang ist aus, solange man am Tisch steht (tischpult.gd).
 
-const Auslage := preload("res://maps/bunker/markt/auslage.gd")
-
-var b: Bunker
 var tisch: Blackjacktisch
 var platz := -1
-var a := Auslage.new(1.0)
 var feld := PanelContainer.new()
 var bau := VBoxContainer.new()
 var kopf := HBoxContainer.new()
@@ -38,8 +34,7 @@ func einrichten(welt: Bunker) -> void:
 func zeigen(t: Blackjacktisch, i: int) -> void:
 	tisch = t
 	platz = i
-	visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	oeffnen()
 	_stand = ""
 	neu()
 
@@ -47,10 +42,8 @@ func zeigen(t: Blackjacktisch, i: int) -> void:
 func verbergen() -> void:
 	if not visible:
 		return
-	visible = false
 	platz = -1
-	if not b.regie.vorbei and not b.spieler.tot:
-		Steuerung.fangen()
+	schliessen()
 
 
 func _masse() -> void:
@@ -75,7 +68,8 @@ func _masse() -> void:
 	feld.reset_size()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	super(delta)
 	if not visible or tisch == null or platz < 0:
 		return
 	var s: Dictionary = tisch.spots[platz]
@@ -137,7 +131,7 @@ func neu() -> void:
 	var luft2 := Control.new()
 	luft2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unten.add_child(luft2)
-	unten.add_child(a.text(Sprache.t("Blackjack zahlt 3 : 2 · Einsatz 1–20 ◆ · Wegtreten in der Hand: Einsatz weg"), 15, Color(Auslage.KNOCHEN, 0.5)))
+	unten.add_child(_hinweise(Sprache.t("Blackjack zahlt 3 : 2 · Einsatz 1–20 ◆ · Wegtreten in der Hand: Einsatz weg")))
 	var erster := reihe.get_child(reihe.get_child_count() - 1) as Button if reihe.get_child_count() > 0 else raus
 	if tisch.phase == "spiel" and reihe.get_child_count() > 0:
 		erster = reihe.get_child(1) as Button   # Halten

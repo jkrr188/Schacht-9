@@ -1854,6 +1854,8 @@ func teste_szene_musik(_p: WaffenDaten) -> void:
 	pruefe(Spannung.knapp_von({"leben": 0.1}) == 1.0 and Spannung.knapp_von({"leben": 0.6}) == 0.0 and Spannung.knapp_von({"leben": 0.1, "tot": true}) == 0.0,
 		"Herz rast nur bei wenig Leben, nicht im Tod")
 	pruefe(Spannung.ziel({"boss": true}) >= 0.85, "Boss: hohe Spannung")
+	pruefe(Spannung.ziel({"kampf": true, "welle": 9, "jagen": 3, "kills_neu": 1, "tisch": true}) <= Spannung.TISCH_DECKEL,
+		"am Spieltisch bleibt die Musik ruhig")
 	pruefe(Spannung.ziel({"kampf": true, "jagen": 20, "nah": 10, "harmlos": true}) < Spannung.EIN.hetze.x, "harmlose Zombies (Grube): höchstens Kampf")
 	pruefe(Spannung.ziel({"kampf": true, "jagen": 8, "boss": true, "tot": true}) == 0.0, "tot: Ruhe")
 	# Geisterschicht: immer ein Lauern, Stromausfall spannt an, Hetze nur beim Boss
@@ -3843,6 +3845,16 @@ func _k(r: int, f := 0) -> int:   # Karte: Rang 0 = Zwei … 12 = Ass, Farbe 0 �
 
 
 func teste_poker() -> void:
+	# Kartenbild: Zahlkarten zeigen so viele Augen wie ihr Wert (früher sah jede Karte wie ein Ass aus)
+	var bilder := preload("res://maps/bunker/markt/marktbilder.gd")
+	for r in range(2, 11):
+		var augen: Array[Vector2] = bilder.augen(r)
+		var verschieden := {}
+		for a: Vector2 in augen:
+			verschieden[a] = true
+			pruefe(a.x >= 0.0 and a.x <= 1.0 and a.y >= 0.0 and a.y <= 1.0, "Auge der %d liegt im Feld" % r)
+		pruefe(augen.size() == r and verschieden.size() == r, "die %d hat %d Augen" % [r, r])
+	pruefe(bilder.rang_name(1) == "A" and bilder.rang_name(10) == "10" and bilder.rang_name(13) == "K", "Index in der Ecke")
 	var w := Poker.wert
 	var royal: int = w.call([_k(12), _k(11), _k(10), _k(9), _k(8), _k(2, 1), _k(3, 2)])
 	var vierling: int = w.call([_k(5), _k(5, 1), _k(5, 2), _k(5, 3), _k(12, 1)])
@@ -4038,6 +4050,9 @@ func teste_implantate() -> void:
 
 ## Tiefe Börse (maps/bunker/markt/boerse.gd): Tor-Uhr.
 func teste_boerse() -> void:
+	pruefe(Boerse.tor_rest(30.0, 1.0, true, false) == 30.0 and Boerse.tor_rest(30.0, 1.0, false, false) == 29.0
+		and is_equal_approx(Boerse.tor_rest(5.0, 0.1, false, true), Boerse.TOR_NACH_TISCH - 0.1) and Boerse.tor_rest(200.0, 1.0, false, true) == 199.0,
+		"am Spieltisch steht die Tor-Uhr, nach dem Aufstehen bleibt Zeit für die Halle")
 	pruefe(Boerse.uhrtext(240.0) == "4:00" and Boerse.uhrtext(59.2) == "1:00" and Boerse.uhrtext(9.0) == "0:09" and Boerse.uhrtext(-3.0) == "0:00", "Anzeige der Tor-Uhr")
 	pruefe(is_zero_approx(Boerse.zeiger(Boerse.TOR_ZEIT)) and is_equal_approx(Boerse.zeiger(0.0), -TAU) and is_equal_approx(Boerse.zeiger(60.0), -TAU * 0.75),
 		"der Zeiger läuft einmal im Uhrzeigersinn herum, die letzte Minute ist das letzte Viertel")

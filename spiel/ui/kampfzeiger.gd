@@ -68,7 +68,7 @@ func ladung() -> float:
 func zeigt() -> bool:
 	var sp := b.spieler
 	return is_instance_valid(sp) and not sp.tot and b.hud != null and not b.hud._ende.visible \
-		and not b.hud._fernrohr.visible and not (b.klub != null and b.klub.feld.visible)
+		and not b.hud._fernrohr.visible and not b.hud.ruhig and not (b.klub != null and b.klub.feld.visible)
 
 
 func _process(delta: float) -> void:

@@ -53,7 +53,7 @@ func zeigt() -> bool:
 
 
 func _verdeckt() -> bool:
-	return b.klub != null and b.klub.feld.visible
+	return (b.klub != null and b.klub.feld.visible) or (b.hud != null and b.hud.ruhig)
 
 
 func _draw() -> void:

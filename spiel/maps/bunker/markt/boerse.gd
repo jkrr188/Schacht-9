@@ -5,10 +5,22 @@ extends RefCounted
 ##
 ## Tor-Uhr: Das Tor hält TOR_ZEIT Sekunden Spielzeit je Welle. Die Uhr läuft nur, solange jemand in der Halle steht;
 ## unten sammelt sich in der Zeit die Horde am Ankunftsort. Ist sie abgelaufen, wirft Bajo alle hinaus und das Tor
-## bleibt bis zur nächsten Welle zu.
+## bleibt bis zur nächsten Welle zu. Wer an einem Spieltisch im Saal sitzt, hat Ruhe: Solange steht die Uhr (draußen
+## wartet die Horde trotzdem), und wer aufsteht, hat danach noch mindestens TOR_NACH_TISCH Sekunden.
 
 const TOR_ZEIT := 240.0
 const TOR_WARNUNGEN := [60, 30, 10]    ## bei so vielen Sekunden Rest meldet sich die Uhr
+const TOR_NACH_TISCH := 45.0           ## so viel Zeit bleibt nach dem Aufstehen vom Spieltisch mindestens
+
+
+## Rest der Tor-Uhr nach einem Schritt: Am Spieltisch steht sie, wer gerade aufgestanden ist, hat mindestens
+## TOR_NACH_TISCH Sekunden (aber nie mehr als vorher, wenn die Uhr ohnehin noch weiter ist).
+static func tor_rest(rest: float, delta: float, am_tisch: bool, aufgestanden: bool) -> float:
+	if am_tisch:
+		return rest
+	if aufgestanden:
+		rest = maxf(rest, TOR_NACH_TISCH)
+	return maxf(0.0, rest - delta)
 
 
 ## „3:07“ für die Anzeige unter der Uhr.

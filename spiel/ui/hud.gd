@@ -89,6 +89,10 @@ var _statistik: Label
 var _faktor_gezeigt := 0
 var versteck: VersteckAnzeige
 var module: Modulleiste
+## Am Spieltisch (markt/spielsaal/tischpult.gd): Fadenkreuz, Waffe, Gürtel, Kaufhinweis, Punkte, Tarnung, Armterminal,
+## Ziele und Kampfzeichen ruhen. Welle, Ansagen und Meldungen bleiben.
+var ruhig := false
+var _geruht: Array[CanvasItem] = []   ## was ruhig versteckt hat und beim Aufstehen wieder zeigt
 
 
 func verbinden(w: Waffe) -> void:
@@ -441,11 +445,33 @@ func _process(delta: float) -> void:
 		(_fernrohr.material as ShaderMaterial).set_shader_parameter("groesse", _fernrohr.size)
 	if _bude:
 		_bude_anzeigen()
+	if versteck:
+		versteck.ruht = ruhig
+	if ruhig:
+		for teil: CanvasItem in _ruheteile():
+			if teil.visible:
+				if not _geruht.has(teil):
+					_geruht.append(teil)
+				teil.visible = false
+	elif not _geruht.is_empty():
+		for teil in _geruht:
+			if is_instance_valid(teil):
+				teil.visible = true
+		_geruht.clear()
 	for s in _schlaege:
 		s.zeit -= delta
 	if not _schlaege.is_empty():
 		_schlaege = _schlaege.filter(func(s): return s.zeit > 0.0)
 		_richtung.queue_redraw()
+
+
+## Was ruht, solange man am Spieltisch sitzt (ruhig). Gürtel und Kaufhinweis schreibt _process sonst je Takt neu.
+func _ruheteile() -> Array[CanvasItem]:
+	var teile: Array[CanvasItem] = [_kreuz, _marker, _munition, _reserve, _meisterstand, _waffen_name, _granate, _hieb, _kern,
+		_zweitwaffe, _kauf, _hilfe, _punkte, _punkte_plus]
+	if module:
+		teile.append(module)
+	return teile
 
 
 ## Tastenhilfe unten links mit der aktuellen Belegung: Tastatur und Maus oder (wenn zuletzt damit gespielt) Gamepad.

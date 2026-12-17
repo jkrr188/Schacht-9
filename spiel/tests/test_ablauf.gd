@@ -9047,6 +9047,19 @@ func teste_poker(b: Bunker) -> void:
 	pruefe(b.schicht.kristalle == 30 and t.pult.visible and not sp.waffe.visible, "Buy-in 10 ◆, Pult offen, Waffe weg")
 	var mein := t.spieler_an.find(sp)
 	pruefe(int(t.runde.sitze[mein].chips) == 100 and t.gaeste[mein] == null, "100 Chips, der Stammgast ist aufgestanden")
+	# chillig: Waffe ruht, HUD still, Klicks neben dem Pult fangen die Maus nicht, die Tor-Uhr steht
+	pruefe(sp.platz.tisch and sp.platz.sichtfeld < 0.0 and sp.arme_weg >= 1.0 and not sp.waffe.kann_schiessen() and b.hud.ruhig,
+		"am Tisch ruht die Waffe, das HUD ist still")
+	var klick := InputEventMouseButton.new()
+	klick.button_index = MOUSE_BUTTON_LEFT
+	klick.pressed = true
+	klick.position = Vector2(4, 4)
+	root.push_input(klick)
+	pruefe(root.is_input_handled(), "ein Klick neben das Pult bleibt beim Pult")
+	var tor := b.nebenraeume.boerse.uhr
+	tor.rest = 30.0
+	await warte(0.3)
+	pruefe(tor._am_tisch and is_equal_approx(tor.rest, 30.0), "am Tisch steht die Tor-Uhr")
 	t.ki_fest = "mitgehen"
 	var spielen := func() -> void:
 		if t.mein_zug() and not t.zug("schieben"):
@@ -9063,6 +9076,9 @@ func teste_poker(b: Bunker) -> void:
 	var vorher := b.schicht.kristalle
 	pruefe(t.aufstehen(mein) == chips / 10 and b.schicht.kristalle == vorher + chips / 10, "Aufstehen zahlt den Stapel aus")
 	pruefe(sp.platz == null and not t.offen and not t.pult.visible and sp.waffe.visible, "der Tisch schließt, die Waffe ist zurück")
+	pruefe(sp.arme_weg <= 0.0 and not b.hud.ruhig and t._hand.is_empty(), "aufgestanden: Arme frei, HUD zurück, keine Karten an der Kamera")
+	await warte(0.1)
+	pruefe(not tor._am_tisch and (tor.rest >= Boerse.TOR_NACH_TISCH - 0.5 or not b.regie.laeuft), "nach dem Aufstehen bleibt Zeit für die Halle")
 	# Bajos Lohntüte: alle Stammgäste pleite = Gabe nach Wahl
 	b.schicht.kristalle = 30
 	pruefe(t.eroeffnen(Pokertisch.haus_regeln("lohntuete")) and t.platz_nehmen(sp, 1) and b.schicht.kristalle == 20, "Lohntüte eröffnet")
@@ -9110,6 +9126,7 @@ func teste_blackjack(b: Bunker) -> void:
 	b.schicht.kristalle = 30
 	await _am_tisch(b, t.plaetze[1].global_position, t.ringe[1].global_position, t.ringe[1])
 	pruefe(sp.platz == t.plaetze[1] and t.pult.visible and t.platz_von(sp) == 1 and not sp.waffe.visible, "am Ring, das Pult ist offen")
+	pruefe(sp.platz.tisch and sp.arme_weg >= 1.0 and b.hud.ruhig, "am Blackjack-Tisch ruht die Waffe")
 	t.einsatz_weiter(1)
 	pruefe(int(t.spots[1].einsatz) == 3, "Einsatz in Stufen")
 	t.karten_fest = [8, 5, 4, 9, 3]   # du 10 + 6, Bank 7 + Bube, dann eine 5
@@ -9128,6 +9145,7 @@ func teste_blackjack(b: Bunker) -> void:
 	pruefe(b.schicht.kristalle == 24, "wieder gesetzt")
 	t.aufstehen(1)
 	pruefe(b.schicht.kristalle == 27 and sp.platz == null and not t.pult.visible and sp.waffe.visible, "vor dem Austeilen wegtreten gibt den Einsatz zurück")
+	pruefe(sp.arme_weg <= 0.0 and not b.hud.ruhig, "weggetreten: Arme frei, HUD zurück")
 	await warte(0.5)
 	pruefe(t.phase == "warten" and t._bank_karten.is_empty(), "ohne Spieler teilt niemand aus")
 	b.schicht.kristalle = 7

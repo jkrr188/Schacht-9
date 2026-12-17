@@ -230,12 +230,12 @@ func _init() -> void:
 					saal.aufzug.wurf_fest = 100
 					saal.aufzug.bestellen()
 				"poker":
-					# am Tisch sitzen, eine Hand bis zum Flop (pokerzug=Ass-König o. ä. über stapel_fest)
+					# am Tisch sitzen, eine Hand bis zum Flop (brett=5 bis zum River)
 					var t := saal.poker
 					t.eroeffnen(Pokertisch.frei_regeln(10, Poker.BLINDS[0], 30.0, "schnell", String(wahl.get("variante", "holdem"))))
 					t.ki_fest = "mitgehen"
 					t.platz_nehmen(spieler, 2)
-					t.stapel_fest = [51, 38, 11, 24, 12, 25, 50, 37, 23, 9, 22, 4]
+					t.stapel_fest = [40, 24, 3, 33, 43, 21, 35, 0, 18, 41, 10, 38, 45]   # du K♥ 10♥, Brett 7♥ 4♣ D♠ A♦ 8♣
 					for i in 1800:
 						await process_frame
 						if t.runde.laeuft() and t.runde.tisch.size() >= int(wahl.get("brett", 3)) and t._schlange.is_empty():
@@ -243,6 +243,7 @@ func _init() -> void:
 						if t.mein_zug() and not t.zug("schieben"):
 							t.zug("mitgehen")
 					for i in 40:
+						t.uhr = 0.0   # langsame Bilder: die Bedenkzeit nicht ablaufen lassen
 						await process_frame
 					Engine.time_scale = 0.0
 				"blackjack":

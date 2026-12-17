@@ -15,6 +15,7 @@ extends RefCounted
 ##   boss     Reaktorwesen oder Bosswelle                          tot        Spieler ist tot
 ##   harmlos  Zombies können nichts tun (Zombie-Grube): höchstens Kampf, keine Hetze
 ##   grusel   Gruselmodus (Geisterschicht): immer ein Lauern, Hetze nur beim Boss   ausfall   der Strom ist weg
+##   tisch    der Spieler sitzt an Bajos Spieltisch: nur die Ruhe, auch wenn draußen eine Bosswelle läuft
 
 const STEIGEN := 0.9      ## Zeitkonstante beim Anstieg (s)
 const FALLEN := 5.0       ## beim Abklingen (s)
@@ -40,6 +41,8 @@ const KNAPP := Vector2(0.45, 0.15)
 const GRUSEL_GRUND := 0.16
 const GRUSEL_AUSFALL := 0.14
 const GRUSEL_DECKEL := 0.64
+## Am Spieltisch (markt/spielsaal/): höchstens so viel Spannung, darunter setzt nicht einmal das Lauern ein.
+const TISCH_DECKEL := 0.04
 ## Grundpegel je Schicht (dB), damit das Gemisch stimmt.
 const PEGEL := {"ruhe": 0.0, "lauern": -1.0, "kampf": 0.0, "hetze": -1.0, "boss": 0.0, "herz": 1.0}
 const STILL := -80.0
@@ -79,6 +82,8 @@ static func ziel(lage: Dictionary) -> float:
 	s = clampf(s, 0.0, 1.0)
 	if lage.get("harmlos", false):
 		s = minf(s, 0.62)
+	if lage.get("tisch", false):
+		s = minf(s, TISCH_DECKEL)
 	return s
 
 
@@ -96,7 +101,7 @@ func schritt(lage: Dictionary, delta: float) -> void:
 		_halten -= delta
 		if _halten <= 0.0:
 			wert += (soll - wert) * (1.0 - exp(-delta / FALLEN))
-	var boss_soll := 1.0 if lage.get("boss", false) and not tot else 0.0
+	var boss_soll := 1.0 if lage.get("boss", false) and not tot and not lage.get("tisch", false) else 0.0
 	boss += (boss_soll - boss) * (1.0 - exp(-delta / (BOSS_EIN if boss_soll > boss else BOSS_AUS)))
 	var knapp_soll := knapp_von(lage)
 	knapp += (knapp_soll - knapp) * (1.0 - exp(-delta / (KNAPP_EIN if knapp_soll > knapp else KNAPP_AUS)))
