@@ -848,6 +848,15 @@ func resonanz_setzen(art: String, form: int) -> void:
 		_stufe_anwenden(art, Waffenleiter.aus_effekt(Resonanz.stufe_begrenzen(form), stufe if art == resonanz else 0))
 
 
+## Grad der Resonanz-Effekte (1 bis 10, 0 = keine): die Stufe der Leiter, bei Relikten ihre Form (Resonanz.RELIKT).
+func resonanz_grad() -> int:
+	if resonanz == "" or resonanz_stufe <= 0:
+		return 0
+	if SIEGEL.has(relikt):
+		return int(Resonanz.RELIKT[clampi(resonanz_stufe, 1, Resonanz.STUFEN)])
+	return clampi(stufe, 1, Resonanz.GRADE)
+
+
 ## Setzt die Waffe auf eine Stufe der Leiter (I bis X) mit dieser Resonanz; mutation = was auf dieser Stufe gewählt
 ## wurde (nur III, VI, IX). Mutationen über der neuen Stufe fallen weg. Füllt die Munition auf.
 func stufe_setzen(art: String, neu: int, mutation := "") -> void:
@@ -995,7 +1004,7 @@ func _resonanz_zeigen() -> void:
 	var stoff := ShaderMaterial.new()
 	stoff.shader = preload("res://magie/resonanzbahn.gdshader")
 	stoff.set_shader_parameter("farbe", farbe)
-	stoff.set_shader_parameter("stufe", float(resonanz_stufe + 1))   # Bahnen hell wie früher II bzw. III
+	stoff.set_shader_parameter("stufe", 1.0 + Resonanz.pracht(resonanz_grad()))   # Bahnen hell wie früher II bzw. III, bis X heller
 	_resonanzbahn = Node3D.new()
 	_halter.add_child(_resonanzbahn)
 	var metallbox := Bau.umriss(_modell)
@@ -1015,8 +1024,7 @@ func _resonanz_zeigen() -> void:
 	_optik.einrichten(self, quer)
 	_resonanzbahn.add_child(_optik)
 	_optik.glut_an(_modell, daten.skala)
-	if is_instance_valid(_endbild) and is_instance_valid(_optik._aufsatz):
-		_optik._aufsatz.visible = false   # das Endbild ersetzt den Resonator; Glut, Bahnen, Spur und Klang bleiben
+	# Der Resonator bleibt auch neben dem Endbild (ab IV) sichtbar: ohne ihn sah Stufe IV schwächer aus als I.
 
 
 ## Setzt die Modelle der Aufsätze an die Waffe und verschiebt Mündung und Visierlinie.

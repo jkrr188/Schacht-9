@@ -3,7 +3,8 @@ extends Node3D
 ## Überspannung II „Kugelblitz“ (Wirkung.ausloesen): Jede Entladung lässt eine knisternde Kugel aus Strom zurück. Sie
 ## treibt über den Köpfen zum nächsten Zombie und schlägt alle w.kugel_takt Sekunden in den Nächsten im Umkreis
 ## w.kugel_weite ein (w.kugel_schaden × Waffenschaden, kurze Lähmung). Nach w.kugel_dauer Sekunden platzt sie.
-## Höchstens HOECHSTENS zugleich. Leuchtet ohne Lampe und ohne Schatten (Bildrate).
+## Höchstens w.kugel_max (sonst HOECHSTENS) zugleich, auf Grad X bis zu fünf und größer. Leuchtet ohne Lampe und ohne
+## Schatten (Bildrate). stufe = Grad 1 bis 10.
 
 const GRUPPE := &"kugelblitze"
 const HOECHSTENS := 3
@@ -25,13 +26,14 @@ var _aus := false
 
 ## Lässt eine Kugel am Ort entstehen; null, wenn schon genug unterwegs sind.
 static func rufen(welt: Node, ort: Vector3, werte: Dictionary, waffen_schaden: float, f: Color) -> Kugelblitz:
-	if welt == null or not welt.is_inside_tree() or welt.get_tree().get_nodes_in_group(GRUPPE).size() >= HOECHSTENS:
+	if welt == null or not welt.is_inside_tree() \
+			or welt.get_tree().get_nodes_in_group(GRUPPE).size() >= int(werte.get("kugel_max", HOECHSTENS)):
 		return null
 	var k := Kugelblitz.new()
 	k.w = werte
 	k.grundschaden = waffen_schaden
 	k.farbe = f
-	k.stufe = int(werte.get("stufe", 2))
+	k.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 2)))))
 	k.rest = float(werte.get("kugel_dauer", 4.0))
 	welt.add_child(k)
 	k.global_position = ort
@@ -58,7 +60,8 @@ func _ready() -> void:
 		add_child(bogen)
 		_boegen.append(bogen)
 	scale = Vector3.ONE * 0.1
-	create_tween().tween_property(self, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var gross := 0.7 + 0.15 * Resonanz.pracht(stufe)   # Grad V wie bisher, X deutlich größer
+	create_tween().tween_property(self, "scale", Vector3.ONE * gross, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Effekte.klang_bei(get_parent(), Klang.resonanz_klang("blitz"), global_position, -4.0, 0.7)
 
 
@@ -98,7 +101,7 @@ func _einschlagen() -> void:
 		return
 	var welt := get_parent()
 	var nach := ziel.global_position + Vector3(0, 1.1, 0)
-	Wirkung.blitz(welt, global_position, nach, farbe.lightened(0.3), 0.1)
+	Wirkung.blitz(welt, global_position, nach, farbe.lightened(0.3), 0.1, 0.012 + 0.004 * Resonanz.pracht(stufe))
 	var richtung := (nach - global_position).normalized()
 	if not Wirkung._schaden(ziel, grundschaden * float(w.get("kugel_schaden", 1.0)), nach, richtung, welt, farbe, "ueberspannung", stufe):
 		Wirkung._laehmen(ziel, 0.3, farbe)

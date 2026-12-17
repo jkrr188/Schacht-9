@@ -28,6 +28,8 @@ func vorbereiten(sp: Spieler) -> void:
 		return
 	stufe = w.stufe + 1
 	text = tr("%s %s für %s") % [Resonanz.name_von(w.resonanz), Waffenleiter.roemisch(stufe), tr(w.daten.name)]
+	if Resonanz.neu_auf(w.resonanz, stufe) != "":
+		text += tr(" · neu: %s") % Resonanz.neu_auf(w.resonanz, stufe)   # V: zweiter Effekt, X: Krone
 	if konto == null:
 		return
 	kristalle = Waffenleiter.kristalle(stufe)

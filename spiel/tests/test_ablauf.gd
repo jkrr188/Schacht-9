@@ -103,6 +103,8 @@ func _alle_teile() -> void:
 	await teste_resonanzen_im_testraum()
 	await teste_resonanz_stufe_zwei()
 	Engine.time_scale = 1.0
+	await teste_resonanz_krone()
+	Engine.time_scale = 1.0
 	await teste_zielwahl_im_testraum()
 	Engine.time_scale = 1.0
 	await teste_menue()
@@ -3797,7 +3799,7 @@ func teste_endbilder(b: Bunker) -> void:
 			w.stufe_setzen("echo", stufe)
 			pruefe(is_instance_valid(w._endbild) and w._endbild.ausbau == Endbilder.ausbau(stufe)
 				and not w._endbild.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s: Ausbau %d hängt an der Waffe" % [name, Endbilder.ausbau(stufe)])
-			pruefe(not w._optik._aufsatz.visible and w._optik._glut != null, "%s Stufe %d: eigene Teile statt Resonator, die Glut bleibt" % [name, stufe])
+			pruefe(w._optik._aufsatz.visible and w._optik._glut != null, "%s Stufe %d: eigene Teile, Resonator und Glut bleiben" % [name, stufe])
 			var schau := w._endbild.schau
 			pruefe(w._aufstieg_offen and is_instance_valid(schau) and (schau._licht != null) == (stufe >= 7)
 				and not schau._ventile.is_empty(), "%s Stufe %d: Aufstiegs-Show wartet, Ventile dampfen, Licht erst ab VII" % [name, stufe])
@@ -6872,12 +6874,15 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	pruefe(ed.eintrag.resonanz == Resonanz.ARTEN.keys()[-1] and ed.eintrag.stufe == 1, "Editor: Resonanz rückwärts, Stufe I")
 	while ed.eintrag.resonanz != "seelenfaden":
 		ed.resonanz_waehlen(1)
-	ed.stufen[1].pressed.emit()
-	pruefe(ed.vorschau.resonanz == "seelenfaden" and ed.vorschau.resonanz_stufe == 2 and ed.stufen[1].button_pressed, "Editor: Seelenfaden II an der Vorschau")
+	pruefe(ed.stufen.size() == Waffenleiter.STUFEN, "Editor: Stufen I bis X zur Wahl")
+	ed.stufen[6].pressed.emit()
+	pruefe(ed.vorschau.resonanz == "seelenfaden" and ed.vorschau.stufe == 7 and ed.vorschau.resonanz_stufe == 2 and ed.stufen[6].button_pressed,
+		"Editor: Seelenfaden VII an der Vorschau")
+	pruefe(ed._resonanz_info.text.contains(Resonanz.zwei_name("seelenfaden")), "Editor: Stufe VII nennt den zweiten Effekt")
 	pruefe(ed.resonanz_knopf.text == "Seelenfaden", "Editor: Name der Resonanz")
 	pruefe(ed._werte_zeilen.schaden[1].text.begins_with("+"), "Editor: Werte zeigen den Gewinn an Schaden")
 	var e := Steuerung.ausruestung_von("pumpgun")
-	pruefe(e.aufsaetze.has("laser") and e.resonanz == "seelenfaden" and e.stufe == 2, "Editor: Ausrüstung ist gespeichert")
+	pruefe(e.aufsaetze.has("laser") and e.resonanz == "seelenfaden" and e.stufe == 7, "Editor: Ausrüstung ist gespeichert")
 	# Modus: Normal blendet einen Hinweis ein, Frei nicht
 	m.normal_knopf.pressed.emit()
 	pruefe(not Steuerung.frei and ed._modus_hinweis.visible and m.normal_knopf.button_pressed and not m.frei_knopf.button_pressed, "Schalter auf Normal")
@@ -6886,7 +6891,7 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	ed.fertig.pressed.emit()
 	await process_frame
 	pruefe(m.editor == null and m.startwahl.text == "Pumpgun", "Fertig schließt den Editor, Menü zeigt die Waffe")
-	pruefe(m._ausruestung_text.text.contains("Laser") and m._ausruestung_text.text.contains("Seelenfaden II"), "Menü zeigt die Ausrüstung")
+	pruefe(m._ausruestung_text.text.contains("Laser") and m._ausruestung_text.text.contains("Seelenfaden VII"), "Menü zeigt die Ausrüstung")
 	# Normal: nackte Waffe beim Spawn
 	Steuerung.frei = false
 	var sp := Spieler.new()
@@ -7927,14 +7932,16 @@ func teste_granaten_im_testraum() -> void:
 	sp.granaten.kerne = 1
 	sp.waffe.resonanz = "echo"
 	sp.waffe.resonanz_stufe = 2
+	sp.waffe.stufe = 7
 	sp._wurf_pause = 0.0
 	var kern := sp.granate_werfen("kern")
-	pruefe(kern != null and kern.resonanz == "echo" and kern.stufe == 2 and sp.granaten.kerne == 0, "Q wirft einen Echo-Kern der Stufe II")
+	pruefe(kern != null and kern.resonanz == "echo" and kern.stufe == 7 and sp.granaten.kerne == 0, "Q wirft einen Echo-Kern der Waffenstufe VII")
 	if kern:
 		var k_ref: WeakRef = weakref(kern)
 		pruefe(await warte_bis(func(): return k_ref.get_ref() == null, 2.5), "der Kern zündet beim Aufprall")
 	sp.waffe.resonanz = ""
 	sp.waffe.resonanz_stufe = 0
+	sp.waffe.stufe = 0
 	geschockt.zurueckziehen()
 	await warte(1.0)
 	for k in root.get_tree().get_nodes_in_group(Wirkung.GRUPPE_DAUER):
@@ -8449,6 +8456,117 @@ func teste_resonanz_stufe_zwei() -> void:
 	feld.queue_free()
 	feld1.queue_free()
 	steif.queue_free()
+	ziel.queue_free()
+	w.resonanz_setzen("", 0)
+	_resonanzen_abraeumen()
+	await process_frame
+
+
+## Stufe X jeder Resonanz (Resonanz.KRONE): Schwarzer Stern, Gewitter, Geisterchor, Kristallwald, Seelensturm, Zeitbruch.
+## Einzeln: … -- nur=resonanz_krone
+func teste_resonanz_krone() -> void:
+	if current_scene:
+		current_scene.queue_free()
+	for i in 3:
+		await process_frame
+	var raum := _testraum()
+	root.add_child(raum)
+	current_scene = raum
+	for i in 6:
+		await physics_frame
+	var sp: Spieler = raum.get_node("Spieler")
+	sp.set_process(false)
+	_spieler_hin(sp, Vector3(0, 0.05, 8), 1.0, false)
+	if sp.waffe == null:
+		sp.arsenal.geben(Arsenal.daten("dienstpistole"), false)
+		await warte_bis(func(): return sp.waffe != null, 2.0)
+	var w := sp.waffe
+	pruefe(w != null, "Krone: Spieler hat eine Waffe")
+	if w == null:
+		return
+	# 1) Schwarzer Stern: die Töchter reißen selbst noch Löcher auf
+	var s := Resonanz.werte("singularitaet", 10)
+	s.dauer = 0.4
+	s.tochter_dauer = 0.6
+	var zahl := 0
+	Wirkung.singularitaet(raum, Vector3(0, 0.7, -5.0), s, 40.0, Resonanz.farbe_von("singularitaet"))
+	await warte(0.8)
+	pruefe(get_nodes_in_group(Wirkung.GRUPPE_DAUER).filter(func(n): return n is Sogloch and n.ist_tochter()).size() == int(s.toechter),
+		"Schwarzer Stern: %d Tochterlöcher" % int(s.toechter))
+	await warte(0.75)
+	zahl = get_nodes_in_group(Wirkung.GRUPPE_DAUER).filter(func(n): return n is Sogloch and n.ist_tochter()).size()
+	pruefe(zahl >= 1, "Schwarzer Stern: die Töchter reißen Enkel auf (%d)" % zahl)
+	await warte(1.2)
+	pruefe(get_nodes_in_group(Wirkung.GRUPPE_DAUER).filter(func(n): return n is Sogloch).is_empty(), "die Kaskade endet")
+	# 2) Gewitter: jede Entladung ruft Blitzschläge von oben
+	var ziel := _spezial(raum, sp, "", Vector3(2.0, 0.05, -3.0))
+	ziel.leben = 1.0e6
+	var nachbar := _spezial(raum, sp, "", Vector3(3.5, 0.05, -3.5))
+	nachbar.leben = 1.0e6
+	w.stufe_setzen("ueberspannung", 10)
+	pruefe(w.resonanz_grad() == 10, "Waffe auf Stufe X hat Grad 10")
+	var u := Resonanz.werte("ueberspannung", 10)
+	var vorher := nachbar.leben
+	for i in int(u.ladung):
+		Wirkung.ausloesen(w, ziel, 1.0, &"koerper", ziel.global_position + Vector3(0, 1, 0), Vector3.FORWARD, false)
+	await warte(0.3)
+	pruefe(vorher - nachbar.leben >= w.werte.schaden * float(u.schlag_schaden) * 0.9, "Gewitter: der Blitzschlag trifft auch den Nachbarn (%.0f)" % (vorher - nachbar.leben))
+	_resonanzen_abraeumen()
+	nachbar.queue_free()
+	await process_frame
+	# 3) Geisterchor: ein tötendes Echo hallt zum Nächsten weiter
+	w.stufe_setzen("echo", 10)
+	var erste := _spezial(raum, sp, "", Vector3(-1.5, 0.05, -5.5))
+	erste.leben = 1.0
+	var zweite := _spezial(raum, sp, "", Vector3(-3.0, 0.05, -5.5))
+	zweite.leben = 1.0
+	vorher = ziel.leben
+	Wirkung.echo(raum, w, erste, 50.0, &"koerper", Vector3.FORWARD, 0.05, Color.WHITE, 10, 10.0, 0.0, 3)
+	await warte(0.6)
+	pruefe(erste.ist_tot() and zweite.ist_tot(), "Geisterchor: das Echo tötet und hallt zum Nächsten weiter")
+	pruefe(ziel.leben < vorher, "Geisterchor: und noch weiter (%.0f)" % (vorher - ziel.leben))
+	# 4) Kristallwald: das Dornenfeld birst am Ende
+	var k := Resonanz.werte("kristallsaat", 10)
+	k.saat = 0.0
+	k.dornen_dauer = 0.6
+	var wirt := _spezial(raum, sp, "", Vector3(2.0, 0.05, -6.0))
+	var daneben := _spezial(raum, sp, "", Vector3(2.8, 0.05, -6.0))
+	daneben.leben = 1.0e6
+	Wirkung.kristall(raum, wirt, wirt.global_position + Vector3(0, 1.2, 0), k, 40.0, Resonanz.farbe_von("kristallsaat"))
+	wirt.treffer(1.0e4, &"koerper", wirt.global_position + Vector3(0, 1, 0), Vector3.FORWARD)
+	await warte(0.3)
+	vorher = daneben.leben
+	await warte(float(k.dornen_dauer))
+	pruefe(vorher - daneben.leben >= 40.0 * float(k.berst_schaden) * 0.9, "Kristallwald: die Dornen bersten (%.0f)" % (vorher - daneben.leben))
+	pruefe(get_nodes_in_group(Dornenfeld.GRUPPE).is_empty(), "nach dem Bersten ist das Feld weg")
+	daneben.queue_free()
+	# 5) Seelensturm: ein Licht stürzt sich mehrmals
+	var sl := Resonanz.werte("seelenfaden", 10)
+	var licht := Seelenlicht.rufen(raum, sp.global_position + Vector3(0, 1, -1), sp, sl, 40.0, Resonanz.farbe_von("seelenfaden"))
+	var nah := _spezial(raum, sp, "", sp.global_position + Vector3(2.0, 0, -1.0))
+	nah.leben = 1.0e6
+	var licht_id := licht.get_instance_id()
+	pruefe(await warte_bis(func(): return is_instance_id_valid(licht_id) and (instance_from_id(licht_id) as Seelenlicht)._stuerze >= 1, 3.0),
+		"Seelensturm: das Licht stürzt sich")
+	pruefe(is_instance_id_valid(licht_id), "Seelensturm: … und kehrt danach zurück")
+	pruefe(await warte_bis(func(): return not is_instance_id_valid(licht_id), 4.0), "Seelensturm: nach dem letzten Sturz verglüht es")
+	nah.queue_free()
+	_resonanzen_abraeumen()
+	# 6) Zeitbruch: die Blase zerspringt und zahlt die Schuld ein zweites Mal
+	var zr := Resonanz.werte("zeitriss", 10)
+	zr.dauer = 0.5
+	zr.stillstand = 0.0
+	var schuldner := _spezial(raum, sp, "", Vector3(-3.0, 0.05, -5.0))
+	schuldner.leben = 1.0e6
+	var feld := Wirkung.zeitriss(raum, schuldner.global_position, zr, Resonanz.farbe_von("zeitriss"))
+	await warte(0.25)
+	schuldner.treffer(100.0, &"koerper", schuldner.global_position + Vector3(0, 1, 0), Vector3.FORWARD)
+	vorher = schuldner.leben
+	await warte(0.4 + float(zr.bruch) + 0.3)
+	pruefe(not is_instance_valid(feld), "die Blase ist geplatzt")
+	pruefe(vorher - schuldner.leben >= 100.0 * (float(zr.schuld) + float(zr.bruch_anteil)) * 0.95,
+		"Zeitbruch: die Schuld wird zweimal gezahlt (%.0f)" % (vorher - schuldner.leben))
+	schuldner.queue_free()
 	ziel.queue_free()
 	w.resonanz_setzen("", 0)
 	_resonanzen_abraeumen()

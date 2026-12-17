@@ -6,6 +6,8 @@ extends Node3D
 ## darin verlängert das Loch. Am Ende kollabiert es: großer Schaden im Umkreis und eine Druckwelle, die Überlebende
 ## wegschleudert. Schwere Gegner (Boss) zieht es nicht, sie nehmen nur Schaden. Stufe II „Tochterlöcher“: der Kollaps
 ## schießt einen Strahl nach oben und reißt w.toechter kleine Löcher am Rand der Druckwelle auf (die selbst keine haben).
+## Krone „Schwarzer Stern“ (Grad X): jedes Tochterloch reißt beim Kollaps noch w.enkel Löcher auf. stufe = Grad 1 bis 10:
+## Kern, Ringe, Blitz und Funken wachsen mit (Resonanz.pracht).
 ## Alles leuchtet ohne Schatten und ohne Lampe (Bildrate).
 
 const TAKT := 0.1            ## so oft sucht es neue Opfer
@@ -38,7 +40,7 @@ static func oeffnen(welt: Node, ort: Vector3, werte: Dictionary, waffen_schaden:
 	loch.w = werte
 	loch.grundschaden = waffen_schaden
 	loch.farbe = f
-	loch.stufe = int(werte.get("stufe", 1))
+	loch.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 1)))))
 	loch.rest = float(werte.dauer)
 	welt.add_child(loch)
 	loch.global_position = ort
@@ -50,21 +52,96 @@ func _aufbauen() -> void:
 	add_to_group(Wirkung.GRUPPE_DAUER)
 	_sicht = Node3D.new()
 	add_child(_sicht)
-	_sicht.add_child(Wirkung._kugel(0.3, Color.BLACK, false))
-	var ring := _torus(0.42, 0.58, Wirkung._leucht(farbe, 0.9))
+	var p := Resonanz.pracht(stufe)
+	var g := 0.85 + 0.15 * p   # der Kern wächst mit dem Grad
+	_sicht.add_child(Wirkung._kugel(0.3 * g, Color.BLACK, false))
+	var ring := _torus(0.42 * g, 0.58 * g, Wirkung._leucht(farbe, 0.9))
 	_sicht.add_child(ring)
-	var innen := _torus(0.34, 0.39, Wirkung._leucht(farbe.lightened(0.4), 0.9))
+	var innen := _torus(0.34 * g, 0.39 * g, Wirkung._leucht(farbe.lightened(0.4), 0.9))
 	innen.rotation.x = PI * 0.34
 	_sicht.add_child(innen)
 	_sicht.scale = Vector3.ONE * 0.05
 	var dreh := ring.create_tween().set_loops()
 	dreh.tween_property(ring, "rotation", Vector3(0.6, TAU, 0.3), 0.6).from(Vector3(0.6, 0, 0.3))
+	# höhere Grade: weitere schräge Ringe und eine Akkretionsscheibe aus Teilchen, die in den Kern stürzen
+	for i in int((p - 1.0) * 1.6):
+		var extra := _torus((0.62 + 0.1 * i) * g, (0.66 + 0.1 * i) * g, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.15 * i), 0.7))
+		_sicht.add_child(extra)
+		var lauf := extra.create_tween().set_loops()
+		var kipp := Vector3(0.9 - 0.35 * i, 0.0, 0.5 * (i % 2 * 2 - 1))
+		lauf.tween_property(extra, "rotation", kipp + Vector3(0, TAU * (1 if i % 2 == 0 else -1), 0), 0.8 + 0.25 * i).from(kipp)
+	_wirbel(p, g)
+	if p >= 2.0:
+		var sog := CPUParticles3D.new()
+		sog.amount = int(14 * p)
+		sog.lifetime = 0.7
+		sog.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		sog.emission_ring_axis = Vector3.UP
+		sog.emission_ring_radius = 1.6 * g
+		sog.emission_ring_inner_radius = 1.1 * g
+		sog.emission_ring_height = 0.2
+		sog.radial_accel_min = -6.0 * p
+		sog.radial_accel_max = -4.0 * p
+		sog.tangential_accel_min = 4.0
+		sog.tangential_accel_max = 7.0
+		sog.gravity = Vector3.ZERO
+		var korn := BoxMesh.new()
+		korn.size = Vector3.ONE * 0.035
+		korn.material = Wirkung._leucht(farbe.lightened(0.3), 0.9)
+		sog.mesh = korn
+		sog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sicht.add_child(sog)
 	# flacher Ring am Boden zeigt, wie weit es greift, und zieht sich mit der Zeit zusammen
 	_rand = _torus(float(w.radius) - 0.09, float(w.radius), Wirkung._leucht(farbe, 0.55))
 	_rand.top_level = true
 	add_child(_rand)
 	_rand.global_position = global_position - Vector3(0, global_position.y - _boden(), 0) + Vector3(0, 0.05, 0)
 	Effekte.klang_bei(get_parent(), Klang.resonanz_klang("sog"), global_position, -1.0)
+
+
+## Sichtbarer Strudel über den Köpfen: Lichtstriche kreisen in einem Trichter nach innen und unten in den Kern.
+## Mit dem Grad dichter, breiter und höher; auf X dazu ein dunkler Schleier um den Kern (Ereignishorizont).
+func _wirbel(p: float, g: float) -> void:
+	var striche := CPUParticles3D.new()
+	striche.amount = int(18 + 16 * p)
+	striche.lifetime = 0.9
+	striche.local_coords = true
+	striche.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	striche.emission_ring_axis = Vector3.UP
+	striche.emission_ring_radius = (1.3 + 0.45 * p) * g
+	striche.emission_ring_inner_radius = (0.9 + 0.3 * p) * g
+	striche.emission_ring_height = 0.6 + 0.3 * p
+	striche.position.y = 0.6 + 0.25 * p
+	striche.direction = Vector3.DOWN
+	striche.spread = 10.0
+	striche.initial_velocity_min = 0.5
+	striche.initial_velocity_max = 1.0
+	striche.radial_accel_min = -5.0 * p
+	striche.radial_accel_max = -3.5 * p
+	striche.tangential_accel_min = 7.0 + 2.0 * p
+	striche.tangential_accel_max = 10.0 + 3.0 * p
+	striche.gravity = Vector3(0, -1.5, 0)
+	striche.particle_flag_align_y = true
+	var strich := BoxMesh.new()
+	strich.size = Vector3(0.018, 0.22 + 0.05 * p, 0.018)
+	strich.material = Wirkung._leucht(farbe.lerp(Color.WHITE, 0.2), 0.85)
+	striche.mesh = strich
+	var kurve := Curve.new()
+	kurve.add_point(Vector2(0.0, 0.2))
+	kurve.add_point(Vector2(0.3, 1.0))
+	kurve.add_point(Vector2(1.0, 0.0))
+	striche.scale_amount_curve = kurve
+	striche.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sicht.add_child(striche)
+	if p >= 3.0:
+		var schleier := Wirkung._kugel(0.75 * g, Color(farbe.r * 0.25, farbe.g * 0.1, farbe.b * 0.35, 0.55), true)
+		((schleier.mesh as SphereMesh).material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		_sicht.add_child(schleier)
+		var rand := _torus(0.78 * g, 0.86 * g, Wirkung._leucht(farbe.lightened(0.5), 1.0))
+		rand.rotation.x = PI / 2
+		_sicht.add_child(rand)
+		var drehen := rand.create_tween().set_loops()
+		drehen.tween_property(rand, "rotation:y", TAU, 1.2).as_relative()
 
 
 func _torus(innen: float, aussen: float, stoff: Material) -> MeshInstance3D:
@@ -199,13 +276,17 @@ func kollaps() -> void:
 	add_child(blitz)
 	blitz.global_position = mitte
 	var t := blitz.create_tween().set_parallel()
-	t.tween_property(blitz, "scale", Vector3.ONE * (1.0 + stufe * 0.6), 0.18).from(Vector3.ONE * 0.2)
+	t.tween_property(blitz, "scale", Vector3.ONE * (1.0 + Resonanz.pracht(stufe) * 0.6), 0.18).from(Vector3.ONE * 0.2)
 	t.tween_property(blitz.mesh.material, "albedo_color:a", 0.0, 0.25)
 	var boden := Vector3(mitte.x, _rand.global_position.y + 0.05, mitte.z)
 	Schussspur.ring(welt, boden, Vector3.UP, 0.4, farbe, 1.0, weite / 0.4, 0.35)
-	Wirkung._funken(welt, mitte, farbe, 14 + stufe * 6)
+	var p := Resonanz.pracht(stufe)
+	Wirkung._funken(welt, mitte, farbe, int(14 + p * 6))
+	if p >= 2.5 and not ist_tochter():
+		Schussspur.ring(welt, boden + Vector3(0, 0.5, 0), Vector3.UP, 0.4, farbe.lightened(0.4), 0.7, weite * 1.4 / 0.4, 0.45, 0.97)
+		Effekte.lichtblitz(welt, mitte, farbe, 2.0 + p, 4.0 + weite)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 0.0, 0.85 if ist_tochter() else 1.0)
-	var toechter := 0 if ist_tochter() else int(w.get("toechter", 0))
+	var toechter := int(w.get("toechter", 0))
 	var ende := create_tween()
 	if toechter > 0:
 		_strahl(welt, mitte)
@@ -224,7 +305,7 @@ func ist_tochter() -> bool:
 ## Stufe II: heller Strahl nach oben und unten, der in sich zusammenfällt.
 func _strahl(welt: Node, mitte: Vector3) -> void:
 	var stoff := Wirkung._leucht(farbe.lightened(0.45), 0.95)
-	var laenge := 4.0
+	var laenge := 3.0 + Resonanz.pracht(stufe)
 	var strahl := Wirkung._faden(mitte + Vector3.DOWN * 0.4, mitte + Vector3.UP * (laenge - 0.4), 0.08, stoff)
 	welt.add_child(strahl)
 	var t := strahl.create_tween().set_parallel()
@@ -250,7 +331,8 @@ func _toechter(anzahl: int) -> void:
 			ziel = (wand.position as Vector3) - richtung * 0.5
 		var werte := w.duplicate()
 		werte.tochter = true
-		werte.toechter = 0
+		werte.toechter = int(w.get("enkel", 0))   # Schwarzer Stern: die Töchter werfen selbst noch Löcher
+		werte.enkel = 0
 		werte.radius = float(w.radius) * 0.55
 		werte.dauer = float(w.get("tochter_dauer", 1.4))
 		werte.kollaps = float(w.kollaps) * 0.5

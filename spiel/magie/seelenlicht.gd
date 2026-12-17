@@ -5,7 +5,8 @@ extends Node3D
 ## Schaden (w.licht_schaden × Waffenschaden), ein Kill heilt den Spieler. Nach w.licht_dauer verglimmt es.
 ## Stufe II „Seelennova“: Fällt das Leben des Spielers unter w.nova_schwelle, stürzen alle seine Lichter in ihn und
 ## platzen als rote Nova (nova): Schaden und Stoß im Umkreis, Heilung je Licht; danach w.nova_pause Sekunden Ruhe.
-## Leuchtet ohne Lampe und ohne Schatten (Bildrate).
+## Krone „Seelensturm“ (Grad X): ein Licht stürzt sich w.sturz Mal, bevor es verglüht (dazwischen kehrt es in den
+## Kreis zurück). stufe = Grad 1 bis 10, Hof und Spur wachsen mit. Leuchtet ohne Lampe und ohne Schatten (Bildrate).
 
 const GRUPPE := &"seelenlichter"
 const KREIS := 1.1           ## Abstand vom Spieler beim Kreisen
@@ -28,6 +29,7 @@ var _beute: WeakRef = null
 var _start := Vector3.ZERO
 var _flug := 0.0
 var _weg := false            ## stürzt sich gerade oder verglimmt: zählt nicht mehr mit
+var _stuerze := 0            ## so oft hat es sich schon gestürzt
 var _stoff: StandardMaterial3D
 
 
@@ -48,7 +50,7 @@ static func rufen(welt: Node, ort: Vector3, sp: Spieler, werte: Dictionary, waff
 	licht.w = werte
 	licht.grundschaden = waffen_schaden
 	licht.farbe = f
-	licht.stufe = int(werte.get("stufe", 1))
+	licht.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 1)))))
 	licht.rest = float(werte.licht_dauer)
 	licht.phase = TAU * float(eigene.size()) / float(maxi(int(werte.lichter), 1))
 	welt.add_child(licht)
@@ -65,13 +67,14 @@ func _ready() -> void:
 	add_to_group(Wirkung.GRUPPE_DAUER)
 	add_to_group(GRUPPE)
 	_stoff = Wirkung._leucht(farbe, 0.75)
-	var hof := Wirkung._kugel(0.11, farbe, true)
+	var p := Resonanz.pracht(stufe)
+	var hof := Wirkung._kugel(0.08 + 0.03 * p, farbe, true)
 	hof.mesh.material = _stoff
 	add_child(hof)
-	add_child(Wirkung._kugel(0.045, farbe.lightened(0.7), true))
-	# feine Spur hinter dem Licht
+	add_child(Wirkung._kugel(0.035 + 0.01 * p, farbe.lightened(0.7), true))
+	# feine Spur hinter dem Licht, auf hohen Graden ein Kometenschweif
 	var spur := CPUParticles3D.new()
-	spur.amount = 10
+	spur.amount = int(6 + 4 * p)
 	spur.lifetime = 0.45
 	spur.local_coords = false
 	var box := BoxMesh.new()
@@ -155,8 +158,16 @@ func _stuerzen(delta: float) -> void:
 	var richtung := (nach - _start).normalized()
 	if Wirkung._schaden(z, grundschaden * float(w.licht_schaden), nach, richtung, welt, farbe, "seelenfaden", stufe):
 		spieler.gesundheit.heilen(float(w.heilung) * 0.5)
-	Wirkung._funken(welt, nach, farbe, 10 + stufe * 3)
+	Wirkung._funken(welt, nach, farbe, int(7 + 3 * Resonanz.pracht(stufe)))
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), nach, -2.0, 0.8)
+	_stuerze += 1
+	if _stuerze < int(w.get("sturz", 1)):
+		# Seelensturm: zurück in den Kreis, ein Ring zeigt den Abprall
+		Schussspur.ring(welt, nach, -richtung, 0.1, farbe.lightened(0.3), 0.8, 3.0, 0.25)
+		_beute = null
+		_weg = false
+		_takt = TAKT
+		return
 	queue_free()
 
 
@@ -197,7 +208,7 @@ static func nova(welt: Node, sp: Spieler, werte: Dictionary, waffen_schaden: flo
 			continue
 		var raus := flach.normalized() if flach.length() > 0.05 else Vector3.BACK
 		var tot := Wirkung._schaden(n, schaden * lerpf(1.0, 0.5, flach.length() / weite), n.global_position + Vector3(0, 1.0, 0), raus,
-			welt, f, "seelenfaden", 2)
+			welt, f, "seelenfaden", int(werte.get("grad", Resonanz.AB_ZWEI)))
 		if not tot and n is Zombie and (n as Zombie).groesse < Wirkung.SCHWER:
 			(n as Zombie)._stoss = raus * 10.0
 		getroffen += 1

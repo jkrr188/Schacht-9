@@ -18,31 +18,43 @@ static func takt(feuerrate: float) -> int:
 	return 1
 
 
+## stufe = Grad 1 bis 10 (Waffenstufe): Spuren werden dicker, dichter und bekommen ab VII einen Lichtschleier, auf X
+## dazu einen hellen Kern und einen Aufschlagring.
 static func zeichnen(welt: Node, art: String, stufe: int, von: Vector3, nach: Vector3, farbe: Color) -> void:
 	if welt == null or not welt.is_inside_tree() or von.distance_squared_to(nach) < 0.04:
 		return
-	var k := 1.0 + 0.2 * stufe
+	var pr := Resonanz.pracht(stufe)
+	var k := 1.0 + 0.2 * pr
 	match art:
 		"singularitaet":
-			_strudel(welt, von, nach, farbe, k, stufe)
+			_strudel(welt, von, nach, farbe, k, pr)
 		"ueberspannung":
-			_blitz(welt, von, nach, farbe, k, stufe)
+			_blitz(welt, von, nach, farbe, k, pr)
 		"echo":
-			_nachbilder(welt, von, nach, farbe, k, stufe)
+			_nachbilder(welt, von, nach, farbe, k, pr)
 		"kristallsaat":
-			_splitter(welt, von, nach, farbe, k, stufe)
+			_splitter(welt, von, nach, farbe, k, pr)
 		"seelenfaden":
-			_faden(welt, von, nach, farbe, k, stufe)
+			_faden(welt, von, nach, farbe, k, pr)
 		"zeitriss":
-			_zeitwellen(welt, von, nach, farbe, k, stufe)
+			_zeitwellen(welt, von, nach, farbe, k, pr)
+	if pr >= 2.5:
+		# Lichtschleier um die Spur: weich, breit, kurz
+		spur(welt, [von, nach], 0.006 * k * (pr - 1.5), Wirkung._leucht(farbe, 0.1 + 0.04 * (pr - 2.5)), 0.1)
+	if pr >= 3.0:
+		spur(welt, [von, nach], 0.0012 * k, Wirkung._leucht(Color.WHITE.lerp(farbe, 0.35), 1.0), 0.07)
+		ring(welt, nach, (von - nach).normalized(), 0.04, farbe.lightened(0.3), 0.7, 4.0, 0.18)
 
 
-## Ring, der sich an der Mündung quer zur Schussrichtung aufweitet.
+## Ring, der sich an der Mündung quer zur Schussrichtung aufweitet (stufe = Grad 1 bis 10).
 static func muendungsring(welt: Node, ort: Vector3, achse: Vector3, farbe: Color, stufe: int) -> void:
-	ring(welt, ort, achse, 0.03, farbe, 0.4, 2.4 + stufe * 0.4, 0.09)
+	var pr := Resonanz.pracht(stufe)
+	ring(welt, ort, achse, 0.03, farbe, 0.4, 2.4 + pr * 0.4, 0.09)
+	if pr >= 2.75:
+		ring(welt, ort + achse * 0.08, achse, 0.02, farbe.lightened(0.4), 0.5, 3.6 + pr * 0.4, 0.12)
 
 
-static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
+static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
 	var dunkel := StandardMaterial3D.new()
 	dunkel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dunkel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -52,7 +64,7 @@ static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: f
 	var b := basis_zu(achse)
 	var weit := minf(von.distance_to(nach), FORM_WEIT)
 	var punkte_zahl := clampi(int(weit * 6.0), 8, 96)
-	var straenge := 2 if stufe < 2 else 3
+	var straenge := 2 + int(stufe >= 2.0) + int(stufe >= 3.0)
 	for s in straenge:
 		var punkte: Array[Vector3] = []
 		for i in punkte_zahl + 1:
@@ -64,13 +76,13 @@ static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: f
 		spur(welt, punkte, 0.0028 * k, Wirkung._leucht(farbe.lightened(0.1 * s), 0.9), 0.17)
 
 
-static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
+static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
 	var z := RandomNumberGenerator.new()
 	z.randomize()
 	var laenge := von.distance_to(nach)
 	var glieder := clampi(int(laenge / 0.6), 4, 32)
 	var stoff := Wirkung._leucht(farbe.lightened(0.3), 1.0)
-	var straenge := 2 if stufe < 2 else 3
+	var straenge := 2 + int(stufe >= 2.0) + int(stufe >= 3.0)
 	var wurzel := Node3D.new()
 	wurzel.top_level = true
 	welt.add_child(wurzel)
@@ -81,7 +93,7 @@ static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 		if s == 0:
 			haupt = punkte
 		wurzel.add_child(_netz(rohr(punkte, (0.003 if s == 0 else 0.0016) * k, stoff)))
-	for i in 2 + stufe:
+	for i in 2 + int(stufe):
 		var start: Vector3 = haupt[z.randi_range(1, haupt.size() - 2)]
 		var weg := Vector3(z.randf_range(-1, 1), z.randf_range(-0.6, 1), z.randf_range(-1, 1)).normalized() * z.randf_range(0.3, 0.7) * k
 		wurzel.add_child(_netz(rohr(zickzack(start, start + weg, 4, 0.05 * k, z), 0.0014 * k, stoff)))
@@ -95,22 +107,22 @@ static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 	t.tween_callback(wurzel.queue_free)
 
 
-static func _nachbilder(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
+static func _nachbilder(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
 	var b := basis_zu((nach - von).normalized())
 	spur(welt, [von, nach], 0.0028 * k, Wirkung._leucht(farbe, 0.95), 0.12)
 	var t := welt.create_tween()
-	for i in range(1, stufe + 3):
+	for i in range(1, int(stufe) + 3):
 		var versatz := (b.x if i % 2 == 1 else -b.x) * 0.02 * i * k + b.z * 0.012 * i
-		var deckung := 0.75 - i * 0.15
+		var deckung := maxf(0.75 - i * 0.15, 0.12)
 		t.tween_interval(0.055)
 		t.tween_callback(func(): spur(welt, [von + versatz * 0.3, nach + versatz], 0.0022 * k, Wirkung._leucht(farbe, deckung), 0.15))
 
 
-static func _splitter(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
+static func _splitter(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
 	spur(welt, [von, nach], 0.0028 * k, Wirkung._leucht(farbe, 0.85), 0.1)
 	var achse := (nach - von).normalized()
 	var weit := minf(von.distance_to(nach), FORM_WEIT * 0.6)
-	var menge := 7 + stufe * 3
+	var menge := int(7 + stufe * 3)
 	var orte := PackedVector3Array()
 	for i in menge:
 		orte.append(achse * lerpf(0.5, weit, pow(float(i) / menge, 1.4)))
@@ -125,7 +137,7 @@ static func _splitter(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: 
 	p.particle_flag_align_y = true
 
 
-static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
+static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
 	var achse := (nach - von).normalized()
 	var b := basis_zu(achse)
 	var weit := minf(von.distance_to(nach), FORM_WEIT)
@@ -140,7 +152,7 @@ static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 	punkte.append(nach)
 	spur(welt, punkte, 0.0028 * k, Wirkung._leucht(farbe, 0.95), 0.24)
 	var orte := PackedVector3Array()
-	for i in 5 + stufe * 2:
+	for i in int(5 + stufe * 2):
 		orte.append(punkte[randi_range(0, punkte.size() - 2)] - von)
 	var p := teilchen(welt, von, kugel_mesh(0.006 * k, Wirkung._leucht(farbe, 1.0)), orte.size(), 0.5)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
@@ -149,11 +161,11 @@ static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 	p.initial_velocity_max = 0.3
 
 
-static func _zeitwellen(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: int) -> void:
+static func _zeitwellen(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
 	var achse := (nach - von).normalized()
 	spur(welt, [von, nach], 0.0024 * k, Wirkung._leucht(farbe, 0.85), 0.3)
 	var weit := minf(von.distance_to(nach), FORM_WEIT)
-	var ringe := 3 + stufe
+	var ringe := int(3 + stufe)
 	for i in ringe:
 		var t := (float(i) + 0.5) / ringe
 		ring(welt, von + achse * lerpf(0.8, weit, t), achse, 0.05 * k, farbe, 0.4, 2.0 + stufe * 0.5, 0.45 + i * 0.04)

@@ -38,6 +38,7 @@ func _alle() -> void:
 	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
+	teste_resonanz_grade()
 	teste_waffenleiter()
 	teste_endbilder()
 	teste_resonanz_wirkungen()
@@ -306,13 +307,16 @@ func teste_halterungen() -> void:
 ## Ausrüstung aus dem Waffeneditor: nur Passendes bleibt, Blättern mit „nichts“, Speicherform.
 func teste_ausruestung() -> void:
 	var e := Ausruestung.bereinigen("dienstpistole", {"aufsaetze": ["rotpunkt", "holo", "griff", "gibt_es_nicht", "laser", 7],
-		"resonanz": "echo", "stufe": 9})
+		"resonanz": "echo", "stufe": 14, "leiter": true})
 	pruefe(e.aufsaetze == ["rotpunkt", "laser"], "Editor: eine Optik, kein Holo und kein Griff an der Pistole (%s)" % [e.aufsaetze])
-	pruefe(e.resonanz == "echo" and e.stufe == Resonanz.STUFEN, "Editor: Stufe wird begrenzt")
+	pruefe(e.resonanz == "echo" and e.stufe == Waffenleiter.STUFEN, "Editor: Stufe wird auf X begrenzt")
+	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "echo", "stufe": 7, "leiter": true}).stufe == 7, "Editor: Stufe I bis X bleibt")
 	var alt := Ausruestung.bereinigen("sturmgewehr", {"aufsaetze": [], "resonanz": "zeitriss", "stufe": 3})
-	pruefe(alt.resonanz == "zeitriss" and alt.stufe == 2, "alter Speicherstand: Stufe III wird zu Stufe II (%s)" % [alt])
-	pruefe(Ausruestung.zusammenfassung({"aufsaetze": [], "resonanz": "echo", "stufe": 3}).ends_with("Echo II"), "alte Stufe III heißt im Menü II")
-	pruefe(Ausruestung.bereinigen("pumpgun", "Unsinn") == {"aufsaetze": [], "resonanz": "", "stufe": 0}, "Editor: kaputter Eintrag wird leer")
+	pruefe(alt.resonanz == "zeitriss" and alt.stufe == Waffenleiter.AB_ENTFESSELT, "alter Speicherstand: Form III/II wird Stufe V (%s)" % [alt])
+	pruefe(Ausruestung.bereinigen("sturmgewehr", {"resonanz": "echo", "stufe": 2}).stufe == 5
+		and Ausruestung.bereinigen("sturmgewehr", {"resonanz": "echo", "stufe": 1}).stufe == 1, "alter Speicherstand: I bleibt I, II wird V")
+	pruefe(Ausruestung.zusammenfassung({"aufsaetze": [], "resonanz": "echo", "stufe": 10}).ends_with("Echo X"), "Menü zeigt Stufe X")
+	pruefe(Ausruestung.bereinigen("pumpgun", "Unsinn") == {"aufsaetze": [], "resonanz": "", "stufe": 0, "leiter": true}, "Editor: kaputter Eintrag wird leer")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "zauber", "stufe": 2}).resonanz == "", "Editor: unbekannte Resonanz fällt weg")
 	pruefe(Ausruestung.bereinigen("pumpgun", {"resonanz": "echo", "stufe": 0}).resonanz == "", "Editor: Resonanz braucht Stufe")
 	var mp := Arsenal.daten("maschinenpistole")
@@ -817,6 +821,54 @@ func teste_resonanz_wirkungen() -> void:
 		var s := Resonanz.singularitaet(stufe)
 		pruefe(float(s.dauer) > 1.0 and float(s.kollaps_radius) <= float(s.radius) and float(Resonanz.ueberspannung(stufe).kurzschluss) > 0.0,
 			"Werte der Wirkungen für Stufe %d stimmen" % stufe)
+
+
+## Grade: die Effekte wachsen mit der Waffenstufe I bis X stetig, V bringt die zweite Form, X die Krone.
+func teste_resonanz_grade() -> void:
+	pruefe(Resonanz.GRADE == Waffenleiter.STUFEN and Resonanz.AB_ZWEI == Waffenleiter.AB_ENTFESSELT, "Grade passen zur Waffenleiter")
+	var alt := {"singularitaet": Resonanz.singularitaet, "ueberspannung": Resonanz.ueberspannung, "echo": Resonanz.echo,
+		"kristallsaat": Resonanz.kristallsaat, "seelenfaden": Resonanz.seelenfaden, "zeitriss": Resonanz.zeitriss}
+	for art: String in Resonanz.ARTEN:
+		var form: Callable = alt[art]
+		pruefe(Resonanz.werte(art, 1) == form.call(1) and Resonanz.werte(art, Resonanz.AB_ZWEI) == form.call(2),
+			"%s: alte Form I = Grad 1, Form II = Grad V" % art)
+		pruefe(Englisch.TEXTE.has(Resonanz.KRONE[art][0]) and Englisch.TEXTE.has(Resonanz.KRONE[art][1]), "%s: Krone in beiden Sprachen" % art)
+		pruefe(Resonanz.neu_auf(art, 5) == Resonanz.zwei_name(art) and Resonanz.neu_auf(art, 10) == Resonanz.krone_name(art)
+			and Resonanz.neu_auf(art, 7) == "", "%s: V und X bringen etwas Neues" % art)
+		for g in range(1, Resonanz.GRADE + 1):
+			var w := Resonanz.werte(art, g)
+			pruefe(int(w.grad) == g and int(w.stufe) == (2 if g >= 5 else 1) and bool(w.krone) == (g == 10), "%s %d: Form und Krone" % [art, g])
+	pruefe(Resonanz.pracht(1) == 1.0 and Resonanz.pracht(5) == 2.0, "Pracht: I und V wie die alten Formen")
+	var steigt := {
+		"singularitaet": ["radius", "sog", "kollaps", "dauer"], "ueberspannung": ["radius", "ziele", "schaden", "laehmung"],
+		"echo": ["anteil", "sprung"], "kristallsaat": ["chance", "radius", "schaden"], "seelenfaden": ["heilung", "licht_schaden", "lichter"],
+		"zeitriss": ["radius", "dauer", "schuld"]}
+	var faellt := {"singularitaet": ["ladung"], "ueberspannung": ["ladung"], "kristallsaat": ["bremse"], "zeitriss": ["ladung", "faktor"]}
+	for g in range(1, Resonanz.GRADE):
+		pruefe(Resonanz.pracht(g + 1) > Resonanz.pracht(g), "Pracht steigt von %d auf %d" % [g, g + 1])
+		for art: String in steigt:
+			var a := Resonanz.werte(art, g)
+			var b := Resonanz.werte(art, g + 1)
+			for feld: String in steigt[art]:
+				pruefe(float(b[feld]) >= float(a[feld]), "%s %d → %d: %s sinkt nicht" % [art, g, g + 1, feld])
+			for feld: String in faellt.get(art, []):
+				pruefe(float(b[feld]) <= float(a[feld]), "%s %d → %d: %s steigt nicht" % [art, g, g + 1, feld])
+	for art: String in steigt:
+		for feld: String in steigt[art]:
+			pruefe(float(Resonanz.werte(art, 10)[feld]) > float(Resonanz.werte(art, 5)[feld]) * 1.2, "%s X: %s deutlich über V" % [art, feld])
+	# zweite Form erst ab V, Krone erst auf X
+	pruefe(int(Resonanz.werte("singularitaet", 4).toechter) == 0 and int(Resonanz.werte("singularitaet", 5).toechter) == 2
+		and int(Resonanz.werte("singularitaet", 8).toechter) == 3 and int(Resonanz.werte("singularitaet", 10).toechter) == 4,
+		"Tochterlöcher: keine bis IV, zwei ab V, drei ab VIII, vier auf X")
+	pruefe(int(Resonanz.werte("singularitaet", 9).enkel) == 0 and int(Resonanz.werte("singularitaet", 10).enkel) > 0, "Schwarzer Stern nur auf X")
+	pruefe(int(Resonanz.werte("ueberspannung", 9).schlaege) == 0 and int(Resonanz.werte("ueberspannung", 10).schlaege) > 0, "Gewitter nur auf X")
+	pruefe(int(Resonanz.werte("echo", 9).kette) == 0 and int(Resonanz.werte("echo", 10).kette) > 0, "Geisterchor nur auf X")
+	pruefe(float(Resonanz.werte("kristallsaat", 9).berst_schaden) == 0.0 and float(Resonanz.werte("kristallsaat", 10).berst_schaden) > 0.0,
+		"Kristallwald nur auf X")
+	pruefe(int(Resonanz.werte("seelenfaden", 9).sturz) == 1 and int(Resonanz.werte("seelenfaden", 10).sturz) > 1, "Seelensturm nur auf X")
+	pruefe(float(Resonanz.werte("zeitriss", 9).bruch) == 0.0 and float(Resonanz.werte("zeitriss", 10).bruch) > 0.0, "Zeitbruch nur auf X")
+	pruefe(float(Resonanz.werte("zeitriss", 10).stillstand) < float(Resonanz.werte("zeitriss", 10).dauer), "auf X läuft nach dem Stillstand noch Zeitlupe")
+	pruefe(int(Resonanz.werte("ueberspannung", 5).kugel_max) == Kugelblitz.HOECHSTENS, "Kugelblitze auf V wie bisher")
 
 
 func teste_spezialgegner() -> void:

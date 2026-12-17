@@ -1,16 +1,18 @@
 class_name Ausruestung
 extends RefCounted
 ## Ausrüstung aus dem Waffeneditor im Hauptmenü: Aufsätze und Resonanz je Waffe.
-## Ein Eintrag sieht so aus: {"aufsaetze": ["rotpunkt", "gurt"], "resonanz": "echo", "stufe": 2}.
+## Ein Eintrag sieht so aus: {"aufsaetze": ["rotpunkt", "gurt"], "resonanz": "echo", "stufe": 7, "leiter": true}.
+## stufe ist die Waffenstufe I bis X (magie/waffenleiter.gd). Ältere Einträge ohne "leiter" meinten die zwei Formen
+## (I, II; noch ältere III): Form II wird beim Laden Stufe V (Waffenleiter.aus_effekt).
 ## Im freien Modus (Steuerung.frei) bekommt die Startwaffe beim Spawn ihre Ausrüstung, im normalen Modus bleibt sie nackt.
 
-const LEER := {"aufsaetze": [], "resonanz": "", "stufe": 0}
+const LEER := {"aufsaetze": [], "resonanz": "", "stufe": 0, "leiter": true}
 
 
 ## Nur gültige Teile behalten: bekannte Aufsätze, die an die Waffe passen (einer pro Platz), und eine bekannte Resonanz.
 static func bereinigen(kennung: String, eintrag: Variant) -> Dictionary:
 	var d := Arsenal.daten(kennung)
-	var aus := {"aufsaetze": [] as Array[String], "resonanz": "", "stufe": 0}
+	var aus := {"aufsaetze": [] as Array[String], "resonanz": "", "stufe": 0, "leiter": true}
 	if not eintrag is Dictionary:
 		return aus
 	var e: Dictionary = eintrag
@@ -22,7 +24,9 @@ static func bereinigen(kennung: String, eintrag: Variant) -> Dictionary:
 				liste = Aufsaetze.einsetzen(liste, id)
 	aus.aufsaetze = liste
 	var art := str(e.get("resonanz", ""))
-	var stufe := Resonanz.stufe_begrenzen(int(e.get("stufe", 0)))   # alte Stände mit Stufe III werden II
+	var stufe := Waffenleiter.begrenzen(int(e.get("stufe", 0)))
+	if not e.get("leiter", false):
+		stufe = Waffenleiter.aus_effekt(Resonanz.stufe_begrenzen(stufe))   # alte Form I bleibt I, II (und III) wird Stufe V
 	if Resonanz.ARTEN.has(art) and stufe > 0:
 		aus.resonanz = art
 		aus.stufe = stufe
@@ -70,11 +74,11 @@ static func anwenden(w: Waffe, eintrag: Dictionary) -> void:
 	w.aufsaetze_setzen(e.aufsaetze)
 	var art: String = e.resonanz
 	var stufe: int = e.stufe
-	if art != w.resonanz or stufe != w.resonanz_stufe:
-		w.resonanz_setzen(art, stufe)
+	if art != w.resonanz or stufe != w.stufe:
+		w.stufe_setzen(art, stufe)
 
 
-## Kurzfassung fürs Menü, z. B. „Rotpunkt, Gurt · Echo II“.
+## Kurzfassung fürs Menü, z. B. „Rotpunkt, Gurt · Echo VII“ (eintrag wie aus bereinigen).
 static func zusammenfassung(eintrag: Dictionary) -> String:
 	var teile: Array[String] = []
 	for id: String in eintrag.get("aufsaetze", []):
@@ -82,5 +86,5 @@ static func zusammenfassung(eintrag: Dictionary) -> String:
 	var text := ", ".join(teile) if not teile.is_empty() else Sprache.t("ohne Aufsätze")
 	var art: String = eintrag.get("resonanz", "")
 	if art != "":
-		text += " · %s %s" % [Resonanz.name_von(art), Resonanz.ROEMISCH[clampi(int(eintrag.get("stufe", 1)), 1, Resonanz.STUFEN)]]
+		text += " · %s %s" % [Resonanz.name_von(art), Waffenleiter.roemisch(clampi(int(eintrag.get("stufe", 1)), 1, Waffenleiter.STUFEN))]
 	return text

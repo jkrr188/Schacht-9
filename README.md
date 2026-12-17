@@ -23,7 +23,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Waffeneditor** im Hauptmenü („Anpassen“): Die Startwaffe steht groß über die ganze Fläche (ziehen dreht, Mausrad
   zoomt), Marken an der Waffe zeigen die Plätze. Links alle Waffen nach Art, rechts die sechs Plätze als Kacheln: ein Klick
   zeigt darunter nur die Aufsätze, die an diese Waffe passen, mit ihrer Wirkung; Zeigen auf einen Aufsatz zeigt vorab, was er
-  an den Werten ändert. Dazu eine Resonanz mit Stufe I–II und unten die Werte als Balken im Vergleich zur nackten Waffe.
+  an den Werten ändert. Dazu eine Resonanz mit Waffenstufe I–X und unten die Werte als Balken im Vergleich zur nackten Waffe.
   Der Schalter oben rechts wählt den Spawn: **Frei** (mit Aufsätzen und Resonanz aus dem Editor) oder **Normal** (nackte Startwaffe).
 - **Wandkauf**: Jede Standardwaffe außer der Dienstpistole hängt im Bunker als beleuchtete Tafel an einer Wand (Preis 500 bis
   1400): Wachpistole in der Schachthalle, Pumpgun in der Brecherhalle, Doppelflinte im Stimmlabor, Maschinenpistole in der Kaue,
@@ -157,11 +157,15 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Kristallsaat (grün, Kristall bremst den Träger und platzt, ein Kill sprengt ihn sofort, Splitter säen weiter),
   Seelenfaden (rot, Kills heilen und rufen Seelenlichter, die um den Spieler kreisen und sich auf nahe Zombies stürzen),
   Zeitriss (gold, jeder 7.–9. Treffer: Zeitlupe-Blase, Schaden darin zahlt sie beim Platzen als Zeitschuld noch einmal aus).
-  Stufe II schaltet je Resonanz einen eigenen Effekt frei (`Resonanz.STUFE_ZWEI`): Tochterlöcher (der Kollaps reißt zwei
-  kleine Löcher auf), Kugelblitz (jede Entladung lässt eine treibende Stromkugel zurück, `kugelblitz.gd`), Geisterschütze
+  Die Effekte wachsen mit der Waffenstufe I–X (`Resonanz.werte(art, grad)`, Bild über `Resonanz.pracht`): jede Stufe mehr
+  Reichweite, Wucht und Licht. Ab Stufe V kommt je Resonanz ein eigener Effekt dazu (`Resonanz.STUFE_ZWEI`): Tochterlöcher
+  (der Kollaps reißt kleine Löcher auf, ab VIII drei, auf X vier), Kugelblitz (jede Entladung lässt eine treibende Stromkugel zurück, `kugelblitz.gd`), Geisterschütze
   (ein Geisterbild der Waffe feuert die Echos und rächt jeden Kill), Dornenfeld (geplatzte Kristalle lassen Dornen aus dem
   Boden schießen, `dornenfeld.gd`), Seelennova (in Not stürzen die Seelenlichter in den Spieler: Heilung und Druckwelle),
   Stillstand (in der Blase steht die Zeit erst ganz still).
+  Stufe X krönt jede Resonanz (`Resonanz.KRONE`): Schwarzer Stern (Tochterlöcher reißen selbst Löcher auf), Gewitter
+  (Blitzschläge von der Decke), Geisterchor (tötende Echos hallen bis zu dreimal weiter), Kristallwald (Dornenfelder bersten),
+  Seelensturm (Lichter stürzen sich dreimal), Zeitbruch (die Blase zerspringt und zahlt die Schuld zweimal).
   Jede Resonanz hat ein eigenes Bauteil an der Waffe (Kern in Ringen, Spulen mit Funkenbögen, Geisterbild, Kristalle, Adern
   mit Herz, tickende Uhrringe; Stufe II größer, mit Lichtschein und Teilchen), eine eigene Schussspur und Klangschicht (MP und
   Sturmgewehr nur jeder dritte Schuss), Treffer lassen den Zombie in ihrer Farbe aufleuchten, und Kills sterben eigen:
