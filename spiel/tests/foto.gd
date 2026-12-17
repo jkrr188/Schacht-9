@@ -109,6 +109,8 @@ func _init() -> void:
 		(func(): Steuerung.frei = true; Steuerung.herausforderungen.setze_lackierung(lack)).call_deferred()
 	var karte: String = wahl.get("szene", "bunker")
 	var pfad := Steuerung.MENUE if karte == "menue" else "res://maps/%s/%s.tscn" % [karte, karte]
+	if karte == "kolonie":
+		pfad = Steuerung.KOLONIE
 	change_scene_to_file.call_deferred(pfad)
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame

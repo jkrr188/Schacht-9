@@ -199,7 +199,7 @@ func _funk(y: float) -> void:
 	if b.chor != null and b.chor.funk_laeuft():
 		text = b.chor.funk_text
 		kopf = tr("LEJLA · FUNKSTELLE HÄNGEBANK")
-	elif b.klub and Time.get_ticks_msec() < b.nebenraeume.notnetz.bis:
+	elif b.klub and b.nebenraeume.notnetz and Time.get_ticks_msec() < b.nebenraeume.notnetz.bis:
 		text = b.nebenraeume.notnetz.nachricht
 	if text == "":
 		return

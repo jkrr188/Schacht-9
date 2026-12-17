@@ -112,6 +112,8 @@ func einrichten(b: Bunker) -> Chorwerk:
 
 ## Der Grubenfunk hängt an der Wandvorlage der Südwand der Schachthalle (Fuellort._lisenen), neben dem Markenbrett.
 func _funk_aufstellen() -> void:
+	if BunkerPlan.kolonie:   # die Kolonie hat keine Schachthalle: die Geschichte schläft dort
+		return
 	var raum := BunkerPlan.raum("eingang")
 	var r: Rect2 = raum.rechteck
 	funkgeraet = Grubenfunk.new().bauen(bunker, Bunker.ebene_von(raum.bereich))

@@ -117,6 +117,10 @@ func _senden(_sp: Spieler) -> void:
 
 func bauen() -> void:
 	reliquien = Reliquien.new(bunker)
+	if BunkerPlan.kolonie:   # Zechenkolonie: nur die Tiefe Börse mit Spielsaal am Bahnhof (keine Kammern, Stationen, Notstrom)
+		_markt()
+		reliquien.markt()
+		return
 	for id: String in KAMMERN:
 		_kammer(id)
 	_in("krater")
@@ -484,8 +488,9 @@ func start() -> void:
 		bunker.regie.welle_beginnt.connect(func(_n: int): boerse.tafeln())
 	if Steuerung.modus == Steuerung.WELLEN:
 		bunker.regie.boss_besiegt.connect(reliquien.bosskern)
-		bunker.resonanzkammer.etagensiege = reliquien.anzahl_siege
-	var animation := bunker.create_tween().set_parallel()
+		if bunker.resonanzkammer:
+			bunker.resonanzkammer.etagensiege = reliquien.anzahl_siege
+	var animation: Tween = bunker.create_tween().set_parallel() if not blenden.is_empty() else null
 	for i in blenden.size():
 		var tor := blenden[i]
 		animation.tween_property(tor, "position:x", signf(tor.position.x) * 3.7, 1.15).set_trans(Tween.TRANS_SINE)
@@ -497,6 +502,9 @@ func start() -> void:
 	bunker.add_child(torlaut)
 	torlaut.finished.connect(torlaut.queue_free)
 	torlaut.play()
+	if BunkerPlan.kolonie:
+		bunker.hud.ansage(Sprache.t("Zechenkolonie Schacht 9 · Glück auf.\nBajos Börse: Lastenaufzug im Bahnhof"), GLUT)
+		return
 	if bunker.nacht:
 		bunker.nacht.einfahrt()
 		bunker.hud.ansage("42 went down. 43 signals returned.\nChoose one case on your right →" if Sprache.englisch() else "42 eingefahren. 43 Signale empfangen.\nWähle rechts eine Kiste →",GLUT)
@@ -541,7 +549,10 @@ func _markt() -> void:
 	einlass.benutzt.connect(_aufzug.bind(_mitte() + Boersenbau.ANKUNFT))
 	bunker.munitionsschrank(_wand("n", 20.0), Vector3.BACK)
 	_ausgang(8.4, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
-	_ausgang(16.8, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
+	if BunkerPlan.kolonie:
+		_ausgang(16.8, "Marktplatz", _ziel("platz"), BunkerPlan.LEITSTAND)
+	else:
+		_ausgang(16.8, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
 
 
 ## Der Lastenaufzug fährt nicht, solange das Tor der Börse zu ist (Tor-Uhr abgelaufen, bis zur nächsten Welle).
