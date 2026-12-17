@@ -5,6 +5,8 @@ extends Node3D
 
 const SCHLEIFE := 15.0
 const TITEL := ["SCHACHT 09", "ZECHENKOLONIE", "GLÜCK AUF"]
+## Programm je Mk (Wandel): Akt II die Spätvorstellung, ab Akt III die letzte.
+const TITEL_MK := [TITEL, ["SPÄTVORSTELLUNG", "DIE SCHICHT HÄLT", "GLÜCK AUF"], ["LETZTE VORSTELLUNG", "ES WÄCHST", "GLÜCK AB"]]
 
 const BILD := """
 shader_type spatial;
@@ -42,6 +44,7 @@ var schein: Light3D          ## Widerschein vor der Leinwand
 var _zeit := 0.0
 var _grund_licht := 0.0
 var _grund_schein := 0.0
+var titel: Array = TITEL
 var _masz := 1.0           ## Schilder.gestalten setzt die Schriftgröße um: Maßstab für pixel_size
 
 
@@ -73,6 +76,11 @@ func bauen(breite: float, hoehe: float, ebene: int) -> Kinoleinwand:
 	return self
 
 
+## Programm des Akts (Wandel.gewandelt).
+func titel_fuer(akt: int) -> void:
+	titel = TITEL_MK[Akte.mk(akt) - 1]
+
+
 func _ready() -> void:
 	if licht:
 		_grund_licht = licht.light_energy
@@ -90,8 +98,8 @@ func _process(delta: float) -> void:
 		schrift.pixel_size = 0.03 * _masz
 		schrift.modulate = Color(0.08, 0.07, 0.06, 0.95)
 	else:
-		var i := clampi(int((_zeit - 9.0) / 2.0), 0, TITEL.size() - 1)
-		schrift.text = TITEL[i]
+		var i := clampi(int((_zeit - 9.0) / 2.0), 0, titel.size() - 1)
+		schrift.text = titel[i]
 		schrift.pixel_size = 0.011 * _masz
 		schrift.modulate = Color(0.95, 0.9, 0.78, 0.9)
 	var bild_nr := int(_zeit * 18.0)

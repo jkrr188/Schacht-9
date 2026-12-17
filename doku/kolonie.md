@@ -68,7 +68,28 @@ Jeder Akt endet mit der Bosswelle. Zahlen und Regeln ohne Szene stehen in `Akte`
   bis)`, `licht(lampe, farben, energien)`, `stoff(stoff, farben, staerken)` und `text(label, texte, farben)`, je Mk ein
   Eintrag. Der Schichtwechsel ruft `akt_setzen`, wenn das Tor aufgeht. Lampen am Netz stellt `Beleuchtung.umstellen` um.
   Was erst später erscheint, hat keine Kollision.
+  `licht_faktor` rechnet mit der Grundhelligkeit des Netzes (`Beleuchtung.energie_von`, nach der Lichtstimmung), `stoff`
+  ohne Stärken färbt nur um (Glas der Laternen, Lichterketten), ein geteilter Stoff wird nur einmal angemeldet.
 - Sichtkontrolle: `foto.gd szene=kolonie hell=0.5 hud=0 mk=2|3 "ansichten=sued:7:-43:0:-8:12;leiter:2.6:-46.5:90:2:12"`.
+
+## Die Kolonie kippt
+
+Nicht nur die Armory, die ganze Kolonie wandelt sich mit dem Akt (Baukasten in `Koloniebau`, Abschnitt „Wandel“):
+
+- **Akt I** warm: Fenster, Laternen, Fülllicht und Lichterketten wie gebaut.
+- **Akt II** Brand und Notlicht: Fenster, Auslagen, Laternen, Fülllicht und Ketten kippen ins Rot (`MK_*`), Rundumleuchten
+  (`_rotlicht`) über der Durchfahrt zur Kneipe, an der Nordwand der Straße und am Werkschutz, der Gruß über dem Zeichen 09
+  heißt „SCHICHT HÄLT“, die Kino-Reklame „SPÄTVORSTELLUNG“. Die **Kneipe brennt** (`Kneipe._brennt`): drei `Brand`-Herde
+  (`kolonie/brand.gd`: Würfelflammen, Rauch, Funken, flackernder Schein ohne Netz, Knistern `Klang.kolonie("brand")`), wer
+  hineinläuft, verliert `Brand.SCHADEN` Leben je Sekunde, Zombies `ZOMBIE_ANTEIL` ihres Lebens je Sekunde ohne Punkte (in
+  den Brand locken lohnt). Rauch hängt unter der Decke. Erste Kristallkeime in Rinnen und Ecken, Kerzen vor der Heiligen.
+- **Akt III** Kristall: alles Licht kippt ins Violett (`VIOLETT`), Kristall bricht mannshoch durchs Pflaster und aus den
+  Wänden (`_kristallbruch`: Risse, Büschel, eigener Schein ohne Netz), die Kapelle wird zum Kristallaltar, die Kneipe ist
+  ausgebrannt (Glut-Herde ohne Schaden, Ruß), aus der Kegelbahn wächst Kristall, das Beet im Hinterhof wuchert. Kino:
+  „LETZTE VORSTELLUNG“ (`Kinoleinwand.titel_fuer` am Signal `Wandel.gewandelt`), Gruß „ES WÄCHST“.
+- Was später erscheint, legt `_ab_akt(ab, bis, baue)` an (alle neuen Kinder der Map, ohne Kollision). Klänge in
+  `klang/kolonieklang.gd` (`backen.gd -- kolonie`).
+- Sichtkontrolle: `foto.gd szene=kolonie hell=0.5 hud=0 mk=1|2|3 "ansichten=strasse:0:-6:0:-4:12;strasse2:0:-36:180:-4:12;kapelle:13.5:-11.2:-90:-3:12;feuer:-13:-14:60:-14:12;hof:-20:5:130:-10:12"`.
 
 ## Stolperfallen
 
@@ -81,7 +102,7 @@ Jeder Akt endet mit der Bosswelle. Zahlen und Regeln ohne Szene stehen in `Akte`
 
 - Test: `teste_kolonie_allein` in `test_ablauf.gd` (eigener Plan, Einstiege und Rohrpost auf dem Netz, Börse mit Spielsaal,
   danach gilt wieder der alte Bunker; Schichtwechsel mit Einlass, Hereinholen, Karte, Umschmelzen und Glocke über
-  `_teste_schichtwechsel`, Tests würfeln mit `wurf_fest`). Einzeln: `… -- nur=kolonie_allein`. Zahlen: `teste_akte` in
+  `_teste_schichtwechsel`, Tests würfeln mit `wurf_fest`; Brand, Glut, Kino und Violett über `_teste_kolonie_kippt`). Einzeln: `… -- nur=kolonie_allein`. Zahlen: `teste_akte` in
   `test_logik.gd`.
 - Schichtwechsel im Bild: `foto.gd szene=kolonie hell=0.8 hud=0 schichtwechsel=tafel|schmelze|gestell|halle`.
 - Fotos: `foto.gd szene=kolonie hell=0.5 hud=0 "ansichten=strasse:0:-6:0:-3:12;platz:10:-11:-90:2:12;kneipe:-11:-16:90:-8:12;kino:24:22:0:-3:12"`.

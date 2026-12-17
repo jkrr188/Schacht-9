@@ -228,6 +228,21 @@ static func saal(art: String) -> AudioStream:
 
 ## Aufgewertete Zeche-Räume (Zecheklang.ARTEN), gebacken; fehlt die Datei, wird der Klang hier gerechnet. Schleifen
 ## (Zecheklang.SCHLEIFEN) laufen rund.
+## Kolonie (Kolonieklang.ARTEN), gebacken; Schleifen laufen rund.
+static func kolonie(art: String) -> AudioStream:
+	var schluessel := StringName("kolonie_" + art)
+	if not _cache.has(schluessel):
+		var datei := datei_unter(Kolonieklang.pfad(art)) as AudioStreamWAV
+		var strom: AudioStreamWAV = datei if datei != null else Kolonieklang.rechnen(art)
+		if art in Kolonieklang.SCHLEIFEN:
+			strom = strom.duplicate()
+			strom.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			strom.loop_begin = 0
+			strom.loop_end = int(float(Kolonieklang.ARTEN[art]) * strom.mix_rate)
+		_cache[schluessel] = strom
+	return _cache[schluessel]
+
+
 static func zeche(art: String) -> AudioStream:
 	var schluessel := StringName("zeche_" + art)
 	if not _cache.has(schluessel):
