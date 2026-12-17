@@ -42,9 +42,9 @@ const RAEUME_ROH := [
 	{"name": "lichtspiele", "bereich": BunkerPlan.FUNK, "etage": 1, "rechteck": Rect2(12, 0, 16, 18), "hoehe": 6.0, "boden": "teppich"},
 	# Depot (die alte Wagenhalle) und das Rüstwerk der Grubenwehr im Norden
 	{"name": "wagenhalle", "bereich": BunkerPlan.WAGENHALLE, "etage": 1, "rechteck": Rect2(-32, -44, 30, 16), "hoehe": 9.0, "boden": "ziegel"},
-	{"name": "gang_wehr_wagen", "bereich": BunkerPlan.GRUBENWEHR, "etage": 1, "rechteck": Rect2(-2, -42, 1, 3), "hoehe": 3.4, "boden": "fliesen", "gang": true, "linien": false},
-	{"name": "grubenwehr", "bereich": BunkerPlan.GRUBENWEHR, "etage": 1, "rechteck": Rect2(-1, -44, 12, 14), "hoehe": 5.0, "boden": "fliesen"},
-	{"name": "gang_grubenwehr", "bereich": BunkerPlan.GRUBENWEHR, "etage": 1, "rechteck": Rect2(2, -30, 3, 2), "hoehe": 3.4, "boden": "fliesen", "gang": true, "linien": false},
+	{"name": "gang_wehr_wagen", "bereich": BunkerPlan.GRUBENWEHR, "etage": 1, "rechteck": Rect2(-2, -42, 1, 3), "hoehe": 3.4, "boden": "riffel", "gang": true, "linien": false},
+	{"name": "grubenwehr", "bereich": BunkerPlan.GRUBENWEHR, "etage": 1, "rechteck": Rect2(-1, -44, 12, 14), "hoehe": 5.0, "boden": "riffel"},
+	{"name": "gang_grubenwehr", "bereich": BunkerPlan.GRUBENWEHR, "etage": 1, "rechteck": Rect2(2, -30, 3, 2), "hoehe": 3.4, "boden": "riffel", "gang": true, "linien": false},
 	# Werkschutz und Waffenkammer im Nordosten (wie in der Zeche)
 	{"name": "werkschutz", "bereich": BunkerPlan.WERKSCHUTZ, "etage": 1, "rechteck": Rect2(12, -34, 18, 18), "hoehe": 4.6, "boden": "werk"},
 	{"name": "gang_werkschutz_sued", "bereich": BunkerPlan.WERKSCHUTZ, "etage": 1, "rechteck": Rect2(24, -16, 3, 2), "hoehe": 3.6, "boden": "werk", "gang": true, "linien": false},
@@ -107,7 +107,7 @@ const EINSTIEGE_ROH := [
 ## Namen der Bereiche in der Kolonie (die übrigen Bereiche gibt es hier nicht)
 const UMBENANNT := {BunkerPlan.HAENGEBANK: "Bahnhof", BunkerPlan.LOHNHALLE: "Barbarastraße", BunkerPlan.LEITSTAND: "Marktplatz",
 	BunkerPlan.ARCHIV: "Hintergasse", BunkerPlan.FUNK: "Lichtspiele", BunkerPlan.LUEFTUNG: "Lüfterhaus", BunkerPlan.WAGENHALLE: "Depot",
-	BunkerPlan.GRUBENWEHR: "Rüstwerk"}
+	BunkerPlan.GRUBENWEHR: "Armory 09"}
 
 
 static func namen() -> Array:

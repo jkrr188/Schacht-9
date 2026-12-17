@@ -55,6 +55,21 @@ Jeder Akt endet mit der Bosswelle. Zahlen und Regeln ohne Szene stehen in `Akte`
 - Die Zielleiste zeigt Schicht, Einlass mit Countdown und die Schritte im Schichtwechsel (`Grubenplan._kolonie`).
 - Modelle `schichttafel` und `umschmelze` in `blender/bunker/kolonie.py`.
 
+## Armory 09 und der Wandel
+
+- Das Rüstwerk der Kolonie ist die **Armory 09** (`kolonie/armory.gd`, `Armory09` erbt `Grubenwehr`): geschwärzter Stahl
+  statt weißer Kacheln (Stil in `Bunker._stil`, nur mit `BunkerPlan.kolonie`), Riffelblech am Boden. Rüstwerk, Schmelze,
+  Mutationspult, Meisterstücke und Prüfstand bleiben. Neu sind das Stimmwerk (Resonanzkammer, Stufe I–III) auf einer Bühne
+  in der Südostecke, die Mk-Leiter an der Westwand (`armory_mkleiter`), der Schriftzug über den Meisterstücken
+  (`armory_schild`) und das Zeichen 09 an der Ostwand.
+- Mk I (Akt I) in Bernstein: Das Rüstwerk ist versiegelt. Mk II (Akt II) in Schmiedeglut: Rüstwerk bis VII, dazu
+  Rundumleuchten. Mk III (ab Akt III) in Kristallviolett: bis X, Kristalle brechen aus Ecken und Boden.
+- Der **Wandel** (`kolonie/wandel.gd`, `bunker.anker.wandel`) hält fest, was sich mit dem Akt ändert: `sichtbar(knoten, ab,
+  bis)`, `licht(lampe, farben, energien)`, `stoff(stoff, farben, staerken)` und `text(label, texte, farben)`, je Mk ein
+  Eintrag. Der Schichtwechsel ruft `akt_setzen`, wenn das Tor aufgeht. Lampen am Netz stellt `Beleuchtung.umstellen` um.
+  Was erst später erscheint, hat keine Kollision.
+- Sichtkontrolle: `foto.gd szene=kolonie hell=0.5 hud=0 mk=2|3 "ansichten=sued:7:-43:0:-8:12;leiter:2.6:-46.5:90:2:12"`.
+
 ## Stolperfallen
 
 - Räume, die sich berühren, bekommen über die ganze gemeinsame Kante einen Durchgang: Häuser stehen darum mit Abstand,

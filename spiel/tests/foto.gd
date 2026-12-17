@@ -593,6 +593,11 @@ func _init() -> void:
 		for ebene in szene.find_children("*", "CanvasLayer", true, false):
 			(ebene as CanvasLayer).visible = false
 		spieler.waffe.visible = false
+	if wahl.has("mk") and szene is Bunker and (szene as Bunker).anker.get("wandel") != null:
+		# Wandel der Kolonie (kolonie/wandel.gd): mk=2|3 zeigt den Akt, z. B. die Armory 09 als Mk II bzw. Mk III
+		((szene as Bunker).anker.wandel as Wandel).akt_setzen(int(wahl.mk))
+		for i in 4:
+			await process_frame
 	if wahl.has("hell"):
 		# Arbeitslicht nur für die Sichtkontrolle der Formen (Xvfb zeigt die Grube sonst fast schwarz)
 		for we in szene.find_children("*", "WorldEnvironment", true, false):
