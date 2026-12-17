@@ -82,6 +82,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_finale_allein()
 	Engine.time_scale = 1.0
+	await teste_kolonie_allein()
+	Engine.time_scale = 1.0
 	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
@@ -1282,6 +1284,51 @@ func teste_quest_allein() -> void:
 	for k in b.find_children("*", "AudioStreamPlayer3D", true, false):
 		(k as AudioStreamPlayer3D).stop()
 	await warte(0.2)
+
+
+## Zechenkolonie (maps/bunker/kolonie/): eigener Plan auf einer Etage, Einstiege und Rohrpost auf dem Netz, Bajos Börse
+## mit Spielsaal; danach gilt wieder der alte Bunker (… -- nur=kolonie_allein).
+func teste_kolonie_allein() -> void:
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file(Steuerung.KOLONIE)
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null and b.kolonie and BunkerPlan.kolonie, "Zechenkolonie lädt mit eigenem Plan")
+	if b == null:
+		return
+	await warte_bis(b.navigation_bereit, 60.0)
+	await warte(0.5)
+	pruefe(not BunkerPlan.raum("strasse").is_empty() and BunkerPlan.raum("ruestkammer").is_empty() and BunkerPlan.raum("kaue").is_empty(),
+		"die Kolonie hat ihre Räume, nicht die des alten Bunkers")
+	pruefe(BunkerPlan.RAEUME.all(func(r: Dictionary): return int(r.etage) == 1), "alles auf einer Etage")
+	pruefe(BunkerPlan.NAMEN[BunkerPlan.LOHNHALLE] == "Barbarastraße" and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Bahnhof", "Bereiche heißen nach der Kolonie")
+	pruefe(b.licht.strom, "die Kolonie hat von Anfang an Strom")
+	pruefe(b.resonanzkammer == null and b.chor != null and b.chor.schlaeft(), "keine Grube, die Geschichte schläft")
+	var karte := b.get_world_3d().navigation_map
+	await warte_bis(func(): return NavigationServer3D.map_get_closest_point_owner(karte, BunkerPlan.START) != RID(), 30.0)
+	var fern := []
+	for e: Dictionary in BunkerPlan.EINSTIEGE:
+		var vor: Vector3 = e.ort + e.get("blick", Vector3.ZERO) * 1.2
+		if NavigationServer3D.map_get_closest_point(karte, vor).distance_to(vor) > 1.0:
+			fern.append(str(e.ort))
+	pruefe(fern.is_empty(), "jeder Einstieg mündet aufs Netz (%s)" % ", ".join(fern))
+	var stationen := b.rohrpost.stationen if b.rohrpost else []
+	pruefe(stationen.size() == 4 and stationen.all(func(st: Node3D):
+		return NavigationServer3D.map_get_closest_point(karte, st.global_position).distance_to(st.global_position) < 1.5),
+		"vier Rohrpost-Stationen, alle erreichbar")
+	var n := b.nebenraeume
+	pruefe(n != null and n.boerse != null and n.boerse.saal != null and n.boerse.saal.poker != null, "Bajos Börse mit Spielsaal und Pokertisch")
+	var plan := _grubenplan(b)
+	if plan:
+		plan.rest = 0.0
+		plan._process(0.0)
+		pruefe(plan.kapitel == "ZECHENKOLONIE", "Zielleiste zeigt die Kolonie (%s)" % plan.kapitel)
+	b.queue_free()
+	await process_frame
+	BunkerPlan.plan_setzen(false)
+	pruefe(not BunkerPlan.raum("kaue").is_empty() and BunkerPlan.raum("strasse").is_empty() and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Hängebank",
+		"danach gilt wieder der alte Bunker")
 
 
 ## Finale der Geschichte „Der Chor“ (Kapitel 4): Ader im Krater, Wahl an der Haspel, Ausfahrt, Ende „Die Grube
@@ -6712,7 +6759,7 @@ func teste_menue() -> void:
 		return
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
-	pruefe(m.eintraege.size() == 5, "Bunker, Run, Geisterschicht, Grube und Schießstand zur Wahl")
+	pruefe(m.eintraege.size() == 6, "Bunker, Zechenkolonie, Run, Geisterschicht, Grube und Schießstand zur Wahl")
 	var tonspur := root.get_node_or_null("Tonspur") as Musik
 	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
 		"im Hauptmenü läuft das Thema")
@@ -6767,7 +6814,7 @@ func teste_menue() -> void:
 	while Steuerung.startwaffe != "pumpgun":
 		m.waffe_waehlen(1)
 	Steuerung.modus = Steuerung.RUN
-	m.eintraege[3].pressed.emit()
+	m.eintraege[4].pressed.emit()
 	pruefe(Steuerung.modus == Steuerung.WELLEN, "Maps außer dem Run setzen den Modus zurück")
 	pruefe(m.startet and current_scene == m, "Map-Wahl blendet erst ab, dann wechselt die Map")
 	await warte_bis(func(): return current_scene is Grube and current_scene.is_node_ready(), 20.0)

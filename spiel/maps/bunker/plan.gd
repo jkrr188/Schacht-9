@@ -58,7 +58,7 @@ enum { EINGANG, BRECHER, KAUE, STIMMLABOR, TURBINE, REAKTOR, WERKSTATT, HAENGEBA
 	EMPFANG, KONFERENZ, SALON, BIBLIOTHEK, SPEISESAAL, DIREKTION, GEMAECHER, PRIVATLABOR,
 	LOHNHALLE, WAGENHALLE, WERKSCHUTZ, GRUBENWEHR }
 
-const NAMEN := ["Schachthalle", "Brecherhalle", "Kaue", "Stimmlabor", "Turbinenhalle", "Kristallreaktor", "Rüstkammer",
+const NAMEN_BUNKER := ["Schachthalle", "Brecherhalle", "Kaue", "Stimmlabor", "Turbinenhalle", "Kristallreaktor", "Rüstkammer",
 	"Hängebank", "Grubenwarte", "Markscheiderei", "Lazarett", "Alter Stollen", "Kristallkrater", "Fernmeldezentrale", "Wetterwarte",
 	"Waffenkammer", "Empfangshalle", "Konferenzsaal", "Salon", "Bibliothek", "Speisesaal", "Direktion", "Privatgemächer",
 	"Privatlabor", "Lohnhalle", "Wagenhalle", "Werkschutz", "Grubenwehr"]
@@ -265,7 +265,7 @@ const RAEUME_ROH := [
 ## und die obere Etage kosten deutlich mehr, die Waffenkammer am meisten (und braucht dazu SICHERUNGEN).
 ## Die Balkone zum Krater (Schachthalle, Kaue, Reaktor) haben kein Schott: Man sieht hinein, kommt aber nur mit der
 ## Seilbahn hinüber. Der Krater gilt erst als offen, wenn das Schott im Stimmlabor auf ist.
-const SCHOTTE := [
+const SCHOTTE_BUNKER := [
 	{"von": EINGANG, "nach": BRECHER, "kosten": 750},
 	{"von": EINGANG, "nach": KAUE, "kosten": 750},
 	{"von": EINGANG, "nach": WERKSTATT, "kosten": 1000},
@@ -313,7 +313,7 @@ const SICHERUNGEN := 3
 ## Förderkorb: was die Instandsetzung kostet (danach fährt er kostenlos zwischen den Etagen)
 const FOERDERKORB_KOSTEN := 3000
 ## Bereiche, in denen der Förderkorb hält, von unten nach oben (der Schacht verbindet je zwei übereinander)
-const KORB_HALTE := [EINGANG, HAENGEBANK, EMPFANG]
+const KORB_BUNKER := [EINGANG, HAENGEBANK, EMPFANG]
 
 ## art: schacht = Lüftungsschacht unten in der Wand, rohr = großes Rohr, gitter = Bodengitter, spalt = Riss im Fels.
 ## ort liegt auf der Wandlinie (bzw. im Boden), blick zeigt in den Raum.
@@ -403,6 +403,15 @@ const EINSTIEGE_ROH := [
 ]
 
 
+## Welcher Grundriss gilt: der Bunker mit drei Etagen oder die Zechenkolonie (maps/bunker/kolonie/, eine Etage mit
+## Bauplätzen). Bunker._ready schaltet um (plan_setzen); alles Folgende wird dann neu ausgerechnet.
+static var kolonie := false
+## Namen der Bereiche (in der Kolonie heißen die Bereiche der Zeche anders, KoloniePlan.NAMEN)
+static var NAMEN: Array = NAMEN_BUNKER
+## Schotte zwischen Bereichen: von, nach, kosten
+static var SCHOTTE: Array = SCHOTTE_BUNKER
+## Bereiche, in denen der Förderkorb hält, von unten nach oben (der Schacht verbindet je zwei übereinander)
+static var KORB_HALTE: Array = KORB_BUNKER
 static var START: Vector3 = strecken(START_ROH)
 static var SCHACHT: Vector3 = strecken(SCHACHT_ROH)
 static var RAEUME: Array[Dictionary] = _raeume()
@@ -411,6 +420,31 @@ static var PLAETZE: Dictionary = _plaetze()
 ## Nachbarn je Bereich und Schritte zwischen je zwei Bereichen (nachbarn(), abstand()); für den Raumschlaf
 static var NACHBARN: Dictionary = _nachbarn()
 static var _ABSTAENDE: Dictionary = _abstaende()
+
+
+## Schaltet auf den Grundriss der Kolonie (k = true) oder des Bunkers und rechnet Räume, Einstiege, Nachbarn neu.
+static func plan_setzen(k: bool) -> void:
+	kolonie = k
+	NAMEN = _kp().namen() if k else NAMEN_BUNKER
+	SCHOTTE = _kp().schotte() if k else SCHOTTE_BUNKER
+	KORB_HALTE = [] if k else KORB_BUNKER
+	RAEUME = _raeume()
+	START = strecken(_kp().start_roh(), 1) if k else strecken(START_ROH)
+	EINSTIEGE = _einstiege()
+	PLAETZE = _plaetze()
+	NACHBARN = _nachbarn()
+	_ABSTAENDE = _abstaende()
+
+
+## Rohmaß der Räume im gültigen Grundriss
+## Grundriss der Kolonie (kolonie/kolonieplan.gd), erst zur Laufzeit geladen: KoloniePlan nennt die Bereiche dieser
+## Klasse, ein Verweis zurück hinge im Kreis.
+static func _kp() -> GDScript:
+	return load("res://maps/bunker/kolonie/kolonieplan.gd")
+
+
+static func _roh() -> Array:
+	return _kp().raeume_roh() if kolonie else RAEUME_ROH
 
 
 ## Punkt aus dem Rohmaß in Spielkoordinaten: x und z wachsen um SKALA, y bleibt. Liegt eine Koordinate nah an einer
@@ -427,7 +461,7 @@ static func etage_von(y: float) -> int:
 
 ## Etage, auf der ein Bereich liegt (nach seinem ersten Raum).
 static func etage_des_bereichs(bereich: int) -> int:
-	for raum in RAEUME_ROH:
+	for raum in _roh():
 		if raum.bereich == bereich:
 			return int(raum.get("etage", 0))
 	return 0
@@ -436,7 +470,7 @@ static func etage_des_bereichs(bereich: int) -> int:
 static func _strecke(c: float, ist_x: bool, etage := 0) -> float:
 	var beste := INF
 	var linie := 0.0
-	for raum in RAEUME_ROH:
+	for raum in _roh():
 		if int(raum.get("etage", 0)) != etage or not raum.get("linien", true):
 			continue
 		var r: Rect2 = raum.rechteck
@@ -452,7 +486,7 @@ static func _strecke(c: float, ist_x: bool, etage := 0) -> float:
 
 static func _raeume() -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
-	for roh in RAEUME_ROH:
+	for roh in _roh():
 		var raum: Dictionary = roh.duplicate()
 		var r: Rect2 = roh.rechteck
 		raum.rechteck = Rect2(r.position * SKALA, r.size * SKALA)
@@ -476,7 +510,7 @@ static func _loch_mitte(roh: Vector2) -> Vector2:
 
 static func _einstiege() -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
-	for roh in EINSTIEGE_ROH:
+	for roh in (_kp().einstiege_roh() if kolonie else EINSTIEGE_ROH):
 		var e: Dictionary = roh.duplicate()
 		if roh.has("krater"):
 			e.ort = steg_punkt(roh.krater, 1.0)
