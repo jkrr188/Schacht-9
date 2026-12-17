@@ -35,6 +35,26 @@ jede Partie neu.
   Parkbank, Marktstand, Kapelle, Barbara, Zeichen 09, Kneipentheke, Kegelbahn, Kinosessel, Kinobühne, Projektor,
   Taubenschlag, Waschkessel). Fenster leuchten über `leucht-fenster` (je Haus umfärbbar: warm, hell, fernseh, dunkel).
 
+## Akte und Schichtwechsel
+
+Eine Partie hat Akte (Schichten) zu je fünf Wellen: Früh-, Mittag-, Nacht- und Ewige Schicht, danach endlos weiter.
+Jeder Akt endet mit der Bosswelle. Zahlen und Regeln ohne Szene stehen in `Akte` (`modi/wellen/akte.gd`).
+
+- Nach der Bosswelle läutet Bajo (`Schichtwechsel.einlass`, `bunker.schichtwechsel`): Die Regie hält an (`Regie.halt`),
+  und die Toruhr der Börse steht offen. Wer in `Akte.EINLASS` Sekunden nicht in der Börse ist, den holt Bajo mit dem
+  Lastenaufzug herein. Dann ist dicht (`dichtmachen`): Kein Ausgang führt hinaus (`Nebenraeume._ausgang_frei`).
+- Drinnen, zwischen Ankunft und Grube (`Schichtbau`, Anker `schichtstand`, Bild `Schichtstand`), steht die
+  **Schichttafel** mit drei **Umbaukarten** (`Akte.KARTEN`, je Segen und Fluch für den ganzen nächsten Akt). Daneben
+  steht die **Umschmelze**: Einmal je Schichtwechsel schmilzt man die Waffe in der Hand auf eine von drei Waffen am Gestell
+  um. Die neue Waffe behält Resonanz und etwa 80 % der Rohkristalle (`Akte.umschmelzen`: X wird IX), die Mutationen
+  wählt man neu. Pokern, Wetten, Bar und Stuhl gehen wie immer.
+- Die **Schichtglocke** (oder `Akte.RUHE_MAX`) öffnet das Tor (`tor_auf`): Der nächste Akt beginnt mit der gewählten
+  Karte, ohne Wahl würfelt Bajo eine. Die Karte wirkt nur über Stellschrauben: `Konto.faktor`, `Schichtwerk.fund_faktor`,
+  `Regie.pause_faktor`, `Schichtwechsel.zombie_werte` (über `Regie.chor_werte`), Anzahl in `_welle_beginnt`, Bosskern in
+  `_boss_besiegt`. Das Rüstwerk baut je Akt höher (`Ruestwerk.bis_stufe`, `Akte.RUESTWERK_BIS`: III, VII, X).
+- Die Zielleiste zeigt Schicht, Einlass mit Countdown und die Schritte im Schichtwechsel (`Grubenplan._kolonie`).
+- Modelle `schichttafel` und `umschmelze` in `blender/bunker/kolonie.py`.
+
 ## Stolperfallen
 
 - Räume, die sich berühren, bekommen über die ganze gemeinsame Kante einen Durchgang: Häuser stehen darum mit Abstand,
@@ -45,5 +65,8 @@ jede Partie neu.
 ## Prüfen
 
 - Test: `teste_kolonie_allein` in `test_ablauf.gd` (eigener Plan, Einstiege und Rohrpost auf dem Netz, Börse mit Spielsaal,
-  danach gilt wieder der alte Bunker). Einzeln: `… -- nur=kolonie_allein`.
+  danach gilt wieder der alte Bunker; Schichtwechsel mit Einlass, Hereinholen, Karte, Umschmelzen und Glocke über
+  `_teste_schichtwechsel`, Tests würfeln mit `wurf_fest`). Einzeln: `… -- nur=kolonie_allein`. Zahlen: `teste_akte` in
+  `test_logik.gd`.
+- Schichtwechsel im Bild: `foto.gd szene=kolonie hell=0.8 hud=0 schichtwechsel=tafel|schmelze|gestell|halle`.
 - Fotos: `foto.gd szene=kolonie hell=0.5 hud=0 "ansichten=strasse:0:-6:0:-3:12;platz:10:-11:-90:2:12;kneipe:-11:-16:90:-8:12;kino:24:22:0:-3:12"`.

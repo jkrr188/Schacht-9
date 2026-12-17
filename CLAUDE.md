@@ -41,6 +41,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Kolonie.alles()`, gemeinsamer Baukasten `Koloniebau`, Modelle `blender/bunker/kolonie.py`. Was nur im alten Bunker
   existiert (Grube, Chefetage, Funk, Leitsystem), fragt `BunkerPlan.kolonie` bzw. prüft auf null. Einzeltest
   `nur=kolonie_allein`, Fotos `foto.gd szene=kolonie hell=0.5 hud=0`.
+  Akte zu je fünf Wellen (`Akte`, `modi/wellen/akte.gd`): Nach der Bosswelle macht Bajo die Börse dicht
+  (`Schichtwechsel`, `bunker.schichtwechsel`, Abschnitt in `doku/kolonie.md`): Umbaukarten, Umschmelze, Schichtglocke.
+  Karten wirken nur über Stellschrauben (`Konto.faktor`, `Schichtwerk.fund_faktor`, `Regie.halt`/`pause_faktor`,
+  `Ruestwerk.bis_stufe`). Sichtkontrolle `foto.gd szene=kolonie schichtwechsel=tafel|schmelze|gestell`.
 - Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,
   je Raum eine Mechanik als Node ohne Ort (schläft nicht mit dem Raum; Modelle und Kaufpunkte im Raum schon):
   `Grubensteuerung` (Grubenwarte: Wahlschalter, Lampen am Grubenbild, Wettertüren über `Zombie.bremse`, Schlagwetter),

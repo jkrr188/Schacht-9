@@ -74,6 +74,7 @@ void fragment() {
 var kauf: Ruestkauf
 var fluss: ShaderMaterial          ## flüssiger Kristall: auch für Bodenrinne und Schmelze (rinne_setzen)
 var beschaeftigt := false
+var bis_stufe := Waffenleiter.STUFEN ## Stellschraube: bis zu dieser Stufe baut das Rüstwerk (Akte der Kolonie)
 var stufe_laeuft := 0
 var dunkel := 0                    ## so oft ist das Netz eingebrochen (Tests)
 var strom_da: Callable             ## gibt true zurück, wenn Strom da ist; ungesetzt = immer
@@ -294,6 +295,8 @@ func hindernis_fuer(w: Waffe) -> String:
 		return "Erst am Stimmwerk bis Stufe III stimmen"
 	if w.stufe >= Waffenleiter.STUFEN:
 		return "Schon höchste Stufe"
+	if w.stufe >= bis_stufe:
+		return "Mehr erst im nächsten Akt"
 	if w.in_kammer:
 		return "Liegt schon im Rüstwerk"
 	return ""

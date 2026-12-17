@@ -387,6 +387,26 @@ func _kolonie() -> void:
 	var n := b.nebenraeume
 	var unten: bool = ort.y < float(BunkerPlan.raum("markt").y) - 0.5
 	titel = txt("Überleben · Welle %d", "Survive · wave %d") % b.regie.welle
+	var w := b.schichtwechsel
+	if w != null:
+		kapitel = "%s · %s %s" % [txt("ZECHENKOLONIE", "MINERS' COLONY"), txt("SCHICHT", "SHIFT"), Akte.roemisch(w.akt)]
+		if w.phase == Schichtwechsel.Phase.EINLASS:
+			# Bajo läutet: rein in die Börse, bevor er einen holt
+			kapitel = txt("SCHICHTWECHSEL", "SHIFT CHANGE")
+			titel = txt("Ab in Bajos Börse · %d s", "Into Bajo's exchange · %d s") % ceili(w.rest)
+			if unten and n.einlass:
+				ziel = n.einlass.global_position
+				_weg(BunkerPlan.HAENGEBANK)
+			return
+		if w.phase == Schichtwechsel.Phase.DICHT and w.stand:
+			kapitel = txt("SCHICHTWECHSEL", "SHIFT CHANGE")
+			titel = txt("Bajo hat dichtgemacht", "Bajo has shut up shop")
+			hinweis = txt("Umrüsten, pokern, dann die Schichtglocke", "Gear up, play cards, then ring the shift bell")
+			schritte = [[txt("Umbaukarte wählen", "Choose a rebuild card"), FERTIG if w.wahl >= 0 else JETZT],
+				[txt("Waffe umschmelzen (freiwillig)", "Remelt your weapon (optional)"), FERTIG if w.geschmolzen else OFFEN],
+				[txt("Schichtglocke läuten · %d s", "Ring the shift bell · %d s") % ceili(w.rest), JETZT if w.wahl >= 0 else OFFEN]]
+			ziel = w.stand.glocke.global_position if w.wahl >= 0 else w.stand.kartenpunkte[0].global_position
+			return
 	if unten and n.einlass and n.einlass.aktiv and not n.boerse.uhr.gesperrt():
 		hinweis = txt("Bajos Börse · Lastenaufzug im Bahnhof", "Bajo's exchange · freight lift at the station")
 		ziel = n.einlass.global_position

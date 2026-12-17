@@ -30,6 +30,7 @@ var strom_abfangen := false  ## der Stromhebel schaltet nicht selbst, sondern me
 var schicht: Schichtwerk     ## Marke und Ausbauten der Schicht in der Kristallgrube (schicht/schichtwerk.gd)
 var grusel: Grubengrusel     ## Lauernde, Schreckmomente, Ereignisse der Grube, Strom-Show (grusel/grubengrusel.gd)
 var quest: Questwerk         ## Geheimquest „Die letzte Schicht“ mit Obersteiger und Mutterader (quest/questwerk.gd)
+var schichtwechsel: Schichtwechsel   ## Akte und Schichtwechsel in Bajos Börse, nur in der Zechenkolonie (kolonie/schichtwechsel.gd)
 var chor: Chorwerk           ## Geschichte „Der Chor“: Chor-Pegel und Kapitel, nur im Wellenmodus (quest/chorwerk.gd)
 var verwaltung: Zechengrusel ## Verwaltungs-Grusel der Zeche: Telefone, Durchsagen, Fernschreiber, Kameras (grusel/)
 var einstiege: Array[Einstieg] = []
@@ -191,7 +192,10 @@ func _ready() -> void:
 	licht.strom_kommt.connect(_belichtung_fangen)
 	if kolonie:
 		licht.strom_an()   # die Kolonie hat keinen Hauptschalter: Laternen und Fenster brennen von Anfang an
-	if Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
+		if Steuerung.modus == Steuerung.WELLEN:
+			schichtwechsel = Schichtwechsel.new().einrichten(self)
+			add_child(schichtwechsel)
+	if not kolonie and Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)
 	else:
 		nebenraeume.start()
