@@ -45,6 +45,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (`Schichtwechsel`, `bunker.schichtwechsel`, Abschnitt in `doku/kolonie.md`): Umbaukarten, Umschmelze, Schichtglocke.
   Karten wirken nur über Stellschrauben (`Konto.faktor`, `Schichtwerk.fund_faktor`, `Regie.halt`/`pause_faktor`,
   `Ruestwerk.bis_stufe`). Sichtkontrolle `foto.gd szene=kolonie schichtwechsel=tafel|schmelze|gestell`.
+  Das Rüstwerk der Kolonie ist die Armory 09 (`kolonie/armory.gd`, erbt `Grubenwehr`, mit Stimmwerk I–III); was sich je
+  Akt ändert (Mk I–III), meldet ein Raum am `Wandel` an (`bunker.anker.wandel`: `sichtbar`, `licht`, `stoff`, `text`),
+  Fotos mit `foto.gd mk=2|3`.
 - Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,
   je Raum eine Mechanik als Node ohne Ort (schläft nicht mit dem Raum; Modelle und Kaufpunkte im Raum schon):
   `Grubensteuerung` (Grubenwarte: Wahlschalter, Lampen am Grubenbild, Wettertüren über `Zombie.bremse`, Schlagwetter),

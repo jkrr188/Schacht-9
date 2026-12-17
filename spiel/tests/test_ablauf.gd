@@ -1304,7 +1304,9 @@ func teste_kolonie_allein() -> void:
 	pruefe(BunkerPlan.RAEUME.all(func(r: Dictionary): return int(r.etage) == 1), "alles auf einer Etage")
 	pruefe(BunkerPlan.NAMEN[BunkerPlan.LOHNHALLE] == "Barbarastraße" and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Bahnhof", "Bereiche heißen nach der Kolonie")
 	pruefe(b.licht.strom, "die Kolonie hat von Anfang an Strom")
-	pruefe(b.resonanzkammer == null and b.chor != null and b.chor.schlaeft(), "keine Grube, die Geschichte schläft")
+	pruefe(b.chor != null and b.chor.schlaeft(), "die Geschichte schläft")
+	pruefe(b.resonanzkammer != null and b.anker.get("ruestwerk") != null and BunkerPlan.NAMEN[BunkerPlan.GRUBENWEHR] == "Armory 09",
+		"Armory 09: Stimmwerk (I–III) und Rüstwerk")
 	var karte := b.get_world_3d().navigation_map
 	await warte_bis(func(): return NavigationServer3D.map_get_closest_point_owner(karte, BunkerPlan.START) != RID(), 30.0)
 	var fern := []
@@ -1342,6 +1344,10 @@ func _teste_schichtwechsel(b: Bunker) -> void:
 	var sp := b.spieler
 	sp.gesundheit.wert = 1.0e9
 	w.wurf_fest = 2
+	var wandel: Wandel = b.anker.get("wandel")
+	var rw: Ruestwerk = b.anker.get("ruestwerk")
+	pruefe(wandel != null and wandel.akt == 1 and rw != null and rw.bis_stufe == 3, "erster Akt: Armory Mk I, das Rüstwerk ist versiegelt")
+	pruefe(_mk_teile(wandel, 2, false) and _mk_teile(wandel, 3, false), "Mk II und Mk III noch nicht zu sehen")
 	b.regie.welle_endet.emit(Akte.WELLEN_JE_AKT)
 	pruefe(w.phase == Schichtwechsel.Phase.EINLASS and b.regie.halt and w.angebot.size() == 3 and w.schmelz_angebot.size() == 3,
 		"nach der fünften Welle läutet Bajo: Einlass, Regie hält, drei Karten und drei Waffen")
@@ -1370,9 +1376,17 @@ func _teste_schichtwechsel(b: Bunker) -> void:
 		"die Glocke öffnet: zweiter Akt mit der gewählten Karte")
 	pruefe(is_equal_approx(b.konto.faktor, Akte.faktor(gewaehlt, "punkte")) and is_equal_approx(b.regie.pause_faktor, Akte.faktor(gewaehlt, "pause")),
 		"Segen und Fluch wirken (Punkte %.2f, Pause %.2f)" % [b.konto.faktor, b.regie.pause_faktor])
-	var rw: Ruestwerk = b.anker.get("ruestwerk")
-	pruefe(rw == null or rw.bis_stufe == 7, "im zweiten Akt baut das Rüstwerk bis VII")
+	pruefe(rw != null and rw.bis_stufe == 7, "im zweiten Akt baut das Rüstwerk bis VII")
+	pruefe(wandel != null and wandel.akt == 2 and _mk_teile(wandel, 2, true) and _mk_teile(wandel, 3, false), "die Armory steht als Mk II da")
 	pruefe(b.nebenraeume._ausgang_frei(sp, BunkerPlan.HAENGEBANK) == "", "das Tor ist wieder offen")
+
+
+## Sind alle Teile des Wandels, die ab diesem Akt erscheinen, sichtbar (an) bzw. alle unsichtbar?
+func _mk_teile(wandel: Wandel, ab: int, an: bool) -> bool:
+	if wandel == null:
+		return false
+	var teile := wandel._teile.filter(func(t: Dictionary): return t.art == "sichtbar" and int(t.ab) == ab)
+	return not teile.is_empty() and teile.all(func(t: Dictionary): return (t.knoten as Node3D).visible == an)
 
 
 ## Finale der Geschichte „Der Chor“ (Kapitel 4): Ader im Krater, Wahl an der Haspel, Ausfahrt, Ende „Die Grube

@@ -736,3 +736,60 @@ def umschmelze():
         for dx in (0.6, 1.1):
             m.rohr([(dx, 0.02, z + 0.03), (dx, -0.12, z + 0.08)], 0.012, MESSING, 6)
     m.fertig(verdeckung=0.55, weite=0.5, strahlen=24)
+
+
+# --- Armory 09 (Rüstwerk der Kolonie, maps/bunker/kolonie/armory.gd) --------------------------------------------------
+
+MK_LICHT = [Stoff("leucht-mk1", (1.0, 0.72, 0.36), 0.3, 0.0, 2.0, eigen=True),
+            Stoff("leucht-mk2", (1.0, 0.3, 0.12), 0.3, 0.0, 2.0, eigen=True),
+            Stoff("leucht-mk3", (0.55, 0.35, 1.0), 0.3, 0.0, 2.0, eigen=True)]
+ARMORY_LICHT = Stoff("leucht-armory", (1.0, 0.7, 0.35), 0.3, 0.0, 2.4, eigen=True)
+ROEHRENGLAS = Stoff("glas-roehre", (0.75, 0.82, 0.86), 0.05, 0.0, 0.0, 0.25)
+
+
+@modell
+def armory_mkleiter():
+    """Mk-Leiter der Armory 09 an der Wand (2,4 × 3,4 m, Front −y): drei Glasröhren mit glühendem Kern in einem
+    Stahlrahmen, je Röhre ein eigener Stoff (leucht-mk1 … mk3, Godot schaltet sie mit dem Akt), unten ein Sockel mit
+    Warnstreifen, oben ein Kopfschild für die Schrift, Kabel aus der Decke."""
+    m = Modell("armory_mkleiter")
+    y = -0.22
+    m.kasten((2.4, 0.08, 3.3), (0, -0.04, 0), STAHL_DUNKEL, 0.01, boden=True)
+    m.kasten((2.3, 0.44, 0.5), (0, -0.22, 0), GEHAEUSE_DUNKEL, 0.012, boden=True)
+    for i in range(7):
+        m.kasten((0.16, 0.02, 0.3), (-0.98 + i * 0.33, -0.445, 0.1), WARN, 0.0, dreh=(0, 35, 0), boden=True)
+    m.kasten((2.3, 0.02, 0.06), (0, -0.445, 0.44), SCHWARZ, 0.0, boden=True)
+    for i, x in enumerate((-0.72, 0.0, 0.72)):
+        m.zylinder(0.24, 0.08, (x, y, 0.5), STAHL, 24)
+        m.zylinder(0.2, 2.0, (x, y, 0.58), ROEHRENGLAS, 24)
+        m.zylinder(0.075, 1.94, (x, y, 0.61), MK_LICHT[i], 16)
+        for z in (0.95, 1.55, 2.15):
+            m.ring(0.205, 0.012, (x, y, z), STAHL, 24, 6)
+        m.zylinder(0.24, 0.1, (x, y, 2.58), STAHL, 24)
+        m.kasten((0.5, 0.05, 0.3), (x, -0.47, 0.12), STAHL_DUNKEL, 0.008, boden=True)   # Zahlenschild
+        m.rohr([(x, y, 2.68), (x, y, 2.95), (x * 0.4, -0.1, 3.25)], 0.025, SCHWARZ, 8)
+    for dx in (-1.16, 1.16):
+        m.kasten((0.1, 0.3, 3.3), (dx, -0.16, 0), STAHL, 0.01, boden=True)
+    m.kasten((2.4, 0.3, 0.42), (0, -0.16, 2.92), STAHL_DUNKEL, 0.012, boden=True)
+    m.kasten((2.0, 0.02, 0.06), (0, -0.315, 2.9), ARMORY_LICHT, 0.0, boden=True)
+    m.fertig(verdeckung=0.5, weite=0.5, strahlen=24)
+
+
+@modell
+def armory_schild():
+    """Grundplatte für den Schriftzug ARMORY 09 (5,6 × 1,1 m, an der Wand, Front −y): geschwärzter Stahl mit
+    genieteten Kanten, oben und unten je eine Lichtleiste (leucht-armory), links und rechts Warnfelder."""
+    m = Modell("armory_schild")
+    m.kasten((5.6, 0.1, 1.1), (0, -0.05, 0), STAHL_DUNKEL, 0.012, boden=True)
+    m.kasten((5.7, 0.14, 0.06), (0, -0.08, -0.03), STAHL, 0.006, boden=True)
+    m.kasten((5.7, 0.14, 0.06), (0, -0.08, 1.07), STAHL, 0.006, boden=True)
+    m.kasten((5.2, 0.03, 0.035), (0, -0.115, 0.08), ARMORY_LICHT, 0.0, boden=True)
+    m.kasten((5.2, 0.03, 0.035), (0, -0.115, 0.99), ARMORY_LICHT, 0.0, boden=True)
+    for dx in (-1, 1):
+        x = dx * 2.6
+        m.kasten((0.36, 0.11, 1.1), (x, -0.06, 0), SCHWARZ, 0.006, boden=True)
+        for i in range(4):
+            m.kasten((0.08, 0.02, 0.36), (x, -0.12, 0.12 + i * 0.24), WARN, 0.0, dreh=(0, 40 * dx, 0), boden=True)
+        for z in (0.15, 0.95):
+            m.kugel(0.025, (dx * 2.3, -0.105, z), STAHL, 8)
+    m.fertig(verdeckung=0.4, weite=0.4, strahlen=16)

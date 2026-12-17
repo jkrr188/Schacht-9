@@ -335,6 +335,19 @@ func _leuchte(name: String, ort: Vector3, drehung: float, farben: Dictionary) ->
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Lampe am Netz auf eine neue Grundhelligkeit und Farbe stellen (Wandel der Kolonie, kolonie/wandel.gd): Das Netz merkt
+## sich die neue Energie, sonst stellte die nächste Spannungsänderung die alte wieder her.
+func umstellen(l: Light3D, energie: float, farbe: Color) -> void:
+	l.light_color = farbe
+	for e in _netz:
+		if e.licht == l:
+			e.energie = energie
+			_setze(e, 1.0 if strom else float(e.get("rest", 0.0)))
+			return
+	l.light_energy = energie
+	l.visible = energie > 0.01
+
+
 ## Anteil 0 = aus, 1 = volle Helligkeit (mal der Spannung im Netz). Unsichtbare Lichter kosten nichts.
 func _setze(e: Dictionary, anteil: float) -> void:
 	_setze_roh(e, anteil * netz_faktor)

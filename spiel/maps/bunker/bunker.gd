@@ -267,6 +267,11 @@ func _umgebung() -> void:
 ## Wandgestaltung je Raum: Grundstoff, Sockel (Farbe oder Fliesen) und Höhe des Sockels.
 func _stil(raum: Dictionary) -> Dictionary:
 	var beton := Stoffe.beton(Color(0.42, 0.41, 0.39), 0.85, 0.35)
+	if BunkerPlan.kolonie and raum.name in ["grubenwehr", "gang_grubenwehr", "gang_wehr_wagen"]:
+		# Armory 09 der Kolonie (kolonie/armory.gd): geschwärzter Stahl, Riffelblech, warme Lichtfuge
+		return {"wand": Stoffe.paneel(Color(0.2, 0.205, 0.21), 1.2, 0.45, 0.3), "sockel": Stoffe.riffelblech(Color(0.1, 0.1, 0.1)),
+			"hoehe": 1.0, "streifen": true, "band": Color(0.95, 0.55, 0.1), "fuge": Color(1.0, 0.78, 0.52),
+			"rippe": Stoffe.metall(Color(0.09, 0.09, 0.095), 0.45, 0.35), "decke": Stoffe.paneel(Color(0.08, 0.08, 0.085), 1.2, 0.5, 0.3)}
 	match raum.name:
 		"eingang":      # Füllort: gekalktes Ziegelgewölbe, unten geteert
 			return {"wand": Stoffe.ziegel(Color(0.74, 0.72, 0.66), true), "sockel": Stoffe.ziegel(Color(0.12, 0.11, 0.1)), "hoehe": 1.3, "streifen": true,
