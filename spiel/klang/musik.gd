@@ -312,6 +312,7 @@ static func lage_von(szene: Node) -> Dictionary:
 	var spieler := sp as Spieler
 	l.leben = spieler.gesundheit.wert / maxf(spieler.gesundheit.maximum, 1.0)
 	l.tot = spieler.tot
+	l.tisch = spieler.platz != null and is_instance_valid(spieler.platz) and spieler.platz.tisch
 	var ort := spieler.global_position
 	var suchen := 0
 	var jagen := 0

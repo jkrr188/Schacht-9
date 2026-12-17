@@ -350,6 +350,10 @@ static func zeichnen(ci: CanvasItem, motiv: String, m: Vector2, r: float, f: Col
 
 
 ## Spielkarte in rechteck: rang 1–13 (Ass bis König), 0 = verdeckt (Rücken mit Siegel). farbe 0–3: Herz, Karo, Pik, Kreuz.
+## Wie ein echtes Blatt: Index (Rang und Farbe) oben links und auf dem Kopf unten rechts, Zahlkarten mit ihren Augen im
+## üblichen Bild, Bube/Dame/König im Rahmen mit Krone, das Ass mit einem großen Zeichen. So erkennt man eine Karte schon
+## am Bild, bevor man den Index liest (vorher hatte jede Karte ein großes Zeichen in der Mitte und sah aus wie ein Ass).
+## Klein (unter KARTE_KLEIN Bildpunkten breit) nur großer Index und ein Zeichen, damit sie im Menü lesbar bleibt.
 static func spielkarte(ci: CanvasItem, rechteck: Rect2, rang: int, farbe: int, schrift: Font) -> void:
 	var grund := StyleBoxFlat.new()
 	grund.set_corner_radius_all(int(rechteck.size.x * 0.09))
@@ -377,12 +381,108 @@ static func spielkarte(ci: CanvasItem, rechteck: Rect2, rang: int, farbe: int, s
 	grund.set_border_width_all(1)
 	ci.draw_style_box(grund, rechteck)
 	var f := ROT if farbe < 2 else SCHWARZ
-	var name: String = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"][clampi(rang, 1, 13) - 1]
+	var r := clampi(rang, 1, 13)
+	var name := rang_name(r)
 	var w := rechteck.size.x
-	var ecke := rechteck.position + Vector2(w * 0.08, w * 0.08)
-	ci.draw_string(schrift, ecke + Vector2(0, w * 0.3), name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(w * 0.32), f)
-	_zeichen(ci, farbe, ecke + Vector2(w * 0.1, w * 0.46), w * 0.09, f)
-	_zeichen(ci, farbe, rechteck.get_center() + Vector2(0, w * 0.1), w * 0.24, f)
+	if w < KARTE_KLEIN:
+		# klein: großer Index, darunter die Farbe, unten rechts ein Zeichen
+		var g := int(w * (0.44 if name.length() < 2 else 0.36))
+		ci.draw_string(schrift, rechteck.position + Vector2(w * 0.1, w * 0.08 + g * 0.82), name, HORIZONTAL_ALIGNMENT_LEFT, -1, g, f)
+		_zeichen(ci, farbe, rechteck.position + Vector2(w * 0.24, w * 0.1 + g * 1.12), w * 0.11, f)
+		_zeichen(ci, farbe, rechteck.end - Vector2(w * 0.3, w * 0.34), w * 0.2, f)
+		return
+	# Index oben links und gedreht unten rechts
+	for ecke in 2:
+		var t := Transform2D(0.0, rechteck.position) if ecke == 0 else Transform2D(PI, rechteck.end)
+		ci.draw_set_transform_matrix(t)
+		var g := int(w * (0.25 if name.length() < 2 else 0.2))
+		ci.draw_string(schrift, Vector2(w * 0.06, w * 0.05 + g * 0.8), name, HORIZONTAL_ALIGNMENT_LEFT, -1, g, f)
+		_zeichen(ci, farbe, Vector2(w * 0.06 + w * 0.075, w * 0.07 + g * 1.05), w * 0.07, f)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var feld := Rect2(rechteck.position + Vector2(w * 0.34, rechteck.size.y * 0.19), Vector2(w * 0.32, rechteck.size.y * 0.62))
+	if r == 1:
+		var m := rechteck.get_center()
+		ci.draw_arc(m, w * 0.3, 0, TAU, 48, Color(f, 0.22), maxf(1.0, w * 0.012), true)
+		_zeichen(ci, farbe, m, w * 0.21, f)
+	elif r >= 11:
+		_bildkarte(ci, Rect2(rechteck.position + Vector2(w * 0.22, rechteck.size.y * 0.1), Vector2(w * 0.56, rechteck.size.y * 0.8)), r,
+			farbe, f, schrift)
+	else:
+		for auge: Vector2 in augen(r):
+			var m := feld.position + Vector2(auge.x * feld.size.x, auge.y * feld.size.y)
+			ci.draw_set_transform(m, PI if auge.y > 0.5 else 0.0)   # untere Hälfte auf dem Kopf wie im echten Blatt
+			_zeichen(ci, farbe, Vector2.ZERO, w * 0.095, f)
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Unter so vielen Bildpunkten Breite zeichnet spielkarte die kleine Form (nur Index und ein Zeichen).
+const KARTE_KLEIN := 80.0
+
+
+## Rang als Zeichen auf der Karte: deutsch Bube, Dame, König (B, D, K), englisch J, Q, K.
+static func rang_name(rang: int) -> String:
+	var namen := ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"] if Sprache.englisch() \
+		else ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "B", "D", "K"]
+	return namen[clampi(rang, 1, 13) - 1]
+
+
+## Wo die Augen einer Zahlkarte (2–10) liegen: x und y von 0 bis 1 im Feld zwischen den Indizes, wie im echten Blatt.
+static func augen(rang: int) -> Array[Vector2]:
+	var l := 0.0
+	var mi := 0.5
+	var rr := 1.0
+	var a: Array[Vector2] = []
+	match rang:
+		2: a = [Vector2(mi, 0), Vector2(mi, 1)]
+		3: a = [Vector2(mi, 0), Vector2(mi, 0.5), Vector2(mi, 1)]
+		4: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(l, 1), Vector2(rr, 1)]
+		5: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(mi, 0.5), Vector2(l, 1), Vector2(rr, 1)]
+		6: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(l, 0.5), Vector2(rr, 0.5), Vector2(l, 1), Vector2(rr, 1)]
+		7: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(mi, 0.25), Vector2(l, 0.5), Vector2(rr, 0.5), Vector2(l, 1), Vector2(rr, 1)]
+		8: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(mi, 0.25), Vector2(l, 0.5), Vector2(rr, 0.5), Vector2(mi, 0.75), Vector2(l, 1),
+			Vector2(rr, 1)]
+		9: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(l, 1.0 / 3.0), Vector2(rr, 1.0 / 3.0), Vector2(mi, 0.5), Vector2(l, 2.0 / 3.0),
+			Vector2(rr, 2.0 / 3.0), Vector2(l, 1), Vector2(rr, 1)]
+		10: a = [Vector2(l, 0), Vector2(rr, 0), Vector2(mi, 1.0 / 6.0), Vector2(l, 1.0 / 3.0), Vector2(rr, 1.0 / 3.0),
+			Vector2(l, 2.0 / 3.0), Vector2(rr, 2.0 / 3.0), Vector2(mi, 5.0 / 6.0), Vector2(l, 1), Vector2(rr, 1)]
+	return a
+
+
+## Bube, Dame, König: Rahmen mit Goldkante, Krone oben und auf dem Kopf unten, großer Buchstabe und zwei Zeichen.
+static func _bildkarte(ci: CanvasItem, feld: Rect2, rang: int, farbe: int, f: Color, schrift: Font) -> void:
+	var w := feld.size.x
+	var gold := Color("b8862f")
+	ci.draw_rect(feld, Color(f, 0.07))
+	ci.draw_rect(feld, gold, false, maxf(1.0, w * 0.025))
+	ci.draw_rect(feld.grow(-w * 0.05), Color(f, 0.45), false, maxf(1.0, w * 0.012))
+	for oben in 2:
+		var m := Vector2(feld.get_center().x, feld.position.y + feld.size.y * 0.17) if oben == 0 \
+			else Vector2(feld.get_center().x, feld.end.y - feld.size.y * 0.17)
+		ci.draw_set_transform(m, 0.0 if oben == 0 else PI)
+		_krone(ci, rang, w * 0.3, f, gold)
+		_zeichen(ci, farbe, Vector2(-w * 0.3, -w * 0.02), w * 0.08, f)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	_buchstabe(ci, rang_name(rang), feld.get_center(), w * 0.62, f, schrift)
+
+
+## Krone um (0, 0), halbe Breite b: König mit drei Zacken, Dame mit Perlen, Bube mit einer Kappe.
+static func _krone(ci: CanvasItem, rang: int, b: float, f: Color, gold: Color) -> void:
+	match rang:
+		13:
+			var zacken := PackedVector2Array([Vector2(-b, b * 0.35), Vector2(-b, -b * 0.25), Vector2(-b * 0.5, b * 0.1), Vector2(0, -b * 0.45),
+				Vector2(b * 0.5, b * 0.1), Vector2(b, -b * 0.25), Vector2(b, b * 0.35)])
+			ci.draw_colored_polygon(zacken, gold)
+			for x: float in [-1.0, 0.0, 1.0]:
+				ci.draw_circle(Vector2(x * b * (1.0 if x != 0.0 else 0.0), -b * (0.25 if x != 0.0 else 0.45)), b * 0.11, f)
+		12:
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-b * 0.9, b * 0.35), Vector2(-b * 0.75, -b * 0.05), Vector2(b * 0.75, -b * 0.05),
+				Vector2(b * 0.9, b * 0.35)]), gold)
+			for i in 5:
+				ci.draw_circle(Vector2(-b * 0.7 + i * b * 0.35, -b * 0.12 - (b * 0.12 if i == 2 else 0.0)), b * 0.1, f)
+		_:
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-b * 0.8, b * 0.35), Vector2(-b * 0.55, -b * 0.25), Vector2(b * 0.45, -b * 0.3),
+				Vector2(b * 0.8, b * 0.35)]), gold)
+			ci.draw_line(Vector2(b * 0.3, -b * 0.25), Vector2(b * 0.75, -b * 0.6), f, maxf(1.0, b * 0.08), true)
 
 
 ## Druckuhr: Halbkreis grün bis 65 %, orange bis 90 %, dann rot; Zeiger bei wert (0 … 1), zittern wackelt ihn.

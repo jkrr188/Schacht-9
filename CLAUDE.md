@@ -371,7 +371,12 @@ Poker: Regeln, Wertung, Rake und KI ohne Szene in `Poker`, eine Hand in `Pokerru
 `saal.poker`, in Spielzeit zeigt), Tischwahl als Klub-Seiten „tische“/„freier“ (`spielsaal/tischwahl.gd`), Züge am `Pokerpult`;
 Chips = 1/10 Kristall, Haustische mit Preis in `Poker.HAUSTISCHE`. Tests legen Karten mit `stapel_fest`, Gäste-Züge mit `ki_fest`. Blackjack: Regeln
 und Hausvorteil ohne Szene in `Blackjack`, der `Blackjacktisch` (`saal.bj_tisch`, vier Ringe für Koop, Pult `Blackjackpult`)
-teilt aus; Tests legen Karten mit `karten_fest`. Bajos Casino-Menü (nur noch Blackjack) öffnet nur der geheime Tisch der
+teilt aus; Tests legen Karten mit `karten_fest`. Am Tisch sitzt man chillig: Beide Pulte erben `Tischpult`
+(`spielsaal/tischpult.gd`: Maus bleibt frei, Klicks neben dem Pult fangen sie nicht, Zielen halten = umsehen), die Plätze
+haben `Platz.tisch` (Waffe ruht über `Spieler.arme_weg`, `Hud.ruhig` versteckt Kampfteile, `Spannung` deckelt die Musik über
+`lage.tisch`, die Tor-Uhr steht über `Boerse.tor_rest`) und `Platz.sichtfeld`. Karten zeichnet `spielkarte` in `markt/marktbilder.gd` als
+echtes Blatt (Augen nach `augen(rang)`, Bildkarten, Index in zwei Ecken), `Kartenbild` backt sie einmal in einen Atlas mit
+Mipmaps; die eigene Hand hängt groß über dem Pult an der Kamera (`Pokertisch._hand_lage`). Bajos Casino-Menü (nur noch Blackjack) öffnet nur der geheime Tisch der
 Chefetage; `nebenraeume.casino` ist ein Ring am Blackjack-Tisch (Ziel im Grubenplan). Modelle `blender/bunker/spielsaal.py`, Klänge
 `klang/saalklang.gd` (`backen.gd -- saal`). Sichtkontrolle `foto.gd saal=tuer|eingang|poker|blackjack|rad|kessel|aufzug|sued saalzug=1` (am Tisch `saal=poker|blackjack saalzug=1`).
 Implantate am Stuhl (Klub-Seite „stuhl“, `markt/stuhlseite.gd`): Arten, Zahlen und Regeln ohne Szene in `Implantate`

@@ -15,6 +15,7 @@ const STEHEN := 1.85               ## hier steht der Spieler
 const BANK_Z := 0.03               ## Bankkarten zwischen Chiptablett (z −0,18) und Messingschild (z 0,2)
 const SCHLITTEN := Vector3(-0.55, 0.86, -0.16)
 const KARTE_GROESSE := 1.25
+const SICHTFELD := -8.0             ## Grad: am Tisch rückt der Blick etwas näher (Platz.sichtfeld)
 const PAUSE := 2.6                 ## Sekunden nach der Auszahlung, dann wieder setzen
 const WARTEN := 12.0               ## so lange wartet der Tisch auf Mitspieler, wenn einer bereit ist
 const CHIP_WERTE := [10, 5, 1]
@@ -63,6 +64,8 @@ func aufstellen(wellen: bool) -> void:
 		var p := Platz.new()
 		p.titel = Sprache.t("Blackjack")
 		p.ohne_kaufpunkte = true
+		p.tisch = true
+		p.sichtfeld = SICHTFELD
 		add_child(p)
 		p.position = aussen * STEHEN
 		p.rotation.y = atan2(aussen.x, aussen.z)
@@ -147,6 +150,7 @@ func antreten(sp: Spieler, i: int) -> bool:
 	plaetze[i].besetzen(sp)
 	var d := global_transform * Vector3(0, FILZ_Y, 0) - plaetze[i].global_position
 	sp._blick = Vector2(rad_to_deg(atan2(-d.x, -d.z)), -38.0)
+	sp.arme_weg = 1.0   # die Waffe ruht: kein Schuss, kein Schlag, kein Wurf am Tisch
 	if sp.waffe:
 		sp.waffe.visible = false
 	if sp.nahkampf:
@@ -211,6 +215,7 @@ func aufstehen(i: int, grund := "") -> void:
 	s.fertig = true
 	s.spieler = null
 	plaetze[i].raeumen(global_transform * (plaetze[i].position * 1.2))
+	sp.arme_weg = 0.0
 	if sp.waffe:
 		sp.waffe.visible = true
 	if sp.nahkampf:
@@ -340,7 +345,7 @@ func _karte_an(i: int) -> void:
 	var quer := Vector3(cos(w), 0, -sin(w))
 	var nr := (s.hand as Array).size() - 1
 	var ziel := innen * (RING - 0.24) + quer * (0.055 * nr - 0.03) - innen * 0.025 * nr + Vector3(0, FILZ_Y + 0.002 + 0.0012 * nr, 0)
-	var n := _fliegen(k, ziel, w + PI, true)
+	var n := _fliegen(k, ziel, w, true)   # Kopf der Karte zur Tischmitte: aufrecht für den, der am Ring steht
 	(_karten[i] as Array).append(n)
 	_schilder_neu()
 
@@ -349,25 +354,12 @@ func _karte_bank(verdeckt_: bool) -> void:
 	var k := _ziehen()
 	bank.append(k)
 	var ziel := Vector3(-0.12 + 0.09 * (bank.size() - 1), FILZ_Y + 0.002, BANK_Z)
-	_bank_karten.append(_fliegen(k, ziel, PI, not verdeckt_))
+	_bank_karten.append(_fliegen(k, ziel, 0.0, not verdeckt_))   # aufrecht für die Spieler, nicht für den Geber
 	_schilder_neu()
 
 
 func _fliegen(k: int, ziel: Vector3, gier: float, offen: bool) -> Node3D:
-	var n := Node3D.new()
-	n.add_child(Requisit.teil("saal_karte", {}, ebene))
-	var bild := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.0606, 0.0852)
-	q.orientation = PlaneMesh.FACE_Y
-	bild.mesh = q
-	var m := Kartenbild.von(bunker).material(k)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	bild.material_override = m
-	bild.layers = ebene
-	bild.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bild.position.y = 0.00105
-	n.add_child(bild)
+	var n := Kartenbild.karte(bunker, k, ebene)
 	add_child(n)
 	n.scale = Vector3.ONE * KARTE_GROESSE
 	n.position = SCHLITTEN

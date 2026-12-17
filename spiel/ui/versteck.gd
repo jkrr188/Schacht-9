@@ -14,6 +14,7 @@ const UNTEN := 132.0       ## Abstand der Augenmitte vom unteren Rand
 const SCHATTEN_MAX := 0.5  ## so dunkel wird der Rand, wenn man versteckt ist
 
 var spieler: Spieler
+var ruht := false          ## am Spieltisch (Hud.ruhig): das Auge ruht
 var tarnung: Tarnung
 var _offen := 1.0           ## geglättete Sichtbarkeit (für das Auge)
 var _ring := 0.0
@@ -49,7 +50,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if tarnung == null:
 		return
-	visible = spieler != null and not spieler.tot
+	visible = spieler != null and not spieler.tot and not ruht
 	if not visible:
 		return
 	var jetzt := tarnung.uhr

@@ -3,7 +3,7 @@ extends Node3D
 ## Tor-Uhr über dem Rolltor der Tiefen Börse (Zahlen in Boerse). Sie läuft in Spielzeit, solange der Spieler in der
 ## Halle steht und die Regie läuft; jede Welle zieht sie neu auf. Läuft sie ab, wirft Bajo den Spieler durch die
 ## Schleuse zur Hängebank hinaus (Nebenraeume._fahrt, der Druckstoß dort räumt nur die Ersten weg) und das Tor
-## bleibt bis zur nächsten Welle zu (gesperrt()).
+## bleibt bis zur nächsten Welle zu (gesperrt()). Am Spieltisch im Saal (Platz.tisch) steht sie (Boerse.tor_rest).
 
 var bunker: Bunker
 var rest := Boerse.TOR_ZEIT
@@ -12,6 +12,7 @@ var _zeiger: MeshInstance3D
 var _anzeige: Label3D
 var _warn: StandardMaterial3D
 var _puls := 0.0
+var _am_tisch := false      ## saß der Spieler beim letzten Schritt an einem Spieltisch?
 
 
 func bauen(b: Bunker, ebene: int) -> Toruhr:
@@ -57,9 +58,14 @@ func _physics_process(delta: float) -> void:
 	var r := bunker.regie
 	if r == null:
 		return
+	var am_tisch := sp.platz != null and is_instance_valid(sp.platz) and sp.platz.tisch
+	var aufgestanden := _am_tisch and not am_tisch
+	_am_tisch = am_tisch
 	if r.laeuft and not r.endkampf:
 		var vorher := rest
-		rest = maxf(0.0, rest - delta)
+		rest = Boerse.tor_rest(rest, delta, am_tisch, aufgestanden)
+		if aufgestanden and rest > vorher:
+			vorher = rest   # keine Warnung für Sekunden, die eben erst dazukamen
 		var w := Boerse.warnung(vorher, rest)
 		if w > 0:
 			bunker.hud.ansage(Sprache.t("Das Tor hält noch %d Sekunden") % w, Color(1.0, 0.62, 0.2))

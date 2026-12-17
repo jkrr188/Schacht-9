@@ -50,7 +50,7 @@ var kopfschuss_faktor := 1.0     ## Skilltree (Ruhige Hand)
 var schaden_faktor := 1.0        ## Skilltree (Glaskanone): mal jedem Schuss
 var sprint_faktor := 1.0         ## Skilltree (Lange Beine)
 var block_tempo := 1.0           ## Armschild offen: so viel langsamer (Anzugtechnik)
-var arme_weg := 0.0              ## Armschau im Anzuggerüst: so weit ist die Waffe unten (0..1), solange schießt und schlägt man nicht
+var arme_weg := 0.0              ## Armschau im Anzuggerüst, Spieltisch: so weit ist die Waffe unten (0..1), solange schießt, schlägt und wirft man nicht
 var streu_faktor := 1.0          ## … und so viel mehr streut die Waffe
 var tempo_faktor := 1.0          ## Stellschraube von außen: mal jedem Tempo (Wasser der Grube)
 var nahkampf_faktor := 1.0       ## Schicht (Hauer, Scharfer Schliff): mal jedem Schlag
@@ -317,7 +317,7 @@ func _process(delta: float) -> void:
 			if not kaufpunkt.benutzen(self):
 				_spiele(Klang.absage(), -8.0)
 		_wurf_pause -= delta
-		if Steuerung.ist_gefangen():
+		if Steuerung.ist_gefangen() and arme_weg <= 0.0:   # Arme anderweitig beschäftigt (Armschau, Spieltisch): kein Wurf
 			if Input.is_action_just_pressed("granate"):
 				granate_werfen("hand")
 			elif Input.is_action_just_pressed("kern"):
@@ -620,7 +620,8 @@ func _zittern(delta: float) -> Vector3:
 ## Festes Sichtfeld nach Einstellung, beim Zielen gilt die Optik.
 func fov_zusatz() -> float:
 	var zielt := waffe.zielen if waffe else 0.0
-	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt) + (technik.fov() if technik else 0.0)
+	return Einstellungen.sichtfeld_versatz() * (1.0 - zielt) + (technik.fov() if technik else 0.0) \
+		+ (platz.sichtfeld if platz != null and is_instance_valid(platz) else 0.0)
 
 
 ## Treffermeldung der Waffe in der Hand: Kills halten die Welt kurz an.

@@ -49,7 +49,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	if not b.nacht: return
-	var weg := b.regie.vorbei or b.spieler.tot or plan.gross_offen or b.klub.feld.visible or not b.spieler.is_physics_processing()
+	var weg := b.regie.vorbei or b.spieler.tot or plan.gross_offen or b.klub.feld.visible or not b.spieler.is_physics_processing() \
+		or b.hud.ruhig
 	var zeigen := not weg and Input.is_action_pressed("armterminal")
 	if offen!=zeigen or weg!=aus:
 		aus = weg

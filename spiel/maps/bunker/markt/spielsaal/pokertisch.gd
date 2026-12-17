@@ -8,6 +8,10 @@ extends Node3D
 ## Ablauf ohne Szene: Pokerrunde (Regeln, Töpfe, Rake) und Poker (Bewertung, KI). Dieser Knoten zeigt nur, was die Runde
 ## meldet (Ereignisse) – Karten fliegen vom Geber, Chips rutschen, Schilder über den Plätzen – und wartet dabei in
 ## Spielzeit. Koop: Jeder Platz trägt höchstens einen Spieler (spieler_an), das Pult zeigt nur der eigene Spieler.
+##
+## Am Tisch soll man in Ruhe sitzen: Die Plätze sind Platz.tisch (Tor-Uhr steht, Musik ruhig, Sichtfeld etwas enger),
+## die Waffe ruht (Spieler.arme_weg), das Pult hält die Maus frei (tischpult.gd). Die eigenen Karten hält man groß über
+## dem Pult (an der Kamera, Lage nach Sichtfeld und Pult), das Brett liegt aufrecht für die Spieler.
 
 signal hand_fertig
 signal preis(spieler: Spieler, art: String)
@@ -16,8 +20,13 @@ const FILZ_Y := 0.849             ## Oberkante Filz (blender/bunker/spielsaal.py
 const SCHLITTEN := Vector3(-0.4, 0.94, -0.45)
 const TOPF := Vector3(0.0, FILZ_Y, -0.2)
 const BRETT_Z := 0.02
-const BRETT_GROESSE := 1.35      ## Gemeinschaftskarten etwas größer, damit man sie vom Sessel liest
+const BRETT_GROESSE := 1.8       ## Gemeinschaftskarten größer, damit man sie vom Sessel liest
 const KOPF := 1.15                ## Augenhöhe im Sessel
+const SICHTFELD := -10.0          ## Grad: im Sessel rückt der Tisch etwas näher (Platz.sichtfeld)
+## Karten in der Hand: Abstand zur Kamera (m), Höhe einer Karte als Anteil am Bild, Abstand zum Pult (Anteil am Bild)
+const HAND_ABSTAND := 0.3
+const HAND_HOEHE := 0.26
+const HAND_LUFT := 0.025
 const PAUSE_HAND := 2.4           ## Sekunden zwischen zwei Händen
 const DENKEN := Vector2(0.7, 1.8) ## so lange überlegt ein Stammgast
 const CHIP_WERTE := [100, 25, 5, 1]
@@ -47,6 +56,7 @@ var _denken := 0.0
 var _karten: Array = [[], [], [], []]      ## Kartenknoten auf dem Tisch je Platz
 var _brett: Array[Node3D] = []
 var _hand: Array[Node3D] = []              ## Karten an der Kamera des eigenen Spielers
+var _hand_hoch := 0.0                       ## 0 … 1: die Karten kommen von unten ins Bild
 var _stapel: Array[Node3D] = []            ## Chips je Platz
 var _einsatz: Array[Node3D] = []           ## gesetzte Chips je Platz
 var _topf: Node3D
@@ -77,6 +87,9 @@ func aufstellen() -> void:
 		p.titel = Sprache.t("Pokertisch")
 		p.kopf = KOPF
 		p.ohne_kaufpunkte = true
+		p.tisch = true
+		p.sichtfeld = SICHTFELD
+		p.geraeumt.connect(_geraeumt.bind(i))
 		add_child(p)
 		p.position = s
 		p.rotation.y = deg_to_rad(Saalplan.sitz_dreh(i))
@@ -88,18 +101,22 @@ func aufstellen() -> void:
 		add_child(k)
 		k.position = s + Vector3(0, 0.75, 0)
 		sitze.append(k)
+		# Schild je Platz: gleich groß, egal wie nah (der Nachbar sitzt gleich neben einem), über den Karten des Platzes
 		var l := Label3D.new()
-		l.font_size = 44
-		l.pixel_size = 0.001
+		l.font_size = 30
+		l.outline_size = 10
+		l.pixel_size = 0.0011
+		l.fixed_size = true
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = false
 		l.layers = ebene
 		l.shaded = false
-		l.width = 600
+		l.width = 700
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		Schilder.gestalten(l, "druck", Color(0.95, 0.85, 0.62))
+		l.outline_modulate = Color(0.04, 0.03, 0.02, 0.85)
 		add_child(l)
-		l.position = _platz_ort(i) + Vector3(0, 0.26, 0) + Vector3(s.x, 0, s.z).normalized() * 0.1
+		l.position = _platz_ort(i) + Vector3(0, 0.16, 0) + Vector3(s.x, 0, s.z).normalized() * 0.1
 		_schilder.append(l)
 		var st := Node3D.new()
 		add_child(st)
@@ -230,6 +247,7 @@ func platz_nehmen(sp: Spieler, i: int) -> bool:
 	var mitte := global_transform * Vector3(0, FILZ_Y, 0)
 	var d := mitte - plaetze[i].global_position
 	sp._blick = Vector2(rad_to_deg(atan2(-d.x, -d.z)), -24.0)
+	sp.arme_weg = 1.0   # die Waffe ruht: kein Schuss, kein Schlag, kein Wurf am Tisch
 	if sp.waffe:
 		sp.waffe.visible = false
 	if sp.nahkampf:
@@ -258,7 +276,9 @@ func aufstehen(i: int, grund := "") -> int:
 	spieler_an[i] = null
 	var weg: Vector3 = global_transform * ((Saalplan.SITZE[i] as Vector3) * 1.45)
 	weg.y = global_position.y
-	plaetze[i].raeumen(weg)
+	if plaetze[i].spieler == sp:
+		plaetze[i].raeumen(weg)
+	sp.arme_weg = 0.0
 	if sp.waffe:
 		sp.waffe.visible = true
 	if sp.nahkampf:
@@ -294,6 +314,12 @@ func _schliessen() -> void:
 		elif gaeste[i] != null:
 			_gast_weg(i)
 	runde = null
+
+
+## Der Platz wurde frei, ohne dass der Tisch es wollte (der Spieler ist gestorben): auszahlen und aufräumen.
+func _geraeumt(sp: Spieler, i: int) -> void:
+	if spieler_an[i] == sp:
+		aufstehen(i)
 
 
 func _getroffen(_wert: float, _von: Vector3, sp: Spieler) -> void:
@@ -426,6 +452,13 @@ func zug_tauschen(stellen: Array) -> bool:
 	uhr = 0.0
 	_holen()
 	return true
+
+
+## Die Gemeinschaftskarten, die schon auf dem Tisch liegen (das Pult zeigt sie klein mit).
+func brett_offen() -> Array:
+	if runde == null:
+		return []
+	return runde.tisch.slice(0, mini(_brett.size(), runde.tisch.size()))
 
 
 func _mein_platz() -> int:
@@ -624,24 +657,9 @@ func _pult() -> Pokerpult:
 
 # --- Karten und Chips ------------------------------------------------------------------------------------------------
 
-## Eine Spielkarte (Modell saal_karte), die Bildseite (+y) aus dem Kartenbild.
-func _karte(karte: int) -> Node3D:
-	var n := Node3D.new()
-	n.add_child(Requisit.teil("saal_karte", {}, ebene))
-	var bild := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.0606, 0.0852)
-	q.orientation = PlaneMesh.FACE_Y
-	bild.mesh = q
-	var m := Kartenbild.von(bunker).material(karte)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	bild.material_override = m
-	bild.layers = ebene
-	bild.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bild.position.y = 0.00105
-	n.add_child(bild)
-	n.set_meta("karte", karte)
-	return n
+## Eine Spielkarte (Modell saal_karte), die Bildseite (+y) aus dem Kartenbild. hell: für die Hand an der Kamera.
+func _karte(karte: int, hell := false) -> Node3D:
+	return Kartenbild.karte(bunker, karte, ebene, hell)
 
 
 func _karte_geben(i: int, karte: int) -> void:
@@ -675,10 +693,11 @@ func _karte_brett(karte: int) -> void:
 	n.position = SCHLITTEN
 	n.rotation = Vector3(0, 0, PI)
 	n.scale = Vector3.ONE * BRETT_GROESSE
-	var ziel := Vector3(-0.22 + 0.11 * _brett.size(), FILZ_Y + 0.002, BRETT_Z)
+	var ziel := Vector3(-0.25 + 0.125 * _brett.size(), FILZ_Y + 0.002, BRETT_Z)
 	var tw := n.create_tween()
 	tw.tween_property(n, "position", ziel + Vector3(0, 0.03, 0), 0.25 * _tempo()).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(n, "rotation", Vector3(0, PI, 0), 0.18 * _tempo())
+	# aufdecken: Kopf der Karte zum Geber, so liegt sie für alle Sessel (die sitzen auf einer Seite) aufrecht
+	tw.tween_property(n, "rotation", Vector3.ZERO, 0.18 * _tempo())
 	tw.tween_property(n, "position", ziel, 0.08 * _tempo())
 	geber.greifen(global_transform * ziel, 0, 0.35 * _tempo())
 	Effekte.klang_bei(bunker, Klang.saal("karte"), global_transform * ziel, -10.0)
@@ -744,37 +763,57 @@ func _alles_abraeumen() -> void:
 		_chips_bauen(_topf, 0)
 
 
-## Die eigenen Karten in der Hand (an der Kamera, leicht aufgefächert).
+## Die eigenen Karten in der Hand (an der Kamera, aufgefächert, groß über dem Pult). Die Lage rechnet _hand_lage je Bild.
 func _hand_neu() -> void:
+	var war_leer := _hand.is_empty()
 	_hand_weg()
 	var sp := bunker.spieler
 	var i := _mein_platz()
 	if i < 0 or not is_instance_valid(sp):
 		return
-	var karten: Array = runde.sitze[i].karten
-	var markiert: Array = pult.tausch if pult else []
-	for j in karten.size():
-		var n := _karte(int(karten[j]))
+	if war_leer:
+		_hand_hoch = 0.0
+	for k: int in runde.sitze[i].karten:
+		var n := _karte(k, true)
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sp.kamera.add_child(n)
-		var mitte := float(j) - 0.5 * float(karten.size() - 1)
-		# über dem Pult, leicht rechts: wie in der Hand gehalten, aufgefächert
-		n.position = Vector3(0.085 + mitte * 0.036, -0.068 + (0.02 if j in markiert else 0.0) - absf(mitte) * 0.004, -0.3 + j * 0.001)
-		n.rotation = Vector3(PI / 2.0 - 0.22, 0, -mitte * 0.14)
-		n.scale = Vector3.ONE * 0.8
-		_hand_hell(n)
 		_hand.append(n)
+	_hand_lage(0.0)
 
 
-## An der Kamera fällt kein Tischlicht auf die Karten: Bildseite und Rand ohne Schattierung, etwas gedämpft.
-func _hand_hell(n: Node3D) -> void:
-	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		var alt := m.material_override as StandardMaterial3D
-		if alt:
-			var hell := alt.duplicate() as StandardMaterial3D
-			hell.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			hell.albedo_color = Color(0.78, 0.76, 0.72)
-			m.material_override = hell
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func _process(delta: float) -> void:
+	if not _hand.is_empty():
+		_hand_lage(delta)
+
+
+## Karten so an die Kamera, dass sie bei jedem Sichtfeld gleich groß über dem Pult stehen (Anteile am Bild).
+func _hand_lage(delta: float) -> void:
+	var sp := bunker.spieler
+	if not is_instance_valid(sp) or _hand.is_empty():
+		return
+	_hand_hoch = move_toward(_hand_hoch, 1.0, delta * 3.0)
+	var bild := sp.get_viewport().get_visible_rect().size
+	var halb := HAND_ABSTAND * tan(deg_to_rad(sp.kamera.fov) * 0.5)   # halbe Bildhöhe in HAND_ABSTAND Metern
+	var oben := 0.8                                                    # Oberkante des Pults (Anteil von oben)
+	if pult and pult.visible and pult.feld.size.y > 0.0:
+		oben = clampf(pult.feld.position.y / bild.y, 0.45, 0.92)
+	var hoehe := HAND_HOEHE * 2.0 * halb
+	var gross := hoehe / Kartenbild.KARTE.y
+	var unten_y := (1.0 - 2.0 * (oben - HAND_LUFT)) * halb          # Unterkante der Karten über dem Pult
+	var y := unten_y + hoehe * 0.5 - (1.0 - ease(_hand_hoch, 0.4)) * hoehe * 1.4
+	var markiert: Array = pult.tausch if pult else []
+	var n := _hand.size()
+	for j in n:
+		var karte := _hand[j]
+		if not is_instance_valid(karte):
+			continue
+		var mitte := float(j) - 0.5 * float(n - 1)
+		var breit := Kartenbild.KARTE.x * gross * (0.78 if n <= 2 else 0.56)
+		karte.position = Vector3(mitte * breit, y - absf(mitte) * hoehe * 0.03 + (hoehe * 0.12 if j in markiert else 0.0),
+			-HAND_ABSTAND + j * 0.0015)
+		karte.rotation = Vector3(PI / 2.0 - 0.12, 0, -mitte * 0.09)
+		karte.scale = Vector3.ONE * gross
 
 
 func _hand_weg() -> void:

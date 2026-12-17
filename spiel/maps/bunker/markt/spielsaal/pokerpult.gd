@@ -1,19 +1,15 @@
 class_name Pokerpult
-extends CanvasLayer
+extends Tischpult
 ## Das Pult am Pokertisch für den eigenen Spieler: unten in der Mitte Topf, was zu zahlen ist, der eigene Stapel und die
 ## Bedenkzeit, darunter die Züge (Passen, Schieben/Mitgehen, Erhöhen mit Betrag, Alles) und Aufstehen. Beim Grubenpoker
 ## wählt man hier die Karten zum Tauschen, an Bajos Lohntüte die Gabe. Aussehen wie die Klub-Menüs (auslage.gd).
-## Die Partie läuft weiter; Mausfang ist aus, solange man sitzt.
+## Die Partie läuft weiter; Mausfang ist aus, solange man sitzt (Maus, Umsehen und ruhiges HUD: tischpult.gd).
 
-const Auslage := preload("res://maps/bunker/markt/auslage.gd")
-
-var b: Bunker
 var tisch: Pokertisch
 var platz := -1
 var tausch: Array = []            ## Grubenpoker: markierte Stellen
 var erhoehen := 0                 ## gewählter Einsatz nach dem Erhöhen
 var gabe_offen := false
-var a := Auslage.new(1.0)
 var feld := PanelContainer.new()
 var bau := VBoxContainer.new()
 var kopf := HBoxContainer.new()
@@ -46,8 +42,7 @@ func zeigen(t: Pokertisch, i: int) -> void:
 	platz = i
 	tausch = []
 	gabe_offen = false
-	visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	oeffnen()
 	_stand = ""
 	neu()
 
@@ -55,10 +50,8 @@ func zeigen(t: Pokertisch, i: int) -> void:
 func verbergen() -> void:
 	if not visible:
 		return
-	visible = false
 	platz = -1
-	if not b.regie.vorbei and not b.spieler.tot:
-		Steuerung.fangen()
+	schliessen()
 
 
 func gabe_waehlen() -> void:
@@ -90,7 +83,8 @@ func _masse() -> void:
 	feld.position = Vector2((platz_.x - feld.size.x) * 0.5, platz_.y - feld.size.y - a.px(24))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	super(delta)
 	if not visible or tisch == null or tisch.runde == null:
 		return
 	var r := tisch.runde
@@ -101,7 +95,8 @@ func _process(_delta: float) -> void:
 	balken.custom_minimum_size.x = bau.size.x * anteil   # nie breiter als der Inhalt, sonst wächst das Pult
 	balken.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# Neuaufbau nur, wenn sich etwas geändert hat
-	var stand := "%d|%d|%d|%d|%s|%d|%s|%s" % [r.hand_nr, r.am_zug, r.topf(), r.phase, str(tisch.mein_zug()), erhoehen, str(tausch), str(gabe_offen)]
+	var stand := "%d|%d|%d|%d|%s|%d|%s|%s|%d" % [r.hand_nr, r.am_zug, r.topf(), r.phase, str(tisch.mein_zug()), erhoehen, str(tausch),
+		str(gabe_offen), tisch.brett_offen().size()]
 	if stand != _stand:
 		neu()
 	feld.position = Vector2((get_viewport().get_visible_rect().size.x - feld.size.x) * 0.5,
@@ -112,7 +107,8 @@ func neu() -> void:
 	if not visible or tisch == null or tisch.runde == null or platz < 0:
 		return
 	var r := tisch.runde
-	_stand = "%d|%d|%d|%d|%s|%d|%s|%s" % [r.hand_nr, r.am_zug, r.topf(), r.phase, str(tisch.mein_zug()), erhoehen, str(tausch), str(gabe_offen)]
+	_stand = "%d|%d|%d|%d|%s|%d|%s|%s|%d" % [r.hand_nr, r.am_zug, r.topf(), r.phase, str(tisch.mein_zug()), erhoehen, str(tausch),
+		str(gabe_offen), tisch.brett_offen().size()]
 	_masse()
 	for k in kopf.get_children() + reihe.get_children() + unten.get_children():
 		k.get_parent().remove_child(k)
@@ -123,6 +119,18 @@ func neu() -> void:
 	var titel := Sprache.t(haus.name) if not haus.is_empty() else Sprache.t("Freier Tisch")
 	kopf.add_child(a.text(titel.to_upper() + "  ·  " + Sprache.t(Poker.VARIANTEN_NAME[r.variante]) + "  ·  %d/%d" % [r.klein, r.gross],
 			18, Color(Auslage.KNOCHEN, 0.65)))
+	var brett := tisch.brett_offen()
+	if not brett.is_empty():
+		# das Brett noch einmal klein, damit man es vom Sessel nicht entziffern muss
+		var karten := HBoxContainer.new()
+		karten.add_theme_constant_override("separation", a.px(3))
+		var rand := MarginContainer.new()
+		rand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rand.add_theme_constant_override("margin_left", a.px(18))
+		rand.add_child(karten)
+		for k: int in brett:
+			karten.add_child(Auslage.Spielkarte.new(1 if Poker.rang(k) == 12 else Poker.rang(k) + 2, Kartenbild.FARBE_BILD[Poker.farbe(k)], a.px(44)))
+		kopf.add_child(rand)
 	var luft := Control.new()
 	luft.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kopf.add_child(luft)
@@ -154,7 +162,7 @@ func neu() -> void:
 	var luft2 := Control.new()
 	luft2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unten.add_child(luft2)
-	unten.add_child(a.text(Sprache.t("Aufstehen nimmt den Stapel mit · Bajo nimmt 10 % vom Topf, höchstens 3 ◆"), 15, Color(Auslage.KNOCHEN, 0.5)))
+	unten.add_child(_hinweise(Sprache.t("Aufstehen nimmt den Stapel mit · Bajo nimmt 10 % vom Topf, höchstens 3 ◆")))
 	var erster := reihe.get_child(0) as Button if reihe.get_child_count() > 0 else raus
 	_fokus.call_deferred(erster)
 
