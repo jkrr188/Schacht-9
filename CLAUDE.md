@@ -53,6 +53,10 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Je Partie gilt ein gewürfelter Schichtbefehl (`Akte.BEFEHLE`, Abschnitt „Schichtbefehle“): Faktoren über
   `Akte.faktor_mit`, Gruppen des Wandels über `Wandel.vorziehen`, Tafel `kolonie/befehlstafel.gd`; Tests und Fotos setzen
   `Schichtwechsel.befehl_fest` (`foto.gd befehl=…`, ohne: keiner).
+  Raumvorrat (Abschnitt „Raumvorrat“): Auf den Bauplätzen (`Raumvorrat.PLAETZE`: `lohnbuero`, `lichtspiele`) steht je
+  Partie ein gewürfelter Raum (Sprengmeisterei mit `Sprenglager`, Kristallgarten mit `Treiblicht`); `Bunker._ready` würfelt
+  vor `plan_setzen`, die Räume tragen `variante` (Stil in `Bunker._stil`), gebaut in `Kolonie.alles()`. Tests und Fotos:
+  `Raumvorrat.fest`, `foto.gd vorrat=sprengmeisterei,kristallgarten`, Einzeltest `nur=raumvorrat_allein`.
 - Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,
   je Raum eine Mechanik als Node ohne Ort (schläft nicht mit dem Raum; Modelle und Kaufpunkte im Raum schon):
   `Grubensteuerung` (Grubenwarte: Wahlschalter, Lampen am Grubenbild, Wettertüren über `Zombie.bremse`, Schlagwetter),

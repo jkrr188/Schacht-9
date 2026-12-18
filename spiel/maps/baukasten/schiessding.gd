@@ -53,7 +53,7 @@ static func melden(ziel: Object, punkt: Vector3, richtung: Vector3, wucht: float
 	ding.call(&"beschossen", punkt, richtung, wucht)
 	if ding.has_method(&"laesst_durch"):   # Scheiben: Glas springt und lässt die Kugel durch, Panzerglas erst zuletzt
 		return 2 if ding.call(&"laesst_durch") else 1
-	return 2 if ding is Schiessding and (ding as Schiessding).art != "gas" else 1
+	return 2 if ding is Schiessding and not ((ding as Schiessding).art in ["gas", "spreng"]) else 1
 
 
 ## Druckwelle am Ort: alles im Umkreis fliegt weg oder zerspringt.
@@ -120,6 +120,16 @@ func _bauen(ebene: int, nummer: int) -> void:
 			_rund(0.04, 0.1, Stoffe.metall(Color(0.6, 0.55, 0.3), 0.4, 0.9), 1.1, ebene)
 			_kasten(Vector3(0.325, 0.12, 0.325), Vector3(0, 0.62, 0), Stoffe.warnstreifen(), ebene)
 			form = _walze(0.16, _hoehe)
+		"spreng":   # Kiste Sprengstoff (Sprengmeisterei der Kolonie): geht hoch wie die Gasflasche, Modell aus Blender
+			farbe = Color(0.55, 0.07, 0.04)
+			_hoehe = 0.42
+			collision_layer = 1 | EBENE
+			var kiste_netz := Requisit.teil("sprengkiste", {}, ebene)
+			if kiste_netz:
+				add_child(kiste_netz)
+			var kiste_form := BoxShape3D.new()
+			kiste_form.size = Vector3(0.8, _hoehe, 0.5)
+			form = kiste_form
 		"glocke":
 			farbe = Color(0.62, 0.45, 0.16)
 			_hoehe = 0.5
@@ -192,7 +202,7 @@ func beschossen(punkt: Vector3, richtung: Vector3, wucht := 30.0) -> void:
 			getroffen.emit(self)
 			queue_free()
 			return
-		"gas":
+		"gas", "spreng":
 			kaputt = true
 			getroffen.emit(self)
 			# kurz zischen lassen, dann knallt es (Tween am Ding: endet mit der Map)
@@ -222,7 +232,7 @@ func beschossen(punkt: Vector3, richtung: Vector3, wucht := 30.0) -> void:
 
 ## Aus dem Stand lösen (und die Nachbarn gleich mit).
 func aufwecken() -> void:
-	if not freeze or art == "gas" or art == "glocke" or art == "wichtel":
+	if not freeze or art in ["gas", "spreng", "glocke", "wichtel"]:
 		return
 	freeze = false
 	sleeping = false

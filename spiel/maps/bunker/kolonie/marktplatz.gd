@@ -24,8 +24,12 @@ func _platz() -> void:
 	_haus("zechenhaus_laden", "s", 9.1, "hell")
 	_hausschild("BÄCKEREI", "s", 9.1 - 0.35, 3.66, 0.47, 0.0072)
 	_haus("hausdurchfahrt", "s", 18.9, "warm")
-	_hausschild("LICHTSPIELE", "s", 18.9, 3.78, 0.38)
-	_kinoreklame(_wand("s", 18.9, 5.0))
+	var kino := Raumvorrat.raum("lichtspiele") == "lichtspiele"
+	_hausschild(Raumvorrat.RAEUME[Raumvorrat.raum("lichtspiele")].schild, "s", 18.9, 3.78, 0.38, 0.0062 if kino else 0.0050)
+	if kino:
+		_kinoreklame(_wand("s", 18.9, 5.0))
+	else:
+		_gartenreklame(_wand("s", 18.9, 5.0))
 	_haus("zechenhaus_giebel", "s", 25.9, "warm")
 	# Ostseite: Zechenverwaltung
 	_haus("hausdurchfahrt", "o", 7.7, "hell")
@@ -79,6 +83,29 @@ func _kinoreklame(ort: Vector3) -> void:
 		lagen.append(Transform3D(Basis.IDENTITY, ort + n * 0.74 + Vector3(-2.6 + i * 5.2 / 22.0, -0.72, 0)))
 	_viele_req("boerse_birne", lagen, {"leucht-kette": leucht("kette", Color(1.0, 0.85, 0.5), 3.0)})
 	_glimmen(ort + n * 2.0, Color(1.0, 0.4, 0.25), 1.6, 9.0)
+
+
+## Leuchtschrift des Kristallgartens über der Durchfahrt (statt der Kinoreklame, Raumvorrat): Glaskasten mit violettem
+## Rand und Kristallen, die Schrift wechselt mit dem Akt.
+func _gartenreklame(ort: Vector3) -> void:
+	var n := Vector3.FORWARD
+	bau.block(ort + n * 0.55, Vector3(5.4, 1.5, 0.3), _dunkel, false, 0.0, false)
+	var grund := leucht("gartenrot", Color(0.22, 0.5, 0.3), 1.2)
+	bau.block(ort + n * 0.71, Vector3(5.2, 1.3, 0.02), grund, false, 0.0, false)
+	_schild("BARBARAS", ort + n * 0.73 + Vector3(0, 0.26, 0), n, 0.0062, Color(0.92, 1.0, 0.9, 1.0), "druck").shaded = false
+	var unten := _schild("KRISTALLGARTEN", ort + n * 0.73 + Vector3(0, -0.3, 0), n, 0.0046, Color(0.92, 1.0, 0.9, 1.0), "druck")
+	unten.shaded = false
+	if _wandel():
+		_wandel().text(unten, ["KRISTALLGARTEN", "TREIBHAUS", "ES BLÜHT"], [Color(0.92, 1.0, 0.9), Color(1.0, 0.86, 0.8), Color(0.9, 0.82, 1.0)])
+		_wandel().stoff(grund, [Color(0.22, 0.5, 0.3), Color(0.6, 0.14, 0.08), Color(0.45, 0.2, 0.85)], [1.2, 1.4, 2.0], 0.0)
+	var lagen := []
+	for i in 23:
+		lagen.append(Transform3D(Basis.IDENTITY, ort + n * 0.74 + Vector3(-2.6 + i * 5.2 / 22.0, 0.72, 0)))
+		lagen.append(Transform3D(Basis.IDENTITY, ort + n * 0.74 + Vector3(-2.6 + i * 5.2 / 22.0, -0.72, 0)))
+	_viele_req("boerse_birne", lagen, {"leucht-kette": leucht("gartenkette", Color(0.78, 0.6, 1.0), 3.0)})
+	for s: float in [-1.0, 1.0]:
+		_kristall("kristall_wand", ort + n * 0.6 + Vector3(s * 2.9, -0.75, 0), 180.0 + s * 20.0, 0.32, VIOLETT, 0.4, 3.0)
+	_glimmen(ort + n * 2.0, Color(0.7, 0.5, 1.0), 1.6, 9.0)
 
 
 ## Uhr über der Verwaltung (zwei Zifferblätter wie in der Lohnhalle, stehen auf 6:12).

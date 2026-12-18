@@ -58,6 +58,7 @@ func _alle() -> void:
 	teste_implantate()
 	teste_saalplan()
 	teste_akte()
+	teste_raumvorrat()
 	teste_poker()
 	teste_blackjack()
 	teste_verwaltung()
@@ -3983,6 +3984,36 @@ func teste_blackjack() -> void:
 
 
 ## Akte der Zechenkolonie (modi/wellen/akte.gd): Wellen je Akt, Umschmelzen, Umbaukarten, Rüstwerk je Akt.
+## Raumvorrat der Kolonie (kolonie/raumvorrat.gd): würfeln, fest, Varianten im Plan.
+func teste_raumvorrat() -> void:
+	var z := RandomNumberGenerator.new()
+	z.seed = 9
+	var gesehen := {}
+	for i in 40:
+		var w := Raumvorrat.wuerfeln(z)
+		for platz: String in w:
+			pruefe(w[platz] in Raumvorrat.PLAETZE[platz], "Raumvorrat: %s steht auf %s" % [w[platz], platz])
+			gesehen[w[platz]] = true
+	pruefe(Raumvorrat.RAEUME.keys().all(func(r: String): return gesehen.has(r)), "Raumvorrat: jeder Raum kommt einmal dran")
+	Raumvorrat.fest = {"lohnbuero": "sprengmeisterei", "lichtspiele": "falsch"}
+	Raumvorrat.wuerfeln(z)
+	pruefe(Raumvorrat.raum("lohnbuero") == "sprengmeisterei" and Raumvorrat.steht("sprengmeisterei") and not Raumvorrat.steht("lohnbuero"),
+		"Raumvorrat: fest gewinnt")
+	pruefe(Raumvorrat.raum("lichtspiele") in Raumvorrat.PLAETZE["lichtspiele"], "Raumvorrat: unbekannter Raum würfelt")
+	var raeume := Raumvorrat.raeume(KoloniePlan.RAEUME_ROH)
+	var buero: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "lohnbuero")[0]
+	var gang: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "gang_lohn")[0]
+	var strasse: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "strasse")[0]
+	pruefe(buero.variante == "sprengmeisterei" and buero.boden == Raumvorrat.RAEUME.sprengmeisterei.boden and gang.variante == "sprengmeisterei"
+		and not strasse.has("variante") and buero.rechteck == KoloniePlan.RAEUME_ROH.filter(func(r: Dictionary): return r.name == "lohnbuero")[0].rechteck,
+		"Raumvorrat: der Bauplatz trägt den Raum, Rechteck und Nachbarn bleiben")
+	pruefe(not KoloniePlan.RAEUME_ROH.filter(func(r: Dictionary): return r.name == "lohnbuero")[0].has("variante"), "Raumvorrat: der Grundriss selbst bleibt unberührt")
+	for r: String in Raumvorrat.RAEUME:
+		pruefe(Englisch.TEXTE.has(Raumvorrat.titel(r)) and Englisch.TEXTE.has(String(Raumvorrat.RAEUME[r].schild)), "Raumvorrat: %s auch auf Englisch" % r)
+	Raumvorrat.fest = {}
+	Raumvorrat.gewaehlt = {}
+
+
 func teste_akte() -> void:
 	pruefe(Akte.akt_von(0) == 1 and Akte.akt_von(5) == 1 and Akte.akt_von(6) == 2 and Akte.akt_von(20) == 4, "Akt zu Welle")
 	pruefe(Akte.ist_aktende(5) and Akte.ist_aktende(10) and not Akte.ist_aktende(0) and not Akte.ist_aktende(7), "Akt endet mit der Bosswelle")

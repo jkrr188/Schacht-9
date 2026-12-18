@@ -84,6 +84,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_kolonie_allein()
 	Engine.time_scale = 1.0
+	await teste_raumvorrat_allein()
+	Engine.time_scale = 1.0
 	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
@@ -1290,6 +1292,7 @@ func teste_quest_allein() -> void:
 ## mit Spielsaal; danach gilt wieder der alte Bunker (… -- nur=kolonie_allein).
 func teste_kolonie_allein() -> void:
 	Schichtwechsel.befehl_fest = "-"   # ohne Schichtbefehl: Karten wirken allein; vorziehen prüft _teste_kolonie_kippt
+	Raumvorrat.fest = {"lohnbuero": "lohnbuero", "lichtspiele": "lichtspiele"}   # die alten Räume; die neuen prüft teste_raumvorrat_allein
 	Steuerung.frei = false
 	Steuerung.modus = Steuerung.WELLEN
 	change_scene_to_file(Steuerung.KOLONIE)
@@ -1333,6 +1336,95 @@ func teste_kolonie_allein() -> void:
 	BunkerPlan.plan_setzen(false)
 	pruefe(not BunkerPlan.raum("kaue").is_empty() and BunkerPlan.raum("strasse").is_empty() and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Hängebank",
 		"danach gilt wieder der alte Bunker")
+	Raumvorrat.fest = {}
+
+
+## Raumvorrat der Kolonie (kolonie/raumvorrat.gd): Auf den Bauplätzen stehen heute Sprengmeisterei und Kristallgarten;
+## Sprenglager in Kette, Zündmaschine, Nachschub, Sprenggürtel, Drusen und Treiblicht (… -- nur=raumvorrat_allein).
+func teste_raumvorrat_allein() -> void:
+	Schichtwechsel.befehl_fest = "-"
+	Raumvorrat.fest = {"lohnbuero": "sprengmeisterei", "lichtspiele": "kristallgarten"}
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file(Steuerung.KOLONIE)
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	pruefe(b != null and Raumvorrat.raum("lohnbuero") == "sprengmeisterei" and Raumvorrat.raum("lichtspiele") == "kristallgarten",
+		"Raumvorrat: Sprengmeisterei und Kristallgarten stehen auf ihren Bauplätzen")
+	if b == null:
+		return
+	await warte_bis(b.navigation_bereit, 60.0)
+	await warte(0.5)
+	pruefe(BunkerPlan.raum("lichtspiele").get("variante", "") == "kristallgarten" and BunkerPlan.raum("gang_lohn").get("variante", "") == "sprengmeisterei"
+		and BunkerPlan.NAMEN[BunkerPlan.FUNK] == "Kristallgarten", "der Plan trägt die Räume des Tages (Stil, Boden, Name des Bereichs)")
+	pruefe(b.find_children("*", "Kinoleinwand", true, false).is_empty(), "keine Lichtspiele, wo heute der Garten steht")
+	var karte := b.get_world_3d().navigation_map
+	var stationen := b.rohrpost.stationen if b.rohrpost else []
+	pruefe(stationen.size() == 4 and stationen.all(func(st: Node3D):
+		return NavigationServer3D.map_get_closest_point(karte, st.global_position).distance_to(st.global_position) < 1.5),
+		"Rohrpost auch im Garten erreichbar")
+	var fern := []
+	for e: Dictionary in BunkerPlan.EINSTIEGE:
+		var vor: Vector3 = e.ort + e.get("blick", Vector3.ZERO) * 1.2
+		if NavigationServer3D.map_get_closest_point(karte, vor).distance_to(vor) > 1.0:
+			fern.append(str(e.ort))
+	pruefe(fern.is_empty(), "jeder Einstieg mündet aufs Netz (%s)" % ", ".join(fern))
+	var sp := b.spieler
+	sp.gesundheit.wert = 1.0e9
+	b.konto.stand = 100000
+	# Sprengmeisterei: Lager, Zündmaschine, Nachschub, Gürtel
+	var lager: Sprenglager = b.anker.get("sprenglager")
+	pruefe(lager != null and lager.bereit() == Raumvorrat.SPRENG_KISTEN, "Sprenglager mit %d Kisten" % Raumvorrat.SPRENG_KISTEN)
+	if lager:
+		sp.global_position = lager.zuender.global_position + Vector3(1.0, -1.2, 0)
+		await warte(0.3)
+		var stand := b.konto.stand
+		pruefe(lager.zuender.benutzen(sp) and b.konto.stand == stand - Raumvorrat.SPRENG_ZUENDEN, "Zündmaschine gedrückt (%d Punkte)" % Raumvorrat.SPRENG_ZUENDEN)
+		await warte_bis(func(): return lager.bereit() == 0, 4.0)
+		pruefe(lager.bereit() == 0, "das ganze Lager geht in Kette hoch")
+		pruefe(lager.zuender.hindernis(sp) == "Das Lager ist leer", "leeres Lager zündet nicht")
+		b.regie.welle_beginnt.emit(b.regie.welle + 1)
+		pruefe(lager.bereit() == Raumvorrat.SPRENG_KISTEN and lager.lieferungen == 2, "zur nächsten Welle liefert die Zeche nach")
+		var kiste := lager.kisten[0]
+		kiste.beschossen(kiste.global_position + Vector3(0, 0.3, 0), Vector3.FORWARD, 30.0)
+		await warte_bis(func(): return lager.bereit() == 0, 4.0)
+		pruefe(lager.bereit() == 0, "ein Schuss auf eine Kiste reicht")
+		b.regie.welle_beginnt.emit(b.regie.welle + 1)
+	var gurt := b.find_children("*", "Kaufpunkt", true, false).filter(func(k: Kaufpunkt): return k.text.begins_with("Sprenggürtel"))
+	pruefe(gurt.size() == 1, "der Sprenggürtel hängt am Regal")
+	if gurt.size() == 1:
+		var k := gurt[0] as Kaufpunkt
+		var vorher := sp.granaten.hand_max
+		pruefe(k.benutzen(sp) and sp.granaten.hand_max == vorher + Raumvorrat.SPRENG_GUERTEL_PLUS and sp.granaten.hand == sp.granaten.hand_max,
+			"Sprenggürtel: %d Handgranaten mehr" % Raumvorrat.SPRENG_GUERTEL_PLUS)
+		pruefe(not k.benutzen(sp), "der Gürtel nur einmal")
+	# Kristallgarten: Drusen, Treiblicht einmal je Welle
+	var tl: Treiblicht = b.anker.get("treiblicht")
+	pruefe(tl != null and tl.drusen.size() == Raumvorrat.GARTEN_DRUSEN, "Kristallgarten mit %d Drusen" % Raumvorrat.GARTEN_DRUSEN)
+	if tl:
+		sp.global_position = tl.schalter.global_position + Vector3(1.0, -1.2, 0)
+		await warte(0.3)
+		pruefe(tl.schalter.hindernis(sp) == "Alle Drusen sind reif", "solange alles reif ist, bringt das Treiblicht nichts")
+		for d in tl.drusen:
+			d.brechen()
+		var stand := b.konto.stand
+		pruefe(tl.schalter.benutzen(sp) and b.konto.stand == stand - Raumvorrat.GARTEN_TREIBLICHT and tl.drusen.all(func(d: Druse): return not d.kaputt),
+			"Treiblicht: alle Drusen wachsen sofort nach")
+		tl.drusen[0].brechen()
+		pruefe(not tl.schalter.benutzen(sp) and tl.schalter.hindernis(sp).begins_with("Das Treiblicht kühlt ab"), "nur einmal je Welle")
+		await warte(1.0)
+	var wandel: Wandel = b.anker.get("wandel")
+	var reklame := b.find_children("*", "Label3D", true, false).filter(func(l: Label3D): return l.text == "KRISTALLGARTEN")
+	pruefe(not reklame.is_empty(), "über der Durchfahrt am Platz leuchtet der Kristallgarten")
+	if wandel and not reklame.is_empty():
+		wandel.akt_setzen(2)
+		pruefe(reklame.any(func(l: Label3D): return l.text == "TREIBHAUS"), "in Akt II wird der Garten zum Treibhaus")
+	b.queue_free()
+	await process_frame
+	BunkerPlan.plan_setzen(false)
+	Raumvorrat.fest = {}
+	Raumvorrat.gewaehlt = {}
+	Schichtwechsel.befehl_fest = ""
 
 
 ## Schichtwechsel der Kolonie (kolonie/schichtwechsel.gd): Bajo läutet nach dem Akt, holt herein, macht dicht; Karte,
@@ -5289,7 +5381,7 @@ func teste_talente(b: Bunker) -> void:
 		frei = frei and raum.intersect_ray(PhysicsRayQueryParameters3D.create(Talente._kopf_von(kette[i]), Talente._kopf_von(kette[i + 1]), 1)).is_empty()
 	pruefe(frei, "Testaufbau: die Köpfe sehen sich")
 	kette[0].treffer(normal * 3.0, &"kopf", Talente._kopf_von(kette[0]), Vector3.FORWARD)
-	pruefe(await warte_bis(func(): return kette.all(func(k: Zombie): return not is_instance_valid(k) or k.ist_tot()), 2.0),
+	pruefe(await warte_bis(func(): return kette.all(func(k): return not is_instance_valid(k) or (k as Zombie).ist_tot()), 2.0),
 		"Abpraller: Kopfschuss springt weiter und tötet die Kette")
 	# Jagdfieber: fünf Kills in kurzer Zeit, dann leert sich das Magazin nicht
 	t.fieber_bis = -1.0
