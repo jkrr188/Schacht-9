@@ -20,5 +20,11 @@ func alles() -> void:
 	Barbarastrasse.new(bunker).alles()
 	Marktplatz.new(bunker).alles()
 	Kneipe.new(bunker).alles()
-	Lichtspiele.new(bunker).alles()
+	# Bauplätze (Raumvorrat): je Partie gewürfelt, welcher Raum dort steht
+	if Raumvorrat.raum("lichtspiele") == "kristallgarten":
+		Kristallgarten.new(bunker).alles()
+	else:
+		Lichtspiele.new(bunker).alles()
+	if Raumvorrat.raum("lohnbuero") == "sprengmeisterei":
+		Sprengmeisterei.new(bunker).alles()   # das Lohnbüro baut sonst die Barbarastraße mit
 	Schichtbau.new(bunker).alles()     # Schichttafel und Umschmelze in Bajos Börse

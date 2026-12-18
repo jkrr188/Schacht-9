@@ -821,3 +821,268 @@ def befehlstafel():
     # Messingschild unten
     m.kasten((0.7, 0.04, 0.2), (0, -0.06, 0.38), MESSING, 0.004, boden=True)
     m.fertig(verdeckung=0.45, weite=0.4, strahlen=16)
+
+
+# --- Raumvorrat: Sprengmeisterei -------------------------------------------------------------------------------------
+
+SPRENGHOLZ = Stoff("holz-sprengkiste", (0.5, 0.36, 0.2), 0.8)
+SPRENGROT = Stoff("lack-sprengrot", (0.55, 0.07, 0.04), 0.45, 0.1)
+ZUENDLICHT = Stoff("leucht-zuend", (1.0, 0.22, 0.08), 0.3, 0.0, 2.2, eigen=True)
+SCHNUR = Stoff("farbe-zuendschnur", (0.62, 0.12, 0.06), 0.8)
+
+
+def _warnraute(m: Modell, x: float, y: float, z: float, g: float, dreh_z: float = 0.0) -> None:
+    """Orange Warnraute mit schwarzem Rand und Sprengzeichen (Kugel mit Strahlen), Vorderseite −y."""
+    m.kasten((g, 0.012, g), (x, y, z - g * 0.7), SCHWARZ, 0.0, dreh=(0, 45, dreh_z), boden=True)
+    m.kasten((g * 0.86, 0.016, g * 0.86), (x, y - 0.004, z - g * 0.61), LACK_ORANGE, 0.0, dreh=(0, 45, dreh_z), boden=True)
+    m.kugel(g * 0.12, (x, y - 0.012, z), SCHWARZ, 10)
+    for i in range(6):
+        w = i * 60.0
+        m.kasten((g * 0.05, 0.01, g * 0.2), (x + math.sin(math.radians(w)) * g * 0.22, y - 0.012,
+                                             z - g * 0.1 + math.cos(math.radians(w)) * g * 0.22), SCHWARZ, 0.0, dreh=(0, w, 0), boden=True)
+
+
+@modell
+def sprengkiste():
+    """Kiste Sprengstoff (0,8 × 0,5 × 0,42 m, Vorderseite −y): Holz mit Leisten und Eckbeschlägen, roter Deckelrand,
+    Tragseile an den Seiten, vorn und oben die orange Warnraute. Ursprung Mitte unten."""
+    m = Modell("sprengkiste")
+    m.kasten((0.8, 0.5, 0.36), (0, 0, 0), SPRENGHOLZ, 0.012, boden=True)
+    m.kasten((0.82, 0.52, 0.06), (0, 0, 0.36), SPRENGROT, 0.01, boden=True)
+    for x in (-0.36, 0.36):
+        for y in (-0.235, 0.235):
+            m.kasten((0.07, 0.07, 0.42), (x, y, 0), STAHL_DUNKEL, 0.006, boden=True)
+    for z in (0.08, 0.26):
+        m.kasten((0.72, 0.02, 0.05), (0, -0.255, z), HOLZ, 0.004, boden=True)
+        m.kasten((0.72, 0.02, 0.05), (0, 0.255, z), HOLZ, 0.004, boden=True)
+    for sx in (-1, 1):
+        m.rohr([(sx * 0.405, -0.12, 0.26), (sx * 0.44, -0.08, 0.2), (sx * 0.44, 0.08, 0.2), (sx * 0.405, 0.12, 0.26)], 0.012, SCHWARZ, 6)
+    _warnraute(m, 0.0, -0.262, 0.25, 0.2)
+    m.kasten((0.36, 0.02, 0.08), (0.0, -0.262, 0.03), PAPIER, 0.0, boden=True)
+    m.kasten((0.3, 0.3, 0.012), (0.12, 0.02, 0.42), PAPIER, 0.0, dreh=(0, 0, 8), boden=True)
+    m.fertig(verdeckung=0.5, weite=0.3, strahlen=16)
+
+
+@modell
+def pulverschrank():
+    """Pulverschrank (1,4 × 0,7 × 2,1 m, an der Wand, Front −y): Stahl mit zwei Türen, Lüftungsschlitzen und Riegelstange,
+    rote Warnlampe oben, Warnraute und Füße. Ursprung Mitte unten an der Wand."""
+    m = Modell("pulverschrank")
+    m.kasten((1.4, 0.7, 2.0), (0, -0.35, 0.1), LACK_GRAU, 0.012, boden=True)
+    for x in (-0.62, 0.62):
+        m.kasten((0.08, 0.6, 0.1), (x, -0.35, 0.0), STAHL_DUNKEL, 0.006, boden=True)
+    m.kasten((0.012, 0.03, 1.9), (0, -0.705, 0.15), SCHWARZ, 0.0, boden=True)
+    for sx in (-1, 1):
+        for i in range(5):
+            m.kasten((0.4, 0.02, 0.03), (sx * 0.34, -0.705, 1.72 + i * 0.06), SCHWARZ, 0.0, boden=True)
+        m.kasten((0.03, 0.05, 0.22), (sx * 0.06, -0.72, 1.05), STAHL_HELL, 0.004, boden=True)
+    m.zylinder(0.015, 1.86, (0.12, -0.73, 0.16), STAHL_HELL, 8)
+    _warnraute(m, -0.34, -0.708, 1.35, 0.34)
+    _warnraute(m, 0.34, -0.708, 1.35, 0.34)
+    m.kasten((0.5, 0.02, 0.14), (0, -0.708, 0.55), SPRENGROT, 0.0, boden=True)
+    m.zylinder(0.09, 0.06, (0, -0.3, 2.1), STAHL_DUNKEL, 16)
+    m.zylinder(0.07, 0.16, (0, -0.3, 2.16), LAMPE_ROT, 16)
+    m.ring(0.075, 0.01, (0, -0.3, 2.24), GITTER, 16, 6)
+    m.fertig(verdeckung=0.55, wand=0.0, weite=0.4, strahlen=16)
+
+
+@modell
+def zuendmaschine():
+    """Zündmaschine auf ihrem Bock (0,9 m hoch, Front −y): Stahlkasten mit Kurbelloch, zwei Polklemmen, Kontrolllampe
+    (leucht-zuend) und Messinganzeige, daneben die Kabeltrommel; der Drücker ist ein eigenes Teil (zuendgriff) und sitzt
+    oben in der Mitte bei z = 1,22. Ursprung Mitte unten."""
+    m = Modell("zuendmaschine")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.rohr([(sx * 0.3, sy * 0.22, 0.0), (sx * 0.24, sy * 0.17, 0.82)], 0.025, STAHL_DUNKEL, 8)
+    m.kasten((0.7, 0.5, 0.06), (0, 0, 0.82), HOLZ, 0.008, boden=True)
+    m.kasten((0.44, 0.32, 0.32), (0, 0, 0.88), LACK_OLIV, 0.012, boden=True)
+    m.kasten((0.46, 0.34, 0.03), (0, 0, 1.2), STAHL_DUNKEL, 0.004, boden=True)
+    m.zylinder(0.03, 0.05, (0, 0, 1.2), STAHL_HELL, 12)
+    for x in (-0.14, 0.14):
+        m.zylinder(0.022, 0.05, (x, -0.1, 1.2), MESSING, 10)
+        m.zylinder(0.03, 0.012, (x, -0.1, 1.24), MESSING, 10)
+    m.zylinder(0.035, 0.03, (0.13, -0.17, 1.04), ZUENDLICHT, 12, dreh=(90, 0, 0))
+    m.zylinder(0.05, 0.02, (-0.1, -0.165, 1.04), MESSING, 16, dreh=(90, 0, 0))
+    m.zylinder(0.042, 0.022, (-0.1, -0.17, 1.04), PAPIER, 16, dreh=(90, 0, 0))
+    m.kasten((0.26, 0.02, 0.06), (0, -0.165, 0.93), PAPIER, 0.0, boden=True)
+    # Kabeltrommel daneben (rechts), Kabel zu den Polklemmen
+    m.zylinder(0.2, 0.04, (0.48, 0.0, 0.2), STAHL_DUNKEL, 20, dreh=(0, 90, 0))
+    m.zylinder(0.2, 0.04, (0.72, 0.0, 0.2), STAHL_DUNKEL, 20, dreh=(0, 90, 0))
+    m.zylinder(0.15, 0.22, (0.5, 0.0, 0.2), SCHNUR, 20, dreh=(0, 90, 0))
+    m.kasten((0.04, 0.3, 0.04), (0.6, 0.0, 0.0), STAHL_DUNKEL, 0.004, boden=True)
+    m.rohr([(0.14, -0.1, 1.25), (0.3, -0.12, 1.1), (0.55, -0.1, 0.55), (0.6, -0.02, 0.38)], 0.01, SCHNUR, 6, glatt=2)
+    m.rohr([(-0.14, -0.1, 1.25), (-0.24, -0.2, 1.0), (-0.1, -0.3, 0.3), (0.2, -0.5, 0.01), (0.8, -0.6, 0.01)], 0.01, SCHNUR, 6, glatt=2)
+    m.fertig(verdeckung=0.45, weite=0.35, strahlen=16)
+
+
+@modell
+def zuendgriff():
+    """Drücker der Zündmaschine: Stange mit T-Griff (Ursprung unten an der Stange, Griff bei z = 0,34)."""
+    m = Modell("zuendgriff")
+    m.zylinder(0.016, 0.34, (0, 0, 0), STAHL_HELL, 10)
+    m.zylinder(0.03, 0.34, (-0.17, 0, 0.34), HOLZ_DUNKEL, 12, dreh=(0, 90, 0))
+    m.fertig(verdeckung=0.0)
+
+
+@modell
+def sprengregal():
+    """Regal der Sprengmeisterei (2,0 × 0,5 × 2,0 m, an der Wand, Front −y): Stahlwinkel, vier Böden mit Rollen
+    Zündschnur, Kartons Sprengpatronen, Kästchen Sprengkapseln (rot) und einem Prüfgerät."""
+    m = Modell("sprengregal")
+    for x in (-0.97, 0.97):
+        for y in (-0.47, -0.03):
+            m.kasten((0.04, 0.04, 2.0), (x, y, 0), STAHL, 0.004, boden=True)
+    for i, z in enumerate((0.12, 0.6, 1.08, 1.56)):
+        m.kasten((2.0, 0.48, 0.03), (0, -0.25, z), LACK_GRAU, 0.004, boden=True)
+        for k in range(5):
+            x = -0.76 + k * 0.38
+            match (i + k) % 4:
+                case 0:
+                    m.ring(0.11, 0.035, (x, -0.26, z + 0.07), SCHNUR, 18, 6)
+                    m.ring(0.11, 0.035, (x, -0.26, z + 0.13), SCHNUR, 18, 6)
+                case 1:
+                    m.kasten((0.3, 0.34, 0.22), (x, -0.25, z + 0.03), KARTON, 0.006, boden=True)
+                    m.kasten((0.2, 0.01, 0.06), (x, -0.425, z + 0.13), SPRENGROT, 0.0, boden=True)
+                case 2:
+                    for j in range(3):
+                        m.kasten((0.1, 0.16, 0.08), (x - 0.11 + j * 0.11, -0.3, z + 0.03), SPRENGROT, 0.004, boden=True)
+                case _:
+                    m.kasten((0.26, 0.2, 0.16), (x, -0.3, z + 0.03), LACK_OLIV, 0.008, boden=True)
+                    m.zylinder(0.04, 0.012, (x, -0.405, z + 0.12), MESSING, 12, dreh=(90, 0, 0))
+    m.kasten((2.0, 0.03, 0.1), (0, -0.48, 1.9), LACK_ORANGE, 0.0, boden=True)
+    m.fertig(verdeckung=0.55, wand=0.0, weite=0.4, strahlen=16)
+
+
+# --- Raumvorrat: Kristallgarten --------------------------------------------------------------------------------------
+
+ERDE = Stoff("farbe-erde", (0.09, 0.065, 0.05), 1.0)
+BLATT = Stoff("farbe-blatt", (0.16, 0.24, 0.14), 0.8)
+BLATT_HELL = Stoff("farbe-blatt-hell", (0.3, 0.38, 0.2), 0.8)
+GARTENGRUEN = Stoff("lack-gartengruen", (0.08, 0.17, 0.12), 0.5, 0.2)
+TREIBLICHT = Stoff("leucht-treib", (0.78, 0.46, 1.0), 0.3, 0.0, 2.6, eigen=True)
+KEIM = Stoff("leucht-kristall", (0.35, 0.85, 1.0), 0.15, 0.0, 2.4)
+TREIBGLAS = Stoff("glas-treibhaus", (0.7, 0.86, 0.8), 0.05, 0.0, 0.0, 0.22)
+
+
+def _keim(m: Modell, x: float, y: float, z: float, g: float, z_rand) -> None:
+    """Kristallkeim: drei schlanke Prismen aus der Erde."""
+    for i in range(3):
+        w = z_rand.uniform(0, 360)
+        k = z_rand.uniform(8, 22)
+        m.zylinder(g * 0.22, g * z_rand.uniform(0.7, 1.2), (x + math.sin(math.radians(w)) * g * 0.12, y + math.cos(math.radians(w)) * g * 0.12, z),
+                   KEIM, 6, dreh=(k * math.cos(math.radians(w)), k * math.sin(math.radians(w)), 0))
+
+
+def _farn(m: Modell, x: float, y: float, z: float, g: float, z_rand) -> None:
+    """Farnbüschel aus flachen, schräg gestellten Blättern."""
+    for i in range(7):
+        w = i * 360.0 / 7 + z_rand.uniform(-15, 15)
+        m.kasten((0.07 * g, 0.5 * g, 0.01), (x, y, z + 0.02), BLATT if i % 2 else BLATT_HELL, 0.0, dreh=(-38, 0, w), boden=True)
+
+
+@modell
+def pflanzbeet():
+    """Hochbeet des Kristallgartens (4,0 × 1,4 × 0,7 m): Klinkerrand mit Holzkante, dunkle Erde, Kristallkeime, Farne und
+    eine Tropfleitung; an der Stirnseite (+x) bleibt Platz für eine Druse. Ursprung Mitte unten."""
+    m = Modell("pflanzbeet")
+    import random
+    z = random.Random(21)
+    m.kasten((4.0, 1.4, 0.62), (0, 0, 0), ZIEGEL_ROT, 0.01, boden=True)
+    m.kasten((4.1, 1.5, 0.06), (0, 0, 0.62), HOLZ, 0.01, boden=True)
+    m.kasten((3.8, 1.2, 0.02), (0, 0, 0.66), ERDE, 0.0, boden=True)
+    for i in range(7):
+        x = -1.6 + i * 0.5
+        if i % 2:
+            _farn(m, x, z.uniform(-0.35, 0.35), 0.66, z.uniform(0.8, 1.2), z)
+        else:
+            _keim(m, x, z.uniform(-0.3, 0.3), 0.66, z.uniform(0.25, 0.45), z)
+    m.rohr([(-1.95, -0.5, 0.72), (1.95, -0.5, 0.72)], 0.012, SCHWARZ, 6)
+    for i in range(8):
+        m.kugel(0.016, (-1.75 + i * 0.5, -0.5, 0.71), STAHL_HELL, 6)
+    m.kasten((0.4, 0.02, 0.16), (-1.6, -0.71, 0.4), PAPIER, 0.0, boden=True)
+    m.fertig(verdeckung=0.5, weite=0.4, strahlen=16)
+
+
+@modell
+def treiblampe():
+    """Treiblampe über den Beeten (2,4 m lang, hängt an zwei Ketten 1,4 m tief): Blechschirm, darunter zwei violette
+    Leuchtröhren (leucht-treib), Vorschaltkasten. Ursprung oben in der Mitte (an der Decke)."""
+    m = Modell("treiblampe")
+    for x in (-1.0, 1.0):
+        for i in range(9):
+            m.ring(0.03, 0.006, (x, 0, -0.08 - i * 0.12), STAHL, 8, 4, dreh=(0, 0, 90 * (i % 2)))
+    m.kasten((2.4, 0.36, 0.06), (0, 0, -1.2), GARTENGRUEN, 0.006, boden=True)
+    m.kasten((2.4, 0.03, 0.1), (0, -0.18, -1.28), GARTENGRUEN, 0.004, dreh=(30, 0, 0), boden=True)
+    m.kasten((2.4, 0.03, 0.1), (0, 0.18, -1.28), GARTENGRUEN, 0.004, dreh=(-30, 0, 0), boden=True)
+    for y in (-0.08, 0.0, 0.08):
+        m.zylinder(0.03, 2.2, (-1.1, y, -1.33), TREIBLICHT, 10, dreh=(0, 90, 0))
+    m.kasten((0.3, 0.18, 0.1), (0, 0, -1.12), STAHL_DUNKEL, 0.006, boden=True)
+    m.fertig(verdeckung=0.3, boden=False, weite=0.3, strahlen=12)
+
+
+@modell
+def treibschrank():
+    """Schaltschrank des Treiblichts (1,1 × 0,45 × 2,0 m, an der Wand, Front −y): grüner Stahl, Rundinstrument, drei
+    violette Meldelampen (leucht-treib), großer Hebel rechts (Teil treibhebel bei x = 0,62, z = 1,1). Ursprung unten."""
+    m = Modell("treibschrank")
+    m.kasten((1.1, 0.45, 1.9), (0, -0.225, 0.1), GARTENGRUEN, 0.012, boden=True)
+    m.kasten((1.1, 0.4, 0.1), (0, -0.2, 0.0), STAHL_DUNKEL, 0.006, boden=True)
+    m.kasten((0.9, 0.02, 1.2), (0, -0.455, 0.55), STAHL_DUNKEL, 0.004, boden=True)
+    m.zylinder(0.16, 0.04, (0, -0.47, 1.45), MESSING, 24, dreh=(90, 0, 0))
+    m.zylinder(0.14, 0.02, (0, -0.48, 1.45), PAPIER, 24, dreh=(90, 0, 0))
+    m.kasten((0.01, 0.005, 0.12), (0.03, -0.495, 1.48), SCHWARZ, 0.0, dreh=(0, 35, 0), boden=True)
+    for i in range(3):
+        m.zylinder(0.035, 0.04, (-0.25 + i * 0.25, -0.47, 1.05), TREIBLICHT, 12, dreh=(90, 0, 0))
+        m.ring(0.04, 0.008, (-0.25 + i * 0.25, -0.49, 1.05), MESSING, 12, 4, dreh=(90, 0, 0))
+    for i in range(4):
+        m.kasten((0.7, 0.01, 0.02), (0, -0.462, 0.7 + i * 0.06), SCHWARZ, 0.0, boden=True)
+    m.kasten((0.12, 0.12, 0.4), (0.62, -0.25, 0.9), STAHL_DUNKEL, 0.008, boden=True)
+    m.rohr([(0, -0.1, 2.0), (0, -0.1, 2.6)], 0.04, STAHL, 8)
+    m.fertig(verdeckung=0.55, wand=0.0, weite=0.4, strahlen=16)
+
+
+@modell
+def treibhebel():
+    """Hebel am Schaltschrank des Treiblichts (Drehachse x, Ursprung an der Achse, zeigt nach oben 0,5 m)."""
+    m = Modell("treibhebel")
+    m.zylinder(0.05, 0.14, (-0.07, 0, 0), STAHL, 12, dreh=(0, 90, 0))
+    m.kasten((0.04, 0.04, 0.5), (0, 0, 0), STAHL_HELL, 0.004, boden=True)
+    m.zylinder(0.035, 0.14, (0, 0, 0.5), SPRENGROT, 12, dreh=(90, 0, 0))
+    m.fertig(verdeckung=0.0)
+
+
+@modell
+def glashaus():
+    """Anlehn-Glashaus an der Wand des Kristallgartens (8,0 m breit, 3,0 m tief, 5,0 m hoch, Front −y): grüne Sprossen
+    aus Stahl, Glasflächen, Pultdach mit Firstzier, vorn eine zweiflüglige Glastür (geschlossen), drinnen Stufen für
+    den Mutterkristall (setzt Godot). Ursprung Mitte unten an der Wand."""
+    m = Modell("glashaus")
+    b, t, h = 8.0, 3.0, 3.6
+    m.kasten((b, t, 0.3), (0, -t / 2, 0), ZIEGEL_ROT, 0.01, boden=True)
+    # Pfosten und Riegel vorn und an den Seiten
+    for i in range(9):
+        x = -b / 2 + i * b / 8
+        m.kasten((0.07, 0.07, h), (x, -t, 0.3), GARTENGRUEN, 0.006, boden=True)
+        m.kasten((0.06, t * 1.08, 0.07), (x, -t / 2 + 0.05, h + 0.3 + 0.75), GARTENGRUEN, 0.006, dreh=(-24, 0, 0), boden=True)
+    for z in (0.3, 1.1, h + 0.25):
+        m.kasten((b, 0.08, 0.07), (0, -t, z), GARTENGRUEN, 0.006, boden=True)
+    for sx in (-1, 1):
+        for y in (-t * 0.5,):
+            m.kasten((0.07, 0.07, h + 1.2), (sx * b / 2, y, 0.3), GARTENGRUEN, 0.006, boden=True)
+        m.kasten((0.03, t, h), (sx * b / 2, -t / 2, 0.3), TREIBGLAS, 0.0, boden=True)
+    m.kasten((b, 0.03, h - 0.05), (0, -t + 0.02, 0.32), TREIBGLAS, 0.0, boden=True)
+    m.kasten((b, t * 1.1, 0.03), (0, -t / 2 + 0.02, h + 0.3 + 0.62), TREIBGLAS, 0.0, dreh=(-24, 0, 0), boden=True)
+    # Tür in der Mitte: Rahmen, Griffe
+    m.kasten((1.8, 0.1, 0.08), (0, -t - 0.02, 2.5), GARTENGRUEN, 0.006, boden=True)
+    for x in (-0.05, 0.05):
+        m.kasten((0.03, 0.06, 0.3), (x, -t - 0.06, 1.2), MESSING, 0.004, boden=True)
+    # Firstzier: Gusskamm mit Spitzen
+    m.kasten((b + 0.2, 0.12, 0.12), (0, -0.06, h + 1.65), GARTENGRUEN, 0.006, boden=True)
+    for i in range(17):
+        m.kasten((0.03, 0.03, 0.22), (-b / 2 + i * b / 16, -0.06, h + 1.77), GUSS, 0.003, boden=True)
+        m.kugel(0.035, (-b / 2 + i * b / 16, -0.06, h + 2.0), MESSING, 8)
+    # Stufen für den Kristall
+    for i in range(3):
+        m.kasten((3.2 - i * 0.8, 1.6 - i * 0.4, 0.25), (0, -t / 2 + 0.1, 0.3 + i * 0.25), SANDSTEIN, 0.01, boden=True)
+    m.fertig(verdeckung=0.4, wand=0.0, weite=0.5, strahlen=16)

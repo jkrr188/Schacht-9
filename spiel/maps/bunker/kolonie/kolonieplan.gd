@@ -114,12 +114,14 @@ static func namen() -> Array:
 	var liste: Array = BunkerPlan.NAMEN_BUNKER.duplicate()
 	for b: int in UMBENANNT:
 		liste[b] = UMBENANNT[b]
+	if Raumvorrat.raum("lichtspiele") != "lichtspiele":   # der Bereich heißt nach dem Raum, der heute auf dem Bauplatz steht
+		liste[BunkerPlan.FUNK] = Raumvorrat.titel(Raumvorrat.raum("lichtspiele"))
 	return liste
 
 
 ## Zugriff für BunkerPlan über Funktionen (Konstanten beider Klassen hängen sonst im Kreis voneinander ab).
 static func raeume_roh() -> Array:
-	return RAEUME_ROH
+	return Raumvorrat.raeume(RAEUME_ROH)   # Bauplätze tragen den gewürfelten Raum (raumvorrat.gd)
 
 
 static func schotte() -> Array:

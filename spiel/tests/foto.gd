@@ -112,6 +112,15 @@ func _init() -> void:
 	if karte == "kolonie":
 		pfad = Steuerung.KOLONIE
 		Schichtwechsel.befehl_fest = String(wahl.get("befehl", "-"))   # befehl=grubenbrand|kristallflut|…
+		# vorrat=sprengmeisterei,kristallgarten: diese Räume auf ihre Bauplätze, die übrigen bleiben die alten (ohne: alle alt)
+		Raumvorrat.fest = {}
+		var vorrat: Array = String(wahl.get("vorrat", "")).split(",", false)
+		for platz: String in Raumvorrat.PLAETZE:
+			var liste: Array = Raumvorrat.PLAETZE[platz]
+			Raumvorrat.fest[platz] = liste[0]
+			for v: String in vorrat:
+				if v in liste:
+					Raumvorrat.fest[platz] = v
 	change_scene_to_file.call_deferred(pfad)
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame

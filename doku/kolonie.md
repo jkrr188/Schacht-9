@@ -101,6 +101,36 @@ Grubenbrand = die Kneipe brennt schon in Akt I, Kristallflut = Kristall einen Ak
 `befehlstafel`, Anker `befehlstafel`) steht im Bahnhof links vom Portal, die Ansage kommt beim Start. Tests und Fotos setzen
 `Schichtwechsel.befehl_fest` (`"-"` = keiner; `foto.gd befehl=grubenbrand|kristallflut|stromsperre|akkord|schmelze|sonderschicht`).
 
+## Raumvorrat
+
+Auf den Bauplätzen der Kolonie steht je Partie einer von mehreren Räumen (`Raumvorrat`, `kolonie/raumvorrat.gd`, Zahlen
+ohne Szene). `Bunker._ready` würfelt vor `BunkerPlan.plan_setzen` (`Raumvorrat.wuerfeln`), `KoloniePlan.raeume_roh` trägt
+die Wahl als Feld `variante` in den Bauplatz und seine Türgänge ein (Boden aus `Raumvorrat.RAEUME`), `Bunker._stil` fragt
+zuerst die Variante. Rechteck, Bereich und Durchgänge bleiben, also auch Einstiege, Rohrpost und Schotte. `Kolonie.alles()`
+baut den Raum des Tages; Schilder an Straße und Platz und der Name des Bereichs (`KoloniePlan.namen`) folgen ihm.
+
+| Bauplatz | Räume |
+|---|---|
+| `lohnbuero` (an der Barbarastraße) | Lohnbüro · **Sprengmeisterei** |
+| `lichtspiele` (südlich vom Platz) | Glückauf-Lichtspiele · **Kristallgarten** |
+
+- **Sprengmeisterei** (`kolonie/sprengmeisterei.gd`): Neben dem Bodengitter, aus dem Zombies klettern, steht das
+  `Sprenglager` (`kolonie/sprenglager.gd`, Anker `sprenglager`): sieben Kisten Sprengstoff (`Schiessding` Art „spreng“,
+  Modell `sprengkiste`). Ein Schuss auf eine Kiste jagt das Lager in Kette hoch, die Zündmaschine an der Tür tut es für
+  `SPRENG_ZUENDEN` Punkte. Zu jeder Welle wird nachgeliefert. Der Sprenggürtel am Regal gibt einmal je Partie zwei
+  Handgranaten mehr (`Granaten.hand_max`). Wandel: Rundumleuchte in Akt II, Kristall ab III.
+- **Kristallgarten** (`kolonie/kristallgarten.gd`): drei Reihen Hochbeete unter Treiblampen, je Reihe eine `Druse`,
+  Glashaus mit dem Mutterkristall. Das `Treiblicht` (`kolonie/treiblicht.gd`, Anker `treiblicht`) lässt für
+  `GARTEN_TREIBLICHT` Punkte alle Drusen sofort nachwachsen (einmal je Welle), Lampen gleißen, Düsen nebeln, und das
+  Summen lockt Zombies (`Tarnung.locken`). Wandel: Notstrom rot in Akt II, Kristall wuchert ab III; die Leuchtschrift
+  am Platz heißt dann Treibhaus bzw. „Es blüht“.
+- Modelle in `blender/bunker/kolonie.py` (Sprengkiste, Pulverschrank, Zündmaschine mit Griff, Sprengregal, Pflanzbeet,
+  Treiblampe, Treibschrank mit Hebel, Glashaus).
+- Tests und Fotos legen den Wurf fest: `Raumvorrat.fest` (`teste_kolonie_allein` nimmt die alten Räume,
+  `nur=raumvorrat_allein` die neuen), `foto.gd vorrat=sprengmeisterei,kristallgarten` (ohne: alle alt).
+- Ein neuer Raum: Eintrag in `PLAETZE` und `RAEUME`, Stil in `Bunker._stil` (Zweig `variante`), Bauklasse in
+  `Kolonie.alles()`, Schild am Nachbarraum. Einstiege, Gänge und die Rohrpost des Bauplatzes frei halten.
+
 ## Stolperfallen
 
 - Räume, die sich berühren, bekommen über die ganze gemeinsame Kante einen Durchgang: Häuser stehen darum mit Abstand,

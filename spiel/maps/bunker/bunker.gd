@@ -99,6 +99,8 @@ static func ebene_bei(ort: Vector3) -> int:
 
 
 func _ready() -> void:
+	if kolonie:
+		Raumvorrat.wuerfeln()   # welche Räume heute auf den Bauplätzen stehen (kolonie/raumvorrat.gd)
 	BunkerPlan.plan_setzen(kolonie)
 	_zufall.randomize()
 	Klang.raum_hall()
@@ -272,6 +274,15 @@ func _stil(raum: Dictionary) -> Dictionary:
 		return {"wand": Stoffe.paneel(Color(0.2, 0.205, 0.21), 1.2, 0.45, 0.3), "sockel": Stoffe.riffelblech(Color(0.1, 0.1, 0.1)),
 			"hoehe": 1.0, "streifen": true, "band": Color(0.95, 0.55, 0.1), "fuge": Color(1.0, 0.78, 0.52),
 			"rippe": Stoffe.metall(Color(0.09, 0.09, 0.095), 0.45, 0.35), "decke": Stoffe.paneel(Color(0.08, 0.08, 0.085), 1.2, 0.5, 0.3)}
+	match raum.get("variante", ""):   # Raumvorrat der Kolonie: Räume, die je Partie auf einem Bauplatz stehen
+		"sprengmeisterei":   # Pulverkammer: Bunkerbeton, Sockel im Warnanstrich, rote Lichtfuge
+			return {"wand": Stoffe.schalbeton(Color(0.33, 0.32, 0.3)), "sockel": Stoffe.paneel(Color(0.5, 0.36, 0.05), 1.0, 0.45, 0.3), "hoehe": 1.1,
+				"streifen": true, "band": Color(0.95, 0.68, 0.06), "fuge": Color(1.0, 0.3, 0.12),
+				"rippe": Stoffe.metall(Color(0.12, 0.12, 0.12), 0.5, 0.5), "decke": Stoffe.schalbeton(Color(0.2, 0.2, 0.19))}
+		"kristallgarten":    # Treibhaus: grün glasierte Kacheln über Klinker, violette Lichtfuge, schwarze Decke über dem Glasdach
+			return {"wand": Stoffe.fliesen(Color(0.42, 0.55, 0.48), 0.3), "sockel": Stoffe.ziegel(Color(0.4, 0.18, 0.12)), "hoehe": 0.9,
+				"streifen": true, "band": Color(0.2, 0.28, 0.22), "fuge": Color(0.72, 0.5, 1.0),
+				"rippe": Stoffe.metall(Color(0.16, 0.2, 0.18), 0.5, 0.4), "decke": Stoffe.farbe(Color(0.03, 0.03, 0.035), 0.9)}
 	match raum.name:
 		"eingang":      # Füllort: gekalktes Ziegelgewölbe, unten geteert
 			return {"wand": Stoffe.ziegel(Color(0.74, 0.72, 0.66), true), "sockel": Stoffe.ziegel(Color(0.12, 0.11, 0.1)), "hoehe": 1.3, "streifen": true,
