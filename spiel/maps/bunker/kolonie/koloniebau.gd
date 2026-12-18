@@ -179,6 +179,7 @@ func _ab_akt(ab: int, bis: int, baue: Callable) -> Array[Node3D]:
 ## Kristall bricht durchs Pflaster (ab Akt ab): Risse im Boden, ein Büschel violetter Kristalle mit eigenem Schein
 ## (brennt ohne Strom). masz 0,6 = ein Keim, 1,4 = mannshoch. An der Wand (drehung zeigt aus der Wand) mit wand = true.
 func _kristallbruch(ort: Vector3, masz := 1.0, ab := 3, drehung := -1.0, wand := false) -> void:
+	_gruppe("kristall")
 	var dreh := drehung if drehung >= 0.0 else fposmod(ort.x * 47.0 + ort.z * 23.0, 360.0)
 	var stoff := Stoffe.kristall(VIOLETT)
 	var riss := Stoffe.farbe(Color(0.03, 0.025, 0.03), 1.0)
@@ -200,11 +201,14 @@ func _kristallbruch(ort: Vector3, masz := 1.0, ab := 3, drehung := -1.0, wand :=
 	if _wandel():
 		var e := 0.7 + 0.6 * masz
 		_wandel().licht(schein, [VIOLETT, VIOLETT, VIOLETT], [0.0, e if ab <= 2 else 0.0, e])
+	_gruppe("")
 
 
 ## Rundumleuchte (Notlicht, brennt ohne Strom) nur in den Akten ab … bis.
 func _rotlicht(ort: Vector3, ab := 2, bis := 2, energie := 9.0) -> void:
+	_gruppe("brand")
 	_ab_akt(ab, bis, func(): licht.rundumlicht(ort, energie))
+	_gruppe("")
 	# die Spots hängen am Drehkörper, die sichtbar() mit ausschaltet
 
 
@@ -213,5 +217,13 @@ func _brand(ort: Vector3, radius: float, ab: int, bis: int, glut := false) -> Br
 	var b := Brand.new().bauen(bunker, ort, radius, bau.ebene, glut)
 	bau.wurzel.add_child(b)
 	if _wandel():
+		_gruppe("brand")
 		_wandel().sichtbar(b, ab, bis)
+		_gruppe("")
 	return b
+
+
+## Gruppe des Wandels für die nächsten Anmeldungen (Schichtbefehle ziehen sie vor).
+func _gruppe(name: String) -> void:
+	if _wandel():
+		_wandel().gruppe = name

@@ -111,6 +111,7 @@ func _init() -> void:
 	var pfad := Steuerung.MENUE if karte == "menue" else "res://maps/%s/%s.tscn" % [karte, karte]
 	if karte == "kolonie":
 		pfad = Steuerung.KOLONIE
+		Schichtwechsel.befehl_fest = String(wahl.get("befehl", "-"))   # befehl=grubenbrand|kristallflut|…
 	change_scene_to_file.call_deferred(pfad)
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame

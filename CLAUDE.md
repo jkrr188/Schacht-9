@@ -50,6 +50,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Fotos mit `foto.gd mk=2|3`. Die ganze Kolonie kippt mit (Abschnitt „Die Kolonie kippt“ in `doku/kolonie.md`): Licht
   über `Koloniebau.MK_*`, Neues je Akt über `_ab_akt`, `_kristallbruch`, `_rotlicht`, `_brand` (`kolonie/brand.gd`:
   Feuer mit Schaden in der Kneipe in Akt II, Glut ab III; Klänge `klang/kolonieklang.gd`, `backen.gd -- kolonie`).
+  Je Partie gilt ein gewürfelter Schichtbefehl (`Akte.BEFEHLE`, Abschnitt „Schichtbefehle“): Faktoren über
+  `Akte.faktor_mit`, Gruppen des Wandels über `Wandel.vorziehen`, Tafel `kolonie/befehlstafel.gd`; Tests und Fotos setzen
+  `Schichtwechsel.befehl_fest` (`foto.gd befehl=…`, ohne: keiner).
 - Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,
   je Raum eine Mechanik als Node ohne Ort (schläft nicht mit dem Raum; Modelle und Kaufpunkte im Raum schon):
   `Grubensteuerung` (Grubenwarte: Wahlschalter, Lampen am Grubenbild, Wettertüren über `Zombie.bremse`, Schlagwetter),
