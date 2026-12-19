@@ -9,6 +9,7 @@ const NEON := Color(0.27, 0.92, 0.85)         ## Türkis von Schacht 09 (wie Klu
 const KOHLE := Color(1.0, 0.45, 0.12)        ## Glut der Leuchtschrift (Grubenbau.GLUT ist das Glühen der Grube)
 ## Häuser: Breite und Tiefe der Kollision (die Fronten sind 7 m breit, Stufen und Vordächer ragen nicht in die Kollision)
 const HAUS := Vector3(7.0, 8.4, 0.55)
+const DURCHFAHRT := Vector3(4.2, 3.2, 0.0)   ## Toreinfahrt der hausdurchfahrt (blender/bunker/kolonie.py), bleibt begehbar
 const HAUSFENSTER := {"warm": [Color(1.0, 0.7, 0.38), 1.25], "hell": [Color(1.0, 0.84, 0.6), 1.7],
 	"fernseh": [Color(0.55, 0.72, 1.0), 0.9], "dunkel": [Color(0.14, 0.12, 0.1), 0.15]}
 
@@ -45,7 +46,18 @@ func _haus(modell: String, seite: String, t: float, fenster := "warm") -> MeshIn
 		var mk: Array = MK_FENSTER[fenster]
 		w.stoff(farben["leucht-fenster"], [mk[0][0], mk[1][0], mk[2][0]], [mk[0][1], mk[1][1], mk[2][1]], 0.0)
 	_auslage_wandeln(farben["leucht-auslage"])
-	return _req(modell, _wand(seite, t), _dreh(_normale(seite)), farben, true, Vector3.ONE, kollision)
+	if modell != "hausdurchfahrt":
+		return _req(modell, _wand(seite, t), _dreh(_normale(seite)), farben, true, Vector3.ONE, kollision)
+	# Durchfahrt: Die Toreinfahrt (DURCHFAHRT breit und hoch) bleibt frei, nur Pfeiler und Obergeschoss sind fest.
+	var ort := _wand(seite, t)
+	var drehung := _dreh(_normale(seite))
+	var b := Basis(Vector3.UP, deg_to_rad(drehung))
+	var pfeiler := (HAUS.x - DURCHFAHRT.x) / 2.0
+	for teil: AABB in [AABB(Vector3(-HAUS.x / 2.0, 0, 0), Vector3(pfeiler, HAUS.y, HAUS.z)),
+			AABB(Vector3(DURCHFAHRT.x / 2.0, 0, 0), Vector3(pfeiler, HAUS.y, HAUS.z)),
+			AABB(Vector3(-DURCHFAHRT.x / 2.0, DURCHFAHRT.y, 0), Vector3(DURCHFAHRT.x, HAUS.y - DURCHFAHRT.y, HAUS.z))]:
+		bau.kollision(Transform3D(b, ort + b * teil.get_center()), teil.size)
+	return _req(modell, ort, drehung, farben, false)
 
 
 ## Schrift auf der Schildleiste eines Hauses (Laden: 3,66 m hoch, Durchfahrt: 3,77 m), Messing auf Schwarz.

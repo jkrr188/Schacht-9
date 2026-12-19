@@ -550,7 +550,7 @@ func _markt() -> void:
 	bunker.munitionsschrank(_wand("n", 20.0), Vector3.BACK)
 	_ausgang(8.4, "Hängebank", rueckweg, BunkerPlan.HAENGEBANK)
 	if BunkerPlan.kolonie:
-		_ausgang(16.8, "Marktplatz", _ziel("platz"), BunkerPlan.LEITSTAND)
+		_ausgang(16.8, "Marktplatz", KoloniePlan.AUSGANG_PLATZ, BunkerPlan.LEITSTAND)
 	else:
 		_ausgang(16.8, "Fernmelde", _ziel("gang_funk"), BunkerPlan.FUNK)
 
