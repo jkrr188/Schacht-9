@@ -1325,6 +1325,45 @@ func teste_kolonie_allein() -> void:
 		"vier Rohrpost-Stationen, alle erreichbar")
 	var n := b.nebenraeume
 	pruefe(n != null and n.boerse != null and n.boerse.saal != null and n.boerse.saal.poker != null, "Bajos Börse mit Spielsaal und Pokertisch")
+	# Ausgänge der Börse setzen frei ab (nicht in der Kapelle), auf dem Netz
+	var raum := b.get_world_3d().direct_space_state
+	var huelle := PhysicsShapeQueryParameters3D.new()
+	var kapsel := CapsuleShape3D.new()
+	kapsel.radius = 0.4
+	kapsel.height = 1.8
+	huelle.shape = kapsel
+	huelle.collision_mask = 1
+	var eingeklemmt := []
+	for ziel: Vector3 in n.ausgangsziele:
+		huelle.transform = Transform3D(Basis.IDENTITY, ziel + Vector3.UP * 1.0)
+		if not raum.intersect_shape(huelle, 1).is_empty() or NavigationServer3D.map_get_closest_point(karte, ziel).distance_to(ziel) > 1.0:
+			eingeklemmt.append(str(ziel))
+	pruefe(n.ausgangsziele.size() == 2 and eingeklemmt.is_empty(), "Ausgänge der Börse setzen frei ab (%s)" % ", ".join(eingeklemmt))
+	var tor_platz: Schott = null
+	for s: Schott in b.schotte:
+		if s.von == BunkerPlan.HAENGEBANK and s.nach == BunkerPlan.LEITSTAND:
+			tor_platz = s
+	# Durchgänge ohne Schott (Hauseingänge, Durchfahrten) sind frei: keine Hauswand steht in der Toreinfahrt
+	var zu := []
+	for i in BunkerPlan.RAEUME.size():
+		var r: Dictionary = BunkerPlan.RAEUME[i]
+		if r.get("kammer", "") == "markt" or r.name == "markt":
+			continue   # Börse und Spielsaal: hinter der Tresortür, eigene Tests
+		for seite in BunkerPlan.seiten(r.rechteck):
+			for d in BunkerPlan.durchgaenge(i, seite):
+				var mitte: Vector3 = BunkerPlan.punkt(seite, (d.von + d.bis) / 2.0, r.y)
+				if b.schotte.any(func(st: Schott): return st.global_position.distance_to(mitte) < 1.5):
+					continue
+				for t in [-0.6, 0.0, 0.6]:
+					huelle.transform = Transform3D(Basis.IDENTITY, mitte + seite.normale * t + Vector3.UP * 1.0)
+					if not raum.intersect_shape(huelle, 1).is_empty():
+						zu.append("%s %s" % [r.name, str(mitte)])
+						break
+	pruefe(zu.is_empty(), "alle offenen Durchgänge begehbar (%s)" % ", ".join(zu))
+	pruefe(tor_platz != null and is_equal_approx(tor_platz.hoehe, 6.0), "Tor zum Marktplatz in Torhöhe, darüber ein Sturz")
+	if tor_platz:
+		huelle.transform = Transform3D(Basis.IDENTITY, tor_platz.global_position + Vector3.UP * 8.0)
+		pruefe(not raum.intersect_shape(huelle, 1).is_empty(), "über dem Tor kein Spalt zum Drüberfliegen")
 	var plan := _grubenplan(b)
 	if plan:
 		plan.rest = 0.0

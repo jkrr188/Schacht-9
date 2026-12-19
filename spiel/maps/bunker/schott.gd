@@ -30,7 +30,8 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 	nach = daten.nach
 	kosten = daten.kosten
 	breite = lage.breite
-	hoehe = lage.hoehe
+	var luke: float = lage.hoehe
+	hoehe = minf(luke, float(daten.get("hoehe", luke)))   # eine hohe Durchfahrt bekommt ein Tor normaler Höhe
 	position = lage.mitte
 	var n: Vector3 = lage.normale
 	rotation.y = atan2(n.x, n.z)   # lokale z-Achse zeigt aus dem Raum, x läuft entlang der Wand
@@ -50,6 +51,8 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 		for x in [-1.0, 1.0]:
 			_teil(self, Vector3(x * (breite / 2.0 + 0.12), hoehe / 2.0, rahmen_z), Vector3(0.24, hoehe, 0.14), dunkel, ebenen)
 		_teil(self, Vector3(0, hoehe + 0.12, rahmen_z), Vector3(breite + 0.48, 0.24, 0.14), dunkel, ebenen)
+	if luke > hoehe + 0.05:
+		_sturz(luke, ebenen, dunkel)
 	# Lampe über dem Schott: rot = zu, grün = offen. Die Schablonenschrift nennt den Bereich hinter dem Schott.
 	var vorne := BunkerPlan.bereich_von(lage.mitte + n * 1.5)
 	var hinten := BunkerPlan.bereich_von(lage.mitte - n * 1.5)
@@ -87,6 +90,25 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 	_klang.unit_size = 6.0
 	_klang.bus = &"Raum"
 	add_child(_klang)
+
+
+## Über einem Tor, das niedriger ist als die Öffnung, schließt ein gemauerter Sturz mit Stahlträger bis zur Decke:
+## kein Spalt zum Drüberfliegen (Schubdüsen), und die hochgefahrene Platte verschwindet dahinter.
+func _sturz(luke: float, ebenen: int, dunkel: Material) -> void:
+	var unten := hoehe + 0.24
+	var mass := Vector3(breite + 0.6, luke - unten, DICKE + 0.36)
+	_teil(self, Vector3(0, unten + mass.y / 2.0, 0), mass, Stoffe.ziegel(Color(0.36, 0.15, 0.1), false, 1.0), ebenen)
+	for seite in [-1.0, 1.0]:
+		_teil(self, Vector3(0, unten + 0.2, seite * (mass.z / 2.0 + 0.04)), Vector3(breite + 0.7, 0.4, 0.08), dunkel, ebenen)
+	var sturz := StaticBody3D.new()
+	sturz.collision_layer = 1
+	var form := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = mass
+	form.shape = box
+	form.position.y = unten + mass.y / 2.0
+	sturz.add_child(form)
+	add_child(sturz)
 
 
 ## Run-Modus: Das Schott lässt sich nicht kaufen, es öffnet sich erst, wenn der Run es sagt (oeffnen()).

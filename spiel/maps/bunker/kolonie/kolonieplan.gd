@@ -59,10 +59,14 @@ const RAEUME_ROH := [
 ## Start: im Bahnhof vor dem Portal
 const START_ROH := Vector3(0, Y + 0.05, 4.0)
 
+## Ausgang der Börse zum Marktplatz (echte Meter): westlich der Heiligen vor der Kapelle, die Mitte des Platzes ist
+## die Kapelle selbst.
+const AUSGANG_PLATZ := Vector3(15.0, Y + 0.1, -11.2)
+
 ## Schotte: vom Bahnhof aus in drei Richtungen, Straße und Platz sind offen verbunden.
 const SCHOTTE := [
 	{"von": BunkerPlan.HAENGEBANK, "nach": BunkerPlan.LOHNHALLE, "kosten": 750},
-	{"von": BunkerPlan.HAENGEBANK, "nach": BunkerPlan.LEITSTAND, "kosten": 750},
+	{"von": BunkerPlan.HAENGEBANK, "nach": BunkerPlan.LEITSTAND, "kosten": 750, "hoehe": 6.0},   # Durchfahrt 10 m hoch: Tor wie zur Straße
 	{"von": BunkerPlan.HAENGEBANK, "nach": BunkerPlan.ARCHIV, "kosten": 1000},
 	{"von": BunkerPlan.HAENGEBANK, "nach": BunkerPlan.FUNK, "kosten": 1250},
 	{"von": BunkerPlan.LOHNHALLE, "nach": BunkerPlan.ARCHIV, "kosten": 1000},
