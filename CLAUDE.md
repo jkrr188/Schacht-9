@@ -325,8 +325,8 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   (`sprache/englisch.gd`). Labels, Knöpfe und Label3D übersetzen feste Texte selbst; zusammengesetzte mit `tr("… %d") % n`
   (in statischen Funktionen `Sprache.t`). Texte, mit denen die Logik vergleicht (z. B. `Skilltree.hindernis`), bleiben deutsch.
 - Nahkampf auf V: `waffen/nahkampf.gd` (hängt an der Kamera neben dem Arsenal, eigene Hände), Werte in `waffen/daten/nahkampf/*.tres`
-  (`NahkampfDaten`), Modelle in Blender gebaut (`blender/nahkampf.py` → `assets/nahkampf/*.glb`, Stoffe tragen die Namen aus
-  `Nahkampfmodell._stoffe` und werden dort durch Pixel-Kacheln ersetzt), Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
+  (`NahkampfDaten`), Modelle in Blender gebaut (`blender/nahkampf.py` → `assets/nahkampf/*.glb`, Stahl, Holz und
+  das Blut nach Treffern kommen aus `Waffenoptik.hiebwaffe`), Bewegungen als Schlüsselposen im Raum der Kamera in `schwung.gd`
   (Sichtkontrolle: `foto.gd nahkampf=feueraxt hieb=0.53 hiebart=spalten hiebziel=1`). Während eines Treffers zeigt `Nahkampf.schlaegt`
   auf den Schlagenden (wie `Waffe.schiesst`); Tafeln zum Nehmen sind `Nahkampftafel` (`kaufen/`).
 - Granaten: Vorrat und Zahlen in `waffen/granaten.gd`, Wurf und Explosion in `waffen/granate.gd` (G Handgranate, Q Resonanzkern mit der
@@ -376,6 +376,12 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Map (so waren Funken, Staub und Blut lange unsichtbar). Netz und Form je Stoff liefert `Effekte._netz`. `Schwebstaub`
   (`effekte/schwebstaub.gd`) hängt am Spieler und fängt nur Lampenlicht, die Farbstimmung aller Szenen steht in `Grafik.farbstimmung`.
   Sehr kurze, häufige Klänge (Schritte, Treffer) als WAV, nicht als OGG: Jeder OGG-Start kostet knapp 1 ms.
+- Waffen und ihre Effekte (`doku/waffen-effekte.md`, nur Bild): Rauch, Feuer, Funken, Blitze, Bahnen, Druckwellen, Scherben und
+  Brandflecken kommen aus dem Baukasten `Effektwerk` (`effekte/effektwerk.gd`, Bilder aus `blender/effekte*.py`), nie aus eigenen
+  Kugeln und Zylindern. `Befall` (`magie/befall.gd`) lässt jede Resonanz über Waffe und Zombie wuchern, `waffenstahl.gdshader` macht
+  Stahl und Holz, `schmiedeglut.gdshader` die glühenden Teile beim Aufstieg. In Shadern immer `abs(PROJECTION_MATRIX[1][1])`: Unter
+  Vulkan ist der Wert negativ, Bahnen und Funken verschwinden sonst ohne Meldung. Sichtkontrolle in echtem Forward+ ohne Map:
+  `tests/foto_effekte.gd -- <ordner> liste=singularitaet:10:tod,keine:10:schuss bilder=3,10,24` (Aufruf im Kopf der Datei).
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.
