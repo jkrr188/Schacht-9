@@ -54,7 +54,7 @@ func einrichten(b: Bunker, n: Bahnnetz, abzweig_gleis: int, spitze: Vector3, weg
 	ziel.position = Vector3(0, SIGNAL_Y + 0.2, 0)
 	add_child(ziel)
 	# Zungen im Gleis: drehen an der Wurzel (dort, wo die Gleise auseinanderlaufen), die Spitzen wandern
-	var stahl := Stoffe.metall(Color(0.5, 0.48, 0.44), 0.3, 0.9)
+	var stahl := Stoffe.metall(Color(0.5, 0.48, 0.44), 0.3, 0.9, false)
 	var vor := Vector3(weg.x, 0, weg.z).normalized()
 	var quer := Vector3.UP.cross(vor)
 	for seite: float in [-1.0, 1.0]:

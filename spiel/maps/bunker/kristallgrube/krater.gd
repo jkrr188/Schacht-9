@@ -42,7 +42,10 @@ func alles() -> void:
 
 func _fels() -> void:
 	var ader := Stoffe.kristall(KRISTALL, 2.2)
-	_req("krater", _m, 0.0, {}, false)
+	Stoffe.boden = -BunkerPlan.KRATER_TIEFE   # Dreck sammelt sich am Grund, nicht auf Höhe der Etage
+	var fels := Stoffe.fels(Color(0.27, 0.26, 0.25))
+	Stoffe.boden = NAN
+	_req("krater", _m, 0.0, {"fels": fels}, false)
 	_req("krater_adern", _m, 0.0, {"leucht-ader": ader, "leucht-kristall": ader}, false)
 	_req("foerderinsel", _m, 0.0, {"leucht-kristall": Stoffe.kristall(KRISTALL, 2.6)}, false)
 	# Die Mutterader am Grund, nordöstlich der Insel: der größte Kristall der Grube, sein Schein füllt den Krater

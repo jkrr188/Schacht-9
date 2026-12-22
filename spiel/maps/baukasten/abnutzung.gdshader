@@ -96,9 +96,8 @@ void fragment() {
 	// Relief quer zur Fläche ziehen (gewölbte Teile) und auf die geglättete Normale setzen
 	nn = nn - n * dot(nn, n) + n * nt.z;
 	NORMAL = normalize((VIEW_MATRIX * vec4(welt ? nn : drehung * nn, 0.0)).xyz);
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
+	// Kein Umdrehen nach FRONT_FACING: Gespiegelte Teile (linker Arm) und Spiegelungssonden melden dort „hinten“,
+	// die Drehung trägt die Spiegelung schon.
 	ALBEDO = clamp(farbe, 0.0, 1.0);
 	ROUGHNESS = rau;
 	METALLIC = metallisch;

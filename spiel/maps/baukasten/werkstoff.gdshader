@@ -22,6 +22,7 @@ uniform float schmutz = 0.5;
 uniform vec3 schmutz_farbe : source_color = vec3(0.16, 0.13, 0.1);
 uniform float feuchte = 0.0;               // nasse Flecken an Wänden, Pfützen am Boden (0..1)
 uniform bool krumm = false;                // gewölbte Flächen (Fels): die Grenze zwischen zwei Projektionen verläuft unregelmäßig
+uniform float boden_y = -1000.0;           // Fußboden des Raums, wenn er nicht auf Etagenhöhe liegt oder höher ist als eine Etage
 uniform float verlauf = 0.5;               // Helligkeit wandert über große Flächen (gegen sichtbare Wiederholung)
 
 varying vec3 ort;
@@ -88,7 +89,8 @@ void fragment() {
 	float metallisch = metall * (metall_bild ? mix(0.35, 1.0, arh.b) : 1.0);
 
 	// Dreck: am Wandfuß, als Fahnen von oben, in den Fugen; am Boden in Flecken
-	float ueber = mod(ort.y + 0.05, 12.0);                       // Meter über dem Boden der Etage (BunkerPlan.ETAGE_HOEHE)
+	// Meter über dem Boden: der des Raums (Stoffe.boden), sonst der seiner Etage (BunkerPlan.ETAGE_HOEHE)
+	float ueber = boden_y > -999.0 ? max(ort.y - boden_y, 0.0) : mod(ort.y + 0.05, 12.0);
 	float fuss = liegt ? 0.0 : 1.0 - smoothstep(0.0, 0.55 + klein.r * 1.1, ueber);
 	float fahnen = liegt ? 0.0 : textureGrad(schmutz_bild, welt_uv * vec2(0.31, 0.09), dx * vec2(0.31, 0.09), dy * vec2(0.31, 0.09)).g
 		* smoothstep(0.38, 0.62, gross.r);

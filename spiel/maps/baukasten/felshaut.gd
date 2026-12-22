@@ -12,11 +12,20 @@ const GREIFHOEHE := 2.2
 const FREI := 0.012           ## so weit steht der Fels vor der Wand, wo er nicht darf
 const FLANKE := 0.9           ## wie steil er neben einem Ding wieder herauskommt (Meter Tiefe je Meter)
 
+const NAH := 0.05             ## so nah muss ein Treffer an der geraden Wand liegen, damit er auf den Fels wandert
+
 static var _grob: FastNoiseLite
 static var _fein: FastNoiseLite
 
 
-## Fels für Raum i. dinge: Knoten, vor denen er zurückweicht (die Einrichtung der Map). null, wenn der Raum keinen hat.
+## Bekommt der Raum gewölbten Fels? (Hallen der Kolonie und rohe Stollen; Krater und Rampe bauen sich selbst.)
+static func hat(raum: Dictionary) -> bool:
+	return (raum.boden == "kopfstein" or raum.get("fels", false)) and not raum.get("kaverne", false) and not raum.get("rampe", false)
+
+
+## Fels für Raum i. dinge: Umrisse, vor denen er zurückweicht (die Einrichtung der Map). null, wenn nichts zu bauen ist.
+## Der Knoten steht auf der Bodenhöhe des Raums: Der Raumschlaf ordnet geteilte Render-Ebenen nach der Höhe zu.
+## Meta „felder“: die Tiefen je Wand und Decke in Weltmetern, für treffpunkt().
 static func bauen(i: int, stoff: Material, ebene: int, dinge: Array[AABB]) -> MeshInstance3D:
 	var raum: Dictionary = BunkerPlan.RAEUME[i]
 	var r: Rect2 = raum.rechteck
@@ -28,6 +37,7 @@ static func bauen(i: int, stoff: Material, ebene: int, dinge: Array[AABB]) -> Me
 		if d.intersects(ganz.grow(0.3)):
 			nah.append(d)
 	var netz := ArrayMesh.new()
+	var felder: Array[Dictionary] = []
 	var alles := {"v": PackedVector3Array(), "n": PackedVector3Array(), "i": PackedInt32Array()}
 	for seite in BunkerPlan.seiten(r):
 		var laengs: bool = seite.seite in ["n", "s"]
@@ -46,8 +56,8 @@ static func bauen(i: int, stoff: Material, ebene: int, dinge: Array[AABB]) -> Me
 		for t in BunkerPlan.durchgaenge(i, seite):
 			loecher.append(Rect2(t.von, 0.0, t.bis - t.von, t.hoehe))
 		var lang: float = float(seite.bis) - float(seite.von)
-		_flaeche(alles, BunkerPlan.punkt(seite, seite.von, y), achse, Vector3.UP, innen, Vector2(lang, h), Vector2(seite.von, 0.0),
-			sperren, loecher, true, h)
+		felder.append(_flaeche(alles, BunkerPlan.punkt(seite, seite.von, y), achse, Vector3.UP, innen, Vector2(lang, h), Vector2(seite.von, 0.0),
+			sperren, loecher, true, h))
 	var oben: Array[Array] = []
 	for d in nah:
 		var tief := y + h - d.end.y
@@ -56,21 +66,92 @@ static func bauen(i: int, stoff: Material, ebene: int, dinge: Array[AABB]) -> Me
 	var offen: Array[Rect2] = []
 	if (raum.get("deckenloch", Rect2()) as Rect2).size != Vector2.ZERO:
 		offen.append(raum.deckenloch)
-	_flaeche(alles, Vector3(r.position.x, y + h, r.position.y), Vector3.RIGHT, Vector3.BACK, Vector3.DOWN, r.size, r.position, oben, offen, false, h)
+	felder.append(_flaeche(alles, Vector3(r.position.x, y + h, r.position.y), Vector3.RIGHT, Vector3.BACK, Vector3.DOWN, r.size, r.position,
+		oben, offen, false, h))
 	if (alles.i as PackedInt32Array).is_empty():
 		return null
-	var felder := []
-	felder.resize(Mesh.ARRAY_MAX)
-	felder[Mesh.ARRAY_VERTEX] = alles.v
-	felder[Mesh.ARRAY_NORMAL] = alles.n
-	felder[Mesh.ARRAY_INDEX] = alles.i
-	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder)
+	var ecken: PackedVector3Array = alles.v
+	for k in ecken.size():
+		ecken[k].y -= y
+	var teile := []
+	teile.resize(Mesh.ARRAY_MAX)
+	teile[Mesh.ARRAY_VERTEX] = ecken
+	teile[Mesh.ARRAY_NORMAL] = alles.n
+	teile[Mesh.ARRAY_INDEX] = alles.i
+	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, teile)
 	netz.surface_set_material(0, stoff)
 	var mi := MeshInstance3D.new()
 	mi.name = "Felshaut_" + String(raum.name)
 	mi.mesh = netz
 	mi.layers = ebene
+	mi.position.y = y
+	mi.set_meta("felder", felder)
 	return mi
+
+
+## Einschlag auf der geraden Wand (punkt, normale) → Stelle, an der die Kugel von „von“ aus den sichtbaren Fels trifft:
+## [Punkt, Normale]. raeume: die „felder“ aller Felsräume. Trifft sie keinen Fels, bleibt alles, wie es ist.
+static func treffpunkt(raeume: Array, punkt: Vector3, normale: Vector3, von: Vector3) -> Array:
+	for felder: Array in raeume:
+		var getroffen := false
+		for f: Dictionary in felder:
+			getroffen = getroffen or (f.innen as Vector3).dot(normale) > 0.9 and absf((punkt - f.anfang).dot(f.innen)) < NAH and _tiefe_in(f, punkt) >= 0.0
+		if not getroffen:
+			continue
+		var zurueck := (von - punkt).normalized()
+		# Vom Schützen her suchen: erst ab dort, wo überhaupt eine Fläche so weit in den Raum reicht
+		var weit := 0.0
+		for f: Dictionary in felder:
+			var fern: float = f.hoechstens - (punkt - f.anfang).dot(f.innen)
+			var steigt := zurueck.dot(f.innen)
+			if fern > 0.0:
+				weit = maxf(weit, fern / steigt if steigt > 0.05 else 6.0)
+		weit = minf(weit, minf(punkt.distance_to(von), 6.0))
+		var s := weit
+		while _im_fels(felder, punkt + zurueck * s).is_empty():
+			if s <= 0.01:
+				return [punkt, normale]
+			s = maxf(s - 0.08, 0.01)   # der letzte Schritt liegt knapp vor der Wand: auch flacher Fels zählt
+		var frei := minf(s + 0.08, weit)
+		for i in 4:
+			var halb := (s + frei) / 2.0
+			if _im_fels(felder, punkt + zurueck * halb).is_empty():
+				frei = halb
+			else:
+				s = halb
+		var ort := punkt + zurueck * frei
+		var f := _im_fels(felder, punkt + zurueck * s)
+		var schritt := ZELLE / 2.0
+		var gu := _tiefe_in(f, ort + f.achse * schritt) - _tiefe_in(f, ort - f.achse * schritt)
+		var gv := _tiefe_in(f, ort + f.auf * schritt) - _tiefe_in(f, ort - f.auf * schritt)
+		return [ort, (f.innen - (f.achse * gu + f.auf * gv) / (2.0 * schritt)).normalized()]
+	return [punkt, normale]
+
+
+## Fläche, hinter deren Fels der Ort liegt (leer: keine).
+static func _im_fels(felder: Array, ort: Vector3) -> Dictionary:
+	for f: Dictionary in felder:
+		var vor: float = (ort - f.anfang).dot(f.innen)
+		if vor < f.hoechstens and vor < _tiefe_in(f, ort):
+			return f
+	return {}
+
+
+## Tiefe des Felses an der Stelle der Fläche, vor der der Ort liegt; −1 daneben.
+static func _tiefe_in(f: Dictionary, ort: Vector3) -> float:
+	var weg: Vector3 = ort - f.anfang
+	var u: float = weg.dot(f.achse) / f.du
+	var v: float = weg.dot(f.auf) / f.dv
+	if u < -0.5 or v < -0.5 or u > f.nu + 0.5 or v > f.nv + 0.5:
+		return -1.0
+	var a := clampi(int(u), 0, f.nu - 1)
+	var b := clampi(int(v), 0, f.nv - 1)
+	var x := clampf(u - a, 0.0, 1.0)
+	var y := clampf(v - b, 0.0, 1.0)
+	var tief: PackedFloat32Array = f.tief
+	var k: int = b * (f.nu + 1) + a
+	var l: int = k + f.nu + 1
+	return lerpf(lerpf(tief[k], tief[k + 1], x), lerpf(tief[l], tief[l + 1], x), y)
 
 
 ## Wie weit der Fels an der Stelle p höchstens und mindestens steht. wand: über GREIFHOEHE immer weiter, oben Gewölbe.
@@ -111,9 +192,9 @@ static func _rauschen() -> void:
 
 
 ## Ein Feld aus Maschen: anfang + u·achse + v·auf, nach innen gewölbt. ab: Verlaufswert von u und v am Anfang (Maß der
-## Sperren und Löcher).
+## Sperren und Löcher). Gibt die Fläche mit ihren Tiefen zurück.
 static func _flaeche(ziel: Dictionary, anfang: Vector3, achse: Vector3, auf: Vector3, innen: Vector3, groesse: Vector2, ab: Vector2,
-		sperren: Array[Array], loecher: Array[Rect2], wand: bool, h: float) -> void:
+		sperren: Array[Array], loecher: Array[Rect2], wand: bool, h: float) -> Dictionary:
 	var nu := maxi(int(ceil(groesse.x / ZELLE)), 2)
 	var nv := maxi(int(ceil(groesse.y / ZELLE)), 2)
 	var du := groesse.x / nu
@@ -172,6 +253,11 @@ static func _flaeche(ziel: Dictionary, anfang: Vector3, achse: Vector3, auf: Vec
 	ziel.v = vert
 	ziel.n = norm
 	ziel.i = ind
+	var hoechstens := 0.0
+	for t in tief:
+		hoechstens = maxf(hoechstens, t)
+	return {"anfang": anfang, "achse": achse, "auf": auf, "innen": innen, "du": du, "dv": dv, "nu": nu, "nv": nv, "tief": tief,
+		"hoechstens": hoechstens}
 
 
 ## Umrisse aller sichtbaren Dinge unter den Knoten (Weltmaß); MultiMeshes je Exemplar. Lampen, Teilchen und Abziehbilder
@@ -190,7 +276,26 @@ static func _sammeln(k: Node, liste: Array[AABB]) -> void:
 			var box := mm.mesh.get_aabb()
 			for i in mm.instance_count:
 				liste.append((k as Node3D).global_transform * mm.get_instance_transform(i) * box)
-	elif k is MeshInstance3D or k is Label3D or k is Sprite3D:
+	elif k is Label3D:
+		liste.append((k as Node3D).global_transform * schriftfeld(k))
+	elif k is SpriteBase3D:
+		var bild := (k as SpriteBase3D).get_item_rect()
+		var px: float = (k as SpriteBase3D).pixel_size
+		liste.append((k as Node3D).global_transform * AABB(Vector3(bild.position.x, bild.position.y, 0) * px, Vector3(bild.size.x, bild.size.y, 0) * px))
+	elif k is MeshInstance3D:
 		liste.append((k as Node3D).global_transform * (k as VisualInstance3D).get_aabb())
 	for kind in k.get_children():
 		_sammeln(kind, liste)
+
+
+## Umriss einer Schrift im eigenen Raum des Schilds. Label3D baut sein Netz erst ein Bild später, get_aabb() wäre noch leer.
+## Schilder, deren Text im Lauf der Partie wechselt (Wandel.text), nennen alle in der Meta „texte“: Es zählt der größte.
+static func schriftfeld(l: Label3D) -> AABB:
+	var schrift := l.font if l.font else ThemeDB.fallback_font
+	var groesse := Vector2.ZERO
+	for t: String in l.get_meta("texte", [l.text]):
+		groesse = groesse.max(schrift.get_multiline_string_size(l.tr(t), HORIZONTAL_ALIGNMENT_LEFT, l.width if l.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0, l.font_size))
+	groesse = (groesse + Vector2.ONE * l.outline_size) * l.pixel_size
+	var x := {HORIZONTAL_ALIGNMENT_LEFT: 0.0, HORIZONTAL_ALIGNMENT_RIGHT: -groesse.x}.get(l.horizontal_alignment, -groesse.x / 2.0) as float
+	var y := {VERTICAL_ALIGNMENT_TOP: -groesse.y, VERTICAL_ALIGNMENT_BOTTOM: 0.0}.get(l.vertical_alignment, -groesse.y / 2.0) as float
+	return AABB(Vector3(x + l.offset.x * l.pixel_size, y + l.offset.y * l.pixel_size, 0.0), Vector3(groesse.x, groesse.y, 0.0))

@@ -189,7 +189,7 @@ func _schuss(sp: Spieler) -> void:
 				von = punkt
 				continue
 			if antwort == 0:
-				Effekte.einschlag(welt, punkt, ergebnis.normal)
+				Effekte.einschlag(welt, punkt, ergebnis.normal, start)
 			break
 		ausnahmen.append(ergebnis.rid)
 		von = punkt
