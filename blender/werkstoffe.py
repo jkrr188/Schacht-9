@@ -172,11 +172,11 @@ def fliesen() -> None:
     fx, fy = x - ix, y - iy
     rand = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)) + (rauschen(n, 40, 1, 3) - 0.5) * 0.006
     ton, kx, ky = z.uniform(-1, 1, (m, m)), z.uniform(-1, 1, (m, m)), z.uniform(-1, 1, (m, m))
-    flaeche = stufe(0.012, 0.034, rand)
+    flaeche = stufe(0.005, 0.017, rand)
     # Haarrisse in der Glasur (Craquelé), nur auf manchen Fliesen
     _, _, krake = zellen(n, 5200, 3)
-    alt = z.random((m, m)) > 0.45
-    riss = 0.7 * (1 - stufe(0.0001, 0.0007, krake)) * alt[iy, ix] * stufe(0.35, 0.6, rauschen(n, 5, 4))
+    alt = z.random((m, m)) > 0.6
+    riss = 0.45 * (1 - stufe(0.0001, 0.0007, krake)) * alt[iy, ix] * stufe(0.35, 0.6, rauschen(n, 5, 4))
     # Bruch quer durch einzelne Fliesen, Abplatzer an den Ecken
     _, _, grob = zellen(n, 26, 5)
     bruch = (1 - stufe(0.0006, 0.002, grob + (rauschen(n, 60, 6, 3) - 0.5) * 0.002)) * (z.random((m, m)) > 0.72)[iy, ix]
@@ -198,56 +198,68 @@ def fliesen() -> None:
     f = f * (flaeche * (1 - bruch))[..., None] + fuge * (1 - flaeche * (1 - bruch))[..., None]
     rau = 0.10 + 0.32 * stufe(0.45, 0.9, dreck) + 0.12 * rauschen(n, 30, 16, 4)
     rau = rau * glasur + 0.92 * (1 - glasur)
-    ao = 0.45 + 0.55 * stufe(0.0, 0.06, rand)
+    ao = 0.45 + 0.55 * stufe(0.0, 0.035, rand)
     sichern("fliesen", f, normalen(h, 9.0), ao, rau, np.clip(h, 0, 1))
 
 
 def terrazzo() -> None:
     """Terrazzo: Splitt in drei Größen in Zement, geschliffen; Messingschiene am Rand der Kachel, matte Laufspuren, Risse."""
-    n = 1024
+    n = 2048
     z = np.random.default_rng(21)
     f = np.ones((n, n, 3), np.float32) * [0.62, 0.59, 0.52] * (0.88 + 0.2 * rauschen(n, 8, 22, 6))[..., None]
     toene = np.array([[0.86, 0.84, 0.78], [0.16, 0.15, 0.15], [0.52, 0.27, 0.18], [0.70, 0.62, 0.48], [0.42, 0.42, 0.40]])
-    for anzahl, saat, anteil in ((5200, 23, 0.5), (1300, 24, 0.42), (330, 25, 0.35)):
+    for anzahl, saat, anteil in ((26000, 23, 0.5), (7000, 24, 0.4), (1500, 25, 0.2)):
         nr, _, rand = zellen(n, anzahl, saat)
         dran = z.random(anzahl) < anteil
         ton = toene[z.integers(0, len(toene), anzahl)] * z.uniform(0.85, 1.1, (anzahl, 1))
-        maske = stufe(0.0012, 0.0032, rand - 0.12 / np.sqrt(anzahl)) * dran[nr]
+        maske = 0.85 * stufe(0.0008, 0.002, rand - 0.12 / np.sqrt(anzahl)) * dran[nr]
         f = f * (1 - maske[..., None]) + ton[nr] * maske[..., None]
     _, _, riss = zellen(n, 9, 26)
     riss = (1 - stufe(0.0004, 0.002, riss + (rauschen(n, 40, 27, 4) - 0.5) * 0.02)) * stufe(0.5, 0.7, rauschen(n, 4, 39, 3))
     y, x = np.mgrid[0:n, 0:n]
     kante = np.minimum(np.minimum(x, n - 1 - x), np.minimum(y, n - 1 - y))
-    schiene = kante < 4
+    schiene = kante < 8
     f *= (1 - 0.6 * riss)[..., None] * (1 - 0.22 * stufe(0.5, 0.9, rauschen(n, 5, 28, 6)))[..., None]
     f[schiene] = [0.55, 0.42, 0.2]
-    f[(kante >= 4) & (kante < 7)] *= 0.45
+    f[(kante >= 8) & (kante < 13)] *= 0.45
     h = 0.6 + 0.05 * rauschen(n, 50, 29, 3) - 0.35 * riss
-    h[(kante >= 4) & (kante < 7)] -= 0.25
+    h[(kante >= 8) & (kante < 13)] -= 0.25
     rau = 0.16 + 0.42 * stufe(0.4, 0.85, rauschen(n, 6, 30, 6)) + 0.4 * riss
     sichern("terrazzo", f, normalen(h, 4.0), 1 - 0.5 * riss, rau, h)
 
 
 def linoleum() -> None:
-    """Altes Linoleum: Jaspé-Maserung, Bahnstöße, die sich heben, schwarze Striemen, durchgetretene Stellen mit Jutegrund."""
-    n = 1024
-    maser = rauschen(n, 90, 31, 4, zellen_y=6)
-    fein = rauschen(n, 128, 32, 3, zellen_y=24)
+    """Altes Linoleum in Platten (4 × 4 je Kachel): marmoriert, jede Platte um 90° gedreht verlegt, feine Stöße, matt
+    getretene Stellen, schwarze Absatzstriemen und Löcher bis auf den Jutegrund."""
+    n, m = 1024, 4
+    z = np.random.default_rng(30)
+    y, x = np.mgrid[0:n, 0:n]
+    zug1, zug2 = rauschen(n, 10, 31, 4), rauschen(n, 10, 40, 4)
+    bild = rauschen(n, 48, 32, 4, zellen_y=16)
+    quer = ((x * m // n) + (y * m // n)) % 2 == 1
+    u = np.where(quer, y, x) + ((zug1 - 0.5) * 90).astype(int)
+    v = np.where(quer, x, y) + ((zug2 - 0.5) * 90).astype(int)
+    maser = bild[v % n, u % n]
+    ton = z.uniform(0.93, 1.05, (m, m))[y * m // n, x * m // n]
     wolke = rauschen(n, 4, 33, 6)
-    f = np.ones((n, n, 3), np.float32) * [0.60, 0.59, 0.55] * (0.78 + 0.34 * maser + 0.14 * fein)[..., None]
-    f *= (1 - 0.35 * stufe(0.5, 0.95, wolke))[..., None]
-    weg = stufe(0.86, 0.93, rauschen(n, 7, 34, 6))
+    f = np.ones((n, n, 3), np.float32) * [0.60, 0.59, 0.55] * (0.82 + 0.16 * maser + 0.13 * stufe(0.60, 0.74, maser) - 0.10 * stufe(0.40, 0.26, maser))[..., None]
+    f *= (ton * (1 - 0.32 * stufe(0.5, 0.95, wolke)))[..., None]
+    weg = stufe(0.88, 0.94, rauschen(n, 7, 34, 6))
     jute = np.array([0.36, 0.28, 0.18]) * (0.6 + 0.7 * rauschen(n, 200, 35, 2))[..., None]
     f = f * (1 - weg[..., None]) + jute * weg[..., None]
-    _, _, kratz = zellen(n, 60, 36, 0.18)
-    striemen = (1 - stufe(0.0004, 0.0018, kratz)) * stufe(0.62, 0.8, rauschen(n, 9, 37, 3))
-    f *= (1 - 0.6 * striemen)[..., None]
-    x = np.mgrid[0:n, 0:n][1]
-    stoss = np.minimum(x, n - 1 - x) + (rauschen(n, 30, 38, 3) - 0.5) * 3
-    fuge = 1 - stufe(1.0, 4.0, stoss)
-    f *= (1 - 0.75 * fuge)[..., None]
-    h = 0.6 + 0.03 * maser - 0.22 * weg - 0.5 * fuge + 0.12 * np.exp(-((stoss - 14) / 9.0) ** 2) + 0.05 * wolke
-    rau = 0.34 + 0.3 * stufe(0.35, 0.9, wolke) + 0.4 * weg + 0.15 * fuge
+    striemen = np.zeros((n, n), np.float32)
+    for _ in range(26):                      # kurze Bögen von Absätzen und Stuhlbeinen
+        cx, cy, r, w = z.uniform(0.15, 0.85), z.uniform(0.15, 0.85), z.uniform(0.05, 0.4), z.uniform(0, 6.283)
+        px, py = x / n - cx + np.cos(w) * r, y / n - cy + np.sin(w) * r
+        bogen = np.angle(np.exp(1j * (np.arctan2(py, px) - w)))
+        striemen = np.maximum(striemen, stufe(0.0022, 0.0004, np.abs(np.hypot(px, py) - r)) * stufe(z.uniform(0.02, 0.07) / r, 0.0, np.abs(bogen)))
+    f *= (1 - 0.55 * striemen)[..., None]
+    t = n // m
+    stoss = np.minimum(np.minimum(x % t, t - 1 - x % t), np.minimum(y % t, t - 1 - y % t)) + (rauschen(n, 40, 38, 3) - 0.5) * 1.6
+    fuge = 1 - stufe(0.2, 2.2, stoss)
+    f *= (1 - 0.6 * fuge)[..., None]
+    h = 0.6 + 0.012 * maser - 0.2 * weg - 0.35 * fuge + 0.05 * wolke + 0.04 * ton
+    rau = 0.32 + 0.3 * stufe(0.35, 0.9, wolke) + 0.4 * weg + 0.15 * fuge
     sichern("linoleum", f, normalen(h, 6.0), 1 - 0.4 * fuge, rau, h)
 
 
