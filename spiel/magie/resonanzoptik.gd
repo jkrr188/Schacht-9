@@ -2,8 +2,8 @@ class_name ResonanzOptik
 extends Node3D
 ## Aussehen einer Resonanzwaffe in der Hand und in der Vorschau des Waffeneditors. Jede Resonanz hat ihr eigenes Bauteil
 ## an der linken Seite (die man in der Hand sieht) oder um den Lauf: Singularität einen schwarzen Kern in Ringen,
-## Überspannung zwei Spulen mit Funkenbögen, Echo nachziehende Geisterbilder der Waffe, Kristallsaat Kristalle aus dem Lauf,
-## Seelenfaden pochende Adern und ein Herz, Zeitriss tickende Uhrringe. Stufe I voll ausgebaut, Stufe II dazu Lichtschein,
+## Überspannung Entladungen, die über den Lauf kriechen, Echo nachziehende Geisterbilder der Waffe, Kristallsaat Kristalle aus dem Lauf,
+## Seelenfaden pochende Adern und ein Herz, Zeitriss ein tickendes Räderwerk. Stufe I voll ausgebaut, Stufe II dazu Lichtschein,
 ## Teilchen; dazu wächst der Befall über die ganze Waffe (magie/befall.gd). Beim Schuss: Mündungsring, Schussspur (Schussspur) und eine eigene Klangschicht.
 ## Waffe._resonanz_zeigen baut es (Kind von _resonanzbahn), Waffe._schuss_strahlen ruft schuss() mit dem Treffpunkt.
 
@@ -22,7 +22,7 @@ var _licht: OmniLight3D
 var _licht_kraft := 0.0
 var _drehen: Array[Dictionary] = []     ## {knoten, achse, tempo}: drehen sich gleichmäßig
 var _ticken: Array[Dictionary] = []     ## Zeitriss: {knoten, tempo, schritt} drehen sich ruckweise wie ein Zeiger
-var _boegen: Array[Node3D] = []         ## Überspannung: Funkenbögen, die zufällig aufblitzen
+var _boegen: Array[Dictionary] = []     ## Überspannung: Entladungen am Lauf {knoten, stoff, rest, pause}
 var _geister: Array[Dictionary] = []    ## Echo: {knoten, nachzug, versatz}
 var _wellen: Array[Dictionary] = []     ## Echo: Ringe, die von der Mündung weglaufen {knoten, stoff, phase}
 var _puls: Array[BaseMaterial3D] = []   ## Kristall und Seelenfaden: Stoffe, deren Leuchten pulsiert
@@ -95,16 +95,18 @@ func einrichten(w: Waffe, quer: float) -> void:
 		match art:
 			"singularitaet":
 				mitte = _kern(w, quer, g)
-			"ueberspannung":
-				mitte = _spulen(w, quer, g, z)
 			"echo":
 				mitte = _echo(w, g)
 			"kristallsaat":
 				mitte = _kristalle(w, quer, g, z)
 			"seelenfaden":
 				mitte = _adern(w, quer, g, z)
+	if _aufsatz:
+		match art:
+			"ueberspannung":
+				_entladungen(w, g)
 			"zeitriss":
-				mitte = _uhrringe(w, quer, g)
+				_raederwerk(g)
 	if _a >= 3:
 		_licht = OmniLight3D.new()
 		_licht.light_color = farbe
@@ -137,10 +139,15 @@ func _process(delta: float) -> void:
 	for d: Dictionary in _ticken:
 		var t := _zeit * float(d.tempo)
 		(d.knoten as Node3D).rotation.y = (floor(t) + ease(fposmod(t, 1.0), 0.15)) * float(d.schritt)
-	if not _boegen.is_empty():
-		var chance: float = [0.06, 0.12, 0.22][_a - 1] + _stoss * 0.6
-		for b in _boegen:
-			b.visible = randf() < chance
+	for b: Dictionary in _boegen:
+		b.rest = maxf(float(b.rest) - delta * 9.0, 0.0)
+		b.pause = float(b.pause) - delta
+		if float(b.pause) <= 0.0:
+			_zuenden(b)
+		var bogen: MeshInstance3D = b.knoten
+		bogen.visible = float(b.rest) > 0.0
+		if bogen.visible:
+			(b.stoff as ShaderMaterial).set_shader_parameter("kraft", 5.0 * float(b.rest) * float(b.rest))
 	if not _geister.is_empty():
 		_geister_folgen(delta)
 	for d: Dictionary in _wellen:
@@ -162,7 +169,9 @@ func _process(delta: float) -> void:
 	if _glut:
 		_glut.set_shader_parameter("stoss", _stoss)
 	if _licht:
-		var flackern := randf_range(0.6, 1.3) if art == "ueberspannung" else 1.0
+		var flackern := 1.0
+		for b in _boegen:   # Überspannung: Das Licht kommt von den Entladungen
+			flackern = maxf(flackern, 1.0 + 1.5 * float(b.rest))
 		if art == "seelenfaden":
 			flackern = 0.5 + _herzschlag(_zeit)
 		_licht.light_energy = _licht_kraft * flackern * (1.0 + _stoss * 3.0)
@@ -172,6 +181,8 @@ func _process(delta: float) -> void:
 func schuss(ende: Vector3) -> void:
 	_schuesse += 1
 	_stoss = 1.0
+	for b in _boegen:
+		_zuenden(b)
 	if (_schuesse - 1) % Schussspur.takt(_waffe.werte.feuerrate) != 0 or not is_inside_tree():
 		return
 	var welt := get_tree().current_scene
@@ -221,56 +232,61 @@ func _kern(w: Waffe, quer: float, g: float) -> Vector3:
 	return halter.position
 
 
-# --- Überspannung: zwei Spulen an den Seiten, Funkenbögen zur Mündung -----------------------------------------------
+# --- Überspannung: Entladungen springen am Resonator von Spule zu Spule und zur Mündung --------------------------------
 
-func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector3:
-	var laenge := clampf(w._vorn * 0.34, 0.045, 0.11)
-	var hinten := -w._vorn * 0.42
-	var metall := StandardMaterial3D.new()
-	metall.albedo_color = Color(0.12, 0.13, 0.15)
-	metall.metallic = 0.9
-	metall.roughness = 0.3
-	var wicklung := Wirkung._leucht(farbe, 0.95)
-	var spitzen: Array[Vector3] = []
-	for seite in [-1.0, 1.0]:
-		var spule := Node3D.new()
-		spule.position = Vector3(seite * (quer + 0.0075 * g), w._muendung_y - 0.002, hinten - laenge * 0.5)
-		add_child(spule)
-		# Isolator mit Keramikscheiben, glimmender Kupferwendel und Polkugel vorn (Modell längs x, Pol auf +x → −z)
-		var koerper := _bauteil("spule", {"metall": metall, "keramik": _keramik(), "leucht": wicklung})
-		koerper.rotation.y = PI / 2
-		koerper.scale = Vector3(laenge, 0.045 * g, 0.045 * g)
-		spule.add_child(koerper)
-		var spitze := Node3D.new()
-		spitze.position.z = -laenge * 0.5 - 0.002
-		spule.add_child(spitze)
-		spitzen.append(spule.position + Vector3(0, 0, -laenge * 0.5 - 0.002))
-		if _a >= 3:
-			var funken := _teilchen(6, 0.3, 0.0012, Wirkung._leucht(farbe.lightened(0.4), 1.0))
-			funken.position = spitze.position
-			funken.local_coords = false
-			funken.direction = Vector3.UP
-			funken.spread = 70.0
-			funken.initial_velocity_min = 0.15
-			funken.initial_velocity_max = 0.4
-			funken.gravity = Vector3(0, -1.2, 0)
-			spule.add_child(funken)
-	var muendung := w._muendung.position + Vector3(0, 0, 0.01)
-	var paare := [[spitzen[0], muendung], [spitzen[1], muendung], [spitzen[0], spitzen[1]]]
-	var stoff := Wirkung._leucht(farbe.lightened(0.35), 1.0)
-	for i in 2 + _a * 2:
-		var paar: Array = paare[i % paare.size()]
-		var a: Vector3 = paar[0]
-		var b: Vector3 = paar[1]
-		if i % paare.size() == 2:
-			b = (a + b) * 0.5 + Vector3(0, -0.012 * g, 0)   # unter dem Lauf durch
-		var punkte := Schussspur.zickzack(a, b, 5, 0.0035 * g, z)
+var _spulen: AABB              ## äußerste Schicht des Resonators auf der Seite, die man sieht
+var _vorn: Vector3             ## Mündung
+
+
+func _entladungen(w: Waffe, g: float) -> void:
+	_spulen = _aussen()
+	_vorn = w._muendung.position + Vector3(-0.006, 0, 0.004)
+	var halter := _am_aufsatz()
+	for i in 1 + int(Resonanz.pracht(grad) >= 1.5) + int(Resonanz.pracht(grad) >= 3.0):
+		var stoff := Effektwerk.strahlstoff({"farbe": farbe, "breite": 0.006 * g, "kern": 0.2, "kraft": 0.0, "hof": 0.5, "unruhe": 0.3})
 		var bogen := MeshInstance3D.new()
-		bogen.mesh = Schussspur.rohr(punkte, 0.0006 * g, stoff)
+		bogen.material_override = stoff
 		bogen.visible = false
-		add_child(bogen)
-		_boegen.append(bogen)
-	return (spitzen[0] + spitzen[1]) * 0.5
+		halter.add_child(bogen)
+		_boegen.append({"knoten": bogen, "stoff": stoff, "rest": 0.0, "pause": randf_range(0.1, 0.8)})
+
+
+## Halter am Aufsatz, der die Maße dieses Knotens behält: Was darin hängt, macht beim Zielen jede Bewegung des Aufsatzes mit.
+func _am_aufsatz() -> Node3D:
+	var halter := Node3D.new()
+	halter.transform = _aufsatz.transform.affine_inverse()
+	_aufsatz.add_child(halter)
+	return halter
+
+
+## Die äußersten sieben Millimeter des Aufsatzes auf der linken Seite: Dort sitzen Spulen und Unruh, und dort sieht man sie.
+func _aussen() -> AABB:
+	var links := (_aufsatz.transform * Bau.umriss(_aufsatz)).position.x
+	var box := AABB()
+	var erst := true
+	for netz: MeshInstance3D in _aufsatz.find_children("*", "MeshInstance3D", true, false):
+		var t := _aufsatz.transform * netz.transform
+		for i in netz.mesh.get_surface_count():
+			for v: Vector3 in netz.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var ort := t * v
+				if ort.x < links + 0.007:
+					box = AABB(ort, Vector3.ZERO) if erst else box.expand(ort)
+					erst = false
+	return box
+
+
+## Neue Entladung: zwischen zwei Stellen der Spulen, beim Schuss oft bis zur Mündung; eine Form aus dem Vorrat der Blitze.
+func _zuenden(b: Dictionary) -> void:
+	var von := _spulen.position + _spulen.size * Vector3(0.0, randf_range(0.1, 0.9), randf()) - Vector3(0.002, 0, 0)
+	var bis := _vorn if randf() < 0.2 + _stoss * 0.5 else _spulen.position + _spulen.size * Vector3(0.0, randf_range(0.1, 0.9), randf()) - Vector3(0.002, 0, 0)
+	if von.distance_to(bis) < 0.02:
+		bis = von + Vector3(0, 0.02, -0.03)
+	var bogen: MeshInstance3D = b.knoten
+	var weg := bis - von
+	bogen.mesh = Effektwerk._blitznetz(Effektwerk.BLITZ_LAENGEN[0], randi() % Effektwerk.BLITZ_ARTEN, true)
+	bogen.transform = Transform3D((Schussspur.basis_zu(weg) * Basis(Vector3.UP, randf() * TAU)).scaled_local(Vector3.ONE * weg.length() / float(Effektwerk.BLITZ_LAENGEN[0])), von)
+	b.rest = 1.0
+	b.pause = randf_range(0.12, 1.5) / Resonanz.pracht(grad)
 
 
 # --- Echo: Geisterbilder der Waffe, die jeder Bewegung nachziehen, dazu Schallringe an der Mündung --------------------
@@ -437,36 +453,33 @@ static func _herzschlag(t: float) -> float:
 	return exp(-pow(p / 0.07, 2.0)) + 0.7 * exp(-pow((p - 0.24) / 0.07, 2.0))
 
 
-# --- Zeitriss: goldene Uhrringe um den Lauf, die ruckweise ticken; Stufe II mit Goldstaub -----------------------------
+# --- Zeitriss: kleine Räder greifen am Resonator ineinander und ticken, ab Form II ein drittes ----------------------------
 
-func _uhrringe(w: Waffe, quer: float, g: float) -> Vector3:
-	var stoff := Wirkung._leucht(farbe, 0.95)
-	var strich := Wirkung._leucht(farbe.lightened(0.3), 1.0)
-	var orte := [0.58, 0.74, 0.42]
+func _raederwerk(g: float) -> void:
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.92, 0.60, 0.24)
+	gold.metallic = 1.0
+	gold.roughness = 0.3
+	gold.emission_enabled = true
+	gold.emission = Color(0.16, 0.09, 0.02)
+	var box := _aussen()
+	var mitte := Vector3(box.position.x, box.get_center().y, box.get_center().z)
+	var platz := _am_aufsatz()
+	# [Ort längs, Höhe, Radius, Zahn] – die Übersetzung stimmt: Kleine Räder drehen schneller, Nachbarn gegenläufig
+	var r := 0.017 * g
+	var raeder := [[0.0, 0.0, r, 1.0], [r * 1.42, r * 0.72, r * 0.62, -1.0], [-r * 0.9, r * 1.22, r * 0.55, -1.0]]
 	for i in _a:
-		var r := maxf(quer, 0.013) + 0.009 * g + i * 0.004
+		var d: Array = raeder[i]
 		var halter := Node3D.new()
-		halter.position = Vector3(0, w._muendung_y, -w._vorn * float(orte[i]))
-		halter.rotation.x = PI / 2      # Ringebene quer zum Lauf
-		add_child(halter)
-		var dreh := Node3D.new()
-		halter.add_child(dreh)
-		# Zahnkranz mit Zifferblatt-Strichen (Achse x im Modell → y im Halter, um die dreh tickt)
-		var kranz := _bauteil("zahnrad", {"metall": _messing(), "leucht": stoff if i % 2 == 0 else strich})
-		kranz.rotation.z = PI / 2
-		kranz.scale = Vector3.ONE * r
-		dreh.add_child(kranz)
-		_ticken.append({"knoten": dreh, "tempo": 1.6 + i * 0.7, "schritt": (TAU / 12.0) * (1.0 if i % 2 == 0 else -1.0)})
-	if _a >= 3:
-		var staub := _teilchen(14, 1.4, 0.0013, Wirkung._leucht(farbe.lightened(0.2), 1.0))
-		staub.local_coords = false
-		staub.explosiveness = 0.0
-		staub.gravity = Vector3(0, 0.05, 0)
-		staub.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		staub.emission_box_extents = Vector3(0.02, 0.012, w._vorn * 0.3)
-		staub.position = Vector3(0, w._muendung_y, -w._vorn * 0.6)
-		add_child(staub)
-	return Vector3(-quer - 0.02, w._muendung_y, -w._vorn * 0.6)
+		halter.position = mitte + Vector3(-0.003 - 0.002 * i, float(d[1]), -float(d[0]))
+		halter.rotation.z = PI / 2.0     # Achse quer zum Lauf
+		platz.add_child(halter)
+		var rad := MeshInstance3D.new()
+		rad.mesh = Effektwerk.netz("zahnrad_1" if i == 0 else "zahnrad_2")
+		rad.material_override = gold
+		rad.scale = Vector3.ONE * float(d[2]) * 2.0
+		halter.add_child(rad)
+		_ticken.append({"knoten": rad, "tempo": 2.0, "schritt": TAU / 24.0 * r / float(d[2]) * float(d[3])})
 
 
 # --- Bausteine ----------------------------------------------------------------------------------------------------
@@ -506,14 +519,6 @@ func _messing() -> StandardMaterial3D:
 	s.roughness = 0.38
 	s.rim_enabled = true
 	s.rim = 0.3
-	return s
-
-
-func _keramik() -> StandardMaterial3D:
-	var s := StandardMaterial3D.new()
-	s.albedo_color = Color(0.5, 0.47, 0.42)
-	s.roughness = 0.3
-	s.metallic_specular = 0.7
 	return s
 
 

@@ -141,7 +141,7 @@ static func _naechstes(welt: Node3D, ort: Vector3, radius: float, ausser: Node =
 	return null
 
 
-## Überspannung: der Zombie zuckt gelähmt und knistert, bis die Lähmung vorbei ist.
+## Überspannung: der Zombie zuckt gelähmt, Pulse laufen durch die eingebrannten Adern, ab und zu schlägt es von ihm in den Boden.
 static func _laehmen(z: Node3D, dauer: float, farbe: Color) -> void:
 	if not (z is Zombie) or (z as Zombie).ist_tot() or (z as Zombie).groesse >= SCHWER or dauer <= 0.0:
 		return
@@ -149,10 +149,23 @@ static func _laehmen(z: Node3D, dauer: float, farbe: Color) -> void:
 	zombie.festnieten(dauer)
 	Resonanztreffer.aufleuchten(zombie, farbe, 1.5, 0.6, true)
 	var t := zombie.create_tween()
-	t.tween_interval(dauer)
+	for i in 2:
+		t.tween_interval(dauer * randf_range(0.25, 0.4))
+		t.tween_callback(_knistern.bind(zombie, farbe))
+	t.tween_interval(dauer * 0.2)
 	t.tween_callback(func():
 		if not zombie.ist_tot():
 			Resonanztreffer.aufleuchten(zombie, farbe, 0.6))
+
+
+## Kurze Entladung von einem Gelähmten in den Boden neben ihm.
+static func _knistern(zombie: Zombie, farbe: Color) -> void:
+	if zombie.ist_tot() or zombie.schlaeft or not zombie.is_inside_tree():
+		return
+	var winkel := randf() * TAU
+	var seite := Vector3(cos(winkel), 0, sin(winkel))
+	var von := zombie.global_position + seite * 0.25 + Vector3(0, randf_range(0.5, 1.4), 0)
+	blitz(zombie.get_parent(), von, zombie.global_position + seite * randf_range(0.45, 0.9) + Vector3(0, 0.02, 0), farbe, 0.1, 0.008)
 
 
 # --- Singularität: schwarzes Loch, das einfängt, zusammenzieht und kollabiert (magie/sogloch.gd) ----------
@@ -187,16 +200,32 @@ static func ueberspannung(welt: Node, quelle: Node3D, w: Dictionary, basis: floa
 		var nach := z.global_position + Vector3(0, 1.1, 0)
 		if not raum.intersect_ray(PhysicsRayQueryParameters3D.create(letzter, nach, 1)).is_empty():
 			continue
-		blitz(welt, letzter, nach, farbe, 0.22 + 0.04 * p, 0.012 + 0.006 * p)
+		_ueberschlag(welt, letzter, nach, z.global_position, farbe, p, anzahl)
 		if not _schaden(z, schaden * 0.75, nach, (nach - letzter).normalized(), welt, farbe, "ueberspannung", stufe):
 			_laehmen(z, float(w.get("laehmung", 0.0)), farbe)
 		letzter = nach
 		anzahl += 1
 		if anzahl >= int(w.ziele):
 			break
-	_funken(welt, von, farbe, int(5 + 3 * p))
+	# Quelle: Der Strom fährt durch ihn in den Boden, die Blitzfigur brennt sich ein
+	var fuss := quelle.global_position
+	Effektwerk.brandfleck(welt, fuss, Vector3.UP, "brand_blitz", {"breit": 1.1 + 0.45 * p, "kraft": 1.4 + 0.7 * p, "kuehlen": 1.4 + 0.3 * p, "bleibt": 5.0 + p})
+	Effektwerk.funken(welt, von, {"menge": int(6 + 5 * p), "laenge": 0.12, "dicke": 0.010, "tempo": Vector2(1.5, 5.0), "dauer": 0.8})
+	Effekte.lichtblitz(welt, von + Vector3(0, 0.4, 0), farbe, 1.2 + 0.7 * p, 4.5, 0.22)
 	if p >= 2.0:
-		Schussspur.ring(welt, von - Vector3(0, 1.0, 0), Vector3.UP, 0.3, farbe, minf(0.4 + 0.15 * p, 1.0), radius * 0.5 / 0.3, 0.3, 0.94)
+		rauch(welt, fuss + Vector3(0, 0.15, 0), {"menge": 4, "dauer": 1.8, "gross": Vector2(0.3, 0.6), "deckung": 0.45, "radius": 0.35, "farbe": Color(0.30, 0.32, 0.34)})
+
+
+## Ein Sprung der Kette: verästelter Blitz von Körper zu Körper. Die ersten schlagen dazu in den Boden durch (Brandfigur, glühende Tropfen).
+static func _ueberschlag(welt: Node, von: Vector3, nach: Vector3, fuss: Vector3, farbe: Color, p: float, nr: int) -> void:
+	blitz(welt, von, nach, farbe, 0.20 + 0.04 * p, 0.010 + 0.004 * p)
+	if nr >= 1 + int(p):
+		return
+	var winkel := randf() * TAU
+	var boden := fuss + Vector3(cos(winkel), 0, sin(winkel)) * randf_range(0.3, 0.8)
+	blitz(welt, nach, boden + Vector3(0, 0.02, 0), farbe, 0.14, 0.007 + 0.002 * p)
+	Effektwerk.brandfleck(welt, boden, Vector3.UP, "brand_blitz", {"breit": randf_range(0.7, 1.0) + 0.15 * p, "kraft": 1.4 + 0.6 * p, "kuehlen": 1.2, "bleibt": 4.0})
+	Effektwerk.funken(welt, nach, {"menge": int(4 + 3 * p), "laenge": 0.10, "dicke": 0.010, "tempo": Vector2(0.6, 3.2), "dauer": 0.9, "streu": 110.0})
 
 
 ## Krone der Überspannung „Gewitter“: Blitzschläge fahren von der Decke (oder aus 6 m Höhe) in die Zombies um ort.
@@ -213,13 +242,13 @@ static func gewitter(welt: Node, ort: Vector3, w: Dictionary, basis: float, farb
 	nahe.sort_custom(func(a, b): return a[0] < b[0])
 	var schlaege := 0
 	var grad := int(w.get("grad", Resonanz.GRADE))
-	var hell := farbe.lerp(Color.WHITE, 0.55)
 	for eintrag: Array in nahe:
 		var z: Node3D = eintrag[1]
 		var boden := z.global_position
 		var oben := boden + Vector3(randf_range(-0.6, 0.6), 6.0, randf_range(-0.6, 0.6))
 		var decke := raum.intersect_ray(PhysicsRayQueryParameters3D.create(boden + Vector3(0, 1.6, 0), oben, 1))
-		if not decke.is_empty():
+		var an_decke := not decke.is_empty()
+		if an_decke:
 			oben = (decke.position as Vector3) - Vector3(0, 0.05, 0)
 		var ref: WeakRef = weakref(z)
 		var schlag := func():
@@ -227,11 +256,7 @@ static func gewitter(welt: Node, ort: Vector3, w: Dictionary, basis: float, farb
 			if not is_instance_valid(opfer) or not opfer.is_inside_tree():
 				return
 			var fuss := opfer.global_position
-			blitz(welt, oben, fuss + Vector3(0, 0.05, 0), hell, 0.32, 0.05)
-			blitz(welt, oben, fuss + Vector3(0, 1.0, 0), farbe, 0.22, 0.02)
-			Schussspur.ring(welt, fuss + Vector3(0, 0.06, 0), Vector3.UP, 0.25, farbe, 1.0, 9.0, 0.35, 0.92)
-			Effekte.lichtblitz(welt, fuss + Vector3(0, 1.2, 0), farbe, 3.0, 5.0)
-			_funken(welt, fuss + Vector3(0, 0.2, 0), hell, 16)
+			_einschlag(welt, oben, fuss, farbe, an_decke)
 			Effekte.klang_bei(welt, Klang.resonanz_klang("blitz"), fuss, 0.0, randf_range(0.55, 0.7))
 			if not _schaden(opfer, basis * float(w.get("schlag_schaden", 2.5)), fuss + Vector3(0, 1.1, 0), Vector3.DOWN, welt,
 					farbe, "ueberspannung", grad):
@@ -245,6 +270,41 @@ static func gewitter(welt: Node, ort: Vector3, w: Dictionary, basis: float, farb
 		schlaege += 1
 		if schlaege >= int(w.get("schlaege", 0)):
 			break
+
+
+## Blitzschlag von oben: weiß glühender Kanal, der den Boden aufsprengt. Steine fliegen, eine Blitzfigur glüht nach, Staub steht darüber.
+static func _einschlag(welt: Node, oben: Vector3, fuss: Vector3, farbe: Color, an_decke: bool) -> void:
+	Effektwerk.blitz(welt, oben, fuss, {"farbe": farbe, "breite": 0.26, "kraft": 11.0, "dauer": 0.42, "zucken": 3})
+	# kurze weiße Säule am Fuß, wo der Boden verdampft
+	Effektwerk.strahl(welt, [fuss, fuss + Vector3(0.02, 0.5, 0), fuss + Vector3(0, 1.3, 0.02)], {"farbe": farbe, "breite": 0.34, "kern": 0.2, "kraft": 5.0, "hof": 0.5,
+		"unruhe": 1.0, "korn": 1.4, "lauf": 7.0, "spitz": 1.0, "dauer": 0.16})
+	Effektwerk.brandfleck(welt, fuss, Vector3.UP, "brand_blitz", {"breit": randf_range(2.3, 2.9), "kraft": 5.0, "kuehlen": 2.8, "bleibt": 7.0})
+	if an_decke:
+		Effektwerk.brandfleck(welt, oben, Vector3.DOWN, "brand_blitz", {"breit": 1.2, "kraft": 2.5, "kuehlen": 1.2, "bleibt": 5.0})
+	Effekte.lichtblitz(welt, fuss + Vector3(0, 1.2, 0), farbe.lerp(Color.WHITE, 0.4), 3.5, 5.0, 0.3)
+	Effektwerk.scherben(welt, fuss + Vector3(0, 0.08, 0), {"stoff": _bruchstein(), "formen": ["brocken_1"], "breit": 0.11, "menge": 14, "richtung": Vector3.UP, "streu": 55.0,
+		"tempo": Vector2(2.0, 5.5), "dauer": 1.0, "strecken": false})
+	Effektwerk.funken(welt, fuss + Vector3(0, 0.1, 0), {"menge": 28, "laenge": 0.2, "dicke": 0.012, "richtung": Vector3.UP, "streu": 75.0, "tempo": Vector2(2.5, 8.0),
+		"dauer": 0.8})
+	rauch(welt, fuss + Vector3(0, 0.2, 0), {"menge": 4, "dauer": 2.0, "gross": Vector2(0.5, 0.9), "deckung": 0.55, "radius": 0.3, "tempo": Vector2(0.4, 1.4),
+		"farbe": Color(0.34, 0.32, 0.30)})
+
+
+## Rauch über einer Brandfigur: auf der Ebene der Zombies, sonst malt der Decal am Boden seine Glut als Streifen in die Wolken.
+static func rauch(welt: Node, ort: Vector3, w: Dictionary) -> void:
+	var r := Effektwerk.rauch(welt, ort, w)
+	if r:
+		r.layers = Zombie.EBENE_ZOMBIE
+
+
+static var _stein: StandardMaterial3D
+
+static func _bruchstein() -> StandardMaterial3D:
+	if _stein == null:
+		_stein = StandardMaterial3D.new()
+		_stein.albedo_color = Color(0.20, 0.19, 0.175)
+		_stein.roughness = 0.95
+	return _stein
 
 
 ## Verästelter Blitz von a nach b, der in dauer Sekunden nachzuckt und verglimmt (Effektwerk.blitz). dicke: Radius des hellen Kerns.
@@ -363,7 +423,7 @@ static func seelenfaden(welt: Node, ort: Vector3, sp: Spieler, heilung: float, f
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), ort, -4.0)
 
 
-# --- Zeitriss: goldene Blase, darin Zeitlupe ---------------------------------------------------------------
+# --- Zeitriss: angehaltene Zeit über einem Zifferblatt (magie/zeitfeld.gd, zeitbild.gd) ---------------------------------------------------------------
 
 static func zeitriss(welt: Node, ort: Vector3, w: Dictionary, farbe: Color) -> Zeitfeld:
 	var feld := Zeitfeld.new()
@@ -378,97 +438,9 @@ static func zeitriss(welt: Node, ort: Vector3, w: Dictionary, farbe: Color) -> Z
 	feld.farbe = farbe
 	welt.add_child(feld)
 	feld.global_position = ort
-	# Dünne Ringe zeigen den Wirkungsbereich ohne die ganze Sicht einzufärben.
-	var sicht := Node3D.new()
-	feld.add_child(sicht)
-	var p := Resonanz.pracht(feld.stufe)
-	var ringe := 2 + int((p - 1.0) * 1.5)   # Grad I zwei Ringe, X sechs
-	for i in ringe:
-		var netz := MeshInstance3D.new()
-		var ring := TorusMesh.new()
-		ring.outer_radius = feld.radius * (1.0 - i * 0.075)
-		ring.inner_radius = ring.outer_radius - (0.035 if i < 2 else 0.022)
-		ring.rings = 32
-		ring.ring_segments = 6
-		ring.material = _leucht(farbe, maxf(0.84 - i * 0.4, 0.3) if i < 2 else 0.35)
-		netz.mesh = ring
-		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		netz.position.y = -0.5 + i * 0.12 if i < 2 else -0.5 + 0.35 * (i - 1)
-		netz.rotation.x = i * 0.065 if i < 2 else 0.25 * (i - 1)
-		netz.rotation.z = 0.0 if i < 2 else 0.4 * (i - 1)
-		sicht.add_child(netz)
-		if i >= 2:
-			# höhere Grade: schräge Ringe kreisen um die Blase wie Zeiger einer großen Uhr
-			var dreh := netz.create_tween().set_loops()
-			dreh.tween_property(netz, "rotation:y", TAU * (1.0 if i % 2 == 0 else -1.0), 3.0 + i).as_relative()
-	if feld.stillstand > 0.0:
-		_zifferblatt(sicht, feld, farbe)
-	if p >= 2.5:
-		# Sand der Zeit rieselt in der Blase nach oben
-		var sand := CPUParticles3D.new()
-		sand.amount = int(10 * p)
-		sand.lifetime = 1.6
-		sand.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		sand.emission_sphere_radius = feld.radius * 0.8
-		var korn := BoxMesh.new()
-		korn.size = Vector3.ONE * 0.03
-		korn.material = _leucht(farbe.lightened(0.3), 0.8)
-		sand.mesh = korn
-		sand.gravity = Vector3(0, 0.6, 0)
-		sand.initial_velocity_max = 0.2
-		sand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sicht.add_child(sand)
-	sicht.scale = Vector3.ONE * 0.05
-	var t := feld.create_tween()
-	t.tween_property(sicht, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_interval(feld.dauer - 0.55)
-	t.tween_property(sicht, "scale", Vector3.ONE * 0.04, 0.3)
+	feld.bild = Zeitbild.bauen(feld)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("zeit"), ort, -2.0)
 	return feld
-
-
-## Zeitriss II: Zifferblatt am Boden der Blase. Der Zeiger steht während des Stillstands und läuft danach rasend nach.
-static func _zifferblatt(sicht: Node3D, feld: Zeitfeld, farbe: Color) -> void:
-	var blatt := Node3D.new()
-	blatt.position.y = -0.95
-	sicht.add_child(blatt)
-	var stoff := _leucht(farbe.lightened(0.2), 0.9)
-	var r := feld.radius * 0.55
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.outer_radius = r
-	torus.inner_radius = r - 0.05
-	torus.rings = 36
-	torus.ring_segments = 4
-	torus.material = stoff
-	ring.mesh = torus
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blatt.add_child(ring)
-	var marken := SurfaceTool.new()
-	marken.begin(Mesh.PRIMITIVE_TRIANGLES)
-	marken.set_material(stoff)
-	for k in 12:
-		var winkel := TAU * k / 12.0
-		var box := BoxMesh.new()
-		box.size = Vector3(0.05, 0.03, 0.28 if k % 3 == 0 else 0.15)
-		marken.append_from(box, 0, Transform3D(Basis(Vector3.UP, PI / 2.0 - winkel), Vector3(cos(winkel), 0, sin(winkel)) * (r - 0.22)))
-	var striche := MeshInstance3D.new()
-	striche.mesh = marken.commit()
-	striche.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blatt.add_child(striche)
-	var zeiger := Node3D.new()
-	blatt.add_child(zeiger)
-	var hand := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.06, 0.03, r * 0.8)
-	box.material = _leucht(Color.WHITE.lerp(farbe, 0.3), 1.0)
-	hand.mesh = box
-	hand.position.z = -r * 0.4
-	hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	zeiger.add_child(hand)
-	var t := zeiger.create_tween()
-	t.tween_interval(feld.stillstand)
-	t.tween_property(zeiger, "rotation:y", -TAU * 3.0, maxf(feld.dauer - feld.stillstand, 0.1)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 static func niete(welt: Node3D, von: Vector3, wand: Vector3) -> void:

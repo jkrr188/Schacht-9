@@ -2,11 +2,11 @@ class_name Resonanztod
 extends RefCounted
 ## Tode durch Resonanzwaffen: Jede Resonanz lässt den Blockmann anders sterben.
 ##   Singularität  – er wird schwarz, in einen Punkt gesaugt und verpufft mit Druckwelle
-##   Überspannung  – Blitze kriechen über ihn, er zuckt und verkohlt mit glühenden Rissen
+##   Überspannung  – der Strom leuchtet ihn durch, dass man die Knochen sieht, er zuckt und verkohlt mit glimmenden Rissen
 ##   Echo          – Nachbilder lösen sich von ihm und weichen in Schussrichtung zurück
 ##   Kristallsaat  – er erstarrt zu Kristall, Spitzen wachsen heraus, dann zerspringt er
 ##   Seelenfaden   – er wird grau, seine Seele steigt rot auf und fliegt zum Spieler
-##   Zeitriss      – er erstarrt in Gold unter tickenden Uhrringen und rieselt als Goldsand weg
+##   Zeitriss      – er wird zum Uhrwerk, das noch ein paarmal ruckt, dann springen die Räder heraus und er rieselt als Gold weg
 ## Stufe II legt Lichtblitz, mehr Teilchen und eine zweite Welle drauf. Statuen und Geister sind gebackene Abbilder der
 ## Pose (bake_mesh_from_current_skeleton_pose); der echte Zombie verschwindet dann über Zombie.zerfallen().
 ## Höchstens MAX_GLEICHZEITIG laufen zugleich, darüber leuchtet der Zombie nur auf (Bildrate).
@@ -15,6 +15,8 @@ const MAX_GLEICHZEITIG := 8
 const TOD_META := &"resonanz_tod"
 const VERWANDLUNG := preload("res://magie/verwandlung.gdshader")
 const GEIST := preload("res://magie/geist.gdshader")
+const BLITZTOD := preload("res://magie/blitztod.gdshader")
+const KNOCHEN := preload("res://magie/knochen.gdshader")
 
 static var _enden: Array[float] = []   ## Spielzeit (s), zu der die laufenden Tode fertig sind
 
@@ -107,45 +109,52 @@ static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 
 static func _ueberspannung(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
-	var brust := z.global_position + Vector3.UP * 1.1
-	var stoff := _stoff(z, "ueberspannung", {"wuchs": 0.3})
+	var fuss := z.global_position
+	var brust := fuss + Vector3.UP * 1.1
+	var stoff := _blitz_stoff(z)
 	for n in Resonanztreffer.huellen_netze(z):
 		n.material_override = stoff
-	Resonanztreffer.aufleuchten(z, farbe, 2.0, 0.0, true)
+		n.material_overlay = null
 	var t := z.create_tween()
-	t.tween_property(stoff, "shader_parameter/wuchs", 1.1, 0.45)
-	t.parallel().tween_property(stoff, "shader_parameter/haut", Color(0.06, 0.055, 0.05), 0.6)   # verkohlt
-	t.parallel().tween_property(stoff, "shader_parameter/fahl", 0.9, 0.5)
-	var zuckungen := int(8 + pr * 2)
+	t.tween_property(stoff, "shader_parameter/wuchs", 1.1, 0.16).from(0.35)
+	var zuckungen := int(5 + pr * 2)
 	for i in zuckungen:
-		t.parallel().tween_callback(func(): _zucken(welt, z, farbe, stufe)).set_delay(i * 0.08)
-	t.tween_callback(func(): _zucken_ende(z))
-	t.tween_property(stoff, "shader_parameter/farbe", Color(1.0, 0.36, 0.08), 0.6)   # Glut statt Strom
-	t.parallel().tween_property(stoff, "shader_parameter/leuchten", 0.3, 1.2)
-	if pr >= 2.0:
-		for i in 4:
-			var winkel := TAU * i / 4.0 + randf() * 0.6
-			var boden := z.global_position + Vector3(cos(winkel), 0.02, sin(winkel)) * randf_range(1.0, 1.7)
-			Wirkung.blitz(welt, brust, boden, farbe.lightened(0.3), 0.14)
-		_lichtblitz(welt, brust, farbe, 4.0)
-	var rauch := StandardMaterial3D.new()
-	rauch.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rauch.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rauch.albedo_color = Color(0.08, 0.08, 0.09, 0.55)
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE * 0.09
-	box.material = rauch
-	var qualm := Schussspur.teilchen(welt, brust, box, int(8 + pr * 4), 1.4)
-	qualm.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	qualm.emission_box_extents = Vector3(0.2, 0.5, 0.2)
-	qualm.explosiveness = 0.6
-	qualm.direction = Vector3.UP
-	qualm.spread = 25.0
-	qualm.initial_velocity_min = 0.4
-	qualm.initial_velocity_max = 0.9
-	qualm.gravity = Vector3(0, 0.3, 0)
+		t.parallel().tween_callback(_zucken.bind(welt, z, farbe, stufe, i)).set_delay(i * 0.08)
+	# für einzelne Bilder ganz durchleuchtet, danach frisst sich die Kohle von den Ästen aus durch
+	var knochen := _knochen(welt, z)
+	for i in 2 + int(pr >= 1.6) + int(pr >= 3.0):
+		t.parallel().tween_callback(_durchleuchten.bind(z, stoff, knochen, true)).set_delay([0.0, 0.13, 0.27, 0.40][i])
+		t.parallel().tween_callback(_durchleuchten.bind(z, stoff, knochen, false)).set_delay([0.07, 0.18, 0.31, 0.43][i])
+	t.parallel().tween_property(stoff, "shader_parameter/kohle", 1.0, 0.65).set_delay(0.28)
+	t.parallel().tween_property(stoff, "shader_parameter/glimmen", 1.0, 0.35).set_delay(0.30)
+	t.tween_callback(_zucken_ende.bind(z))
+	t.tween_property(stoff, "shader_parameter/glimmen", 0.0, 2.6 + 0.4 * pr).set_ease(Tween.EASE_IN)
+	knochen.create_tween().tween_callback(knochen.queue_free).set_delay(0.6)
+	Effektwerk.brandfleck(welt, fuss, Vector3.UP, "brand_blitz", {"breit": 1.0 + 0.3 * pr, "kraft": 1.2 + 0.4 * pr, "kuehlen": 0.7 + 0.1 * pr, "bleibt": 5.0})
+	Effektwerk.funken(welt, brust, {"menge": int(8 + 5 * pr), "laenge": 0.13, "dicke": 0.010, "tempo": Vector2(1.5, 5.0), "dauer": 0.8, "kasten": Vector3(0.2, 0.5, 0.2)})
+	if pr >= 1.6:
+		_lichtblitz(welt, brust, farbe, 1.4 + 0.5 * pr)
+	# Nachklang: Rauch steigt aus dem Verkohlten, Asche löst sich ab und treibt nach oben
+	var danach := z.create_tween()
+	for art: String in ["brust", "becken", "kopf"]:
+		danach.tween_interval(0.28)
+		danach.tween_callback(_qualmen.bind(z, stufe, art))
 	Effekte.klang_bei(welt, Klang.resonanz_klang("blitz"), brust, 2.0, 0.85)
 	return 1.3
+
+
+static func _blitz_stoff(z: Zombie) -> ShaderMaterial:
+	var s := Effektwerk.eigener_stoff(BLITZTOD, Befall.muster("ueberspannung"))
+	var vorlage := z._figur.koerper.mesh.surface_get_material(0) as ShaderMaterial
+	if vorlage:
+		s.set_shader_parameter("atlas", vorlage.get_shader_parameter("atlas"))
+	var skala := maxf(z._figur.koerper.global_basis.get_scale().x, 0.01)
+	var werte := {"risse": Effektwerk.bild("befall_singularitaet_glut"), "abwicklung": Befall.abwicklung(z._figur.koerper) * skala,
+		"kachel": 1.0 / Befall.KACHEL_HAUT, "quelle": z.global_position + Vector3(0, 1.1, 0), "weite": 1.2 * skala, "leuchten": 1.2, "stoss": 0.5,
+		"wuchs": 0.35, "roentgen": 0.0, "kohle": 0.0, "glimmen": 0.0}
+	for k: String in werte:
+		s.set_shader_parameter(k, werte[k])
+	return s
 
 
 static func _zucken_ende(z: Zombie) -> void:
@@ -153,15 +162,115 @@ static func _zucken_ende(z: Zombie) -> void:
 		z._anim.speed_scale = 1.0
 
 
-static func _zucken(welt: Node, z: Zombie, farbe: Color, stufe: int) -> void:
+static func _zucken(welt: Node, z: Zombie, farbe: Color, stufe: int, nr: int) -> void:
 	var pr := Resonanz.pracht(stufe)
 	if z._anim:
 		z._anim.speed_scale = randf_range(0.0, 2.6)
+	if nr % 2 == 1 or not Effektwerk.steht(welt):
+		return
+	# über den Körper hinweg, auf hohen Stufen auch in den Boden daneben
 	var fuss := z.global_position
-	for i in 1 + int(pr):
-		var a := fuss + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.7), randf_range(-0.3, 0.3))
-		var b := fuss + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.7), randf_range(-0.3, 0.3))
-		Wirkung.blitz(welt, a, b, farbe.lightened(0.35), 0.07)
+	var a := fuss + Vector3(randf_range(-0.35, 0.35), randf_range(0.4, 1.8), randf_range(-0.35, 0.35))
+	var winkel := randf() * TAU
+	var b := fuss + Vector3(cos(winkel), 0.02, sin(winkel)) * randf_range(0.6, 0.6 + 0.35 * pr) if nr % 4 == 0 \
+		else fuss + Vector3(randf_range(-0.35, 0.35), randf_range(0.2, 1.7), randf_range(-0.35, 0.35))
+	Wirkung.blitz(welt, a, b, farbe, 0.10, 0.007 + 0.002 * pr)
+
+
+## Röntgenblitz an oder aus: Der Körper leuchtet von innen, das Knochengerüst steht für ein paar Bilder dunkel darin.
+static func _durchleuchten(z: Zombie, stoff: ShaderMaterial, knochen: MeshInstance3D, an: bool) -> void:
+	stoff.set_shader_parameter("roentgen", 1.0 if an else 0.0)
+	if is_instance_valid(knochen):
+		knochen.visible = an
+		if an:
+			knochen.mesh = _knochennetz(z)
+
+
+static func _knochen(welt: Node, z: Zombie) -> MeshInstance3D:
+	var m := Effektwerk._netzknoten(_knochennetz(z))
+	m.material_override = Effektwerk.stoff(KNOCHEN, {})
+	m.layers = z._figur.koerper.layers
+	m.top_level = true
+	m.visible = false
+	welt.add_child(m)
+	return m
+
+
+## Knochengerüst in der jetzigen Pose, in Weltkoordinaten: Jeder Kasten der Blockfigur bekommt innen seine Knochen.
+static func _knochennetz(z: Zombie) -> ArrayMesh:
+	var figur := z._figur
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var teile: Array[Dictionary] = figur._bau.teile
+	for i in teile.size():
+		var teil: Dictionary = teile[i]
+		if figur.ab.has(i) or (teil.art == "kopf" and not figur.kopf.visible):
+			continue
+		var stuecke: Array = KNOCHENBAU.get(teil.art, [])
+		if stuecke.is_empty():
+			continue
+		var lage: Transform3D = figur.skelett.global_transform * figur.skelett.get_bone_global_pose(figur.skelett.find_bone(teil.knochen)) * (teil.lage as Transform3D)
+		var g: Vector3 = teil.groesse
+		for st: Array in stuecke:
+			_kasten(v, n, lage, (st[0] as Vector3) * g, (st[1] as Vector3) * g)
+	var daten := []
+	daten.resize(Mesh.ARRAY_MAX)
+	daten[Mesh.ARRAY_VERTEX] = v
+	daten[Mesh.ARRAY_NORMAL] = n
+	var netz := ArrayMesh.new()
+	if not v.is_empty():
+		netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, daten)
+	return netz
+
+
+## Knochen je Kasten der Blockfigur: [Mitte, Größe] als Anteil des Kastens (y längs, z nach vorn).
+const KNOCHENBAU := {
+	# Schädeldach, Joch, Nase, Kiefer, die Augenhöhlen bleiben frei
+	"kopf": [[Vector3(0, 0.24, 0), Vector3(0.66, 0.30, 0.66)], [Vector3(-0.29, 0.02, 0.05), Vector3(0.10, 0.20, 0.5)], [Vector3(0.29, 0.02, 0.05), Vector3(0.10, 0.20, 0.5)],
+		[Vector3(0, 0.0, 0.05), Vector3(0.12, 0.24, 0.5)], [Vector3(0, -0.13, 0.05), Vector3(0.52, 0.10, 0.5)], [Vector3(0, -0.31, 0.08), Vector3(0.44, 0.11, 0.42)],
+		[Vector3(-0.15, -0.22, 0.2), Vector3(0.05, 0.10, 0.1)], [Vector3(0, -0.22, 0.2), Vector3(0.05, 0.10, 0.1)], [Vector3(0.15, -0.22, 0.2), Vector3(0.05, 0.10, 0.1)]],
+	"brust": [[Vector3(0, 0, -0.1), Vector3(0.09, 1.0, 0.16)], [Vector3(0, 0.36, 0.05), Vector3(0.94, 0.07, 0.14)], [Vector3(0, 0.20, 0.05), Vector3(0.74, 0.055, 0.6)],
+		[Vector3(0, 0.05, 0.05), Vector3(0.72, 0.055, 0.6)], [Vector3(0, -0.10, 0.05), Vector3(0.66, 0.055, 0.6)], [Vector3(0, -0.25, 0.05), Vector3(0.54, 0.055, 0.5)]],
+	"becken": [[Vector3(0, 0.28, 0), Vector3(0.10, 0.5, 0.2)], [Vector3(-0.22, 0.02, 0), Vector3(0.30, 0.32, 0.4)], [Vector3(0.22, 0.02, 0), Vector3(0.30, 0.32, 0.4)],
+		[Vector3(0, -0.16, 0.05), Vector3(0.4, 0.10, 0.3)]],
+	"arm_o": [[Vector3(0, 0, 0), Vector3(0.24, 0.80, 0.24)], [Vector3(0, 0.38, 0), Vector3(0.44, 0.13, 0.44)], [Vector3(0, -0.38, 0), Vector3(0.40, 0.11, 0.40)]],
+	"arm_u": [[Vector3(-0.13, 0.05, 0), Vector3(0.14, 0.66, 0.16)], [Vector3(0.14, 0.05, 0), Vector3(0.14, 0.66, 0.16)], [Vector3(0, -0.29, 0), Vector3(0.46, 0.06, 0.3)],
+		[Vector3(-0.17, -0.40, 0), Vector3(0.08, 0.15, 0.12)], [Vector3(0, -0.41, 0), Vector3(0.08, 0.17, 0.12)], [Vector3(0.17, -0.40, 0), Vector3(0.08, 0.15, 0.12)]],
+	"bein_o": [[Vector3(0, 0, 0), Vector3(0.26, 0.80, 0.26)], [Vector3(0, 0.40, 0), Vector3(0.46, 0.13, 0.46)], [Vector3(0, -0.40, 0), Vector3(0.50, 0.13, 0.50)]],
+	"bein_u": [[Vector3(-0.08, 0, 0), Vector3(0.22, 0.86, 0.22)], [Vector3(0.18, 0, 0), Vector3(0.10, 0.80, 0.12)], [Vector3(0, 0.42, 0), Vector3(0.46, 0.10, 0.46)]],
+	"schuh": [[Vector3(0, -0.12, 0), Vector3(0.40, 0.22, 0.76)]],
+}
+
+static func _kasten(v: PackedVector3Array, n: PackedVector3Array, lage: Transform3D, mitte: Vector3, groesse: Vector3) -> void:
+	for achse in 3:
+		for seite: float in [-1.0, 1.0]:
+			var hoch := Vector3.ZERO
+			hoch[achse] = seite * 0.5
+			var a := Vector3.ZERO
+			a[(achse + 1) % 3] = 0.5 * seite
+			var b := Vector3.ZERO
+			b[(achse + 2) % 3] = 0.5
+			var normale := (lage.basis * hoch).normalized()
+			for e: Vector3 in [hoch - a - b, hoch + a + b, hoch + a - b, hoch - a - b, hoch - a + b, hoch + a + b]:
+				v.append(lage * (mitte + e * groesse))
+				n.append(normale)
+
+
+## Rauch und Asche aus dem Verkohlten; hängt an der Welt, wo er liegt.
+static func _qualmen(z: Zombie, stufe: int, art: String) -> void:
+	var welt := z.get_parent()
+	if not Effektwerk.steht(welt) or not is_instance_valid(z._figur):
+		return
+	var pr := Resonanz.pracht(stufe)
+	var ort := z.global_position + Vector3(0, 0.3, 0)
+	for teil: Dictionary in z._figur._bau.teile:
+		if teil.art == art:
+			ort = z._figur.skelett.global_transform * z._figur.skelett.get_bone_global_pose(z._figur.skelett.find_bone(teil.knochen)).origin
+			break
+	Wirkung.rauch(welt, ort, {"menge": int(2 + 0.6 * pr), "dauer": 2.0, "fort": 1.0, "kasten": Vector3(0.22, 0.1, 0.22), "gross": Vector2(0.30, 0.60), "deckung": 0.75,
+		"tempo": Vector2(0.3, 0.8), "richtung": Vector3.UP, "streu": 20.0, "schwer": -0.5, "farbe": Color(0.27, 0.262, 0.255)})
+	Effektwerk.flocken(welt, ort, {"menge": int(3 + 2 * pr), "dauer": 2.2, "fort": 1.0, "kasten": Vector3(0.25, 0.15, 0.25), "tempo": Vector2(0.2, 0.9),
+		"richtung": Vector3.UP, "streu": 50.0, "schwer": -0.35, "bremse": 0.3, "breit": 0.045, "glut": 1.6, "trudeln": 4.0})
 
 
 # --- Echo -----------------------------------------------------------------------------------------------------------
@@ -314,66 +423,50 @@ static func _seele(welt: Node, z: Zombie, stufe: int, farbe: Color, spieler: Nod
 static func _gold(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
 	var fuss := z.global_position
-	var stoff := _stoff(z, "zeitriss", {"wuchs": 1.1, "kante": farbe})
+	var stoff := _stoff(z, "zeitriss", {"wuchs": 0.3, "kante": farbe, "kante_kraft": 2.6, "kante_breite": 0.035, "innen": 0.5, "stoss": 0.0})
 	var statue := _abbild(welt, z, stoff)
 	z.zerfallen()
-	var gold := Wirkung._leucht(farbe, 0.95)
-	for i in int(pr):
-		var uhr := Node3D.new()
-		statue.add_child(uhr)
-		uhr.position = Vector3(0, 0.75 + i * 0.6, 0)
-		uhr.rotation.x = 0.12 * (1 - 2 * i)
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.56 - i * 0.08
-		torus.outer_radius = 0.59 - i * 0.08
-		torus.rings = 40
-		torus.ring_segments = 5
-		torus.material = gold
-		ring.mesh = torus
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		uhr.add_child(ring)
-		for k in 12:
-			var winkel := TAU * k / 12.0
-			var marke := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.018, 0.018, 0.09 if k % 3 == 0 else 0.05)
-			box.material = gold
-			marke.mesh = box
-			marke.position = Vector3(cos(winkel), 0, sin(winkel)) * (torus.outer_radius + 0.05)
-			marke.rotation.y = PI / 2 - winkel
-			marke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			uhr.add_child(marke)
-		var tick := uhr.create_tween().set_loops(8)
-		tick.tween_property(uhr, "rotation:y", TAU / 12.0 * (1 - 2 * i), 0.06).as_relative().set_ease(Tween.EASE_OUT)
-		tick.tween_interval(0.16)
+	# Das Uhrwerk überwächst ihn, er steht. Dann ruckt es dreimal, als wollte er weitergehen
 	var t := statue.create_tween()
-	t.tween_interval(0.35)
-	t.tween_callback(func(): _sand(welt, fuss, farbe, stufe))
-	t.tween_property(stoff, "shader_parameter/zerfall", 1.0, 1.3).set_ease(Tween.EASE_IN_OUT)
-	t.parallel().tween_property(gold, "albedo_color:a", 0.0, 1.3).set_ease(Tween.EASE_IN)
+	t.tween_property(stoff, "shader_parameter/wuchs", 1.15, 0.14)
+	for i in 3:
+		t.tween_property(statue, "rotation:y", 0.05 * (1.0 if i % 2 == 0 else -1.0), 0.03).as_relative()
+		t.parallel().tween_property(stoff, "shader_parameter/stoss", 0.16 + 0.05 * i, 0.03)
+		t.tween_property(stoff, "shader_parameter/stoss", 0.0, 0.07)
+	t.tween_callback(_sand.bind(welt, fuss, stufe))
+	t.tween_property(stoff, "shader_parameter/zerfall", 1.0, 1.25).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(statue.queue_free)
+	var blatt := Zeitbild.zifferblatt(farbe, 0.65 + 0.18 * pr)
+	welt.add_child(blatt)
+	blatt.global_position = fuss + Vector3(0, 0.015, 0)
+	var b := blatt.create_tween()
+	b.tween_property(blatt.material_override, "shader_parameter/wuchs", 1.25, 0.35).set_ease(Tween.EASE_OUT)
+	b.tween_property(blatt.material_override, "shader_parameter/minute", 0.52 + TAU * 2.0, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	b.tween_property(blatt.material_override, "shader_parameter/leben", 0.0, 1.2)
+	b.tween_callback(blatt.queue_free)
 	if pr >= 2.0:
-		_lichtblitz(welt, fuss + Vector3.UP, farbe, 3.0)
+		_lichtblitz(welt, fuss + Vector3.UP, farbe, 2.0)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("zeit"), fuss + Vector3.UP, 1.0, 0.7)
 	return 1.8
 
 
-static func _sand(welt: Node, fuss: Vector3, farbe: Color, stufe: int) -> void:
+## Er zerfällt von oben nach unten: Räder springen heraus und fallen schwer, Blattgold trudelt, Goldstaub sackt zusammen.
+static func _sand(welt: Node, fuss: Vector3, stufe: int) -> void:
+	if not Effektwerk.steht(welt):
+		return
 	var pr := Resonanz.pracht(stufe)
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE * 0.03
-	box.material = Wirkung._leucht(farbe, 0.9)
-	var sand := Schussspur.teilchen(welt, fuss + Vector3.UP * 1.8, box, int(40 + pr * 20), 1.3)
-	sand.explosiveness = 0.0
-	sand.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	sand.emission_box_extents = Vector3(0.28, 0.06, 0.22)
-	sand.direction = Vector3.UP
-	sand.spread = 180.0
-	sand.initial_velocity_min = 0.1
-	sand.initial_velocity_max = 0.6
-	sand.gravity = Vector3(0, -5.0, 0)
-	sand.create_tween().tween_property(sand, "global_position:y", fuss.y + 0.1, 1.3).set_ease(Tween.EASE_IN_OUT)
+	var oben := fuss + Vector3.UP * 1.65
+	var quellen: Array = Effektwerk.scherben(welt, oben, {"stoff": Zeitbild.raederstoff(), "formen": ["zahnrad_1", "zahnrad_2"], "breit": 0.17, "menge": int(6 + 5 * pr),
+		"kasten": Vector3(0.28, 0.12, 0.2), "tempo": Vector2(0.6, 2.4), "richtung": Vector3.UP, "streu": 80.0, "strecken": false, "dauer": 1.0, "fort": 1.0, "gross": Vector2(0.35, 1.3)})
+	quellen.append(Effektwerk.flocken(welt, oben, {"farbe": Zeitbild.GOLD, "metall": 1.0, "rauheit": 0.3, "breit": 0.05, "menge": int(12 + 5 * pr), "kasten": Vector3(0.3, 0.12, 0.22),
+		"tempo": Vector2(0.3, 1.3), "dauer": 1.7, "fort": 1.1, "schwer": 1.4, "trudeln": 8.0}))
+	quellen.append(Effektwerk.funken(welt, oben, {"farbe": Color(1.0, 0.62, 0.16), "laenge": 0.05, "dicke": 0.008, "menge": int(16 + 8 * pr), "kasten": Vector3(0.26, 0.1, 0.2),
+		"tempo": Vector2(0.0, 0.5), "dauer": 0.75, "fort": 1.15, "schwer": 5.0, "bremse": 0.2}))
+	for q: CPUParticles3D in quellen:
+		if q:
+			q.create_tween().tween_property(q, "global_position:y", fuss.y + 0.2, 1.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	Effektwerk.rauch(welt, fuss + Vector3(0, 0.2, 0), {"menge": 4, "dauer": 1.8, "fort": 0.9, "gross": Vector2(0.3, 0.55), "deckung": 0.35, "radius": 0.25, "schwer": 0.0,
+		"farbe": Color(0.42, 0.33, 0.18)})
 
 
 # --- Bausteine ------------------------------------------------------------------------------------------------------
