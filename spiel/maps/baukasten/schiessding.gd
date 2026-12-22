@@ -84,8 +84,8 @@ func _bauen(ebene: int, nummer: int) -> void:
 			var r := 0.033 if art == "dose" else 0.06
 			_hoehe = 0.115 if art == "dose" else 0.15
 			mass = 0.06 if art == "dose" else 0.25
-			_rund(r, _hoehe, Stoffe.metall(farbe, 0.35, 0.8), _hoehe / 2.0, ebene)
-			_rund(r * 0.9, 0.006, Stoffe.metall(Color(0.7, 0.7, 0.68), 0.3, 0.9), _hoehe, ebene)
+			_rund(r, _hoehe, Stoffe.metall(farbe, 0.35, 0.8, false), _hoehe / 2.0, ebene)
+			_rund(r * 0.9, 0.006, Stoffe.metall(Color(0.7, 0.7, 0.68), 0.3, 0.9, false), _hoehe, ebene)
 			if art == "buechse":
 				# Jede Dose hat ein eigenes Etikett. Nach dem Umfallen bleiben offene Ziele erkennbar.
 				var etikett := Stoffe.leucht(Color("ffb64b"),1.45)
@@ -99,25 +99,25 @@ func _bauen(ebene: int, nummer: int) -> void:
 			farbe = FLASCHEN[nummer % FLASCHEN.size()]
 			_hoehe = 0.29
 			mass = 0.3
-			var glas := Stoffe.metall(farbe, 0.12, 0.25)
+			var glas := Stoffe.metall(farbe, 0.12, 0.25, false)
 			_rund(0.038, 0.19, glas, 0.095, ebene)
 			_rund(0.015, 0.09, glas, 0.235, ebene)
-			_kasten(Vector3(0.078, 0.07, 0.002), Vector3(0, 0.1, 0.038), Stoffe.farbe(Color(0.8, 0.76, 0.6), 0.9), ebene)
+			_kasten(Vector3(0.078, 0.07, 0.002), Vector3(0, 0.1, 0.038), Stoffe.farbe(Color(0.8, 0.76, 0.6), 0.9, false), ebene)
 			form = _walze(0.038, _hoehe)
 		"glas":
 			farbe = Color(0.7, 0.8, 0.82)
 			_hoehe = 0.11
 			mass = 0.12
-			_rund(0.034, _hoehe, Stoffe.metall(farbe, 0.08, 0.2), _hoehe / 2.0, ebene)
+			_rund(0.034, _hoehe, Stoffe.metall(farbe, 0.08, 0.2, false), _hoehe / 2.0, ebene)
 			form = _walze(0.034, _hoehe)
 		"gas":
 			farbe = Color(0.6, 0.1, 0.07)
 			_hoehe = 1.15
 			collision_layer = 1 | EBENE   # steht im Weg wie ein Fass
-			var rot := Stoffe.metall(farbe, 0.45, 0.6)
+			var rot := Stoffe.metall(farbe, 0.45, 0.6, false)
 			_rund(0.16, 0.95, rot, 0.475, ebene, 10)
 			_rund(0.1, 0.1, rot, 1.0, ebene, 10)
-			_rund(0.04, 0.1, Stoffe.metall(Color(0.6, 0.55, 0.3), 0.4, 0.9), 1.1, ebene)
+			_rund(0.04, 0.1, Stoffe.metall(Color(0.6, 0.55, 0.3), 0.4, 0.9, false), 1.1, ebene)
 			_kasten(Vector3(0.325, 0.12, 0.325), Vector3(0, 0.62, 0), Stoffe.warnstreifen(), ebene)
 			form = _walze(0.16, _hoehe)
 		"spreng":   # Kiste Sprengstoff (Sprengmeisterei der Kolonie): geht hoch wie die Gasflasche, Modell aus Blender
@@ -136,7 +136,7 @@ func _bauen(ebene: int, nummer: int) -> void:
 			_schwung = Node3D.new()
 			_schwung.position = Vector3(0, 0.5, 0)
 			add_child(_schwung)
-			var bronze := Stoffe.metall(farbe, 0.35, 0.9)
+			var bronze := Stoffe.metall(farbe, 0.35, 0.9, false)
 			for teil: Array in [[0.2, 0.12, -0.42], [0.17, 0.14, -0.29], [0.12, 0.12, -0.16], [0.06, 0.06, -0.07]]:
 				_rund(teil[0], teil[1], bronze, teil[2], ebene, 10, _schwung)
 			_rund(0.035, 0.1, Stoffe.dunkel(), -0.47, ebene, 8, _schwung)   # Klöppel
@@ -145,19 +145,19 @@ func _bauen(ebene: int, nummer: int) -> void:
 		"wichtel":
 			farbe = Color(0.7, 0.1, 0.08)
 			_hoehe = 0.3
-			var haut := Stoffe.farbe(Color(0.82, 0.62, 0.5), 0.8)
-			_kasten(Vector3(0.13, 0.12, 0.1), Vector3(0, 0.06, 0), Stoffe.farbe(Color(0.16, 0.26, 0.42), 0.8), ebene)   # Kittel
+			var haut := Stoffe.farbe(Color(0.82, 0.62, 0.5), 0.8, false)
+			_kasten(Vector3(0.13, 0.12, 0.1), Vector3(0, 0.06, 0), Stoffe.farbe(Color(0.16, 0.26, 0.42), 0.8, false), ebene)   # Kittel
 			_kasten(Vector3(0.11, 0.08, 0.09), Vector3(0, 0.16, 0), haut, ebene)                                       # Kopf
-			_kasten(Vector3(0.1, 0.07, 0.02), Vector3(0, 0.125, 0.05), Stoffe.farbe(Color(0.9, 0.9, 0.86), 0.9), ebene)  # Bart
+			_kasten(Vector3(0.1, 0.07, 0.02), Vector3(0, 0.125, 0.05), Stoffe.farbe(Color(0.9, 0.9, 0.86), 0.9, false), ebene)  # Bart
 			_kasten(Vector3(0.03, 0.03, 0.03), Vector3(0, 0.165, 0.055), haut, ebene)                                  # Nase
-			var muetze := Stoffe.farbe(farbe, 0.7)
+			var muetze := Stoffe.farbe(farbe, 0.7, false)
 			for i in 3:   # Zipfelmütze aus drei Stufen
 				_kasten(Vector3(0.12 - i * 0.035, 0.04, 0.1 - i * 0.03), Vector3(0, 0.22 + i * 0.04, 0), muetze, ebene)
 			var auge := Stoffe.leucht(Color(0.5, 1.0, 0.6), 1.6)
 			for x in [-0.025, 0.025]:
 				_kasten(Vector3(0.012, 0.012, 0.004), Vector3(x, 0.175, 0.046), auge, ebene)
 			_kasten(Vector3(0.02, 0.1, 0.02), Vector3(0.075, 0.09, 0.03), Stoffe.dunkel(), ebene)                      # Spitzhacke: Stiel …
-			_kasten(Vector3(0.07, 0.015, 0.015), Vector3(0.075, 0.14, 0.03), Stoffe.metall(Color(0.5, 0.5, 0.5), 0.4), ebene)  # … und Eisen
+			_kasten(Vector3(0.07, 0.015, 0.015), Vector3(0.075, 0.14, 0.03), Stoffe.metall(Color(0.5, 0.5, 0.5), 0.4, 0.9, false), ebene)  # … und Eisen
 			var kiste := BoxShape3D.new()
 			kiste.size = Vector3(0.16, _hoehe, 0.13)
 			form = kiste

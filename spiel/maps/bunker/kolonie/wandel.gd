@@ -46,6 +46,7 @@ func stoff(s: StandardMaterial3D, farben: Array, staerken := [], dunkler := 0.6)
 
 ## Schrift: Text und Farbe je Mk (Texte werden übersetzt).
 func text(l: Label3D, texte: Array, farben: Array) -> void:
+	l.set_meta("texte", texte)   # der Fels daneben lässt Platz für den längsten (Felshaut.schriftfeld)
 	_dazu({"art": "text", "knoten": l, "texte": texte, "farben": farben})
 
 

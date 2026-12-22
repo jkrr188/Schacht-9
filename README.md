@@ -253,9 +253,10 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   von der Turbinenhalle zur Kaue und zum Reaktor hängt je ein Dampfventil als Falle (400 Punkte, verbrüht 7 Sekunden lang alles im Stollen). Dreizehn Zettel der
   letzten Schicht erzählen, was passiert ist (alle gelesen: 1000 Punkte), sechs versteckte Grubenwichtel wollen abgeschossen werden
   (1500 Punkte). Der Leichensack im Lazarett und eine Kiste in der Brecherhalle rühren sich von selbst
-- **Werkstoffe, Raumhülle und Schreckmomente**: Die unteren zwei Etagen haben eigene Materialien (genietete Stahlpaneele, Schalbeton,
-  Riffelblech, versiegelte Hallenböden, dazu für die Kristallgrube Fels, Ziegel, Pflaster, Wellblech und Kristall in
-  `maps/baukasten/stoffe.gd`). Räume, deren Stil `fuge` nennt, haben Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
+- **Werkstoffe, Raumhülle und Schreckmomente**: Die unteren zwei Etagen haben eigene Materialien (Stahlpaneele, Schalbeton,
+  Riffelblech, Hallenböden, dazu für die Kristallgrube Fels, Ziegel, Pflaster, Wellblech und Kristall in
+  `maps/baukasten/stoffe.gd`). Alle Etagen tragen fotografierte Oberflächen (Poly Haven, CC0) mit Dreck, Rost und Pfützen, der Fels
+  wölbt sich, an den Wänden sitzen Risse, Schimmel und altes Blut (`doku/werkstoffe.md`). Räume, deren Stil `fuge` nennt, haben Wandpfeiler, Pfetten und eine Lichtfuge in der Farbe
   des Raums, die mit dem Strom angeht (`Bunker._huelle`); die Stationen der Kristallgrube bauen ihre Hülle selbst (Gewölbebögen,
   Lisenen, Binder, Schaumkeile), Stollen und Kavernen sind roher Fels (`Bunker._fels`). Die Räume sind aufgeräumt: keine Müllsäcke, losen Kisten und Fässer mehr.
   Schreckmomente (`maps/bunker/spuk.gd`): Schatten hinter Milchglas (Steigerbad, Isolierzimmer), ein Körper fällt aus dem Schacht,
@@ -318,7 +319,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Zerlegen**: Arme und Beine lassen sich abschießen (jedes hält knapp ein Drittel des Lebens aus). Ohne Arm schlägt
   ein Blockmann schwächer zu, ohne Bein fällt er hin und kriecht weiter. Wer stirbt, kippt kurz und fällt dann in seine
   Kästen auseinander; eine Schrotladung aus der Nähe (es zählt die Waffe, die schießt) reißt Glieder sofort ab und zerlegt ihn auf der Stelle. Dazu
-  kantiges Blut: Würfel spritzen aus dem Stumpf, am Boden bleibt ein Fleck aus groben Pixeln. Lose Kästen (höchstens 56)
+  kantiges Blut: Würfel spritzen aus dem Stumpf, am Boden bleibt eine nasse Lache (Abziehbild, `blender/werkstoffe.py`). Lose Kästen (höchstens 56)
   und Flecken (höchstens 20) sind begrenzt, die ältesten verschwinden zuerst. Resonanz-Tode und der Zerleger behalten
   ihre eigenen Tode, das Reaktorwesen bleibt ganz.
 - **Zielwahl (Koop-Vorbereitung)**: Gibt es mehrere Spieler (Gruppe `Zielwahl.GRUPPE` oder Liste „ziele“ beim
@@ -422,8 +423,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   kosten aber Grafikleistung. Räume, die mehr als einen Raum vom Spieler entfernt sind (zu Fuß oder eine Fahrt mit dem
   Förderkorb), und die anderen Etagen ruhen (`maps/bunker/raumschlaf.gd`): Ihre Einrichtung wird nicht gezeichnet und steht
   still, Zombies laufen dort unsichtbar weiter; was man durch offene Schotte oder den Schacht sieht, wacht auf. Die Wände
-  bleiben immer stehen. Den Raumgraphen dafür liefert `BunkerPlan.abstand`. Die Werkstoffe (`Stoffe`) rechnen jede
-  Rauschtextur und jedes Paneelmuster nur einmal und die Rauschbilder parallel, so lädt der Bunker in wenigen Sekunden.
+  bleiben immer stehen. Den Raumgraphen dafür liefert `BunkerPlan.abstand`. Die Bilder der
+  Werkstoffe (`Stoffe`) liegen fertig gepackt in `assets/werkstoffe/` und werden geteilt.
   Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln), zum Vergleich `raumschlaf=aus`.
   `python3 messen.py stufen=0 kosten=1` misst auf Ultra an elf Blickpunkten (alle drei Etagen), was jeder Effekt kostet
   (SDFGI, SSIL, Spiegelungen, Nebel, Schatten, MSAA) und was TAA oder 90 %/80 % 3D-Auflösung sparen würden.

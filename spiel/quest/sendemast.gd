@@ -24,7 +24,7 @@ var _ebene := 1
 func bauen(ebene: int) -> Sendemast:
 	name = "Sendemast"
 	_ebene = ebene
-	leuchten = Stoffe.leucht(Chorwerk.FARBE, 0.4)
+	leuchten = Stoffe.mit_adern(Stoffe.leucht(Chorwerk.FARBE, 0.4))
 	var modell := Requisit.teil("sendemast", {"leucht-sender": leuchten}, ebene)
 	if modell != null:
 		add_child(modell)
@@ -147,7 +147,7 @@ class Verstaerker extends Node3D:
 	func bauen(m: Sendemast, ebene: int) -> void:
 		mast = m
 		name = "Verstaerker"
-		leuchten = Stoffe.leucht(Chorwerk.FARBE, 0.4)
+		leuchten = Stoffe.mit_adern(Stoffe.leucht(Chorwerk.FARBE, 0.4))
 		_modell = Requisit.teil("verstaerker", {"leucht-verstaerker": leuchten}, ebene)
 		if _modell != null:
 			add_child(_modell)

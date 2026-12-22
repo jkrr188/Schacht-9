@@ -50,7 +50,7 @@ static func art_bei(welt: World3D, fuss: Vector3, koerper: Object = null) -> Str
 
 static func metallisch(mi: MeshInstance3D) -> bool:
 	var stoff := mi.material_override if mi.material_override else mi.get_active_material(0)
-	return stoff is BaseMaterial3D and (stoff as BaseMaterial3D).metallic >= 0.5
+	return Stoffe.ist_metall(stoff)
 
 
 ## Boden eines Raums aus dem Plan (boden = nass, fliesen, kachel, klinker, stahl, werk, ziegel; Fels klingt nass).

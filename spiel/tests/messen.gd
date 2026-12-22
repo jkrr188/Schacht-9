@@ -53,7 +53,7 @@ func _init() -> void:
 	change_scene_to_file.call_deferred("res://maps/bunker/bunker.tscn")
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame
-	await process_frame   # das erste Bild erzeugt die Rauschtexturen (Stoffe.fertigstellen)
+	await process_frame   # das erste Bild übersetzt die Shader
 	var ladezeit := (Time.get_ticks_msec() - laden) / 1000.0
 	var bunker := current_scene as Bunker
 	if wahl.get("raumschlaf", "an") == "aus":

@@ -202,7 +202,8 @@ static func kristall_stoff() -> StandardMaterial3D:
 		_kristall.metallic_specular = 0.9
 		_kristall.emission_enabled = true
 		_kristall.emission = Color(0.1, 0.32, 0.42)
-		_kristall.emission_energy_multiplier = 0.55
+		_kristall.emission_energy_multiplier = 1.6
+		Stoffe.mit_adern(_kristall, 2.2)
 		_kristall.rim_enabled = true
 		_kristall.rim = 0.6
 		_kristall.rim_tint = 0.5

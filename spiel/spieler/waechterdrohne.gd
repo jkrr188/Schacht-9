@@ -60,8 +60,8 @@ func _ready() -> void:
 
 ## Das Gerät aus Kästen: flacher Rumpf, vier Ausleger mit Rotorscheiben, Antenne. Auch für das Dock im Labor.
 static func modell(wurzel: Node3D, ebene := 1) -> void:
-	var huelle := Stoffe.metall(Color(0.82, 0.84, 0.86), 0.3, 0.6)
-	var dunkel := Stoffe.metall(Color(0.07, 0.08, 0.09), 0.4, 0.8)
+	var huelle := Stoffe.metall(Color(0.82, 0.84, 0.86), 0.3, 0.6, false)
+	var dunkel := Stoffe.metall(Color(0.07, 0.08, 0.09), 0.4, 0.8, false)
 	_kasten(wurzel, Vector3.ZERO, Vector3(0.3, 0.12, 0.36), huelle, ebene)
 	_kasten(wurzel, Vector3(0, 0.07, 0.02), Vector3(0.2, 0.05, 0.22), dunkel, ebene)
 	_kasten(wurzel, Vector3(0, -0.08, -0.06), Vector3(0.16, 0.06, 0.2), dunkel, ebene)

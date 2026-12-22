@@ -273,7 +273,19 @@ func _rinne(a: Vector3, b: Vector3) -> void:
 
 ## Fleck oder Pfütze am Boden: flach, glänzend, wirft keinen Schatten. leuchten > 0: ausgelaufene Laborflüssigkeit.
 func _fleck(ort: Vector3, groesse: Vector2, drehung: float, farbe := Color(0.05, 0.06, 0.06), leuchten := 0.0) -> void:
-	var stoff: Material = Stoffe.fluessigkeit(farbe, leuchten) if leuchten > 0.0 else _fleck_stoff(farbe)
+	if leuchten <= 0.0:
+		var flach := MeshInstance3D.new()
+		var ebene := PlaneMesh.new()
+		ebene.size = groesse * 1.35   # das Bild hat Luft um den Umriss
+		ebene.material = _fleck_stoff(farbe)
+		flach.mesh = ebene
+		flach.position = ort + Vector3(0, 0.008, 0)
+		flach.rotation_degrees.y = drehung
+		flach.layers = bau.ebene
+		flach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bau.wurzel.add_child(flach)
+		return
+	var stoff := Stoffe.fluessigkeit(farbe, leuchten)
 	for i in 2:
 		var teil := groesse * (1.0 if i == 0 else 0.6)
 		var versatz := Vector3(0, 0, 0) if i == 0 else Vector3(groesse.x * 0.35, 0, groesse.y * 0.3).rotated(Vector3.UP, deg_to_rad(drehung))
@@ -289,7 +301,8 @@ static var _flecken := {}
 static func _fleck_stoff(farbe: Color) -> StandardMaterial3D:
 	if not _flecken.has(farbe):
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(farbe.r, farbe.g, farbe.b, 0.82)
+		m.albedo_color = Color(farbe.r, farbe.g, farbe.b, 0.92)
+		m.albedo_texture = Stoffe.bild("fleck")
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.08
 		m.metallic = 0.3
@@ -446,7 +459,7 @@ func _brett(ort: Vector3, normale: Vector3) -> void:
 ## Gassenschild an der Stirnseite eines Hochregals: gelbe Tafel mit Buchstabe.
 func _gassenschild(name: String, ort: Vector3, normale: Vector3) -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
-	bau.block(ort + Vector3(0, 3.95, 0) + normale * 0.02, Vector3(0.9, 0.5, 0.03), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), false, dreh, false)
+	bau.block(ort + Vector3(0, 3.95, 0) + normale * 0.02, Vector3(maxf(0.9, name.length() * 0.125 + 0.15), 0.5, 0.03), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), false, dreh, false)
 	_schild(name, ort + Vector3(0, 3.92, 0) + normale * 0.04, normale, 0.004, Color(0.06, 0.06, 0.06))
 
 
