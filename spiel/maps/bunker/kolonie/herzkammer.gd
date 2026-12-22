@@ -23,8 +23,7 @@ static func fleisch(art: String) -> ShaderMaterial:
 		m.shader = preload("res://maps/bunker/kolonie/fleisch.gdshader")
 		m.set_shader_parameter("form", load(BILDER + "fleisch_form.png"))
 		m.set_shader_parameter("relief", load(BILDER + "fleisch_normal.png"))
-		m.set_shader_parameter("stein", Stoffe.textur(Stoffe.rauschen(0.02, 5, 303),
-			Stoffe.verlauf([Color(0.07, 0.06, 0.06), Color(0.2, 0.17, 0.165), Color(0.29, 0.25, 0.24)], [0.1, 0.55, 0.95])))
+		m.set_shader_parameter("stein", Stoffe.bild("fels_farbe"))
 		match art:
 			"wand":
 				m.set_shader_parameter("atem", 0.045)
@@ -57,11 +56,11 @@ static func fleisch(art: String) -> ShaderMaterial:
 static func knochen() -> StandardMaterial3D:
 	if not _werk.has("knochen"):
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.46, 0.36, 0.28)
-		m.albedo_texture = Stoffe.textur(Stoffe.rauschen(0.012, 5, 611), Stoffe.verlauf([Color(0.5, 0.3, 0.25), Color(0.76, 0.6, 0.5), Color(1.0, 0.94, 0.84)], [0.1, 0.5, 0.95]))
+		m.albedo_color = Color(0.62, 0.43, 0.32)
+		m.albedo_texture = Stoffe.bild("putz_farbe")
 		m.vertex_color_use_as_albedo = true
 		m.normal_enabled = true
-		m.normal_texture = Stoffe.textur(Stoffe.rauschen(0.06, 4, 612), null, true)
+		m.normal_texture = Stoffe.bild("putz_normal")
 		m.normal_scale = 0.7
 		m.roughness = 0.34
 		m.metallic_specular = 0.6

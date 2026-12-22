@@ -132,7 +132,7 @@ func schliessen() -> void:
 	bunker.navigation_backen()
 
 
-## Bücherregal aus Kästen: dunkles Holz, Böden und bunte Buchrücken (fest gewürfelt über saat). Steht mit dem Rücken
+## Bücherregal: dunkles Holz, Böden und einzelne Bände mit Goldprägung (fest gewürfelt über saat, ein MultiMesh). Steht mit dem Rücken
 ## auf der Wandlinie (lokal z = 0), die Bücher zeigen nach +z.
 static func regal(eltern: Node3D, breite: float, hoehe: float, ebene: int, saat: int) -> void:
 	var holz := Stoffe.holz(Color(0.16, 0.085, 0.045))
@@ -144,21 +144,58 @@ static func regal(eltern: Node3D, breite: float, hoehe: float, ebene: int, saat:
 	var boeden := int(hoehe / 0.5)
 	var farben := [Color(0.3, 0.07, 0.06), Color(0.08, 0.16, 0.12), Color(0.1, 0.11, 0.2), Color(0.33, 0.24, 0.1), Color(0.12, 0.1, 0.09),
 		Color(0.36, 0.3, 0.2)]
+	var baende := []   # [Lage, Farbe (linear)]
 	for i in boeden + 1:
 		var y := minf(i * 0.5 + 0.04, hoehe - 0.04)
 		_teil(eltern, Vector3(0, y, 0.2), Vector3(breite - 0.1, 0.05, 0.38), holz, ebene)
 		if i == boeden:
 			break
-		# Bücher in Blöcken gleicher Farbe (wenige Kästen statt einzelner Bände), dazwischen Lücken
-		var x := -breite / 2.0 + 0.12
-		while x < breite / 2.0 - 0.3:
-			var b := zufall.randf_range(0.25, 0.7)
-			b = minf(b, breite / 2.0 - 0.1 - x)
-			var h := zufall.randf_range(0.28, 0.4)
-			if zufall.randf() > 0.14 and y + 0.05 + h < hoehe:
-				_teil(eltern, Vector3(x + b / 2.0, y + 0.03 + h / 2.0, 0.2), Vector3(b, h, zufall.randf_range(0.22, 0.3)),
-					Stoffe.farbe(farben[zufall.randi() % farben.size()], 0.8), ebene, false)
-			x += b + (0.02 if zufall.randf() > 0.3 else 0.18)
+		# Reihen aus einzelnen Bänden: Reihen einer Ausgabe gleich hoch und gleich gefärbt, dazwischen Lücken und
+		# Bände, die umgesunken sind
+		var x := -breite / 2.0 + 0.1
+		var ende := breite / 2.0 - 0.1
+		while x < ende - 0.05:
+			if zufall.randf() < 0.16:
+				x += zufall.randf_range(0.06, 0.22)
+				continue
+			var farbe: Color = farben[zufall.randi() % farben.size()]
+			var h := zufall.randf_range(0.24, 0.37)
+			var tief := zufall.randf_range(0.19, 0.26)
+			var praegung := zufall.randf() < 0.6
+			for k in zufall.randi_range(1, 9):
+				var d := zufall.randf_range(0.022, 0.058)
+				if x + d > ende or y + 0.06 + h > hoehe:
+					x = maxf(x, ende) if x + d > ende else x + d
+					break
+				var hoch := h + zufall.randf_range(-0.012, 0.012)
+				var lehnt := 0.0 if zufall.randf() > 0.05 else zufall.randf_range(0.08, 0.2)
+				var lage := Basis(Vector3.BACK, -lehnt)
+				var fuss := Vector3(x + d / 2.0 + lehnt * hoch * 0.5, y + 0.025, 0.12 + tief / 2.0 + zufall.randf_range(0.03, 0.06))
+				var ton := farbe.lightened(zufall.randf_range(0.0, 0.1)).darkened(zufall.randf_range(0.0, 0.3)).srgb_to_linear()
+				baende.append([Transform3D(lage.scaled_local(Vector3(d - 0.002, hoch, tief)), fuss + lage.y * hoch / 2.0), ton])
+				if praegung:
+					for hoehe_band: float in [0.16, 0.78, 0.86]:
+						baende.append([Transform3D(lage.scaled_local(Vector3(d - 0.001, 0.006, 0.004)), fuss + lage * Vector3(0, hoch * hoehe_band, tief / 2.0)),
+							Color(0.42, 0.3, 0.1)])
+				x += d + lehnt * hoch
+	_baende(eltern, baende, ebene)
+
+
+static func _baende(eltern: Node3D, baende: Array, ebene: int) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = BoxMesh.new()
+	mm.mesh.surface_set_material(0, Stoffe.abgenutzt("leder", Color.WHITE, 0.72, 0.0, 0.0, false))
+	mm.instance_count = baende.size()
+	for i in baende.size():
+		mm.set_instance_transform(i, baende[i][0])
+		mm.set_instance_color(i, baende[i][1])
+	var netz := MultiMeshInstance3D.new()
+	netz.multimesh = mm
+	netz.layers = ebene
+	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eltern.add_child(netz)
 
 
 static func _teil(eltern: Node3D, ort: Vector3, masse: Vector3, stoff: Material, ebene: int, schatten := true) -> MeshInstance3D:

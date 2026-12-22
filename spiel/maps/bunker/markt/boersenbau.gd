@@ -81,7 +81,7 @@ func _schacht() -> void:
 	_binder(4.9, 0.9)
 	var h: float = _raum.hoehe
 	var oben := m + KAEFIG + Vector3(0, h, 0)
-	for kragen: Array in [[3.35, 0.25, _dunkel], [3.05, 0.27, Stoffe.leucht(Color(0.62, 0.78, 1.0), 1.5)]]:
+	for kragen: Array in [[3.35, 0.25, _dunkel], [3.05, 0.27, Stoffe.leucht(Color(0.2, 0.29, 0.42), 0.6)]]:
 		bau.zylinder(oben - Vector3(0, float(kragen[1]), 0), float(kragen[0]), 0.5, kragen[2], Vector3.UP, false, 32).cast_shadow = \
 				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rad := _dreher("hauptluefter_rotor", Transform3D(Basis(Vector3.RIGHT, PI / 2.0), oben - Vector3(0, 1.3, 0)), Vector3(0, 0, 1),

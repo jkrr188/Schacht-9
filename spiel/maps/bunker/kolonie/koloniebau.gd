@@ -25,6 +25,8 @@ const MK_FUELL := [Color(1.0, 0.74, 0.5), Color(1.0, 0.3, 0.14), Color(0.56, 0.3
 const MK_FUELL_HELL := [1.0, 2.0, 1.6]
 const MK_KETTE := [Color(1.0, 0.72, 0.38), Color(1.0, 0.22, 0.06), Color(0.7, 0.45, 1.0)]
 
+const SCHEIBEN := {"fenster": "vorhang", "auslage": "auslage"}   ## Leuchtbild hinter Fenstern und Schaufenstern
+
 static var _stoffe := {}
 
 
@@ -32,7 +34,17 @@ static var _stoffe := {}
 static func leucht(name: String, farbe: Color, energie: float) -> StandardMaterial3D:
 	var k := "%s|%s|%.2f" % [name, farbe, energie]
 	if not _stoffe.has(k):
-		_stoffe[k] = Stoffe.leucht(farbe, energie)
+		var s := Stoffe.leucht(farbe, energie)
+		if SCHEIBEN.has(name):
+			# hinter der Scheibe hängt ein Vorhang bzw. steht das Regal des Ladens (blender/werkstoffe.py, in Weltmetern)
+			s = s.duplicate() as StandardMaterial3D
+			s.emission_texture = Stoffe.bild(SCHEIBEN[name])
+			s.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			s.uv1_triplanar = true
+			s.uv1_world_triplanar = true
+			s.uv1_scale = Vector3.ONE / 3.0
+			s.roughness = 0.12
+		_stoffe[k] = s
 	return _stoffe[k]
 
 
@@ -60,7 +72,7 @@ func _haus(modell: String, seite: String, t: float, fenster := "warm") -> MeshIn
 	return _req(modell, ort, drehung, farben, false)
 
 
-## Schrift auf der Schildleiste eines Hauses (Laden: 3,66 m hoch, Durchfahrt: 3,77 m), Messing auf Schwarz.
+## Schrift auf der Schildleiste eines Hauses (Laden: 3,66 m hoch, 0,47 m vor der Wand; Durchfahrt: 3,76 m und 0,6 m), Messing auf Schwarz.
 func _hausschild(text: String, seite: String, t: float, hoehe: float, tiefe := 0.43, groesse := 0.0062, farbe := MESSING) -> Label3D:
 	var n := _normale(seite)
 	return _schild(text, _wand(seite, t, hoehe) + n * tiefe, n, groesse, farbe, "messing")
@@ -143,6 +155,17 @@ func _neonschrift(text: String, ort: Vector3, normale: Vector3, groesse: float, 
 	if licht_an:
 		_glimmen(ort + normale * 0.9, farbe, 0.9, 5.0)
 	return s
+
+
+## Dunkler Blechkasten hinter einer Leuchtschrift, damit sie an einer Hausfront nicht über den Fenstern schwebt.
+func _schildkasten(ort: Vector3, normale: Vector3, masz: Vector2) -> void:
+	var quer := absf(normale.x) > 0.5
+	var blech := Stoffe.metall(Color(0.07, 0.07, 0.08), 0.55, 0.6)
+	bau.block(ort, Vector3(0.14, masz.y, masz.x) if quer else Vector3(masz.x, masz.y, 0.14), blech, false, 0.0, false)
+	for s: float in [-1.0, 1.0]:   # Rahmenleisten oben und unten, zwei Halter zur Wand
+		bau.block(ort + normale * 0.03 + Vector3(0, s * masz.y / 2.0, 0), Vector3(0.2, 0.06, masz.x + 0.06) if quer else Vector3(masz.x + 0.06, 0.06, 0.2), blech, false, 0.0, false)
+		var seite := normale.cross(Vector3.UP) * s * masz.x * 0.36
+		bau.block(ort - normale * 0.24 + seite, Vector3(0.45, 0.07, 0.07) if quer else Vector3(0.07, 0.07, 0.45), blech, false, 0.0, false)
 
 
 ## Die Felswände der Halle bekommen Felsnasen in der Höhe über den Häusern (nur Bild, keine Kollision).

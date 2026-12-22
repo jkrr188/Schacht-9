@@ -79,6 +79,8 @@ func bauen() -> void:
 			satz.sammeln(bunker, bunker._raum.bind(int(d.index)), true)
 			satz.sammeln(bunker, _einrichten.bind(p, name_raum), false,
 				Kopfstand.lage(r) if name_raum == "kopfstand" else Transform3D.IDENTITY)
+			if not Raumvorrat.ist_traum(name_raum):
+				satz.sammeln(bunker, Spuren.im_raum.bind(bunker, int(d.index), Bunker.ebene_von(d.bereich)))
 			satz.setzen(name_raum == d.jetzt)
 			d.saetze[name_raum] = satz
 		_plan(r, d.jetzt)

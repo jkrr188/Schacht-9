@@ -70,7 +70,7 @@ void fragment() {
 	// Fels bricht in großen Flecken durch: grobes Rauschen aus derselben Karte, viel größer gelesen
 	float fleck = texture(form, p.xz * 0.23 + p.y * 0.17).b * 0.6 + texture(form, p.zy * 0.31 + 0.4).b * 0.6;
 	float felsig = smoothstep(1.02 - fels * 0.75, 1.22 - fels * 0.75, fleck + (f.r - 0.5) * 0.5) * step(0.001, fels);
-	vec3 st = texture(stein, ux * 1.4).rgb * g.x + texture(stein, uy * 1.4).rgb * g.y + texture(stein, uz * 1.4).rgb * g.z;
+	vec3 st = 0.4 * (texture(stein, ux * 1.4).rgb * g.x + texture(stein, uy * 1.4).rgb * g.y + texture(stein, uz * 1.4).rgb * g.z);
 
 	float s = relief_staerke * mix(1.0, 0.75, felsig);
 	// Relief auf die drei Seiten legen (Neigung addieren) und zurück in den Raum der Kamera

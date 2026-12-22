@@ -17,11 +17,12 @@ func _strasse() -> void:
 	# Westseite (von Norden): Durchfahrt zum Lohnbüro, Giebelhaus, Durchfahrt zur Kneipe, Laden
 	_haus("hausdurchfahrt", "w", 7.7, "dunkel")
 	(bunker.anker.umbau as Umbau).aussen("lohnbuero", func(raum: String) -> void:
-		_hausschild(Raumvorrat.RAEUME[raum].schild, "w", 7.7, 3.78, 0.38, 0.0062 if raum == "lohnbuero" else 0.0046))
+		_hausschild(Raumvorrat.RAEUME[raum].schild, "w", 7.7, 3.76, 0.6, 0.0062 if raum == "lohnbuero" else 0.0046))
 	_haus("zechenhaus_giebel", "w", 14.7, "warm")
 	_haus("hausdurchfahrt", "w", 23.1, "hell")
-	_hausschild("ZUM FÖRDERKORB", "w", 23.1, 3.78, 0.38, 0.0056)
-	var kneipe := _neonschrift("KNEIPE", _wand("w", 23.1, 5.5) + Vector3(0.35, 0, 0), Vector3.RIGHT, 0.009, KOHLE)
+	_hausschild("ZUM FÖRDERKORB", "w", 23.1, 3.76, 0.6, 0.0056)
+	_schildkasten(_wand("w", 23.1, 5.5) + Vector3(0.52, 0, 0), Vector3.RIGHT, Vector2(4.0, 1.15))
+	var kneipe := _neonschrift("KNEIPE", _wand("w", 23.1, 5.5) + Vector3(0.6, 0, 0), Vector3.RIGHT, 0.009, KOHLE)
 	_haus("zechenhaus_laden", "w", 30.1, "fernseh")
 	_hausschild("KONSUM", "w", 30.1 + 0.35, 3.66, 0.47, 0.0075)
 	# Ostseite: Wohnhaus, Gasse mit Einstieg, Kolonialwaren; an der Ecke zum Platz die Trinkhalle
@@ -39,12 +40,12 @@ func _strasse() -> void:
 	var zeichen := _wand("n", 8.4, 5.2)
 	_req("zeichen09", zeichen + Vector3(0, -1.3, 0.02), 0.0, {"leucht-neon": leucht("neon", NEON, 3.2), "leucht-glut": leucht("glut", KOHLE, 3.0)}, false)
 	_glimmen(zeichen + Vector3(0, 0, 1.6), NEON, 2.2, 12.0)
-	_neonschrift("ZECHENKOLONIE  SCHACHT 09", zeichen + Vector3(0, -1.95, 0.02), Vector3.BACK, 0.0068, NEON, false)
+	_neonschrift("ZECHENKOLONIE  SCHACHT 09", zeichen + Vector3(0, -1.95, 0.55), Vector3.BACK, 0.0068, NEON, false)
 	var gruss := _neonschrift("GLÜCK AUF", zeichen + Vector3(0, 1.75, 0.02), Vector3.BACK, 0.0058, KOHLE, false)
 	# Südwand neben dem Bahnhofsportal: ein Wohnhaus
 	_haus("zechenhaus", "s", 13.3, "dunkel")
-	_gassenschild("Barbarastraße", _wand("o", 7.4) + Vector3(-0.05, 0, 0), Vector3.LEFT)
-	_gassenschild("Barbarastraße", _wand("w", 18.9) + Vector3(0.05, 0, 0), Vector3.RIGHT)
+	_gassenschild("Barbarastraße", _wand("o", 7.4) + Vector3(-0.45, 0, 0), Vector3.LEFT)
+	_gassenschild("Barbarastraße", _wand("w", 18.9) + Vector3(0.45, 0, 0), Vector3.RIGHT)
 	# Gaslaternen an beiden Seiten, Lichterketten im Zickzack, Ausbaubögen unter dem Fels
 	for p: Vector2 in [Vector2(-6.9, -35.5), Vector2(-6.9, -26.9), Vector2(-6.9, -11.0), Vector2(6.9, -36.0), Vector2(6.9, -25.4)]:
 		_laterne(Vector3(p.x, _y, p.y), 3.4, 13.0, p.y == -26.9)

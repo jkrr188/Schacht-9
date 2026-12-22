@@ -19,13 +19,13 @@ func _platz() -> void:
 	_haus("zechenhaus", "n", 13.3, "fernseh")
 	_haus("zechenhaus_giebel", "n", 20.3, "dunkel")
 	_haus("hausdurchfahrt", "n", 27.3, "warm")
-	_hausschild("WERKSCHUTZ", "n", 27.3, 3.78, 0.38)
+	_hausschild("WERKSCHUTZ", "n", 27.3, 3.76, 0.6)
 	# Südseite: Konsum, Lichtspiele mit Leuchtreklame, Giebelhaus
 	_haus("zechenhaus_laden", "s", 9.1, "hell")
 	_hausschild("BÄCKEREI", "s", 9.1 - 0.35, 3.66, 0.47, 0.0072)
 	_haus("hausdurchfahrt", "s", 18.9, "warm")
 	(bunker.anker.umbau as Umbau).aussen("lichtspiele", func(raum: String) -> void:
-		_hausschild(Raumvorrat.RAEUME[raum].schild, "s", 18.9, 3.78, 0.38, 0.0062 if raum == "lichtspiele" else 0.0050)
+		_hausschild(Raumvorrat.RAEUME[raum].schild, "s", 18.9, 3.76, 0.6, 0.0062 if raum == "lichtspiele" else 0.0050)
 		if raum == "lichtspiele":
 			_kinoreklame(_wand("s", 18.9, 5.0))
 		else:
@@ -33,7 +33,7 @@ func _platz() -> void:
 	_haus("zechenhaus_giebel", "s", 25.9, "warm")
 	# Ostseite: Zechenverwaltung
 	_haus("hausdurchfahrt", "o", 7.7, "hell")
-	_hausschild("ZECHENVERWALTUNG", "o", 7.7, 3.78, 0.38, 0.0048)
+	_hausschild("ZECHENVERWALTUNG", "o", 7.7, 3.76, 0.6, 0.0048)
 	_uhr(_wand("o", 7.7, 6.6))
 	# Marktstände, Litfaßsäule, Bänke
 	_req("marktstand", _ort(4.6, 0, 3.3), 0.0, {}, true, Vector3.ONE, AABB(Vector3(-1.45, 0, -0.65), Vector3(2.9, 2.5, 1.3)))
@@ -54,7 +54,7 @@ func _platz() -> void:
 		_ausbau(t, true)
 	_felsnasen("n", 6, 9.4)
 	_felsnasen("s", 6, 9.4)
-	_gassenschild("Barbaraplatz", _wand("n", 9.8) + Vector3(0, 0, 0.05), Vector3.BACK)
+	_gassenschild("Barbaraplatz", _wand("n", 9.8) + Vector3(0, 0, 0.45), Vector3.BACK)
 	# Wandel: Rotlicht über der Durchfahrt zum Werkschutz in Akt II, Kristall in den Ecken
 	_rotlicht(_wand("n", 27.3, 4.75) + Vector3(0, 0, 0.45), 2, 2)
 	_kristallbruch(_ort(0.8, 0, 0.8), 0.7, 2)

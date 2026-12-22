@@ -56,18 +56,10 @@ static func leiste() -> Material:
 ## Holz der Möbel: Eckfarben des Modells, die Maserung so grob, wie sie für einen Riesen sein muss
 static func moebelholz() -> Material:
 	return _hole("moebelholz", func() -> Material:
-		var m := StandardMaterial3D.new()
-		var r := Stoffe.rauschen(0.012, 2, 77)
-		r.domain_warp_enabled = true
-		r.domain_warp_amplitude = 60.0
-		r.domain_warp_frequency = 0.01
-		var ton := Color(0.93, 0.9, 0.87)
-		m.albedo_texture = Stoffe.textur(r, Stoffe.verlauf([ton.darkened(0.35), ton, ton.darkened(0.2), ton.lightened(0.08), ton.darkened(0.3), ton],
-			[0.0, 0.2, 0.4, 0.55, 0.75, 1.0]))
-		m.roughness = 0.42
-		m.vertex_color_use_as_albedo = true
-		Stoffe._dreifach(m, 0.7)
-		m.uv1_scale = Vector3(0.2, 0.06, 0.2)
+		var m := Stoffe.abgenutzt("holz", Color.WHITE, 0.42, 0.0, 0.0, false).duplicate() as ShaderMaterial
+		m.set_shader_parameter("kachel", 0.16)
+		m.set_shader_parameter("relief", 0.6)
+		m.set_shader_parameter("kratzer", 0.15)
 		return m)
 
 
