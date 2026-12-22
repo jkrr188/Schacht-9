@@ -69,9 +69,9 @@ void fragment() {
 	// Rost: große Blüten aus den Flecken, am Fuß und unter Laufspuren mehr; der Rand der Blüte ist dunkel
 	float kante = 0.0;
 	if (rost > 0.0) {
-		float r = fleck.r * 0.62 + fein.r * 0.38 + fein.g * 0.16;
+		float r = fleck.r * 0.6 + fein.r * 0.4 + fein.g * 0.07 + (arh.g - 0.6) * 0.08;
 		float grenze = 0.86 - rost * 0.42;
-		float blase = smoothstep(grenze, grenze + 0.045, r);
+		float blase = smoothstep(grenze, grenze + 0.07, r);
 		kante = smoothstep(grenze - 0.05, grenze, r) * (1.0 - blase);
 		vec3 rostfarbe = textureGrad(rost_bild, uv0 * 0.9, dx * 0.9, dy * 0.9).rgb * vec3(1.25, 0.95, 0.8);
 		farbe = mix(farbe * (1.0 - kante * 0.45), rostfarbe * (0.35 + 0.65 * dot(COLOR.rgb, vec3(0.333))), blase);

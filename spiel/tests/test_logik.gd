@@ -81,6 +81,7 @@ func _alle() -> void:
 	teste_kristallgrube()
 	teste_fahrzeuge()
 	teste_stoffe()
+	teste_fels_und_spuren()
 	teste_spielgefuehl()
 	teste_einstellungen()
 	teste_belegung()
@@ -2241,6 +2242,62 @@ func teste_stoffe() -> void:
 			pruefe(absf(ist - soll) < soll * 0.02, "%s %s: bleibt im Mittel so hell wie der Grundton" % [paar[0], ton])
 	pruefe(Stoffe.ist_metall(Stoffe.metall(Color.GRAY)) and Stoffe.ist_metall(Stoffe.riffelblech(Color.GRAY)) and not Stoffe.ist_metall(Stoffe.farbe(Color.GRAY)),
 		"Metall und Riffelblech zählen als Metall, Farbe nicht")
+
+
+## Felshaut und Spuren sind nur Bild: Der Fels darf niemandem im Weg stehen und keine Tür zuwachsen, Abziehbilder
+## hängen nicht in Durchgängen. Geprüft in beiden Grundrissen, danach gilt wieder der Bunker.
+func teste_fels_und_spuren() -> void:
+	for kolonie in [true, false]:
+		BunkerPlan.plan_setzen(kolonie)
+		var wo := "Kolonie" if kolonie else "Bunker"
+		var hallen := 0
+		var vor := 0.0
+		var zu := 0
+		for i in BunkerPlan.RAEUME.size():
+			var raum: Dictionary = BunkerPlan.RAEUME[i]
+			if raum.boden != "kopfstein" or raum.get("gang", false):
+				continue
+			hallen += 1
+			var haut := Felshaut.bauen(i, null, 1, [] as Array[AABB])
+			var r: Rect2 = raum.rechteck
+			var netz: Array = haut.mesh.surface_get_arrays(0)
+			var punkte: PackedVector3Array = netz[Mesh.ARRAY_VERTEX]
+			for p in punkte:
+				var hoch := p.y - float(raum.y)
+				if hoch < Felshaut.GREIFHOEHE - 0.3:
+					vor = maxf(vor, minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.z - r.position.y, r.end.y - p.z)))
+			var ecken: PackedInt32Array = netz[Mesh.ARRAY_INDEX]
+			for seite in BunkerPlan.seiten(r):
+				var quer: bool = seite.seite in ["w", "o"]
+				for t in BunkerPlan.durchgaenge(i, seite):
+					var mitte := BunkerPlan.punkt(seite, (float(t.von) + float(t.bis)) / 2.0, float(raum.y))
+					var frei := minf(t.hoehe, 5.0) - Felshaut.ZELLE   # darüber darf das Gewölbe der Decke hängen
+					for e in range(0, ecken.size(), 3):
+						var m := (punkte[ecken[e]] + punkte[ecken[e + 1]] + punkte[ecken[e + 2]]) / 3.0
+						var ab := (m - mitte).abs()
+						if (ab.x if quer else ab.z) < 0.3 and (ab.z if quer else ab.x) < (float(t.bis) - float(t.von)) / 2.0 - Felshaut.ZELLE \
+								and ab.y < frei:
+							zu += 1
+			haut.free()
+		if kolonie:
+			pruefe(hallen >= 4, "Kolonie hat Felshallen (%d)" % hallen)
+		pruefe(vor <= Felshaut.UNTEN + Felshaut.FREI + 0.01, "%s: Fels steht in Greifhöhe höchstens %.2f m vor (%.2f)" % [wo, Felshaut.UNTEN, vor])
+		pruefe(zu == 0, "%s: kein Fels in Durchgängen (%d Dreiecke)" % [wo, zu])
+		var welt := Node3D.new()
+		var spuren := Spuren.streuen(welt, func(_b: int) -> int: return 2)
+		pruefe(spuren.size() > 40, "%s: Spuren in den Räumen (%d)" % [wo, spuren.size()])
+		var falsch := 0
+		for d: Decal in spuren:
+			var drin := false
+			for raum: Dictionary in BunkerPlan.RAEUME:
+				var kiste := AABB(Vector3(raum.rechteck.position.x, raum.y, raum.rechteck.position.y),
+					Vector3(raum.rechteck.size.x, raum.hoehe, raum.rechteck.size.y))
+				drin = drin or kiste.grow(0.05).has_point(d.position)
+			if not drin or d.texture_albedo == null or d.cull_mask != 2:
+				falsch += 1
+		pruefe(falsch == 0, "%s: jede Spur sitzt an einem Raum, hat ein Bild und die Ebene ihres Bereichs (%d falsch)" % [wo, falsch])
+		welt.free()
+	BunkerPlan.plan_setzen(false)
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:

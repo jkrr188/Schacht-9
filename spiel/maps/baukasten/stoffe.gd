@@ -130,7 +130,7 @@ const ABNUTZEN := {
 	"edel": {"bild": "lack", "muster": 0.12, "kachel": 1.3, "relief": 0.4, "kratzer": 0.35, "staub": 0.2, "schmutz": 0.25},
 	"holz": {"bild": "holz", "muster": 0.8, "kachel": 1.3, "relief": 0.9, "kratzer": 0.4, "staub": 0.3, "schmutz": 0.4},
 	"kiste": {"bild": "dielen", "muster": 0.85, "kachel": 0.9, "relief": 0.9, "kratzer": 0.3, "staub": 0.4, "schmutz": 0.6},
-	"stoff": {"bild": "stoff", "muster": 0.5, "kachel": 2.6, "relief": 0.8, "kratzer": 0.0, "staub": 0.45, "schmutz": 0.6},
+	"stoff": {"bild": "stoff", "muster": 0.8, "kachel": 2.6, "relief": 1.3, "kratzer": 0.0, "staub": 0.55, "schmutz": 0.7},
 	"leder": {"bild": "leder", "muster": 0.6, "kachel": 1.6, "relief": 1.0, "kratzer": 0.25, "staub": 0.25, "schmutz": 0.3},
 	"glatt": {"bild": "lack", "muster": 0.15, "kachel": 1.4, "relief": 0.35, "kratzer": 0.35, "staub": 0.35, "schmutz": 0.4},
 	"matt": {"bild": "putz_glatt", "muster": 0.3, "kachel": 0.8, "relief": 0.6, "kratzer": 0.15, "staub": 0.35, "schmutz": 0.5},

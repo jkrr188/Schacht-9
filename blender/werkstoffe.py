@@ -8,7 +8,7 @@
 Je Werkstoff drei Bilder: <name>_farbe (sRGB), <name>_normal (OpenGL, y nach oben) und <name>_arh: Rot Verdeckung,
 Grün Rauheit, Blau Höhe (bei Metallen, art "metall": Metallanteil statt Höhe). Die Originale liegen im Zwischenspeicher
 ~/.cache/schacht-9/werkstoffe. Danach in Godot importieren; die .import-Dateien schreibt dieses Skript mit (VRAM-Format).
-Braucht numpy und pillow.
+Braucht numpy, scipy und pillow.
 """
 
 from __future__ import annotations
@@ -291,7 +291,7 @@ def schmutz() -> None:
     a = rauschen(n, 3, 54, 5, 0.42)
     bild = np.stack([r, g, b, a], -1)
     Image.fromarray((np.clip(bild, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(ZIEL / "schmutz.webp", quality=92, exact=True)
-    _import_schreiben(ZIEL / "schmutz.webp", False)
+    _import_schreiben(ZIEL / "schmutz.webp", False, True)
     print("schmutz")
 
 
@@ -372,11 +372,15 @@ def spuren() -> None:
     klein = 0.34 + (w2 - 0.5) * 0.55 + (w1[::-1, ::-1] - 0.5) * 0.4 - np.hypot(x * 1.25, y + 0.2)
     blut(np.maximum(stufe(0.0, 0.03, klein), tropfen[::-1]), stufe(0.02, 0.3, klein), "spur_lache_klein")
 
-    bahn = 0.34 + 0.1 * np.sin(y * 3.1) + (w1 - 0.5) * 0.25
-    streif = rauschen(n, 60, 94, 3, zellen_y=3)
-    quer = np.abs(x - 0.14 * np.sin(y * 2.3)) / bahn
-    m = stufe(1.0, 0.75, quer) * stufe(0.30, 0.62, streif + 0.25 * stufe(0.6, -0.9, y))
-    blut(np.maximum(m, tropfen * 0.6), stufe(0.55, 0.85, streif) * stufe(0.8, -0.6, y), "spur_schleif")
+    # Schleifspur: oben die Lache, aus der gezogen wurde, dann ein Band aus Streifen, das nach unten dünner wird und abreißt
+    weg = np.clip((y + 0.62) / 1.5, 0, 1)
+    mitte = 0.16 * np.sin(weg * 4.2) - 0.05
+    streif = rauschen(n, 44, 94, 4, zellen_y=3)[np.arange(n)[:, None], ((x - mitte) * 0.5 + 0.5).clip(0, 0.999).__mul__(n).astype(int)]
+    quer = np.abs(x - mitte) / (0.27 - 0.1 * weg + (w2 - 0.5) * 0.12 + (w1 - 0.5) * 0.16)
+    band = stufe(1.0, 0.55, quer) * stufe(0.22 + 0.5 * weg, 0.5 + 0.5 * weg, streif) * stufe(-0.72, -0.6, y) * stufe(0.86, 0.45, y)
+    ansatz = 0.24 + (w2 - 0.5) * 0.45 + (w1 - 0.5) * 0.35 - np.hypot(x - mitte, (y + 0.6) * 1.2)
+    blut(np.maximum(np.maximum(band * (0.95 - 0.45 * weg), stufe(0.0, 0.04, ansatz)), tropfen * 0.5 * stufe(0.75, 0.6, r)),
+         np.maximum(stufe(0.02, 0.25, ansatz), 0.55 * band * (1 - weg)), "spur_schleif")
 
     kern = stufe(0.0, 0.05, 0.30 + (w2 - 0.5) * 0.5 + (w1 - 0.5) * 0.3 - np.hypot(x, (y + 0.35) * 1.15))
     spritz = np.zeros((n, n), np.float32)
@@ -459,14 +463,15 @@ def sichern(name: str, farbe, normal, ao, rau, drei) -> None:
     print(name, " ".join(f"{(ZIEL / f'{name}_{t}.webp').stat().st_size // 1024} KB" for t in ("farbe", "normal", "arh")))
 
 
-def _import_schreiben(datei: Path, normal: bool) -> None:
-    """Import-Vorgaben für Godot (einmal; Godot ergänzt den Rest): VRAM-Format mit Mipmaps, Normalen als zwei Kanäle."""
+def _import_schreiben(datei: Path, normal: bool, verlustfrei: bool = False) -> None:
+    """Import-Vorgaben für Godot (einmal; Godot ergänzt den Rest): VRAM-Format mit Mipmaps, Normalen als zwei Kanäle.
+    verlustfrei: Bilder, deren Werte der Shader an einer Grenze abschneidet (sonst zeichnet die Kompression 4er-Blöcke)."""
     ziel = datei.with_name(datei.name + ".import")
     if ziel.exists():
         return
     ziel.write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\n'
                     f'source_file="res://assets/werkstoffe/{datei.name}"\n\n[params]\n\n'
-                    f"compress/mode=2\ncompress/high_quality=false\ncompress/normal_map={1 if normal else 2}\n"
+                    f"compress/mode={0 if verlustfrei else 2}\ncompress/high_quality=false\ncompress/normal_map={1 if normal else 2}\n"
                     "mipmaps/generate=true\nroughness/mode=1\ndetect_3d/compress_to=0\n")
 
 
