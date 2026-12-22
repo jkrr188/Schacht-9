@@ -71,6 +71,7 @@ var _ausruestung_text: Label
 var anpassen: Button               ## öffnet den Waffeneditor
 var editor: Waffeneditor
 var bestwerte: Button               ## öffnet Bestwerte und Herausforderungen (ui/bestenseite.gd)
+var raumbuch: Button                ## öffnet das Raumbuch der Kolonie (ui/raumbuch.gd)
 var einstellungen: Button           ## öffnet die Einstellungen (ui/einstellungsmenue.gd)
 var frei_knopf: Button
 var normal_knopf: Button
@@ -270,7 +271,10 @@ func _spalte() -> void:
 	bestwerte = _knopf("Herausforderungen", 20, Vector2(230, 46))
 	aktionen.add_child(bestwerte)
 	bestwerte.pressed.connect(bestwerte_oeffnen)
-	einstellungen = _knopf("Einstellungen", 20, Vector2(190, 46))
+	raumbuch = _knopf("Raumbuch", 20, Vector2(150, 46))
+	aktionen.add_child(raumbuch)
+	raumbuch.pressed.connect(raumbuch_oeffnen)
+	einstellungen = _knopf("Einstellungen", 20, Vector2(180, 46))
 	aktionen.add_child(einstellungen)
 	einstellungen.pressed.connect(einstellungen_oeffnen)
 	spalte.add_child(_abstand(8))
@@ -338,6 +342,18 @@ func bestwerte_oeffnen() -> Bestenseite:
 	seite.name = "Bestenseite"
 	add_child(seite)
 	seite.geschlossen.connect(bestwerte.grab_focus)
+	return seite
+
+
+## Raumbuch der Zechenkolonie über dem Menü öffnen: Räume, Umbaukarten und Schichtbefehle, frei und gesperrt.
+func raumbuch_oeffnen() -> Raumbuch:
+	var seite := get_node_or_null("Raumbuch") as Raumbuch
+	if seite or startet:
+		return seite
+	seite = Raumbuch.new()
+	seite.name = "Raumbuch"
+	add_child(seite)
+	seite.geschlossen.connect(raumbuch.grab_focus)
 	return seite
 
 

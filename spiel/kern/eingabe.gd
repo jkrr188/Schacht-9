@@ -317,6 +317,26 @@ static func partie_melden(statistik: Dictionary) -> PackedStringArray:
 	return zeilen
 
 
+## Zechenkolonie: ein Ergebnis mitten in der Schicht melden. Gibt die Zeilen der dabei geschafften Herausforderungen
+## zurück; was sie freischalten, ist sofort im Topf.
+static func kolonie_melden(schluessel: String, zahl := 1.0) -> PackedStringArray:
+	herausforderungen.eintragen(schluessel, zahl)
+	_bestwerte_offen = true
+	var zeilen := PackedStringArray()
+	for id in herausforderungen.abholen(skilltree):
+		zeilen.append(Herausforderungen.zeile(id))
+	if not zeilen.is_empty():
+		_speichern()
+	return zeilen
+
+
+## Zechenkolonie: Der Spieler ist zum ersten Mal in diesem falschen Raum (Raumbuch im Menü).
+static func raum_gesehen(raum: String) -> void:
+	if raum not in herausforderungen.gesehen:
+		herausforderungen.gesehen.append(raum)
+		_bestwerte_offen = true
+
+
 ## Zombie-Grube: Punkte und Serie laufend melden. Gibt die Zeilen der dabei geschafften Herausforderungen zurück
 ## (dann wird gleich gespeichert, sonst erst beim Verlassen der Map).
 static func grube_melden(punkte: int, beste_serie: int) -> PackedStringArray:

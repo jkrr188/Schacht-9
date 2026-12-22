@@ -26,7 +26,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_k = UiStil.masstab(get_viewport())
 	_ruhig_bis = Time.get_ticks_msec() + 400
-	var rahmen := UiStil.tafel(self, _k, 32.0)
+	var rahmen := UiStil.tafel(self, _k, 18.0)
 	var spalte := VBoxContainer.new()
 	spalte.add_theme_constant_override("separation", int(8 * _k))
 	rahmen.add_child(spalte)
@@ -48,7 +48,7 @@ func _ready() -> void:
 	seiten.add_theme_constant_override("separation", int(56 * _k))
 	spalte.add_child(seiten)
 	var links := VBoxContainer.new()
-	links.add_theme_constant_override("separation", int(5 * _k))
+	links.add_theme_constant_override("separation", int(1 * _k))
 	links.custom_minimum_size.x = 470 * _k
 	seiten.add_child(links)
 	_bestwerte_bauen(links)
@@ -56,7 +56,7 @@ func _ready() -> void:
 	_lacke_bauen(links)
 	var rollen := ScrollContainer.new()
 	rollen.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rollen.custom_minimum_size = Vector2(1010, 640) * _k
+	rollen.custom_minimum_size = Vector2(1010, 700) * _k
 	seiten.add_child(rollen)
 	var rechts := VBoxContainer.new()
 	rechts.add_theme_constant_override("separation", int(4 * _k))
@@ -71,7 +71,7 @@ func _ready() -> void:
 	zurueck = UiStil.knopf("Zurück", int(22 * _k), Vector2(190, 50) * _k)
 	zurueck.pressed.connect(schliessen)
 	unten.add_child(zurueck)
-	var hinweis := _text("Belohnungen kommen sofort: Kernsplitter in den Skilltree, Lackierungen hier zur Wahl", 16, Color(1, 1, 1, 0.35))
+	var hinweis := _text("Belohnungen kommen sofort: Kernsplitter in den Skilltree, Lackierungen hier zur Wahl, Räume und Karten in die Kolonie", 16, Color(1, 1, 1, 0.35))
 	hinweis.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	unten.add_child(hinweis)
 	_tick = UiStil.klicken(self, spalte, _klick)
@@ -139,10 +139,10 @@ func _bestwerte_bauen(eltern: Control) -> void:
 				continue
 			var reihe := HBoxContainer.new()
 			eltern.add_child(reihe)
-			var name := _text(Herausforderungen.WERTE[schluessel].name, 18, Color(KNOCHEN, 0.75))
+			var name := _text(Herausforderungen.WERTE[schluessel].name, 14, Color(KNOCHEN, 0.75))
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			reihe.add_child(name)
-			var zahl := _text("–", 18, KNOCHEN)
+			var zahl := _text("–", 14, KNOCHEN)
 			zahl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			reihe.add_child(zahl)
 			bestwerte[schluessel] = zahl
@@ -189,7 +189,7 @@ func _lacke_bauen(eltern: Control) -> void:
 		lacke[id] = b
 	_lack_text = _text("", 16, Color(KNOCHEN, 0.65))
 	_lack_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lack_text.custom_minimum_size = Vector2(460, 44) * _k
+	_lack_text.custom_minimum_size = Vector2(460, 40) * _k
 	eltern.add_child(_lack_text)
 
 
@@ -233,9 +233,10 @@ func _zeile(id: String) -> Control:
 	var titel := _text(h.titel, 17, KNOCHEN)
 	links.add_child(titel)
 	links.add_child(_text(h.text, 13, Color(1, 1, 1, 0.5)))
-	var lohn := _text(Herausforderungen.belohnung_text(id), 15, Color(GOLD, 0.75))
+	var lohn := _text(Herausforderungen.belohnung_text(id), 13 if h.get("frei", []).size() > 1 else 15, Color(GOLD, 0.75))
 	lohn.custom_minimum_size.x = 310 * _k
-	lohn.clip_text = true
+	lohn.add_theme_constant_override("line_spacing", 0)
+	lohn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lohn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	reihe.add_child(lohn)
 	var balken := ProgressBar.new()

@@ -27,19 +27,26 @@ var dicht := false
 var stand: Schichtstand
 var wurf_fest := -1                     ## Tests: so würfelt alles fest
 var _zufall := RandomNumberGenerator.new()
+var _warteschlange: Array[String] = []  ## Zeilen geschaffter Herausforderungen, noch nicht angesagt
+var _ansager: Tween
 
 
 func einrichten(b: Bunker) -> Schichtwechsel:
 	bunker = b
 	name = "Schichtwechsel"
 	_zufall.randomize()
-	befehl = befehl_fest if befehl_fest != "" else Akte.befehl_ziehen(_zufall)
+	befehl = befehl_fest if befehl_fest != "" else Akte.befehl_ziehen(_zufall, Steuerung.herausforderungen.freie("befehl", Akte.BEFEHLE.keys()))
 	if not Akte.BEFEHLE.has(befehl):
 		befehl = ""
 	stand = b.anker.get("schichtstand")
 	b.regie.welle_endet.connect(_welle_endet)
 	b.regie.welle_beginnt.connect(_welle_beginnt)
 	b.regie.boss_besiegt.connect(_boss_besiegt)
+	b.regie.statistik["kolonie"] = true
+	var umbau: Umbau = b.anker.get("umbau")
+	if umbau:
+		umbau.traum_endet.connect(_traum_endet)
+		umbau.traum_beginnt.connect(func(_platz: String, raum: String) -> void: Steuerung.raum_gesehen(raum))
 	return self
 
 
@@ -70,7 +77,7 @@ func einlass() -> void:
 	bunker.regie.halt = true
 	if wurf_fest >= 0:
 		_zufall.seed = wurf_fest
-	angebot = Akte.karten_ziehen(_zufall)
+	angebot = Akte.karten_ziehen(_zufall, Steuerung.herausforderungen.freie("karte", Akte.KARTEN.keys()))
 	wahl = -1
 	geschmolzen = false
 	var w := _waffe()
@@ -167,6 +174,7 @@ func umschmelzen(sp: Spieler, i: int) -> bool:
 	neu.mutationen = []
 	neu.stufe_setzen(art, stufe)
 	geschmolzen = true
+	_melden("kolonie_schmelzen")
 	_ansage(Sprache.t("Umgeschmolzen · %s Stufe %s") % [Sprache.t(d.name), Waffenleiter.roemisch(stufe)])
 	if stand:
 		Effekte.klang_bei(bunker, Klang.schott(), stand.glutlicht.global_position if stand.glutlicht else ankunft(), -6.0, 1.6)
@@ -227,7 +235,40 @@ func _befehl_anwenden() -> void:
 	_ansage(Sprache.t("SCHICHTBEFEHL · %s\n%s · %s") % [Sprache.t(String(b.titel)).to_upper(), Sprache.t(String(b.segen)), Sprache.t(String(b.fluch))])
 
 
-func _welle_beginnt(_n: int) -> void:
+func _traum_endet(geschafft: bool) -> void:
+	if geschafft:
+		_melden("kolonie_traeume")
+
+
+## Freispielen (Herausforderungen „frei“): Was mitten in der Schicht geschafft ist, liegt sofort im Topf. Angesagt wird
+## es, wenn die Ansage davor gelesen ist.
+func _melden(schluessel: String, zahl := 1.0) -> void:
+	for zeile in Steuerung.kolonie_melden(schluessel, zahl):
+		_warteschlange.append(zeile)
+	if _warteschlange.is_empty() or (_ansager and _ansager.is_running()):
+		return
+	_ansager = create_tween()
+	_ansager.tween_interval(5.0)
+	_ansager.tween_callback(_naechste_zeile)
+
+
+func _naechste_zeile() -> void:
+	if _warteschlange.is_empty():
+		return
+	bunker.hud.ansage(_warteschlange.pop_front(), Color(1.0, 0.82, 0.2))
+	if not _warteschlange.is_empty():
+		_ansager = create_tween()
+		_ansager.tween_interval(5.0)
+		_ansager.tween_callback(_naechste_zeile)
+
+
+## Faktor aus Karte und Befehl (1 = unverändert), für Bereiche ohne eigene Stellschraube (Umbau).
+func faktor(wirkung: String) -> float:
+	return Akte.faktor_mit(karte, befehl, wirkung)
+
+
+func _welle_beginnt(n: int) -> void:
+	_melden("kolonie_welle", n)
 	var f := Akte.faktor_mit(karte, befehl, "anzahl")
 	if f != 1.0:
 		bunker.regie.zu_spawnen = maxi(1, roundi(bunker.regie.zu_spawnen * f))
