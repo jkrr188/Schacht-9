@@ -10,16 +10,21 @@ extends RefCounted
 ##   kippen    – die Wirklichkeit reißt: rückwärts anschwellender Sog, tiefer Schlag bei SCHLAG, Ohrenklingeln
 ##   traum     – Bett im falschen Raum: schwebender Mollklang, Herzschlag, leise eine Spieluhr rückwärts (Schleife)
 ##   aufwachen – Gegenstück zu kippen: Sog nach oben, bei SCHLAG ein heller Glockenton, Einatmen, Ruhe
+## Stromfallen der Schaltwarte (stromfalle.gd, schaltanlage.gd):
+##   strom     – Vorhang aus Lichtbögen: Netzbrummen, darüber knattern Überschläge (Schleife)
+##   strom_an  – der Vorhang springt an: ein Knall, das Brummen fährt hoch
+##   hebel     – großer Messerschalter schlägt ein, die Kontakte britzeln
+##   brummen   – die Umspanner: tiefes Netzbrummen, schwebt langsam (Schleife)
 
 const RATE := Bahnklang.RATE
 const ARTEN := {"brand": 3.0, "glut": 3.0, "tuer_auf": 1.1, "tuer_zu": 0.9, "schild": 0.9, "kippen": 2.2, "traum": 10.0,
-	"aufwachen": 2.0}
-const SCHLEIFEN := ["brand", "glut", "traum"]
+	"aufwachen": 2.0, "strom": 2.0, "strom_an": 1.3, "hebel": 0.8, "brummen": 4.0}
+const SCHLEIFEN := ["brand", "glut", "traum", "strom", "brummen"]
 const UEBERBLENDEN := 0.3   ## Sekunden, die eine Schleife am Ende in den Anfang blendet
 const SCHLAG := 0.55        ## Sekunden bis zum Schlag in „kippen“ und zum Glockenton in „aufwachen“ (der Riss wird dann dunkel)
 ## Spitze je Art: Das Schild ist nur ein Hinweis, das Traumbett liegt unter allem.
 const SPITZE := {"brand": 0.75, "glut": 0.5, "tuer_auf": 0.85, "tuer_zu": 0.92, "schild": 0.4, "kippen": 0.92, "traum": 0.5,
-	"aufwachen": 0.7}
+	"aufwachen": 0.7, "strom": 0.7, "strom_an": 0.9, "hebel": 0.8, "brummen": 0.45}
 const TRAUM_SCHLAEGE := 9   ## Herzschläge je Durchlauf (54 je Minute)
 ## Spieluhr: [Schritt von 24 je Durchlauf, Ton in Hz], ein Walzer in a-Moll; jeder Ton schwillt an und reißt ab.
 const SPIELUHR := [[0, 1318.5], [2, 1046.5], [3, 880.0], [5, 987.8], [6, 1046.5], [9, 1318.5], [11, 1174.7], [12, 1046.5],
@@ -40,6 +45,8 @@ static func rechnen(art: String) -> AudioStreamWAV:
 			p = _feuer(art == "brand", dauer, z)
 		"traum":
 			p = _traum(dauer, z)
+		"strom", "brummen":
+			p = _strom(art == "strom", dauer, z)
 		_:
 			p.resize(int(RATE * dauer))
 			match art:
@@ -53,9 +60,13 @@ static func rechnen(art: String) -> AudioStreamWAV:
 					_kippen(p, z, dauer)
 				"aufwachen":
 					_aufwachen(p, z, dauer)
+				"strom_an":
+					_strom_an(p, z, dauer)
+				"hebel":
+					_hebel(p, z)
 	var spitze: float = SPITZE.get(art, 0.85)
-	# Das Traumbett läuft rund, ohne Ausblenden an den Enden (sonst atmet es an der Naht)
-	var wav := Stimme._zu_wav(_pegeln(p, spitze) if art == "traum" else Stimme._normieren(p, spitze))
+	# Traumbett und Netzbrummen laufen rund, ohne Ausblenden an den Enden (sonst atmet es an der Naht)
+	var wav := Stimme._zu_wav(_pegeln(p, spitze) if art in ["traum", "strom", "brummen"] else Stimme._normieren(p, spitze))
 	if art in SCHLEIFEN:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_end = int(RATE * dauer)
@@ -109,6 +120,65 @@ static func _feuer(brand: bool, dauer: float, z: RandomNumberGenerator) -> Packe
 		p[i] = p[i] * a + p[n + i] * (1.0 - a)
 	p.resize(n)
 	return p
+
+
+# --- Strom ----------------------------------------------------------------------------------------------------------
+
+## Netzbrummen aus ganzen Schwingungen (100 Hz und Vielfache, läuft darum rund). bogen: dazu Überschläge, die mit dem
+## Netz knattern, jeder ein kurzer Riss mit hellem Rauschen.
+static func _strom(bogen: bool, dauer: float, z: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * dauer)
+	var p := PackedFloat32Array()
+	p.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var schweben := 0.82 + 0.18 * sin(TAU * t / dauer * 2.0)
+		var x := sin(TAU * 50.0 * t) * 0.35 + sin(TAU * 100.0 * t) * 0.8 + sin(TAU * 200.0 * t + 0.7) * 0.34 \
+			+ sin(TAU * 300.0 * t + 1.9) * 0.2 + sin(TAU * 600.0 * t + 0.4) * 0.07
+		if bogen:   # gesägt: Der Bogen zündet in jeder Halbwelle neu
+			x = x * 0.45 + (fposmod(100.0 * t, 1.0) - 0.5) * 0.5
+		p[i] = x * schweben
+	if not bogen:
+		return p
+	var hell := 0.0
+	for k in int(dauer * 34.0):
+		var start := int(float(z.randi_range(0, int(dauer * 100.0) - 1)) / 100.0 * RATE)   # Überschläge sitzen auf der Halbwelle
+		var kraft := z.randf_range(0.25, 1.0)
+		var lang := int(RATE * z.randf_range(0.006, 0.03))
+		for j in lang:
+			var r := z.randf_range(-1.0, 1.0)
+			hell += (r - hell) * 0.55
+			p[(start + j) % n] += (r - hell * 0.6) * kraft * exp(-4.0 * j / lang) * 1.5
+	return p
+
+
+static func _strom_an(p: PackedFloat32Array, z: RandomNumberGenerator, dauer: float) -> void:
+	Bahnklang._stoss(p, 0.0, 62.0, 1.3, 9.0, z)
+	Bahnklang._blech(p, 0.004, 512.0, 0.3, 14.0)
+	var hell := 0.0
+	for i in p.size():
+		var t := float(i) / RATE
+		var r := z.randf_range(-1.0, 1.0)
+		hell += (r - hell) * 0.5
+		var auf := smoothstep(0.0, 0.5, t)
+		var ton := 100.0 * (0.55 + 0.45 * auf)
+		p[i] += (r - hell * 0.5) * exp(-t * 16.0) * 1.1                                  # der Riss
+		p[i] += (fposmod(ton * t, 1.0) - 0.5) * 0.7 * smoothstep(0.02, 0.25, t)            # das Netz fährt hoch
+		if z.randf() < 0.0012:
+			Bahnklang._blech(p, t, z.randf_range(2200.0, 4200.0), 0.22, 90.0)
+	Maschinenklang._ausblenden(p, dauer, 0.35)
+
+
+static func _hebel(p: PackedFloat32Array, z: RandomNumberGenerator) -> void:
+	Bahnklang._blech(p, 0.0, 640.0, 0.18, 30.0)                                          # aus der Raste
+	Bahnklang._stoss(p, 0.12, 96.0, 1.0, 22.0, z)                                        # Messer in die Backen
+	Bahnklang._blech(p, 0.12, 388.0, 0.5, 16.0, [1.0, 2.3, 4.1, 6.6])
+	Bahnklang._blech(p, 0.125, 1460.0, 0.2, 24.0)
+	for i in range(int(0.12 * RATE), int(0.42 * RATE)):                                    # die Kontakte britzeln
+		var u := (float(i) / RATE - 0.12) / 0.3
+		if fposmod(u * 30.0, 1.0) < 0.4:
+			p[i] += z.randf_range(-1.0, 1.0) * 0.4 * (1.0 - u)
+	Maschinenklang._ausblenden(p, 0.8, 0.12)
 
 
 # --- Tür und Schild ------------------------------------------------------------------------------------------------

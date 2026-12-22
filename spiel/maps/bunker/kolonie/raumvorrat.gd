@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Bauplätze: Name des Raums im KoloniePlan → mögliche Räume (der erste ist der alte Raum)
 const PLAETZE := {
-	"lohnbuero": ["lohnbuero", "sprengmeisterei"],
+	"lohnbuero": ["lohnbuero", "sprengmeisterei", "schaltwarte"],
 	"lichtspiele": ["lichtspiele", "kristallgarten"],
 }
 ## Falsche Räume je Bauplatz (Albträume): stehen nie von selbst da, kommen nur über den Umbau
@@ -25,6 +25,7 @@ const GAENGE := {
 const RAEUME := {
 	"lohnbuero": {"titel": "Lohnbüro", "schild": "LOHNBÜRO", "boden": "terrazzo"},
 	"sprengmeisterei": {"titel": "Sprengmeisterei", "schild": "SPRENGMEISTEREI", "boden": "werk"},
+	"schaltwarte": {"titel": "Schaltwarte", "schild": "SCHALTWARTE", "boden": "riffel"},
 	"lichtspiele": {"titel": "Lichtspiele", "schild": "LICHTSPIELE", "boden": "teppich"},
 	"kristallgarten": {"titel": "Kristallgarten", "schild": "KRISTALLGARTEN", "boden": "ziegel"},
 	"herzkammer": {"titel": "Herzkammer", "boden": "fels"},
@@ -53,6 +54,18 @@ const SPRENG_KISTEN := 7                ## so viele Kisten stehen im Lager (Spre
 const SPRENG_ZUENDEN := 500             ## Punkte: die Zündmaschine jagt das Lager hoch
 const SPRENG_GUERTEL := 2500            ## Punkte: Sprenggürtel, zwei Handgranaten mehr (einmal je Partie)
 const SPRENG_GUERTEL_PLUS := 2
+## Schaltwarte: drei Stromfallen (Vorhang aus Lichtbögen zwischen zwei Masten), je ein Hebel, dazu Volllast
+const SCHALT_FALLEN := 3
+const SCHALT_PREIS := 750               ## Punkte je Falle
+const SCHALT_VOLLLAST := 1750           ## Punkte: alle drei zugleich, auch wenn sie noch kühlen, einmal je Welle
+const SCHALT_DAUER := 18.0              ## s steht der Vorhang
+const SCHALT_PAUSE := 35.0              ## s kühlt die Falle danach ab
+const SCHALT_BREITE := 1.8              ## m breit ist der Streifen
+const SCHALT_TAKT := 0.2                ## s zwischen zwei Stromschlägen
+const SCHALT_SCHADEN := 1.0             ## Leben eines normalen Zombies dieser Welle je Sekunde im Streifen
+const SCHALT_BREMSE := 0.35             ## so langsam kommt man hindurch (Zombie.bremse)
+const SCHALT_LOCKEN := 26.0             ## m: so weit hören Zombies das Brummen
+const SCHALT_DUNKEL := 0.3              ## so viel Licht bleibt der Kolonie bei Volllast
 ## Kristallgarten: Drusen in Beeten, das Treiblicht lässt sie sofort nachwachsen (einmal je Welle) und lockt Zombies
 const GARTEN_DRUSEN := 3
 const GARTEN_TREIBLICHT := 2000         ## Punkte
