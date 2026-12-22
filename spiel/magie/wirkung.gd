@@ -296,29 +296,26 @@ static func _echo_schuss(welt: Node, von: Vector3, ref: WeakRef, ort: Vector3, m
 			if ziel == null:
 				return
 			weg = (ziel.global_position - zuletzt).normalized()
-			Schussspur.ring(welt, start, weg, 0.12, farbe, 0.5, 2.6, 0.22)
+			Schussspur.schall(welt, start, weg, 0.45, 0.25, 0.6)
 		var nach := ziel.global_position + Vector3(0, 1.3 if zone == &"kopf" else 1.0, 0)
 		var p := Resonanz.pracht(stufe)
-		var spur := _faden(start, nach, 0.004 + 0.004 * p, _leucht(farbe * Color(1, 1, 1, 0.55), minf(0.4 + 0.15 * p, 0.95)))
-		welt.add_child(spur)
-		var t := spur.create_tween()
-		t.tween_property(spur, "scale", Vector3(0.1, 1.0, 0.1), 0.14 + 0.03 * p)
-		t.tween_callback(spur.queue_free)
+		Schussspur.luftkanal(welt, start, nach, farbe, 0.05 + 0.025 * p, 0.32 + 0.06 * p, 0.6 + 0.12 * p, 1 + int(p))
 		if p >= 2.5:
-			Schussspur.ring(welt, nach, -weg, 0.08, farbe, 0.6, 1.5 + p, 0.25)
+			Schussspur.schall(welt, nach, -weg, 0.3 + 0.1 * p, 0.28, 0.6)
 		var getoetet: bool = ziel.treffer(menge, zone, nach, weg)
 		if getoetet:
 			Resonanztod.ausloesen(welt, ziel, "echo", stufe, weg)
 		else:
 			Resonanztreffer.aufleuchten(ziel, farbe, 1.0)
 		Effekte.schadenszahl(welt, nach, menge, zone == &"kopf")
-		_funken(welt, nach, farbe, int(4 + 2 * p))
+		Effektwerk.flocken(welt, nach, {"menge": int(4 + 3 * p), "richtung": -weg, "streu": 70.0, "tempo": Vector2(0.6, 2.4), "bremse": 2.5, "dauer": 1.1, "breit": 0.03,
+			"farbe": Color(0.38, 0.375, 0.37)})
 		Effekte.klang_bei(welt, Klang.resonanz_klang("echo"), nach, -6.0, randf_range(0.95, 1.1))
 		if getoetet and kette > 0 and welt is Node3D:
 			# Geisterchor: das Echo hallt vom Toten zum Nächsten weiter, mit voller Wucht
 			var weiter := _naechstes(welt as Node3D, nach, maxf(sprung, 6.0), ziel)
 			if weiter:
-				Schussspur.ring(welt, nach, (weiter.global_position - ziel.global_position).normalized(), 0.12, farbe.lightened(0.3), 0.8, 3.0, 0.25)
+				Schussspur.schall(welt, nach, weiter.global_position - ziel.global_position, 0.55, 0.3, 0.7)
 				_echo_schuss(welt, nach, weakref(weiter), weiter.global_position, menge, zone,
 					(weiter.global_position - ziel.global_position).normalized(), 0.1, farbe, stufe, sprung, 0.0, null, kette - 1)
 		if nachhall > 0.0:

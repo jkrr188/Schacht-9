@@ -24,7 +24,7 @@ var _drehen: Array[Dictionary] = []     ## {knoten, achse, tempo}: drehen sich g
 var _ticken: Array[Dictionary] = []     ## Zeitriss: {knoten, tempo, schritt} drehen sich ruckweise wie ein Zeiger
 var _boegen: Array[Node3D] = []         ## Überspannung: Funkenbögen, die zufällig aufblitzen
 var _geister: Array[Dictionary] = []    ## Echo: {knoten, nachzug, versatz}
-var _wellen: Array[Dictionary] = []     ## Echo: Ringe, die von der Mündung weglaufen {knoten, stoff, phase}
+var _asche: Array[ShaderMaterial] = []  ## Echo: Stoffe der Nachbilder, flirren nach dem Schuss
 var _puls: Array[BaseMaterial3D] = []   ## Kristall und Seelenfaden: Stoffe, deren Leuchten pulsiert
 var _rohr: ShaderMaterial               ## Stoff des Resonators: Stahl wie die Waffe, in den Röhren Plasma (Uniform glut)
 var _herz: Node3D
@@ -155,10 +155,6 @@ func _process(delta: float) -> void:
 			b.visible = randf() < chance
 	if not _geister.is_empty():
 		_geister_folgen(delta)
-	for d: Dictionary in _wellen:
-		var p := fposmod(_zeit * 0.9 + float(d.phase), 1.0)
-		(d.knoten as Node3D).scale = Vector3.ONE * (0.6 + p * 1.6)
-		(d.stoff as StandardMaterial3D).albedo_color.a = (1.0 - p) * 0.8
 	if not _puls.is_empty():
 		var p: float = _herzschlag(_zeit) if art == "seelenfaden" else 0.5 + 0.5 * sin(_zeit * 3.2)
 		for s in _puls:
@@ -204,41 +200,19 @@ func schuss(ende: Vector3) -> void:
 	_klang.play()
 
 
-# --- Singularität: schwarzer Kern in Ringen, mit Scheibe, Stufe II mit Sog-Teilchen ---------------------
+# --- Singularität: kleines schwarzes Loch in Kardanringen -----------------------------------------------
 
 func _kern(w: Waffe, quer: float, g: float) -> Vector3:
 	var halter := Node3D.new()
 	halter.position = Vector3(-(quer + 0.026 * g), w._muendung_y + 0.006, -w._vorn * 0.55)
 	add_child(halter)
-	halter.add_child(Wirkung._kugel(0.0105 * g, Color(0.0, 0.0, 0.0), false))
-	var hof := Wirkung._kugel(0.016 * g, farbe, true)
-	var hof_stoff := ShaderMaterial.new()        # Hof nur am Rand, damit der Kern schwarz bleibt
-	hof_stoff.shader = preload("res://magie/geist.gdshader")
-	hof_stoff.set_shader_parameter("farbe", farbe)
-	hof_stoff.set_shader_parameter("kern", 0.0)
-	hof_stoff.set_shader_parameter("staerke", 0.9)
-	(hof.mesh as SphereMesh).material = hof_stoff
-	halter.add_child(hof)
+	halter.add_child(Sogloch.bild(0.0042 * g, farbe))   # ein echtes kleines Loch in der Kardanaufhängung
 	var ringe := _a + 1
 	for i in ringe:
 		var ring := _ring("kardan", 0.019 * g + i * 0.0032, {"metall": _messing(), "leucht": Wirkung._leucht(farbe.lightened(0.15 * i), 0.9)})
 		ring.rotation = Vector3(0.9 * i + 0.4, 0.7 * i, 0.3)
 		halter.add_child(ring)
 		_drehen.append({"knoten": ring, "achse": Vector3(0.2 * i, 1.0, 0.1).normalized(), "tempo": 6.0 - i * 1.6})
-	if _a >= 2:
-		var scheibe := _torus(0.016 * g, 0.006 * g, Wirkung._leucht(farbe.darkened(0.2), 0.4))
-		scheibe.scale = Vector3(1.0, 0.12, 1.0)
-		scheibe.rotation.x = 0.35
-		halter.add_child(scheibe)
-	if _a >= 3:
-		var sog := _teilchen(24, 0.45, 0.0016 * g, Wirkung._leucht(farbe.lightened(0.3), 1.0))
-		sog.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
-		sog.emission_sphere_radius = 0.045 * g
-		sog.radial_accel_min = -0.32
-		sog.radial_accel_max = -0.22
-		sog.tangential_accel_min = 0.12
-		sog.tangential_accel_max = 0.2
-		halter.add_child(sog)
 	return halter.position
 
 
@@ -294,18 +268,16 @@ func _spulen(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vecto
 	return (spitzen[0] + spitzen[1]) * 0.5
 
 
-# --- Echo: Geisterbilder der Waffe, die jeder Bewegung nachziehen, dazu Schallringe an der Mündung --------------------
+# --- Echo: Nachbilder der Waffe aus Asche, die jeder Bewegung nachziehen --------------------------------------------
 
 func _echo(w: Waffe, g: float) -> Vector3:
 	var anzahl := 1 if _a < 3 else 2
 	for i in anzahl:
 		var bild: Node3D = w._modell.duplicate()
-		var stoff := ShaderMaterial.new()
-		stoff.shader = preload("res://magie/geist.gdshader")
-		stoff.set_shader_parameter("farbe", farbe)
-		stoff.set_shader_parameter("staerke", 0.2 if i == 1 else [0.1, 0.14, 0.17][_a - 1])
-		stoff.set_shader_parameter("kern", 0.12 if i == 1 else 0.0)
-		stoff.set_shader_parameter("streifen", 1.0)
+		# Asche, die der Waffe nachhängt: Körner im Raum des Modells, damit sie mitwandern
+		var stoff := Effektwerk.eigener_stoff(Resonanztod.NACHBILD, {"rauschen": Effektwerk.bild("rauschen"), "gross": 0.0016, "dichte": 0.42 if i == 1 else 0.26,
+			"farbe": Color(0.36, 0.36, 0.37), "einheit": w.daten.skala, "zittern": 0.0, "leben": 1.0})
+		_asche.append(stoff)
 		for netz in bild.find_children("*", "MeshInstance3D", true, false):
 			(netz as MeshInstance3D).material_override = stoff
 		bild.top_level = true
@@ -318,14 +290,6 @@ func _echo(w: Waffe, g: float) -> Vector3:
 			_geister.append({"knoten": bild, "nachzug": 5.0, "versatz": Vector3(-0.05, 0.08, -0.08), "schuetze": true})
 		else:
 			_geister.append({"knoten": bild, "nachzug": 9.0, "versatz": Vector3(-0.007, 0.005, 0.01)})
-	if _a >= 2:
-		for i in _a - 1:
-			var stoff := Wirkung._leucht(farbe, 0.8)
-			var ring := _torus(0.011 * g, 0.0007 * g, stoff)
-			ring.rotation.x = PI / 2
-			ring.position = w._muendung.position + Vector3(0, 0, 0.012)
-			add_child(ring)
-			_wellen.append({"knoten": ring, "stoff": stoff, "phase": float(i) / (_a - 1)})
 	return Vector3(-0.03, w._muendung_y, -w._vorn * 0.5)
 
 
@@ -334,6 +298,8 @@ func _geister_folgen(delta: float) -> void:
 	if not is_instance_valid(vorlage) or not vorlage.is_inside_tree():
 		return
 	_schuetze_stoss = move_toward(_schuetze_stoss, 0.0, delta * 6.0)
+	for stoff in _asche:
+		stoff.set_shader_parameter("zittern", 0.12 * maxf(_stoss, _schuetze_stoss))
 	for d: Dictionary in _geister:
 		var bild: Node3D = d.knoten
 		var ziel := vorlage.global_transform
@@ -449,7 +415,7 @@ func echo_ursprung(feuern := false) -> Vector3:
 	if feuern:
 		_schuetze_stoss = 1.0
 		if is_inside_tree():
-			Schussspur.muendungsring(get_tree().current_scene, ort, -_waffe._halter.global_basis.z, farbe, grad)
+			Schussspur.schall(get_tree().current_scene, ort, -_waffe._halter.global_basis.z, 0.12 + 0.02 * grad, 0.2, 0.5)
 	return ort
 
 
@@ -543,18 +509,6 @@ func _bruch() -> StandardMaterial3D:
 	s.albedo_color = Color(farbe.r * 0.12, farbe.g * 0.14, farbe.b * 0.13)
 	s.roughness = 0.8
 	return s
-
-
-func _torus(radius: float, dicke: float, stoff: Material) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = radius - dicke
-	t.outer_radius = radius + dicke
-	t.rings = 28
-	t.ring_segments = 6
-	t.material = stoff
-	m.mesh = t
-	return m
 
 
 ## Kristallgruppe (Blender), die von ihrem Fuß aus in Richtung raus wächst.
