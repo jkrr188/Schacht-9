@@ -163,7 +163,7 @@ func einrichten(waffen_daten: WaffenDaten, besitzer: Spieler, cam: Camera3D) -> 
 func _zaehler_bauen() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.012,0.024,0.066)
-	box.material = Stoffe.metall(Color("161c1f"),0.38,0.72)
+	box.material = Stoffe.metall(Color("161c1f"),0.38,0.72, false)
 	zaehler = MeshInstance3D.new()
 	zaehler.mesh = box
 	zaehler.layers = EBENE_WAFFE
@@ -629,7 +629,7 @@ func _strahlen() -> Vector3:
 					continue
 				if antwort == 0 and einschlaege < MAX_EINSCHLAEGE:
 					einschlaege += 1
-					Effekte.einschlag(welt, punkt, ergebnis.normal)
+					Effekte.einschlag(welt, punkt, ergebnis.normal, start)
 					if einschlaege == 1 and relikt == "Null Kelvin" and getroffene.is_empty():
 						Glanz.zeigen(welt,relikt,punkt,Color("43eaff"),0.35,0.53,richtung)
 				break
@@ -1071,7 +1071,7 @@ func _anbau_zeigen() -> void:
 		_magazin_block = MeshInstance3D.new()
 		var block := BoxMesh.new()
 		block.size = Vector3(float(magazin_form.dicke) * s * 0.7, 0.1, float(magazin_form.tiefe) * s * 0.8)
-		block.material = Stoffe.metall(Color(0.12, 0.125, 0.13), 0.45, 0.8)
+		block.material = Stoffe.metall(Color(0.12, 0.125, 0.13), 0.45, 0.8, false)
 		_magazin_block.mesh = block
 		_magazin_block.position = magazin_punkt + Vector3(0, 0.05, 0)
 		_magazin_block.layers = EBENE_WAFFE

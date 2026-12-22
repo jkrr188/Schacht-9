@@ -48,6 +48,10 @@ const SCAN := {
 	"lochplatte": [Vector3(0.476, 0.430, 0.332), 1.25],
 }
 
+## Bodenhöhe für den Dreck am Wandfuß der Stoffe, die gerade entstehen (NAN = Boden der Etage). Bunker setzt sie um einen
+## Raum herum, dessen Boden dazwischen liegt oder der höher ist als eine Etage (boden_von), und nimmt sie wieder weg.
+static var boden := NAN
+
 static var _cache := {}
 static var _bilder := {}     ## Pfad → Texture2D
 
@@ -73,21 +77,34 @@ static func _hell(v: Vector3) -> float:
 	return v.dot(Vector3(0.2126, 0.7152, 0.0722))
 
 
+## Bodenhöhe eines Raums, wenn der Shader sie nicht selbst aus der Etage weiß (sonst NAN).
+static func boden_von(raum: Dictionary) -> float:
+	var y: float = raum.y
+	var etage := BunkerPlan.ETAGE_HOEHE
+	return NAN if is_zero_approx(fposmod(y, etage)) and float(raum.hoehe) <= etage else y
+
+
 ## Fotografierter Werkstoff im Grundton. treu: 1 = genau die Farbe des Grundtons, 0 = nur seine Helligkeit, die Farbe
 ## bleibt die des Fotos. meter: Kantenlänge der Kachel (0 = wie fotografiert). werte: weitere Uniforms des Shaders.
 static func scan(name: String, grund: Color, treu := 0.75, werte := {}, meter := 0.0) -> ShaderMaterial:
-	return _hole("scan|%s|%s|%s|%s|%s" % [name, grund, treu, werte, meter], func() -> Material:
+	var fuss := boden
+	return _hole("scan|%s|%s|%s|%s|%s|%s" % [name, grund, treu, werte, meter, fuss], func() -> Material:
 		var m := ShaderMaterial.new()
 		m.shader = WERKSTOFF
 		var mittel: Vector3 = SCAN[name][0]
 		var ziel := _linear(grund)
 		var nur_hell := Vector3.ONE * (_hell(ziel) / _hell(mittel))
 		m.set_shader_parameter("toenung", nur_hell.lerp(ziel / mittel, treu))
-		m.set_shader_parameter("farbe_bild", bild(name + "_farbe"))
+		var farben := bild(name + "_farbe")
+		m.set_shader_parameter("farbe_bild", farben)
 		m.set_shader_parameter("normal_bild", bild(name + "_normal"))
 		m.set_shader_parameter("arh_bild", bild(name + "_arh"))
 		m.set_shader_parameter("schmutz_bild", bild("schmutz"))
-		m.set_shader_parameter("kachel", Vector2.ONE / (meter if meter > 0.0 else float(SCAN[name][1])))
+		# Querformat (Täfelung) deckt in der Höhe weniger Meter ab, sonst wäre es gestreckt
+		var quer := float(farben.get_width()) / farben.get_height()
+		m.set_shader_parameter("kachel", Vector2(1.0, quer) / (meter if meter > 0.0 else float(SCAN[name][1])))
+		if not is_nan(fuss):
+			m.set_shader_parameter("boden_y", fuss)
 		for k: String in werte:
 			m.set_shader_parameter(k, werte[k])
 		if float(werte.get("metall", 0.0)) >= 0.5:
@@ -271,12 +288,14 @@ static func lochplatte(grund: Color, feld := 1.25) -> ShaderMaterial:
 
 
 ## Lackierte Fläche oder Kunststoff in einer Farbe (Blöcke). Raues gilt als Wandfarbe, Glattes als Lack.
-static func farbe(f: Color, rauheit := 0.75) -> ShaderMaterial:
-	return abgenutzt("matt" if rauheit > 0.7 else "glatt", f, rauheit)
+## welt = false für alles, was sich bewegt (Hände, Förderkorb, Tore): Sonst rutschen Rost und Kratzer darüber.
+static func farbe(f: Color, rauheit := 0.75, welt := true) -> ShaderMaterial:
+	return abgenutzt("matt" if rauheit > 0.7 else "glatt", f, rauheit, 0.0, 0.0, welt)
 
 
-static func metall(f: Color, rauheit := 0.45, metallisch := 0.9) -> ShaderMaterial:
-	return abgenutzt("stahl", f, rauheit, metallisch * 0.92, 0.35 if rauheit >= 0.5 else 0.12)
+## Blankes oder rostiges Metall; welt wie bei farbe().
+static func metall(f: Color, rauheit := 0.45, metallisch := 0.9, welt := true) -> ShaderMaterial:
+	return abgenutzt("stahl", f, rauheit, metallisch * 0.92, 0.35 if rauheit >= 0.5 else 0.12, welt)
 
 
 ## Selbstleuchtend (Röhren, Lampen, Bildschirme). Energie lässt sich später pro Material ändern.

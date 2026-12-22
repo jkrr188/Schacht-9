@@ -459,7 +459,7 @@ func _brett(ort: Vector3, normale: Vector3) -> void:
 ## Gassenschild an der Stirnseite eines Hochregals: gelbe Tafel mit Buchstabe.
 func _gassenschild(name: String, ort: Vector3, normale: Vector3) -> void:
 	var dreh := rad_to_deg(atan2(normale.x, normale.z))
-	bau.block(ort + Vector3(0, 3.95, 0) + normale * 0.02, Vector3(0.9, 0.5, 0.03), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), false, dreh, false)
+	bau.block(ort + Vector3(0, 3.95, 0) + normale * 0.02, Vector3(maxf(0.9, name.length() * 0.125 + 0.15), 0.5, 0.03), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), false, dreh, false)
 	_schild(name, ort + Vector3(0, 3.92, 0) + normale * 0.04, normale, 0.004, Color(0.06, 0.06, 0.06))
 
 

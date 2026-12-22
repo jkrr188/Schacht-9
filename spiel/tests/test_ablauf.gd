@@ -1003,6 +1003,7 @@ func teste_schicht(b: Bunker) -> void:
 	w.magazin.inhalt = 1
 	w.magazin.reserve = 0
 	var schaden := sp.schaden_faktor
+	b.klub.falsch = ""  # sonst trifft ihn ab und zu das gewürfelte Paket mit falschem Siegel
 	b.klub.betreten(sp,"bajo")
 	b.klub._kaufen("eisen")
 	pruefe(s.kristalle == 0 and b.klub.ruf == 1, "Bajo liefert Patronen gegen zwei Kristalle")
@@ -1313,6 +1314,10 @@ func teste_kolonie_allein() -> void:
 	pruefe(BunkerPlan.RAEUME.all(func(r: Dictionary): return int(r.etage) == 1), "alles auf einer Etage")
 	pruefe(BunkerPlan.NAMEN[BunkerPlan.LOHNHALLE] == "Barbarastraße" and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Bahnhof", "Bereiche heißen nach der Kolonie")
 	pruefe(b.licht.strom, "die Kolonie hat von Anfang an Strom")
+	var haeute := {"strasse": BunkerPlan.LOHNHALLE, "platz": BunkerPlan.raum("platz").bereich}
+	pruefe(haeute.keys().all(func(n: String) -> bool:
+		var haut := b.find_child("Felshaut_" + n, true, false)
+		return haut != null and haut.get_parent() == b.raumschlaf.halter[haeute[n]]), "der Fels schläft mit seinem Raum, nicht mit dem Bereich der geteilten Ebene")
 	pruefe(b.chor != null and b.chor.schlaeft(), "die Geschichte schläft")
 	pruefe(b.resonanzkammer != null and b.anker.get("ruestwerk") != null and BunkerPlan.NAMEN[BunkerPlan.GRUBENWEHR] == "Armory 09",
 		"Armory 09: Stimmwerk (I–III) und Rüstwerk")

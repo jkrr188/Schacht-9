@@ -70,7 +70,7 @@ func einrichten(b: Bunker, ort_gleis: Vector3, katze_y: float, abzweig_gleis: in
 	seil.height = 1.0
 	seil.radial_segments = 5
 	seil.rings = 1
-	seil.material = Stoffe.metall(Color(0.1, 0.1, 0.1), 0.5, 0.8)
+	seil.material = Stoffe.metall(Color(0.1, 0.1, 0.1), 0.5, 0.8, false)
 	for dx: float in [-0.09, 0.09]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = seil

@@ -108,7 +108,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `blender/werkstoffe.py`) über `Stoffe.scan` (`werkstoff.gdshader`), Farben und Requisiten über `Stoffe.abgenutzt` (`abnutzung.gdshader`:
   Rost, Kratzer, Staub). Beides sind `ShaderMaterial`s: keine `albedo_color` darauf setzen, Farbe über den Grundton der Funktion;
   `leucht`, `glas`, `kristall`, `fluessigkeit` bleiben `StandardMaterial3D` (leuchtende Kristalle bekommen ihre Adern über
-  `Stoffe.mit_adern`). Metall erkennt `Stoffe.ist_metall`. `Felshaut` wölbt den Fels der
+  `Stoffe.mit_adern`). Metall erkennt `Stoffe.ist_metall`. Bewegte Teile nehmen `farbe`/`metall` mit `welt = false`. `Felshaut` wölbt den Fels der
   Felshallen (nur Bild, weicht Dingen an der Wand aus), `Spuren` streut Risse, Schimmel und Blut als Decals; beide baut `Bunker._ready`
   nach der Einrichtung. Sichtkontrolle in Sekunden: `tests/foto_stoffe.gd -- <ordner> stoffe=ziegel requisit=spinde`.
 - Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (Scans). Für die Kristallgrube dazu `fels`, `ziegel`, `pflaster`, `wellblech`, `kristall`. Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,

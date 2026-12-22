@@ -135,7 +135,7 @@ func _taschenlampe() -> void:
 	z.radial_segments = 10
 	z.rings = 1
 	koerper.mesh = z
-	koerper.material_override = Stoffe.metall(Color(0.12, 0.12, 0.13), 0.5, 0.7)
+	koerper.material_override = Stoffe.metall(Color(0.12, 0.12, 0.13), 0.5, 0.7, false)
 	koerper.rotation.x = PI / 2.0
 	koerper.layers = Zombie.EBENE_ZOMBIE
 	halter.add_child(koerper)

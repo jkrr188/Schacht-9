@@ -2254,15 +2254,24 @@ func teste_fels_und_spuren() -> void:
 		var hallen := 0
 		var vor := 0.0
 		var zu := 0
+		var hoehen := 0
+		var schuesse := 0
+		var auf_fels := 0
+		var daneben := 0
 		for i in BunkerPlan.RAEUME.size():
 			var raum: Dictionary = BunkerPlan.RAEUME[i]
-			if raum.boden != "kopfstein" or raum.get("gang", false):
+			if not Felshaut.hat(raum):
+				continue
+			var haut := Felshaut.bauen(i, null, 1, [] as Array[AABB])
+			if haut == null:
 				continue
 			hallen += 1
-			var haut := Felshaut.bauen(i, null, 1, [] as Array[AABB])
+			hoehen += int(not is_equal_approx(haut.position.y, raum.y))
 			var r: Rect2 = raum.rechteck
 			var netz: Array = haut.mesh.surface_get_arrays(0)
 			var punkte: PackedVector3Array = netz[Mesh.ARRAY_VERTEX]
+			for k in punkte.size():
+				punkte[k] += haut.position
 			for p in punkte:
 				var hoch := p.y - float(raum.y)
 				if hoch < Felshaut.GREIFHOEHE - 0.3:
@@ -2279,9 +2288,26 @@ func teste_fels_und_spuren() -> void:
 						if (ab.x if quer else ab.z) < 0.3 and (ab.z if quer else ab.x) < (float(t.bis) - float(t.von)) / 2.0 - Felshaut.ZELLE \
 								and ab.y < frei:
 							zu += 1
+			# Schüsse schräg nach oben gegen die Nordwand: Der Einschlag sitzt vor der Wand auf dem Fels, nie weiter weg als er reicht
+			var felder: Array = haut.get_meta("felder")
+			var nord: Dictionary = felder[0]
+			for t in 12:
+				var ziel := Vector3(r.position.x + r.size.x * (t + 0.5) / 12.0, float(raum.y) + float(raum.hoehe) * 0.62, r.position.y)
+				if BunkerPlan.durchgaenge(i, BunkerPlan.seiten(r)[0]).any(func(d: Dictionary) -> bool: return ziel.x > float(d.von) - 0.5 and ziel.x < float(d.bis) + 0.5):
+					continue
+				var von := Vector3(r.get_center().x, float(raum.y) + 1.6, r.end.y - 0.4)
+				var neu := Felshaut.treffpunkt([felder], ziel, Vector3.BACK, von)
+				var ort: Vector3 = neu[0]
+				schuesse += 1
+				auf_fels += int(ort.z > ziel.z + 0.01)
+				daneben += int(ort.z - ziel.z > float(nord.hoechstens) + 1.0 or (ziel - von).normalized().cross(ort - von).length() > 0.02 \
+					or not (neu[1] as Vector3).is_normalized() or not Felshaut._im_fels(felder, ort + (von - ort).normalized() * 0.05).is_empty())
+			var frei_schwebend := Felshaut.treffpunkt([felder], Vector3(r.get_center().x, float(raum.y) + 1.0, r.get_center().y), Vector3.BACK, Vector3.ZERO)
+			pruefe(frei_schwebend[1] == Vector3.BACK and (frei_schwebend[0] as Vector3).z == r.get_center().y, "%s: Treffer mitten im Raum bleiben, wo sie sind" % raum.name)
 			haut.free()
-		if kolonie:
-			pruefe(hallen >= 4, "Kolonie hat Felshallen (%d)" % hallen)
+		pruefe(hallen >= (4 if kolonie else 6), "%s hat Räume mit Fels (%d)" % [wo, hallen])
+		pruefe(hoehen == 0, "%s: jeder Fels hängt auf der Höhe seines Raums (%d falsch)" % [wo, hoehen])
+		pruefe(schuesse > 20 and auf_fels > schuesse * 0.8 and daneben == 0, "%s: Einschläge sitzen auf dem Fels (%d von %d, %d daneben)" % [wo, auf_fels, schuesse, daneben])
 		pruefe(vor <= Felshaut.UNTEN + Felshaut.FREI + 0.01, "%s: Fels steht in Greifhöhe höchstens %.2f m vor (%.2f)" % [wo, Felshaut.UNTEN, vor])
 		pruefe(zu == 0, "%s: kein Fels in Durchgängen (%d Dreiecke)" % [wo, zu])
 		var welt := Node3D.new()
@@ -2299,6 +2325,21 @@ func teste_fels_und_spuren() -> void:
 		pruefe(falsch == 0, "%s: jede Spur sitzt an einem Raum, hat ein Bild und die Ebene ihres Bereichs (%d falsch)" % [wo, falsch])
 		welt.free()
 	BunkerPlan.plan_setzen(false)
+	# Label3D hat beim Bauen noch kein Netz: Der Umriss kommt aus der Schrift, bei wechselndem Text zählt der längste
+	var l := Label3D.new()
+	l.text = "GLÜCK AUF"
+	l.pixel_size = 0.01
+	var kurz := Felshaut.schriftfeld(l)
+	l.set_meta("texte", ["GLÜCK AUF", "GLÜCK AUF, UND KOMMT WIEDER"])
+	var lang := Felshaut.schriftfeld(l)
+	pruefe(kurz.size.x > 0.8 and kurz.size.y > 0.2 and lang.size.x > kurz.size.x * 2.0 and kurz.get_center().length() < 0.01, "Umriss einer Schrift (%s, %s)" % [kurz.size, lang.size])
+	l.free()
+	# Querformat wird nicht gestreckt, Dreck am Wandfuß kennt den Boden des Raums
+	var t2 := Stoffe.taefelung(Color(0.2, 0.1, 0.05)).get_shader_parameter("kachel") as Vector2
+	pruefe(is_equal_approx(t2.y, t2.x * 2.0), "Täfelung (2:1) behält ihr Seitenverhältnis (%s)" % t2)
+	pruefe(is_nan(Stoffe.boden_von({"y": 12.0, "hoehe": 4.0})) and Stoffe.boden_von({"y": 15.2, "hoehe": 8.0}) == 15.2 and Stoffe.boden_von({"y": 12.0, "hoehe": 13.0}) == 12.0,
+		"Bodenhöhe für den Dreck: nur wo die Etage sie nicht hergibt")
+	pruefe(is_nan(Stoffe.boden) and Stoffe.metall(Color.RED, 0.5, 0.9, false) != Stoffe.metall(Color.RED, 0.5, 0.9), "bewegtes Metall hat seinen eigenen Stoff")
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:

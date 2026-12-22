@@ -53,6 +53,8 @@ var sicherungen := 0          ## aufgehobene Sicherungen (öffnen zusammen mit P
 ## Feste Stellen der Einrichtung, auf die sich spätere Schritte beziehen (Theke der Kantine, Gabelstapler …): Name → Ort.
 ## Die Räume tragen sie beim Bauen ein, leben.gd stellt darauf, was man anfassen kann.
 var anker := {}
+## Tiefen des gewölbten Felses je Raum (Felshaut), damit Einschläge auf dem Fels sitzen und nicht dahinter.
+var fels: Array[Array] = []
 
 var _boden_y := 0.0          ## Bodenhöhe des Raums, der gerade gebaut wird (obere Etage: BunkerPlan.ETAGE_HOEHE)
 var _navigation: NavigationRegion3D
@@ -111,7 +113,9 @@ func _ready() -> void:
 	_umgebung()
 	for i in BunkerPlan.RAEUME.size():
 		if not BunkerPlan.RAEUME[i].has("variante"):   # Bauplätze der Kolonie baut der Umbau, alle Räume übereinander
+			Stoffe.boden = Stoffe.boden_von(BunkerPlan.RAEUME[i])
 			_raum(i)
+	Stoffe.boden = NAN
 	var huelle := get_child_count()   # bis hier Raumhülle, danach Einrichtung (schläft mit ihrem Bereich, Raumschlaf)
 	Leben.sammlung_anlegen(self)
 	if kolonie:
@@ -523,10 +527,13 @@ func _felshaut(ab: int) -> Array[Node]:
 	var neu: Array[Node] = []
 	for i in BunkerPlan.RAEUME.size():
 		var raum: Dictionary = BunkerPlan.RAEUME[i]
-		if raum.boden != "kopfstein" and not raum.get("fels", false) or raum.get("kaverne", false) or raum.get("rampe", false):
+		if not Felshaut.hat(raum):
 			continue
+		Stoffe.boden = Stoffe.boden_von(raum)
 		var haut := Felshaut.bauen(i, _stil(raum).wand, ebene_von(raum.bereich), dinge)
+		Stoffe.boden = NAN
 		if haut:
+			fels.append(haut.get_meta("felder"))
 			add_child(haut)
 			neu.append(haut)
 	return neu

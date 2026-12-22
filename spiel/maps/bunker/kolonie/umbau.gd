@@ -76,7 +76,9 @@ func bauen() -> void:
 		for name_raum: String in Raumvorrat.PLAETZE[p] + Raumvorrat.TRAEUME[p]:
 			_plan(r, name_raum)
 			var satz := Raumsatz.new(bunker, name_raum, d.bereich)
+			Stoffe.boden = Stoffe.boden_von(r)
 			satz.sammeln(bunker, bunker._raum.bind(int(d.index)), true)
+			Stoffe.boden = NAN
 			satz.sammeln(bunker, _einrichten.bind(p, name_raum), false,
 				Kopfstand.lage(r) if name_raum == "kopfstand" else Transform3D.IDENTITY)
 			if not Raumvorrat.ist_traum(name_raum):

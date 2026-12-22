@@ -301,10 +301,11 @@ func _haltestelle(e: int, ebene: int, raumhoehe: float) -> void:
 	blatt.position = Vector3(0, halt_y(e), HALB + 0.09)
 	tor.add_child(blatt)
 	_teil(blatt, Vector3(0, HOEHE / 2.0, 0), Vector3(2 * HALB - 0.2, HOEHE - 0.1, 0.03), Stoffe.gitter(), ebene)
+	var holm := Stoffe.metall(Color(0.14, 0.14, 0.14), 0.6, 0.8, false)
 	for y in [0.08, 1.1, 2.1, HOEHE - 0.08]:
-		_teil(blatt, Vector3(0, y, 0), Vector3(2 * HALB - 0.18, 0.07, 0.06), dunkel, ebene)
+		_teil(blatt, Vector3(0, y, 0), Vector3(2 * HALB - 0.18, 0.07, 0.06), holm, ebene)
 	for x in [-HALB + 0.12, HALB - 0.12]:
-		_teil(blatt, Vector3(x, HOEHE / 2.0, 0), Vector3(0.06, HOEHE - 0.06, 0.06), dunkel, ebene)
+		_teil(blatt, Vector3(x, HOEHE / 2.0, 0), Vector3(0.06, HOEHE - 0.06, 0.06), holm, ebene)
 	_teil(blatt, Vector3(0, 0.45, 0.02), Vector3(2 * HALB - 0.2, 0.3, 0.02), Stoffe.warnstreifen(), ebene)
 	var koerper := StaticBody3D.new()
 	koerper.collision_layer = Spieler.EBENE_SPERRE
@@ -331,9 +332,9 @@ func _kabine_bauen() -> void:
 	kabine.name = "Kabine"
 	add_child(kabine)
 	var k := KORB_HALB
-	var stahl := Stoffe.metall(Color(0.2, 0.2, 0.2), 0.7, 0.6)
-	var rahmen := Stoffe.metall(Color(0.36, 0.3, 0.16), 0.6, 0.7)
-	var dunkel := Stoffe.metall(Color(0.12, 0.12, 0.12), 0.6, 0.8)
+	var stahl := Stoffe.metall(Color(0.2, 0.2, 0.2), 0.7, 0.6, false)
+	var rahmen := Stoffe.metall(Color(0.36, 0.3, 0.16), 0.6, 0.7, false)
+	var dunkel := Stoffe.metall(Color(0.12, 0.12, 0.12), 0.6, 0.8, false)
 	_teil(kabine, Vector3(0, -0.03, 0), Vector3(2 * k, 0.1, 2 * k), stahl, _ebenen)
 	_teil(kabine, Vector3(0, 0.022, 0), Vector3(2 * k - 0.3, 0.01, 2 * k - 0.3), Stoffe.gitter(), _ebenen, false)
 	_teil(kabine, Vector3(0, HOEHE + 0.05, 0), Vector3(2 * k, 0.1, 2 * k), rahmen, _ebenen)
@@ -352,7 +353,7 @@ func _kabine_bauen() -> void:
 	_teil(kabine, Vector3(0.75, 1.16, -k + 0.2), Vector3(0.1, 0.1, 0.03), Stoffe.leucht(Color(1.0, 0.7, 0.15), 2.5), _ebenen, false)
 	_teil(kabine, Vector3(0.75, 0.55, -k + 0.1), Vector3(0.05, 1.0, 0.05), dunkel, _ebenen, false)
 	# Tragseile vom Dach nach oben (verschwinden im Schachtkopf)
-	var seil := Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.6)
+	var seil := Stoffe.metall(Color(0.1, 0.1, 0.1), 0.6, 0.6, false)
 	for x in [-0.45, 0.45]:
 		var s := MeshInstance3D.new()
 		var z := CylinderMesh.new()
@@ -397,7 +398,7 @@ func _kabine_bauen() -> void:
 	for y in [0.1, 1.1, 2.2, HOEHE - 0.1]:
 		_teil(_tuer, Vector3(0, y, 0), Vector3(2 * k - 0.2, 0.07, 0.06), rahmen, _ebenen, false)
 	_teil(_tuer, Vector3(0, 1.3, 0.05), Vector3(0.08, 0.5, 0.06), dunkel, _ebenen, false)
-	_teil(_tuer, Vector3(0, 1.05, 0.07), Vector3(0.12, 0.14, 0.08), Stoffe.metall(Color(0.55, 0.45, 0.18), 0.4, 0.9), _ebenen, false)
+	_teil(_tuer, Vector3(0, 1.05, 0.07), Vector3(0.12, 0.14, 0.08), Stoffe.metall(Color(0.55, 0.45, 0.18), 0.4, 0.9, false), _ebenen, false)
 	_schild("FÖRDERKORB 2", Vector3(0, 2.75, HALB + 0.2), 0.0024, Color(0.9, 0.82, 0.55, 0.9), false)
 	_schild("AUSSER BETRIEB", Vector3(0, 1.62, HALB + 0.2), 0.0019, Color(0.95, 0.35, 0.2, 0.9), true)
 	_schild(tr("INSTANDSETZUNG · %d PUNKTE") % BunkerPlan.FOERDERKORB_KOSTEN, Vector3(0, 1.48, HALB + 0.2), 0.0011, Color(0.95, 0.88, 0.62, 0.9), true)
