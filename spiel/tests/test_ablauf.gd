@@ -4398,6 +4398,9 @@ func teste_endbilder(b: Bunker) -> void:
 					if is_instance_valid(k) and k != z:
 						k.zurueckziehen()
 				await warte(0.1)
+				for k: Zombie in b.regie.lebend.duplicate():   # inzwischen kann die Welle einen neuen geschickt haben
+					if is_instance_valid(k) and k != z:
+						k.zurueckziehen()
 				w.takt = Endbilder.SPLITTER_TREFFER * 2 - 1
 				var leben := z.leben
 				Sonderschuss.nach(w, true, auge, vorn)
