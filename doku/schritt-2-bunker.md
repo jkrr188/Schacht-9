@@ -127,7 +127,7 @@ Punkte in `kaufen/konto.gd`, das Leben des Spielers in `spieler/gesundheit.gd`.
 ## Leistung
 
 Ziel sind mindestens 100 fps in 2560 × 1440 auf einer RTX 4060. Dafür: Verdecker an allen Wänden und Decken (was hinter Wänden
-liegt, wird nicht gezeichnet), Lampen blenden mit dem Abstand aus, nur wenige werfen Schatten, Materialien werden geteilt.
+liegt, wird nicht gezeichnet), Lampen blenden mit dem Abstand aus, nur die nächsten werfen Schatten (`Lichtregie`), Materialien werden geteilt.
 Die Grafikstufen (F2, `kern/grafik.gd`) schalten ab: Ultra alles, Hoch ohne SSIL und mit halb aufgelöster globaler
 Beleuchtung, Mittel ohne SDFGI, Leistung zusätzlich ohne Schatten, SSR und SSAO und mit FSR 2.
 

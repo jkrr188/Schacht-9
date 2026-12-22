@@ -28,7 +28,7 @@ const NAMEN := {
 	"waffe_weiter": "Nächste Waffe", "waffe_zurueck": "Vorige Waffe", "waffe_1": "Waffe 1", "waffe_2": "Waffe 2",
 	"waffe_3": "Waffe 3", "benutzen": "Benutzen · Korb hoch", "korb_runter": "Förderkorb runter",
 	"lehne_l": "Zielen · links lehnen", "lehne_r": "Zielen · rechts lehnen",
-	"lampe": "Kopflampe (Geisterschicht)",
+	"lampe": "Kopflampe",
 	"drohne": "Schulterdrohne: Angriffsbefehl (Anzug Mark III)",
 	"blocken": "Armschild: halten zum Blocken (Anzug ab Mark II)",
 	"kuppel": "Schildkuppel: halten (Anzug Mark IV)",

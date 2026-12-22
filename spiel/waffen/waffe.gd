@@ -456,7 +456,8 @@ func _process(delta: float) -> void:
 		l.visible = unten < 0.5
 	_laser_aktualisieren(delta)
 	var ziel_fov := lerpf(FOV_HUEFTE, werte.fov_visier, ease(zielen, -2.0))
-	kamera.fov = lerpf(kamera.fov, ziel_fov + spieler.fov_zusatz(), 1.0 - exp(-delta * 18.0))
+	# Optik.eng/weit: Die Linse der Helmkamera vergrößert die Mitte, die Kamera schaut darum entsprechend weiter
+	kamera.fov = Optik.weit(lerpf(Optik.eng(kamera.fov), ziel_fov + spieler.fov_zusatz(), 1.0 - exp(-delta * 18.0)))
 
 
 ## Salvenabzug: feuert den nächsten Schuss der Salve, sobald die Waffe wieder kann; nach dem letzten kurz Pause.

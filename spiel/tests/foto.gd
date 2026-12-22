@@ -81,6 +81,7 @@ extends SceneTree
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
 func _init() -> void:
+	Lichtregie.unruhe_an = false   # kein zufälliges Zucken der Lampen im Foto
 	Grubengrusel.an = false   # nichts Gewürfeltes im Foto (Lauernde, Schreckmomente, Ereignisse nur auf Wunsch)
 	var argumente := OS.get_cmdline_user_args()
 	var ordner := argumente[0] if argumente.size() > 0 else "/tmp"

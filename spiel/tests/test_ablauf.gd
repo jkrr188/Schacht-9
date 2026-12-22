@@ -30,6 +30,7 @@ func _alle() -> void:
 	Sprache.setze("de")   # die Tests prüfen deutsche Texte, egal was Joni eingestellt hat
 	Steuerung.herausforderungen = Herausforderungen.new()
 	Steuerung.ausruestung = {}
+	Lichtregie.unruhe_an = false   # zuckende Lampen würfeln: nur in teste_lichtregie an
 	Grubengrusel.an = false   # Lauernde, Schreckmomente und Ereignisse würfeln: Hier löst sie nur teste_grusel gezielt aus
 	Schichtwerk.funde_an = false   # Rohkristalle von Zombies würfeln: teste_schicht legt sie gezielt
 	# Nur einen Teil laufen lassen (nach einem roten Lauf): … --script res://tests/test_ablauf.gd -- nur=run_ostweg,geisterschicht
@@ -320,6 +321,7 @@ func teste_bunker() -> void:
 	await teste_strom(b)
 	await teste_chor(b)
 	await teste_lichtblick(b)
+	await teste_lichtregie(b)
 	await teste_raumschlaf(b)
 	await teste_lampenschlaeger(b)
 	await teste_verstecken(b)
@@ -1242,15 +1244,19 @@ func teste_grusel(b: Bunker) -> void:
 	pruefe(await warte_bis(func(): return not is_instance_id_valid(wasser_id), Grusel.WASSER_DAUER + 10.0), "nach einer Weile läuft es wieder ab")
 	Engine.time_scale = 1.0
 	pruefe(sp.tempo_faktor == 1.0, "danach läuft man wieder normal")
-	# --- Grubenlampe: die einfache Lampe zur Marke, das Anzugmodul macht sie stärker ---
+	# --- Grubenlampe: die einfache Lampe vom Start, zur Marke brennt sie voll, das Anzugmodul macht sie stärker ---
 	sp.kopflampe.queue_free()
 	sp.kopflampe = null
 	await warte(0.1)
-	pruefe(sp.grubenlampe_nehmen() and sp.kopflampe.einfach and not sp.kopflampe.mit_akku, "zur Marke gibt es eine Grubenlampe ohne Akku")
+	pruefe(sp.grubenlampe_nehmen() and sp.kopflampe.einfach and not sp.kopflampe.mit_akku, "die Grubenlampe hat keinen Akku")
 	pruefe(is_equal_approx(sp.kopflampe.licht.spot_range, Kopflampe.REICHWEITE * float(Kopflampe.GRUBENLAMPE.reichweite)), "sie leuchtet nicht so weit wie die Kopflampe")
 	pruefe(not sp.grubenlampe_nehmen(), "eine zweite gibt es nicht")
+	pruefe(sp.kopflampe.voll_machen() and is_equal_approx(sp.kopflampe.licht.spot_range, Kopflampe.REICHWEITE) and not sp.kopflampe.voll_machen(), "zur ersten Marke brennt sie voll")
 	sp.kopflampe_anlegen()
 	pruefe(sp.kopflampe.stufe == 1 and sp.kopflampe.licht.spot_range > Kopflampe.REICHWEITE, "das Anzugmodul rüstet sie auf")
+	sp.kopflampe.einfach = true
+	sp.kopflampe.aufruesten()
+	pruefe(not sp.kopflampe.voll_machen(), "mit Anzugmodul bringt die Marke keine neue Lampe")
 	# --- Strom-Show: Station für Station ---
 	var unten := {}
 	for raum: Dictionary in BunkerPlan.RAEUME:
@@ -2181,6 +2187,19 @@ func teste_quest(b: Bunker) -> void:
 	pruefe(b.hud._ende.visible and b.hud._ende_titel.text == "Die Grube schweigt" and b.hud._ende_text.text.contains(Questwerk.SIEG_TEXT), "das Endbild zeigt den Sieg")
 	var stoff: StandardMaterial3D = b.anker.get("mutterader_stoff")
 	pruefe(stoff != null and stoff.emission_energy_multiplier < 1.0, "die Mutterader ist erloschen (%.2f)" % (stoff.emission_energy_multiplier if stoff else -1.0))
+
+
+## Nur Lichtregie, Kopflampe und Strom, mit eigenem Bunker (… -- nur=lichtregie_allein).
+func teste_lichtregie_allein() -> void:
+	Steuerung.frei = false
+	change_scene_to_file("res://maps/bunker/bunker.tscn")
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	b.regie.set_physics_process(false)
+	b.licht.strom_an()
+	await warte(6.0)
+	await teste_lichtregie(b)
+	await teste_kopflampe_und_schild(b)
 
 
 ## Nur der Grusel, mit eigenem Bunker (… -- nur=grusel_allein).
@@ -4930,6 +4949,67 @@ func teste_lichtblick(b: Bunker) -> void:
 	sp.reset_physics_interpolation()
 
 
+## Lichtregie: jeder trägt vom Start weg eine Grubenlampe, die nächsten Lampen werfen Schatten (je Grafikstufe verschieden
+## viele), bei einem Boss bricht das Licht ringsum ein und kommt wieder, dabei reißt das Bild der Helmkamera.
+func teste_lichtregie(b: Bunker) -> void:
+	var sp := b.spieler
+	var r := b.lichtregie
+	var stufe := Steuerung.grafik_stufe
+	pruefe(sp.kopflampe != null and sp.kopflampe.einfach and not sp.kopflampe.mit_akku, "jeder hat vom Start weg eine Grubenlampe am Helm")
+	pruefe(sp.get_node_or_null("Bodennebel") is Bodennebel, "am Boden steht Dunst")
+	sp.global_position = Vector3(0, 0.05, 10.0)
+	sp.reset_physics_interpolation()
+	Steuerung.grafik_stufe = Grafik.ULTRA
+	await warte(1.2)
+	var werfer := r._werfer.keys()
+	var plaetze: int = Lichtstimmung.SCHATTEN_PLAETZE[Grafik.ULTRA]
+	pruefe(r.schatten() > 0 and r.schatten() <= plaetze, "Lampen in der Nähe werfen Schatten (%d von höchstens %d)" % [r.schatten(), plaetze])
+	pruefe(werfer.all(func(id: int) -> bool:
+		var l := instance_from_id(id) as Light3D
+		return l.shadow_enabled and l.shadow_opacity > 0.5 and not l.is_in_group(Grafik.GRUPPE_SCHATTEN)), "ihr Schatten ist eingeblendet")
+	Steuerung.grafik_stufe = Grafik.LEISTUNG
+	await warte(1.0)
+	pruefe(r.schatten() == 0 and werfer.all(func(id: int) -> bool: return not (instance_from_id(id) as Light3D).shadow_enabled), "auf „Leistung“ wirft keine mehr")
+	Steuerung.grafik_stufe = stufe
+	# Boss: das Licht bricht ein, das Bild reißt, danach ist alles wie vorher
+	if b.licht.strom:
+		Lichtregie.unruhe_an = true
+		var leben := sp.gesundheit.wert
+		sp.gesundheit.wert = 1.0e6
+		pruefe(b.regie.boss_rufen("grubenvogt", sp.global_position + Vector3(0, 0, -7.0)), "ein Boss kommt")
+		var boss := b.regie.boss
+		await warte(0.4)
+		var dunkel := 0
+		var lampen: Dictionary = r._unruhig.duplicate()
+		for id: int in lampen:
+			if (instance_from_id(id) as Light3D).light_energy < float(lampen[id].energie) * 0.5:
+				dunkel += 1
+		pruefe(dunkel > 0, "erscheint ein Boss, bricht das Licht ringsum ein (%d Lampen)" % dunkel)
+		pruefe(b.hud.linse.stoerung > 0.2, "das Bild der Helmkamera reißt")
+		await warte(Lichtstimmung.EINBRUCH_DAUER + 0.4)
+		pruefe(not r._unruhig.is_empty() and r._unruhig.values().all(func(e: Dictionary) -> bool:
+			return (e.ort as Vector3).distance_to(boss.global_position) < Lichtstimmung.UNRUHE_BOSS + 3.0), "danach zucken nur noch die Lampen um den Boss (%d)" % r._unruhig.size())
+		for z: Variant in b.regie.lebend.duplicate():
+			if is_instance_valid(z):
+				(z as Zombie).zurueckziehen()
+		b.regie.boss = null
+		await warte(1.5)
+		pruefe(r._unruhig.is_empty() and b.hud.linse.stoerung < 0.05, "ohne ihn ist wieder Ruhe")
+		Lichtregie.unruhe_an = false
+		sp.gesundheit.wert = leben
+		var fest := lampen.keys().filter(func(id: int) -> bool: return lampen[id].has("rest") and not lampen[id].get("flackert", false) and not lampen[id].get("kaputt", false))
+		pruefe(fest.all(func(id: int) -> bool: return is_equal_approx((instance_from_id(id) as Light3D).light_energy, float(lampen[id].energie) * b.licht.netz_faktor)),
+			"alle Lampen brennen wieder wie vorher")
+	# Stufe „Bodycam“: Die Kamera federt beim Laufen, der Blick bleibt, wo er war
+	var kamera := Einstellungen.helmkamera
+	Einstellungen.helmkamera = Einstellungen.KAMERA_BODYCAM
+	Input.action_press("vor")
+	await warte(0.8)
+	pruefe(sp._atem > 0.0 and absf(sp.kamera.rotation_degrees.z) < 8.0, "als Bodycam federt die Kamera mit (%.2f°)" % sp.kamera.rotation_degrees.z)
+	Input.action_release("vor")
+	Einstellungen.helmkamera = kamera
+
+
 ## Raumschlaf (maps/bunker/raumschlaf.gd): Bereiche, die mehr als einen Schritt vom Spieler weg sind, schlafen. Ihre
 ## Einrichtung ist unsichtbar und angehalten, ihre Lampen bleiben aus, die Raumhülle steht. Zombies dort laufen weiter.
 ## Headless meldet kein Raum-Melder „zu sehen“, also zählt nur der Abstand.
@@ -5138,12 +5218,12 @@ func teste_verstecken(b: Bunker) -> void:
 	sp.global_position = BunkerPlan.strecken(Vector3(5.0, 0.05, 6.0))
 	sp.reset_physics_interpolation()
 	await warte(0.4)
-	var hell := sp.tarnung.licht
+	var hell := sp.tarnung.umgebungslicht   # ohne die Lampe am eigenen Helm
 	var s_hell := sp.tarnung.sichtbarkeit
 	sp.global_position = BunkerPlan.strecken(Vector3(-30.9, 0.05, 10.9))
 	sp.reset_physics_interpolation()
 	await warte(0.4)
-	pruefe(hell > 0.5 and sp.tarnung.licht < hell * 0.2, "Schachthalle hell, Ecke in der Brecherhalle dunkel (%.2f / %.2f)" % [hell, sp.tarnung.licht])
+	pruefe(hell > 0.5 and sp.tarnung.umgebungslicht < hell * 0.2, "Schachthalle hell, Ecke in der Brecherhalle dunkel (%.2f / %.2f)" % [hell, sp.tarnung.umgebungslicht])
 	pruefe(sp.tarnung.sichtbarkeit < s_hell, "im Dunkeln ist der Spieler schlechter zu sehen")
 	# Lichtmesser: eigene Lampe weit außerhalb des Bunkers, eine Wand wirft Schatten
 	var lampe := OmniLight3D.new()
@@ -6306,7 +6386,7 @@ func teste_kopflampe_und_schild(b: Bunker) -> void:
 		haende = h
 	# Kopflampe: ein fünfter Platz (wie aus dem Skilltree), dann einbauen
 	sp.anzug.plaetze += 1
-	pruefe(sp.kopflampe == null, "ohne Modul keine Kopflampe")
+	pruefe(sp.kopflampe != null and sp.kopflampe.stufe == 0, "ohne Modul nur die Grubenlampe vom Start")
 	sp.modul_einsetzen("kopflampe")
 	var lampe := sp.kopflampe
 	pruefe(lampe != null and lampe.stufe == 1 and not lampe.mit_akku and lampe.an, "Kopflampe brennt am Helm, ohne Akku")

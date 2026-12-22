@@ -43,6 +43,9 @@ func _ready() -> void:
 	if not lampe.is_inside_tree():
 		sp.add_child(lampe)
 	sp.kopflampe = lampe
+	var dunst := sp.get_node_or_null("Bodennebel") as Bodennebel
+	if dunst:
+		dunst.staerke = 1.6
 	for s in get_tree().get_nodes_in_group(Spuk.GRUPPE):
 		(s as Spuk).pausen = Geisterschicht.SPUK_PAUSEN
 	bunker.licht.strom_ist_an.connect(_strom_da)

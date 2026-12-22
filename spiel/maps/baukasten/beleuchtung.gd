@@ -26,8 +26,8 @@ var stimmung := false
 ## sonst nach dem Abstand vom Generator). Die Kristallgrube schaltet so Station für Station (grusel/grubengrusel.gd).
 var verzug_fuer := Callable()
 
-var _netz: Array[Dictionary] = []        ## {licht, stoff, energie, stoff_energie, ort}
-var _notlicht: Array[Dictionary] = []    ## {licht, stoff, energie}
+var _netz: Array[Dictionary] = []        ## {licht, stoff, energie, stoff_energie, ort, rest}
+var _notlicht: Array[Dictionary] = []    ## {licht, stoff, energie, ort}
 var _flackern: Array[Dictionary] = []    ## {licht, stoff, energie, stoff_energie, zeit}
 var _drehen: Array[Node3D] = []
 var _akku: Array[Dictionary] = []        ## Akku-Lampen: {licht, energie, art} (art: scheinwerfer, schacht)
@@ -107,7 +107,7 @@ func notlampe(ort: Vector3, normale: Vector3, flackert := false, energie := 1.6)
 	Bau.ausblenden(licht)
 	licht.light_cull_mask = bau.ebene | ALLGEMEIN
 	bau.wurzel.add_child(licht)
-	_notlicht.append({"licht": licht, "stoff": stoff, "energie": energie})
+	_notlicht.append({"licht": licht, "stoff": stoff, "energie": energie, "ort": ort})
 	if flackert:
 		_flackern.append({"licht": licht, "stoff": stoff, "energie": energie, "stoff_energie": 4.0, "zeit": 0.3, "immer": true})
 	return licht
@@ -251,6 +251,7 @@ func _stimmen(licht: Light3D, stoff: StandardMaterial3D, ort: Vector3) -> String
 		return ""
 	var los := Lichtstimmung.los(ort) if ort != Vector3.INF else ""
 	licht.light_energy *= Lichtstimmung.HELL
+	licht.light_color = licht.light_color * Lichtstimmung.ton(ort)
 	if licht is OmniLight3D:
 		var o := licht as OmniLight3D
 		o.omni_range *= Lichtstimmung.REICHWEITE
@@ -259,6 +260,8 @@ func _stimmen(licht: Light3D, stoff: StandardMaterial3D, ort: Vector3) -> String
 		var s := licht as SpotLight3D
 		s.spot_range *= Lichtstimmung.REICHWEITE
 		s.spot_attenuation = maxf(s.spot_attenuation, Lichtstimmung.ABFALL)
+	if stoff:
+		stoff.emission = stoff.emission * Lichtstimmung.ton(ort)
 	if los == "matt":
 		licht.light_energy *= Lichtstimmung.MATT_HELL
 		licht.light_color = licht.light_color * Lichtstimmung.MATT_FARBE
@@ -293,6 +296,27 @@ func lampe_bei(ort: Vector3, weite: float) -> Light3D:
 			naechst = d
 			beste = l
 	return beste
+
+
+## Lampen (Netz und Notlicht) im Umkreis, die gerade wirklich leuchten: ihre Einträge {licht, ort, …}, ohne Fülllicht und
+## ohne schlafende oder ausgeblendete Bereiche. Für die Lichtregie (Schatten, Flackern bei Bossen).
+func leuchtende(ort: Vector3, weite: float) -> Array[Dictionary]:
+	var liste: Array[Dictionary] = []
+	var quadrat := weite * weite
+	for lampen: Array[Dictionary] in [_netz, _notlicht]:
+		for e in lampen:
+			if (e.ort as Vector3).distance_squared_to(ort) > quadrat or not is_instance_valid(e.licht):
+				continue
+			var l: Light3D = e.licht
+			if l.is_visible_in_tree() and not l.has_meta("fuell"):
+				liste.append(e)
+	return liste
+
+
+## Eine Lampe am Netz zucken lassen (anteil ihrer Helligkeit, 1 = wieder normal). Aus und kaputt bleibt aus.
+func zucken(e: Dictionary, anteil: float) -> void:
+	if e.has("rest") and strom and not e.get("kaputt", false) and not e.get("aus", false):
+		_setze(e, anteil)
 
 
 ## Schlägt eine Lampe kaputt: aus, bleibt aus (auch beim Einschalten des Stroms), flackert nicht mehr.

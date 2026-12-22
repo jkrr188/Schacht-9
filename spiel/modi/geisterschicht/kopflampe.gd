@@ -6,6 +6,9 @@ extends Node3D
 ## Zombies sehen das Licht: Mit brennender Lampe ist man auch im Dunkeln weithin zu sehen (Spieler.eigenlicht).
 ## Kommt ein Zombie nah, zuckt die Lampe – eine Warnung, wenn man ihn nicht sieht (Geisterschicht.flacker_rate).
 ## Leuchtet nur den eigenen Bereich und die Nachbarn aus (Geisterschicht.lampen_ebenen); Schatten wie die Lampen der Map.
+## Mit Schatten wirft sie das Bild ihres alten Reflektors (KEGEL_BILD: heller Fleck, Hof, breiter schwacher Saum), ohne
+## (Stufe „Leistung“, dort kann Godot kein Bild werfen) einen schlichten engeren Kegel. Was sie trifft, wirft Licht zurück
+## in den Raum (rueck): Dicht vor einer Wand wird es ringsum heller.
 ## Hängt am Spieler, damit der Lichtmesser sie nicht als fremde Lampe zählt; die Werte rechnet Geisterschicht.
 ## Auch als Anzugmodul (Anzugstation, Spieler.kopflampe_anlegen): Dann hat sie keinen Akku (mit_akku = false), schaltet nur,
 ## und ihr Licht verrät einen trotzdem. Das Modul macht eine Lampe der Geisterschicht stärker (aufruesten: heller, weiter,
@@ -23,20 +26,33 @@ const FARBE := Color(1.0, 0.92, 0.78)
 const TAKT := 0.25                 ## so oft werden Bereich und nächster Zombie neu bestimmt
 ## Anzugmodul: so viel stärker brennt die Lampe (Energie, Reichweite, Winkel in Grad) und so viel weniger zehrt sie
 const AUFGERUESTET := {"energie": 1.35, "reichweite": 1.3, "winkel": 7.0, "verbrauch": 0.5}
-## Grubenlampe zur Schichtmarke (Spieler.grubenlampe_nehmen): die einfache Lampe, schwächer und enger
+## Grubenlampe (Spieler.grubenlampe_nehmen, vom Start weg am Helm): die einfache Lampe, schwächer und enger, bis man eine
+## Schichtmarke nimmt (voll) oder das Anzugmodul einbaut
 const GRUBENLAMPE := {"energie": 0.8, "reichweite": 0.75, "winkel": -3.0}
+## Kegel mit Bild: So viel weiter ist er offen (der Rand des Bildes ist nur ein schwacher Saum) und so viel mehr Energie
+## bekommt er (das Bild schluckt das meiste davon).
+const KEGEL_BILD := preload("res://assets/licht/lampenkegel.png")
+const KEGEL_WEITER := 1.6
+const KEGEL_ENERGIE := 1.9
+const STREU := 0.38                ## Licht auf Hände und Waffe (der Kegel selbst trifft sie nicht)
+const RUECK_TAKT := 0.05           ## so oft sucht sie, was sie gerade anstrahlt
+const RUECK_HELL := 0.045          ## Anteil ihrer Energie, den eine angestrahlte Fläche zurückwirft
+const RUECK_WEITE := 7.0           ## so weit reicht dieses Licht
 
 var spieler: Spieler
 var akku := Geisterschicht.AKKU_VOLL
 var an := true
 var mit_akku := true               ## Geisterschicht: Akku und Kurbel; als Anzugmodul im normalen Spiel ohne
 var stufe := 0                     ## 1 = mit Anzugmodul (aufruesten)
-var einfach := false               ## Grubenlampe zur Schichtmarke: schwächer, bis das Anzugmodul sie aufrüstet
+var einfach := false               ## Grubenlampe: schwächer, bis die erste Marke oder das Anzugmodul sie besser macht
 var energie := ENERGIE
+var winkel := WINKEL               ## halber Öffnungswinkel, in dem sie wirklich hell ist (Lauernde wachen darin auf)
+var fern := Vector2.ONE            ## Ausbau des Moduls (Modulausbau): mal Energie, mal Reichweite
 var kurbelt := false
 var stoerung := 0.0                ## Sekunden, die die Lampe noch aussetzt (Spuk)
 var licht: SpotLight3D
 var streu: OmniLight3D             ## schwaches Licht auf Hände und Waffe
+var rueck: OmniLight3D             ## Licht, das die angestrahlte Fläche in den Raum zurückwirft
 var naechster := INF               ## Abstand des nächsten Zombies (m)
 var bereich := -1
 
@@ -45,6 +61,11 @@ var _zuck := 0.0
 var _zuck_wert := 1.0
 var _laerm := 0.0
 var _takt := 0.0
+var _rueck_takt := 0.0
+var _rueck_ziel := Vector3.ZERO
+var _rueck_hell := 0.0             ## Anteil 0 … 1 nach dem Abstand der Fläche (weich nachgeführt)
+var _rueck_soll := 0.0
+var _mit_bild := false
 var _surren: AudioStreamPlayer
 var _klick: AudioStreamPlayer
 var _zufall := RandomNumberGenerator.new()
@@ -67,21 +88,34 @@ func _ready() -> void:
 	licht.spot_attenuation = 0.9
 	licht.light_size = 0.04
 	licht.light_specular = 0.6
-	licht.light_volumetric_fog_energy = 1.4
+	licht.light_volumetric_fog_energy = 0.7
 	licht.shadow_bias = 0.04
 	licht.shadow_normal_bias = 1.2
 	licht.shadow_caster_mask = 0xFFFFF & ~(1 | 2)   # Waffe und Effekte vor dem Auge werfen keinen Schatten in den Raum
 	licht.shadow_enabled = Steuerung.grafik_stufe <= Grafik.MITTEL
+	licht.light_cull_mask = 0xFFFFF & ~2   # nicht auf die Waffe dicht vor dem Auge, die überstrahlt sonst (dafür: streu)
+	licht.light_bake_mode = Light3D.BAKE_DISABLED   # ihr Rückwurf kommt von rueck; die Lichtsonden hinkten dem Blick hinterher
 	licht.add_to_group(Grafik.GRUPPE_SCHATTEN)
 	add_child(licht)
+	rueck = OmniLight3D.new()
+	rueck.top_level = true
+	rueck.light_color = FARBE
+	rueck.light_energy = 0.0
+	rueck.omni_range = RUECK_WEITE
+	rueck.omni_attenuation = 1.1
+	rueck.light_specular = 0.0
+	rueck.light_volumetric_fog_energy = 0.0
+	rueck.light_bake_mode = Light3D.BAKE_DISABLED
+	rueck.visible = false
+	add_child(rueck)
 	streu = OmniLight3D.new()
 	streu.light_color = FARBE
-	streu.light_energy = 0.4
+	streu.light_energy = STREU
 	streu.omni_range = 2.2
 	streu.light_specular = 0.2
 	streu.light_volumetric_fog_energy = 0.0
 	streu.light_cull_mask = 2   # nur Hände und Waffe
-	streu.position = Vector3(0, -0.15, -0.3)
+	streu.position = Vector3(-0.12, 0.05, -0.25)
 	add_child(streu)
 	_surren = AudioStreamPlayer.new()
 	_surren.stream = Kleinklang.kurbel()
@@ -91,8 +125,7 @@ func _ready() -> void:
 	_klick.stream = Kleinklang.knack()
 	_klick.volume_db = -12.0
 	add_child(_klick)
-	if stufe > 0 or einfach:
-		_staerke_setzen()
+	_staerke_setzen()
 	if spieler:
 		_bereich_pruefen()
 		_folgen(1.0)
@@ -143,6 +176,8 @@ func tick(delta: float, taste: bool) -> void:
 		_takt = TAKT
 		naechster = _naechster_zombie()
 		_bereich_pruefen()
+		if licht.shadow_enabled != _mit_bild:   # Grafikstufe gewechselt
+			_staerke_setzen()
 	# Flackern: kurze Einbrüche, häufiger bei schwachem Akku und wenn einer nah ist
 	_zuck -= delta
 	if _zuck <= 0.0:
@@ -153,8 +188,9 @@ func tick(delta: float, taste: bool) -> void:
 	var hell := helligkeit()
 	licht.light_energy = energie * hell
 	licht.visible = hell > 0.01
-	streu.light_energy = 0.4 * hell
+	streu.light_energy = STREU * hell
 	streu.visible = licht.visible
+	_zurueckwerfen(delta, hell)
 	if spieler:
 		spieler.eigenlicht = Geisterschicht.eigenlicht(an and stoerung <= 0.0, akku)
 		spieler.anzug.lampe_an = licht.visible
@@ -182,15 +218,66 @@ func schalten() -> void:
 ## Anzugmodul eingebaut: heller, weiter, breiter, und in der Geisterschicht hält der Akku doppelt so lange.
 func aufruesten() -> void:
 	stufe = 1
+	einfach = false
 	if licht:
 		_staerke_setzen()
 
 
+## Ausbau des Moduls (Fernlicht, Brennstrahl): so viel heller und weiter als das Modul allein; 1, 1 = ohne.
+func fernlicht(heller: float, weiter: float) -> void:
+	fern = Vector2(heller, weiter)
+	aufruesten()
+
+
 func _staerke_setzen() -> void:
 	var a := AUFGERUESTET if stufe > 0 else (GRUBENLAMPE if einfach else {"energie": 1.0, "reichweite": 1.0, "winkel": 0.0})
-	energie = ENERGIE * float(a["energie"])
-	licht.spot_range = REICHWEITE * float(a["reichweite"])
-	licht.spot_angle = WINKEL + float(a["winkel"])
+	energie = ENERGIE * float(a["energie"]) * fern.x
+	licht.spot_range = REICHWEITE * float(a["reichweite"]) * fern.y
+	winkel = WINKEL + float(a["winkel"])
+	licht.spot_angle = winkel
+	_mit_bild = licht.shadow_enabled
+	licht.light_projector = KEGEL_BILD if _mit_bild else null
+	if _mit_bild:
+		energie *= KEGEL_ENERGIE
+		licht.spot_angle = winkel * KEGEL_WEITER
+	licht.spot_angle_attenuation = 3.0 if _mit_bild else 0.8
+
+
+## Grubenlampe durch die volle Lampe ersetzen (erste Schichtmarke). false, wenn sie schon voll ist.
+func voll_machen() -> bool:
+	if not einfach:
+		return false
+	einfach = false
+	if licht:
+		_staerke_setzen()
+	return true
+
+
+## Die angestrahlte Fläche leuchtet zurück in den Raum: ein weiches Licht kurz vor der Stelle, die der Kegel trifft.
+## Nah vor der Wand ist es am hellsten. Es bleibt im Bereich der getroffenen Stelle, sonst schiene es durch Wände.
+func _zurueckwerfen(delta: float, hell: float) -> void:
+	_rueck_takt -= delta
+	if _rueck_takt <= 0.0 and hell > 0.01 and licht.is_inside_tree():
+		_rueck_takt = RUECK_TAKT
+		var von := licht.global_position
+		var vorn := -licht.global_basis.z
+		var frage := PhysicsRayQueryParameters3D.create(von, von + vorn * licht.spot_range, 1)
+		var fund := licht.get_world_3d().direct_space_state.intersect_ray(frage)
+		if fund.is_empty():
+			_rueck_soll = 0.0
+		else:
+			var weit := von.distance_to(fund.position)
+			var ort: Vector3 = fund.position - vorn * minf(0.5, weit * 0.4) + (fund.normal as Vector3) * 0.15
+			_rueck_ziel = ort if _rueck_hell < 0.02 else _rueck_ziel.lerp(ort, 0.4)
+			_rueck_soll = pow(1.0 - weit / licht.spot_range, 1.5)
+			var ebene := Bunker.ebene_bei(ort) if spieler and spieler.get_parent() is Bunker else 0
+			rueck.light_cull_mask = (ebene | Beleuchtung.ALLGEMEIN) if ebene != 0 else licht.light_cull_mask
+	_rueck_hell = lerpf(_rueck_hell, _rueck_soll, 1.0 - exp(-10.0 * delta))
+	rueck.global_position = _rueck_ziel
+	rueck.light_color = licht.light_color   # bunt gestellt oder Brennstrahl: Hände und Raum bekommen dieselbe Farbe
+	streu.light_color = licht.light_color
+	rueck.light_energy = energie * RUECK_HELL * hell * _rueck_hell
+	rueck.visible = licht.visible and rueck.light_energy > 0.01
 
 
 func kurbeln(ja: bool) -> void:
@@ -230,7 +317,7 @@ func _bereich_pruefen() -> void:
 	if b < 0 or b == bereich:
 		return
 	bereich = b
-	licht.light_cull_mask = Geisterschicht.lampen_ebenen(b) | Beleuchtung.ALLGEMEIN
+	licht.light_cull_mask = (Geisterschicht.lampen_ebenen(b) | Beleuchtung.ALLGEMEIN) & ~2
 
 
 func _naechster_zombie() -> float:

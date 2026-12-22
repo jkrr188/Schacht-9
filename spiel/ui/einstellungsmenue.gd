@@ -15,6 +15,7 @@ var werte := {}                  ## Name → Label rechts neben dem Regler
 var stufen: Array[Button] = []   ## Grafikstufen
 var grenzen: Array[Button] = []  ## Bildratengrenze
 var aufloesungen: Array[Button] = []  ## 3D-Auflösung (Grafik.AUFLOESUNGEN)
+var kameras: Array[Button] = []  ## Helmkamera (Einstellungen.KAMERAS)
 var schalter := {}               ## Name → Button (umkehren, zielhilfe, vollbild, vsync, messwerte)
 var sprachen: Array[Button] = [] ## Deutsch / English (Sprache.SPRACHEN)
 var zurueck: Button
@@ -58,7 +59,6 @@ func _ready() -> void:
 	_regler(links, "pad", "Gamepad-Blick", Steuerung.PAD_STUFE_MIN, Steuerung.PAD_STUFE_MAX, 0.05, Steuerung.pad_stufe, _pad)
 	_regler(links, "sichtfeld", "Sichtfeld", Einstellungen.SICHTFELD_MIN, Einstellungen.SICHTFELD_MAX, 1.0,
 		roundf(Einstellungen.sichtfeld), _sichtfeld)
-	_schalter(links,"bodycam","Helmet cam (vignette, grain)" if Sprache.englisch() else "Helmkamera (Rand, Rauschen)",Einstellungen.bodycam,_bodycam)
 	_schalter(links, "visierrand", "Visier-Rand des Anzugs (ab Mark II)", Einstellungen.visier, _visierrand)
 	_schalter(links, "umkehren", "Blick umkehren (hoch und runter)", Steuerung.blick_umkehren, _umkehren)
 	_schalter(links, "zielhilfe", "Zielhilfe am Gamepad (Blick über Gegnern ruhiger)", Steuerung.zielhilfe, _zielhilfe)
@@ -83,6 +83,10 @@ func _ready() -> void:
 		namen.append("Aus" if g == 0 else str(g))
 	grenzen = _wahl(rechts, namen, Einstellungen.GRENZEN.find(Einstellungen.bildrate), _grenze, 82)
 	rechts.add_child(UiStil.abstand(6 * _k))
+	rechts.add_child(_text("Kamera am Helm", 18, Color(KNOCHEN, 0.6)))
+	kameras = _wahl(rechts, Einstellungen.KAMERAS, Einstellungen.helmkamera, _helmkamera, 150)
+	rechts.add_child(UiStil.abstand(6 * _k))
+	_schalter(rechts, "wischen", "Bewegungsunschärfe beim Umsehen", Einstellungen.wischen, _wischen)
 	_schalter(rechts, "vollbild", "Vollbild", Einstellungen.vollbild, _vollbild)
 	_schalter(rechts, "vsync", "VSync (kein Zerreißen, etwas mehr Verzögerung)", Einstellungen.vsync, _vsync)
 	_schalter(rechts, "messwerte", "Messwerte neben der Bildrate (F4)", Steuerung.messwerte, _messwerte)
@@ -164,7 +168,8 @@ func zuruecksetzen() -> void:
 	Steuerung.setze_maus_stufe(1.0)
 	Steuerung.setze_visier_faktor(0.7)
 	Steuerung.setze_pad_stufe(1.0)
-	Einstellungen.bodycam = true
+	Einstellungen.setze_helmkamera(Einstellungen.KAMERA_HELM)
+	Einstellungen.wischen = true
 	Einstellungen.visier = true
 	Steuerung.blick_umkehren = false
 	Steuerung.zielhilfe = true
@@ -204,8 +209,14 @@ func _visierrand(an: bool) -> void:
 	_geaendert = true
 
 
-func _bodycam(an: bool) -> void:
-	Einstellungen.bodycam = an
+func _helmkamera(i: int) -> void:
+	Einstellungen.setze_helmkamera(i)
+	_geaendert = true
+	_zeigen()
+
+
+func _wischen(an: bool) -> void:
+	Einstellungen.wischen = an
 	_geaendert = true
 
 
@@ -297,7 +308,9 @@ func _zeigen() -> void:
 		grenzen[i].set_pressed_no_signal(Einstellungen.GRENZEN[i] == Einstellungen.bildrate)
 	for i in aufloesungen.size():
 		aufloesungen[i].set_pressed_no_signal(is_equal_approx(Grafik.AUFLOESUNGEN[i], Einstellungen.aufloesung))
-	(schalter.bodycam as Button).set_pressed_no_signal(Einstellungen.bodycam)
+	for i in kameras.size():
+		kameras[i].set_pressed_no_signal(i == Einstellungen.helmkamera)
+	(schalter.wischen as Button).set_pressed_no_signal(Einstellungen.wischen)
 	(schalter.visierrand as Button).set_pressed_no_signal(Einstellungen.visier)
 	(schalter.umkehren as Button).set_pressed_no_signal(Steuerung.blick_umkehren)
 	(schalter.zielhilfe as Button).set_pressed_no_signal(Steuerung.zielhilfe)

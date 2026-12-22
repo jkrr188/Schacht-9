@@ -33,7 +33,8 @@ const ANSICHTEN := {
 
 ## Was kosten=1 an jedem Blickpunkt abschaltet oder ersetzt (Name → Art), siehe _variante.
 const VARIANTEN := ["ohne SDFGI", "ohne SSIL", "ohne SSR", "ohne SSAO", "ohne Nebel", "ohne Glow", "ohne Schatten",
-	"Schatten weich niedrig", "ohne MSAA (nur SMAA)", "TAA statt MSAA+SMAA", "3D 90 % (FSR 1)", "3D 80 % (FSR 1)"]
+	"Schatten weich niedrig", "ohne MSAA (nur SMAA)", "TAA statt MSAA+SMAA", "3D 90 % (FSR 1)", "3D 80 % (FSR 1)",
+	"ohne Helmkamera-Linse", "ohne Zusatzschatten", "ohne Bodennebel"]
 
 
 func _init() -> void:
@@ -76,6 +77,8 @@ func _init() -> void:
 		RenderingServer.get_current_rendering_driver_name(), ladezeit])
 	Grafik.wie_frueher = wahl.has("alt")
 	Grafik.aufloesung = float(wahl.get("aufloesung", "1.0"))
+	Einstellungen.helmkamera = Einstellungen.KAMERA_HELM   # Werkseinstellung, egal was gespeichert ist
+	Einstellungen.wischen = true
 	var tabelle: Array[String] = []
 	var ersparnis := {}   ## Variante → [Summe GPU, Summe Bild, Anzahl] (kosten=1)
 	for stufe in stufen:
@@ -158,9 +161,11 @@ func _variante(v: String, an: bool) -> void:
 	var welt := get_first_node_in_group(Grafik.GRUPPE_UMGEBUNG) as WorldEnvironment
 	var u := welt.environment
 	if not an:
-		RenderingServer.positional_soft_shadow_filter_set_quality(
-			ProjectSettings.get_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality"))
 		root.use_taa = false
+		Einstellungen.helmkamera = Einstellungen.KAMERA_HELM
+		Einstellungen.wischen = true
+		Lichtregie.schatten_an = true
+		(current_scene as Bunker).spieler.get_node("Bodennebel").process_mode = Node.PROCESS_MODE_INHERIT
 		u.glow_enabled = true
 		Grafik.anwenden(self, Grafik.ULTRA)
 		return
@@ -171,7 +176,16 @@ func _variante(v: String, an: bool) -> void:
 		"ohne SSAO": u.ssao_enabled = false
 		"ohne Nebel": u.volumetric_fog_enabled = false
 		"ohne Glow": u.glow_enabled = false
+		"ohne Helmkamera-Linse":
+			Einstellungen.helmkamera = Einstellungen.KAMERA_AUS
+			Einstellungen.wischen = false
+		"ohne Zusatzschatten": Lichtregie.schatten_an = false
+		"ohne Bodennebel":
+			var nebel := (current_scene as Bunker).spieler.get_node("Bodennebel") as Bodennebel
+			nebel.process_mode = Node.PROCESS_MODE_DISABLED
+			nebel.visible = false
 		"ohne Schatten":
+			Lichtregie.schatten_an = false
 			for l in get_nodes_in_group(Grafik.GRUPPE_SCHATTEN):
 				(l as Light3D).shadow_enabled = false
 		"Schatten weich niedrig":
@@ -188,7 +202,7 @@ func _variante(v: String, an: bool) -> void:
 
 ## Nach einer Variante einschwingen: Wer die globale Beleuchtung oder die Auflösung umstellt, baut SDFGI neu auf.
 func _warten(v: String) -> void:
-	var bilder := 90 if v == "ohne SDFGI" or v.begins_with("3D") else 20
+	var bilder := 90 if v == "ohne SDFGI" or v.begins_with("3D") or v in ["ohne Helmkamera-Linse", "ohne Zusatzschatten", "ohne Schatten"] else 20
 	for i in bilder:
 		await process_frame
 

@@ -147,6 +147,7 @@ func ausloesen() -> void:
 		"schatten":
 			_naechstes = _zeit + _zufall.randf_range(150.0, 300.0) * pausen
 			var b := hoehe / 2.0 - 0.3
+			_bild_reisst()
 			_teil.position.x = -b
 			_teil.visible = true
 			_klang(Kleinklang.schreck(), -8.0, 0.7)
@@ -154,6 +155,7 @@ func ausloesen() -> void:
 			t.tween_callback(func(): _teil.visible = false)
 		"fall":
 			_naechstes = INF
+			_bild_reisst()
 			_teil.visible = true
 			_klang(Kleinklang.blech(), -3.0, 0.7)
 			t.tween_property(_teil, "position:y", 0.95, 0.32).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -167,6 +169,7 @@ func ausloesen() -> void:
 				t.kill()   # ohne Strom oder im abgeschalteten Bereich passiert nichts (sonst schaltete er ihn ein): ein leerer Tween wäre ein Fehler
 				return
 			var y := global_position.y
+			_bild_reisst()
 			_klang(Kleinklang.knack(), 0.0, 0.6)
 			licht.schalten(ebene, y - 1.0, y + hoehe + 1.0, false)
 			t.tween_interval(1.7)
@@ -179,6 +182,7 @@ func ausloesen() -> void:
 			t.tween_callback(_licht.bind(true))
 		"blick":
 			_naechstes = _zeit + _zufall.randf_range(90.0, 180.0) * pausen
+			_bild_reisst()
 			_klang(Kleinklang.schlag(), 0.0, 0.7)
 			t.tween_property(_teil, "position:z", 0.55, 0.06)
 			t.parallel().tween_property(_teil, "rotation:x", 0.2, 0.06)
@@ -202,6 +206,13 @@ func ausloesen() -> void:
 			for w in [0.06, -0.06, 0.04, -0.03, 0.0]:
 				t.tween_property(_teil, "rotation:y", w, 0.06)
 			_klang(Kleinklang.schlag(), -6.0, 1.9)
+
+
+## Bei einem echten Schreck reißt kurz das Bild der Helmkamera.
+func _bild_reisst() -> void:
+	var hud: Hud = bunker.get("hud") if is_instance_valid(bunker) else null
+	if hud != null:
+		hud.linse.stoeren(0.3, 0.25)
 
 
 func _licht(an: bool) -> void:
