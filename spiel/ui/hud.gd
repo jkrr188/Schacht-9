@@ -487,7 +487,10 @@ func hilfe_text() -> String:
 			["schiessen", "schießen"], ["zielen", "zielen"], ["nachladen", "nachladen"], ["nahkampf", "Nahkampf"]]:
 		oben.append([Steuerung.taste(paar[0]), paar[1]])
 	var unten := []
-	for paar: Array in [["benutzen", "benutzen"], ["granate", "Handgranate"], ["kern", "Resonanzkern"]]:
+	var tasten := [["benutzen", "benutzen"], ["granate", "Handgranate"], ["kern", "Resonanzkern"]]
+	if is_instance_valid(_spieler) and is_instance_valid(_spieler.kopflampe):
+		tasten.insert(1, ["lampe", "Lampe"])
+	for paar: Array in tasten:
 		unten.append([Steuerung.taste(paar[0]), paar[1]])
 	if not pad:
 		unten.append([Steuerung.taste("uebersicht"), "Etagenkarte"])
@@ -791,7 +794,7 @@ func _zeichne_kreuz() -> void:
 		sicht *= 0.25
 	if sicht <= 0.01:
 		return
-	var fov := deg_to_rad(waffe.kamera.fov)
+	var fov := deg_to_rad(Optik.eng(waffe.kamera.fov))
 	var abstand := tan(deg_to_rad(waffe.kreuz_grad())) / tan(fov / 2.0) * (_kreuz.size.y / 2.0)
 	abstand = maxf(abstand, 6.0)
 	var farbe := Color(1, 1, 1, 0.85 * sicht)

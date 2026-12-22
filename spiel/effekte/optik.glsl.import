@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://62hha7my3rd1"
+path="res://.godot/imported/optik.glsl-c17b0d63110beccaa8683d23566ed4f4.res"
+
+[deps]
+
+source_file="res://effekte/optik.glsl"
+dest_files=["res://.godot/imported/optik.glsl-c17b0d63110beccaa8683d23566ed4f4.res"]
+
+[params]
+

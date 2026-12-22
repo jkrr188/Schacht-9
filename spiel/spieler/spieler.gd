@@ -40,6 +40,7 @@ const BLICK_WINKEL := 0.55    ## Kaufpunkt gilt als „im Blick“ ab diesem Ska
 
 var kopf: Node3D
 var kamera: Camera3D
+var optik: Optik                  ## Linse der Helmkamera (nur mit Forward+, sonst null)
 var waffe: Waffe                  ## die Waffe in der Hand (aus dem Arsenal)
 var arsenal: Arsenal              ## alle getragenen Waffen (höchstens zwei)
 var nahkampf: Nahkampf            ## Nahkampfwaffe auf V (immer dabei, ab Start das gewählte Stück)
@@ -73,7 +74,7 @@ var rutschen := Rutschen.new()
 var tarnung := Tarnung.new()
 var lichtmesser: Lichtmesser
 var eigenlicht := 0.0             ## Licht, das der Spieler selbst trägt und das Zombies sehen (Kopflampe)
-var kopflampe: Kopflampe          ## Lampe am Helm: Anzugmodul oder Geisterschicht (sonst null)
+var kopflampe: Kopflampe          ## Lampe am Helm: im Bunker jeder vom Start weg (stufe > 0 = mit Anzugmodul), sonst null
 var prallschild: Prallschild      ## Prallschild im Bild (entsteht beim ersten Laden)
 var technik: Anzugtechnik         ## Mark II bis V (spieler/anzugtechnik.gd): baut je Stufe ihre Technik an
 var duesen: Schubduesen           ## Schubdüsen (Mark II), sonst null
@@ -132,6 +133,13 @@ func _ready() -> void:
 	kamera.near = 0.02
 	kamera.far = 300.0
 	kamera.current = true
+	if Optik.moeglich():
+		# Bild der Helmkamera: Linse als Schritt der Grafikkarte, gestellt von ui/linse.gd (die Belichtungsautomatik
+		# bekommt die Kamera von der Map: Sie muss zu deren Licht passen, siehe Bunker und Lichtstimmung.automatik)
+		optik = Optik.new()
+		var schritte := Compositor.new()
+		schritte.compositor_effects = [optik]
+		kamera.compositor = schritte
 	kopf.add_child(kamera)
 	_blick = Vector2(rotation_degrees.y, 0.0)
 	rotation = Vector3.ZERO
@@ -343,18 +351,36 @@ func _process(delta: float) -> void:
 	kamera.rotation_degrees.z = -9.0 * _lehnen + stoss.z + zittern.z + (_todes_neigung if tot else 0.0)
 	# Waffenhaltung und Sichtfeld folgen der Bewegung
 	var lokal := Basis(Vector3.UP, deg_to_rad(_blick.x)).inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	if Einstellungen.helmkamera == Einstellungen.KAMERA_BODYCAM and not tot and platz == null:
+		_bodycam_federn(delta, lokal.x, wipp, zielt)
 	haltung.tick(delta, _blick_dreh, lokal, am_boden(), zielt, 1.0 if sprintet() else 0.0, rutsch, schritt_phase)
 	_blick_dreh = Vector2.ZERO
 
 
+## Nur in der Stufe „Bodycam“: Die Kamera sitzt am Gurt und federt mit. Sie wippt mit den Schritten, kippt beim seitlichen
+## Gehen und schwingt nach schnellen Drehungen nach; beim Zielen kaum. In der Stufe „Helmkamera“ bleibt die Sicht ruhig.
+func _bodycam_federn(delta: float, seitlich: float, wipp: float, zielt: float) -> void:
+	var ruhe := 1.0 - 0.8 * zielt
+	var soll := clampf(-seitlich * 0.28, -1.8, 1.8) + clampf(_blick_dreh.x / maxf(delta, 0.001) * 0.011, -2.6, 2.6)
+	_gurt = lerpf(_gurt, soll, 1.0 - exp(-7.0 * delta))
+	_atem += delta
+	kamera.rotation_degrees.z += (_gurt + sin(schritt_phase) * 0.7 * wipp) * ruhe
+	kopf.rotation_degrees.x += (sin(schritt_phase * 2.0) * 0.32 * wipp + sin(_atem * 1.35) * 0.16) * ruhe
+	kopf.rotation_degrees.y += (sin(schritt_phase) * 0.28 * wipp + sin(_atem * 0.8 + 1.0) * 0.12) * ruhe
+	kopf.global_position.y -= absf(sin(schritt_phase)) * 0.022 * wipp * ruhe
+
+
 var _todes_neigung := 0.0
+var _gurt := 0.0                  ## Kippen der Bodycam (Grad)
+var _atem := 0.0
 
 
 ## Licht an Hüfte und Kopf messen und daraus die Sichtbarkeit für die Zombies bestimmen.
 func tarnung_messen() -> void:
 	var huefte := global_position + Vector3(0, 0.5, 0)
 	var augen := kopf.global_position if kopf else global_position + Vector3(0, KOPF_STEHEN, 0)
-	tarnung.aktualisieren(lichtmesser.messen([huefte, augen]) + eigenlicht, _duckt and not rutschen.aktiv, horizontal_tempo())
+	tarnung.umgebungslicht = lichtmesser.messen([huefte, augen])
+	tarnung.aktualisieren(tarnung.umgebungslicht + eigenlicht, _duckt and not rutschen.aktiv, horizontal_tempo())
 	tarnung.sichtbarkeit *= sicht_faktor * (sicht_geduckt if tarnung.duckt else 1.0)
 	if phantom_bis > tarnung.uhr or (platz != null and platz.verbirgt):
 		tarnung.sichtbarkeit = 0.0
@@ -439,8 +465,8 @@ func _abgeprallt(von: Vector3) -> void:
 		bester.stossen(bester.global_position - global_position, Anzug.SCHILD_STOSS)
 
 
-## Grubenlampe zur Schichtmarke (schicht/schichtwerk.gd): die einfache Lampe am Helm, ohne Akku. Wer schon eine trägt
-## (Geisterschicht, Anzugmodul), behält seine. Das Anzugmodul „Kopflampe“ macht sie stärker.
+## Grubenlampe (Bunker, vom Start weg): die einfache Lampe am Helm, ohne Akku. Wer schon eine trägt (Geisterschicht),
+## behält seine. Die erste Schichtmarke macht sie voll (Kopflampe.voll_machen), das Anzugmodul „Kopflampe“ stärker.
 func grubenlampe_nehmen() -> bool:
 	if kopflampe != null and is_instance_valid(kopflampe):
 		return false

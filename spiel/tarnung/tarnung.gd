@@ -47,7 +47,8 @@ const GEHOERT := "Gehört"            ## einer hat ein Geräusch gehört und kom
 const GESUCHT := "Gesucht"           ## einer hat die Spur verloren und sucht, wo er ihn zuletzt gesehen hat
 
 var uhr := 0.0                       ## Spielzeit in Sekunden (der Spieler stellt sie weiter; steht in der Pause)
-var licht := 0.0                     ## gemessene Helligkeit am Spieler
+var licht := 0.0                     ## Helligkeit am Spieler, wie Zombies sie sehen (mit der eigenen Kopflampe)
+var umgebungslicht := 0.0            ## … nur von den Lampen ringsum: So dunkel ist es, wo er steht
 var sichtbarkeit := 1.0              ## 0 = unsichtbar, 1 = hell beleuchtet und in Bewegung
 var duckt := false
 var _gejagt_bis := -1.0

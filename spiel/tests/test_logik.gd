@@ -76,6 +76,7 @@ func _alle() -> void:
 	teste_tarnung()
 	teste_geisterschicht()
 	teste_lichtstimmung()
+	teste_optik()
 	teste_anzug_schild()
 	teste_atlas()
 	teste_raumgraph()
@@ -1343,6 +1344,70 @@ func teste_lichtstimmung() -> void:
 	pruefe(Lichtstimmung.BELICHTUNG <= 1.0 and Lichtstimmung.FUELL < 0.5 and Lichtstimmung.REICHWEITE < 1.0, "mit Strom bleibt es düster")
 	pruefe(Lichtstimmung.rauschen_fuer(0.0) > Lichtstimmung.rauschen_fuer(1.0), "im Dunkeln rauscht der Sensor mehr")
 	nahe(Lichtstimmung.rauschen_fuer(0.0), Lichtstimmung.RAUSCHEN_DUNKEL, "ganz dunkel: volles Rauschen")
+	# Lichtregie: welche Lampen Schatten werfen
+	var weiten := {1: 9.0, 2: 3.0, 3: 6.0, 4: 40.0, 5: 7.0}
+	pruefe(Lichtstimmung.schattenwahl(weiten, [], 2) == [2, 3], "Schatten werfen die nächsten Lampen")
+	pruefe(Lichtstimmung.schattenwahl(weiten, [5], 2) == [2, 5], "wer schon wirft, gibt seinen Platz nicht für einen Meter her")
+	pruefe(Lichtstimmung.schattenwahl(weiten, [1], 2) == [2, 3], "… für drei Meter schon")
+	pruefe(Lichtstimmung.schattenwahl(weiten, [], 9) == [2, 3, 5, 1], "zu weit weg wirft keine")
+	pruefe(Lichtstimmung.schattenwahl(weiten, [2], 0).is_empty(), "ohne Plätze (Leistung) wirft keine")
+	pruefe(Lichtstimmung.SCHATTEN_PLAETZE.size() == Grafik.NAMEN.size() and Lichtstimmung.SCHATTEN_PLAETZE[Grafik.LEISTUNG] == 0
+		and Lichtstimmung.SCHATTEN_PLAETZE[Grafik.ULTRA] >= Lichtstimmung.SCHATTEN_PLAETZE[Grafik.HOCH], "je Grafikstufe eine Zahl, Leistung ohne")
+	pruefe(Lichtstimmung.stoerung_fuer(1.0) > Lichtstimmung.stoerung_fuer(8.0) and Lichtstimmung.stoerung_fuer(8.0) > 0.0
+		and Lichtstimmung.stoerung_fuer(30.0) == 0.0, "nah am Boss reißt das Bild, weit weg nicht")
+	pruefe(Lichtstimmung.ton(ort) == Lichtstimmung.ton(ort) and Lichtstimmung.ton(Vector3.INF) == Color.WHITE, "gleicher Ort, gleicher Farbstich")
+	var toene := {}
+	for i in 200:
+		toene[Lichtstimmung.ton(Vector3(i * 1.7, 3.0, i * 0.9))] = true
+	pruefe(toene.size() == 4, "die Lampen leuchten in verschiedenen Farbstichen (%d)" % toene.size())
+	var k := Lichtstimmung.automatik()
+	pruefe(k.auto_exposure_min_sensitivity < k.auto_exposure_max_sensitivity and k.auto_exposure_scale / (k.auto_exposure_min_sensitivity * 0.00125) <= 1.3
+		and k.auto_exposure_scale / (k.auto_exposure_max_sensitivity * 0.00125) < 0.6, "die Belichtungsautomatik hellt das Dunkel kaum auf und regelt Helles herunter")
+	# Schattenwahl nach Wirkung: ein Glimmen dicht daneben verdrängt keine Deckenlampe
+	pruefe(Lichtstimmung.schatten_abstand(1.0, 0.0, 9.0) == INF and Lichtstimmung.schatten_abstand(1.0, 0.3, 9.0) == INF, "dunkle Lampen und Glimmen werfen keinen Schatten")
+	pruefe(Lichtstimmung.schatten_abstand(12.0, 2.0, 6.0) == INF and Lichtstimmung.schatten_abstand(5.0, 2.0, 6.0) < Lichtstimmung.schatten_abstand(5.0, 0.6, 6.0), "zu weit weg zählt nicht, helle Lampen gehen vor")
+	# Bodennebel: unten dicht, oben kaum
+	var unten := Bodennebel.dichte_bei(Vector3(0, 0.1, 15))
+	pruefe(unten > Bodennebel.dichte_bei(Vector3(0, BunkerPlan.ETAGE_HOEHE + 0.1, 0)) and Bodennebel.dichte_bei(Vector3(0, BunkerPlan.ETAGE_HOEHE * 2.0 + 0.1, 0)) > 0.0, "der Dunst steht in der Grube am dichtesten")
+
+
+## Linse der Helmkamera (effekte/optik.gd): Sichtfeld und Orte auf dem Bild passen zur Wölbung.
+func teste_optik() -> void:
+	var vorher := Optik.woelbung
+	Optik.woelbung = 0.0
+	nahe(Optik.weit(62.0), 62.0, "ohne Wölbung bleibt das Sichtfeld")
+	pruefe(Optik.bildort(Vector2(100, 80), Vector2(1920, 1080)) == Vector2(100, 80), "… und jeder Ort im Bild")
+	Optik.woelbung = Optik.WOELBUNG_VOLL
+	pruefe(Optik.weit(62.0) > 66.0, "mit Linse schaut die Kamera weiter")
+	nahe(Optik.eng(Optik.weit(62.0)), 62.0, "eng macht weit rückgängig")
+	var bild := Vector2(1920, 1080)
+	pruefe(Optik.bildort(bild / 2.0, bild) == bild / 2.0, "die Mitte bleibt die Mitte")
+	# die Linse zeigt am Bildpunkt p das Kamerabild von q · (1 + k r²) / (1 + k): bildort muss das umkehren
+	for soll: Vector2 in [Vector2(1500, 300), Vector2(200, 900), Vector2(1910, 1070), Vector2(960, 700)]:
+		var halb := bild.length() / 2.0
+		var q := (soll - bild / 2.0) / halb
+		var kamera_bild := bild / 2.0 + q * (1.0 + Optik.woelbung * q.length_squared()) / (1.0 + Optik.woelbung) * halb
+		pruefe(Optik.bildort(kamera_bild, bild).distance_to(soll) < 0.5, "Ort im Bild nach der Linse stimmt (%s)" % soll)
+	Optik.woelbung = vorher
+	# Einstellung: drei Stufen, alte Datei kennt nur an und aus
+	var stand := Einstellungen.stand()
+	var cfg := ConfigFile.new()
+	cfg.set_value(Einstellungen.ABSCHNITT, "bodycam", false)
+	Einstellungen.laden(cfg)
+	pruefe(Einstellungen.helmkamera == Einstellungen.KAMERA_AUS and not Einstellungen.bodycam, "alte Einstellung „Helmkamera aus“ gilt weiter")
+	Einstellungen.laden(ConfigFile.new())
+	pruefe(Einstellungen.helmkamera == Einstellungen.KAMERA_HELM and Einstellungen.bodycam and Einstellungen.wischen, "ohne Einstellung: Helmkamera")
+	Einstellungen.helmkamera = Einstellungen.KAMERA_BODYCAM
+	Einstellungen.bodycam = true
+	pruefe(Einstellungen.helmkamera == Einstellungen.KAMERA_BODYCAM, "einschalten stellt die Bodycam nicht zurück")
+	var neu := ConfigFile.new()
+	Einstellungen.speichern(neu)
+	Einstellungen.helmkamera = Einstellungen.KAMERA_AUS
+	Einstellungen.laden(neu)
+	pruefe(Einstellungen.helmkamera == Einstellungen.KAMERA_BODYCAM, "die Stufe wird gespeichert und geladen")
+	Einstellungen.zurueck(stand)
+	for text: String in Einstellungen.KAMERAS + ["Kamera am Helm", "Bewegungsunschärfe beim Umsehen", "SCHACHT 9 · HELMKAMERA 04"]:
+		pruefe(Englisch.TEXTE.has(text), "übersetzt: %s" % text)
 
 
 func teste_geisterschicht() -> void:
@@ -1540,7 +1605,7 @@ func teste_anzug_schild() -> void:
 	nahe(Haende.helmgriff_anteil(0.0), 0.0, "Griff an den Helm beginnt unten")
 	nahe(Haende.helmgriff_anteil(1.0), 0.0, "… und endet wieder unten")
 	pruefe(Haende.helmgriff_anteil(0.4) > 0.9 and Haende.helmgriff_anteil(0.2) < Haende.helmgriff_anteil(0.34), "dazwischen ist die Hand oben am Helm")
-	for text in ["Kopflampe", "Helmlampe auf {lampe}, Zombies sehen ihr Licht", "{lampe}: Kopflampe an/aus", "Prallschild",
+	for text in ["Kopflampe", "Helmlampe heller, weiter und breiter, Zombies sehen ihr Licht", "{lampe}: Kopflampe an/aus", "Prallschild",
 			"Prallschild laden", "Prallschild laden (fängt %d Schläge ab und stößt Zombies zurück)", "Prallschild ist voll",
 			"Prallschild zerbrochen", "%d/%d Ladungen", "Schild %d/%d"]:
 		pruefe(Englisch.TEXTE.has(text), "englischer Text für „%s“" % text)

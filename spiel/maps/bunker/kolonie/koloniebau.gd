@@ -80,7 +80,7 @@ func _hausschild(text: String, seite: String, t: float, hoehe: float, tiefe := 0
 
 ## Gaslaterne mit warmem Licht am Netz (Kopf in 4 m Höhe).
 func _laterne(fuss: Vector3, energie := 3.4, weite := 13.0, schatten := false, flackert := false) -> void:
-	var glas := leucht("laterne", LATERNE, 3.0)
+	var glas := leucht("laterne", LATERNE, 3.0).duplicate() as StandardMaterial3D   # eigenes Glas: es schaltet mit seiner Lampe
 	_req("gaslaterne", fuss, fposmod(fuss.x * 13.0 + fuss.z * 7.0, 60.0), {"leucht-laterne": glas}, true, Vector3.ONE,
 		AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 4.2, 0.4)))
 	var l := _lampe(fuss + Vector3(0, 3.95, 0), energie, weite, flackert, schatten, LATERNE, glas)

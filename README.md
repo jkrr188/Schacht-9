@@ -55,7 +55,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - **Pausenmenü und Einstellungen**: Esc hält das Spiel an und zeigt das Pausenmenü (`ui/pausenmenue.gd`: Weiter,
   Einstellungen, Neu starten, Hauptmenü) über dem weichgezeichneten Bild. Die Einstellungen (`ui/einstellungsmenue.gd`,
   auch im Hauptmenü) regeln Mausempfindlichkeit, Maus beim Zielen, Sichtfeld, Lautstärke (Gesamt, Welt und Gegner, Waffen, Musik),
-  Grafikstufe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
+  Grafikstufe, Kamera am Helm (aus, Helmkamera, Bodycam), Bewegungsunschärfe, Bildratengrenze, Vollbild, VSync und Messwerte. Alles wirkt sofort und wird in
   `user://einstellungen.cfg` gespeichert (Werte in `ui/einstellungen.gd`); Ausrüstung und Skilltree bleiben dabei stehen.
 - **Tastenbelegung und Gamepad**: In den Einstellungen öffnet „Tastenbelegung“ (`ui/tastenmenue.gd`) jede Aktion mit zwei
   Plätzen für Tastatur und Maus und einem fürs Gamepad: Platz wählen, Taste drücken; Entf, Rechtsklick oder Y leert ihn,
@@ -64,7 +64,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   abweicht, Abschnitt `[tasten]`). Gamepad ab Werk: linker Stick läuft, rechter sieht sich um, LT zielt, RT schießt,
   A springt, B duckt (im Sprint rutschen), X lädt nach oder benutzt (hat man etwas im Blick, benutzt X), Y wechselt
   die Waffe, LB Handgranate, RB Resonanzkern, L3 rastet den Sprint ein, R3 Nahkampf, Steuerkreuz ↓ fährt den
-  Förderkorb runter, ← nimmt die vorige Waffe, ↑ schaltet die Kopflampe (Geisterschicht), Start hält an. Umsehen mit Kurve, Wende am Anschlag und einer
+  Förderkorb runter, ← nimmt die vorige Waffe, ↑ schaltet die Kopflampe, Start hält an. Umsehen mit Kurve, Wende am Anschlag und einer
   abschaltbaren Zielhilfe (Blick über Gegnern ruhiger, zieht nie von selbst; `kern/gamepad.gd`); Tempo und „Blick
   umkehren“ in den Einstellungen. Alle Menüs gehen mit Steuerkreuz, A und B (Skilltree: Y legt an, LB/RB blättern;
   Waffeneditor: rechter Stick dreht, LT/RT zoomen; Zahlenpad: Y löscht). HUD, Kaufhinweise und Pausenmenü nennen die
@@ -224,8 +224,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   In den Wellen 3, 8, 13 … führt in der Grube ein Schichtführer die Welle an (Zwischenboss).
 - **Grusel in der Kristallgrube** (`grusel/`): Die Zombies der unteren Etage sind verwest und zerfetzt. Ab Welle 2 stellen
   sich manche tot: Sie liegen wie Leichen in den Räumen und springen auf, wenn man vorbeigeht (geduckt kommt man näher), oder
-  stehen reglos an einer Wand und stürmen los, sobald das Licht der Helmlampe sie trifft. Zur ersten Schichtmarke gibt es
-  eine Grubenlampe am Helm (T). Dazu selten und dosiert Schreckmomente (Stille vor dem Angriff, Atem im Nacken, Flüstern,
+  stehen reglos an einer Wand und stürmen los, sobald das Licht der Helmlampe sie trifft. Eine Grubenlampe trägt jeder
+  am Helm (T), zur ersten Schichtmarke gibt es eine frische, die heller und weiter leuchtet. Dazu selten und dosiert Schreckmomente (Stille vor dem Angriff, Atem im Nacken, Flüstern,
   Klopfzeichen aus dem Berg) und die lebendige Grube: Steinschlag (rieselt erst), Grubengas (ein Schuss hinein lässt es
   verpuffen), singende Kristalle (bannen Zombies), steigendes Wasser am Kratergrund. Beim Hauptschalter springt das Licht
   Station für Station an
@@ -412,6 +412,10 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   - **Hitstop**: Bei einem Kill steht die Welt für einen Wimpernschlag fast still (45 ms, höchstens alle 0,22 s).
   - **Treffermarker** springen groß auf und ziehen sich zusammen: weiß Treffer, gold Kopfschuss, rot und dicker mit
     Ring der Kill; schnelle Treffer hintereinander lassen ihn etwas weiter aufgehen.
+- **Licht und Helmkamera** ([`doku/licht-und-kamera.md`](doku/licht-und-kamera.md)): Das Bild kommt von der Kamera am Helm
+  (Weitwinkel, Farbsaum, feines Korn, Bewegungsunschärfe, Belichtungsautomatik, Schmutz auf der Linse; als „Bodycam“ stärker,
+  mit Zeitstempel). Die Kopflampe wirft einen echten Lichtkegel, den Wände in den Raum zurückwerfen, die nächsten Lampen
+  werfen Schatten, bei Bossen flackern sie, und am Boden steht Dunst.
 - Bildrate oben links; Ziel sind mindestens 100 fps in 2560 × 1440 (RTX 4060). F2 schaltet die Grafikstufe:
   Ultra, Hoch (Standard), Mittel, Leistung (mit FSR 2).
   Kanten glättet MSAA 2× mit SMAA dahinter (Ultra, Hoch) bzw. FXAA (Mittel); Ultra spart außerdem bei Spiegelungen
