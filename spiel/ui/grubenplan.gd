@@ -387,6 +387,13 @@ func _kolonie() -> void:
 	var n := b.nebenraeume
 	var unten: bool = ort.y < float(BunkerPlan.raum("markt").y) - 0.5
 	titel = txt("Überleben · Welle %d", "Survive · wave %d") % b.regie.welle
+	var u: Umbau = b.anker.get("umbau")
+	if u != null and u.phase == Umbau.Phase.TRAUM:
+		# hinter der Tür lag ein anderer Raum (kolonie/umbau.gd): Aufwachen ist das einzige Ziel
+		kapitel = txt("FALSCHER RAUM", "WRONG ROOM")
+		titel = txt("Wach auf · %d von %d", "Wake up · %d of %d") % [mini(u.kills, u.ziel), u.ziel]
+		hinweis = txt("Räum den Raum oder halte %d s durch", "Clear the room or hold out for %d s") % ceili(maxf(u.rest, 0.0))
+		return
 	var w := b.schichtwechsel
 	if w != null:
 		kapitel = "%s · %s %s" % [txt("ZECHENKOLONIE", "MINERS' COLONY"), txt("SCHICHT", "SHIFT"), Akte.roemisch(w.akt)]

@@ -112,8 +112,9 @@ func _ready() -> void:
 	add_child(licht)
 	_umgebung()
 	for i in BunkerPlan.RAEUME.size():
-		Stoffe.boden = Stoffe.boden_von(BunkerPlan.RAEUME[i])
-		_raum(i)
+		if not BunkerPlan.RAEUME[i].has("variante"):   # Bauplätze der Kolonie baut der Umbau, alle Räume übereinander
+			Stoffe.boden = Stoffe.boden_von(BunkerPlan.RAEUME[i])
+			_raum(i)
 	Stoffe.boden = NAN
 	var huelle := get_child_count()   # bis hier Raumhülle, danach Einrichtung (schläft mit ihrem Bereich, Raumschlaf)
 	Leben.sammlung_anlegen(self)
@@ -206,6 +207,7 @@ func _ready() -> void:
 		if Steuerung.modus == Steuerung.WELLEN:
 			schichtwechsel = Schichtwechsel.new().einrichten(self)
 			add_child(schichtwechsel)
+		(anker.umbau as Umbau).starten()
 	if not kolonie and Steuerung.modus == Steuerung.WELLEN and ("--einfahrt" in OS.get_cmdline_user_args() or (DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty())):
 		preload("res://maps/bunker/einfahrt.gd").new().abfahrt(self)
 	else:
@@ -284,7 +286,15 @@ func _stil(raum: Dictionary) -> Dictionary:
 		return {"wand": Stoffe.paneel(Color(0.2, 0.205, 0.21), 1.2, 0.45, 0.3), "sockel": Stoffe.riffelblech(Color(0.1, 0.1, 0.1)),
 			"hoehe": 1.0, "streifen": true, "band": Color(0.95, 0.55, 0.1), "fuge": Color(1.0, 0.78, 0.52),
 			"rippe": Stoffe.metall(Color(0.09, 0.09, 0.095), 0.45, 0.35), "decke": Stoffe.paneel(Color(0.08, 0.08, 0.085), 1.2, 0.5, 0.3)}
-	match raum.get("variante", ""):   # Raumvorrat der Kolonie: Räume, die je Partie auf einem Bauplatz stehen
+	match raum.get("variante", ""):   # Raumvorrat der Kolonie: Räume, die sich auf einem Bauplatz abwechseln
+		"herzkammer":
+			return Herzkammer.stil()
+		"riesenstube":
+			return Riesenstube.stil()
+		"kopfstand":                 # derselbe Raum auf dem Kopf: Hülle des echten Raums, Boden und Decke vertauscht
+			var echt := raum.duplicate()
+			echt.erase("variante")
+			return Kopfstand.stil(_stil(echt), raum.name)
 		"sprengmeisterei":   # Pulverkammer: Bunkerbeton, Sockel im Warnanstrich, rote Lichtfuge
 			return {"wand": Stoffe.schalbeton(Color(0.33, 0.32, 0.3)), "sockel": Stoffe.paneel(Color(0.5, 0.36, 0.05), 1.0, 0.45, 0.3), "hoehe": 1.1,
 				"streifen": true, "band": Color(0.95, 0.68, 0.06), "fuge": Color(1.0, 0.3, 0.12),
@@ -479,11 +489,12 @@ func _raum(i: int) -> void:
 			boden = Stoffe.riffelblech(Color(0.2, 0.21, 0.21))
 		_:
 			boden = _hallenboden(raum, ANSTRICH)
+	var stil := _stil(raum)
+	boden = stil.get("boden", boden)   # falsche Räume (kolonie/umbau.gd) bringen ihren Boden mit
 	for teil in _ohne_loch(r, raum.get("bodenloch", Rect2())):
 		var t: Rect2 = teil
 		var b := bau.block(Vector3(t.get_center().x, _boden_y - 0.25, t.get_center().y), Vector3(t.size.x, 0.5, t.size.y), boden)
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var stil := _stil(raum)
 	_decke(r.grow(w), _boden_y + h, raum.get("deckenloch", Rect2()), stil.get("decke"))
 	_verdecker(mitte + Vector3(0, h + 0.25, 0), Vector3(r.size.x, 0.5, r.size.y), raum.get("deckenloch", Rect2()))
 	# Lichtfuge und Pfetten nur noch im Herzen der Grube (Rüstkammer, Anzugraum mit eigenem Stil): Jede Station der
@@ -1032,6 +1043,8 @@ func navigation_backen() -> void:
 	_backt = true
 	var quelle := NavigationMeshSourceGeometryData3D.new()
 	for h in bau.hindernisse:
+		if h.has("satz") and not (h.satz as Raumsatz).an:
+			continue   # gehört zu einem Raum, der gerade nicht dasteht (kolonie/umbau.gd)
 		quelle.add_faces(Bau.quader_flaechen(h.groesse), h.xform)
 	for s in schotte:
 		if not s.offen:

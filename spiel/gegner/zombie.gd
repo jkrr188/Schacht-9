@@ -834,10 +834,17 @@ func _angreifen(delta: float) -> void:
 	if not _schlag_gesetzt and _angriff_zeit >= ANGRIFF_TREFFER:
 		_schlag_gesetzt = true
 		var vorne := Vector3(sin(rotation.y), 0, cos(rotation.y))
-		if zum_spieler.length() < TREFFER_ABSTAND and vorne.dot(zum_spieler.normalized()) > 0.3 and not ziel.tot:
+		if zum_spieler.length() < TREFFER_ABSTAND and vorne.dot(zum_spieler.normalized()) > 0.3 and not ziel.tot and _freie_bahn():
 			ziel.schaden_nehmen(schaden, global_position)
 	if _angriff_zeit >= ANGRIFF_DAUER:
 		_angriff_ende()
+
+
+## Kein Schlag durch eine Wand oder eine zugefallene Tür.
+func _freie_bahn() -> bool:
+	var hoch := Vector3.UP * 1.2
+	var strahl := PhysicsRayQueryParameters3D.create(global_position + hoch, ziel.global_position + hoch, 1, [get_rid(), ziel.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(strahl).is_empty()
 
 
 func _angriff_ende() -> void:
@@ -872,7 +879,7 @@ func _springen(delta: float) -> void:
 		velocity.x = v.x
 		velocity.z = v.z
 		if not _schlag_gesetzt and ziel and not ziel.tot and zum_spieler.length() < TREFFER_ABSTAND * 0.8 \
-				and absf(ziel.global_position.y - global_position.y) < 1.2:
+				and absf(ziel.global_position.y - global_position.y) < 1.2 and _freie_bahn():
 			_schlag_gesetzt = true
 			ziel.schaden_nehmen(schaden, global_position)
 			velocity.x *= 0.2   # prallt am Spieler ab

@@ -59,6 +59,7 @@ func _alle() -> void:
 	teste_saalplan()
 	teste_akte()
 	teste_raumvorrat()
+	teste_kolonieklang()
 	teste_poker()
 	teste_blackjack()
 	teste_verwaltung()
@@ -4061,6 +4062,44 @@ func teste_blackjack() -> void:
 	pruefe(ev < 0.995 and ev > 0.94, "Blackjack: Bajo gewinnt auch gegen die beste Strategie (%.3f)" % ev)
 
 
+## Klänge der wandelnden Kolonie (klang/kolonieklang.gd): gebacken, richtig lang, die Schleifen laufen rund, der Schlag
+## von „kippen“ und die Glocke von „aufwachen“ sitzen dort, wo der Riss dunkel wird, das Schild ist nur ein leiser Hinweis.
+func teste_kolonieklang() -> void:
+	var spitze := {}
+	for art: String in Kolonieklang.ARTEN:
+		pruefe(ResourceLoader.exists(Kolonieklang.pfad(art)), "Kolonieklang gebacken: %s" % art)
+		var klang := Klang.kolonie(art) as AudioStreamWAV
+		pruefe(klang != null and absf(klang.get_length() - float(Kolonieklang.ARTEN[art])) < 0.05, "Kolonieklang „%s“ ist %.1f s lang" % [art, Kolonieklang.ARTEN[art]])
+		pruefe((klang.loop_mode == AudioStreamWAV.LOOP_FORWARD) == (art in Kolonieklang.SCHLEIFEN), "Kolonieklang „%s“: Schleife stimmt" % art)
+		if art in ["brand", "glut"]:
+			continue
+		var roh := Kolonieklang.rechnen(art)
+		var laut := 0
+		var vor := 0
+		var schlag := 0
+		var um := int(Kolonieklang.SCHLAG * Kolonieklang.RATE)
+		for i in roh.data.size() / 2:
+			var x := absi(roh.data.decode_s16(i * 2))
+			laut = maxi(laut, x)
+			if i > um - 300 and i < um - 100:
+				vor = maxi(vor, x)
+			elif i >= um and i < um + 1200:
+				schlag = maxi(schlag, x)
+		spitze[art] = laut / 32767.0
+		if art == "kippen":
+			pruefe(vor < laut / 6 and schlag > laut * 0.9, "kippen: ein Wimpernschlag Stille, dann der Schlag (%d, %d)" % [vor, schlag])
+		elif art == "aufwachen":
+			pruefe(schlag > laut * 0.7, "aufwachen: der Glockenton sitzt auf dem Schlag")
+		elif art == "traum":
+			var n := roh.data.size() / 2
+			var schritt := 0
+			for i in range(1, n):
+				schritt = maxi(schritt, absi(roh.data.decode_s16(i * 2) - roh.data.decode_s16(i * 2 - 2)))
+			var naht := absi(roh.data.decode_s16(0) - roh.data.decode_s16(n * 2 - 2))
+			pruefe(n == int(Kolonieklang.RATE * float(Kolonieklang.ARTEN.traum)) and naht <= schritt, "traum läuft ohne Sprung rund (%d, größter Schritt %d)" % [naht, schritt])
+	pruefe(float(spitze.schild) < float(spitze.tuer_auf) * 0.5 and float(spitze.traum) < float(spitze.kippen) * 0.6, "Schild und Traumbett bleiben unter Tür und Kippen (%s)" % [spitze])
+
+
 ## Akte der Zechenkolonie (modi/wellen/akte.gd): Wellen je Akt, Umschmelzen, Umbaukarten, Rüstwerk je Akt.
 ## Raumvorrat der Kolonie (kolonie/raumvorrat.gd): würfeln, fest, Varianten im Plan.
 func teste_raumvorrat() -> void:
@@ -4072,7 +4111,8 @@ func teste_raumvorrat() -> void:
 		for platz: String in w:
 			pruefe(w[platz] in Raumvorrat.PLAETZE[platz], "Raumvorrat: %s steht auf %s" % [w[platz], platz])
 			gesehen[w[platz]] = true
-	pruefe(Raumvorrat.RAEUME.keys().all(func(r: String): return gesehen.has(r)), "Raumvorrat: jeder Raum kommt einmal dran")
+	pruefe(Raumvorrat.RAEUME.keys().all(func(r: String): return gesehen.has(r) != Raumvorrat.ist_traum(r)),
+		"Raumvorrat: jeder echte Raum kommt einmal dran, ein falscher steht nie am Anfang da")
 	Raumvorrat.fest = {"lohnbuero": "sprengmeisterei", "lichtspiele": "falsch"}
 	Raumvorrat.wuerfeln(z)
 	pruefe(Raumvorrat.raum("lohnbuero") == "sprengmeisterei" and Raumvorrat.steht("sprengmeisterei") and not Raumvorrat.steht("lohnbuero"),
@@ -4082,12 +4122,26 @@ func teste_raumvorrat() -> void:
 	var buero: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "lohnbuero")[0]
 	var gang: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "gang_lohn")[0]
 	var strasse: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "strasse")[0]
-	pruefe(buero.variante == "sprengmeisterei" and buero.boden == Raumvorrat.RAEUME.sprengmeisterei.boden and gang.variante == "sprengmeisterei"
+	pruefe(buero.variante == "sprengmeisterei" and buero.boden == Raumvorrat.RAEUME.sprengmeisterei.boden and not gang.has("variante")
 		and not strasse.has("variante") and buero.rechteck == KoloniePlan.RAEUME_ROH.filter(func(r: Dictionary): return r.name == "lohnbuero")[0].rechteck,
 		"Raumvorrat: der Bauplatz trägt den Raum, Rechteck und Nachbarn bleiben")
 	pruefe(not KoloniePlan.RAEUME_ROH.filter(func(r: Dictionary): return r.name == "lohnbuero")[0].has("variante"), "Raumvorrat: der Grundriss selbst bleibt unberührt")
 	for r: String in Raumvorrat.RAEUME:
-		pruefe(Englisch.TEXTE.has(Raumvorrat.titel(r)) and Englisch.TEXTE.has(String(Raumvorrat.RAEUME[r].schild)), "Raumvorrat: %s auch auf Englisch" % r)
+		if not Raumvorrat.ist_traum(r):
+			pruefe(Englisch.TEXTE.has(Raumvorrat.titel(r)) and Englisch.TEXTE.has(String(Raumvorrat.RAEUME[r].schild)), "Raumvorrat: %s auch auf Englisch" % r)
+	# Regeln des falschen Raums: erst unter Druck, mit Geduld sicher, Lohn und Ziel wachsen mit der Welle
+	pruefe(Raumvorrat.druck(0, 1.0) == 0.0 and Raumvorrat.druck(8, 1.0) > Raumvorrat.DRUCK_AB and Raumvorrat.druck(2, 0.3) > Raumvorrat.DRUCK_AB
+		and Raumvorrat.druck(40, 0.0) == 1.0, "Druck: Zombies in der Nähe und verlorenes Leben")
+	pruefe(Raumvorrat.traum_chance(1, 1.0, 9) == 0.0 and Raumvorrat.traum_chance(5, 0.1, 9) == 0.0, "falscher Raum: nicht in Welle 1, nicht in Ruhe")
+	pruefe(Raumvorrat.traum_chance(5, 0.5, 0) < Raumvorrat.traum_chance(5, 0.5, 1) and Raumvorrat.traum_chance(5, 0.5, 4) == 1.0,
+		"falscher Raum: Mit jedem Mal wird er wahrscheinlicher, irgendwann sicher")
+	for welle in range(2, 40):
+		pruefe(Raumvorrat.traum_ziel(welle) <= Raumvorrat.traum_ziel(welle + 1) and Raumvorrat.traum_lohn(welle) <= Raumvorrat.traum_lohn(welle + 1), "Ziel und Lohn wachsen (Welle %d)" % welle)
+	pruefe(Raumvorrat.traum_ziel(99) * Raumvorrat.TRAUM_TAKT < Raumvorrat.TRAUM_DAUER, "auch spät kommen in der Zeit genug Zombies fürs Ziel")
+	for platz: String in Raumvorrat.PLAETZE:
+		for i in 12:
+			pruefe(Raumvorrat.naechster(platz, Raumvorrat.PLAETZE[platz][0], z) in Raumvorrat.PLAETZE[platz].slice(1), "stiller Tausch: ein anderer echter Raum")
+			pruefe(Raumvorrat.naechster(platz, "", z, true) in Raumvorrat.TRAEUME[platz], "falscher Raum aus der Liste der Träume")
 	Raumvorrat.fest = {}
 	Raumvorrat.gewaehlt = {}
 

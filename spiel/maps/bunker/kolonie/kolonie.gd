@@ -11,6 +11,7 @@ func alles() -> void:
 	wandel.licht_netz = licht
 	bunker.add_child(wandel)
 	bunker.anker["wandel"] = wandel
+	var umbau := Umbau.new().anlegen(bunker)   # Bauplätze: alle Räume übereinander, geschaltet wird in der Partie
 	Haengebank.new(bunker).alles()   # Bahnhof Schacht 9 (Förderkorb steht still, Lastenaufzug zur Tiefen Börse)
 	Wagenhalle.new(bunker).alles()   # Depot
 	Armory09.new(bunker).alles()     # Armory 09: Rüstwerk mit Stimmwerk, wandelt sich mit jedem Akt (Mk I–III)
@@ -20,11 +21,5 @@ func alles() -> void:
 	Barbarastrasse.new(bunker).alles()
 	Marktplatz.new(bunker).alles()
 	Kneipe.new(bunker).alles()
-	# Bauplätze (Raumvorrat): je Partie gewürfelt, welcher Raum dort steht
-	if Raumvorrat.raum("lichtspiele") == "kristallgarten":
-		Kristallgarten.new(bunker).alles()
-	else:
-		Lichtspiele.new(bunker).alles()
-	if Raumvorrat.raum("lohnbuero") == "sprengmeisterei":
-		Sprengmeisterei.new(bunker).alles()   # das Lohnbüro baut sonst die Barbarastraße mit
+	umbau.bauen()   # Lohnbüro/Sprengmeisterei, Lichtspiele/Kristallgarten und die falschen Räume, dazu ihre Türen
 	Schichtbau.new(bunker).alles()     # Schichttafel und Umschmelze in Bajos Börse

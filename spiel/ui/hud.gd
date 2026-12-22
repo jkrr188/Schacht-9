@@ -397,7 +397,8 @@ func _ready() -> void:
 ## Zeile fürs Pausenmenü: wo man gerade ist und wie es steht.
 func _lage() -> String:
 	if _bunker:
-		var teile := PackedStringArray([tr("Run") if _bunker.regie is RunRegie else tr("Bunker · Welle %s") % (_welle.text if _welle.text != "" else "–")])
+		var teile := PackedStringArray([tr("Run") if _bunker.regie is RunRegie \
+			else (tr("Zechenkolonie · Welle %s") if BunkerPlan.kolonie else tr("Bunker · Welle %s")) % (_welle.text if _welle.text != "" else "–")])
 		teile.append(tr("%d Punkte") % _bunker.konto.stand)
 		teile.append(tr(Wellen.STUFEN_NAMEN[Steuerung.schwierigkeit]))
 		return "  ·  ".join(teile)

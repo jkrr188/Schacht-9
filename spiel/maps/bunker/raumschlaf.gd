@@ -101,6 +101,8 @@ static func _schlaeft_mit(k: Node) -> bool:
 		return false
 	if k is Foerderkorb or k is Rohrpost or k is Schott or k is Sammlung or k is WorldEnvironment or k is NavigationRegion3D:
 		return false
+	if k is Raumtuer or k is Traumloch or k.has_meta(&"huelle"):   # Türen und Raumhüllen der Bauplätze (kolonie/umbau.gd)
+		return false
 	# reine Kollision (Bau.kollision): kostet nichts, und Zombies laufen auch in schlafenden Bereichen
 	if k.get_class() == "StaticBody3D" and k.get_script() == null:
 		return false
@@ -110,6 +112,8 @@ static func _schlaeft_mit(k: Node) -> bool:
 ## Bereich eines Knotens der Einrichtung: nach der Render-Ebene seiner Modelle (jeder Bereich baut auf seiner eigenen,
 ## Bunker.ebene_von), bei geteilten Ebenen nach der Höhe; ohne eindeutige Ebene nach dem Ort.
 static func bereich_des_knotens(k: Node3D) -> int:
+	if k.has_meta(&"bereich"):   # ein ganzer Raum an einem Halter sagt es selbst (kolonie/raumsatz.gd)
+		return int(k.get_meta(&"bereich"))
 	var sichtbar: VisualInstance3D = k as VisualInstance3D
 	if sichtbar == null:
 		for v in k.find_children("*", "VisualInstance3D", true, false):
