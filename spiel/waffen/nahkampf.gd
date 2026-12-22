@@ -31,7 +31,6 @@ const STRAHLEN := 9           ## Strahlen je Spalte des Trefferfächers
 const ZIELHILFE := 0.45       ## trifft kein Strahl: so viel weiter als die Klinge sucht der Kegel (Meter) …
 const ZIELHILFE_KEGEL := 0.8  ## … in diesem Kegel (Kosinus, etwa 37°)
 const VON_VORN := 0.5         ## Meucheln nur, wenn der Zombie nicht in diesem Kegel (Kosinus, ±60°) zum Spieler sieht
-const BLUT := Color(0.3, 0.02, 0.02)
 const SCHULTER_R := Vector3(0.24, -0.42, 0.12)   ## dorthin zeigen die Unterarme (Raum der Kamera)
 const SCHULTER_L := Vector3(-0.24, -0.42, 0.12)
 
@@ -51,8 +50,7 @@ var _modell: Node3D
 var _halter: Node3D           ## Pose der Waffe (rechte Faust am Ursprung, Stiel nach +Y)
 var _haende: Haende
 var _lichter: Array[OmniLight3D] = []
-var _klingen: Array[StandardMaterial3D] = []
-var _klingen_farbe: Array[Color] = []
+var _klingen: Array[ShaderMaterial] = []
 var _art := ""                ## laufender Schlag ("" = keiner)
 var _t := 0.0
 var _dauer := 0.5
@@ -163,9 +161,6 @@ func geben(id: String, melden := true) -> void:
 		(netz as MeshInstance3D).layers = Waffe.EBENE_WAFFE
 	_halter.add_child(_modell)
 	_klingen.assign(_modell.get_meta("klingen", []))
-	_klingen_farbe.clear()
-	for k in _klingen:
-		_klingen_farbe.append(k.albedo_color)
 	_blut = 0.0
 	_folge = 0
 	if melden:
@@ -293,8 +288,8 @@ func _ablauf(delta: float) -> void:
 	visible = _raus < 1.0
 	if _blut > 0.0:
 		_blut = maxf(_blut - delta * 0.015, 0.0)
-		for i in _klingen.size():
-			_klingen[i].albedo_color = _klingen_farbe[i].lerp(BLUT, minf(_blut, 0.85))
+		for k in _klingen:
+			k.set_shader_parameter("blut", minf(_blut, 0.8))
 	if visible:
 		_zeigen(delta)
 

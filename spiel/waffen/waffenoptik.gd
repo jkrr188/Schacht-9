@@ -52,6 +52,31 @@ static func geglaettet(mesh: Mesh, kennung: String) -> ArrayMesh:
 	return neu
 
 
+## Dasselbe für die Nahkampfwaffen: alle Flächen liegen auf dem gemeinsamen Atlas, keine Lackierung. Jede Fläche bekommt ihren Stoff
+## einmal; wer die Schneide blutig machen will, nimmt sich eine Kopie davon (Uniform blut).
+static func hiebwaffe(mesh: Mesh, id: String) -> ArrayMesh:
+	var name := "hieb#" + id
+	if not _netze.has(name):
+		var neu := ArrayMesh.new()
+		for f in mesh.get_surface_count():
+			var felder := mesh.surface_get_arrays(f)
+			var index := PackedInt32Array() if felder[Mesh.ARRAY_INDEX] == null else felder[Mesh.ARRAY_INDEX] as PackedInt32Array
+			felder[Mesh.ARRAY_NORMAL] = weiche_normalen(felder[Mesh.ARRAY_VERTEX], felder[Mesh.ARRAY_NORMAL], index, KANTE_GRAD)
+			_kanten_anlegen(felder)
+			neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder, [], {}, EIGENE)
+			var alt := mesh.surface_get_material(f)
+			var art := alt.resource_name if alt else ""
+			if not _stoffe.has("hieb#" + art):
+				var s := _stahlstoff()
+				s.resource_name = art
+				s.set_shader_parameter("kanten", 1.0)
+				s.set_shader_parameter("blut", 0.0)
+				_stoffe["hieb#" + art] = s
+			neu.surface_set_material(f, _stoffe["hieb#" + art])
+		_netze[name] = neu
+	return _netze[name]
+
+
 ## Zerlegt das Netz in einzelne Dreiecke und gibt jeder Ecke ihren Abstand zu den drei Seiten mit: CUSTOM0 zu vorspringenden scharfen
 ## Kanten (dort ist der Stahl blank gerieben), CUSTOM1 zu einspringenden (dort sammelt sich Dreck). So kennt der Shader an jedem Punkt
 ## die Entfernung zur nächsten Kante. Seiten, die flach weitergehen, bekommen FERN.

@@ -21,6 +21,7 @@ uniform vec3 puls = vec3(1.0);       // kurzes Aufleuchten der Tarnungen beim Sc
 uniform vec3 glut_farbe : source_color = vec3(0.0);   // Resonatoren: Der Leuchtstreifen wird zur Röhre voll Plasma (glut > 0)
 uniform float glut = 0.0;
 uniform sampler2D rauschen : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float blut = 0.0;            // Schneiden: 0 sauber, 1 voll
 uniform vec3 toenung : source_color = vec3(1.0);
 
 varying vec3 ort;
@@ -112,6 +113,13 @@ void fragment() {
 		rau = mix(rau, 0.9, tief * 0.6);
 		AO = 1.0 - 0.55 * tief;
 		AO_LIGHT_AFFECT = 0.35;
+	}
+	if (blut > 0.0) {   // läuft in Schlieren und sammelt sich in den Kratzern, trocknet am Rand dunkel und matt ein
+		float b = smoothstep(1.0 - blut, 1.0 - blut + 0.10, grob.b * 0.45 + g.b * 0.25 + grob.a * 0.35 + g.g * 0.2);
+		float nass = smoothstep(1.0 - blut + 0.04, 1.0 - blut + 0.35, grob.b * 0.45 + g.b * 0.25 + grob.a * 0.35);
+		farbe = mix(farbe, mix(vec3(0.016, 0.004, 0.003), vec3(0.075, 0.004, 0.003), nass), b * 0.95);
+		metall *= 1.0 - b;
+		rau = mix(rau, mix(0.8, 0.24, nass), b);
 	}
 	if (UV.y < 0.0117) {   // schmaler Streifen oben im Atlas: leuchtende Punkte (Visier, Anzeigen)
 		EMISSION = (COLOR.rgb + 0.04) * 1.6;

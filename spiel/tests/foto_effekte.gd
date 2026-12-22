@@ -4,7 +4,7 @@ extends SceneTree
 ##   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1700x1000x24" godot --path spiel --rendering-driver vulkan \
 ##       --rendering-method forward_plus --fixed-fps 60 --resolution 960x540 --script res://tests/foto_effekte.gd -- <ordner> liste=singularitaet:10:wirkung [schlüssel=wert …]
 ## liste=art:stufe:was,…  was: wirkung (Effekt an der Gruppe) · treffer (ein Treffer) · tod (Kill, Tod der Resonanz) · schuss (Waffe feuert:
-##            Mündung, Spur, Einschlag) · hand (Waffe in der Hand) · granate · kern (Resonanzkern) · dauer (sechs Schüsse Dauerfeuer)
+##            Mündung, Spur, Einschlag) · hand (Waffe in der Hand) · granate · kern (Resonanzkern) · dauer (sechs Schüsse Dauerfeuer) · vitrine, vitrinehieb (alle Waffen nebeneinander)
 ##            art „keine“ = Waffe ohne Resonanz
 ## bilder=3,10,24,45 (Foto nach so vielen Bildern zu 1/60 s, nebeneinander auf dem Bogen; spalten=2) · waffe=sturmgewehr (Kennung)
 ## ort=0:1.6:2.4 schau=0:1:-2.4 (eigene Kamera statt der Augen des Spielers) · fov=60 · nah=1 (Kamera dicht an der Gruppe) · zielen=1 · lampe=0 (ohne Kopflampe)
@@ -77,7 +77,7 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 		kopf.position = Vector3(0.12, 0.14, 0)
 		sp.kamera.add_child(kopf)
 	var zombies: Array[Zombie] = []
-	if was != "hand":
+	if was != "hand" and not was.begins_with("vitrine"):
 		for i in 5:
 			var ort := Vector3((i - 2) * 1.05, 0, -2.2 + absf(i - 2) * 0.5)
 			if wahl.has("zeile"):
@@ -96,6 +96,8 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 		w.position = w.position_visier()
 		w.rotation = Vector3.ZERO
 		sp.kamera.fov = w.werte.fov_visier
+	if was.begins_with("vitrine"):
+		_vitrine(was == "vitrinehieb")
 	var kamera := sp.kamera
 	if wahl.has("ort") or wahl.has("nah"):
 		kamera = Camera3D.new()
@@ -147,6 +149,32 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 	print("Foto: ", name)
 
 
+## Alle Waffen (oder alle Nahkampfwaffen) an einer Tafel, zum Vergleichen der Werkstoffe. Am besten mit ort=0:1.55:0.2 schau=0:1.5:-3 fov=50.
+func _vitrine(hieb: bool) -> void:
+	var liste: Array = Nahkampf.ALLE if hieb else Arsenal.ALLE
+	var spalten := 3
+	for i in liste.size():
+		var modell: Node3D = Nahkampfmodell.bauen(liste[i], true) if hieb else Waffe.modell_bauen(Arsenal.daten(liste[i]))
+		if hieb:
+			modell.basis = Basis(Vector3.BACK, -PI / 2) * Basis(Vector3.UP, PI / 2)   # liegt quer, flache Seite zum Betrachter
+			modell.scale = Vector3.ONE * 0.62
+			for k: ShaderMaterial in modell.get_meta("klingen", []):
+				k.set_shader_parameter("blut", 0.7 if i % 2 else 0.0)
+		else:
+			modell.scale = Vector3.ONE * Arsenal.daten(liste[i]).skala * 1.5
+		var halter := Node3D.new()
+		welt.add_child(halter)
+		halter.add_child(modell)
+		halter.position = Vector3((i % spalten - 1) * 0.78 - 0.2, 2.05 - (i / spalten) * 0.26, -1.3)
+	var licht := SpotLight3D.new()
+	licht.light_energy = 2.6
+	licht.spot_angle = 60.0
+	licht.spot_range = 6.0
+	licht.position = Vector3(-1.2, 3.0, 0.4)
+	welt.add_child(licht)
+	licht.look_at(Vector3(0, 1.5, -1.3))
+
+
 func _bogen(bilder: Array[Image], spalten: int) -> Image:
 	var g := bilder[0].get_size()
 	var zeilen := ceili(float(bilder.size()) / spalten)
@@ -160,7 +188,7 @@ func _bogen(bilder: Array[Image], spalten: int) -> Image:
 func _ausloesen(art: String, stufe: int, was: String, zombies: Array[Zombie]) -> void:
 	var w := sp.waffe
 	var vorne := Vector3(0, 0, -1)
-	if was == "hand" or was == "dauer":
+	if was in ["hand", "dauer", "vitrine", "vitrinehieb"]:
 		return
 	if was == "schuss":
 		w._abklingen = 0.0

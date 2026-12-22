@@ -1,8 +1,8 @@
 class_name Nahkampfmodell
 extends RefCounted
-## Bunkerstahl-Modelle mit gemeinsamem Texturatlas und eigener Farbgebung pro Modell.
-## Lage im Modell: die rechte Faust greift am Ursprung, der Stiel läuft entlang +Y zur Klinge bzw. zum Kopf, die Schneide
-## zeigt nach -Z, die flachen Seiten nach ±X. Zweihändige Waffen fasst die linke Hand weiter unten (griff_abstand).
+## Bunkerstahl-Modelle auf dem gemeinsamen Atlas der Waffen, mit demselben Stoff (Waffenoptik.hiebwaffe: blanke Kanten, Kratzer,
+## geöltes Holz). Lage im Modell: die rechte Faust greift am Ursprung, der Stiel läuft entlang +Y zur Klinge bzw. zum Kopf, die
+## Schneide zeigt nach -Z, die flachen Seiten nach ±X. Zweihändige Waffen fasst die linke Hand weiter unten (griff_abstand).
 ## Der Stoff „schneide“ wird je Modell kopiert (Meta „klingen“), damit Blut nur an dieser Waffe bleibt.
 
 const ORDNER := "res://assets/nahkampf/"
@@ -17,22 +17,17 @@ static func bauen(id: String, eigen := false) -> Node3D:
 		pfad = ORDNER + Nahkampf.START + ".glb"
 	var wurzel := (load(pfad) as PackedScene).instantiate() as Node3D
 	wurzel.name = id
-	Waffenoptik.farben(wurzel)
-	var klingen: Array[StandardMaterial3D] = []
-	var eigene: StandardMaterial3D = null
+	var klingen: Array[ShaderMaterial] = []
 	for knoten in wurzel.find_children("*", "MeshInstance3D", true, false):
 		var netz := knoten as MeshInstance3D
 		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		netz.mesh = Waffenoptik.hiebwaffe(netz.mesh, "%s#%s" % [id, netz.name])
 		for i in netz.mesh.get_surface_count():
-			var alt := netz.mesh.surface_get_material(i)
-			var name := alt.resource_name if alt else "stahl"
-			var stoff: Material = alt
-			if name == "schneide" and eigen:
-				if eigene == null:
-					eigene = (stoff as StandardMaterial3D).duplicate() as StandardMaterial3D
-					klingen.append(eigene)
-				stoff = eigene
-			netz.set_surface_override_material(i, stoff)
+			var stoff := netz.mesh.surface_get_material(i) as ShaderMaterial
+			if stoff.resource_name == "schneide" and eigen:
+				if klingen.is_empty():
+					klingen.append(stoff.duplicate() as ShaderMaterial)
+				netz.set_surface_override_material(i, klingen[0])
 	wurzel.set_meta("klingen", klingen)
 	return wurzel
 

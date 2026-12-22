@@ -1195,9 +1195,9 @@ func teste_nahkampf() -> void:
 		var stoffe_ok := not netze.is_empty()
 		for n: MeshInstance3D in netze:
 			for i in n.mesh.get_surface_count():
-				var s := n.get_surface_override_material(i) as StandardMaterial3D
-				stoffe_ok = stoffe_ok and s != null and (s.uv1_triplanar or s.emission_enabled)
-		pruefe(stoffe_ok, "%s: Modell aus Blender, alle Stoffe durch Pixel-Kacheln ersetzt" % id)
+				var s := n.get_active_material(i) as ShaderMaterial
+				stoffe_ok = stoffe_ok and s != null and s.shader == Waffenoptik.STAHL
+		pruefe(stoffe_ok, "%s: Modell aus Blender, alle Flächen im Waffenstahl" % id)
 		pruefe((modell.get_meta("klingen") as Array).size() == 1, "%s: Schneide mit eigenem Stoff (Blut)" % id)
 		var l := Nahkampfmodell.laenge(id)
 		pruefe(l > 0.25 and l < 0.8, "%s: Länge %.2f m" % [id, l])
