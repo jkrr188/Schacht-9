@@ -32,7 +32,12 @@ func alles(platz: String) -> void:
 		_in(platz)
 		var oben: float = float(_raum.hoehe) - 0.7
 		for o: Vector2 in [Vector2(5.5, 9.0), Vector2(16.9, 15.5), Vector2(11.2, 20.5)]:
-			_schein(_ort(o.x, oben, o.y), Color(0.36, 0.42, 1.0), 3.4, 11.0)
+			_schein(_ort(o.x, oben, o.y), Color(0.7, 0.78, 1.0), 7.0, 13.0).light_specular = 0.0
+		var tief := []   # noch mehr Sterne, kleiner und kälter: Der See hat Tiefe
+		for i in 320:
+			tief.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * _zufall.randf_range(0.14, 0.34)),
+				_ort(_zufall.randf_range(0.3, _r.size.x - 0.3), float(_raum.hoehe) - 0.03, _zufall.randf_range(0.3, _r.size.y - 0.3))))
+		_viele_req("boerse_birne", tief, {"leucht-kette": leucht("sterntief", Color(0.6, 0.76, 1.0), 2.6)})
 	else:
 		Barbarastrasse.new(bunker).lohnbuero()
 		_in(platz)

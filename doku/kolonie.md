@@ -1,10 +1,10 @@
 # Zechenkolonie unter Tage
 
-Neue Map im Hauptmenü („Zechenkolonie“, Wellenmodus): eine einzige Etage statt drei. Die alte Zeche (mittlere Etage) wird zur
+Der Hauptmodus (im Hauptmenü groß ganz oben, „Zechenkolonie“, Wellenmodus ohne Ende): eine einzige Etage statt drei. Die alte Zeche (mittlere Etage) wird zur
 Bergarbeitersiedlung in einer Felshalle: Barbarastraße mit Häuserzeilen, Marktplatz mit Kapelle, Kneipe mit Kegelbahn,
 Lichtspiele, Lohnbüro, Hintergasse und Hinterhof. Was Joni mag, bleibt: Rüstwerk, Waffenkammer (Schießbahn), Werkschutz,
-Bajos Börse mit dem Spielsaal (Poker, Blackjack). Der alte Drei-Etagen-Bunker (Run, Geisterschicht, Geschichte) bleibt
-unverändert.
+Bajos Börse mit dem Spielsaal (Poker, Blackjack). Der alte Drei-Etagen-Bunker (Run, Geisterschicht, Geschichte) steht als
+„Bunker klassisch“ darunter im Menü.
 
 Plan für die nächsten Schritte (Konzept-Doc „Schacht 9: Die wandelnde Kolonie“): Akte à fünf Wellen, zwischen den Akten macht
 Bajos Börse dicht (Saferoom zum Umrüsten), draußen bauen sich Räume um (Raumvorrat, Armory Mk1–Mk3), Schichtbefehle würfeln
@@ -103,16 +103,17 @@ Grubenbrand = die Kneipe brennt schon in Akt I, Kristallflut = Kristall einen Ak
 
 ## Raumvorrat
 
-Auf den Bauplätzen der Kolonie steht je Partie einer von mehreren Räumen (`Raumvorrat`, `kolonie/raumvorrat.gd`, Zahlen
-ohne Szene). `Bunker._ready` würfelt vor `BunkerPlan.plan_setzen` (`Raumvorrat.wuerfeln`), `KoloniePlan.raeume_roh` trägt
-die Wahl als Feld `variante` in den Bauplatz und seine Türgänge ein (Boden aus `Raumvorrat.RAEUME`), `Bunker._stil` fragt
-zuerst die Variante. Rechteck, Bereich und Durchgänge bleiben, also auch Einstiege, Rohrpost und Schotte. `Kolonie.alles()`
-baut den Raum des Tages; Schilder an Straße und Platz und der Name des Bereichs (`KoloniePlan.namen`) folgen ihm.
+Auf jedem Bauplatz der Kolonie stehen mehrere Räume übereinander, von denen immer genau einer da ist (`Raumvorrat`,
+`kolonie/raumvorrat.gd`, Zahlen ohne Szene). `Bunker._ready` würfelt den ersten vor `BunkerPlan.plan_setzen`
+(`Raumvorrat.wuerfeln`), danach schaltet der `Umbau` um (nächster Abschnitt). Der Raum trägt seine Wahl als Feld `variante`
+(Boden aus `Raumvorrat.RAEUME`, Stil in `Bunker._stil`), die Türgänge (`Raumvorrat.GAENGE`) bleiben immer gleich: Sonst
+verriete der Gang, was hinter der Tür steht. Rechteck, Bereich und Durchgänge bleiben, also auch Einstiege, Rohrpost und Schotte.
+Schilder an Straße und Platz und der Name des Bereichs (`KoloniePlan.namen`) folgen dem Raum.
 
-| Bauplatz | Räume |
-|---|---|
-| `lohnbuero` (an der Barbarastraße) | Lohnbüro · **Sprengmeisterei** |
-| `lichtspiele` (südlich vom Platz) | Glückauf-Lichtspiele · **Kristallgarten** |
+| Bauplatz | Räume | falsche Räume |
+|---|---|---|
+| `lohnbuero` (an der Barbarastraße) | Lohnbüro · **Sprengmeisterei** | Herzkammer · Lohnbüro auf dem Kopf |
+| `lichtspiele` (südlich vom Platz) | Glückauf-Lichtspiele · **Kristallgarten** | Riesenstube · Kino auf dem Kopf |
 
 - **Sprengmeisterei** (`kolonie/sprengmeisterei.gd`): Neben dem Bodengitter, aus dem Zombies klettern, steht das
   `Sprenglager` (`kolonie/sprenglager.gd`, Anker `sprenglager`): sieben Kisten Sprengstoff (`Schiessding` Art „spreng“,
@@ -128,8 +129,46 @@ baut den Raum des Tages; Schilder an Straße und Platz und der Name des Bereichs
   Treiblampe, Treibschrank mit Hebel, Glashaus).
 - Tests und Fotos legen den Wurf fest: `Raumvorrat.fest` (`teste_kolonie_allein` nimmt die alten Räume,
   `nur=raumvorrat_allein` die neuen), `foto.gd vorrat=sprengmeisterei,kristallgarten` (ohne: alle alt).
-- Ein neuer Raum: Eintrag in `PLAETZE` und `RAEUME`, Stil in `Bunker._stil` (Zweig `variante`), Bauklasse in
-  `Kolonie.alles()`, Schild am Nachbarraum. Einstiege, Gänge und die Rohrpost des Bauplatzes frei halten.
+- Ein neuer Raum: Eintrag in `PLAETZE` (falscher Raum: `TRAEUME`) und `RAEUME`, Stil in `Bunker._stil` (Zweig `variante`),
+  Bauklasse in `Umbau._einrichten`, Schild am Nachbarraum über `umbau.aussen`. Einstiege, Gänge und die Rohrpost des
+  Bauplatzes frei halten. Alles, was der Raum aufstellt, muss dabei entstehen (der Raumsatz sammelt, was während des Baus
+  dazukommt); später Erzeugtes zieht `Umbau._nachziehen` zu jeder Welle nach.
+
+## Selbe Tür, anderer Raum
+
+Jonis Wunsch: ein Hauch Roguelike, trippy. Man flieht unter Druck durch eine Tür, die man kennt, und dahinter liegt ein Raum,
+den es nicht gibt. Den Ablauf führt der `Umbau` (`kolonie/umbau.gd`, `bunker.anker.umbau`), nur im Wellenmodus.
+
+- **Der falsche Raum** (`LAUERT` → `TRAUM`): Wer ab Welle `AB_WELLE` unter Druck (`Raumvorrat.druck`: Zombies in der Nähe,
+  wenig Leben) auf eine geschlossene Tür zuläuft, hat eine Chance (`traum_chance`, wächst mit jedem Mal ohne), dass dahinter
+  ein falscher Raum steht. Einziger Hinweis: Am Türschild ist die 9 zur 6 gerutscht. Wer weggeht, findet später wieder den
+  echten Raum. Wer hineingeht, hinter dem fällt die Tür zu. Zombies wachsen aus dem Boden (`Traumloch`), die Leiste zählt
+  „Wach auf“. Nach `traum_ziel` Zombies oder spätestens nach `TRAUM_DAUER` kippt das Bild und man steht wieder in der Kolonie,
+  manchmal in einem anderen Raum als erwartet. Lohn (`traum_lohn` Rohkristalle) gibt es nur für geschaffte Zombies.
+- **Der Raum kippt** (`WARNUNG` → `KIPPT` → `TRAUM`): Seltener (`KIPP_CHANCE` je Welle) kippt der Raum, in dem man schon
+  steht. Vorher zuckt `KIPP_WARNUNG` Sekunden das Licht; wer schnell ist, kommt noch hinaus.
+- **Der stille Tausch**: Zu Beginn einer Welle wird manchmal ein Bauplatz, den niemand sieht (`ungesehen`), ein anderer echter
+  Raum, nach dem Schichtwechsel alle. Gekauftes gilt weiter, wenn der Raum wiederkommt: Er wurde nur weggeschaltet.
+- Während des Traums ruht die normale Welle (`Regie.umgeleitet`), die Traumzombies zählen zur Welle (`Regie.traum_zombie`).
+  Bosswelle, Schichtwechsel und Endkampf lassen den Umbau ruhen (`Umbau.erlaubt`).
+
+Technik:
+
+- `Raumsatz` (`raumsatz.gd`): Alles eines Raums (Hülle, Inhalt, Lampen, `Bau.hindernisse` mit Feld `satz`). `setzen(da)`
+  schaltet Sicht, Prozess, Kollisionsebenen, Gruppen und Lampen. Alle Räume entstehen beim Laden, das Umschalten kostet in der
+  Cloud rund 5 ms; das Navigationsnetz backt danach nebenher neu.
+- `Raumtuer` (`raumtuer.gd`): Schiebetür mit Bullauge an jedem Durchgang des Bauplatzes. Nur hinter ihr kann getauscht werden,
+  ohne dass man es sieht. Zombies öffnen sie auch, `sperren` hält sie im Traum zu.
+- `Kopfstand` (`kopfstand.gd`): stellt Kino und Lohnbüro gespiegelt an die Decke, unten liegt schwarzer Boden voller Sterne.
+  `Herzkammer` (Räume aus Fleisch, das Herz schlägt schneller, je näher man dem Aufwachen ist) und `Riesenstube` (man ist so
+  groß wie eine Maus) sind eigene Räume.
+- `Riss` (`kolonie/riss.gd`): Bildeffekt beim Kippen und die leichte Verzerrung im Traum. Klänge `tuer_auf`, `tuer_zu`,
+  `schild`, `kippen`, `aufwachen`, `traum` in `klang/kolonieklang.gd` (`backen.gd -- kolonie`).
+- Tests schalten die Regeln mit `Umbau.regeln_an = false` ab und führen selbst: `schalten(platz, raum)`,
+  `lauern_lassen(platz, raum)`, `kippen_lassen(platz)`, `aufwachen()`, `wurf_fest`. Einzeln `nur=umbau_allein`, Regeln in
+  `teste_raumvorrat` (`test_logik.gd`).
+- Fotos: `foto.gd szene=kolonie vorrat=herzkammer,riesenstube` (auch `kopfstand`), `tuer=falsch` dreht die Schilder,
+  `tuer=auf` öffnet die Türen.
 
 ## Stolperfallen
 

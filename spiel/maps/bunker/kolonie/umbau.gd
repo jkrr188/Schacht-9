@@ -163,8 +163,13 @@ func schalten(p: String, name_raum: String) -> void:
 	var d: Dictionary = plaetze[p]
 	if not d.saetze.has(name_raum) or d.jetzt == name_raum:
 		return
-	(d.saetze[d.jetzt] as Raumsatz).setzen(false)
-	(d.saetze[name_raum] as Raumsatz).setzen(true)
+	var alt: Raumsatz = d.saetze[d.jetzt]
+	var neu: Raumsatz = d.saetze[name_raum]
+	alt.setzen(false)
+	alt.weg_seit = bunker.regie.welle
+	neu.setzen(true)
+	if bunker.regie.welle > neu.weg_seit:
+		neu.nachwachsen()
 	d.jetzt = name_raum
 	_plan(d.raum, name_raum)
 	if not Raumvorrat.ist_traum(name_raum) and d.normal != name_raum:
@@ -179,6 +184,7 @@ func schalten(p: String, name_raum: String) -> void:
 	if bunker.lichtblick:
 		bunker.lichtblick.alle_an(0.4, 10)   # die Spiegelungssonde sieht nur Lampen, die an sind
 	bunker.navigation_backen()
+	befreien(p)
 	getauscht.emit(p, name_raum)
 
 
@@ -366,7 +372,7 @@ func lauern_lassen(p: String, name_raum := "") -> void:
 func _lauern() -> void:
 	var weit := INF
 	for sp: Spieler in alle_spieler(bunker):
-		if drin(platz, sp.global_position, DRIN) and not sp.tot:
+		if drin(platz, sp.global_position, DRIN) and not sp.tot and erlaubt():
 			_betreten()
 			return
 		weit = minf(weit, 0.0 if drin(platz, sp.global_position) else _tuer_abstand(platz, sp.global_position))
@@ -416,6 +422,10 @@ func _warnen(delta: float) -> void:
 		return
 	if rest <= 0.0:
 		satz.lampen.visible = true
+		if not erlaubt():   # die Welle endete im letzten Moment: Nur das Licht hat gezuckt
+			phase = Phase.RUHE
+			platz = ""
+			return
 		phase = Phase.KIPPT
 		for tuer: Raumtuer in plaetze[platz].tueren:
 			tuer.sperren(true)
@@ -428,7 +438,6 @@ func _kipp_dunkel() -> void:
 	for t: Raumtuer in plaetze[platz].tueren:
 		t.falsch_setzen(true, false)
 	_licht_neu()
-	befreien(platz)
 	_traum_beginnt()
 
 
@@ -492,6 +501,8 @@ func _traeumen(delta: float) -> void:
 
 
 func traumzombies() -> Array:
+	if platz == "":
+		return []
 	return bunker.regie.lebend.filter(func(z: Zombie) -> bool: return is_instance_valid(z) and not z.ist_tot() and drin(platz, z.global_position + Vector3.UP * 2.0))
 
 
@@ -528,15 +539,13 @@ func aufwachen() -> void:
 
 
 func _wach_dunkel(geschafft: bool) -> void:
-	for z: Zombie in traumzombies():
-		z.zurueckziehen()   # verschwinden mit dem Raum; die Regie schickt sie später durch die Einstiege
+	_leeren()
 	var p := platz
 	var wohin: String = plaetze[p].normal
 	if _wurf() < 0.5:
 		wohin = Raumvorrat.naechster(p, wohin, _zufall)   # aufgewacht, aber nicht dort, wo man eingeschlafen ist
 	_aufraeumen(wohin)
 	_licht_neu()
-	befreien(p)
 	var lohn := Raumvorrat.traum_lohn(bunker.regie.welle)
 	if geschafft:
 		if bunker.schicht:
@@ -547,11 +556,19 @@ func _wach_dunkel(geschafft: bool) -> void:
 	traum_endet.emit(geschafft)
 
 
+## Zombies verschwinden mit dem Raum, die Regie schickt sie später durch die Einstiege. Ein Boss wird nur versetzt.
+func _leeren() -> void:
+	for z: Zombie in traumzombies():
+		if z.boss:
+			bunker.regie._boss_umsetzen(z)
+		else:
+			z.zurueckziehen()
+
+
 func _verlassen() -> void:
 	_leise()
 	riss.traum(false)
-	for z: Zombie in traumzombies():
-		z.zurueckziehen()
+	_leeren()
 	_aufraeumen(plaetze[platz].normal)
 	traum_endet.emit(false)
 

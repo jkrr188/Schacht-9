@@ -31,6 +31,7 @@ var _sperre: StaticBody3D
 var _verdecker: OccluderInstance3D
 var _schild: Node3D
 var _auge: StandardMaterial3D
+var _licht: OmniLight3D
 var _takt := 0.0
 var _uhr := 0.0
 
@@ -80,6 +81,18 @@ func bauen(b: Bunker, name_platz: String, seite: Dictionary, d: Dictionary, y: f
 	schiene.layers = ebene
 	schiene.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(schiene)
+	# Lämpchen über dem Schild: Die Ziffer muss man im Vorbeirennen lesen können
+	_licht = OmniLight3D.new()
+	_licht.position = Vector3(0.0, 2.1, 0.9)
+	_licht.omni_range = 2.8
+	_licht.light_energy = 0.5
+	_licht.light_color = NORMAL
+	_licht.light_cull_mask = ebene
+	_licht.shadow_enabled = false
+	_licht.distance_fade_enabled = true
+	_licht.distance_fade_begin = 14.0
+	_licht.distance_fade_length = 4.0
+	add_child(_licht)
 	_koerper = _quader(1)
 	_sperre = _quader(0)
 	_verdecker = OccluderInstance3D.new()
@@ -134,6 +147,8 @@ func falsch_setzen(an: bool, laut := true) -> void:
 	falsch = an
 	_auge.emission = FALSCH if an else NORMAL
 	_auge.albedo_color = (FALSCH if an else NORMAL).darkened(0.6)
+	_auge.emission_energy_multiplier = 1.6 if not an else 0.6
+	_licht.light_color = FALSCH if an else NORMAL
 	if laut and is_inside_tree():
 		Effekte.klang_bei(bunker, Klang.kolonie("schild"), _schild.global_position, -2.0)
 	var t := create_tween()
@@ -153,7 +168,9 @@ func _physics_process(delta: float) -> void:
 		offen = move_toward(offen, ziel, delta / (DAUER_AUF if auf else DAUER_ZU))
 		_stellen()
 	if falsch:   # das Bullauge atmet, kaum zu merken
-		_auge.emission_energy_multiplier = 1.5 + 0.7 * sin(_uhr * 2.4)
+		var atem := sin(_uhr * 2.4)
+		_auge.emission_energy_multiplier = 0.6 + 0.25 * atem
+		_licht.light_energy = 0.5 + 0.2 * atem
 
 
 func _fahren(an: bool) -> void:

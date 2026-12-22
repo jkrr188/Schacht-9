@@ -33,7 +33,7 @@ static func fleisch(art: String) -> ShaderMaterial:
 				m.set_shader_parameter("hoch", Color(0.42, 0.13, 0.1))
 				m.set_shader_parameter("leuchten", 1.7)
 				m.set_shader_parameter("kachel", 4.6)
-				m.set_shader_parameter("relief_staerke", 0.5)
+				m.set_shader_parameter("relief_staerke", 0.3)
 			"kokon":
 				m.set_shader_parameter("fels", 0.0)
 				m.set_shader_parameter("lokal", 1.0)

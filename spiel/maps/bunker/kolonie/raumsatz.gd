@@ -10,6 +10,7 @@ const GRUPPEN: Array[StringName] = [Kaufpunkt.GRUPPE, Wandkauf.GRUPPE_WAND, Drus
 
 var name := ""
 var an := true
+var weg_seit := 0              ## in dieser Welle weggeschaltet
 var huelle: Node3D
 var inhalt: Node3D
 var lampen: Node3D
@@ -62,6 +63,7 @@ func sammeln(b: Bunker, baue: Callable, huelle_an := false, lage := Transform3D.
 ## Da oder weg: Bild, Ablauf, Kollision, Kaufpunkte. Mehrfach rufen schadet nicht (was inzwischen neu entstand, etwa
 ## nachgelieferte Kisten, bekommt denselben Zustand).
 func setzen(da: bool) -> void:
+	var neu := da and not an
 	an = da
 	for h: Node3D in [huelle, inhalt, lampen]:
 		if not is_instance_valid(h):
@@ -78,10 +80,17 @@ func setzen(da: bool) -> void:
 			if k is CollisionObject3D:
 				_koerper(k as CollisionObject3D, da)
 			_gruppen(k, da)
-	if da:
+	if neu:
 		for s in sonden:
 			if is_instance_valid(s):
 				s.max_distance += 0.001   # Spiegelung neu aufnehmen
+
+
+## Während der Raum weg war, begann eine neue Welle: Seine Drusen holen das Wachsen nach.
+func nachwachsen() -> void:
+	for d in inhalt.find_children("*", "", true, false):
+		if d is Druse:
+			(d as Druse).nachwachsen()
 
 
 static func _koerper(k: CollisionObject3D, da: bool) -> void:
