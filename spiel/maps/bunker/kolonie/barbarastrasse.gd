@@ -6,6 +6,9 @@ extends Koloniebau
 ## Schacht 09. Dazu das Bahnhofsportal, das Lohnbüro (baut der Umbau auf seinen Bauplatz) und die Hintergasse.
 
 
+const HAUSNAMEN := {"lohnbuero": 0.0062, "schaltwarte": 0.0056}   ## Schriftgröße über der Durchfahrt (sonst 0,0046)
+
+
 func alles() -> void:
 	_strasse()
 	_portal()
@@ -17,7 +20,9 @@ func _strasse() -> void:
 	# Westseite (von Norden): Durchfahrt zum Lohnbüro, Giebelhaus, Durchfahrt zur Kneipe, Laden
 	_haus("hausdurchfahrt", "w", 7.7, "dunkel")
 	(bunker.anker.umbau as Umbau).aussen("lohnbuero", func(raum: String) -> void:
-		_hausschild(Raumvorrat.RAEUME[raum].schild, "w", 7.7, 3.76, 0.6, 0.0062 if raum == "lohnbuero" else 0.0046))
+		_hausschild(Raumvorrat.RAEUME[raum].schild, "w", 7.7, 3.76, 0.6, HAUSNAMEN.get(raum, 0.0046))
+		if raum == "schaltwarte":
+			Schaltwarte.new(bunker).strassenfallen())
 	_haus("zechenhaus_giebel", "w", 14.7, "warm")
 	_haus("hausdurchfahrt", "w", 23.1, "hell")
 	_hausschild("ZUM FÖRDERKORB", "w", 23.1, 3.76, 0.6, 0.0056)

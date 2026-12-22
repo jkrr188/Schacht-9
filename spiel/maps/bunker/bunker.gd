@@ -276,6 +276,10 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.schalbeton(Color(0.33, 0.32, 0.3)), "sockel": Stoffe.paneel(Color(0.5, 0.36, 0.05), 1.0, 0.45, 0.3), "hoehe": 1.1,
 				"streifen": true, "band": Color(0.95, 0.68, 0.06), "fuge": Color(1.0, 0.3, 0.12),
 				"rippe": Stoffe.metall(Color(0.12, 0.12, 0.12), 0.5, 0.5), "decke": Stoffe.schalbeton(Color(0.2, 0.2, 0.19))}
+		"schaltwarte":       # Umspannwerk: petrolgrüne Kacheln, kalkiger Anstrich, kaltes Licht in der Fuge
+			return {"wand": Stoffe.anstrich(Color(0.42, 0.45, 0.42)), "sockel": Stoffe.fliesen(Color(0.1, 0.27, 0.27), 0.2), "hoehe": 1.7,
+				"streifen": true, "band": Color(0.62, 0.32, 0.14), "fuge": Color(0.45, 0.8, 1.0),
+				"rippe": Stoffe.metall(Color(0.1, 0.12, 0.12), 0.45, 0.5), "decke": Stoffe.schalbeton(Color(0.17, 0.18, 0.18))}
 		"kristallgarten":    # Treibhaus: grün glasierte Kacheln über Klinker, violette Lichtfuge, schwarze Decke über dem Glasdach
 			return {"wand": Stoffe.fliesen(Color(0.42, 0.55, 0.48), 0.3), "sockel": Stoffe.ziegel(Color(0.4, 0.18, 0.12)), "hoehe": 0.9,
 				"streifen": true, "band": Color(0.2, 0.28, 0.22), "fuge": Color(0.72, 0.5, 1.0),
