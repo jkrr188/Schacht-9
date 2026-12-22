@@ -50,10 +50,10 @@ def lampenkegel(g: int = 512) -> Image.Image:
     rk = r * beule
     mitte = np.hypot(x - 0.02, y + 0.015)
     fleck = np.exp(-(mitte / 0.23) ** 2)                      # Brennfleck
-    hof = np.exp(-(rk / 0.42) ** 2.4) * 0.30                  # Hof ringsum
+    hof = np.exp(-(rk / 0.5) ** 2.4) * 0.36                   # Hof ringsum
     ring = np.exp(-((rk - 0.5) / 0.05) ** 2) * 0.05           # Ring vom Rand des Reflektors
     ring2 = np.exp(-((rk - 0.31) / 0.03) ** 2) * 0.035
-    saum = (1.0 - stufe(0.62, 0.98, rk)) * 0.055               # breiter Saum: damit sieht man, wohin man tritt
+    saum = (1.0 - stufe(0.66, 0.98, rk)) * 0.14                # breiter Saum: damit sieht man, wohin man tritt
     licht = fleck * 0.78 + hof + ring + ring2 + saum
     # Riefen im Reflektor (Strahlen), Schlieren und Staub auf dem Glas
     strahl = rauschen(rng, 1, 720, 6)[0]
