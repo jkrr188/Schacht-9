@@ -114,7 +114,7 @@ Schilder an Straße und Platz und der Name des Bereichs (`KoloniePlan.namen`) fo
 
 | Bauplatz | Räume | falsche Räume |
 |---|---|---|
-| `lohnbuero` (an der Barbarastraße) | Lohnbüro · **Sprengmeisterei** | Herzkammer · Lohnbüro auf dem Kopf |
+| `lohnbuero` (an der Barbarastraße) | Lohnbüro · **Sprengmeisterei** · **Schaltwarte** | Herzkammer · Lohnbüro auf dem Kopf |
 | `lichtspiele` (südlich vom Platz) | Glückauf-Lichtspiele · **Kristallgarten** | Riesenstube · Kino auf dem Kopf |
 
 - **Sprengmeisterei** (`kolonie/sprengmeisterei.gd`): Neben dem Bodengitter, aus dem Zombies klettern, steht das
@@ -122,6 +122,17 @@ Schilder an Straße und Platz und der Name des Bereichs (`KoloniePlan.namen`) fo
   Modell `sprengkiste`). Ein Schuss auf eine Kiste jagt das Lager in Kette hoch, die Zündmaschine an der Tür tut es für
   `SPRENG_ZUENDEN` Punkte. Zu jeder Welle wird nachgeliefert. Der Sprenggürtel am Regal gibt einmal je Partie zwei
   Handgranaten mehr (`Granaten.hand_max`). Wandel: Rundumleuchte in Akt II, Kristall ab III.
+- **Schaltwarte** (`kolonie/schaltwarte.gd`): das alte Umspannwerk mit zwei Umspannern, Hörnerblitzableiter, Netzplan der
+  Kolonie und der Schaltwand. Die `Schaltanlage` (`kolonie/schaltanlage.gd`, Anker `schaltanlage`) hat vier Hebel: Drei legen je
+  eine `Stromfalle` (`kolonie/stromfalle.gd`) für `SCHALT_PREIS` Punkte `SCHALT_DAUER` Sekunden unter Strom, einen Vorhang aus
+  Lichtbögen quer über die Barbarastraße, vor den Marktplatz oder hinter die Raumtür. Wer hindurchläuft, verbrennt und
+  kommt kaum voran (`Zombie.bremse`), ohne Punkte (`Konto.ohne_punkte`); dem Spieler tut sie nichts. Das Brummen lockt
+  (`Tarnung.locken`), danach kühlt die Falle `SCHALT_PAUSE` Sekunden. Der vierte Hebel fährt Volllast: alle drei zugleich, auch
+  kühlende, einmal je Welle; solange hat die Kolonie nur `SCHALT_DUNKEL` ihres Lichts (`Beleuchtung.spannung`). Die Masten draußen
+  baut `strassenfallen()` über `umbau.aussen`: Sie stehen nur da, solange die Schaltwarte da ist. Schläft oder wechselt der
+  Raum, geht der Strom aus (`NOTIFICATION_DISABLED`). Die Bögen zeichnet `Lichtbogen` (`effekte/lichtbogen.gd`, ein Netz für
+  alle Strecken). Modelle `blender/bunker/schaltwarte.py`, Klänge `strom`, `strom_an`, `hebel`, `brummen` in `kolonieklang.gd`.
+  Sichtkontrolle: `foto.gd vorrat=schaltwarte falle=1,2,3|voll`.
 - **Kristallgarten** (`kolonie/kristallgarten.gd`): drei Reihen Hochbeete unter Treiblampen, je Reihe eine `Druse`,
   Glashaus mit dem Mutterkristall. Das `Treiblicht` (`kolonie/treiblicht.gd`, Anker `treiblicht`) lässt für
   `GARTEN_TREIBLICHT` Punkte alle Drusen sofort nachwachsen (einmal je Welle), Lampen gleißen, Düsen nebeln, und das
@@ -130,7 +141,7 @@ Schilder an Straße und Platz und der Name des Bereichs (`KoloniePlan.namen`) fo
 - Modelle in `blender/bunker/kolonie.py` (Sprengkiste, Pulverschrank, Zündmaschine mit Griff, Sprengregal, Pflanzbeet,
   Treiblampe, Treibschrank mit Hebel, Glashaus).
 - Tests und Fotos legen den Wurf fest: `Raumvorrat.fest` (`teste_kolonie_allein` nimmt die alten Räume,
-  `nur=raumvorrat_allein` die neuen), `foto.gd vorrat=sprengmeisterei,kristallgarten` (ohne: alle alt).
+  `nur=raumvorrat_allein` die neuen), `foto.gd vorrat=sprengmeisterei|schaltwarte,kristallgarten` (ohne: alle alt).
 - Ein neuer Raum: Eintrag in `PLAETZE` (falscher Raum: `TRAEUME`) und `RAEUME`, Stil in `Bunker._stil` (Zweig `variante`),
   Bauklasse in `Umbau._einrichten`, Schild am Nachbarraum über `umbau.aussen`. Einstiege, Gänge und die Rohrpost des
   Bauplatzes frei halten. Alles, was der Raum aufstellt, muss dabei entstehen (der Raumsatz sammelt, was während des Baus
@@ -183,7 +194,7 @@ Die Ziele sind Herausforderungen mit dem Feld `frei` (`Herausforderungen.LISTE`,
 | einmal aus einem falschen Raum freigekämpft | falscher Raum Riesenstube, Umbaukarte Schlafwandler |
 | fünfmal freigekämpft | Schichtbefehl Albtraumschicht |
 | eine Waffe umgeschmolzen | Schichtbefehl Heiße Schmelze |
-| 3 Schichten beendet | Schichtbefehl Stromsperre |
+| 3 Schichten beendet | Schaltwarte, Schichtbefehl Stromsperre |
 | 10 Schichten beendet | Umbaukarte Brotzeit |
 | Welle 10 | Umbaukarte Doppelschicht, Schichtbefehl Sonderschicht |
 | Welle 15 | Umbaukarte Großandrang, Schichtbefehl Kristallflut |

@@ -35,7 +35,7 @@ ihres Reflektors (`assets/licht/lampenkegel.png`), ohne einen schlichten Kegel. 
 
 `Lichtregie` (`maps/baukasten/lichtregie.gd`, `bunker.lichtregie`):
 
-- **Schatten**: Von allen Lampen werfen nur die nächsten Schatten (`SCHATTEN_PLAETZE` je Grafikstufe: 5, 3, 2, 0; `schatten_abstand` lässt Anzeigen und Glimmen aus), weich ein-
+- **Schatten**: Von allen Lampen werfen nur die nächsten Schatten (`SCHATTEN_PLAETZE` je Grafikstufe: 4, 3, 2, 0; `schatten_abstand` lässt Anzeigen und Glimmen aus), weich ein-
   und ausgeblendet. Lampen, die mit Schatten gebaut wurden, zählen nicht dazu.
 - **Unruhe**: Um Bosse und dicht um Elite-Zombies zucken die Lampen; erscheint ein Boss, bricht das Licht ringsum ein.
 

@@ -420,8 +420,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
 - Bildrate oben links; Ziel sind mindestens 100 fps in 2560 × 1440 (RTX 4060). F2 schaltet die Grafikstufe:
   Ultra, Hoch (Standard), Mittel, Leistung (mit FSR 2).
   Kanten glättet MSAA 2× mit SMAA dahinter (Ultra, Hoch) bzw. FXAA (Mittel); Ultra spart außerdem bei Spiegelungen
-  (64 Schritte), indirektem Licht im Bildraum (niedrige Güte, weichgezeichnet) und im Nebelgitter, was man im Spiel
-  kaum sieht (`kern/grafik.gd`). Vergleich mit dem Stand davor: `python3 messen.py stufen=0 alt=1`.
+  (48 Schritte), weichen Schatten und im Nebelgitter und rechnet kein indirektes Licht im Bildraum mehr (das macht SDFGI), was
+  man im Spiel kaum sieht (`kern/grafik.gd`). Vergleich mit dem Stand davor: `python3 messen.py stufen=0 alt=1`.
   F4 zeigt darunter, wie lange ein Bild auf Grafikkarte und Prozessor braucht (dazu Draw Calls). Lampen von Bereichen,
   die man gerade nicht sehen kann, sind aus (`maps/bunker/lichtblick.gd`): Hinter Wänden tragen sie nichts zum Bild bei,
   kosten aber Grafikleistung. Räume, die mehr als einen Raum vom Spieler entfernt sind (zu Fuß oder eine Fahrt mit dem
@@ -430,8 +430,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   bleiben immer stehen. Den Raumgraphen dafür liefert `BunkerPlan.abstand`. Die Bilder der
   Werkstoffe (`Stoffe`) liegen fertig gepackt in `assets/werkstoffe/` und werden geteilt.
   Messen auf dem eigenen Rechner: `python3 messen.py` (siehe Entwickeln), zum Vergleich `raumschlaf=aus`.
-  `python3 messen.py stufen=0 kosten=1` misst auf Ultra an elf Blickpunkten (alle drei Etagen), was jeder Effekt kostet
-  (SDFGI, SSIL, Spiegelungen, Nebel, Schatten, MSAA) und was TAA oder 90 %/80 % 3D-Auflösung sparen würden.
+  Gemessen werden acht Blickpunkte der Zechenkolonie und elf des Bunkers (`karten=kolonie` oder `karten=bunker`: nur eine Karte).
+  `python3 messen.py stufen=0 kosten=1` misst dort auf Ultra, was jeder Effekt kostet
+  (SDFGI, Spiegelungen, Nebel, Schatten, MSAA) und was TAA oder 90 %/80 % 3D-Auflösung sparen würden.
   Die Einstellung **3D-Auflösung** (100/90/80/67 %) rechnet das 3D-Bild kleiner und mit FSR 1 hoch, das HUD bleibt scharf
   (`Grafik.AUFLOESUNGEN`). Die globale Beleuchtung hat im Bunker drei Stufen (reicht rund 50 m weit). Der Lichtmesser
   des Spielers durchsucht die Map nur einmal, danach meldet der Baum neue und entfernte Lampen (früher alle 4 s ein Ruckler).
@@ -484,7 +485,7 @@ export GODOT=/pfad/zu/Godot_v4.7.2-stable_linux.x86_64           # optional; son
 $GODOT --path spiel                                                # im Editor öffnen bzw. starten
 python3 pruefen.py                                                 # alle Tests, streng: jeder Skriptfehler zählt als rot (rund 1,5 min)
 $GODOT --headless --fixed-fps 60 --path spiel --script res://tests/test_ablauf.gd -- nur=quest_allein   # nur ein Teil des Ablauftests
-python3 messen.py                                                  # Leistung im Bunker: fps und GPU-Zeit je Grafikstufe und Arbeitsschritt
+python3 messen.py                                                  # Leistung in Kolonie und Bunker: fps und GPU-Zeit je Grafikstufe und Arbeitsschritt
 python3 bauen.py                                                   # App exportieren → build/schacht-9.zip
 python3 bauen.py --windows                                         # nur für Freunde mit Windows → build/WINDOWS-Schacht9-fuer-Freunde.zip
 ```

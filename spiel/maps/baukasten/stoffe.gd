@@ -99,6 +99,8 @@ static func scan(name: String, grund: Color, treu := 0.75, werte := {}, meter :=
 		m.set_shader_parameter("farbe_bild", farben)
 		m.set_shader_parameter("normal_bild", bild(name + "_normal"))
 		m.set_shader_parameter("arh_bild", bild(name + "_arh"))
+		if float(werte.get("tiefe", 0.0)) > 0.0:
+			m.set_shader_parameter("hoehe_bild", bild(name + "_arh"))
 		m.set_shader_parameter("schmutz_bild", bild("schmutz"))
 		# Querformat (Täfelung) deckt in der Höhe weniger Meter ab, sonst wäre es gestreckt
 		var quer := float(farben.get_width()) / farben.get_height()

@@ -1577,6 +1577,87 @@ func teste_umbau_allein() -> void:
 	Schichtwechsel.befehl_fest = ""
 
 
+## Schaltwarte (kolonie/schaltwarte.gd): Hebel, Stromfallen mit Schaden, Bremse und Abkühlen, Volllast mit Dunkelheit;
+## nach dem Raumtausch sind die Masten auf der Straße weg und kein Strom fließt mehr.
+func _teste_schaltwarte(b: Bunker) -> void:
+	var u: Umbau = b.anker.umbau
+	var sp := b.spieler
+	var anlage: Schaltanlage = b.anker.get("schaltanlage")
+	pruefe(anlage != null and anlage.fallen.size() == Raumvorrat.SCHALT_FALLEN and anlage.schalter.size() == Raumvorrat.SCHALT_FALLEN + 1, "Schaltwarte: drei Fallen, vier Hebel")
+	if anlage == null:
+		return
+	pruefe(not anlage.fallen[0].can_process(), "solange sie nicht da ist, schlafen ihre Fallen auf der Straße")
+	b.regie.halt = true
+	for z: Zombie in b.regie.lebend.duplicate():
+		z.zurueckziehen()
+	b.regie.zu_spawnen = 0
+	u.schalten("lohnbuero", "schaltwarte")
+	b.konto.stand = 100000
+	var nord := anlage.fallen[0]
+	sp.global_position = anlage.schalter[0].global_position + Vector3(0, -1.2, -0.5)
+	await warte(0.5)
+	pruefe(nord.can_process() and b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).has(anlage.schalter[0]), "mit ihr stehen auch die Masten auf der Straße")
+	var karte := b.get_world_3d().navigation_map
+	await warte_bis(func(): return not b._backt, 20.0)
+	await warte(0.2)
+	for f in anlage.fallen:   # durch den Vorhang führt ein gerader Weg: Die Masten stehen am Rand
+		var quer := (f.b - f.a).cross(Vector3.UP).normalized()
+		var mitte := (f.a + f.b) / 2.0
+		var weg := NavigationServer3D.map_get_path(karte, mitte + quer * 1.2, mitte - quer * 1.2, true)
+		pruefe(not weg.is_empty() and weg[-1].distance_to(mitte - quer * 1.2) < 0.6, "der Weg durch die Falle ist frei")
+	var normal := Wellen.leben(maxi(b.regie.welle, 1), b.regie.stufe)
+	var stand := b.konto.stand
+	pruefe(anlage.schalter[0].benutzen(sp) and b.konto.stand == stand - Raumvorrat.SCHALT_PREIS and nord.an and not anlage.fallen[1].an, "Hebel eins: Strom auf die Straße, nur dort")
+	pruefe(anlage.hindernis(0) == "Der Strom fließt schon", "zweimal zahlen geht nicht")
+	var ort := (nord.a + nord.b) / 2.0
+	var z := _gleis_zombie(b, ort, normal * 1.5)
+	stand = b.konto.stand
+	await warte(0.5)
+	pruefe(z.leben < normal * 1.5 and is_equal_approx(z.bremse, Raumvorrat.SCHALT_BREMSE), "wer im Vorhang steht, verbrennt und kommt kaum voran (%.0f)" % z.leben)
+	z.global_position = ort + Vector3(0, 0, 4.0)
+	await warte(0.5)
+	var danach := z.leben
+	pruefe(is_equal_approx(z.bremse, 1.0), "draußen läuft er wieder normal")
+	await warte(0.5)
+	pruefe(z.leben == danach, "und nimmt keinen Schaden mehr")
+	z.global_position = ort
+	var id := z.get_instance_id()
+	await warte_bis(func():
+		var y := instance_from_id(id) as Zombie
+		return y == null or y.ist_tot(), 4.0)
+	var y := instance_from_id(id) as Zombie
+	pruefe((y == null or y.ist_tot()) and b.konto.stand == stand, "der Strom tötet, ohne Punkte zu geben")
+	var leben := sp.gesundheit.wert
+	sp.global_position = ort
+	await warte(0.5)
+	pruefe(sp.gesundheit.wert == leben, "dem Spieler tut die Falle nichts")
+	nord.rest = 0.05
+	await warte(0.2)
+	pruefe(not nord.an and nord.kuehlt() > Raumvorrat.SCHALT_PAUSE - 1.0 and anlage.hindernis(0) == "Die Spulen kühlen noch ab", "danach kühlt sie ab")
+	# Volllast: alle drei, auch die kühlende, einmal je Welle, das Licht geht in die Knie
+	var netz := b.licht.netz_faktor
+	pruefe(anlage.schalter[Schaltanlage.VOLL].benutzen(sp) and anlage.fallen.all(func(f: Stromfalle): return f.an), "Volllast: alle drei Fallen stehen")
+	pruefe(is_equal_approx(b.licht.netz_faktor, netz * Raumvorrat.SCHALT_DUNKEL) and anlage.hindernis(Schaltanlage.VOLL) == "Volllast geht einmal je Welle", "dafür wird es dunkel, und nur einmal je Welle")
+	for f in anlage.fallen:
+		f.rest = 0.05
+	await warte(0.3)
+	pruefe(is_equal_approx(b.licht.netz_faktor, netz), "mit der letzten Falle kommt das Licht zurück")
+	# Raumtausch mitten im Betrieb: alles aus, nichts bleibt gebremst oder dunkel
+	anlage.welle_voll = -1
+	anlage.ziehen(Schaltanlage.VOLL)
+	sp.global_position = ort + Vector3(0, 0.1, 6.0)
+	await warte(0.2)   # erst weg sein, sonst schiebt ihn der Zombie weg, der an seine Stelle kommt
+	z = _gleis_zombie(b, ort, normal * 50.0)
+	await warte(0.5)
+	pruefe(z.bremse < 1.0, "Zombie hängt im Vorhang")
+	u.schalten("lohnbuero", "sprengmeisterei")
+	await warte(0.2)
+	pruefe(anlage.fallen.all(func(f: Stromfalle): return not f.an) and is_equal_approx(b.licht.netz_faktor, netz) and is_equal_approx(z.bremse, 1.0),
+		"wird der Raum ein anderer, ist der Strom weg")
+	pruefe(not nord.is_visible_in_tree() and not b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).has(anlage.schalter[0]), "und mit ihm Masten und Hebel")
+	_testzombie_weg(b, z)
+
+
 ## Raumvorrat der Kolonie (kolonie/raumvorrat.gd): Auf den Bauplätzen stehen heute Sprengmeisterei und Kristallgarten;
 ## Sprenglager in Kette, Zündmaschine, Nachschub, Sprenggürtel, Drusen und Treiblicht (… -- nur=raumvorrat_allein).
 func teste_raumvorrat_allein() -> void:
@@ -1652,6 +1733,7 @@ func teste_raumvorrat_allein() -> void:
 		tl.drusen[0].brechen()
 		pruefe(not tl.schalter.benutzen(sp) and tl.schalter.hindernis(sp).begins_with("Das Treiblicht kühlt ab"), "nur einmal je Welle")
 		await warte(1.0)
+	await _teste_schaltwarte(b)
 	var wandel: Wandel = b.anker.get("wandel")
 	var reklame := b.find_children("*", "Label3D", true, false).filter(func(l: Label3D): return l.text == "KRISTALLGARTEN")
 	pruefe(not reklame.is_empty(), "über der Durchfahrt am Platz leuchtet der Kristallgarten")

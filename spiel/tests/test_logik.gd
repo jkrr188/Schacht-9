@@ -4273,6 +4273,12 @@ func teste_raumvorrat() -> void:
 		"falscher Raum: Mit jedem Mal wird er wahrscheinlicher, irgendwann sicher")
 	for welle in range(2, 40):
 		pruefe(Raumvorrat.traum_ziel(welle) <= Raumvorrat.traum_ziel(welle + 1) and Raumvorrat.traum_lohn(welle) <= Raumvorrat.traum_lohn(welle + 1), "Ziel und Lohn wachsen (Welle %d)" % welle)
+	# Schaltwarte: Volllast lohnt sich gegenüber drei Hebeln, wer durch den Streifen läuft, überlebt ihn kaum
+	pruefe(Raumvorrat.SCHALT_VOLLLAST > Raumvorrat.SCHALT_PREIS and Raumvorrat.SCHALT_VOLLLAST < Raumvorrat.SCHALT_PREIS * Raumvorrat.SCHALT_FALLEN
+		and Raumvorrat.SCHALT_PAUSE > Raumvorrat.SCHALT_DAUER, "Schaltwarte: Preise und Pause")
+	pruefe(Raumvorrat.SCHALT_BREITE / (3.0 * Raumvorrat.SCHALT_BREMSE) * Raumvorrat.SCHALT_SCHADEN > 1.0, "Schaltwarte: ein Zombie mit 3 m/s stirbt im Vorhang")
+	var bogen := Lichtbogen.zacken(Vector3.ZERO, Vector3(10, 0, 0), 0.4)
+	pruefe(bogen.size() == (1 << Lichtbogen.STUFEN) + 1 and bogen[0] == Vector3.ZERO and bogen[-1] == Vector3(10, 0, 0), "Lichtbogen: Anfang und Ende bleiben am Mast")
 	pruefe(Raumvorrat.traum_ziel(99) * Raumvorrat.TRAUM_TAKT < Raumvorrat.TRAUM_DAUER, "auch spät kommen in der Zeit genug Zombies fürs Ziel")
 	for platz: String in Raumvorrat.PLAETZE:
 		for i in 12:

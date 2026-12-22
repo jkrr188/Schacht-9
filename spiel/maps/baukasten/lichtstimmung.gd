@@ -29,7 +29,7 @@ const TOENE := [Color(1, 1, 1), Color(0.88, 1.0, 0.9), Color(1.0, 0.93, 0.78), C
 const TOT_ZUCKEN := [0.6, 0.0, 0.35, 0.0, 0.12, 0.0]
 
 # --- Schatten und Unruhe (Lichtregie) ------------------------------------------------------------
-const SCHATTEN_PLAETZE := [5, 3, 2, 0]   ## je Grafikstufe: so viele Lampen nahe am Spieler werfen zusätzlich Schatten
+const SCHATTEN_PLAETZE := [4, 3, 2, 0]   ## je Grafikstufe: so viele Lampen nahe am Spieler werfen zusätzlich Schatten
 const SCHATTEN_UMKREIS := 15.0           ## Meter: weiter weg lohnt es nicht
 const SCHATTEN_VORAUS := 3.0             ## … gemessen von einem Punkt so weit vor dem Auge: wichtig ist, was man sieht
 const SCHATTEN_VORSPRUNG := 2.0          ## so viel näher muss eine neue Lampe sein, damit sie eine alte ablöst (kein Hin und Her)

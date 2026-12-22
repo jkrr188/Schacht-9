@@ -15,13 +15,20 @@ wie sie war: Der Code nennt den Grundton, das Foto wird darauf getönt.
 ## Shader in `maps/baukasten/`
 
 - `werkstoff.gdshader` (`Stoffe.scan`): Wände, Böden, Decken, Blöcke. Weltmeter, eine Projektion je Fläche (die Achse, zu der sie
-  schaut) statt dreier. Dazu Dreck am Wandfuß, Laufspuren, Nässe, Pfützen in den Vertiefungen, Parallaxe bis 7 m (`tiefe`).
+  schaut) statt dreier. Dazu Dreck am Wandfuß, Laufspuren, Nässe, Pfützen in den Vertiefungen, Parallaxe nahe der Kamera (`tiefe`, je tiefer das
+  Relief, desto weiter: 3,5 bis 5,4 m).
   Der Wandfuß liegt auf `mod(y, 12)`, weil jede Etage 12 m hoch ist.
 - `abnutzung.gdshader` (`Stoffe.abgenutzt`): alles, dessen Farbe aus Code oder Eckfarben kommt, also `metall`, `farbe` und alle Requisiten
   (dort `welt = false`: Die Spuren fahren mit). Rost, Kratzer, Staub oben, Dreck in Ecken. Arten in `Stoffe.ABNUTZEN`.
 - Selbstleuchtendes, Glas, Kristall, Flüssigkeit, `dunkel`, `gitter` und `warnstreifen` sind weiter `StandardMaterial3D`; nur die darf man auf
   `emission` und `albedo_color` anfassen. Die anderen färbt man über den Grundton oder `set_shader_parameter("grund", …)`.
   Ob ein Stoff als Metall klingt, sagt `Stoffe.ist_metall`.
+
+- **Rechenzeit**: Forward+ führt den Fragment-Teil je Bildpunkt zweimal aus, im Tiefen-Vorlauf (Normale und Rauheit für Spiegelung,
+  Verdeckung und globale Beleuchtung) und im Bild. Jeder Abruf, an dem Normale oder Rauheit hängen, zählt also doppelt. Flecken und Höhen lesen mit fertiger
+  Mip-Stufe (`textureLod`, dasselbe Bild wie mit `textureGrad`), Laufspuren und Rost nur dort, wo welche sind. Neue Abrufe
+  ebenso, und hinter eine Bedingung, wo es geht. Prüfen, ob das Bild gleich bleibt: `tests/foto_stoffe.gd` vorher und nachher
+  liefert ohne Änderung dieselben Bilder.
 
 ## Räume
 

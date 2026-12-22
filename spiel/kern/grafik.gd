@@ -12,7 +12,10 @@ const GRUPPE_SCHATTEN := &"schattenlicht"
 const MSAA := [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED]
 const NACHGLAETTEN := [Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_FXAA,
 	Viewport.SCREEN_SPACE_AA_FXAA]
-const SSR_SCHRITTE := [64, 48, 32, 32]
+const SSR_SCHRITTE := [48, 48, 32, 32]
+## Schärfe schräg gesehener Oberflächen (anisotrop): Boden und Wände der Gänge liest der Werkstoff-Shader je Bildpunkt aus
+## drei Fotos, mit 16× kostet das weit hinten bis zu sechzehn Abrufe je Foto. Ab 8× sieht man im Lampenlicht keinen Unterschied.
+const ANISOTROP := [Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_2X]
 ## Nebelgitter (Breite/Höhe, Tiefe): Die Tiefe 64 reicht für 48 m Nebelweite, 96 kostete ein Drittel mehr. Ultra rechnet
 ## dasselbe Gitter wie Hoch: Der Staub liegt nur noch unter den Lampen (Lichtstimmung), feiner sieht man ihn nicht.
 const NEBEL_GITTER := [Vector2i(80, 64), Vector2i(80, 64), Vector2i(64, 64), Vector2i(64, 64)]
@@ -20,8 +23,9 @@ const NEBEL_GITTER := [Vector2i(80, 64), Vector2i(80, 64), Vector2i(64, 64), Vec
 ## Das HUD bleibt scharf. 90 % spart rund ein Fünftel der Bildpunkte; durch die Helmkamera (Rand, Rauschen) sieht man
 ## es kaum. Die Stufe Leistung rechnet ohnehin mit 67 % (FSR 2).
 const AUFLOESUNGEN := [1.0, 0.9, 0.8, 0.67]
-## Weiche Schatten der Lampen: Güte je Stufe (früher überall mittel) und Größe des Schattenspeichers.
-const SCHATTEN_GUETE := [RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+## Weiche Schatten der Lampen: Güte je Stufe und Größe des Schattenspeichers. Mittlere Güte kostete auf Ultra in QHD
+## 0,4 ms mehr, ihr feineres Korn verschwindet im Rauschen der Helmkamera.
+const SCHATTEN_GUETE := [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 	RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_HARD]
 const SCHATTEN_SPEICHER := [4096, 4096, 2048, 1024]
 ## Schmutz auf der Linse der Helmkamera: So viel vom Glühen heller Lampen sieht man nur dort, wo Schmutz sitzt.
@@ -118,7 +122,9 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 	if welt and welt.environment:
 		var u := welt.environment
 		u.sdfgi_enabled = stufe <= HOCH
-		u.ssil_enabled = stufe == ULTRA
+		# Indirektes Licht im Bildraum läuft auf keiner Stufe mehr: SDFGI bringt das Streulicht schon, in den dunklen Räumen
+		# sah man auf Ultra keinen Unterschied, er kostete in QHD aber 0,8 ms je Bild.
+		u.ssil_enabled = wie_frueher and stufe == ULTRA
 		u.ssr_enabled = stufe <= MITTEL
 		u.ssr_max_steps = [96, 56, 32, 32][stufe] if wie_frueher else SSR_SCHRITTE[stufe]
 		u.ssao_enabled = stufe <= MITTEL
@@ -130,8 +136,7 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 	# Die globale Beleuchtung rechnet auf jeder Stufe in halber Auflösung: Sie ist weich und wird kantenbewusst
 	# hochgerechnet, kaum sichtbar. In QHD auf einer RTX 4060 kostete sie voll 1,3 ms statt 0,3 ms je Bild (messen.py).
 	RenderingServer.gi_set_use_half_resolution(true)
-	# Indirektes Licht im Bildraum (nur Ultra): niedrige Güte in halber Auflösung, vier Weichzeichner-Durchgänge glätten
-	# das Rauschen. Mittlere Güte kostete in QHD gut das Doppelte, zu sehen ist der Unterschied nur im Standbild.
+	# Indirektes Licht im Bildraum (nur noch zum Vergleich, messen.py): niedrige Güte in halber Auflösung.
 	RenderingServer.environment_set_ssil_quality(
 		RenderingServer.ENV_SSIL_QUALITY_MEDIUM if wie_frueher else RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 4, 50.0, 300.0)
 	# Lampen wandern nicht: Die globale Beleuchtung darf ihr direktes Licht über acht statt vier Bilder verteilen.
@@ -144,6 +149,7 @@ static func anwenden(baum: SceneTree, stufe: int) -> void:
 	for licht in baum.get_nodes_in_group(GRUPPE_SCHATTEN):
 		(licht as Light3D).shadow_enabled = stufe <= MITTEL
 	var ansicht := baum.root
+	ansicht.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if wie_frueher else ANISOTROP[stufe]
 	ansicht.msaa_3d = Viewport.MSAA_4X if wie_frueher else MSAA[stufe]
 	ansicht.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if wie_frueher else NACHGLAETTEN[stufe]
 	if stufe == LEISTUNG:

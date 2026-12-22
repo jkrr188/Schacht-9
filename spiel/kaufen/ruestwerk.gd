@@ -500,6 +500,9 @@ func _netz_einbruch() -> void:
 	var b := get_tree().current_scene as Bunker
 	if b == null or b.licht == null or not b.licht.strom or b.licht.netz_faktor <= 0.05:
 		return
+	var anlage = b.anker.get("schaltanlage")
+	if anlage != null and anlage.netz_vorher >= 0.0:
+		return   # die Schaltwarte der Kolonie fährt Volllast: das Netz liegt schon am Boden
 	dunkel += 1
 	var voll: float = b.licht.netz_faktor
 	b.licht.spannung(0.0, global_position)
