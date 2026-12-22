@@ -1,9 +1,9 @@
 class_name Resonanztod
 extends RefCounted
 ## Tode durch Resonanzwaffen: Jede Resonanz lässt den Blockmann anders sterben.
-##   Singularität  – er wird schwarz, in einen Punkt gesaugt und verpufft mit Druckwelle
+##   Singularität  – seine Haut zerspringt zu schwarzem Glas, dann reißt es ihn in einen Punkt, der implodiert
 ##   Überspannung  – Blitze kriechen über ihn, er zuckt und verkohlt mit glühenden Rissen
-##   Echo          – Nachbilder lösen sich von ihm und weichen in Schussrichtung zurück
+##   Echo          – er wird zu Asche, Staubbilder springen aus ihm heraus, dann verweht die Hülle in Schussrichtung
 ##   Kristallsaat  – er erstarrt zu Kristall, Spitzen wachsen heraus, dann zerspringt er
 ##   Seelenfaden   – er wird grau, seine Seele steigt rot auf und fliegt zum Spieler
 ##   Zeitriss      – er erstarrt in Gold unter tickenden Uhrringen und rieselt als Goldsand weg
@@ -14,6 +14,11 @@ extends RefCounted
 const MAX_GLEICHZEITIG := 8
 const TOD_META := &"resonanz_tod"
 const VERWANDLUNG := preload("res://magie/verwandlung.gdshader")
+const GLAS := 0.2           ## Singularität: Sekunden, bis die Haut ganz zu Glas geworden ist
+const SOG := 0.5            ## … und bis es ihn eingesaugt hat
+const HUELLE := 0.4         ## Echo: Sekunden, die der Körper als Asche stehen bleibt
+const ASCHE := preload("res://magie/asche.gdshader")
+const NACHBILD := preload("res://magie/nachbild.gdshader")
 const GEIST := preload("res://magie/geist.gdshader")
 
 static var _enden: Array[float] = []   ## Spielzeit (s), zu der die laufenden Tode fertig sind
@@ -57,50 +62,50 @@ static func laufende() -> int:
 
 # --- Singularität ---------------------------------------------------------------------------------------------------
 
+## Die Haut zerspringt zu schwarzem Glas, die Risse glühen, dann reißt es ihn in den Punkt vor seiner Brust; seine Splitter kreisen noch
+## und verschwinden mit. Am Ende eine kleine Implosion.
 static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
-	var mitte := z.global_position + Vector3.UP * 1.0
-	var stoff := _stoff(z, "singularitaet", {"wuchs": 0.2, "kante": farbe, "sog_ort": mitte})
-	var dreh := _drehpunkt(welt, _abbild(welt, z, stoff), mitte)
+	var fuss := z.global_position
+	var mitte := fuss + Vector3.UP * 1.15
+	var stoff := _stoff(z, "singularitaet", {"wuchs": 0.2, "kante": farbe, "sog_ort": mitte, "beulen": 0.0, "drall": 3.0 + pr})
+	var statue := _abbild(welt, z, stoff)
 	z.zerfallen()
-	var loch := Node3D.new()
+	var horizont := 0.034 + 0.006 * pr
+	var loch := Sogloch.bild(horizont, farbe)
+	var voll := loch.scale
 	welt.add_child(loch)
 	loch.global_position = mitte
-	loch.add_child(Wirkung._kugel(0.2, Color(0.0, 0.0, 0.01), false))
-	for i in int(pr) + 1 + int(pr >= 3.0):
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.3 + i * 0.07
-		torus.outer_radius = 0.36 + i * 0.07
-		torus.rings = 28
-		torus.ring_segments = 6
-		torus.material = Wirkung._leucht(farbe.lightened(0.15 * i), 0.95)
-		ring.mesh = torus
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.rotation = Vector3(0.5 + i * 0.6, 0, 0.3 * i)
-		loch.add_child(ring)
-	loch.scale = Vector3.ONE * 0.05
-	var t := loch.create_tween()
-	t.tween_property(loch, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(loch, "rotation:y", TAU * 1.5, 0.55).as_relative()
-	t.tween_interval(0.2)
-	t.tween_property(loch, "scale", Vector3.ONE * 0.01, 0.12).set_ease(Tween.EASE_IN)
-	t.tween_callback(loch.queue_free)
-	var s := dreh.create_tween()
-	s.tween_property(stoff, "shader_parameter/wuchs", 1.1, 0.16)
-	s.parallel().tween_property(stoff, "shader_parameter/sog", 1.0, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	s.tween_callback(func(): _knall(welt, mitte, farbe, stufe, 1.0))
-	s.tween_callback(dreh.queue_free)
-	var sog := Schussspur.teilchen(welt, mitte, Schussspur.kugel_mesh(0.02, Wirkung._leucht(farbe.lightened(0.3), 1.0)), int(18 + pr * 8), 0.5)
-	sog.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
-	sog.emission_sphere_radius = 1.3
-	sog.radial_accel_min = -14.0
-	sog.radial_accel_max = -9.0
-	sog.tangential_accel_min = 4.0
-	sog.tangential_accel_max = 7.0
-	sog.gravity = Vector3.ZERO
+	loch.scale = Vector3.ONE * 0.01
+	var l := loch.create_tween()
+	l.tween_interval(GLAS * 0.7)
+	l.tween_property(loch, "scale", voll, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	l.tween_interval(SOG - 0.16)
+	l.tween_property(loch, "scale", Vector3.ONE * 0.01, 0.10).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	l.tween_callback(_implodieren.bind(welt, mitte, fuss.y, farbe, stufe))
+	l.tween_callback(loch.queue_free)
+	var s := statue.create_tween()
+	s.tween_property(stoff, "shader_parameter/wuchs", 1.1, GLAS).set_ease(Tween.EASE_OUT)
+	s.parallel().tween_property(stoff, "shader_parameter/beulen", 0.05, GLAS)
+	s.parallel().tween_property(stoff, "shader_parameter/leuchten", 1.6, GLAS)
+	s.tween_property(stoff, "shader_parameter/sog", 0.8, SOG).from(0.04)
+	s.tween_callback(statue.queue_free)
+	# schwarze Splitter lösen sich von ihm und kreisen hinein
+	var splitter := Sogloch.einfall(int(14 + 12 * pr), farbe, {"stoff": Color(0.035, 0.025, 0.05), "innen": horizont * 3.0,
+		"aussen": 0.95, "tief": 1.1, "drall": 2.2 + pr * 0.5,
+		"gross": 0.045, "kraft": 0.8, "einmal": 0.0})
+	welt.add_child(splitter)
+	splitter.global_position = mitte
+	var e := splitter.create_tween()
+	e.tween_interval(GLAS * 0.6)
+	e.tween_property(splitter.material_override, "shader_parameter/einmal", 1.0, SOG + 0.2).set_ease(Tween.EASE_IN)
+	e.tween_callback(splitter.queue_free)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 1.0)
 	return 0.9
+
+
+static func _implodieren(welt: Node, ort: Vector3, boden: float, farbe: Color, stufe: int) -> void:
+	Sogloch.implosion(welt, ort, boden, farbe, stufe, 0.5, 2.0)
 
 
 # --- Überspannung ---------------------------------------------------------------------------------------------------
@@ -166,35 +171,86 @@ static func _zucken(welt: Node, z: Zombie, farbe: Color, stufe: int) -> void:
 
 # --- Echo -----------------------------------------------------------------------------------------------------------
 
+## Er wird in einem Schlag zu Asche. Nachbilder aus Staub springen aus ihm heraus, versetzt wie eine lange belichtete Aufnahme, und
+## verwehen; die graue Hülle steht noch HUELLE Sekunden da und zerfällt dann von der Schussseite her. Der Boden behält seinen letzten Ton.
 static func _echo(welt: Node, z: Zombie, stufe: int, richtung: Vector3, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
 	var flach := Vector3(richtung.x, 0.0, richtung.z)
 	if flach.length_squared() < 0.0001:
-		flach = z.global_basis.z
+		flach = -z.global_basis.z
 	flach = flach.normalized()
-	var brust := z.global_position + Vector3.UP * 1.1
+	var fuss := z.global_position
+	var brust := fuss + Vector3.UP * 1.1
 	var seite := flach.cross(Vector3.UP)
-	Resonanztreffer.aufleuchten(z, farbe, 1.1)
-	for i in 2 + int(pr):
-		var stoff := _geist_stoff(farbe, 0.75 - i * 0.1, 0.12)
-		stoff.set_shader_parameter("streifen", 1.0)
-		var bild := _abbild(welt, z, stoff)
-		# Nachbilder fächern abwechselnd nach links und rechts auf und weichen dabei zurück
-		var ziel := bild.global_position + seite * (0.4 + i * 0.28) * (1.0 if i % 2 == 0 else -1.0) + flach * (0.3 + i * 0.3) + Vector3.UP * 0.05 * i
-		var t := bild.create_tween()
-		t.tween_interval(i * 0.07)
-		t.tween_property(bild, "global_position", ziel, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		t.parallel().tween_property(stoff, "shader_parameter/staerke", 0.0, 0.55).set_ease(Tween.EASE_IN)
-		t.tween_callback(bild.queue_free)
-	# Grad I ein schmaler Reif, X ein weiter Doppelring
-	Schussspur.ring(welt, brust, flach, 0.3, farbe, 0.5, 2.2 + 0.6 * pr, 0.45, 0.92)
+	var stoff := _stoff(z, "echo", {"wuchs": 0.15, "schuss": flach})
+	stoff.shader = ASCHE
+	var huelle := _abbild(welt, z, stoff)
+	z._figur.hide()   # er selbst geht erst mit seiner Hülle: Das Echo springt noch von ihm weiter
+	for i in int(pr):   # ein Bild auf I bis IV, drei auf X
+		# mal links, mal rechts, jedes weiter weg und dünner
+		var los := (0.26 + i * 0.20) * (1.0 if i % 2 == 0 else -1.0) * randf_range(0.8, 1.25)
+		_nachbild(welt, huelle, seite * los + flach * (0.10 + i * 0.15) + Vector3.UP * randf_range(-0.03, 0.07), flach * 0.9 + seite * los * 1.4 + Vector3.UP * 0.25,
+			1.0 - i * 0.12, i * 0.05)
+	var weg := 0.55 + 0.05 * pr
+	var t := huelle.create_tween()
+	t.tween_property(stoff, "shader_parameter/wuchs", 1.2, 0.14).set_ease(Tween.EASE_OUT)
+	t.tween_interval(HUELLE)
+	t.tween_callback(_verwehen.bind(welt, brust, flach, pr, weg))
+	t.tween_property(stoff, "shader_parameter/zerfall", 1.0, weg).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(_fort.bind(z.get_instance_id()))
+	t.tween_callback(huelle.queue_free)
+	Schussspur.schall(welt, brust, flach, 0.9 + 0.35 * pr, 0.45, 0.55)
 	if pr >= 2.0:
-		var w := welt.create_tween()
-		w.tween_interval(0.12)
-		w.tween_callback(func(): Schussspur.ring(welt, brust, flach, 0.3, farbe, 0.5, 3.0 + 0.9 * pr, 0.5, 0.95))
-		_lichtblitz(welt, brust, farbe, 3.0)
+		Effektwerk.druckkugel(welt, brust, Vector2(0.3, 1.2 + 0.5 * pr), {"farbe": farbe, "dauer": 0.4, "brechung": 0.035, "kraft": 0.03})
+	Schussspur.klangfigur(welt, fuss, 0.75 + 0.22 * pr)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("echo"), brust, 0.0, 0.7)
-	return 0.9
+	return 1.3
+
+
+static func _fort(kennung: int) -> void:
+	var z := instance_from_id(kennung) as Zombie
+	if z != null:
+		z.zerfallen()
+
+
+## Asche, die in Schussrichtung davonweht, während die Hülle zerfällt.
+static func _verwehen(welt: Node, brust: Vector3, flach: Vector3, pr: float, dauer: float) -> void:
+	if not Effektwerk.steht(welt):
+		return
+	Effektwerk.flocken(welt, brust - Vector3(0, 0.1, 0), {"menge": int(13 + 5 * pr), "kasten": Vector3(0.3, 0.75, 0.3),
+		"richtung": flach + Vector3(0, 0.25, 0), "streu": 28.0,
+		"tempo": Vector2(0.5, 1.9), "schwerkraft": flach * 1.4 + Vector3(0, -0.5, 0), "bremse": 0.5, "dauer": 1.7, "fort": dauer, "stoss": 0.65, "breit": 0.075,
+		"farbe": Color(0.46, 0.45, 0.44)})
+	Effektwerk.rauch(welt, brust - Vector3(0, 0.15, 0), {"menge": 4 + int(pr * 0.5), "kasten": Vector3(0.2, 0.6, 0.2), "richtung": flach,
+		"streu": 20.0, "tempo": Vector2(0.4, 1.2),
+		"schwer": -0.05, "bremse": 0.3, "dauer": 1.3, "fort": dauer * 0.8, "stoss": 0.6, "gross": Vector2(0.5, 0.9),
+		"deckung": 0.22, "weich": 0.7, "farbe": Color(0.40, 0.39, 0.38)})
+
+
+## Staubbild der Pose von vorlage (teilt ihre gebackenen Netze), um versatz verschoben, das mit wind verweht.
+static func _nachbild(welt: Node, vorlage: Node3D, versatz: Vector3, wind: Vector3, dichte: float, spaeter: float) -> void:
+	var stoff := Effektwerk.eigener_stoff(NACHBILD, {"rauschen": Effektwerk.bild("rauschen"), "dichte": 0.0, "leben": 1.0, "wind": wind, "einheit": 0.0})
+	var bild: MeshInstance3D = null
+	for k in vorlage.get_children():
+		var m := MeshInstance3D.new()
+		m.mesh = (k as MeshInstance3D).mesh
+		m.material_override = stoff
+		m.layers = (k as MeshInstance3D).layers
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if bild == null:
+			bild = m
+			welt.add_child(m)
+		else:
+			bild.add_child(m)   # der Kopf hängt am Körper: ein Knoten weniger, ein Tween für beide
+		m.global_transform = (k as MeshInstance3D).global_transform
+	if bild == null:
+		return
+	var t := bild.create_tween()
+	t.tween_interval(spaeter)
+	t.tween_property(stoff, "shader_parameter/dichte", dichte, 0.03)
+	t.tween_property(bild, "global_position", bild.global_position + versatz, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.parallel().tween_property(stoff, "shader_parameter/leben", 0.0, 0.95).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(bild.queue_free)
 
 
 # --- Kristallsaat ---------------------------------------------------------------------------------------------------
