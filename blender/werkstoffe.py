@@ -345,6 +345,23 @@ def scheiben() -> None:
     _nur_bild("auslage", ndimage.gaussian_filter(f, (1.6, 1.6, 0)))
 
 
+def kristall() -> None:
+    """Glut im Kristall (Leuchtbild, vervielfacht die Leuchtfarbe): Bruchflächen im Innern, trüb und klar im Wechsel, dazu
+    helle Adern. Der Stein bleibt an vielen Stellen dunkel, sonst leuchtet er wie ein Leuchtkasten ohne Form."""
+    n = 512
+    nr, d, rand1 = zellen(n, 26, 201, 0.45)
+    ton = np.random.default_rng(202).random(26)[nr]
+    nr2, _, rand2 = zellen(n, 90, 203, 0.6)
+    ton2 = np.random.default_rng(204).random(90)[nr2]
+    trueb, fein = rauschen(n, 4, 205, 6), rauschen(n, 60, 206, 3)
+    v = 0.07 + 0.30 * ton ** 2.2 + 0.12 * ton2 ** 2
+    v *= 0.35 + 1.3 * stufe(0.25, 0.85, trueb)
+    v += 0.55 * (1 - stufe(0.0, 0.016, rand1)) * stufe(0.35, 0.75, rauschen(n, 7, 207, 4))
+    v += 0.16 * (1 - stufe(0.0, 0.007, rand2)) * stufe(0.4, 0.7, rauschen(n, 9, 208, 3))
+    v = v * (0.9 + 0.2 * fein) + 0.25 * stufe(0.8, 1.0, fein) * trueb
+    _nur_bild("kristall", np.stack([v] * 3, -1))
+
+
 def spuren() -> None:
     """Abziehbilder (Decal) für Wände und Böden, je 512 Bildpunkte mit Alpha: Blut (Lache, Schleifspur, Spritzer mit
     Läufern, Handabdruck), Riss, Ruß, Schimmel, Wasserrand. Dazu „spur_nass_orm“: glänzend (für frisches Blut)."""
@@ -448,7 +465,7 @@ def _spur(name: str, f: np.ndarray, alpha: np.ndarray) -> None:
     _import_schreiben(datei, False)
 
 
-EIGENE = {"spuren": spuren, "scheiben": scheiben, "fliesen": fliesen, "terrazzo": terrazzo, "linoleum": linoleum, "lochplatte": lochplatte, "schmutz": schmutz}
+EIGENE = {"kristall": kristall, "spuren": spuren, "scheiben": scheiben, "fliesen": fliesen, "terrazzo": terrazzo, "linoleum": linoleum, "lochplatte": lochplatte, "schmutz": schmutz}
 
 # --- Ausgabe -----------------------------------------------------------------------------------------------------------
 

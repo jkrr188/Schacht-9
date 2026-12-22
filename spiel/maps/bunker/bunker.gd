@@ -441,7 +441,7 @@ func _raum(i: int) -> void:
 		"fliesen":
 			var hell := {"lazarett": Color(0.6, 0.66, 0.6), "grubenwehr": Color(0.46, 0.22, 0.16), "gang_grubenwehr": Color(0.46, 0.22, 0.16),
 				"gang_wehr_wagen": Color(0.46, 0.22, 0.16)}
-			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
+			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.3, true)
 		"werk":
 			boden = _hallenboden(raum, ANSTRICH)
 		"marmor":

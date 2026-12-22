@@ -156,7 +156,7 @@ static func _stoff(art_voll: String, farbe: Color, alt: Material, weiss := false
 			var energie := 1.5
 			if alt is BaseMaterial3D and (alt as BaseMaterial3D).emission_enabled:
 				energie = maxf((alt as BaseMaterial3D).emission_energy_multiplier, 0.3)
-			m = Stoffe.leucht(farbe, energie)
+			m = Stoffe.kristall(farbe, energie).duplicate() if art_voll.contains("kristall") else Stoffe.leucht(farbe, energie)
 		"lack":
 			m = Stoffe.abgenutzt("lack", farbe, rau, metall * 0.5, 0.45, false)
 		"stahl":
