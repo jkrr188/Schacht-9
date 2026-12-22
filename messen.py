@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Leistung von Schacht 9 auf diesem Rechner messen:  python3 messen.py  [stufen=0,1] [bilder=240] [lichtblick=aus] [raumschlaf=aus]
-                                                      [kosten=1] [aufloesung=0.9] [ansichten=halle,bibliothek]
+                                                      [kosten=1] [aufloesung=0.9] [karten=kolonie] [ansichten=halle,strasse]
 
-Startet den Bunker im Vollbild (Auflösung des Bildschirms), schaltet den Strom ein, lässt Zombies vor dem Spieler laufen
-und misst an elf Blickpunkten (Kristallgrube, Zeche, Chefetage) je Grafikstufe (0 Ultra, 1 Hoch, 2 Mittel, 3 Leistung) Bildzeit, fps und die Zeit auf der
-Grafikkarte. Dazu kommt je Stufe, welche Arbeitsschritte der Grafikkarte (Licht, globale Beleuchtung, Nebel, Spiegelungen …)
-wie viele Millisekunden kosten. Die Ausgabe kann man so weitergeben. Dauert mit allen Stufen etwa sechs Minuten.
-kosten=1 misst auf Ultra zusätzlich, was jeder Effekt kostet (SDFGI, SSIL, Spiegelungen, Nebel, Schatten, MSAA …) und
+Startet erst die Zechenkolonie, dann den Bunker im Vollbild (Auflösung des Bildschirms), schaltet den Strom ein, lässt
+Zombies vor dem Spieler laufen und misst an acht Blickpunkten der Kolonie und elf des Bunkers (Kristallgrube, Zeche,
+Chefetage) je Grafikstufe (0 Ultra, 1 Hoch, 2 Mittel, 3 Leistung) Bildzeit, fps und die Zeit auf der Grafikkarte.
+karten=kolonie oder karten=bunker misst nur eine von beiden. Dazu kommt je Stufe, welche Arbeitsschritte der Grafikkarte
+(Licht, globale Beleuchtung, Nebel, Spiegelungen …) wie viele Millisekunden kosten. Die Ausgabe kann man so weitergeben. Dauert mit allen Stufen etwa zehn Minuten.
+kosten=1 misst auf Ultra zusätzlich, was jeder Effekt kostet (SDFGI, Spiegelungen, Nebel, Schatten, MSAA …) und
 was TAA oder 90 %/80 % 3D-Auflösung sparen würden; am Ende steht eine Liste, sortiert nach Ersparnis. Am besten so:
-    python3 messen.py stufen=0 kosten=1          (etwa zehn Minuten)
+    python3 messen.py stufen=0 kosten=1          (etwa 25 Minuten, nur die Kolonie zehn)
+varianten="ohne SSR,mit SSIL" misst dabei nur diese Effekte (Namen in spiel/tests/messen.gd).
 aufloesung=0.9 misst mit 90 % 3D-Auflösung (Einstellung „3D-Auflösung“).
 raumschlaf=aus lässt alle Räume wach (zum Vergleich: sonst ruhen Räume, die mehr als einen Raum entfernt sind).
-Die erste Zeile nennt auch die Ladezeit des Bunkers bis zum ersten Bild.
+Die ersten Zeilen nennen auch die Ladezeit bis zum ersten Bild.
 Godot wird wie in bauen.py gefunden oder nach ~/.cache/schacht-9/ geladen.
 """
 
@@ -30,7 +32,7 @@ UNWICHTIG = 0.05   # Arbeitsschritte unter so vielen Millisekunden weglassen
 
 
 def arbeitsschritte(zeilen: list[str]) -> dict[str, dict[str, float]]:
-    """Mittlere Zeit je Arbeitsschritt der Grafikkarte, je Grafikstufe über alle Ansichten (aus --gpu-profile)."""
+    """Mittlere Zeit je Arbeitsschritt der Grafikkarte, je Grafikstufe und Karte über alle Ansichten (aus --gpu-profile)."""
     summen: dict[str, dict[str, float]] = {}
     bilder: dict[str, int] = {}
     stufe = None

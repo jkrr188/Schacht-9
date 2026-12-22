@@ -3,10 +3,13 @@ shader_type spatial;
 // Die Kachel liegt in Weltmetern auf der Achse, zu der die Fläche schaut: ein Abruf je Bild statt drei (triplanar).
 // Dazu kommt, was echte Räume ausmacht: Dreck am Wandfuß, Laufspuren, Dreck in Fugen, nasse Flecken, Pfützen in den
 // Vertiefungen des Bodens und Tiefe im Relief (Parallaxe nahe der Kamera). Farben je Aufstellung über toenung.
+// Sparsam rechnen: Forward+ ruft das für jeden Bildpunkt zweimal auf (Vorlauf für Normalen und Rauheit, dann das Bild).
+// Flecken und Höhen lesen darum mit fertiger Mip-Stufe (textureLod) statt mit Ableitungen, Laufspuren nur, wo welche sind.
 
 uniform sampler2D farbe_bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_bild : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D arh_bild : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;   // Verdeckung, Rauheit, Höhe (Metall: Anteil)
+uniform sampler2D hoehe_bild : hint_default_white, filter_linear_mipmap, repeat_enable;             // dasselbe Bild wie arh_bild, für die Suche der Parallaxe
 uniform sampler2D schmutz_bild : hint_default_black, filter_linear_mipmap, repeat_enable;           // Flecken, Laufspuren, Spritzer, Feuchte
 uniform vec3 toenung = vec3(1.0);          // Grundton durch mittlere Farbe des Bilds (linear)
 uniform vec3 grund : source_color = vec3(0.5);
@@ -55,29 +58,43 @@ void fragment() {
 	vec3 blick = normalize(CAMERA_POSITION_WORLD - ort);
 	float weit = distance(CAMERA_POSITION_WORLD, ort);
 
-	if (tiefe > 0.0 && weit < 7.0) {
+	// Mip-Stufe eines Bilds mit einem Bildpunkt je Meter; je Abruf kommt log2(Bildpunkte je Meter) dazu
+	float stufe = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12));
+
+	// Tiefe Reliefs wirken weiter und brauchen mehr Schritte als flache
+	float reicht = 3.0 + tiefe * 40.0;
+	if (tiefe > 0.0 && weit < reicht) {
 		// Parallaxe: am Blick entlang ins Relief hinein, bis er auf die Höhe trifft
 		vec3 v = vec3(dot(blick, t), -dot(blick, b), max(dot(blick, n), 0.18));
-		vec2 weg = -v.xy / v.z * tiefe * smoothstep(7.0, 4.0, weit) * kachel;
-		float schritte = mix(14.0, 6.0, v.z);
-		float s = 1.0 / schritte;
+		vec2 weg = -v.xy / v.z * tiefe * smoothstep(reicht, reicht - 2.0, weit) * kachel;
+		float s = 1.0 / mix(5.0 + tiefe * 90.0, 3.0 + tiefe * 45.0, v.z);
+		float fein = stufe + log2(max(kachel.x, kachel.y) * float(textureSize(hoehe_bild, 0).x));
 		float t0 = 0.0;
-		float h0 = 1.0 - textureGrad(arh_bild, uv, dux, duy).b;
+		float h0 = 1.0 - textureLod(hoehe_bild, uv, fein).b;
 		float t1 = 0.0;
 		float h1 = h0;
-		for (int i = 0; i < 14 && t1 < h1; i++) {
+		for (int i = 0; i < 11 && t1 < h1; i++) {
 			t0 = t1;
 			h0 = h1;
 			t1 += s;
-			h1 = 1.0 - textureGrad(arh_bild, uv + weg * t1, dux, duy).b;
+			h1 = 1.0 - textureLod(hoehe_bild, uv + weg * t1, fein).b;
 		}
+		// zwischen den letzten beiden Schritten einmal nachfassen, damit wenige Schritte keine Stufen zeigen
 		float vor = h0 - t0;
 		float nach = t1 - h1;
-		uv += weg * mix(t0, t1, clamp(vor / max(vor + nach, 0.0001), 0.0, 1.0));
+		float tm = mix(t0, t1, clamp(vor / max(vor + nach, 0.0001), 0.0, 1.0));
+		float rest = 1.0 - textureLod(hoehe_bild, uv + weg * tm, fein).b - tm;
+		if (rest > 0.0) {
+			tm = mix(tm, t1, clamp(rest / max(rest + nach, 0.0001), 0.0, 1.0));
+		} else {
+			tm = mix(t0, tm, clamp(vor / max(vor - rest, 0.0001), 0.0, 1.0));
+		}
+		uv += weg * tm;
 	}
 
-	vec4 gross = textureGrad(schmutz_bild, welt_uv * 0.11, dx * 0.11, dy * 0.11);
-	vec4 klein = textureGrad(schmutz_bild, welt_uv * 0.43 + 0.37, dx * 0.43, dy * 0.43);
+	float flecken_stufe = stufe + log2(float(textureSize(schmutz_bild, 0).x));
+	vec4 gross = textureLod(schmutz_bild, welt_uv * 0.11, flecken_stufe - 3.184);
+	vec4 klein = textureLod(schmutz_bild, welt_uv * 0.43 + 0.37, flecken_stufe - 1.218);
 	vec3 bild = textureGrad(farbe_bild, uv, dux, duy).rgb;
 	vec3 arh = textureGrad(arh_bild, uv, dux, duy).rgb;
 	vec3 nk = textureGrad(normal_bild, uv, dux, duy).rgb;
@@ -92,8 +109,11 @@ void fragment() {
 	// Meter über dem Boden: der des Raums (Stoffe.boden), sonst der seiner Etage (BunkerPlan.ETAGE_HOEHE)
 	float ueber = boden_y > -999.0 ? max(ort.y - boden_y, 0.0) : mod(ort.y + 0.05, 12.0);
 	float fuss = liegt ? 0.0 : 1.0 - smoothstep(0.0, 0.55 + klein.r * 1.1, ueber);
-	float fahnen = liegt ? 0.0 : textureGrad(schmutz_bild, welt_uv * vec2(0.31, 0.09), dx * vec2(0.31, 0.09), dy * vec2(0.31, 0.09)).g
-		* smoothstep(0.38, 0.62, gross.r);
+	float fahnen = 0.0;
+	if (!liegt && gross.r > 0.38) {
+		fahnen = textureGrad(schmutz_bild, welt_uv * vec2(0.31, 0.09), dx * vec2(0.31, 0.09), dy * vec2(0.31, 0.09)).g
+			* smoothstep(0.38, 0.62, gross.r);
+	}
 	float flecken = smoothstep(0.5, 0.85, klein.r * 0.6 + gross.a * 0.45);
 	float fugen = (1.0 - smoothstep(0.15, 0.6, hoehe)) * 0.6;
 	float dreck = clamp((fuss * 0.8 + fahnen * 0.85 + flecken * (liegt ? 0.7 : 0.35) + klein.b * 0.12) * (0.75 + fugen) + fugen * 0.25, 0.0, 1.0) * schmutz;

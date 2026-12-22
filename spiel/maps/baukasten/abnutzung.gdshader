@@ -49,8 +49,10 @@ void fragment() {
 	vec2 dy = vec2(dot(py, t), -dot(py, b));
 	vec2 uv = uv0 * kachel;
 
-	vec4 fleck = textureGrad(schmutz_bild, uv0 * 0.37 + 0.21, dx * 0.37, dy * 0.37);
-	vec4 fein = textureGrad(schmutz_bild, uv0 * 1.3, dx * 1.3, dy * 1.3);
+	// Flecken mit fertiger Mip-Stufe lesen (billiger als mit Ableitungen, dasselbe Bild)
+	float stufe = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12)) + log2(float(textureSize(schmutz_bild, 0).x));
+	vec4 fleck = textureLod(schmutz_bild, uv0 * 0.37 + 0.21, stufe - 1.434);
+	vec4 fein = textureLod(schmutz_bild, uv0 * 1.3, stufe + 0.379);
 	vec3 arh = textureGrad(arh_bild, uv, dx * kachel, dy * kachel).rgb;
 	vec3 nk = textureGrad(normal_bild, uv, dx * kachel, dy * kachel).rgb;
 	vec3 bild = textureGrad(farbe_bild, uv, dx * kachel, dy * kachel).rgb;
@@ -73,8 +75,11 @@ void fragment() {
 		float grenze = 0.86 - rost * 0.42;
 		float blase = smoothstep(grenze, grenze + 0.07, r);
 		kante = smoothstep(grenze - 0.05, grenze, r) * (1.0 - blase);
-		vec3 rostfarbe = textureGrad(rost_bild, uv0 * 0.9, dx * 0.9, dy * 0.9).rgb * vec3(1.25, 0.95, 0.8);
-		farbe = mix(farbe * (1.0 - kante * 0.45), rostfarbe * (0.35 + 0.65 * dot(COLOR.rgb, vec3(0.333))), blase);
+		farbe *= 1.0 - kante * 0.45;
+		if (blase > 0.0) {
+			vec3 rostfarbe = textureGrad(rost_bild, uv0 * 0.9, dx * 0.9, dy * 0.9).rgb * vec3(1.25, 0.95, 0.8);
+			farbe = mix(farbe, rostfarbe * (0.35 + 0.65 * dot(COLOR.rgb, vec3(0.333))), blase);
+		}
 		rau = mix(rau, 0.9, blase);
 		metallisch *= 1.0 - blase * 0.85;
 	}

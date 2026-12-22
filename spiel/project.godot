@@ -21,6 +21,10 @@ Tonspur="*res://klang/musik.gd"
 
 general/text_to_speech=true
 
+[debug]
+
+settings/profiler/max_timestamp_query_elements=1024
+
 [display]
 
 window/size/viewport_width=1920
