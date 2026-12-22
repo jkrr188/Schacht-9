@@ -1,14 +1,17 @@
 extends SceneTree
-## Leistungsmessung im Bunker: misst an festen Blickpunkten, wie lange ein Bild auf Grafikkarte und Prozessor dauert.
+## Leistungsmessung in Bunker und Zechenkolonie: misst an festen Blickpunkten, wie lange ein Bild auf Grafikkarte und
+## Prozessor dauert.
 ## Strom ist an, vor dem Spieler laufen Zombies. Ausgabe je Grafikstufe und Blickpunkt, am Ende als Tabelle.
 ##   python3 messen.py                      (Fenster 2560 × 1440, alle Stufen; ruft dieses Skript auf)
 ##   godot --path spiel --script res://tests/messen.gd -- [stufen=0,1] [bilder=240] [zombies=12] [ansichten=halle,krater]
+##         [karten=kolonie,bunker]   (ohne: beide, die Kolonie zuerst)
 ##         [lichtblick=aus]   (alle Lampen an lassen, zum Vergleich mit dem Lichtblick)
 ##         [raumschlaf=aus]   (alle Räume wach lassen, zum Vergleich mit dem Raumschlaf: sonst ruhen Räume, die mehr als
 ##                             einen Raum vom Spieler entfernt sind, und alles auf anderen Etagen)
 ##         [alt=1]            (Kantenglättung, Spiegelungen, Nebel wie vor Dezember 2026: Grafik.wie_frueher)
 ##         [kosten=1]         (auf Ultra: was jeder Effekt kostet; an jedem Blickpunkt wird ein Effekt nach dem anderen
 ##                             abgeschaltet bzw. ersetzt und gemessen, wie viel Bildzeit das spart, am Ende im Mittel)
+##         [varianten=ohne SSR,mit SSIL]   (mit kosten=1: nur diese Effekte statt aller)
 ##         [aufloesung=0.9]   (3D-Auflösung wie in den Einstellungen: 1, 0.9, 0.8 oder 0.67)
 ##         [fotos=/ordner]    (nach jeder Messung ein Bild <stufe>-<ansicht>.png, zum Vergleich zweier Läufe)
 ## Mit --gpu-profile (macht messen.py) druckt Godot jedes Bild die Zeit jedes Arbeitsschritts; die Zeilen
@@ -30,11 +33,27 @@ const ANSICHTEN := {
 	"bibliothek": [-12.5, 24.0, 90.0, 2],   # die Chefetage zeichnet am meisten (Bücher, Regale)
 	"direktion": [0.0, 29.0, 180.0, 2],
 }
+## Dasselbe für die Zechenkolonie (KoloniePlan), gemessen mit den alten Räumen auf den Bauplätzen und ohne Umbau
+const ANSICHTEN_KOLONIE := {
+	"bahnhof": [0.0, 9.0, 0.0, 1],
+	"strasse": [0.0, -5.0, 0.0, 1],        # die ganze Barbarastraße hinunter
+	"marktplatz": [8.0, -9.5, -90.0, 1],   # Kapelle, Häuserfronten, Felsgewölbe
+	"verwaltung": [40.0, -1.0, 45.0, 1],
+	"kneipe": [-8.5, -13.5, 90.0, 1],
+	"gasse": [-21.5, -5.0, 0.0, 1],
+	"lichtspiele": [20.0, 3.0, 180.0, 1],
+	"armory": [5.0, -32.0, 20.0, 1],
+}
+const KARTEN := {"kolonie": "Kolonie", "bunker": "Bunker"}
 
-## Was kosten=1 an jedem Blickpunkt abschaltet oder ersetzt (Name → Art), siehe _variante.
-const VARIANTEN := ["ohne SDFGI", "ohne SSIL", "ohne SSR", "ohne SSAO", "ohne Nebel", "ohne Glow", "ohne Schatten",
-	"Schatten weich niedrig", "ohne MSAA (nur SMAA)", "TAA statt MSAA+SMAA", "3D 90 % (FSR 1)", "3D 80 % (FSR 1)",
-	"ohne Helmkamera-Linse", "ohne Zusatzschatten", "ohne Bodennebel"]
+## Was kosten=1 an jedem Blickpunkt abschaltet oder ersetzt (Name → Art), siehe _variante. „mit …“ und „alles wie vor dem
+## Sparen“ stellen zurück, was Ultra seit dem 22.12.2026 weglässt: Dort steht die Ersparnis mit Minus. Die billigeren
+## Abrufe in den Shadern der Oberflächen lassen sich nicht umschalten, dafür zwei Stände von main vergleichen.
+const VARIANTEN := ["ohne SDFGI", "ohne SSR", "ohne SSAO", "ohne Nebel", "ohne Glow", "ohne Schatten",
+	"ohne MSAA (nur SMAA)", "TAA statt MSAA+SMAA", "3D 90 % (FSR 1)", "3D 80 % (FSR 1)",
+	"ohne Helmkamera-Linse", "ohne Zusatzschatten", "ohne Bodennebel", "ohne Parallaxe",
+	"ohne Risse und Blut", "Glühen linear", "mit SSIL",
+	"mit Anisotropie 16x", "mit Schatten weich mittel", "alles wie vor dem Sparen"]
 
 
 func _init() -> void:
@@ -48,19 +67,45 @@ func _init() -> void:
 	for s in String(wahl.get("stufen", "0,1,2,3")).split(",", false):
 		stufen.append(int(s))
 	var bilder := int(wahl.get("bilder", "240"))
-	var namen: PackedStringArray = String(wahl.get("ansichten", ",".join(ANSICHTEN.keys()))).split(",", false)
+	var ansicht := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(ansicht, true)
+	Umbau.regeln_an = false   # die Räume der Kolonie bleiben stehen, wie sie sind
+	Schichtwechsel.befehl_fest = "-"
+	for platz: String in Raumvorrat.PLAETZE:
+		Raumvorrat.fest[platz] = (Raumvorrat.PLAETZE[platz] as Array)[0]
+	var tabelle: Array[String] = []
+	for karte in String(wahl.get("karten", ",".join(KARTEN.keys()))).split(",", false):
+		var punkte: Dictionary = ANSICHTEN_KOLONIE if karte == "kolonie" else ANSICHTEN
+		var namen: Array[String] = []
+		for name in String(wahl.get("ansichten", ",".join(punkte.keys()))).split(",", false):
+			if punkte.has(name):
+				namen.append(name)
+		if not namen.is_empty():
+			await _karte_messen(karte, punkte, namen, stufen, bilder, wahl, tabelle)
+	print("\n--- Ergebnis ---")
+	for z in tabelle:
+		print(z)
+	quit()
+
+
+## Eine Karte laden, den Strom anschalten und warten, bis das Licht steht.
+func _laden(karte: String, wahl: Dictionary) -> Bunker:
 	var laden := Time.get_ticks_msec()
-	change_scene_to_file.call_deferred("res://maps/bunker/bunker.tscn")
-	while current_scene == null or not current_scene.is_node_ready():
+	var alt := current_scene.get_instance_id() if current_scene != null else 0
+	change_scene_to_file.call_deferred(Steuerung.KOLONIE if karte == "kolonie" else "res://maps/bunker/bunker.tscn")
+	while current_scene == null or current_scene.get_instance_id() == alt or not current_scene.is_node_ready():
 		await process_frame
 	await process_frame   # das erste Bild übersetzt die Shader
 	var ladezeit := (Time.get_ticks_msec() - laden) / 1000.0
+	Grafik.wie_frueher = wahl.has("alt")
+	Grafik.aufloesung = float(wahl.get("aufloesung", "1.0"))
+	Einstellungen.helmkamera = Einstellungen.KAMERA_HELM   # Werkseinstellung, egal was gespeichert ist
+	Einstellungen.wischen = true
 	var bunker := current_scene as Bunker
 	if wahl.get("raumschlaf", "an") == "aus":
 		bunker.raumschlaf.abschalten(true)
 	bunker.regie.set_physics_process(false)
-	var spieler := bunker.spieler
-	spieler.gesundheit.wert = 1.0e9
+	bunker.spieler.gesundheit.wert = 1.0e9
 	bunker.licht.strom_an()
 	for i in 30:
 		await process_frame
@@ -71,22 +116,25 @@ func _init() -> void:
 		bunker.lichtblick.set_process(false)
 		for b: int in bunker.lichtblick.halter:
 			(bunker.lichtblick.halter[b] as Node3D).visible = true
+	print("Auflösung %s, Renderer %s, Ladezeit %s %.1f s" % [root.get_visible_rect().size,
+		RenderingServer.get_current_rendering_driver_name(), KARTEN[karte], ladezeit])
+	return bunker
+
+
+## Alle Blickpunkte einer Karte auf allen Stufen messen; die Zeilen kommen in tabelle.
+func _karte_messen(karte: String, punkte: Dictionary, namen: Array[String], stufen: Array[int], bilder: int, wahl: Dictionary,
+		tabelle: Array[String]) -> void:
+	var bunker := await _laden(karte, wahl)
+	var spieler := bunker.spieler
 	var ansicht := root.get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(ansicht, true)
-	print("Auflösung %s, Renderer %s, Ladezeit Bunker %.1f s" % [root.get_visible_rect().size,
-		RenderingServer.get_current_rendering_driver_name(), ladezeit])
-	Grafik.wie_frueher = wahl.has("alt")
-	Grafik.aufloesung = float(wahl.get("aufloesung", "1.0"))
-	Einstellungen.helmkamera = Einstellungen.KAMERA_HELM   # Werkseinstellung, egal was gespeichert ist
-	Einstellungen.wischen = true
-	var tabelle: Array[String] = []
 	var ersparnis := {}   ## Variante → [Summe GPU, Summe Bild, Anzahl] (kosten=1)
+	tabelle.append("%s%s" % ["" if tabelle.is_empty() else "\n", KARTEN[karte]])
 	for stufe in stufen:
 		Steuerung.grafik_stufe = stufe
 		Grafik.anwenden(self, stufe)
 		var summe := [0.0, 0.0, 0.0, 0.0]
 		for name in namen:
-			var o: Array = ANSICHTEN[name]
+			var o: Array = punkte[name]
 			var etage: int = o[3] if o.size() > 3 else 0
 			var ort := BunkerPlan.strecken(Vector3(o[0], etage * BunkerPlan.ETAGE_HOEHE + 0.05, o[1]), etage)
 			spieler.global_position = ort
@@ -103,7 +151,7 @@ func _init() -> void:
 			var cpu := 0.0
 			var aufrufe := 0.0
 			var physik := 0.0
-			print("MESSUNG %s %s" % [Grafik.NAMEN[stufe], name])
+			print("MESSUNG %s-%s %s" % [Grafik.NAMEN[stufe], KARTEN[karte], name])
 			var start := Time.get_ticks_usec()
 			for i in bilder:
 				await process_frame
@@ -114,8 +162,8 @@ func _init() -> void:
 			var bild := (Time.get_ticks_usec() - start) / 1000.0 / bilder
 			print("MESSUNG ENDE")
 			if wahl.has("fotos"):
-				root.get_texture().get_image().save_png("%s/%s-%s.png" % [wahl.fotos, Grafik.NAMEN[stufe].to_lower(), name])
-			var zeile := "%-8s %-10s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms  CPU-Render %5.2f ms  Draw Calls %5.0f  Physik-Schritt %5.2f ms  Lampenbereiche an %s  wach %s" % [
+				root.get_texture().get_image().save_png("%s/%s-%s-%s.png" % [wahl.fotos, karte, Grafik.NAMEN[stufe].to_lower(), name])
+			var zeile := "%-8s %-11s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms  CPU-Render %5.2f ms  Draw Calls %5.0f  Physik-Schritt %5.2f ms  Lampenbereiche an %s  wach %s" % [
 				Grafik.NAMEN[stufe], name, bild, 1000.0 / bild, gpu / bilder, cpu / bilder, aufrufe / bilder, physik / bilder,
 				_bereiche_an(bunker), _bereiche_wach(bunker)]
 			print(zeile)
@@ -125,13 +173,17 @@ func _init() -> void:
 			if wahl.has("kosten") and stufe == Grafik.ULTRA:
 				for z in horde:
 					z.process_mode = Node.PROCESS_MODE_DISABLED   # stehen bleiben, sonst stehen sie bald vor der Kamera
-				for v: String in VARIANTEN:
+				# Der Takt der Karte wandert: Jede Variante wird mit dem vollen Bild davor und danach verglichen
+				var davor := await _miss(bilder / 3)
+				for v: String in String(wahl.get("varianten", ",".join(VARIANTEN))).split(",", false):
 					_variante(v, true)
 					await _warten(v)
-					var m := await _miss(bilder / 2)
+					var m := await _miss(bilder / 3)
 					_variante(v, false)
 					await _warten(v)
-					var spar := [gpu / bilder - m[1], bild - m[0]]
+					var danach := await _miss(bilder / 3)
+					var spar := [(davor[1] + danach[1]) / 2.0 - m[1], (davor[0] + danach[0]) / 2.0 - m[0]]
+					davor = danach
 					var e: Array = ersparnis.get(v, [0.0, 0.0, 0])
 					ersparnis[v] = [e[0] + spar[0], e[1] + spar[1], e[2] + 1]
 					var k := "  %-24s spart GPU %5.2f ms, Bild %5.2f ms   (%s)" % [v, spar[0], spar[1], name]
@@ -140,20 +192,16 @@ func _init() -> void:
 			for z in horde:
 				z.queue_free()
 		var n := float(namen.size())
-		var schnitt := "%-8s %-10s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms" % [Grafik.NAMEN[stufe], "SCHNITT", summe[0] / n, 1000.0 * n / summe[0], summe[1] / n]
+		var schnitt := "%-8s %-11s  Bild %6.2f ms (%5.0f fps)  GPU %6.2f ms" % [Grafik.NAMEN[stufe], "SCHNITT", summe[0] / n, 1000.0 * n / summe[0], summe[1] / n]
 		print(schnitt)
 		tabelle.append(schnitt)
 	if not ersparnis.is_empty():
-		tabelle.append("\nUltra: was jeder Effekt im Mittel aller Blickpunkte kostet (spart = so viel schneller ohne ihn)")
+		tabelle.append("\nUltra, %s: was jeder Effekt im Mittel aller Blickpunkte kostet (spart = so viel schneller ohne ihn)" % KARTEN[karte])
 		var reihen := ersparnis.keys()
 		reihen.sort_custom(func(a: String, b: String) -> bool: return ersparnis[a][0] > ersparnis[b][0])
 		for v: String in reihen:
 			var e: Array = ersparnis[v]
 			tabelle.append("  %-24s spart GPU %5.2f ms, Bild %5.2f ms" % [v, e[0] / e[2], e[1] / e[2]])
-	print("\n--- Ergebnis ---")
-	for z in tabelle:
-		print(z)
-	quit()
 
 
 ## Eine Variante für kosten=1 setzen (an) oder Ultra wiederherstellen (aus).
@@ -167,11 +215,13 @@ func _variante(v: String, an: bool) -> void:
 		Lichtregie.schatten_an = true
 		(current_scene as Bunker).spieler.get_node("Bodennebel").process_mode = Node.PROCESS_MODE_INHERIT
 		u.glow_enabled = true
+		_parallaxe(true)
+		_spuren(true)
+		RenderingServer.environment_glow_set_use_bicubic_upscale(true)
 		Grafik.anwenden(self, Grafik.ULTRA)
 		return
 	match v:
 		"ohne SDFGI": u.sdfgi_enabled = false
-		"ohne SSIL": u.ssil_enabled = false
 		"ohne SSR": u.ssr_enabled = false
 		"ohne SSAO": u.ssao_enabled = false
 		"ohne Nebel": u.volumetric_fog_enabled = false
@@ -188,8 +238,18 @@ func _variante(v: String, an: bool) -> void:
 			Lichtregie.schatten_an = false
 			for l in get_nodes_in_group(Grafik.GRUPPE_SCHATTEN):
 				(l as Light3D).shadow_enabled = false
-		"Schatten weich niedrig":
-			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+		"ohne Parallaxe": _parallaxe(false)
+		"ohne Risse und Blut": _spuren(false)
+		"Glühen linear": RenderingServer.environment_glow_set_use_bicubic_upscale(false)
+		"mit SSIL": u.ssil_enabled = true
+		"mit Anisotropie 16x": root.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
+		"mit Schatten weich mittel":
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+		"alles wie vor dem Sparen":
+			u.ssil_enabled = true
+			u.ssr_max_steps = 64
+			root.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
+			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 		"ohne MSAA (nur SMAA)": root.msaa_3d = Viewport.MSAA_DISABLED
 		"TAA statt MSAA+SMAA":
 			root.msaa_3d = Viewport.MSAA_DISABLED
@@ -198,6 +258,42 @@ func _variante(v: String, an: bool) -> void:
 		"3D 90 % (FSR 1)", "3D 80 % (FSR 1)":
 			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			root.scaling_3d_scale = 0.9 if v.begins_with("3D 90") else 0.8
+
+
+var _tiefen := {}   ## Stoff → Tiefe seiner Parallaxe, solange sie abgeschaltet ist
+
+
+## Tiefe im Relief der Werkstoffe (werkstoff.gdshader) für alle Stoffe aus- und wieder anschalten.
+func _parallaxe(an: bool) -> void:
+	for m: ShaderMaterial in _tiefen:
+		m.set_shader_parameter("tiefe", _tiefen[m])
+	_tiefen.clear()
+	if an:
+		return
+	for m: Material in Stoffe._cache.values():
+		if m is ShaderMaterial and (m as ShaderMaterial).shader == Stoffe.WERKSTOFF:
+			var t: Variant = (m as ShaderMaterial).get_shader_parameter("tiefe")
+			if t != null and float(t) > 0.0:
+				_tiefen[m] = t
+				(m as ShaderMaterial).set_shader_parameter("tiefe", 0.0)
+
+
+var _versteckt: Array[int] = []   ## Decals (Spuren), die _spuren gerade versteckt
+
+
+## Risse, Schimmel und Blut an Wänden und Böden (Decals der Spuren) verstecken und wieder zeigen.
+func _spuren(an: bool) -> void:
+	for id in _versteckt:
+		var d := instance_from_id(id) as Decal
+		if d != null:
+			d.visible = true
+	_versteckt.clear()
+	if an:
+		return
+	for d: Decal in current_scene.find_children("*", "Decal", true, false):
+		if d.visible:
+			_versteckt.append(d.get_instance_id())
+			d.visible = false
 
 
 ## Nach einer Variante einschwingen: Wer die globale Beleuchtung oder die Auflösung umstellt, baut SDFGI neu auf.

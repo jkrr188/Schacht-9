@@ -79,6 +79,8 @@ extends SceneTree
 ##            auf der Prüfstrecke) · anzugraum=mark:3 (Mark-Leiter und Röhren bis Stufe 3)
 ##            anzugraum=duesen (Mark II: Schub aus der Ich-Sicht mit Düsen am Ärmel und HUD) · anzugraum=stampf (Druckring) · anzugraum=drohne (Mark III: Drohne, Raute, Schuss) · anzugraum=kuppel (Mark IV) · anzugraum=ueber (Mark V: Überladung läuft)
 ##            ansichten=name:x:z:gier:nick;name:x:z:gier:nick  (ohne: ein Foto vom Startpunkt; sechster Wert: Höhe des Bodens)
+##            varianten="u.ssil_enabled:1|u.ssil_enabled:0,s:2" (je Ansicht ein Foto je Variante ohne neues Laden: u. = Eigenschaft
+##            der Umgebung, r. = des Fensters, s = Güte der weichen Schatten; gilt weiter bis zur nächsten Variante)
 ## Blick: gier 0 = Norden (-z), 90 = Westen, -90 = Osten, 180 = Süden.
 
 func _init() -> void:
@@ -696,9 +698,15 @@ func _init() -> void:
 		# Fahrzeuge blenden sich im Takt selbst ein und aus: nach dem Ortswechsel etwas länger warten
 		for i in (14 if wahl.has("gondel") or wahl.has("bahn") or wahl.has("bahnort") else 4):
 			await process_frame
-		var ziel := "%s/%s.png" % [ordner, t[0]]
-		get_root().get_texture().get_image().save_png(ziel)
-		print("Foto: ", ziel)
+		var varianten := String(wahl.get("varianten", "")).split("|")
+		for i in varianten.size():
+			if varianten.size() > 1:
+				_variante(varianten[i])
+				for j in int(wahl.get("nach", "14")):
+					await process_frame
+			var ziel := "%s/%s%s.png" % [ordner, t[0], "_%d" % i if varianten.size() > 1 else ""]
+			get_root().get_texture().get_image().save_png(ziel)
+			print("Foto: ", ziel)
 		if wahl.has("helm"):
 			Engine.time_scale = 1.0
 		if schild >= 2:
@@ -840,6 +848,17 @@ func _gegner_zeigen(welt: Node3D, sp: Spieler, liste: PackedStringArray, w: Dict
 ## Grusel der Kristallgrube: lauerer=x:z:gier:liegt|steht;… (Lauernde an diesen Orten, gier in Grad) oder
 ## lauerer=kaue:3 (die Regie sucht selbst drei Plätze im Raum und nennt sie), ereignis=steinschlag|grubengas|
 ## kristallsingen|wasser mit ereignisort=x:z und ereigniszeit=Sekunden, grubenlampe=1 (einfache Lampe am Helm, an).
+## Umgebung, Fenster oder Schattengüte fürs Vergleichsfoto umstellen (varianten=).
+func _variante(text: String) -> void:
+	for satz in text.split(",", false):
+		var teile := satz.split(":")
+		if teile[0] == "s":
+			RenderingServer.positional_soft_shadow_filter_set_quality(int(teile[1]))
+			continue
+		var ziel: Object = root if teile[0].begins_with("r.") else (get_first_node_in_group(Grafik.GRUPPE_UMGEBUNG) as WorldEnvironment).environment
+		ziel.set(teile[0].substr(2), float(teile[1]))
+
+
 ## Geheimquest „Die letzte Schicht“ an einer Stelle zeigen. Der Spieler steht danach am passenden Ort (ohne ansichten=).
 func _quest_zeigen(b: Bunker, sp: Spieler, w: Dictionary) -> void:
 	var q := b.quest
