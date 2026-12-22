@@ -2,7 +2,7 @@ class_name Schussspur
 extends RefCounted
 ## Schussspuren der Resonanzwaffen, von der Mündung bis zum Treffpunkt, je Resonanz eigen: Singularität ein dunkler
 ## Riss in der Luft, Überspannung ein Zickzack-Blitz mit Ästen, Echo ein flirrender Kanal voll Asche, Kristallsaat fallende
-## Kristallsplitter, Seelenfaden ein schwingender roter Faden, Zeitriss goldene Wellenringe. Alles additiv, ohne Schatten
+## Kristallsplitter, Seelenfaden eine nasse rote Sehne, Zeitriss ein Goldfaden in Zeitsprüngen. Alles additiv, ohne Schatten
 ## und nur Bruchteile von Sekunden sichtbar; schnelle Waffen zeichnen nur jeden zweiten oder dritten Schuss (takt).
 ## Unten die Bausteine, die auch ResonanzOptik, Resonanztreffer und Resonanztod benutzen.
 
@@ -10,6 +10,7 @@ const RISS := preload("res://magie/luftriss.gdshader")
 const KANAL := preload("res://magie/luftkanal.gdshader")
 const SCHALL := preload("res://magie/schall.gdshader")
 const KLANGFIGUR := preload("res://magie/klangfigur.gdshader")
+const ZEITFADEN := preload("res://magie/zeitfaden.gdshader")
 const FORM_WEIT := 16.0     ## bis hierher (Meter) bekommen Spiralen, Wellen und Splitter Form, dahinter nur die gerade Spur
 
 
@@ -47,7 +48,7 @@ static func zeichnen(welt: Node, art: String, stufe: int, von: Vector3, nach: Ve
 		"seelenfaden":
 			_faden(welt, von, nach, farbe, k, pr)
 		"zeitriss":
-			_zeitwellen(welt, von, nach, farbe, k, pr)
+			_zeitfaden(welt, von, nach, farbe, k, pr)
 	if pr >= 2.5:
 		# Lichtschleier um die Spur: weich, breit, kurz
 		spur(welt, [von, nach], 0.006 * k * (pr - 1.5), Wirkung._leucht(farbe, 0.1 + 0.04 * (pr - 2.5)), 0.1)
@@ -94,10 +95,10 @@ static func _band_zwischen(welt: Node, a: Vector3, b: Vector3, s: ShaderMaterial
 
 
 static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
-	# ein Hauptkanal mit Ästen, ab Form II weitere Kanäle, die sich um ihn winden
-	Effektwerk.blitz(welt, von, nach, {"farbe": farbe, "breite": 0.035 * k, "kraft": 9.0, "dauer": 0.13, "zucken": 1})
+	# ein Hauptkanal mit Ästen, ab Form II ein zweiter, der sich um ihn windet, auf X ein dritter
+	Effektwerk.blitz(welt, von, nach, {"farbe": farbe, "breite": 0.026 * k, "kraft": 7.0, "dauer": 0.15, "zucken": 1})
 	for i in int(stufe >= 2.0) + int(stufe >= 3.0):
-		Effektwerk.blitz(welt, von, nach, {"farbe": farbe, "breite": 0.02 * k, "kraft": 5.0, "dauer": 0.09, "zucken": 0, "aeste": i == 0})
+		Effektwerk.blitz(welt, von, nach, {"farbe": farbe, "breite": 0.016 * k, "kraft": 4.0, "dauer": 0.10, "zucken": 0, "aeste": i == 0})
 
 
 static func _nachbilder(welt: Node, von: Vector3, nach: Vector3, farbe: Color, _k: float, stufe: float) -> void:
@@ -201,14 +202,26 @@ static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: flo
 	p.initial_velocity_max = 0.3
 
 
-static func _zeitwellen(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
-	var achse := (nach - von).normalized()
-	spur(welt, [von, nach], 0.0024 * k, Wirkung._leucht(farbe, 0.85), 0.3)
-	var weit := minf(von.distance_to(nach), FORM_WEIT)
-	var ringe := int(3 + stufe)
-	for i in ringe:
-		var t := (float(i) + 0.5) / ringe
-		ring(welt, von + achse * lerpf(0.8, weit, t), achse, 0.05 * k, farbe, 0.4, 2.0 + stufe * 0.5, 0.45 + i * 0.04)
+## Goldfaden, der seiner Kugel in Zeitsprüngen nachkommt (zeitfaden.gdshader), ab Form II hängen Blattgoldfetzen an seinem Weg in der Luft.
+static func _zeitfaden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
+	var dauer := 0.42 + 0.06 * stufe
+	var stoff := Effektwerk.eigener_stoff(ZEITFADEN, {"farbe": farbe, "breite": 0.011 * k, "kraft": 3.2, "leben": 1.0, "zufall": randf(), "versatz": 0.012 * k})
+	var m := _netz(Effektwerk.band([[von, von.lerp(nach, 0.5), nach]]))
+	m.material_override = stoff
+	m.top_level = true
+	welt.add_child(m)
+	var t := m.create_tween()
+	t.tween_property(stoff, "shader_parameter/leben", 0.0, dauer)
+	t.tween_callback(m.queue_free)
+	if stufe < 2.0:
+		return
+	var weg := nach - von
+	var weit := minf(weg.length(), FORM_WEIT * 0.6)
+	var orte := PackedVector3Array()
+	for i in int(2 + stufe * 2):
+		orte.append(weg.normalized() * lerpf(0.9, weit, randf()))
+	Effektwerk.flocken(welt, von, {"farbe": Zeitbild.GOLD, "metall": 1.0, "rauheit": 0.3, "breit": 0.025, "menge": orte.size(), "punkte": orte, "tempo": Vector2(0.0, 0.15),
+		"schwer": 0.25, "dauer": 0.8, "trudeln": 1.5})
 
 
 # --- Bausteine ------------------------------------------------------------------------------------------------------
