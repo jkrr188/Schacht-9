@@ -46,12 +46,12 @@ static func zeichnen(welt: Node, art: String, stufe: int, von: Vector3, nach: Ve
 		ring(welt, nach, (von - nach).normalized(), 0.04, farbe.lightened(0.3), 0.7, 4.0, 0.18)
 
 
-## Ring, der sich an der Mündung quer zur Schussrichtung aufweitet (stufe = Grad 1 bis 10).
+## Gasfront vor der Mündung (stufe = Grad 1 bis 10): keine Linie, sondern dünne Schlieren, die schief zum Lauf nach außen reißen.
 static func muendungsring(welt: Node, ort: Vector3, achse: Vector3, farbe: Color, stufe: int) -> void:
 	var pr := Resonanz.pracht(stufe)
-	ring(welt, ort, achse, 0.03, farbe, 0.4, 2.4 + pr * 0.4, 0.09)
-	if pr >= 2.75:
-		ring(welt, ort + achse * 0.08, achse, 0.02, farbe.lightened(0.4), 0.5, 3.6 + pr * 0.4, 0.12)
+	var schief := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.3
+	Effektwerk.welle(welt, ort + achse * 0.02, achse + schief, Vector2(0.02, randf_range(0.055, 0.075) + 0.02 * pr), {"farbe": farbe, "dauer": 0.13 + 0.02 * pr,
+		"dicke": 0.24, "kraft": 0.3 + 0.08 * pr, "schweif": 3.5})
 
 
 static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:

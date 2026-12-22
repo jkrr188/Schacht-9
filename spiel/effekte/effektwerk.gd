@@ -16,6 +16,7 @@ const WELLE_LUFT := preload("res://effekte/welle_luft.gdshader")
 const DRUCKKUGEL := preload("res://effekte/druckkugel.gdshader")
 const KRISTALL := preload("res://effekte/kristall.gdshader")
 const SCHLEIER := preload("res://effekte/schleier.gdshader")
+const DUNST := preload("res://effekte/dunst.gdshader")
 const GLAS := preload("res://magie/resonanzglas.gdshader")
 
 const BLITZ_LAENGEN := [0.35, 1.0, 2.6, 6.5]   ## Vorrat an Blitzen: je Länge BLITZ_ARTEN Formen, gestreckt aufs Ziel
@@ -273,6 +274,27 @@ static func rauchwerte(w := {}) -> Dictionary:
 	d.merge(w, true)
 	d.erase("farbe")
 	d["netz"] = _wolken_netz(stoff(WOLKE, werte))
+	return d
+
+
+## Dünner, weicher Rauch oder Staub (dunst.gdshader): Pulverdampf, Mauerstaub, Rauchfäden. w wie teilchen, dazu farbe, deckung, weich, nah,
+## fetzen (wie stark er zerfranst). gross = Radius in Metern am Ende.
+static func dunst(welt: Node, ort: Vector3, w := {}) -> CPUParticles3D:
+	var d := dunstwerte(w)
+	return teilchen(welt, ort, d.netz, d)
+
+
+static func dunstwerte(w := {}) -> Dictionary:
+	var grund: Color = w.get("farbe", Color(0.42, 0.41, 0.4))
+	var alpha := float(w.get("deckung", 0.4))
+	var d := {"menge": 5, "dauer": 1.2, "tempo": Vector2(0.2, 1.0), "schwer": -0.2, "bremse": 1.5, "gross": Vector2(0.15, 0.3), "dreh": 20.0,
+		"groesse": kurve([Vector2(0, 0.2), Vector2(0.15, 0.55), Vector2(1, 1.0)]),
+		"farben": verlauf("dunst%s%.2f" % [grund.to_html(), alpha], [0.0, Color(grund, 0.0), 0.04, Color(grund, alpha), 0.35, Color(grund, alpha * 0.65),
+			1.0, Color(grund, 0.0)])}
+	d.merge(w, true)
+	d.erase("farbe")
+	d["netz"] = _wolken_netz(stoff(DUNST, {"rauschen": bild("rauschen"), "weich": float(w.get("weich", 0.12)), "nah": w.get("nah", Vector2(0.15, 0.6)),
+		"fetzen": float(w.get("fetzen", 1.0))}))
 	return d
 
 
