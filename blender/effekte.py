@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import fft, ndimage, sparse
 from scipy.sparse import csgraph
 from scipy.spatial import cKDTree
@@ -460,7 +460,54 @@ def bild_brand():
     glut_speichern("brand_uhr_glut", b * abrieb, (1.0, 0.70, 0.20))
 
 
-TEILE = {"rauschen": bild_rauschen, "flocken": bild_flocken, "muendung": bild_muendung, "brand": bild_brand}
+def bild_riss():
+    """Zerschlagener Boden: Risse laufen vom Schlag aus nach außen und verästeln sich, dazwischen zersprungene Schollen. Das Leuchtbild ist
+    weiß (Glut in den Rissen, heiß in der Mitte), die Farbe gibt der Decal über modulate."""
+    n = N
+    z = np.random.default_rng(91)
+    b = Image.new("L", (n * 2, n * 2), 0)
+    d = ImageDraw.Draw(b)
+    ringe = {0.2: [], 0.36: [], 0.55: []}
+
+    def riss(x, y, a, laenge, dicke, tiefe):
+        weg = 0.0
+        while weg < laenge and np.hypot(x, y) < 0.95:
+            s = z.uniform(0.015, 0.05)
+            a += z.normal(0, 0.33)
+            aussen = np.arctan2(y, x) if np.hypot(x, y) > 0.05 else a
+            a += np.arctan2(np.sin(aussen - a), np.cos(aussen - a)) * 0.35
+            x2, y2 = x + np.cos(a) * s, y + np.sin(a) * s
+            w = dicke * (1 - 0.85 * weg / laenge)
+            d.line([(x + 1) * n, (y + 1) * n, (x2 + 1) * n, (y2 + 1) * n], fill=255, width=max(int(w), 1))
+            for r in ringe:
+                if np.hypot(x, y) < r <= np.hypot(x2, y2) and tiefe == 0:
+                    ringe[r].append((x2, y2))
+            if tiefe < 2 and z.random() < 0.13:
+                riss(x2, y2, a + z.choice([-1, 1]) * z.uniform(0.5, 1.1), (laenge - weg) * z.uniform(0.3, 0.6), w * 0.6, tiefe + 1)
+            x, y, weg = x2, y2, weg + s
+
+    for i in range(11):
+        riss(0, 0, 2 * np.pi * (i + z.uniform(-0.3, 0.3)) / 11, z.uniform(0.55, 1.05), z.uniform(9, 17), 0)
+    for r, orte in ringe.items():   # Querrisse von Strahl zu Strahl: So brechen Schollen heraus
+        orte.sort(key=lambda o: np.arctan2(o[1], o[0]))
+        for (x, y), (x2, y2) in zip(orte, orte[1:] + orte[:1]):
+            if z.random() < 0.72 and np.hypot(x2 - x, y2 - y) < r * 0.95:
+                p = [(x, y)] + [(x + (x2 - x) * t + z.normal(0, 0.012), y + (y2 - y) * t + z.normal(0, 0.012)) for t in (0.25, 0.5, 0.75)] + [(x2, y2)]
+                d.line([((u + 1) * n, (v + 1) * n) for u, v in p], fill=230, width=int(7 - 5 * r))
+    linie = np.asarray(b.resize((n, n), Image.LANCZOS), float) / 255
+    y, x = (np.mgrid[0:n, 0:n] + 0.5) / n * 2 - 1
+    r = np.hypot(x, y)
+    aus = 1 - glatt(0.72, 0.97, r)
+    fein = rauschen(n, 30, 92, 0.9)
+    hof = weich(linie, 5)
+    tief = np.exp(-(r / 0.13) ** 2)
+    deckung = np.clip(linie * 1.2 + hof * 0.9 + tief * 0.8 + np.exp(-(r / 0.4) ** 2) * (0.25 + 0.6 * fein), 0, 1) * aus
+    speichern("brand_riss", 0.02 + 0.04 * fein, 0.018 + 0.035 * fein, 0.017 + 0.03 * fein, deckung)
+    glut_speichern("brand_riss_glut", np.clip(linie * (0.35 + 1.1 * np.exp(-(r / 0.42) ** 2)) + weich(linie, 7) * 0.8 * np.exp(-(r / 0.5) ** 2) + tief * 0.6, 0, 1) * aus,
+        (1.0, 1.0, 1.0))
+
+
+TEILE = {"rauschen": bild_rauschen, "flocken": bild_flocken, "muendung": bild_muendung, "brand": bild_brand, "riss": bild_riss}
 BEFALL = {k[7:]: v for k, v in list(globals().items()) if k.startswith("befall_") and k != "befall_speichern"}
 
 if __name__ == "__main__":
