@@ -59,6 +59,7 @@ func _alle() -> void:
 	teste_saalplan()
 	teste_akte()
 	teste_raumvorrat()
+	teste_kolonieklang()
 	teste_poker()
 	teste_blackjack()
 	teste_verwaltung()
@@ -3981,6 +3982,44 @@ func teste_blackjack() -> void:
 	los.seed = 21
 	var ev := Blackjack.erwartung(60000, 4, los)
 	pruefe(ev < 0.995 and ev > 0.94, "Blackjack: Bajo gewinnt auch gegen die beste Strategie (%.3f)" % ev)
+
+
+## Klänge der wandelnden Kolonie (klang/kolonieklang.gd): gebacken, richtig lang, die Schleifen laufen rund, der Schlag
+## von „kippen“ und die Glocke von „aufwachen“ sitzen dort, wo der Riss dunkel wird, das Schild ist nur ein leiser Hinweis.
+func teste_kolonieklang() -> void:
+	var spitze := {}
+	for art: String in Kolonieklang.ARTEN:
+		pruefe(ResourceLoader.exists(Kolonieklang.pfad(art)), "Kolonieklang gebacken: %s" % art)
+		var klang := Klang.kolonie(art) as AudioStreamWAV
+		pruefe(klang != null and absf(klang.get_length() - float(Kolonieklang.ARTEN[art])) < 0.05, "Kolonieklang „%s“ ist %.1f s lang" % [art, Kolonieklang.ARTEN[art]])
+		pruefe((klang.loop_mode == AudioStreamWAV.LOOP_FORWARD) == (art in Kolonieklang.SCHLEIFEN), "Kolonieklang „%s“: Schleife stimmt" % art)
+		if art in ["brand", "glut"]:
+			continue
+		var roh := Kolonieklang.rechnen(art)
+		var laut := 0
+		var vor := 0
+		var schlag := 0
+		var um := int(Kolonieklang.SCHLAG * Kolonieklang.RATE)
+		for i in roh.data.size() / 2:
+			var x := absi(roh.data.decode_s16(i * 2))
+			laut = maxi(laut, x)
+			if i > um - 300 and i < um - 100:
+				vor = maxi(vor, x)
+			elif i >= um and i < um + 1200:
+				schlag = maxi(schlag, x)
+		spitze[art] = laut / 32767.0
+		if art == "kippen":
+			pruefe(vor < laut / 6 and schlag > laut * 0.9, "kippen: ein Wimpernschlag Stille, dann der Schlag (%d, %d)" % [vor, schlag])
+		elif art == "aufwachen":
+			pruefe(schlag > laut * 0.7, "aufwachen: der Glockenton sitzt auf dem Schlag")
+		elif art == "traum":
+			var n := roh.data.size() / 2
+			var schritt := 0
+			for i in range(1, n):
+				schritt = maxi(schritt, absi(roh.data.decode_s16(i * 2) - roh.data.decode_s16(i * 2 - 2)))
+			var naht := absi(roh.data.decode_s16(0) - roh.data.decode_s16(n * 2 - 2))
+			pruefe(n == int(Kolonieklang.RATE * float(Kolonieklang.ARTEN.traum)) and naht <= schritt, "traum läuft ohne Sprung rund (%d, größter Schritt %d)" % [naht, schritt])
+	pruefe(float(spitze.schild) < float(spitze.tuer_auf) * 0.5 and float(spitze.traum) < float(spitze.kippen) * 0.6, "Schild und Traumbett bleiben unter Tür und Kippen (%s)" % [spitze])
 
 
 ## Akte der Zechenkolonie (modi/wellen/akte.gd): Wellen je Akt, Umschmelzen, Umbaukarten, Rüstwerk je Akt.
