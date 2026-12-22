@@ -8,6 +8,9 @@ extends Control
 signal geschlossen
 
 const GOLD := Color(1.0, 0.82, 0.2)
+const KACHEL := Vector2(364, 176)   ## Größe eines Fotos; liegen mehr als vier in einer Reihe, werden sie schmaler …
+const REIHE := 1498.0              ## … damit die Reihe so breit bleibt
+const LUECKE := 14.0
 const BILD := "res://assets/raumbuch/%s.jpg"
 ## Schwarzweiß und fast dunkel, mit Bildrauschen: So sieht aus, was noch fehlt.
 const DUNKEL_SHADER := """
@@ -109,18 +112,19 @@ func _gezaehlt() -> Array:
 func _raeume_bauen(eltern: Control, name: String, raeume: Array) -> void:
 	UiStil.abschnitt(eltern, name, int(15 * _k))
 	var reihe := HBoxContainer.new()
-	reihe.add_theme_constant_override("separation", int(14 * _k))
+	reihe.add_theme_constant_override("separation", int(LUECKE * _k))
 	eltern.add_child(reihe)
+	var breite := minf(KACHEL.x, (REIHE - LUECKE * (raeume.size() - 1)) / raeume.size())
 	for r: String in raeume:
-		reihe.add_child(_kachel(r))
+		reihe.add_child(_kachel(r, breite))
 
 
-func _kachel(raum: String) -> Control:
+func _kachel(raum: String, breite: float) -> Control:
 	var h := Steuerung.herausforderungen
 	var frei := h.ist_erspielt("raum:" + raum)
 	var bekannt := frei and (not Raumvorrat.ist_traum(raum) or raum in h.gesehen)
 	var feld := Control.new()
-	feld.custom_minimum_size = Vector2(364, 176) * _k
+	feld.custom_minimum_size = Vector2(breite, KACHEL.y) * _k
 	feld.clip_contents = true
 	feld.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bild := TextureRect.new()
@@ -154,7 +158,7 @@ func _kachel(raum: String) -> Control:
 	schrift.add_theme_constant_override("separation", 0)
 	schrift.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	schrift.offset_top = -52 * _k
-	schrift.offset_left = 16 * _k
+	schrift.offset_left = (16 if breite > 320.0 else 12) * _k
 	schrift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	feld.add_child(schrift)
 	var geheim := Raumvorrat.ist_traum(raum) and not bekannt
@@ -167,7 +171,7 @@ func _kachel(raum: String) -> Control:
 		zeile = "Hinter irgendeiner Tür"
 	elif Raumvorrat.ist_traum(raum):
 		zeile = "Du warst drin"
-	var text := _text(zeile, 14, Color(GOLD, 0.8) if not frei else Color(1, 1, 1, 0.55))
+	var text := _text(zeile, 14 if breite > 320.0 else 13, Color(GOLD, 0.8) if not frei else Color(1, 1, 1, 0.55))
 	schrift.add_child(text)
 	kacheln[raum] = {"name": name, "text": text, "bild": bild}
 	return feld

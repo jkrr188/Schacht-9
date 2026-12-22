@@ -60,8 +60,11 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   sich wach kämpft (`Regie.umgeleitet`, `Traumloch`, Bildeffekt `kolonie/riss.gd`). Räume tragen `variante` (Stil in
   `Bunker._stil`), gebaut in `Umbau._einrichten`, Schilder draußen über `umbau.aussen`. Was ein Raum dieser Bauplätze später
   erzeugt oder an Gruppen, Kollision und Lampen selbst umstellt, muss das Wegschalten aushalten. Tests setzen
-  `Umbau.regeln_an = false`; `Raumvorrat.fest`, `foto.gd vorrat=sprengmeisterei,kristallgarten|herzkammer|riesenstube|kopfstand
+  `Umbau.regeln_an = false`; `Raumvorrat.fest`, `foto.gd vorrat=sprengmeisterei|schaltwarte,kristallgarten|herzkammer|riesenstube|kopfstand
   tuer=falsch|auf`, Einzeltests `nur=umbau_allein`, `nur=raumvorrat_allein`.
+  Die `Schaltwarte` (dritter Raum am Bauplatz `lohnbuero`, Zahlen `Raumvorrat.SCHALT_*`) schaltet `Stromfalle`n über die
+  `Schaltanlage` (`bunker.anker.schaltanlage`); Volllast drosselt das Netz und merkt sich die Spannung in `netz_vorher`: Wer sonst
+  `Beleuchtung.spannung` umstellt, fragt vorher danach. Lichtbögen über `Lichtbogen` (`effekte/`). Foto `falle=1,2,3|voll`.
   Freispielen (Abschnitt „Freispielen“): Räume, Umbaukarten und Schichtbefehle kommen über Herausforderungen mit `frei`
   in den Topf (`Herausforderungen.ist_frei`/`freie`, im freien Modus alles; `ist_erspielt` = Stand fürs Raumbuch), nie Stärke; gemeldet in der Partie
   über `Schichtwechsel._melden`. Das `Raumbuch` (`ui/raumbuch.gd`) zeigt sie, ein neuer Raum braucht ein Foto in

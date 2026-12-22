@@ -65,7 +65,7 @@ const LISTE := {
 	# Zechenkolonie: Freispielen
 	"eingelebt": {"titel": "Eingelebt", "text": "In der Kolonie Welle 5 erreichen", "wert": "kolonie_welle", "ziel": 5, "frei": ["raum:kristallgarten"]},
 	"aufgewacht": {"titel": "Hellwach", "text": "Dich aus einem falschen Raum freikämpfen", "wert": "kolonie_traeume", "ziel": 1, "frei": ["raum:riesenstube", "karte:schlafwandler"]},
-	"stammgast": {"titel": "Stammgast", "text": "3 Schichten in der Kolonie beenden", "wert": "kolonie_partien", "ziel": 3, "frei": ["befehl:stromsperre"]},
+	"stammgast": {"titel": "Stammgast", "text": "3 Schichten in der Kolonie beenden", "wert": "kolonie_partien", "ziel": 3, "frei": ["raum:schaltwarte", "befehl:stromsperre"]},
 	"schmelzer": {"titel": "Schmelzer", "text": "Eine Waffe bei Bajo umschmelzen", "wert": "kolonie_schmelzen", "ziel": 1, "frei": ["befehl:schmelze"]},
 	"zweite_schicht": {"titel": "Zweite Schicht", "text": "In der Kolonie Welle 10 erreichen", "wert": "kolonie_welle", "ziel": 10, "frei": ["karte:doppelschicht", "befehl:sonderschicht"]},
 	"schlaflos": {"titel": "Schlaflos", "text": "Dich 5-mal aus falschen Räumen freikämpfen", "wert": "kolonie_traeume", "ziel": 5, "frei": ["befehl:albtraum"]},

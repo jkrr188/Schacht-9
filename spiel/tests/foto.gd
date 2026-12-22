@@ -230,6 +230,14 @@ func _init() -> void:
 						t.set_physics_process(false)
 						t.offen = 1.0
 						t._stellen()
+	if wahl.has("falle") and szene is Bunker and (szene as Bunker).anker.has("schaltanlage"):
+		# falle=1,2,3|voll: Stromfallen der Schaltwarte stehen unter Strom (kolonie/schaltanlage.gd; mit vorrat=schaltwarte)
+		var anlage: Schaltanlage = (szene as Bunker).anker.schaltanlage
+		for i: String in ("4" if wahl.falle == "voll" else String(wahl.falle)).split(","):
+			anlage.ziehen(clampi(int(i) - 1, 0, 3))
+		for f in anlage.fallen:
+			if f.an:
+				f.rest = 9999.0
 	if wahl.has("schichtwechsel") and szene is Bunker:
 		# Schichtwechsel in Bajos Börse (kolonie/schichtwechsel.gd): schichtwechsel=tafel|schmelze|gestell|halle
 		var b := szene as Bunker

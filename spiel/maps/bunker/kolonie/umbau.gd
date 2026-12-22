@@ -95,6 +95,8 @@ func _einrichten(p: String, name_raum: String) -> void:
 			Barbarastrasse.new(bunker).lohnbuero()
 		"sprengmeisterei":
 			Sprengmeisterei.new(bunker).alles()
+		"schaltwarte":
+			Schaltwarte.new(bunker).alles()
 		"herzkammer":
 			Herzkammer.new(bunker).alles()
 		"lichtspiele":
