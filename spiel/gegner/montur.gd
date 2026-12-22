@@ -203,10 +203,7 @@ static func kristall_stoff() -> StandardMaterial3D:
 		_kristall.emission_enabled = true
 		_kristall.emission = Color(0.1, 0.32, 0.42)
 		_kristall.emission_energy_multiplier = 1.6
-		_kristall.emission_texture = Stoffe.bild("kristall")   # Adern und Bruchflächen wie bei den Kristallen der Grube
-		_kristall.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		_kristall.uv1_triplanar = true
-		_kristall.uv1_scale = Vector3.ONE * 2.2
+		Stoffe.mit_adern(_kristall, 2.2)
 		_kristall.rim_enabled = true
 		_kristall.rim = 0.6
 		_kristall.rim_tint = 0.5

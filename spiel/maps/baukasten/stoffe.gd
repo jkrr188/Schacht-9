@@ -366,14 +366,20 @@ static func kristall(f: Color, energie := 2.4) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = f
 		m.emission_energy_multiplier = energie
-		m.emission_texture = bild("kristall")      # Bruchflächen und Adern im Innern, sonst ist er ein Leuchtkasten
-		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		m.uv1_triplanar = true
-		m.uv1_scale = Vector3.ONE * 1.1
+		mit_adern(m)
 		m.rim_enabled = true
 		m.rim = 0.7
 		m.rim_tint = 0.4
 		return m) as StandardMaterial3D
+
+
+## Bruchflächen und Adern im Innern eines leuchtenden Stoffs, sonst sieht ein Kristall aus wie ein Leuchtkasten.
+static func mit_adern(m: StandardMaterial3D, dichte := 1.1) -> StandardMaterial3D:
+	m.emission_texture = bild("kristall")
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * dichte
+	return m
 
 
 static func verlauf(farben: Array, punkte: Array) -> Gradient:
