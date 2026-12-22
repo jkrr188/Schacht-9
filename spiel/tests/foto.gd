@@ -17,6 +17,7 @@ extends SceneTree
 ##            skilltree=1 (nur szene=menue: Skilltree-Seite mit Beispielstand) · skillseite=1 (Tiefenschicht, 2 = Kuriositäten,
 ##            mit späterem Beispielstand)
 ##            herausforderungen=1 (nur szene=menue: Seite mit Bestwerten, Herausforderungen und Lackierungen)
+##            raumbuch=1 (nur szene=menue: Räume, Karten und Befehle der Kolonie mit Beispielstand)
 ##            einstellungen=1 (Einstellungen offen: im Menü oder über dem Pausenmenü) · pause=1 (Map: Pausenmenü)
 ##            geister=1 (Bunker als Geisterschicht; lampe=0 Kopflampe aus, ausfall=1 Stromausfall, schemen=1 Erscheinung vor dem Spieler)
 ##            tasten=1 (mit einstellungen=1: Seite Tastenbelegung) · gamepad=1 (Hinweise mit den Knöpfen des Gamepads)
@@ -157,6 +158,13 @@ func _init() -> void:
 			var seite := (szene as Hauptmenue).einstellungen_oeffnen()
 			if wahl.has("tasten"):
 				seite.tasten_oeffnen()
+		if wahl.has("raumbuch"):
+			var h := Herausforderungen.new()
+			h.partie_melden({"kolonie": true, "welle": 7, "kills": 84}, Wellen.Stufe.NORMAL)
+			h.abholen(null)
+			h.gesehen = ["herzkammer"]
+			Steuerung.herausforderungen = h
+			(szene as Hauptmenue).raumbuch_oeffnen()
 		if wahl.has("herausforderungen"):
 			# Seite mit Beispielstand (nur für das Foto, nicht gespeichert)
 			var h := Herausforderungen.new()

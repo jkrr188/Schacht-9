@@ -272,11 +272,24 @@ func _welle_beginnt(nummer: int) -> void:
 	_nachziehen.call_deferred()   # frischer Nachschub in weggeschalteten Räumen
 	if not (an and regeln_an):
 		return
-	_kippt_diese_welle = nummer > Raumvorrat.AB_WELLE and _wurf() < Raumvorrat.KIPP_CHANCE
-	if phase == Phase.RUHE and nummer > 1 and _wurf() < Raumvorrat.TAUSCH_CHANCE:
+	_kippt_diese_welle = nummer > Raumvorrat.AB_WELLE and _wurf() < Raumvorrat.KIPP_CHANCE * _faktor("traum")
+	if phase == Phase.RUHE and nummer > 1 and _tauscht_immer():
+		for p: String in plaetze:   # Schichtbefehl Wechselschicht
+			if ungesehen(p):
+				schalten(p, Raumvorrat.naechster(p, plaetze[p].jetzt, _zufall))
+	elif phase == Phase.RUHE and nummer > 1 and _wurf() < Raumvorrat.TAUSCH_CHANCE:
 		var p: String = plaetze.keys()[_zufall.randi() % plaetze.size()]
 		if ungesehen(p):
 			schalten(p, Raumvorrat.naechster(p, plaetze[p].jetzt, _zufall))
+
+
+func _tauscht_immer() -> bool:
+	return bunker.schichtwechsel != null and Akte.BEFEHLE.get(bunker.schichtwechsel.befehl, {}).get("tausch", false)
+
+
+## Umbaukarte und Schichtbefehl: wie oft falsche Räume kommen („traum“), was das Aufwachen bringt („traumlohn“).
+func _faktor(wirkung: String) -> float:
+	return bunker.schichtwechsel.faktor(wirkung) if bunker.schichtwechsel else 1.0
 
 
 func _akt_beginnt(_akt: int) -> void:
@@ -352,7 +365,7 @@ func _ruhe() -> void:
 		if weit > Raumvorrat.TUER_WEITE + 3.0:
 			_nah[p] = false
 		elif weit < Raumvorrat.TUER_WEITE and not _nah.get(p, false) and _uhr >= _traum_ab and tueren_zu(p):
-			var chance := Raumvorrat.traum_chance(bunker.regie.welle, druck(), _vergeblich)
+			var chance := Raumvorrat.traum_chance(bunker.regie.welle, druck(), _vergeblich) * _faktor("traum")
 			if chance <= 0.0:
 				continue   # noch nicht eng genug: Der Wurf bleibt offen, bis es eng wird
 			_nah[p] = true
@@ -550,7 +563,7 @@ func _wach_dunkel(geschafft: bool) -> void:
 		wohin = Raumvorrat.naechster(p, wohin, _zufall)   # aufgewacht, aber nicht dort, wo man eingeschlafen ist
 	_aufraeumen(wohin)
 	_licht_neu()
-	var lohn := Raumvorrat.traum_lohn(bunker.regie.welle)
+	var lohn := roundi(Raumvorrat.traum_lohn(bunker.regie.welle) * _faktor("traumlohn"))
 	if geschafft:
 		if bunker.schicht:
 			bunker.schicht.kristall_fallen(bunker.spieler.global_position, lohn)
@@ -594,7 +607,7 @@ func _aufraeumen(wohin: String) -> void:
 	bunker.regie.umgeleitet = false
 	phase = Phase.RUHE
 	platz = ""
-	_traum_ab = _uhr + Raumvorrat.TRAUM_PAUSE
+	_traum_ab = _uhr + Raumvorrat.TRAUM_PAUSE / _faktor("traum")
 	_drin_seit = 0.0
 
 

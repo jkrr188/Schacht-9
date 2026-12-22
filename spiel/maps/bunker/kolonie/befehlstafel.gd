@@ -4,7 +4,8 @@ extends Node3D
 ## Befehls, darunter Titel, Segen und Fluch. Der Schichtwechsel ruft zeigen(befehl) beim Start der Partie.
 
 const FARBEN := {"grubenbrand": Color(1.0, 0.36, 0.1), "kristallflut": Color(0.66, 0.4, 1.0), "stromsperre": Color(0.4, 0.75, 1.0),
-	"akkord": Color(1.0, 0.72, 0.28), "schmelze": Color(1.0, 0.5, 0.16), "sonderschicht": Color(0.27, 0.92, 0.85)}
+	"akkord": Color(1.0, 0.72, 0.28), "schmelze": Color(1.0, 0.5, 0.16), "sonderschicht": Color(0.27, 0.92, 0.85),
+	"wechselschicht": Color(0.5, 0.95, 0.55), "albtraum": Color(0.95, 0.16, 0.2)}
 
 var kopf: Label3D
 var titel: Label3D

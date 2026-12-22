@@ -85,10 +85,12 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   `sprache/englisch.gd`; Godots TranslationServer übersetzt Labels, Knöpfe und Schilder von selbst (`sprache/sprache.gd`).
   Fehlt ein Eintrag, bleibt der Text deutsch; `test_ablauf` sucht im englischen Menü, HUD und Bunker nach deutschen Resten.
 - **Bestwerte und Herausforderungen**: Im Hauptmenü unter „Herausforderungen“ (`ui/bestenseite.gd`) stehen die Bestwerte
-  je Map und Modus (Wellen in Kolonie und Bunker zusammen, Run, Zombie-Grube, insgesamt) und 17 Herausforderungen mit Fortschrittsbalken.
+  je Map und Modus (Wellen in Kolonie und Bunker zusammen, Run, Zombie-Grube, insgesamt) und 29 Herausforderungen mit Fortschrittsbalken.
   Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Tarnung (18 Stück: Werklack, Reaktorgrün, zehn realistische und sechs in Pixel-Art; wählbar auf der Seite
   und im Waffeneditor; im freien Modus sind alle frei). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
   angesagt. Logik und Liste: `herausforderungen/herausforderungen.gd` (neue Herausforderung = ein Eintrag in `LISTE`).
+  Neun davon spielen Räume, Umbaukarten und Schichtbefehle der Zechenkolonie frei (nur Auswahl, keine Stärke); was es gibt und was
+  noch fehlt, zeigt das **Raumbuch** im Hauptmenü (`ui/raumbuch.gd`, `doku/kolonie.md`).
   Die gewählte Tarnung liegt auf den Lackflächen der Waffen (Maske `*_lack.png`). Die Muster malt `waffen/tarnmuster.gd`
   (eigene Entwürfe aus Code: Rostschutz, Bunkerbeton, Grünspan, Beinhaus, Tinte, Kohlefaser, Obsidian, Lagekarte, Glutriss,
   Damastgold, Warnanstrich, Kernwabe, Überspannung, Blockschädel, Platine, Störsignal); gebacken nach `waffen/tarnungen/`
@@ -531,7 +533,7 @@ spiel/
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil und Glut an der Waffe (resonanzoptik.gd, resonanzglut.gdshader), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
-├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd) und der Tür des Hauptmodus (menuetuer.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Tastenbelegung tastenmenue.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
+├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd) und der Tür des Hauptmodus (menuetuer.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Tastenbelegung tastenmenue.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd), Raumbuch der Kolonie (raumbuch.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
 ├── klang/                Klänge (prozedural, gebackene Schüsse, Zombie-Stimmen und Klänge der Resonanzkammer (kammerklang.gd) in klang/gebacken/, Hall je Raum, Atmo), Soundtrack (musikstueck.gd, instrumente.gd, Spannung und Autoload Tonspur in musik.gd)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props

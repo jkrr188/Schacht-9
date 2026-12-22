@@ -73,8 +73,8 @@ static func wuerfeln(zufall: RandomNumberGenerator = null) -> Dictionary:
 		z.randomize()
 	gewaehlt = {}
 	for platz: String in PLAETZE:
-		var liste: Array = PLAETZE[platz]
-		gewaehlt[platz] = fest[platz] if fest.has(platz) and fest[platz] in liste else liste[z.randi() % liste.size()]
+		var liste: Array = _freie(PLAETZE[platz])
+		gewaehlt[platz] = fest[platz] if fest.has(platz) and fest[platz] in PLAETZE[platz] else liste[z.randi() % liste.size()]
 	return gewaehlt
 
 
@@ -118,9 +118,14 @@ static func traum_lohn(welle: int) -> int:
 	return clampi(2 + welle / 4, 2, 7)
 
 
-## Ein anderer Raum für den Bauplatz als der jetzige, gewürfelt. traum = aus den falschen Räumen.
+## Freigespielte Räume einer Liste (Herausforderungen „frei“).
+static func _freie(liste: Array) -> Array:
+	return Steuerung.herausforderungen.freie("raum", liste)
+
+
+## Ein anderer Raum für den Bauplatz als der jetzige, gewürfelt aus den freigespielten. traum = aus den falschen Räumen.
 static func naechster(platz: String, jetzt: String, zufall: RandomNumberGenerator, traum := false) -> String:
-	var liste: Array = (TRAEUME if traum else PLAETZE).get(platz, []).filter(func(r: String) -> bool: return r != jetzt)
+	var liste: Array = _freie((TRAEUME if traum else PLAETZE).get(platz, [])).filter(func(r: String) -> bool: return r != jetzt)
 	return jetzt if liste.is_empty() else liste[zufall.randi() % liste.size()]
 
 
