@@ -56,8 +56,17 @@ static func leiste() -> Material:
 ## Holz der Möbel: Eckfarben des Modells, die Maserung so grob, wie sie für einen Riesen sein muss
 static func moebelholz() -> Material:
 	return _hole("moebelholz", func() -> Material:
-		var m := Stoffe.holz(Color(0.93, 0.9, 0.87), 0.42).duplicate() as StandardMaterial3D
+		var m := StandardMaterial3D.new()
+		var r := Stoffe.rauschen(0.012, 2, 77)
+		r.domain_warp_enabled = true
+		r.domain_warp_amplitude = 60.0
+		r.domain_warp_frequency = 0.01
+		var ton := Color(0.93, 0.9, 0.87)
+		m.albedo_texture = Stoffe.textur(r, Stoffe.verlauf([ton.darkened(0.35), ton, ton.darkened(0.2), ton.lightened(0.08), ton.darkened(0.3), ton],
+			[0.0, 0.2, 0.4, 0.55, 0.75, 1.0]))
+		m.roughness = 0.42
 		m.vertex_color_use_as_albedo = true
+		Stoffe._dreifach(m, 0.7)
 		m.uv1_scale = Vector3(0.2, 0.06, 0.2)
 		return m)
 
@@ -84,7 +93,9 @@ static func karo() -> Material:
 
 static func samt() -> Material:
 	return _hole("samt", func() -> Material:
-		var m := Stoffe.farbe(Color(0.36, 0.05, 0.055), 0.95).duplicate() as StandardMaterial3D
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.36, 0.05, 0.055)
+		m.roughness = 0.95
 		m.vertex_color_use_as_albedo = true
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.rim_enabled = true

@@ -4033,7 +4033,8 @@ func teste_raumvorrat() -> void:
 		for platz: String in w:
 			pruefe(w[platz] in Raumvorrat.PLAETZE[platz], "Raumvorrat: %s steht auf %s" % [w[platz], platz])
 			gesehen[w[platz]] = true
-	pruefe(Raumvorrat.RAEUME.keys().all(func(r: String): return gesehen.has(r)), "Raumvorrat: jeder Raum kommt einmal dran")
+	pruefe(Raumvorrat.RAEUME.keys().all(func(r: String): return gesehen.has(r) != Raumvorrat.ist_traum(r)),
+		"Raumvorrat: jeder echte Raum kommt einmal dran, ein falscher steht nie am Anfang da")
 	Raumvorrat.fest = {"lohnbuero": "sprengmeisterei", "lichtspiele": "falsch"}
 	Raumvorrat.wuerfeln(z)
 	pruefe(Raumvorrat.raum("lohnbuero") == "sprengmeisterei" and Raumvorrat.steht("sprengmeisterei") and not Raumvorrat.steht("lohnbuero"),
@@ -4043,12 +4044,26 @@ func teste_raumvorrat() -> void:
 	var buero: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "lohnbuero")[0]
 	var gang: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "gang_lohn")[0]
 	var strasse: Dictionary = raeume.filter(func(r: Dictionary): return r.name == "strasse")[0]
-	pruefe(buero.variante == "sprengmeisterei" and buero.boden == Raumvorrat.RAEUME.sprengmeisterei.boden and gang.variante == "sprengmeisterei"
+	pruefe(buero.variante == "sprengmeisterei" and buero.boden == Raumvorrat.RAEUME.sprengmeisterei.boden and not gang.has("variante")
 		and not strasse.has("variante") and buero.rechteck == KoloniePlan.RAEUME_ROH.filter(func(r: Dictionary): return r.name == "lohnbuero")[0].rechteck,
 		"Raumvorrat: der Bauplatz trägt den Raum, Rechteck und Nachbarn bleiben")
 	pruefe(not KoloniePlan.RAEUME_ROH.filter(func(r: Dictionary): return r.name == "lohnbuero")[0].has("variante"), "Raumvorrat: der Grundriss selbst bleibt unberührt")
 	for r: String in Raumvorrat.RAEUME:
-		pruefe(Englisch.TEXTE.has(Raumvorrat.titel(r)) and Englisch.TEXTE.has(String(Raumvorrat.RAEUME[r].schild)), "Raumvorrat: %s auch auf Englisch" % r)
+		if not Raumvorrat.ist_traum(r):
+			pruefe(Englisch.TEXTE.has(Raumvorrat.titel(r)) and Englisch.TEXTE.has(String(Raumvorrat.RAEUME[r].schild)), "Raumvorrat: %s auch auf Englisch" % r)
+	# Regeln des falschen Raums: erst unter Druck, mit Geduld sicher, Lohn und Ziel wachsen mit der Welle
+	pruefe(Raumvorrat.druck(0, 1.0) == 0.0 and Raumvorrat.druck(8, 1.0) > Raumvorrat.DRUCK_AB and Raumvorrat.druck(2, 0.3) > Raumvorrat.DRUCK_AB
+		and Raumvorrat.druck(40, 0.0) == 1.0, "Druck: Zombies in der Nähe und verlorenes Leben")
+	pruefe(Raumvorrat.traum_chance(1, 1.0, 9) == 0.0 and Raumvorrat.traum_chance(5, 0.1, 9) == 0.0, "falscher Raum: nicht in Welle 1, nicht in Ruhe")
+	pruefe(Raumvorrat.traum_chance(5, 0.5, 0) < Raumvorrat.traum_chance(5, 0.5, 1) and Raumvorrat.traum_chance(5, 0.5, 4) == 1.0,
+		"falscher Raum: Mit jedem Mal wird er wahrscheinlicher, irgendwann sicher")
+	for welle in range(2, 40):
+		pruefe(Raumvorrat.traum_ziel(welle) <= Raumvorrat.traum_ziel(welle + 1) and Raumvorrat.traum_lohn(welle) <= Raumvorrat.traum_lohn(welle + 1), "Ziel und Lohn wachsen (Welle %d)" % welle)
+	pruefe(Raumvorrat.traum_ziel(99) * Raumvorrat.TRAUM_TAKT < Raumvorrat.TRAUM_DAUER, "auch spät kommen in der Zeit genug Zombies fürs Ziel")
+	for platz: String in Raumvorrat.PLAETZE:
+		for i in 12:
+			pruefe(Raumvorrat.naechster(platz, Raumvorrat.PLAETZE[platz][0], z) in Raumvorrat.PLAETZE[platz].slice(1), "stiller Tausch: ein anderer echter Raum")
+			pruefe(Raumvorrat.naechster(platz, "", z, true) in Raumvorrat.TRAEUME[platz], "falscher Raum aus der Liste der Träume")
 	Raumvorrat.fest = {}
 	Raumvorrat.gewaehlt = {}
 

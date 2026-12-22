@@ -3,14 +3,12 @@ extends Koloniebau
 ## Barbarastraße, die Hauptstraße der Kolonie (Bereich der alten Lohnhalle): Felshalle 16,8 × 35 m, an beiden Wänden
 ## Zechenhäuser, unten Durchfahrten zum Lohnbüro und zur Kneipe „Zum Förderkorb“, Gaslaternen, Lichterketten,
 ## Trinkhalle an der Ecke zum Marktplatz, das Gleis vom Depot bis in den Bahnhof und über allem das Zeichen von
-## Schacht 09. Dazu das Bahnhofsportal, das Lohnbüro (wenn es auf seinem Bauplatz steht, Raumvorrat) und die Hintergasse.
+## Schacht 09. Dazu das Bahnhofsportal, das Lohnbüro (baut der Umbau auf seinen Bauplatz) und die Hintergasse.
 
 
 func alles() -> void:
 	_strasse()
 	_portal()
-	if Raumvorrat.raum("lohnbuero") == "lohnbuero":   # sonst steht ein anderer Raum auf dem Bauplatz (Kolonie.alles)
-		_lohnbuero()
 	_gasse()
 
 
@@ -18,7 +16,8 @@ func _strasse() -> void:
 	_in("strasse")
 	# Westseite (von Norden): Durchfahrt zum Lohnbüro, Giebelhaus, Durchfahrt zur Kneipe, Laden
 	_haus("hausdurchfahrt", "w", 7.7, "dunkel")
-	_hausschild(Raumvorrat.RAEUME[Raumvorrat.raum("lohnbuero")].schild, "w", 7.7, 3.78, 0.38, 0.0062 if Raumvorrat.raum("lohnbuero") == "lohnbuero" else 0.0046)
+	(bunker.anker.umbau as Umbau).aussen("lohnbuero", func(raum: String) -> void:
+		_hausschild(Raumvorrat.RAEUME[raum].schild, "w", 7.7, 3.78, 0.38, 0.0062 if raum == "lohnbuero" else 0.0046))
 	_haus("zechenhaus_giebel", "w", 14.7, "warm")
 	_haus("hausdurchfahrt", "w", 23.1, "hell")
 	_hausschild("ZUM FÖRDERKORB", "w", 23.1, 3.78, 0.38, 0.0056)
@@ -101,7 +100,7 @@ func _portal() -> void:
 
 
 ## Lohnbüro hinter der ersten Durchfahrt: Schalter mit Glas, Lohntüten, Tresor, Wartebank.
-func _lohnbuero() -> void:
+func lohnbuero() -> void:
 	_in("lohnbuero")
 	var r := _r
 	# Schalterwand mit drei Schaltern quer durch den Raum, dahinter die Kasse

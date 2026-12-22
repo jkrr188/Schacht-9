@@ -24,12 +24,12 @@ func _platz() -> void:
 	_haus("zechenhaus_laden", "s", 9.1, "hell")
 	_hausschild("BÄCKEREI", "s", 9.1 - 0.35, 3.66, 0.47, 0.0072)
 	_haus("hausdurchfahrt", "s", 18.9, "warm")
-	var kino := Raumvorrat.raum("lichtspiele") == "lichtspiele"
-	_hausschild(Raumvorrat.RAEUME[Raumvorrat.raum("lichtspiele")].schild, "s", 18.9, 3.78, 0.38, 0.0062 if kino else 0.0050)
-	if kino:
-		_kinoreklame(_wand("s", 18.9, 5.0))
-	else:
-		_gartenreklame(_wand("s", 18.9, 5.0))
+	(bunker.anker.umbau as Umbau).aussen("lichtspiele", func(raum: String) -> void:
+		_hausschild(Raumvorrat.RAEUME[raum].schild, "s", 18.9, 3.78, 0.38, 0.0062 if raum == "lichtspiele" else 0.0050)
+		if raum == "lichtspiele":
+			_kinoreklame(_wand("s", 18.9, 5.0))
+		else:
+			_gartenreklame(_wand("s", 18.9, 5.0)))
 	_haus("zechenhaus_giebel", "s", 25.9, "warm")
 	# Ostseite: Zechenverwaltung
 	_haus("hausdurchfahrt", "o", 7.7, "hell")

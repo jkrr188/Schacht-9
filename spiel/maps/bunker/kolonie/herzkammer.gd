@@ -23,7 +23,8 @@ static func fleisch(art: String) -> ShaderMaterial:
 		m.shader = preload("res://maps/bunker/kolonie/fleisch.gdshader")
 		m.set_shader_parameter("form", load(BILDER + "fleisch_form.png"))
 		m.set_shader_parameter("relief", load(BILDER + "fleisch_normal.png"))
-		m.set_shader_parameter("stein", Stoffe.fels(Color(0.2, 0.17, 0.165)).albedo_texture)
+		m.set_shader_parameter("stein", Stoffe.textur(Stoffe.rauschen(0.02, 5, 303),
+			Stoffe.verlauf([Color(0.07, 0.06, 0.06), Color(0.2, 0.17, 0.165), Color(0.29, 0.25, 0.24)], [0.1, 0.55, 0.95])))
 		match art:
 			"wand":
 				m.set_shader_parameter("atem", 0.045)

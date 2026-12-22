@@ -92,6 +92,16 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 	add_child(_klang)
 
 
+## Der Bereich dahinter heißt jetzt anders (Raumtausch der Kolonie): Schrift auf der Platte neu.
+func umbenennen() -> void:
+	var vorne := BunkerPlan.bereich_von(global_position + global_basis.z * 1.5)
+	var hinten := BunkerPlan.bereich_von(global_position - global_basis.z * 1.5)
+	for i in _schilder.size():
+		var b := hinten if i % 2 else vorne
+		if b >= 0:
+			_schilder[i].text = "%s\n%s" % [tr(BunkerPlan.NAMEN[b]).to_upper(), _schilder[i].text.get_slice("\n", 1)]
+
+
 ## Über einem Tor, das niedriger ist als die Öffnung, schließt ein gemauerter Sturz mit Stahlträger bis zur Decke:
 ## kein Spalt zum Drüberfliegen (Schubdüsen), und die hochgefahrene Platte verschwindet dahinter.
 func _sturz(luke: float, ebenen: int, dunkel: Material) -> void:

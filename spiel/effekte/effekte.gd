@@ -26,6 +26,17 @@ static var _huelsen_material: StandardMaterial3D
 static var _huelsen_mesh: CylinderMesh
 
 
+## Einschusslöcher und Rußflecken in einem Kasten der Welt weg (die Wand dahinter gibt es nicht mehr, kolonie/umbau.gd).
+static func spuren_wischen(kasten: AABB) -> void:
+	for i in range(_loecher.size() - 1, -1, -1):
+		var l = _loecher[i]   # ohne Typ: Löcher einer verlassenen Map sind schon frei
+		if not is_instance_valid(l):
+			_loecher.remove_at(i)
+		elif kasten.grow(0.3).has_point((l as Node3D).global_position):
+			_loecher.remove_at(i)
+			l.queue_free()
+
+
 ## Einschussloch, Funken und Staub an einer Wand oder am Boden.
 static func einschlag(welt: Node, punkt: Vector3, normale: Vector3) -> void:
 	var loch := Decal.new()
