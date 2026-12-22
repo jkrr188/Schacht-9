@@ -6998,7 +6998,12 @@ func teste_menue() -> void:
 		return
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
-	pruefe(m.eintraege.size() == 6, "Bunker, Zechenkolonie, Run, Geisterschicht, Grube und Schießstand zur Wahl")
+	pruefe(m.eintraege.size() == 6, "Zechenkolonie, Bunker, Run, Geisterschicht, Grube und Schießstand zur Wahl")
+	pruefe(Hauptmenue.EINTRAEGE[0].pfad == Steuerung.KOLONIE and Hauptmenue.EINTRAEGE[0].get("haupt", false) and Hauptmenue.EINTRAEGE[1].pfad == Steuerung.BUNKER
+		and not Hauptmenue.EINTRAEGE[1].has("modus"), "die Zechenkolonie steht als Hauptmodus vorne, darunter der Bunker mit Wellen")
+	pruefe(await warte_bis(func(): return m.eintraege[0].has_focus(), 1.0), "der Hauptmodus hat den Fokus")
+	pruefe(m.eintraege.slice(1).all(func(b: Button): return b.size.y < m.eintraege[0].size.y * 0.6 and b.size.x < m.eintraege[0].size.x), "der Haupteintrag ist der größte")
+	await _menue_passt(m, "Deutsch")
 	var tonspur := root.get_node_or_null("Tonspur") as Musik
 	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
 		"im Hauptmenü läuft das Thema")
@@ -7073,6 +7078,27 @@ func teste_menue() -> void:
 		await teste_grube(g)
 	Steuerung.setze_startwaffe(waffe_vorher)
 	Steuerung.nahkampf = hieb_vorher
+
+
+## Die linke Spalte ist in jeder Fenstergröße ganz zu sehen, und die Zeile des Hauptmodus läuft nicht unter die Tür.
+func _menue_passt(m: Hauptmenue, sprache: String) -> void:
+	var vorher := root.size
+	for groesse: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		root.size = groesse
+		await process_frame
+		await process_frame
+		var draussen := []
+		for n: Control in m._rand.get_child(0).find_children("*", "Control", true, false):
+			var r := n.get_global_rect()
+			if n.is_visible_in_tree() and (n is Button or n is Label) and (r.position.y < 0.0 or r.end.y > groesse.y + 0.5 or r.end.x > groesse.x + 0.5):
+				draussen.append(n.get("text"))
+		pruefe(m.size.is_equal_approx(Vector2(groesse)) and draussen.is_empty(), "Menü passt in %s, %s (%s, %s)" % [groesse, sprache, m.size, draussen])
+	root.size = vorher
+	await process_frame
+	var tuer := m.eintraege[0].find_children("*", "Menuetuer", true, false)
+	var zeilen := m.eintraege[0].find_children("*", "Label", true, false)
+	pruefe(tuer.size() == 1 and zeilen.all(func(l: Label): return l.get_theme_font("font").get_string_size(l.atr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		l.get_theme_font_size("font_size")).x <= l.size.x + 0.5), "Hauptmodus: jede Zeile steht ganz neben der Tür (%s)" % sprache)
 
 
 ## Waffeneditor: Waffe wählen, Plätze und Resonanz durchblättern, Vorschau zeigt alles, Modus-Schalter.
@@ -8972,7 +8998,9 @@ func teste_englisch() -> void:
 	(m.sprach_knoepfe.en as Button).pressed.emit()
 	await process_frame
 	pruefe(Sprache.aktuell == "en" and TranslationServer.get_locale() == "en", "Klick auf English stellt um")
-	pruefe(m.eintraege[0].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Bunker"), "Menüeinträge auf Englisch")
+	pruefe(m.eintraege[0].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Miners' Colony") and m.eintraege[1].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Bunker Classic"),
+		"Menüeinträge auf Englisch")
+	await _menue_passt(m, "Englisch")
 	pruefe(m.startwahl.atr(m.startwahl.text) == "Service Pistol" or Steuerung.startwaffe != Arsenal.START, "Startwaffe heißt auf Englisch")
 	var reste := _reste(m)
 	pruefe(reste.is_empty(), "Hauptmenü ganz auf Englisch (%s)" % [reste])
