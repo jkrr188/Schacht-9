@@ -60,7 +60,7 @@ static func laufende() -> int:
 static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
 	var mitte := z.global_position + Vector3.UP * 1.0
-	var stoff := _stoff(z, {"farbe": farbe.darkened(0.5), "leucht": farbe, "mischung": 1.0, "hell": 0.1, "glanz": 2.4, "risse": 0.9})
+	var stoff := _stoff(z, "singularitaet", {"wuchs": 0.2, "kante": farbe, "sog_ort": mitte})
 	var dreh := _drehpunkt(welt, _abbild(welt, z, stoff), mitte)
 	z.zerfallen()
 	var loch := Node3D.new()
@@ -87,9 +87,8 @@ static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 	t.tween_property(loch, "scale", Vector3.ONE * 0.01, 0.12).set_ease(Tween.EASE_IN)
 	t.tween_callback(loch.queue_free)
 	var s := dreh.create_tween()
-	s.tween_property(dreh, "scale", Vector3(0.55, 1.3, 0.55), 0.12).set_ease(Tween.EASE_OUT)
-	s.parallel().tween_property(dreh, "rotation:y", TAU * 2.5, 0.44).as_relative().set_ease(Tween.EASE_IN)
-	s.tween_property(dreh, "scale", Vector3.ONE * 0.02, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	s.tween_property(stoff, "shader_parameter/wuchs", 1.1, 0.16)
+	s.parallel().tween_property(stoff, "shader_parameter/sog", 1.0, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	s.tween_callback(func(): _knall(welt, mitte, farbe, stufe, 1.0))
 	s.tween_callback(dreh.queue_free)
 	var sog := Schussspur.teilchen(welt, mitte, Schussspur.kugel_mesh(0.02, Wirkung._leucht(farbe.lightened(0.3), 1.0)), int(18 + pr * 8), 0.5)
@@ -109,21 +108,20 @@ static func _singularitaet(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 static func _ueberspannung(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
 	var brust := z.global_position + Vector3.UP * 1.1
-	var stoff := _stoff(z, {"farbe": Color(0.14, 0.15, 0.17), "leucht": farbe, "mischung": 0.0, "hell": 1.0, "glanz": 2.2, "risse": 1.2, "flackern": 1.0})
+	var stoff := _stoff(z, "ueberspannung", {"wuchs": 0.3})
 	for n in Resonanztreffer.huellen_netze(z):
 		n.material_override = stoff
 	Resonanztreffer.aufleuchten(z, farbe, 2.0, 0.0, true)
 	var t := z.create_tween()
-	t.tween_property(stoff, "shader_parameter/mischung", 0.95, 0.45)
-	t.parallel().tween_property(stoff, "shader_parameter/hell", 0.12, 0.6)
+	t.tween_property(stoff, "shader_parameter/wuchs", 1.1, 0.45)
+	t.parallel().tween_property(stoff, "shader_parameter/haut", Color(0.06, 0.055, 0.05), 0.6)   # verkohlt
+	t.parallel().tween_property(stoff, "shader_parameter/fahl", 0.9, 0.5)
 	var zuckungen := int(8 + pr * 2)
 	for i in zuckungen:
 		t.parallel().tween_callback(func(): _zucken(welt, z, farbe, stufe)).set_delay(i * 0.08)
 	t.tween_callback(func(): _zucken_ende(z))
-	t.tween_property(stoff, "shader_parameter/flackern", 0.0, 0.3)
-	t.parallel().tween_property(stoff, "shader_parameter/leucht", Color(1.0, 0.45, 0.15), 0.6)   # Glut statt Strom
-	t.parallel().tween_property(stoff, "shader_parameter/glanz", 0.25, 1.2)
-	t.parallel().tween_property(stoff, "shader_parameter/risse", 0.35, 1.2)
+	t.tween_property(stoff, "shader_parameter/farbe", Color(1.0, 0.36, 0.08), 0.6)   # Glut statt Strom
+	t.parallel().tween_property(stoff, "shader_parameter/leuchten", 0.3, 1.2)
 	if pr >= 2.0:
 		for i in 4:
 			var winkel := TAU * i / 4.0 + randf() * 0.6
@@ -203,8 +201,7 @@ static func _echo(welt: Node, z: Zombie, stufe: int, richtung: Vector3, farbe: C
 
 static func _kristall(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
-	var stoff := _stoff(z, {"farbe": farbe, "leucht": farbe.lightened(0.3), "mischung": 0.88, "hell": 1.0, "glanz": 1.8,
-		"risse": 1.0, "metall": 0.3, "rauheit": 0.08})
+	var stoff := _stoff(z, "kristallsaat", {"wuchs": 1.1, "beulen": 0.09})
 	var statue := _abbild(welt, z, stoff)
 	z.zerfallen()
 	var fuss := statue.global_position
@@ -272,13 +269,13 @@ static func _zerspringen(welt: Node, mitte: Vector3, stoff: Material, glas: Mate
 static func _seele(welt: Node, z: Zombie, stufe: int, farbe: Color, spieler: Node3D) -> float:
 	var pr := Resonanz.pracht(stufe)
 	var brust := z.global_position + Vector3.UP * 1.0
-	var leer := _stoff(z, {"farbe": Color(0.45, 0.43, 0.45), "leucht": farbe, "mischung": 0.0, "hell": 1.0, "glanz": 1.6})
+	var leer := _stoff(z, "seelenfaden", {"wuchs": 0.45})
 	for n in Resonanztreffer.huellen_netze(z):
 		n.material_override = leer
 	var t := z.create_tween()
-	t.tween_property(leer, "shader_parameter/mischung", 0.85, 0.4)
-	t.parallel().tween_property(leer, "shader_parameter/hell", 0.55, 0.6)
-	t.parallel().tween_property(leer, "shader_parameter/glanz", 0.1, 0.9)
+	t.tween_property(leer, "shader_parameter/fahl", 0.95, 0.4)
+	t.parallel().tween_property(leer, "shader_parameter/haut", Color(0.55, 0.52, 0.52), 0.6)
+	t.parallel().tween_property(leer, "shader_parameter/leuchten", 0.05, 0.9)
 	var stoff := _geist_stoff(farbe, 1.3, 0.5)
 	var dreh := _drehpunkt(welt, _abbild(welt, z, stoff), brust)
 	var spur := CPUParticles3D.new()
@@ -317,8 +314,7 @@ static func _seele(welt: Node, z: Zombie, stufe: int, farbe: Color, spieler: Nod
 static func _gold(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
 	var fuss := z.global_position
-	var stoff := _stoff(z, {"farbe": farbe, "leucht": farbe.lightened(0.25), "mischung": 0.95, "hell": 1.1, "glanz": 0.9,
-		"risse": 0.35, "metall": 1.0, "rauheit": 0.25, "boden": fuss.y, "hoehe": 1.9, "zerfall": 0.0})
+	var stoff := _stoff(z, "zeitriss", {"wuchs": 1.1, "kante": farbe})
 	var statue := _abbild(welt, z, stoff)
 	z.zerfallen()
 	var gold := Wirkung._leucht(farbe, 0.95)
@@ -411,15 +407,20 @@ static func _drehpunkt(welt: Node, bild: Node3D, ort: Vector3) -> Node3D:
 	return dreh
 
 
-## Verwandlungs-Stoff mit der Pixeltextur des Zombies.
-static func _stoff(z: Zombie, werte: Dictionary) -> ShaderMaterial:
-	var s := ShaderMaterial.new()
-	s.shader = VERWANDLUNG
+## Stoff des Todes (verwandlung.gdshader): Haut des Zombies, darüber der Befall der Resonanz. werte: wuchs, zerfall, sog … (alles, was
+## später getweent wird, steht hier schon mit seinem Anfangswert).
+static func _stoff(z: Zombie, art: String, werte := {}) -> ShaderMaterial:
+	var s := Effektwerk.eigener_stoff(VERWANDLUNG, Befall.muster(art))
 	var vorlage := z._figur.koerper.mesh.surface_get_material(0) as ShaderMaterial
 	if vorlage:
 		s.set_shader_parameter("atlas", vorlage.get_shader_parameter("atlas"))
-	for k: String in werte:
-		s.set_shader_parameter(k, werte[k])
+	var skala := maxf(z._figur.koerper.global_basis.get_scale().x, 0.01)
+	var anfang := {"abwicklung": Befall.abwicklung(z._figur.koerper) * skala, "kachel": 1.0 / Befall.KACHEL_HAUT, "leuchten": 1.0, "stoss": 0.0,
+		"wuchs": 0.0, "haut": Color.WHITE, "fahl": 0.0, "zerfall": 0.0, "sog": 0.0, "beulen": 0.0, "kante": Resonanz.farbe_von(art), "kante_kraft": 4.0,
+		"quelle": z.global_position + Vector3(0, 1.1, 0), "boden": z.global_position.y, "hoehe": 1.9 * skala, "weite": 1.2 * skala}
+	anfang.merge(werte, true)
+	for k: String in anfang:
+		s.set_shader_parameter(k, anfang[k])
 	return s
 
 

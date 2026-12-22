@@ -111,7 +111,7 @@ func einrichten(w: Waffe, quer: float) -> void:
 		_licht.omni_range = 0.5
 		_licht.omni_attenuation = 0.8
 		_licht.light_cull_mask = Waffe.EBENE_WAFFE
-		_licht_kraft = 0.10 * (1.0 + (Resonanz.pracht(grad) - 2.0) * 0.5)   # streift nur Stahl und Handschuh, X etwa doppelt
+		_licht_kraft = 0.05 * (1.0 + (Resonanz.pracht(grad) - 2.0) * 0.5)   # streift nur Stahl und Handschuh, X etwa doppelt
 		_licht.light_energy = _licht_kraft
 		_licht.shadow_enabled = false
 		_licht.position = mitte + Vector3(-0.07, 0.05, 0)

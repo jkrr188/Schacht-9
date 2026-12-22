@@ -292,7 +292,7 @@ func wow(staerke: float) -> void:
 ## Ventil: ein dünner Strahl Dampf, der sich aufbläht und vom Licht der Umgebung lebt.
 func _dampfer(richtung: Vector3) -> CPUParticles3D:
 	var w := Effektwerk.rauchwerte({"menge": 10, "dauer": 1.0, "stoss": 0.55, "richtung": richtung.normalized(), "streu": 12.0, "tempo": Vector2(0.35, 0.8),
-		"schwer": -0.35, "bremse": 0.9, "gross": Vector2(0.03, 0.06), "farbe": Color(0.62, 0.64, 0.66), "deckung": 0.34, "weich": 0.03,
+		"schwer": -0.35, "bremse": 0.9, "gross": Vector2(0.03, 0.06), "farbe": Color(0.5, 0.52, 0.54), "deckung": 0.16, "weich": 0.03, "von": 0.35, "dichte": 0.6,
 		"nah": Vector2(0.06, 0.2), "groesse": Effektwerk.kurve([Vector2(0, 0.15), Vector2(0.2, 0.45), Vector2(1, 1.0)])})
 	var p := Effektwerk.quelle(w.netz, w)
 	p.layers = Waffe.EBENE_WAFFE

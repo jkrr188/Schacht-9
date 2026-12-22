@@ -8,7 +8,7 @@ extends SceneTree
 ##            art „keine“ = Waffe ohne Resonanz
 ## bilder=3,10,24,45 (Foto nach so vielen Bildern zu 1/60 s, nebeneinander auf dem Bogen; spalten=2) · waffe=sturmgewehr (Kennung)
 ## ort=0:1.6:2.4 schau=0:1:-2.4 (eigene Kamera statt der Augen des Spielers) · fov=60 · nah=1 (Kamera dicht an der Gruppe) · zielen=1 · lampe=0 (ohne Kopflampe)
-## ausschnitt=0.5:0.5:0.45:0.5 (Teil des Bilds, z. B. nur die Waffe) · leben=1 (Leben der Zombies: die Wirkung tötet) · zeile=1 (Zombies hintereinander) · name=vorsilbe · einzeln=1 (keine Bögen) · groesse=1120x630 · takt=2 (Zähler der Waffe) · geladen=1
+## schnell=1 (Entwurf ohne Nebel) · ausschnitt=0.5:0.5:0.45:0.5 (Teil des Bilds, z. B. nur die Waffe) · leben=1 (Leben der Zombies: die Wirkung tötet) · zeile=1 (Zombies hintereinander) · name=vorsilbe · einzeln=1 (keine Bögen) · groesse=1120x630 · takt=2 (Zähler der Waffe) · geladen=1
 
 const BREITE := 9.0
 const TIEFE := 12.0
@@ -63,7 +63,11 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 		w.takt = int(wahl.takt)
 	w.sonder_geladen = wahl.has("geladen")
 	var kopf: SpotLight3D = null
-	if wahl.get("lampe", "1") != "0":
+	var eigene := wahl.has("ort") or wahl.has("nah")
+	if wahl.get("lampe", "1") != "0" and not eigene:   # wie im Spiel: Lampe am Helm, die Waffe bekommt nur Streulicht
+		sp.grubenlampe_nehmen()
+		sp.kopflampe.voll_machen()
+	elif wahl.get("lampe", "1") != "0":
 		kopf = SpotLight3D.new()
 		kopf.light_color = Color(1.0, 0.94, 0.84)
 		kopf.light_energy = 7.0
@@ -242,6 +246,10 @@ func _raum() -> void:
 	u.adjustment_enabled = true
 	u.adjustment_contrast = 1.08
 	u.adjustment_saturation = 0.92
+	if wahl.has("schnell"):   # Entwurf: ohne Nebel und Umgebungsschatten, etwa halbe Zeit
+		u.volumetric_fog_enabled = false
+		u.ssao_enabled = false
+		birne.shadow_enabled = false
 	Grafik.farbstimmung(u)
 	var we := WorldEnvironment.new()
 	we.environment = u

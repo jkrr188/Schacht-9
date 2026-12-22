@@ -95,20 +95,28 @@ Befall _befall_muster(vec2 ua, vec4 fo, vec4 gl, vec2 tief, float schraeg) {
 		e.licht = farbe * gl.r * (0.03 + 0.22 * pow(ring, 8.0) + stoss * 0.9);
 	} else if (art == 3) {
 		float innen = texture(glutbild, ua * 1.7 + tief * 0.03).r;
-		e.stoff = farbe * vec3(0.05, 0.075, 0.055) * (0.4 + fo.b);
+		float facette = clamp(0.5 + 0.5 * dot(fo.rg * 2.0 - 1.0, vec2(0.75, 1.1)), 0.0, 1.0);   // jede Fläche fängt anders Licht
+		float naht = smoothstep(0.22, 0.85, gl.r);
+		e.stoff = farbe * vec3(0.03, 0.055, 0.04) * (0.4 + fo.b);
 		e.rauheit = 0.06 + 0.2 * gl.g;
 		e.metall = 0.0;
 		e.deckung = smoothstep(0.015, 0.05, fo.b);
 		float steigt = 0.5 + 0.5 * sin(zeit * 1.1 + gl.b * 12.0);
-		e.licht = farbe * (gl.r * (0.35 + 0.7 * steigt) + innen * 0.30 + pow(fo.b, 3.0) * 0.12 + stoss * (gl.r * 2.0 + 0.2)) + mix(farbe, vec3(1.0), 0.5) * kante * 0.25;
+		vec3 satt = pow(farbe, vec3(1.35)) * 0.7;
+		e.licht = satt * (naht * naht * (0.45 + 1.1 * steigt) + facette * facette * facette * (0.05 + 0.40 * fo.b) + innen * innen * 0.35
+			+ stoss * (naht * 2.2 + facette * 0.5)) + mix(farbe, vec3(1.0), 0.5) * kante * 0.10;
 	} else if (art == 4) {
 		// Herzschlag: zwei Stöße, dann Ruhe; die Welle läuft die Adern entlang
 		float t = fract(zeit * 1.15 - gl.b * 0.35);
 		float schlag = exp(-pow((t - 0.12) / 0.05, 2.0)) + 0.7 * exp(-pow((t - 0.34) / 0.06, 2.0));
 		float ader = smoothstep(0.15, 0.75, gl.r);
-		e.stoff = mix(vec3(0.115, 0.018, 0.016), vec3(0.20, 0.022, 0.026), fo.b) * (0.75 + 0.6 * gl.g);
-		e.stoff = mix(e.stoff, vec3(0.15, 0.008, 0.02), ader * 0.7);
-		e.rauheit = 0.16 + 0.3 * gl.g;
+		// Muskel, fahles Fett und dunkle Häute, dazwischen fast schwarze Adern
+		float haut = texture(rauschen, ua * 1.3).r;
+		e.stoff = mix(vec3(0.050, 0.010, 0.009), vec3(0.125, 0.026, 0.022), fo.b) * (0.7 + 0.6 * gl.g);
+		e.stoff = mix(e.stoff, vec3(0.24, 0.155, 0.11), smoothstep(0.58, 0.80, haut) * smoothstep(0.45, 0.8, fo.b) * 0.55);
+		e.stoff = mix(e.stoff, vec3(0.045, 0.004, 0.010), ader * 0.8);
+		e.rauheit = 0.30 + 0.4 * gl.g;
+		r *= 0.7;
 		e.metall = 0.0;
 		r *= 1.0 + 0.35 * schlag * ader;
 		e.licht = farbe * ader * (0.05 + 0.75 * schlag + stoss * 1.6) + farbe * 0.02 * kante;

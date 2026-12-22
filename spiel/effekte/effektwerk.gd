@@ -591,6 +591,17 @@ static func _neu_zuenden(m: MeshInstance3D, grund: float, aeste: bool, basis: Ba
 
 # --- Druckwellen -------------------------------------------------------------------------------------------------------
 
+static var _brechungen: Array[Node] = []       ## laufende Wellen, die das Bild dahinter verziehen
+const MAX_BRECHUNGEN := 3
+
+
+## Darf noch ein Effekt das Bild hinter sich verziehen? Der Renderer kopiert dafür das ganze Bild: nur auf hohen Grafikstufen und
+## nur für die großen Momente (Implosion, Explosion, Sonderschuss), nie je Schuss.
+static func brechung_frei() -> bool:
+	_brechungen = Effekte.lebende(_brechungen)
+	return Steuerung.grafik_stufe <= Grafik.HOCH and _brechungen.size() < MAX_BRECHUNGEN
+
+
 static var _wellen_netz: PlaneMesh
 static var _kugel_netz: SphereMesh
 
@@ -607,10 +618,15 @@ static func welle(welt: Node, ort: Vector3, achse: Vector3, radius: Vector2, w :
 	for name in ["dicke", "kraft", "brechung", "schweif"]:
 		if w.has(name):
 			d[name] = float(w[name])
-	var s := eigener_stoff(WELLE_LUFT if float(w.get("brechung", 0.0)) > 0.0 else WELLE, d)
+	var luft := float(w.get("brechung", 0.0)) > 0.0 and brechung_frei()
+	if not luft:
+		d.erase("brechung")
+	var s := eigener_stoff(WELLE_LUFT if luft else WELLE, d)
 	var m := _netzknoten(_wellen_netz)
 	m.material_override = s
 	welt.add_child(m)
+	if luft:
+		_brechungen.append(m)
 	m.global_transform = Transform3D(Schussspur.basis_zu(achse), ort)
 	var dauer := float(w.get("dauer", 0.4))
 	m.scale = Vector3.ONE * maxf(radius.x, 0.001)
@@ -623,7 +639,7 @@ static func welle(welt: Node, ort: Vector3, achse: Vector3, radius: Vector2, w :
 
 ## Kugel aus verdichteter Luft, die nach außen (oder mit radius.y < radius.x nach innen) läuft und das Bild dahinter staucht.
 static func druckkugel(welt: Node, ort: Vector3, radius: Vector2, w := {}) -> MeshInstance3D:
-	if not steht(welt):
+	if not steht(welt) or not brechung_frei():
 		return null
 	if _kugel_netz == null:
 		_kugel_netz = SphereMesh.new()
@@ -637,6 +653,7 @@ static func druckkugel(welt: Node, ort: Vector3, radius: Vector2, w := {}) -> Me
 	m.material_override = s
 	welt.add_child(m)
 	m.global_position = ort
+	_brechungen.append(m)
 	m.scale = Vector3.ONE * maxf(radius.x, 0.001)
 	var dauer := float(w.get("dauer", 0.3))
 	var t := m.create_tween().set_parallel()

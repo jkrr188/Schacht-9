@@ -321,7 +321,8 @@ func _baue_modell() -> void:
 	var fuell := OmniLight3D.new()
 	fuell.light_cull_mask = EBENE_WAFFE
 	fuell.light_color = Color(0.85, 0.9, 1.0)
-	fuell.light_energy = 1.4
+	fuell.light_energy = 0.75
+	fuell.light_specular = 0.35
 	fuell.omni_range = 1.5
 	fuell.position = Vector3(-0.25, 0.25, 0.1)
 	fuell.shadow_enabled = false
@@ -331,8 +332,8 @@ func _baue_modell() -> void:
 	var kante := OmniLight3D.new()
 	kante.light_cull_mask = EBENE_WAFFE
 	kante.light_color = Color(1.0, 0.86, 0.7)
-	kante.light_energy = 0.9
-	kante.light_specular = 1.6
+	kante.light_energy = 0.42
+	kante.light_specular = 0.9
 	kante.omni_range = 1.6
 	kante.position = Vector3(0.3, 0.28, -0.75)
 	kante.shadow_enabled = false

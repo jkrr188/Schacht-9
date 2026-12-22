@@ -30,12 +30,12 @@ void fragment() {
 	Befall e = befall(ort, n, normalize(ort - auge));
 	float dran = e.ordnung * fleck + clamp(length(ort) / max(weite, 0.001), 0.0, 1.5) * (1.0 - fleck);
 	float da = smoothstep(wuchs + 0.012, wuchs - 0.03, dran) * step(0.001, wuchs);
-	float rand = smoothstep(wuchs - 0.10, wuchs, dran) * da;
+	float rand = smoothstep(wuchs - 0.045, wuchs - 0.005, dran) * da;
 	ALBEDO = e.stoff;
 	METALLIC = e.metall;
 	ROUGHNESS = e.rauheit;
 	SPECULAR = 0.6;
-	EMISSION = e.licht + farbe * rand * saum * (0.15 + e.glut) * 0.5 * leuchten;
+	EMISSION = e.licht + pow(farbe, vec3(1.35)) * rand * saum * (0.05 + e.glut) * 0.7 * leuchten;
 	NORMAL = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * e.normale, 0.0)).xyz);
 	ALPHA = clamp(max(e.deckung * da, rand * e.glut * 0.8), 0.0, 1.0) * clamp(staerke, 0.0, 1.0) * deckkraft;
 }
