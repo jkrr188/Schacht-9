@@ -2810,7 +2810,13 @@ func teste_herausforderungen() -> void:
 		var e: Dictionary = Herausforderungen.LISTE[id]
 		pruefe(Herausforderungen.WERTE.has(e.wert) and int(e.ziel) > 0 and String(e.titel) != "" and String(e.text) != "",
 			"Herausforderung %s ist vollständig" % id)
-		pruefe(int(e.get("splitter", 0)) > 0 or e.has("lackierung"), "Herausforderung %s hat eine Belohnung" % id)
+		pruefe(int(e.get("splitter", 0)) > 0 or e.has("lackierung") or e.has("frei"), "Herausforderung %s hat eine Belohnung" % id)
+		pruefe(not e.has("frei") or not e.has("splitter"), "Freispielen bringt Abwechslung, keine Stärke (%s)" % id)
+		for was: String in e.get("frei", []):
+			var topf: Dictionary = {"raum": Raumvorrat.RAEUME, "karte": Akte.KARTEN, "befehl": Akte.BEFEHLE}[was.get_slice(":", 0)]
+			pruefe(topf.has(was.get_slice(":", 1)) and Herausforderungen.sperre(was) == id, "%s schaltet %s frei, und nur sie" % [id, was])
+			pruefe(Englisch.TEXTE.has(String(topf[was.get_slice(":", 1)].titel)), "%s auch auf Englisch" % was)
+		pruefe(Englisch.TEXTE.has(String(e.titel)) and Englisch.TEXTE.has(String(e.text)), "Herausforderung %s auch auf Englisch" % id)
 		pruefe(not e.has("lackierung") or Herausforderungen.LACKIERUNGEN.has(e.lackierung), "Lackierung von %s gibt es" % id)
 	for lack: String in Herausforderungen.LACKIERUNGEN:
 		pruefe(lack == Herausforderungen.WERK or Herausforderungen.quelle(lack) != "", "Lackierung %s kann man freischalten" % lack)
@@ -2826,6 +2832,19 @@ func teste_herausforderungen() -> void:
 	pruefe(h.lackierung_frei("rost") and h.lackierung_frei("splitter") and not h.lackierung_frei("gibtsnicht"),
 		"im freien Modus sind alle Lackierungen frei")
 	Steuerung.frei = false
+	# Freispielen: von Anfang an genug im Topf, das Gesperrte kommt mit seiner Herausforderung
+	pruefe(h.freie("karte", Akte.KARTEN.keys()).size() >= 5 and h.freie("befehl", Akte.BEFEHLE.keys()).size() >= 2
+		and h.ist_frei("raum:lichtspiele") and not h.ist_frei("raum:kristallgarten"), "Kolonie: Anfangstopf")
+	for platz: String in Raumvorrat.PLAETZE:
+		pruefe(not h.freie("raum", Raumvorrat.PLAETZE[platz]).is_empty() and not h.freie("raum", Raumvorrat.TRAEUME[platz]).is_empty(),
+			"Kolonie: auf %s steht von Anfang an ein Raum, auch ein falscher" % platz)
+	var k := Herausforderungen.new()
+	k.partie_melden({"kolonie": true, "welle": 5, "kills": 1}, Wellen.Stufe.NORMAL)
+	pruefe("eingelebt" in k.abholen(null) and k.ist_frei("raum:kristallgarten") and not k.ist_frei("karte:doppelschicht"), "Welle 5 in der Kolonie bringt den Kristallgarten")
+	pruefe(Herausforderungen.zeile("eingelebt") == "Herausforderung geschafft: Eingelebt (Raum Kristallgarten)", "Zeile nennt den Raum (%s)" % Herausforderungen.zeile("eingelebt"))
+	var ohne := Herausforderungen.new()
+	ohne.partie_melden({"welle": 20, "kills": 1}, Wellen.Stufe.NORMAL)
+	pruefe(not "eingelebt" in ohne.abholen(null), "Wellen im alten Bunker zählen nicht für die Kolonie")
 	# Wellen: Welle 6 mit 45 Kills, davon 30 Kopfschüsse
 	var zeilen := h.partie_melden({"welle": 6, "kills": 45, "kopfschuesse": 30, "punkte": 4200, "zeit": 300.0}, Wellen.Stufe.NORMAL)
 	pruefe("Neuer Bestwert: Welle 6" in zeilen, "neuer Bestwert wird gemeldet (%s)" % [zeilen])
@@ -4103,6 +4122,16 @@ func teste_kolonieklang() -> void:
 ## Akte der Zechenkolonie (modi/wellen/akte.gd): Wellen je Akt, Umschmelzen, Umbaukarten, Rüstwerk je Akt.
 ## Raumvorrat der Kolonie (kolonie/raumvorrat.gd): würfeln, fest, Varianten im Plan.
 func teste_raumvorrat() -> void:
+	var stand := Steuerung.herausforderungen
+	Steuerung.herausforderungen = Herausforderungen.new()
+	var anfang := RandomNumberGenerator.new()
+	anfang.seed = 4
+	for i in 20:
+		pruefe(Raumvorrat.wuerfeln(anfang).lichtspiele == "lichtspiele" and Raumvorrat.naechster("lichtspiele", "", anfang, true) == "kopfstand",
+			"Raumvorrat: Gesperrtes kommt nicht")
+	pruefe(Raumvorrat.naechster("lichtspiele", "lichtspiele", anfang) == "lichtspiele", "ohne freien zweiten Raum bleibt der alte")
+	for id: String in Herausforderungen.LISTE:
+		Steuerung.herausforderungen.erledigt.append(id)
 	var z := RandomNumberGenerator.new()
 	z.seed = 9
 	var gesehen := {}
@@ -4144,6 +4173,7 @@ func teste_raumvorrat() -> void:
 			pruefe(Raumvorrat.naechster(platz, "", z, true) in Raumvorrat.TRAEUME[platz], "falscher Raum aus der Liste der Träume")
 	Raumvorrat.fest = {}
 	Raumvorrat.gewaehlt = {}
+	Steuerung.herausforderungen = stand
 
 
 func teste_akte() -> void:
@@ -4160,13 +4190,15 @@ func teste_akte() -> void:
 	var z := RandomNumberGenerator.new()
 	z.seed = 7
 	var karten := Akte.karten_ziehen(z)
+	pruefe(Akte.karten_ziehen(z, ["hetze", "lohntag"]).size() == 2 and Akte.befehl_ziehen(z, ["akkord"]) == "akkord", "gezogen wird nur aus dem, was frei ist")
 	pruefe(karten.size() == 3 and karten[0] != karten[1] and karten[1] != karten[2] and karten[0] != karten[2], "drei verschiedene Umbaukarten")
 	for id: String in Akte.KARTEN:
 		var k: Dictionary = Akte.KARTEN[id]
 		var gut := 0
 		var schlecht := 0
-		for wirkung in ["punkte", "funde", "bosskern"]:
+		for wirkung in ["punkte", "funde", "bosskern", "traumlohn", "pause"]:
 			gut += 1 if Akte.faktor(id, wirkung) > 1.0 or (wirkung == "bosskern" and k.has("bosskern")) else 0
+		schlecht += 1 if Akte.faktor(id, "traum") > 1.0 or Akte.faktor(id, "funde") < 1.0 else 0
 		for wirkung in ["anzahl", "leben", "tempo", "boss"]:
 			gut += 1 if Akte.faktor(id, wirkung) < 1.0 else 0
 			schlecht += 1 if Akte.faktor(id, wirkung) > 1.0 else 0

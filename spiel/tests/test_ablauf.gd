@@ -1521,20 +1521,45 @@ func teste_umbau_allein() -> void:
 	await warte_bis(func(): return u.phase == Umbau.Phase.RUHE, 5.0)
 	await warte(0.8)
 	pruefe(kino.jetzt == "lichtspiele" and b.schicht.kristalle == vorher, "nur die Zeit abgesessen: aufgewacht ohne Lohn")
+	# Freispielen: Der Kristallgarten kommt erst in den Topf, wenn er freigespielt ist, dann aber sofort
+	b.regie.halt = true   # keine neue Welle, deren Zombies eine Tür aufhalten
+	var gemerkt := Steuerung.herausforderungen
+	Steuerung.herausforderungen = Herausforderungen.new()
+	pruefe(Raumvorrat.naechster("lichtspiele", "lichtspiele", u._zufall) == "lichtspiele", "Kristallgarten ist noch gesperrt")
+	b.schichtwechsel._welle_beginnt(5)
+	pruefe(Raumvorrat.naechster("lichtspiele", "lichtspiele", u._zufall) == "kristallgarten", "Welle 5: ab jetzt ist er im Topf")
+	await warte_bis(func(): return b.hud._ansage.text.contains("Kristallgarten"), 8.0)
+	pruefe(b.hud._ansage.text.contains("Eingelebt") and b.hud._ansage.text.contains("Kristallgarten"), "das wird angesagt (%s)" % b.hud._ansage.text)
+	u.traum_endet.emit(true)
+	pruefe(Steuerung.herausforderungen.ist_frei("raum:riesenstube") and Steuerung.herausforderungen.ist_frei("karte:schlafwandler"), "einmal freigekämpft: Riesenstube und Schlafwandler")
+	b.schichtwechsel.karte = "schlafwandler"
+	pruefe(is_equal_approx(u._faktor("traum"), 2.0) and is_equal_approx(u._faktor("traumlohn"), 2.0), "Schlafwandler wirkt auf den Umbau")
+	b.schichtwechsel.karte = ""
 	# Stiller Tausch nach dem Schichtwechsel, nie vor den Augen des Spielers
 	Umbau.regeln_an = true
 	u.wurf_fest = 1.0
 	b.regie.umgeleitet = true
 	sp.global_position = (kino.tueren[1] as Raumtuer).to_global(Vector3(0, 0.1, 5.0))
+	for z: Zombie in b.regie.lebend.duplicate():
+		z.zurueckziehen()
+	b.regie.zu_spawnen = 0   # Zurückgezogene kämen sonst wieder
 	await warte(0.8)
+	await warte_bis(func(): return u.tueren_zu("lohnbuero"), 5.0)
 	u._akt_beginnt(2)
-	pruefe(kino.jetzt == "lichtspiele" and u.plaetze.lohnbuero.jetzt == "sprengmeisterei", "neuer Akt: getauscht wird nur, was niemand sieht")
+	pruefe(kino.jetzt == "lichtspiele" and u.plaetze.lohnbuero.jetzt == "sprengmeisterei", "neuer Akt: getauscht wird nur, was niemand sieht (%s, %s, Phase %d, Türen zu %s)" % [kino.jetzt, u.plaetze.lohnbuero.jetzt, u.phase, u.tueren_zu("lohnbuero")])
 	sp.global_position = BunkerPlan.START
 	await warte(0.8)
 	u._akt_beginnt(3)
 	pruefe(kino.jetzt == "kristallgarten" and BunkerPlan.NAMEN[BunkerPlan.FUNK] == "Kristallgarten", "aus dem Kino wird der Kristallgarten")
 	pruefe(b.schotte.any(func(s: Schott): return s._schilder.any(func(l: Label3D): return l.text.begins_with("KRISTALLGARTEN"))), "auch auf dem Schott steht der neue Name")
 	pruefe(u.plaetze.lichtspiele.aussen.kristallgarten.inhalt.is_visible_in_tree() or not b.raumschlaf.ist_wach(BunkerPlan.FUNK), "über der Durchfahrt leuchtet das neue Schild")
+	b.schichtwechsel.befehl = "wechselschicht"
+	b.regie.welle = 7
+	await warte_bis(func(): return u.tueren_zu("lohnbuero") and u.tueren_zu("lichtspiele"), 5.0)
+	u._welle_beginnt(7)
+	pruefe(kino.jetzt == "lichtspiele" and u.plaetze.lohnbuero.jetzt == "sprengmeisterei", "Wechselschicht: Jede Welle tauschen alle")
+	b.schichtwechsel.befehl = ""
+	Steuerung.herausforderungen = gemerkt
 	b.regie.welle = 5
 	pruefe(not u.erlaubt(), "in der Bosswelle bleibt jede Tür ehrlich")
 	b.queue_free()
@@ -7773,6 +7798,22 @@ func teste_herausforderungen() -> void:
 		await process_frame
 		await process_frame
 		pruefe(not is_instance_valid(seite), "„Zurück“ schließt die Seite")
+		# Raumbuch der Kolonie: frei, gesperrt mit Ziel, falsche Räume erst nach dem ersten Besuch
+		var h := Steuerung.herausforderungen
+		h.gesehen = ["herzkammer"]
+		h.eintragen("kolonie_welle", 7)
+		h.abholen(null)
+		var buch := m.raumbuch_oeffnen()
+		await process_frame
+		pruefe(buch.kacheln.size() == Raumvorrat.RAEUME.size() and buch.zeilen.size() == Akte.KARTEN.size() + Akte.BEFEHLE.size(), "Raumbuch zeigt alle Räume, Karten und Befehle")
+		pruefe(buch.kacheln.values().all(func(k: Dictionary) -> bool: return (k.bild as TextureRect).texture != null), "jeder Raum hat sein Foto")
+		pruefe((buch.kacheln.kristallgarten.text as Label).text == "liegt im Topf" and (buch.kacheln.herzkammer.name as Label).text == "Herzkammer"
+			and (buch.kacheln.kopfstand.name as Label).text == "???", "Welle 7: Kristallgarten frei, nur der besuchte falsche Raum hat einen Namen")
+		pruefe((buch.zeilen["karte:doppelschicht"].text as Label).text.contains("7 / 10"), "Gesperrtes nennt sein Ziel (%s)" % (buch.zeilen["karte:doppelschicht"].text as Label).text)
+		buch.schliessen()
+		await process_frame
+		await process_frame
+		pruefe(not is_instance_valid(buch), "„Zurück“ schließt das Raumbuch")
 
 
 # --- Run-Modus -------------------------------------------------------------------------------------
@@ -9172,7 +9213,7 @@ func teste_englisch() -> void:
 	var reste := _reste(m)
 	pruefe(reste.is_empty(), "Hauptmenü ganz auf Englisch (%s)" % [reste])
 	# jede Seite des Menüs
-	for oeffnen: Callable in [m.einstellungen_oeffnen, m.bestwerte_oeffnen, m.editor_oeffnen]:
+	for oeffnen: Callable in [m.einstellungen_oeffnen, m.bestwerte_oeffnen, m.raumbuch_oeffnen, m.editor_oeffnen]:
 		var seite: Node = oeffnen.call()
 		await process_frame
 		await process_frame

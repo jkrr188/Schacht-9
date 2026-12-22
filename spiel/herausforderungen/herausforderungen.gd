@@ -5,6 +5,8 @@ extends RefCounted
 ## Herausforderung erreicht, bekommt einmalig ihre Belohnung: Kernsplitter für den Skilltree und Lackierungen.
 ## Reine Rechenlogik ohne Szene; Steuerung.herausforderungen hält den Stand und speichert ihn im Abschnitt
 ## [herausforderungen] von user://einstellungen.cfg. Die Seite dazu: ui/bestenseite.gd.
+## „frei“ schaltet Inhalte der Zechenkolonie frei („raum:…“, „karte:…“, „befehl:…“, siehe ist_frei): mehr Abwechslung, nie
+## mehr Stärke. Was keine Herausforderung nennt, ist von Anfang an frei.
 ## Neue Herausforderung: Eintrag in LISTE (wert = Schlüssel aus WERTE, ziel, Belohnung) – die Seite zeigt sie von selbst.
 
 const ABSCHNITT := "herausforderungen"
@@ -18,6 +20,10 @@ const WERTE := {
 	"wellen_kopf": {"name": "Meiste Kopfschüsse", "gruppe": "wellen"},
 	"wellen_quote": {"name": "Beste Kopfschussquote", "gruppe": "wellen", "einheit": "%"},
 	"wellen_punkte": {"name": "Meiste Punkte", "gruppe": "wellen"},
+	"kolonie_welle": {"name": "Beste Welle in der Kolonie", "gruppe": "kolonie"},
+	"kolonie_traeume": {"name": "Aus falschen Räumen aufgewacht", "gruppe": "kolonie", "summe": true},
+	"kolonie_schmelzen": {"name": "Waffen umgeschmolzen", "gruppe": "kolonie", "summe": true},
+	"kolonie_partien": {"name": "Schichten in der Kolonie", "gruppe": "kolonie", "summe": true},
 	"run_abschnitte": {"name": "Abschnitte geschafft", "gruppe": "run"},
 	"run_siege": {"name": "Reaktorwesen besiegt", "gruppe": "run", "summe": true},
 	"run_bestzeit": {"name": "Schnellster Run", "gruppe": "run", "klein": true, "einheit": "zeit"},
@@ -30,7 +36,7 @@ const WERTE := {
 	"gesamt_bosse": {"name": "Etagen-Bosse besiegt", "gruppe": "gesamt", "summe": true},
 	"saal_direktor": {"name": "Direktorentisch gesprengt", "gruppe": "gesamt", "summe": true},
 }
-const GRUPPEN := {"wellen": "Kolonie und Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
+const GRUPPEN := {"kolonie": "Zechenkolonie", "wellen": "Kolonie und Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
 ## Tarnungen der Waffen. „farbe“ ist die Kennfarbe (Felder in den Menüs), „art“ das Muster aus waffen/tarnmuster.gd
 ## (ohne: einfarbig), „stil“ sagt, ob es realistisch oder als Pixel-Art gemalt ist.
 const LACKIERUNGEN := {
@@ -56,6 +62,17 @@ const LACKIERUNGEN := {
 	"direktorenlack": {"name": "Direktorenlack", "farbe": Color("c9a03c"), "art": "motiv", "stil": "material"},
 }
 const LISTE := {
+	# Zechenkolonie: Freispielen
+	"eingelebt": {"titel": "Eingelebt", "text": "In der Kolonie Welle 5 erreichen", "wert": "kolonie_welle", "ziel": 5, "frei": ["raum:kristallgarten"]},
+	"aufgewacht": {"titel": "Hellwach", "text": "Dich aus einem falschen Raum freikämpfen", "wert": "kolonie_traeume", "ziel": 1, "frei": ["raum:riesenstube", "karte:schlafwandler"]},
+	"stammgast": {"titel": "Stammgast", "text": "3 Schichten in der Kolonie beenden", "wert": "kolonie_partien", "ziel": 3, "frei": ["befehl:stromsperre"]},
+	"schmelzer": {"titel": "Schmelzer", "text": "Eine Waffe bei Bajo umschmelzen", "wert": "kolonie_schmelzen", "ziel": 1, "frei": ["befehl:schmelze"]},
+	"zweite_schicht": {"titel": "Zweite Schicht", "text": "In der Kolonie Welle 10 erreichen", "wert": "kolonie_welle", "ziel": 10, "frei": ["karte:doppelschicht", "befehl:sonderschicht"]},
+	"schlaflos": {"titel": "Schlaflos", "text": "Dich 5-mal aus falschen Räumen freikämpfen", "wert": "kolonie_traeume", "ziel": 5, "frei": ["befehl:albtraum"]},
+	"dritte_schicht": {"titel": "Dritte Schicht", "text": "In der Kolonie Welle 15 erreichen", "wert": "kolonie_welle", "ziel": 15, "frei": ["karte:grossandrang", "befehl:kristallflut"]},
+	"inventar": {"titel": "Teil des Inventars", "text": "10 Schichten in der Kolonie beenden", "wert": "kolonie_partien", "ziel": 10, "frei": ["karte:brotzeit"]},
+	"ewige_schicht": {"titel": "Ewige Schicht", "text": "In der Kolonie Welle 20 erreichen", "wert": "kolonie_welle", "ziel": 20, "frei": ["befehl:wechselschicht"]},
+	# Bunker, Grube, insgesamt
 	"erste_schicht": {"titel": "Erste Schicht", "text": "In Kolonie oder Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3, "lackierung": "kohlefaser"},
 	"nachtschicht": {"titel": "Nachtschicht", "text": "In Kolonie oder Bunker Welle 10 erreichen", "wert": "wellen_welle", "ziel": 10, "splitter": 6, "lackierung": "rost"},
 	"doppelschicht": {"titel": "Doppelschicht", "text": "In Kolonie oder Bunker Welle 15 erreichen", "wert": "wellen_welle", "ziel": 15, "splitter": 10, "lackierung": "signal"},
@@ -81,6 +98,7 @@ const LISTE := {
 
 var werte := {}                 ## Schlüssel aus WERTE → Zahl (fehlt = noch nichts)
 var erledigt: Array[String] = []   ## Herausforderungen, deren Belohnung schon ausgezahlt ist
+var gesehen: Array[String] = []    ## falsche Räume der Kolonie, in denen man schon war (Raumbuch)
 var waffenlack := {}
 var abschuesse := {}
 var ohne_zaehler := {}
@@ -210,6 +228,9 @@ func partie_melden(statistik: Dictionary, schwierigkeit: int) -> PackedStringArr
 				zeilen.append(Sprache.t("Neue Bestzeit: %s") % text("run_bestzeit"))
 		return zeilen
 	var welle := int(statistik.get("welle", 0))
+	if statistik.get("kolonie", false):
+		eintragen("kolonie_welle", welle)
+		eintragen("kolonie_partien", 1)
 	if eintragen("wellen_welle", welle):
 		zeilen.append(Sprache.t("Neuer Bestwert: Welle %d") % welle)
 	if schwierigkeit >= Wellen.Stufe.SCHWER:
@@ -254,6 +275,8 @@ static func belohnung_text(id: String) -> String:
 		teile.append(Sprache.t("+%d Kernsplitter") % int(h.splitter))
 	if h.has("lackierung"):
 		teile.append(Sprache.t("Lackierung %s") % Sprache.t(LACKIERUNGEN[h.lackierung].name))
+	for was: String in h.get("frei", []):
+		teile.append(frei_text(was))
 	return ", ".join(teile)
 
 
@@ -274,6 +297,36 @@ func stand_text(id: String) -> String:
 	if WERTE[h.wert].get("klein", false) or String(WERTE[h.wert].get("einheit", "")) == "%":
 		return text(h.wert)
 	return "%d / %d" % [mini(int(wert(h.wert)), int(h.ziel)), int(h.ziel)]
+
+
+# --- Freispielen in der Zechenkolonie -----------------------------------------------------------
+
+## Herausforderung, die einen Inhalt der Kolonie freischaltet ("" = von Anfang an frei). was = „raum:kristallgarten“ …
+static func sperre(was: String) -> String:
+	for id: String in LISTE:
+		if was in LISTE[id].get("frei", []):
+			return id
+	return ""
+
+
+## Der freie Modus (Steuerung.frei, von Haus aus an) gilt nur für Waffen und Lackierungen, sonst gäbe es nichts zu holen.
+func ist_frei(was: String) -> bool:
+	var id := sperre(was)
+	return id == "" or ist_erledigt(id)
+
+
+## Die freien aus einer Liste (art = „raum“, „karte“, „befehl“).
+func freie(art: String, namen: Array) -> Array:
+	return namen.filter(func(n: String) -> bool: return ist_frei("%s:%s" % [art, n]))
+
+
+## „Raum Kristallgarten“, „Umbaukarte Großandrang“ …
+static func frei_text(was: String) -> String:
+	var name := was.get_slice(":", 1)
+	match was.get_slice(":", 0):
+		"karte": return Sprache.t("Umbaukarte %s") % Sprache.t(String(Akte.KARTEN[name].titel))
+		"befehl": return Sprache.t("Schichtbefehl %s") % Sprache.t(String(Akte.BEFEHLE[name].titel))
+	return Sprache.t("falscher Raum %s" if Raumvorrat.ist_traum(name) else "Raum %s") % Sprache.t(Raumvorrat.titel(name))
 
 
 # --- Lackierungen -----------------------------------------------------------------------------
@@ -344,6 +397,12 @@ func laden(cfg: ConfigFile) -> void:
 		for id: Variant in ids:
 			if id is String and LISTE.has(id) and id not in erledigt:
 				erledigt.append(id)
+	gesehen = []
+	var raeume: Variant = cfg.get_value(ABSCHNITT, "gesehen", [])
+	if raeume is Array:
+		for r: Variant in raeume:
+			if r is String and Raumvorrat.RAEUME.has(r) and r not in gesehen:
+				gesehen.append(r)
 	abschuesse.clear()
 	ohne_zaehler.clear()
 	kopfserie.clear()
@@ -382,6 +441,7 @@ func speichern(cfg: ConfigFile) -> void:
 	cfg.set_value(ABSCHNITT,"meisterlack",meisterlack.duplicate())
 	cfg.set_value(ABSCHNITT, "werte", werte.duplicate())
 	cfg.set_value(ABSCHNITT, "erledigt", Array(erledigt))
+	cfg.set_value(ABSCHNITT, "gesehen", Array(gesehen))
 	cfg.set_value(ABSCHNITT, "lackierung", lackierung)
 	cfg.set_value(ABSCHNITT,"kopfserie",kopfserie.duplicate())
 	cfg.set_value(ABSCHNITT,"meisterwahl",meisterwahl.duplicate())

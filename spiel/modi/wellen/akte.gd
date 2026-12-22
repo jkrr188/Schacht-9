@@ -19,7 +19,7 @@ const RUESTWERK_BIS := [3, 7, 10]
 
 ## Umbaukarten: jede bringt einen Segen und einen Fluch für den ganzen nächsten Akt (Faktoren, 1 = unverändert).
 ## punkte: Punkte je Treffer/Kill · funde: Chance auf Rohkristalle · anzahl: Zombies je Welle · leben, tempo: der Zombies ·
-## pause: Wellenpause · boss: Leben des Akt-Bosses · bosskern: Bosskerne obendrauf, wenn er fällt
+## traum: wie oft falsche Räume kommen (Umbau) · traumlohn: Rohkristalle fürs Aufwachen · pause: Wellenpause · boss: Leben des Akt-Bosses · bosskern: Bosskerne obendrauf, wenn er fällt
 const KARTEN := {
 	"lohntag": {"titel": "Lohntag", "segen": "Punkte × 1,5", "fluch": "20 % mehr Zombies", "punkte": 1.5, "anzahl": 1.2},
 	"akkord": {"titel": "Akkord", "segen": "Rohkristalle × 1,3", "fluch": "halbe Pausen, flinkere Zombies",
@@ -31,6 +31,10 @@ const KARTEN := {
 	"kurzarbeit": {"titel": "Kurzarbeit", "segen": "20 % weniger Zombies", "fluch": "Punkte × 0,75", "anzahl": 0.8, "punkte": 0.75},
 	"hetze": {"titel": "Hetze", "segen": "Punkte × 1,3 · Rohkristalle × 1,2", "fluch": "Zombies 20 % schneller",
 		"punkte": 1.3, "funde": 1.2, "tempo": 1.2},
+	"schlafwandler": {"titel": "Schlafwandler", "segen": "Aufwachen bringt doppelten Lohn", "fluch": "falsche Räume doppelt so oft",
+		"traumlohn": 2.0, "traum": 2.0},
+	"grossandrang": {"titel": "Großandrang", "segen": "Zombies 30 % schwächer", "fluch": "40 % mehr Zombies", "leben": 0.7, "anzahl": 1.4},
+	"brotzeit": {"titel": "Brotzeit", "segen": "doppelt so lange Pausen", "fluch": "Rohkristalle × 0,8", "pause": 2.0, "funde": 0.8},
 }
 
 ## Schichtbefehle: Zu Beginn jeder Partie würfelt die Kolonie einen Befehl, der für die ganze Partie gilt (Faktoren wie bei
@@ -49,6 +53,10 @@ const BEFEHLE := {
 		"tempo": 1.1, "schmelze_voll": true},
 	"sonderschicht": {"titel": "Sonderschicht", "segen": "jeder Akt-Boss: ein Bosskern mehr", "fluch": "Akt-Bosse 50 % zäher",
 		"boss": 1.5, "bosskern": 1},
+	"wechselschicht": {"titel": "Wechselschicht", "segen": "Rohkristalle × 1,2", "fluch": "Räume tauschen jede Welle",
+		"funde": 1.2, "tausch": true},
+	"albtraum": {"titel": "Albtraumschicht", "segen": "Aufwachen bringt 50 % mehr Lohn", "fluch": "falsche Räume dreimal so oft",
+		"traumlohn": 1.5, "traum": 3.0},
 }
 
 
@@ -89,9 +97,9 @@ static func umschmelzen(stufe: int) -> int:
 	return neu
 
 
-## Drei verschiedene Umbaukarten für den nächsten Akt.
-static func karten_ziehen(zufall: RandomNumberGenerator) -> Array[String]:
-	var alle: Array = KARTEN.keys()
+## Drei verschiedene Umbaukarten für den nächsten Akt, nur aus den freigespielten (Herausforderungen.freie).
+static func karten_ziehen(zufall: RandomNumberGenerator, frei := KARTEN.keys()) -> Array[String]:
+	var alle: Array = frei.duplicate()
 	var gezogen: Array[String] = []
 	while gezogen.size() < 3 and not alle.is_empty():
 		gezogen.append(String(alle.pop_at(zufall.randi_range(0, alle.size() - 1))))
@@ -113,10 +121,9 @@ static func bosskerne(karte: String, befehl: String) -> int:
 	return int(KARTEN.get(karte, {}).get("bosskern", 0)) + int(BEFEHLE.get(befehl, {}).get("bosskern", 0))
 
 
-## Schichtbefehl der Partie würfeln.
-static func befehl_ziehen(zufall: RandomNumberGenerator) -> String:
-	var alle: Array = BEFEHLE.keys()
-	return String(alle[zufall.randi_range(0, alle.size() - 1)])
+## Schichtbefehl der Partie würfeln, nur aus den freigespielten.
+static func befehl_ziehen(zufall: RandomNumberGenerator, frei := BEFEHLE.keys()) -> String:
+	return String(frei[zufall.randi_range(0, frei.size() - 1)])
 
 
 ## Waffen für die Schmelze: ANGEBOTE verschiedene, nicht die in der Hand.

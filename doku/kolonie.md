@@ -99,7 +99,9 @@ Besonderes: `vorziehen` holt eine Gruppe des Wandels einen Akt früher (`Wandel.
 Grubenbrand = die Kneipe brennt schon in Akt I, Kristallflut = Kristall einen Akt früher), `netz` drosselt die Spannung
 (Stromsperre), `schmelze_voll` schmilzt ohne Verlust um. Die `Befehlstafel` (`kolonie/befehlstafel.gd`, Modell
 `befehlstafel`, Anker `befehlstafel`) steht im Bahnhof links vom Portal, die Ansage kommt beim Start. Tests und Fotos setzen
-`Schichtwechsel.befehl_fest` (`"-"` = keiner; `foto.gd befehl=grubenbrand|kristallflut|stromsperre|akkord|schmelze|sonderschicht`).
+`Schichtwechsel.befehl_fest` (`"-"` = keiner; `foto.gd befehl=grubenbrand|kristallflut|stromsperre|akkord|schmelze|sonderschicht|wechselschicht|albtraum`).
+Zwei Befehle greifen in den Umbau ein: `tausch` (Wechselschicht: jede Welle tauschen alle Bauplätze, die gerade niemand
+sieht) und die Faktoren `traum`/`traumlohn` (Albtraumschicht, auch die Karte Schlafwandler; gelesen über `Umbau._faktor`).
 
 ## Raumvorrat
 
@@ -169,6 +171,33 @@ Technik:
   `teste_raumvorrat` (`test_logik.gd`).
 - Fotos: `foto.gd szene=kolonie vorrat=herzkammer,riesenstube` (auch `kopfstand`), `tuer=falsch` dreht die Schilder,
   `tuer=auf` öffnet die Türen.
+
+## Freispielen
+
+Zwischen den Partien wächst die Auswahl, nie die Stärke: Räume, Umbaukarten und Schichtbefehle kommen über Ziele in den Topf.
+Die Ziele sind Herausforderungen mit dem Feld `frei` (`Herausforderungen.LISTE`, Gruppe Zechenkolonie):
+
+| Ziel | spielt frei |
+|---|---|
+| Welle 5 | Kristallgarten |
+| einmal aus einem falschen Raum freigekämpft | falscher Raum Riesenstube, Umbaukarte Schlafwandler |
+| fünfmal freigekämpft | Schichtbefehl Albtraumschicht |
+| eine Waffe umgeschmolzen | Schichtbefehl Heiße Schmelze |
+| 3 Schichten beendet | Schichtbefehl Stromsperre |
+| 10 Schichten beendet | Umbaukarte Brotzeit |
+| Welle 10 | Umbaukarte Doppelschicht, Schichtbefehl Sonderschicht |
+| Welle 15 | Umbaukarte Großandrang, Schichtbefehl Kristallflut |
+| Welle 20 | Schichtbefehl Wechselschicht |
+
+- Was keine Herausforderung nennt, ist von Anfang an frei (`Herausforderungen.sperre`, `ist_frei`, `freie`). Der freie Modus
+  (`Steuerung.frei`) schaltet hier nichts frei, er gilt nur für Waffen und Lackierungen.
+- Ziele werden schon in der Schicht gemeldet (`Schichtwechsel._melden` über `Steuerung.kolonie_melden`), der Raum liegt ab
+  dann im Topf; angesagt wird es nacheinander, damit es keine andere Ansage überdeckt.
+- Das **Raumbuch** im Hauptmenü (`ui/raumbuch.gd`) zeigt je Raum ein Foto (`assets/raumbuch/<raum>.jpg`), dazu alle Karten und
+  Befehle; Gesperrtes nennt sein Ziel, falsche Räume bleiben unkenntlich, bis man drin war (`Herausforderungen.gesehen`).
+- Ein neuer Raum braucht sein Foto, wer ihn sperren will, trägt ihn bei einem Ziel unter `frei` ein („raum:…“, „karte:…“,
+  „befehl:…“). Tests rechnen mit einem eigenen Stand (`Steuerung.herausforderungen = Herausforderungen.new()`, danach zurück);
+  `Raumvorrat.fest` und `befehl_fest` gelten auch für Gesperrtes. Sichtkontrolle: `foto.gd szene=menue raumbuch=1`.
 
 ## Stolperfallen
 
