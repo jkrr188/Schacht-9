@@ -19,6 +19,7 @@ signal geschaltet(an: bool)
 const HALTEN := 0.3                ## so lange T gedrückt: kurbeln statt schalten
 const NACHLAUF := 13.0             ## wie schnell der Kegel dem Blick folgt (1/s)
 const VERSATZ := Vector3(-0.1, 0.11, -0.05)  ## Sitz am Helm, vom Auge aus (links: dort greift die linke Hand hin)
+const NEIGUNG := 3.0               ## Grad: so weit zeigt sie unter den Blick, damit man den Boden vor sich sieht
 const ENERGIE := 7.5
 const REICHWEITE := 24.0
 const WINKEL := 27.0
@@ -28,15 +29,15 @@ const TAKT := 0.25                 ## so oft werden Bereich und nächster Zombie
 const AUFGERUESTET := {"energie": 1.35, "reichweite": 1.3, "winkel": 7.0, "verbrauch": 0.5}
 ## Grubenlampe (Spieler.grubenlampe_nehmen, vom Start weg am Helm): die einfache Lampe, schwächer und enger, bis man eine
 ## Schichtmarke nimmt (voll) oder das Anzugmodul einbaut
-const GRUBENLAMPE := {"energie": 0.8, "reichweite": 0.75, "winkel": -3.0}
+const GRUBENLAMPE := {"energie": 0.9, "reichweite": 0.85, "winkel": -2.0}
 ## Kegel mit Bild: So viel weiter ist er offen (der Rand des Bildes ist nur ein schwacher Saum) und so viel mehr Energie
 ## bekommt er (das Bild schluckt das meiste davon).
 const KEGEL_BILD := preload("res://assets/licht/lampenkegel.png")
 const KEGEL_WEITER := 1.6
-const KEGEL_ENERGIE := 3.0
+const KEGEL_ENERGIE := 5.0
 const STREU := 0.38                ## Licht auf Hände und Waffe (der Kegel selbst trifft sie nicht)
 const RUECK_TAKT := 0.05           ## so oft sucht sie, was sie gerade anstrahlt
-const RUECK_HELL := 0.03           ## Anteil ihrer Energie, den eine angestrahlte Fläche zurückwirft
+const RUECK_HELL := 0.018          ## Anteil ihrer Energie, den eine angestrahlte Fläche zurückwirft
 const RUECK_WEITE := 7.0           ## so weit reicht dieses Licht
 
 var spieler: Spieler
@@ -88,7 +89,7 @@ func _ready() -> void:
 	licht.spot_attenuation = 0.9
 	licht.light_size = 0.04
 	licht.light_specular = 0.6
-	licht.light_volumetric_fog_energy = 0.45
+	licht.light_volumetric_fog_energy = 0.28
 	licht.shadow_bias = 0.04
 	licht.shadow_normal_bias = 1.2
 	licht.shadow_caster_mask = 0xFFFFF & ~(1 | 2)   # Waffe und Effekte vor dem Auge werfen keinen Schatten in den Raum
@@ -307,7 +308,7 @@ func _folgen(delta: float) -> void:
 	if kamera == null or not kamera.is_inside_tree():
 		return
 	var ziel := kamera.global_transform.orthonormalized()
-	var b := global_basis.orthonormalized().slerp(ziel.basis, clampf(1.0 - exp(-NACHLAUF * delta), 0.0, 1.0))
+	var b := global_basis.orthonormalized().slerp(ziel.basis.rotated(ziel.basis.x, deg_to_rad(-NEIGUNG)), clampf(1.0 - exp(-NACHLAUF * delta), 0.0, 1.0))
 	global_transform = Transform3D(b, ziel.origin + ziel.basis * VERSATZ)
 
 
