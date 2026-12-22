@@ -29,9 +29,9 @@ func zeigen(w: Schichtwechsel) -> void:
 	kartenlicht.emission_energy_multiplier = 1.6 if offen else 0.2
 	glut.emission_energy_multiplier = 2.6 if offen else 0.5
 	if glutlicht:
-		glutlicht.light_energy = 1.4 if offen else 0.4
+		w.bunker.licht.umstellen(glutlicht, 1.4 if offen else 0.4, glutlicht.light_color)   # übers Netz, sonst holt ein Zucken die alte Helligkeit zurück
 	if gestelllicht:
-		gestelllicht.light_energy = 1.2 if offen else 0.0
+		w.bunker.licht.umstellen(gestelllicht, 1.2 if offen else 0.0, gestelllicht.light_color)
 	for i in karten.size():
 		var id: String = w.angebot[i] if offen and i < w.angebot.size() else ""
 		var k: Dictionary = Akte.KARTEN.get(id, {})

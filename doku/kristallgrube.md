@@ -149,9 +149,9 @@ Anker (`bunker.anker`): `draisine`, `markentafel`, `lampenstube`, `theke`, `erst
   Licht einer Helmlampe trifft (`Grusel.im_kegel`, freie Sicht) oder jemand ihn fast berührt. Lärm gleich nebenan und
   Treffer wecken beide. Lauernde zählen erst zur Welle, wenn sie wach sind (`Regie.lauerer_anmelden`); ihr Tod zählt
   immer als Kill. Im Run kommen sie mit jedem Abschnitt von Akt 1.
-- **Grubenlampe**: Zur ersten Schichtmarke gehört eine einfache Lampe am Helm (`Spieler.grubenlampe_nehmen`, Aktion
-  „lampe“): ohne Akku, schwächer und enger als die Kopflampe (`Kopflampe.GRUBENLAMPE`). Das Anzugmodul „Kopflampe“ rüstet
-  sie auf. Ihr Licht verrät einen wie bisher – und weckt, was im Dunkeln steht.
+- **Grubenlampe**: Vom Start weg trägt jeder eine einfache Lampe am Helm (`Spieler.grubenlampe_nehmen`, Aktion „lampe“):
+  ohne Akku, schwächer und enger als die Kopflampe (`Kopflampe.GRUBENLAMPE`). Die erste Schichtmarke macht sie voll
+  (`Kopflampe.voll_machen`), das Anzugmodul „Kopflampe“ rüstet sie auf. Ihr Licht verrät einen wie bisher – und weckt, was im Dunkeln steht.
 - **Schreckmomente** (dosiert: alle 45 bis 95 Sekunden höchstens einer, nur Klang, nie Schaden): `Grusel.schreck_fuer`
   wählt nach der Lage. Zombies nah, aber ahnungslos: **Stille** (Welt und Musik sinken weg, dann schwillt ein Sog an und
   reißt ab; wer in der Nähe sucht, kommt nachsehen). Im Dunkeln: **Atem im Nacken** (dicht hinter dem Ohr, die Lampe

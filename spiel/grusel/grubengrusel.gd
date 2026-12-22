@@ -227,7 +227,7 @@ func schreck_waehlen(sp: Spieler) -> String:
 		var zombie := z as Zombie
 		if zombie != null and not zombie.ist_tot():
 			nah = minf(nah, zombie.global_position.distance_to(sp.global_position))
-	var art := Grusel.schreck_fuer(nah, sp.tarnung.licht < DUNKEL, sp.tarnung.gejagt(sp.tarnung.uhr), _zufall.randf())
+	var art := Grusel.schreck_fuer(nah, sp.tarnung.umgebungslicht < DUNKEL, sp.tarnung.gejagt(sp.tarnung.uhr), _zufall.randf())
 	if art == letzter_schreck and art != "":   # nie zweimal derselbe hintereinander
 		art = "klopfen" if art != "klopfen" else "fluestern"
 	return art
@@ -237,6 +237,7 @@ func schreck_waehlen(sp: Spieler) -> String:
 func bildrauschen(dauer: float, staerke: float) -> void:
 	if not Einstellungen.bodycam or bunker.hud == null:
 		return
+	bunker.hud.linse.stoeren(staerke * 0.6, dauer + 0.3)   # dazu reißt das Bild selbst (nur mit Forward+)
 	if stoerung == null:
 		stoerung = ColorRect.new()
 		stoerung.mouse_filter = Control.MOUSE_FILTER_IGNORE
