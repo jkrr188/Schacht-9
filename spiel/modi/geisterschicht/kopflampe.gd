@@ -33,10 +33,10 @@ const GRUBENLAMPE := {"energie": 0.8, "reichweite": 0.75, "winkel": -3.0}
 ## bekommt er (das Bild schluckt das meiste davon).
 const KEGEL_BILD := preload("res://assets/licht/lampenkegel.png")
 const KEGEL_WEITER := 1.6
-const KEGEL_ENERGIE := 1.9
+const KEGEL_ENERGIE := 3.0
 const STREU := 0.38                ## Licht auf Hände und Waffe (der Kegel selbst trifft sie nicht)
 const RUECK_TAKT := 0.05           ## so oft sucht sie, was sie gerade anstrahlt
-const RUECK_HELL := 0.045          ## Anteil ihrer Energie, den eine angestrahlte Fläche zurückwirft
+const RUECK_HELL := 0.03           ## Anteil ihrer Energie, den eine angestrahlte Fläche zurückwirft
 const RUECK_WEITE := 7.0           ## so weit reicht dieses Licht
 
 var spieler: Spieler
@@ -88,7 +88,7 @@ func _ready() -> void:
 	licht.spot_attenuation = 0.9
 	licht.light_size = 0.04
 	licht.light_specular = 0.6
-	licht.light_volumetric_fog_energy = 0.7
+	licht.light_volumetric_fog_energy = 0.45
 	licht.shadow_bias = 0.04
 	licht.shadow_normal_bias = 1.2
 	licht.shadow_caster_mask = 0xFFFFF & ~(1 | 2)   # Waffe und Effekte vor dem Auge werfen keinen Schatten in den Raum

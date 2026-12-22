@@ -81,7 +81,7 @@ func _init() -> void:
 				sp.global_position += sp.global_basis.x * float(wahl.get("schritt", "0"))
 				sp.reset_physics_interpolation()
 				await process_frame
-		if wahl.get("hud", "1") == "0":
+		if wahl.get("hud", "1") == "0":   # nur Bild und Waffe
 			for k in hud.get_children():
 				if k is CanvasItem and not (k is Linse):
 					(k as CanvasItem).visible = false

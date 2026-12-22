@@ -6,7 +6,7 @@ extends FogVolume
 
 const WEITE := 30.0                ## Kantenlänge des Kissens (m)
 const HOEHE := 0.85                ## so hoch steht er
-const DICHTE := 0.9
+const DICHTE := 0.65
 const JE_ETAGE := [1.0, 0.6, 0.3]  ## Grube, Zeche bzw. Kolonie, Chefetage
 const TAKT := 0.3
 
