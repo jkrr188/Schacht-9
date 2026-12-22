@@ -83,11 +83,11 @@ func _physics_process(delta: float) -> void:
 ## Fernlicht und Brennstrahl: heller und weiter, der Brennstrahl dazu heiß gefärbt mit sichtbarem Kegel.
 func _lampe_einstellen(lampe: Kopflampe, stufe: int) -> void:
 	if stufe < 2:
+		if lampe.fern != Vector2.ONE:
+			lampe.fernlicht(1.0, 1.0)
 		return
 	var mal: Array = Anzug.FERNLICHT[clampi(stufe, 0, Anzug.AUSBAU_MAX)]
-	lampe.aufruesten()   # zurück auf die Grundwerte des Moduls, dann der Ausbau darauf
-	lampe.energie *= float(mal[0])
-	lampe.licht.spot_range *= float(mal[1])
+	lampe.fernlicht(float(mal[0]), float(mal[1]))
 	if stufe < Anzug.AUSBAU_MAX:
 		return
 	lampe.licht.light_color = Kopflampe.FARBE.lerp(Anzug.BRENN_FARBE, 0.45)

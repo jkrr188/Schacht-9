@@ -232,6 +232,12 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   als direkte Kinder der Map: Der `Lichtblick` hängt sie unter einen Halter je Bereich und schaltet sie aus, solange man den
   Bereich nicht sieht. Kurzlebige Effekte (Partikel, Zahlen) ohne Schatten, sonst zeichnet jede Schattenlampe neu.
   Leistung messen: `python3 messen.py` (Joni, echte Grafikkarte), F4 im Spiel.
+- Licht und Helmkamera (`doku/licht-und-kamera.md`): Zahlen der Stimmung in `Lichtstimmung`, Umgebung des Bunkers in
+  `Grafik.umwelt()`. `Lichtregie` (`bunker.lichtregie`) gibt nur den nächsten Lampen Schatten (`SCHATTEN_PLAETZE` je Stufe) und
+  lässt sie bei Bossen zucken. Die Linse der Helmkamera (`Optik`, CompositorEffect, gestellt von `ui/linse.gd`) wölbt das Bild:
+  `kamera.fov` nur über `Optik.weit`/`eng` setzen und lesen, Orte der Welt auf dem HUD durch `Optik.bildort` schicken;
+  Bildstörung über `bunker.hud.linse.stoeren(stärke, dauer)`. Die Grubenlampe trägt jeder vom Start weg. Schnelle Fotos mit
+  echtem Forward+: `tests/lichtprobe.gd` (Aufruf im Kopf der Datei).
 - Raumschlaf (`maps/bunker/raumschlaf.gd`): Nur der Bereich des Spielers und seine Nachbarn (`BunkerPlan.abstand` ≤ 1, Graph
   aus Durchgängen und Förderkorb-Halten) sind wach; die Einrichtung aller anderen hängt unter `Bereich_<Name>` und ist
   unsichtbar und angehalten (`process_mode` DISABLED: auch Tweens, Timer, Klänge). Alles, was `Bunker._ready` nach der

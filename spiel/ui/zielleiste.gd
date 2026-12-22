@@ -179,8 +179,8 @@ func _ring() -> void:
 	var punkt := ziel + Vector3(0, 1.1, 0)
 	if kamera.is_position_behind(punkt):
 		return
-	var p := kamera.unproject_position(punkt)
 	var flaeche := get_viewport_rect()
+	var p := Optik.bildort(kamera.unproject_position(punkt), flaeche.size)
 	if flaeche.size.x < 200 or flaeche.size.y < 200 or not flaeche.grow(-40).has_point(p):
 		return
 	var meter := kamera.global_position.distance_to(ziel)

@@ -55,7 +55,7 @@ func _lampe_trifft(sp: Spieler) -> bool:
 		return false
 	var von := lampe.licht.global_position
 	var brust := zombie.global_position + Vector3(0, 1.1, 0)
-	if not Grusel.im_kegel(von, -lampe.licht.global_basis.z, brust, lampe.licht.spot_range, lampe.licht.spot_angle):
+	if not Grusel.im_kegel(von, -lampe.licht.global_basis.z, brust, lampe.licht.spot_range, lampe.winkel):
 		return false
 	var raum := zombie.get_world_3d().direct_space_state
 	return raum.intersect_ray(PhysicsRayQueryParameters3D.create(von, brust, 1)).is_empty()

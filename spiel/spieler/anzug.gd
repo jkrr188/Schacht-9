@@ -11,7 +11,7 @@ const MODULE := {
 	"panzerplatte": ["Panzerplatte", 1200, "+30 maximales Leben, fängt nach Ruhe den ersten Schlag ab"],
 	"handschuh": ["Schnelllade-Handschuh", 1000, "25 % schneller nachladen"],
 	"leisesohlen": ["Leisesohlen", 900, "75 % weniger Bewegungslärm"],
-	"kopflampe": ["Kopflampe", 1100, "Helmlampe auf {lampe}, Zombies sehen ihr Licht"],
+	"kopflampe": ["Kopflampe", 1100, "Helmlampe heller, weiter und breiter, Zombies sehen ihr Licht"],
 	"injektor": ["Notfallinjektor", 1800, "Fängt einmal einen tödlichen Treffer ab, danach kurz schneller"],
 	"rueckenhalfter": ["Rückenhalfter", 1500, "Dritter Waffenplatz"],
 }

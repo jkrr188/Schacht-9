@@ -14,9 +14,22 @@ const SEITENVERHAELTNIS := 16.0 / 9.0
 const BUSSE := {"Master": "Gesamt", "Raum": "Welt und Gegner", "Schuss": "Waffen", "Musik": "Musik"}
 const GRENZEN := [0, 60, 120, 144, 165, 240]   ## Bildratengrenze (0 = keine)
 
-## Waagerechtes Sichtfeld im Stehen; ohne Einstellung genau wie bisher (Waffe.FOV_HUEFTE, senkrecht).
-static var bodycam := true
+## Blick durch die Kamera am Helm (Optik, ui/linse.gd): aus, leicht (Standard: etwas Weitwinkel, Rand, feines Korn) oder
+## wie eine echte Körperkamera (starker Weitwinkel, dunkler Rand, Zeitstempel, das Bild federt mit).
+enum { KAMERA_AUS, KAMERA_HELM, KAMERA_BODYCAM }
+const KAMERAS := ["Aus", "Helmkamera", "Bodycam"]
+
+static var helmkamera := KAMERA_HELM
+## Läuft überhaupt eine Kamera? (Kurzform; ein- und ausschalten geht auf die Stufe „Helmkamera“.)
+static var bodycam: bool:
+	get:
+		return helmkamera != KAMERA_AUS
+	set(an):
+		if an != (helmkamera != KAMERA_AUS):
+			helmkamera = KAMERA_HELM if an else KAMERA_AUS
+static var wischen := true           ## Bewegungsunschärfe beim Umsehen (nur mit Forward+, also nicht auf „Leistung“)
 static var visier := true            ## Visier-Rand des Anzugs an den Bildkanten (ab Mark II)
+## Waagerechtes Sichtfeld im Stehen; ohne Einstellung genau wie bisher (Waffe.FOV_HUEFTE, senkrecht).
 static var sichtfeld := waagerecht(Waffe.FOV_HUEFTE)
 static var lautstaerke := {"Master": 1.0, "Raum": 1.0, "Schuss": 1.0, "Musik": 1.0}   ## Bus → 0 … 1
 static var vollbild := true
@@ -62,6 +75,13 @@ static func setze_vollbild(an: bool) -> void:
 static func setze_vsync(an: bool) -> void:
 	vsync = an
 	_fenster_anwenden()
+
+
+static func setze_helmkamera(art: int) -> void:
+	helmkamera = clampi(art, KAMERA_AUS, KAMERA_BODYCAM)
+	var baum := Engine.get_main_loop() as SceneTree
+	if baum:
+		Grafik.anwenden(baum, Steuerung.grafik_stufe)   # Schmutz auf der Linse
 
 
 static func setze_aufloesung(anteil: float) -> void:
@@ -114,7 +134,10 @@ static func _fenster_anwenden() -> void:
 
 
 static func laden(cfg: ConfigFile) -> void:
-	bodycam = bool(cfg.get_value(ABSCHNITT,"bodycam",true))
+	# vor Dezember 2026 gab es nur an und aus („bodycam“)
+	var frueher := KAMERA_HELM if bool(cfg.get_value(ABSCHNITT, "bodycam", true)) else KAMERA_AUS
+	helmkamera = clampi(int(cfg.get_value(ABSCHNITT, "helmkamera", frueher)), KAMERA_AUS, KAMERA_BODYCAM)
+	wischen = bool(cfg.get_value(ABSCHNITT, "wischen", true))
 	visier = bool(cfg.get_value(ABSCHNITT, "visier", true))
 	setze_sichtfeld(float(cfg.get_value(ABSCHNITT, "sichtfeld", waagerecht(Waffe.FOV_HUEFTE))))
 	var gespeichert: Variant = cfg.get_value(ABSCHNITT, "lautstaerke", {})
@@ -140,7 +163,9 @@ static func laden(cfg: ConfigFile) -> void:
 
 
 static func speichern(cfg: ConfigFile) -> void:
-	cfg.set_value(ABSCHNITT,"bodycam",bodycam)
+	cfg.set_value(ABSCHNITT, "bodycam", bodycam)
+	cfg.set_value(ABSCHNITT, "helmkamera", helmkamera)
+	cfg.set_value(ABSCHNITT, "wischen", wischen)
 	cfg.set_value(ABSCHNITT, "visier", visier)
 	cfg.set_value(ABSCHNITT, "sichtfeld", sichtfeld)
 	cfg.set_value(ABSCHNITT, "lautstaerke", lautstaerke.duplicate())

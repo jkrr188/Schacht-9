@@ -15,6 +15,7 @@ signal stromhebel_gezogen            ## nur mit strom_abfangen (Run: Der Hauptsc
 
 var bau: Bau
 var licht: Beleuchtung
+var lichtregie: Lichtregie
 var konto := Konto.new()
 var spieler: Spieler
 var hud: Hud
@@ -153,7 +154,12 @@ func _ready() -> void:
 	add_child(spieler)
 	spieler.gestorben.connect(_spieler_gestorben)
 	spieler.lichtmesser.ebene_bei = ebene_bei
+	if spieler.optik != null:
+		spieler.kamera.attributes = Lichtstimmung.automatik()   # Belichtung der Helmkamera
+	if Steuerung.modus != Steuerung.GEISTER:   # dort gibt es die volle Lampe mit Akku (Geisterregie)
+		spieler.grubenlampe_nehmen()
 	spieler.add_child(Schwebstaub.new())
+	spieler.add_child(Bodennebel.new().einrichten(spieler))
 	if anzugstation:
 		anzugstation.verbinden(spieler.anzug)
 	lichtblick = Lichtblick.new()
@@ -185,6 +191,9 @@ func _ready() -> void:
 	hud.verbinden(spieler.waffe)
 	hud.verbinden_partie(self)
 	hud.add_child(Schichtzettel.new().verbinden(schicht))
+	lichtregie = Lichtregie.new().einrichten(licht, spieler)   # Schatten der nächsten Lampen, Flackern bei Bossen
+	add_child(lichtregie)
+	lichtregie.verbinden(regie, hud.linse)
 	grusel = Grubengrusel.new().einrichten(self)
 	add_child(grusel)
 	quest = Questwerk.new().einrichten(self)
@@ -200,6 +209,7 @@ func _ready() -> void:
 		nacht = Langnacht.new()
 		add_child(nacht)
 		nacht.starten(self)
+	create_tween().tween_callback(_lampe_erklaeren).set_delay(7.0)
 	licht.strom_ist_an.connect(_strom_ist_an)
 	licht.strom_kommt.connect(_belichtung_fangen)
 	if kolonie:
@@ -226,52 +236,19 @@ func _process(delta: float) -> void:
 			_umgebungsklang(h)
 
 
+## Kurz nach dem Start: wie die Lampe am Helm aus- und angeht und dass sie einen verrät.
+func _lampe_erklaeren() -> void:
+	if spieler.kopflampe != null and not spieler.kopflampe.mit_akku and not spieler.tot:
+		Steuerung.melden(Steuerung.tasten_einsetzen(tr("Grubenlampe am Helm · {lampe}: an/aus · Zombies sehen ihr Licht")))
+		Steuerung.meldung_bis += 2500
+
+
 # --- Umgebung ----------------------------------------------------------------------------------
 
 func _umgebung() -> void:
-	var u := Environment.new()
-	u.background_mode = Environment.BG_COLOR
-	u.background_color = Color(0.01, 0.012, 0.015)
-	u.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	u.ambient_light_color = Color(0.32, 0.38, 0.48)
-	u.ambient_light_energy = 0.25
-	u.tonemap_mode = Environment.TONE_MAPPER_AGX
-	u.tonemap_exposure = 1.1
-	u.sdfgi_enabled = true
-	u.sdfgi_use_occlusion = true
-	u.sdfgi_energy = 1.0
-	# Drei Stufen reichen im Bunker: Die dritte deckt rund 50 m um den Spieler ab, weiter sieht man durch keinen Raum,
-	# und dort ist es ohnehin dunkel (Lampen blenden ab 26 m aus, Nebel endet bei 48 m). Die vierte kostete bei jedem
-	# Bild Rechenzeit für die Lichtsonden und beim Gehen fürs Nachziehen, ohne etwas zum Bild beizutragen.
-	u.sdfgi_cascades = 3
-	u.sdfgi_min_cell_size = 0.2
-	u.ssr_enabled = true
-	u.ssr_max_steps = 96
-	u.ssr_fade_in = 0.1
-	u.ssr_fade_out = 2.5
-	u.ssr_depth_tolerance = 0.3
-	u.ssao_enabled = true
-	u.ssao_radius = 1.4
-	u.ssao_intensity = 2.2
-	u.ssil_enabled = true
-	u.glow_enabled = true
-	u.glow_intensity = 0.7
-	u.glow_bloom = 0.06
-	u.glow_hdr_threshold = 1.1
-	u.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	u.volumetric_fog_enabled = true
-	u.volumetric_fog_density = 0.024
-	u.volumetric_fog_albedo = Color(0.75, 0.8, 0.85)
-	u.volumetric_fog_anisotropy = 0.35
-	u.volumetric_fog_length = 48.0
-	u.volumetric_fog_ambient_inject = 0.15
-	u.adjustment_enabled = true
-	u.adjustment_contrast = 1.08
-	u.adjustment_saturation = 0.92
-	Grafik.farbstimmung(u)
-	umgebung = u
+	umgebung = Grafik.umwelt()
 	var welt := WorldEnvironment.new()
-	welt.environment = u
+	welt.environment = umgebung
 	welt.add_to_group(Grafik.GRUPPE_UMGEBUNG)
 	add_child(welt)
 
