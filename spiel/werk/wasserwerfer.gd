@@ -142,6 +142,10 @@ func absteigen() -> void:
 	if platz.frei():
 		return
 	platz.raeumen(_stand * ABSTIEG)
+	bedienung.aktiv = false   # dieselbe Taste steigt ab und auf: kurz sperren, sonst sitzt man sofort wieder drauf
+	var t := bedienung.create_tween()
+	t.tween_interval(SPERRE)
+	t.tween_callback(bedienung.set.bind(&"aktiv", true))
 
 
 func _besetzt(sp: Spieler) -> void:

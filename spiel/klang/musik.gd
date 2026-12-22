@@ -262,7 +262,7 @@ func _boss_erscheint(_boss: Node) -> void:
 
 
 func _partie_vorbei(statistik: Dictionary) -> void:
-	einwurf("sieg" if statistik.get("geschafft", false) else "ende")
+	einwurf("sieg" if statistik.get("geschafft", false) or statistik.get("sieg", false) else "ende")
 
 
 ## Einen Einwurf über die laufende Musik legen (Musikstueck.EINWUERFE).

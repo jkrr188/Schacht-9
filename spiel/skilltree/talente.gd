@@ -127,7 +127,7 @@ func _start_werte() -> void:
 		bunker.konto.stand = 0
 	var mehr := int(stufe("granaten_start"))
 	if mehr > 0 and spieler.granaten:
-		spieler.granaten.hand = mini(spieler.granaten.hand + mehr, Granaten.HAND_MAX)
+		spieler.granaten.hand = mini(spieler.granaten.hand + mehr, spieler.granaten.hand_max)
 		spieler.granaten.geaendert.emit()
 
 
@@ -277,7 +277,7 @@ func _gurt_und_lese() -> void:
 		_lese += 1
 		if _lese >= int(LESE_JEDER[mini(lese, LESE_JEDER.size()) - 1]):
 			_lese = 0
-			if spieler.granaten.hand < Granaten.HAND_MAX:
+			if spieler.granaten.hand < spieler.granaten.hand_max:
 				spieler.granaten.hand += 1
 				spieler.granaten.geaendert.emit()
 				Steuerung.melden("Kernlese: +1 Handgranate")
@@ -499,6 +499,8 @@ func _gegenwehr(von: Vector3) -> void:
 func _verletzt(menge: float, _von: Vector3) -> void:
 	var g := spieler.gesundheit
 	if g.tot:
+		if spieler.nacht and not spieler.nacht.gebraucht and spieler.nacht.teile.has(Implantate.LAZARUS):
+			return   # Lazarus rettet zuerst, das Herz bleibt aufgespart
 		# Zweites Herz: der Notfallinjektor des Spielers fängt den Schlag ab, als wäre einer eingebaut
 		if herz_bereit() and not spieler.anzug.injektor_bereit:
 			spieler.anzug.injektor_bereit = true
@@ -575,13 +577,18 @@ func _welle_endet(_n: int) -> void:
 
 # --- Farbschleier am Bildrand ----------------------------------------------------------------------------
 
+var _schleier_tween: Tween
+
 func _schleier_zeigen(farbe: Color, staerke: float, dauer: float) -> void:
 	if _schleier == null:
 		return
 	_schleier.visible = true
 	_schleier_stoff.set_shader_parameter("farbe", farbe)
 	_schleier_stoff.set_shader_parameter("staerke", staerke)
-	var t := _schleier.create_tween()
+	if _schleier_tween:
+		_schleier_tween.kill()   # ein älterer blendete den neuen sonst mitten im Zeigen aus
+	_schleier_tween = _schleier.create_tween()
+	var t := _schleier_tween
 	t.tween_interval(maxf(dauer - 0.4, 0.0))
 	t.tween_method(func(s: float): _schleier_stoff.set_shader_parameter("staerke", s), staerke, 0.0, 0.4)
 	t.tween_callback(_schleier.hide)

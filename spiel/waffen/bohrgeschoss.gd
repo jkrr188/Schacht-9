@@ -54,8 +54,17 @@ func _physics_process(delta: float) -> void:
 		if treffer.is_empty():
 			break
 		var zone := treffer.collider as Area3D
+		var w := _waffe.get_ref() as Waffe
 		if not zone or not zone.has_meta("besitzer"):
-			Effekte.einschlag(get_parent(), treffer.position, treffer.normal)
+			# Scheiben, Drusen, Klappscheiben, Schwachstellen und Kleinkram antworten selbst, wie bei jeder Kugel
+			Waffe.schiesst = w
+			var antwort := Schiessding.melden(treffer.collider, treffer.position, _richtung, _schaden)
+			Waffe.schiesst = null
+			if antwort == 2:
+				_ignorieren.append(treffer.rid)
+				continue
+			if antwort == 0:
+				Effekte.einschlag(get_parent(), treffer.position, treffer.normal)
 			global_position = treffer.position - _richtung * 0.3
 			_ende()
 			return
@@ -64,18 +73,24 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(ziel) or _getroffene.has(ziel.get_instance_id()):
 			continue
 		_getroffene[ziel.get_instance_id()] = true
-		var menge := _schaden * pow(0.82, _getroffene.size() - 1)
+		var bohrt := w != null and w.hat_mutation("bohrer")   # Mutation: volle Wucht und drei Zombies mehr
 		var zone_name: StringName = zone.get_meta("zone")
+		var menge := _schaden * (1.0 if bohrt else pow(0.82, _getroffene.size() - 1))
+		if w != null and is_instance_valid(w.spieler):
+			menge *= w.spieler.schaden_faktor * (w.spieler.kopfschuss_faktor if zone_name == &"kopf" else 1.0)
+		Waffe.schiesst = w   # Kristallpanzer und Herausforderungen fragen, welche Waffe trifft
 		var tot: bool = ziel.treffer(menge, zone_name, treffer.position, _richtung)
-		var w := _waffe.get_ref() as Waffe
 		if tot and ziel is Zombie and w:
 			w.abschuss(zone_name == &"kopf")
 		if is_instance_valid(w):
 			Wirkung.ausloesen(w, ziel, menge, zone_name, treffer.position, _richtung, tot)
+			if w.resonanz != "" and w.stufe >= Waffenleiter.MUTATION_AUF[0] and w.relikt == "":
+				Mutation.treffer(w, ziel, menge, zone_name, treffer.position, _richtung, tot)
 			w.getroffen.emit(Waffe.KILL if tot else (Waffe.KOPF if zone_name == &"kopf" else Waffe.TREFFER))
+		Waffe.schiesst = null
 		Wirkung._funken(get_parent(), treffer.position, _farbe, 5)
 		Effekte.schadenszahl(get_parent(), treffer.position, menge, zone_name == &"kopf")
-		if _getroffene.size() >= MAX_TREFFER:
+		if _getroffene.size() >= MAX_TREFFER + (3 if bohrt else 0):
 			_ende()
 			return
 	global_position = ende

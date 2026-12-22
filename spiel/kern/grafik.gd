@@ -40,6 +40,23 @@ static func messwerte(ansicht: Viewport) -> String:
 		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)]
 
 
+static var _verlauf: GradientTexture1D
+
+## Farbstimmung aller Szenen: Schatten kippen leicht ins Kalte, Lichter ins Warme. Schwarz bleibt schwarz, die Helligkeit gleich.
+static func farbstimmung(u: Environment) -> void:
+	if _verlauf == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.18, 0.45, 0.75, 1.0])
+		g.colors = PackedColorArray([Color(0, 0, 0), Color(0.158, 0.18, 0.206), Color(0.444, 0.45, 0.452), Color(0.774, 0.75, 0.712),
+			Color(1.0, 0.985, 0.95)])
+		_verlauf = GradientTexture1D.new()
+		_verlauf.width = 256
+		_verlauf.use_hdr = true   # feinere Stufen als 8 Bit, sonst streifen die dunklen Wände
+		_verlauf.gradient = g
+	u.adjustment_enabled = true
+	u.adjustment_color_correction = _verlauf
+
+
 static func anwenden(baum: SceneTree, stufe: int) -> void:
 	var welt := baum.get_first_node_in_group(GRUPPE_UMGEBUNG) as WorldEnvironment
 	if welt and welt.environment:

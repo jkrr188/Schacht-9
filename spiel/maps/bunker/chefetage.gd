@@ -1020,7 +1020,7 @@ func _hologramm(ort: Vector3, farbe: Color) -> void:
 # --- Geräusche -----------------------------------------------------------------------------------------
 
 func _geraeusche_oben() -> void:
-	var poltern := [load(KLANG + "impactMetal_heavy_000.ogg"), load(KLANG + "impactPlate_heavy_000.ogg"), load(KLANG + "platesHit1.ogg")]
+	var poltern := [load(KLANG + "impactMetal_heavy_000.wav"), load(KLANG + "impactPlate_heavy_000.wav"), load(KLANG + "platesHit1.wav")]
 	var orte := []
 	for name in ["konferenz", "bibliothek", "speisesaal", "gemaecher", "direktion"]:
 		var raum := BunkerPlan.raum(name)

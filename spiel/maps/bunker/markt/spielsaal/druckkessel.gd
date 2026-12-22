@@ -201,6 +201,11 @@ func _ende(d: float, lohn: int, geplatzt: bool) -> void:
 	_koerper.position = Vector3.ZERO
 	var t := _zeiger.create_tween()
 	t.tween_property(_zeiger, "rotation:z", deg_to_rad(Saalplan.kessel_zeiger(0.0)), 0.9 if not geplatzt else 0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_glas.emission_energy_multiplier = 1.8   # abgekühlt: Uhr und Lampe wieder wie in Ruhe
+	if not geplatzt:
+		var l := _licht.create_tween().set_parallel()
+		l.tween_property(_licht, "light_energy", 0.6, 0.6)
+		l.tween_property(_licht, "light_color", Color(0.5, 0.95, 0.85), 0.6)
 	abgerechnet.emit(d, lohn, geplatzt)
 	einsatz = mini(weg, bunker.schicht.kristalle)
 

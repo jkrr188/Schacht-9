@@ -73,6 +73,7 @@ func _umgebung() -> void:
 	u.glow_bloom = 0.06
 	u.glow_hdr_threshold = 1.1
 	u.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	Grafik.farbstimmung(u)
 	u.volumetric_fog_enabled = true
 	u.volumetric_fog_density = 0.035
 	u.volumetric_fog_albedo = Color(0.75, 0.8, 0.85)

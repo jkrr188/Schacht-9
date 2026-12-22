@@ -139,7 +139,7 @@ func leben(delta: float, zeit: float, hitze: float, besichtigt: bool) -> void:
 		v.restart()
 	# Heiße Teile sprühen Funken, das Flimmern über dem Lauf zeigt die Hitze
 	if _funken:
-		_funken.emitting = hitze > 0.55
+		_funken.emitting = hitze > 0.55 or nachgluehen > 0.6
 	if _flimmern:
 		_flimmern.visible = hitze > 0.08
 		_flimmer_stoff.set_shader_parameter("staerke", clampf(hitze * 1.3, 0.0, 1.0))

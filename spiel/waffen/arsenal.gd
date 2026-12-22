@@ -150,6 +150,17 @@ func geben(d: WaffenDaten, ziehen := true, relikt := "") -> Waffe:
 	return w
 
 
+## Nimmt eine Waffe, die nicht in der Hand ist, ganz aus dem Arsenal (Umschmelze der Kolonie). Die in der Hand bleibt.
+func ablegen(w: Waffe) -> void:
+	var hand := in_der_hand()
+	if not w in waffen or w == hand:
+		return
+	waffen.erase(w)
+	aktiv = waffen.find(hand)
+	w.nachladen_abbrechen()
+	w.queue_free()
+
+
 ## Nimmt die Waffe in Platz i in die Hand. Gibt false zurück, wenn es nichts zu wechseln gibt.
 func wechseln(i: int) -> bool:
 	if i < 0 or i >= waffen.size() or i == aktiv:

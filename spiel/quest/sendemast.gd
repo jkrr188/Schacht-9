@@ -58,6 +58,8 @@ func laden(an: bool) -> void:
 ## Der Puls: eine Kugel aus Licht läuft durch die Etage.
 func puls() -> void:
 	_laedt = false
+	if not can_process():
+		return   # die Direktion schläft (Raumschlaf): niemand sieht den Puls, sonst stauen sich Kugeln und Lichter
 	var kugel := MeshInstance3D.new()
 	var netz := SphereMesh.new()
 	netz.radius = 1.0

@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 				zombie._spiele("Run_Attack", 1.2)
 				zombie._rufen(Klang.zombie_angriff(), 2.0)
 				Effekte.splitter(zombie.get_parent(), _ziel + Vector3(0, 0.2, 0), Vector3.UP, STEIN, 26, 4.5)
-				Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactSoft_heavy_000.ogg"), _ziel, 2.0, 0.8)
+				Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactSoft_heavy_000.wav"), _ziel, 2.0, 0.8)
 				if ziel:
 					ziel.erschuettern(0.25)
 			var t := clampf((_zeit - VORWARNUNG) / HERAUS, 0.0, 1.0)

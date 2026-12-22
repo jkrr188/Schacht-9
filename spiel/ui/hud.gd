@@ -47,6 +47,8 @@ var _marker_dauer := 0.14
 var _marker_art := 0
 var _marker_serie := 0                 ## Treffer kurz hintereinander: der Marker geht etwas weiter auf
 var _munition: Label
+var _munition_knapp := false
+var _munition_puls: Tween
 var _reserve: Label
 var _meisterstand: Label
 var _waffen_name: Label
@@ -284,9 +286,9 @@ func _ready() -> void:
 	_zweitwaffe = _label(17, HORIZONTAL_ALIGNMENT_RIGHT)
 	_zweitwaffe.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_zweitwaffe.offset_left = -400
-	_zweitwaffe.offset_top = -178
+	_zweitwaffe.offset_top = -240   # über der Nahkampfwaffe, sonst liegt sie auf Granaten und Kernen
 	_zweitwaffe.offset_right = -44
-	_zweitwaffe.offset_bottom = -152
+	_zweitwaffe.offset_bottom = -214
 	_zweitwaffe.modulate = Color(1, 1, 1, 0.4)
 	_fps = _label(16, HORIZONTAL_ALIGNMENT_LEFT)
 	_fps.position = Vector2(20, 14)
@@ -324,9 +326,9 @@ func _ready() -> void:
 	_welle = _label(110, HORIZONTAL_ALIGNMENT_LEFT)
 	_welle.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_welle.offset_left = 40
-	_welle.offset_top = -262
+	_welle.offset_top = -224   # unter den Anzugmodulen (Modulleiste)
 	_welle.offset_right = 400
-	_welle.offset_bottom = -112
+	_welle.offset_bottom = -74
 	_welle.modulate = FARBE_WELLE
 	_welle.add_theme_constant_override("outline_size", 22)
 	_welle.add_theme_color_override("font_outline_color", Color(0.05, 0, 0, 0.85))
@@ -720,9 +722,10 @@ func _ende_tasten(run: bool, stufen: String) -> String:
 	return tr(text) % stufen
 
 
+## Erst wenn das Endbild zu sehen ist: Wer beim Sterben springt, startet sonst sofort neu, ohne es zu sehen.
 ## Endbild: 1/2/3 (oder ←/→, Steuerkreuz) wählt die Schwierigkeit, Enter, Leertaste oder A startet neu.
 func _unhandled_input(event: InputEvent) -> void:
-	if not _ende.visible or not event.is_pressed() or event.is_echo() or event is InputEventJoypadMotion:
+	if not _ende.visible or _ende.modulate.a < 0.5 or not event.is_pressed() or event.is_echo() or event is InputEventJoypadMotion:
 		return
 	var stufe := -1
 	var taste: Key = (event as InputEventKey).physical_keycode if event is InputEventKey else KEY_NONE
@@ -754,6 +757,16 @@ func _munition_neu(inhalt: int, reserve: int) -> void:
 	_reserve.text = "/ %d" % reserve
 	var leer := inhalt <= maxi(2, waffe.daten.magazin / 5) if waffe else false
 	_munition.modulate = Color(1.0, 0.35, 0.3) if leer else Color.WHITE
+	if leer != _munition_knapp:
+		_munition_knapp = leer
+		if _munition_puls:
+			_munition_puls.kill()
+		_munition_puls = null
+		_munition.self_modulate.a = 1.0
+		if leer:   # fast leer: die Zahl pocht
+			_munition_puls = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			_munition_puls.tween_property(_munition, "self_modulate:a", 0.45, 0.28)
+			_munition_puls.tween_property(_munition, "self_modulate:a", 1.0, 0.28)
 
 
 func _getroffen(art: int) -> void:

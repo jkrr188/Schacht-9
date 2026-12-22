@@ -53,6 +53,8 @@ var block_tempo := 1.0           ## Armschild offen: so viel langsamer (Anzugtec
 var arme_weg := 0.0              ## Armschau im Anzuggerüst, Spieltisch: so weit ist die Waffe unten (0..1), solange schießt, schlägt und wirft man nicht
 var streu_faktor := 1.0          ## … und so viel mehr streut die Waffe
 var tempo_faktor := 1.0          ## Stellschraube von außen: mal jedem Tempo (Wasser der Grube)
+var ueber_tempo := 1.0           ## Überladung (Mark V): gleicht die Zeitlupe aus, unabhängig vom Wasser
+var block_streu := 1.0           ## Armschild offen: so viel mehr streut die Waffe (getrennt von den Implantaten)
 var nahkampf_faktor := 1.0       ## Schicht (Hauer, Scharfer Schliff): mal jedem Schlag
 var durchschlag_bonus := 0       ## Schicht (Stahlmantel): so viele Zombies mehr durchschlägt jede Kugel
 var sicht_faktor := 1.0          ## Schicht (Rußgesicht): mal der Sichtbarkeit …
@@ -250,7 +252,7 @@ func _physics_process(delta: float) -> void:
 		ziel_tempo = TEMPO_SPRINT * sprint_faktor * (Anzug.SCHUB if tarnung.uhr < schub_bis else 1.0)
 	elif waffe and waffe.zielen > 0.5:
 		ziel_tempo = TEMPO_ZIELEN
-	var ziel := richtung * ziel_tempo * tempo_faktor * block_tempo
+	var ziel := richtung * ziel_tempo * tempo_faktor * block_tempo * ueber_tempo
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
 	var rutsch := rutschen.tick(delta, richtung)
 	if rutschen.aktiv:

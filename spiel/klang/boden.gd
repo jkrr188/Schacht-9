@@ -76,7 +76,7 @@ static func schritt(art: String) -> AudioStream:
 			schicht = "fliesen"
 		"metall":
 			schicht = "metall"
-	var datei := Klang.datei("footstep_concrete_00%d.ogg" % schuh)
+	var datei := Klang.datei("footstep_concrete_00%d.wav" % schuh)
 	if schicht == "" or datei == null:
 		return datei
 	var v := _zufall.randi() % SCHICHTEN

@@ -414,6 +414,8 @@ func _schleuse() -> void:
 
 
 func freigeben() -> void:
+	if verschluss == null:
+		return   # Kolonie: ohne Startschleuse keine Abholung
 	if not bunker.regie.kill.is_connected(_echo):
 		bunker.regie.kill.connect(_echo)
 	verschluss.text = "Echo contract · Stop reinforcements" if Sprache.englisch() else "Echo-Auftrag · Nachschub sperren"

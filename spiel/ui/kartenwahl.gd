@@ -61,6 +61,14 @@ func _ready() -> void:
 		knoepfe[0].grab_focus.call_deferred()
 
 
+## Nach einer Pause fängt „Weiter“ die Maus, die Karten liegen aber noch da: Maus und Fokus zurückgeben.
+func _process(_delta: float) -> void:
+	if not _fertig and Steuerung.ist_gefangen() and not get_tree().paused:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if not knoepfe.is_empty():
+			knoepfe[0].grab_focus()
+
+
 func _input(event: InputEvent) -> void:
 	if _fertig or not (event is InputEventKey and event.pressed and not event.echo):
 		return

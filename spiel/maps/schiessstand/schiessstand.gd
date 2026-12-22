@@ -166,6 +166,7 @@ func _umgebung() -> void:
 	u.adjustment_enabled = true
 	u.adjustment_contrast = 1.08
 	u.adjustment_saturation = 0.92
+	Grafik.farbstimmung(u)
 	var welt := WorldEnvironment.new()
 	welt.environment = u
 	welt.add_to_group(Grafik.GRUPPE_UMGEBUNG)

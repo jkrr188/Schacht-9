@@ -163,8 +163,8 @@ func ausloesen() -> void:
 		"lichtaus":
 			_naechstes = _zeit + _zufall.randf_range(200.0, 400.0) * pausen
 			var licht: Beleuchtung = bunker.get("licht")
-			if licht == null or not licht.strom:
-				t.kill()   # ohne Strom passiert nichts: ein leerer Tween wäre ein Fehler
+			if licht == null or not licht.strom or not licht.ist_an(ebene, global_position.y - 1.0, global_position.y + hoehe + 1.0):
+				t.kill()   # ohne Strom oder im abgeschalteten Bereich passiert nichts (sonst schaltete er ihn ein): ein leerer Tween wäre ein Fehler
 				return
 			var y := global_position.y
 			_klang(Kleinklang.knack(), 0.0, 0.6)

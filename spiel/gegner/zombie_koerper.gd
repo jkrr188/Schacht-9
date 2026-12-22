@@ -270,6 +270,16 @@ static func zonen_schalten(liste: Array[Area3D], an: bool) -> void:
 		z.set_deferred("collision_layer", 4 if an else 0)
 
 
+## Baut die Belegschaft einer Etage schon beim Laden der Map: Der erste Zombie jeder Sorte kostete sonst mitten im Spiel
+## 20 bis 60 ms (Atlas malen, Netze bauen). Unten ist sie verwest.
+static func vorbauen(etage: int) -> void:
+	var halter := Node3D.new()
+	for sorte: String in ETAGEN[clampi(etage, 0, ETAGEN.size() - 1)]:
+		if not _bauten.has(sorte + ("+verwest" if etage == 0 else "")):
+			laden(halter, sorte, etage == 0)
+	halter.free()
+
+
 ## Netze, Haut, Stoff und Teile einer Sorte – einmal gebaut, dann für alle Zombies dieser Sorte geteilt.
 static func bau_fuer(sorte: String, skelett: Skeleton3D, verwest := false) -> Dictionary:
 	var schluessel := sorte + ("+verwest" if verwest else "")

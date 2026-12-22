@@ -339,6 +339,10 @@ func _auftritt() -> void:
 			else:
 				obersteiger_rufen()
 		LetzteSchicht.Schritt.MUTTERADER:
+			if ader != null and ader.tot:   # schon im Finale des Chors gefallen
+				logik.ader_zerschlagen()
+				geaendert.emit()
+				return
 			ader_wecken()
 		LetzteSchicht.Schritt.SIEG:
 			if bunker.chor != null and bunker.chor.uebernimmt_sieg():

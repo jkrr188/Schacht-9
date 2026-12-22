@@ -581,14 +581,8 @@ static func _kugel(radius: float, farbe: Color, leuchtend: bool) -> MeshInstance
 
 ## Ein Mesh pro Blitz bzw. Bogen, mit Weltkoordinaten als Eckpunkte.
 static func _bogen(wurzel: Node3D, punkte: Array, dicke: float, stoff: Material) -> void:
-	var zylinder := _faden_mesh(dicke, stoff)
-	var netz := SurfaceTool.new()
-	netz.begin(Mesh.PRIMITIVE_TRIANGLES)
-	netz.set_material(stoff)
-	for i in punkte.size() - 1:
-		netz.append_from(zylinder, 0, _faden_transform(punkte[i], punkte[i + 1]))
 	var spur := MeshInstance3D.new()
-	spur.mesh = netz.commit()
+	spur.mesh = Schussspur.rohr(punkte, dicke, stoff)
 	spur.top_level = true
 	spur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wurzel.add_child(spur)
@@ -623,22 +617,30 @@ static func _faden(a: Vector3, b: Vector3, dicke: float, stoff: Material) -> Mes
 	return m
 
 
+static var _funken_netze := {}
+
 static func _funken(welt: Node, ort: Vector3, farbe: Color, menge: int) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 1.0
 	p.amount = menge
 	p.lifetime = 0.5
-	var box := BoxMesh.new()
-	box.size = Vector3(0.03, 0.03, 0.03)
-	box.material = _leucht(farbe, 1.0)
-	p.mesh = box
+	var kennung := farbe.to_rgba32()
+	if not _funken_netze.has(kennung):   # je Farbe ein Netz statt eines je Treffer
+		var box := BoxMesh.new()
+		box.size = Vector3(0.014, 0.07, 0.014)
+		box.material = _leucht(farbe, 1.0)
+		_funken_netze[kennung] = box
+	p.mesh = _funken_netze[kennung]
+	p.particle_flag_align_y = true   # Funken strecken sich in ihre Flugrichtung
+	p.scale_amount_curve = Effekte.schwund()
 	p.direction = Vector3.UP
 	p.spread = 180.0
 	p.initial_velocity_min = 1.5
 	p.initial_velocity_max = 4.0
 	p.gravity = Vector3(0, -6.0, 0)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false   # erst an den Ort, dann los: sonst entstehen alle Funken im Ursprung der Map
 	welt.add_child(p)
 	p.global_position = ort
 	p.emitting = true

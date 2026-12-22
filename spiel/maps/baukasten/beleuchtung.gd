@@ -328,6 +328,18 @@ func schalten(ebene: int, von: float, bis: float, an: bool) -> int:
 	return menge
 
 
+## Brennt im Bereich noch wenigstens eine Lampe (nicht zerschlagen, nicht abgeschaltet)?
+func ist_an(ebene: int, von: float, bis: float) -> bool:
+	for e in _netz:
+		var l: Light3D = e.licht
+		if not is_instance_valid(l) or e.get("kaputt", false) or e.get("aus", false) or (l.light_cull_mask & ebene & ~ALLGEMEIN) == 0:
+			continue
+		var y := l.global_position.y if l.is_inside_tree() else l.position.y
+		if y >= von and y < bis:
+			return true
+	return false
+
+
 ## Gehäuse einer Lampe als Requisit (assets/bunker/), ohne Schatten; farben gibt der Lampe ihr eigenes Leuchtmaterial.
 func _leuchte(name: String, ort: Vector3, drehung: float, farben: Dictionary) -> void:
 	var m := Requisit.stellen(bau, name, ort, drehung, farben, false)

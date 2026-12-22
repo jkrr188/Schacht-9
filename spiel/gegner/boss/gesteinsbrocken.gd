@@ -74,7 +74,7 @@ func einschlagen(ort: Vector3) -> void:
 	var welt := get_parent()
 	Effekte.splitter(welt, ort, Vector3.UP, STEIN, 26, 5.0)
 	Effekte._partikel(welt, ort, Vector3.UP, Effekte._staub(), 16, 2.0, 1.0, Vector3(0.18, 0.18, 0.18))
-	Effekte.klang_bei(welt, Klang.datei("impactSoft_heavy_001.ogg"), ort, 4.0, 0.7)
+	Effekte.klang_bei(welt, Klang.datei("impactSoft_heavy_001.wav"), ort, 4.0, 0.7)
 	Tarnung.laerm(get_tree(), ort, 14.0)
 	if is_instance_valid(ziel) and not ziel.tot:
 		var d := (ziel.global_position + Vector3(0, 0.9, 0)).distance_to(ort)

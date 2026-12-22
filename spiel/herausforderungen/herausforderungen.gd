@@ -203,8 +203,9 @@ func partie_melden(statistik: Dictionary, schwierigkeit: int) -> PackedStringArr
 		var abschnitte := int(statistik.get("abschnitte", 0))
 		eintragen("run_abschnitte", abschnitte)
 		eintragen("run_kills", kills)
-		if statistik.get("geschafft", false):
+		if abschnitte >= 3 or statistik.get("geschafft", false):   # Etappe 3 ist der Kristallreaktor mit dem Reaktorwesen
 			eintragen("run_siege", 1)
+		if statistik.get("geschafft", false):
 			if eintragen("run_bestzeit", float(statistik.get("zeit", 0.0))):
 				zeilen.append(Sprache.t("Neue Bestzeit: %s") % text("run_bestzeit"))
 		return zeilen

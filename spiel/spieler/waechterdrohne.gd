@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 	if spieler == null or not is_instance_valid(spieler) or spieler.tot:
 		return
 	# hinter dem Blick her schweben, weich nachziehen, leicht wippen
-	var gier := spieler.global_rotation.y
+	var gier := deg_to_rad(spieler._blick.x)   # der Körper dreht sich nicht mit, nur der Blick
 	var ziel := spieler.global_position + Basis(Vector3.UP, gier) * VERSATZ + Vector3(0, sin(_uhr * 2.3) * 0.06, 0)
 	if global_position.distance_to(ziel) > 12.0:
 		global_position = ziel   # Förderkorb, Sturz: nicht hinterherhängen

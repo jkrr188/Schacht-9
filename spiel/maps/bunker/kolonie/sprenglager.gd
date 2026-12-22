@@ -37,7 +37,7 @@ func aufbauen(b: Bunker, orte: Array[Transform3D], ebene: int, zuender_ort: Tran
 	zuender = Kaufpunkt.new()
 	zuender.einrichten("Sprenglager zünden", Raumvorrat.SPRENG_ZUENDEN, b.konto, 2.4)
 	zuender.position = zuender_ort * Vector3(0, 1.25, 0.1)
-	zuender.pruefung = func(_sp: Spieler) -> String: return "Das Lager ist leer" if bereit() == 0 else ""
+	zuender.pruefung = func(_sp: Spieler) -> String: return "Das Lager ist leer" if _zuendet or bereit() == 0 else ""
 	zuender.benutzt.connect(func(_sp: Spieler) -> void: zuenden())
 	add_child(zuender)
 	return self
@@ -55,6 +55,9 @@ func _verbinden() -> void:
 
 func _welle_beginnt(_n: int) -> void:
 	liefern()
+
+
+var _zuendet := false   ## Griff ist unten, die Kisten gehen gleich hoch
 
 
 ## Stellt auf jeden leeren Platz eine neue Kiste.
@@ -97,6 +100,7 @@ func zuenden() -> void:
 			break
 	if erste == null:
 		return
+	_zuendet = true   # bis die Kisten hochgehen, kostet ein zweiter Druck nichts
 	gezuendet.emit()
 	Effekte.klang_bei(self, Kleinklang.schlag(), griff.global_position, -2.0, 0.8)
 	var t := create_tween()
@@ -106,7 +110,9 @@ func zuenden() -> void:
 		if is_instance_valid(erste) and not erste.kaputt:
 			erste.beschossen(erste.global_position + Vector3(0, 0.3, 0), Vector3.UP, 200.0))
 	t.tween_property(griff, "position:y", griff.position.y, 0.6).set_delay(1.2)
-	t.tween_callback(_lampe_setzen)
+	t.tween_callback(func() -> void:
+		_zuendet = false
+		_lampe_setzen())
 	if _lampe:
 		_lampe.emission_energy_multiplier = 6.0
 

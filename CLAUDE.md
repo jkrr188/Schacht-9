@@ -347,6 +347,11 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `tests/foto_endbild.gd -- <ordner> waffe=pumpgun stufen=4,7,10 blick=seite breit=1`, in der Hand `foto.gd waffenstufe=10` (`schuesse=3 standbild=1 warten=4` hält das Mündungsbild fest, `aufbau=0.7`,
   `besichtigen=1.2`, `hitze=1`, `wow=1`).
   Einzeltest: `nur=endbilder_allein`.
+- Kurzlebige Effekte (`effekte/effekte.gd`): Teilchen, die nach `add_child` an ihren Ort gesetzt werden, brauchen vorher
+  `emitting = false` und danach `emitting = true`, sonst entstehen bei `explosiveness = 1` alle schon beim Einhängen im Ursprung der
+  Map (so waren Funken, Staub und Blut lange unsichtbar). Netz und Form je Stoff liefert `Effekte._netz`. `Schwebstaub`
+  (`effekte/schwebstaub.gd`) hängt am Spieler und fängt nur Lampenlicht, die Farbstimmung aller Szenen steht in `Grafik.farbstimmung`.
+  Sehr kurze, häufige Klänge (Schritte, Treffer) als WAV, nicht als OGG: Jeder OGG-Start kostet knapp 1 ms.
 - Nur frei lizenzierte Assets (CC0, CC-BY, MIT), jede Quelle in `spiel/CREDITS.md`. Keine Herstellernamen, nichts aus CoD.
 - Ohne Grafikkarte: Sichtkontrolle mit `spiel/tests/foto.gd` unter Xvfb (Kompatibilitäts-Renderer, ohne SDFGI und Nebel; `hell=1.3`
   hellt dunkle Räume fürs Foto auf, `ansichten=name:x:z:gier:nick:y` für Orte im Krater). Bildrate misst Joni.

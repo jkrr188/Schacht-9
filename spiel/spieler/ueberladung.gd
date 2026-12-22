@@ -2,7 +2,7 @@ class_name Ueberladung
 extends Node
 ## Überladung des Anzugs (Mark V, Zahlen in Marks): das Ultimate. Kills mit der Waffe in der Hand laden sie
 ## (UEBER_KILLS), die Taste „ueberladung“ zündet: UEBER_DAUER Sekunden (echte Zeit) läuft die Welt in Zeitlupe
-## (Engine.time_scale, der Träger läuft dabei so schnell wie sonst: Spieler.tempo_faktor), um ihn brennt blaues Feuer
+## (Engine.time_scale, der Träger läuft dabei so schnell wie sonst: Spieler.ueber_tempo), um ihn brennt blaues Feuer
 ## (wer näher als UEBER_RADIUS kommt, nimmt im Takt Schaden) und seine Waffe verbraucht keine Munition.
 ## Im Koop gilt die Zeitlupe für alle. Bild: Anzugzeiger (blaue Flammen am Bildrand, Ring um die Mark-Raute),
 ## Hände (alle Leuchtteile voll), Klang: Anzugklang „ueberladung“ und „ueberladung_ende“.
@@ -13,7 +13,6 @@ var gebrannt := 0                 ## so viele Brandtreffer hat das Feuer gesetzt
 var _rest := 0.0                  ## echte Sekunden
 var _bis_brand := 0.0
 var _bis_funke := 0.0
-var _tempo_vorher := 1.0
 
 
 func einrichten(spieler: Spieler) -> Ueberladung:
@@ -38,8 +37,7 @@ func zuenden() -> bool:
 	_bis_brand = 0.0
 	a.ueber_ladung = 0.0
 	a.ueber_rest = _rest
-	_tempo_vorher = sp.tempo_faktor
-	sp.tempo_faktor = _tempo_vorher / Marks.UEBER_ZEIT
+	sp.ueber_tempo = 1.0 / Marks.UEBER_ZEIT
 	Engine.time_scale = Marks.UEBER_ZEIT
 	sp.erschuettern(0.5)
 	if sp.is_inside_tree():
@@ -58,7 +56,7 @@ func beenden() -> void:
 	aktiv = false
 	_rest = 0.0
 	sp.anzug.ueber_rest = 0.0
-	sp.tempo_faktor = _tempo_vorher
+	sp.ueber_tempo = 1.0
 	Engine.time_scale = 1.0
 	if sp.is_inside_tree():
 		Effekte.klang_bei(sp.get_parent(), Anzugklang.klang("ueberladung_ende"), sp.global_position + Vector3(0, 1.0, 0), -2.0)
@@ -76,7 +74,7 @@ func _process(delta: float) -> void:
 	if sp.tot:
 		beenden()
 		return
-	var echt := delta / maxf(Engine.time_scale, 0.05)
+	var echt := delta / Marks.UEBER_ZEIT   # fester Faktor: eine Trefferpause (time_scale fast 0) kostet keine Restzeit
 	_rest -= echt
 	sp.anzug.ueber_rest = maxf(_rest, 0.0)
 	# Munition ohne Ende: Das Magazin der Waffe in der Hand bleibt voll

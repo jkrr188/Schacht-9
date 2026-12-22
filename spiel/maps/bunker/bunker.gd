@@ -137,6 +137,8 @@ func _ready() -> void:
 	_navigation_anlegen()
 	Grafik.anwenden(get_tree(), Steuerung.grafik_stufe)
 	Klang.vorbereiten()
+	for etage: int in ([1] if kolonie else [0, 1, 2]):
+		ZombieKoerper.vorbauen(etage)
 	spieler = Spieler.new()
 	_skilltree_anwenden()
 	spieler.start_waffe = Steuerung.startwaffe_daten()
@@ -144,6 +146,7 @@ func _ready() -> void:
 	add_child(spieler)
 	spieler.gestorben.connect(_spieler_gestorben)
 	spieler.lichtmesser.ebene_bei = ebene_bei
+	spieler.add_child(Schwebstaub.new())
 	if anzugstation:
 		anzugstation.verbinden(spieler.anzug)
 	lichtblick = Lichtblick.new()
@@ -257,6 +260,7 @@ func _umgebung() -> void:
 	u.adjustment_enabled = true
 	u.adjustment_contrast = 1.08
 	u.adjustment_saturation = 0.92
+	Grafik.farbstimmung(u)
 	umgebung = u
 	var welt := WorldEnvironment.new()
 	welt.environment = u

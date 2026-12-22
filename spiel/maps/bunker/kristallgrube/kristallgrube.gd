@@ -45,8 +45,8 @@ func _geraeusche() -> void:
 		_oben("stollen_so", 0.6, 3, 0.5), _oben("stollen_kaue", 0.5, 3, 0.5), _oben("stollen_nord", 0.5, 3, 0.5),
 		_oben("reaktor", 0.2, 9, 0.3), _oben("reaktor", 0.8, 9, 0.8), _oben("krater", 0.3, 4, 0.3), _oben("krater", 0.7, 4, 0.7)],
 		Vector2(2.0, 6.0), -10.0)
-	var poltern := [load(KLANG + "impactMetal_heavy_000.ogg"), load(KLANG + "impactMetal_heavy_001.ogg"),
-		load(KLANG + "impactPlate_heavy_000.ogg"), load(KLANG + "platesHit1.ogg")]
+	var poltern := [load(KLANG + "impactMetal_heavy_000.wav"), load(KLANG + "impactMetal_heavy_001.wav"),
+		load(KLANG + "impactPlate_heavy_000.wav"), load(KLANG + "platesHit1.wav")]
 	bunker.umgebungsgeraeusch(poltern, [_oben("brecherhalle", 0.2, 6, 0.9), _oben("lokschuppen", 0.8, 5, 0.2), _oben("turbinenhalle", 0.8, 6, 0.1),
 		_oben("reaktor", 0.5, 8, 0.1), _oben("kaue", 0.5, 7, 0.5), _oben("stollen_alt_2", 0.5, 2, 0.5), BunkerPlan.SCHACHT + Vector3(0, 16, 0),
 		_oben("krater", 0.5, -8, 0.5)], Vector2(10.0, 26.0), -16.0)

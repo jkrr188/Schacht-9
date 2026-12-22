@@ -136,7 +136,7 @@ func steinwurf(ziel: Spieler) -> void:
 	vorhalt.y = 0.0
 	Gesteinsbrocken.werfen(zombie.get_parent(), start, ziel.global_position + Vector3(0, 0.8, 0) + vorhalt,
 		zombie.schaden * WURF_ANTEIL, ziel)
-	Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh1.ogg"), start, 2.0, 0.6)
+	Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh1.wav"), start, 2.0, 0.6)
 
 
 ## Hammer in den Boden: Der Riss läuft von seinen Füßen geradeaus in Richtung des Spielers.
@@ -180,7 +180,7 @@ func _riss_laufen(delta: float, ziel: Spieler) -> void:
 			ziel.erschuettern(0.6)
 	if wand or _riss_weg >= RISS_LAENGE:
 		if wand:
-			Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactSoft_heavy_000.ogg"), _riss_ort, 2.0, 0.6)
+			Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactSoft_heavy_000.wav"), _riss_ort, 2.0, 0.6)
 		_bis_riss = randf_range(RISS_PAUSE.x, RISS_PAUSE.y)
 		_ende()
 

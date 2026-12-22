@@ -655,7 +655,7 @@ func _klang() -> void:
 	_atmo.pitch_scale = 0.8
 	_atmo.play()
 	_tick = _spieler(Klang.klick(), -20.0)
-	_bestaetigen = _spieler(Klang.datei("woosh2.ogg"), -9.0)
+	_bestaetigen = _spieler(Klang.datei("woosh2.wav"), -9.0)
 	_tropfen = _spieler(null, -27.0)
 
 

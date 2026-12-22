@@ -74,7 +74,7 @@ func einlass() -> void:
 	wahl = -1
 	geschmolzen = false
 	var w := _waffe()
-	schmelz_angebot = Akte.angebote(_zufall, Arsenal.kennung(w.daten) if w else "")
+	schmelz_angebot = Akte.angebote(_zufall, bunker.spieler.arsenal.namen() if w else [])   # nichts, was man schon trägt
 	var uhr := _uhr()
 	if uhr:
 		uhr.zu_bis = -1
@@ -159,9 +159,10 @@ func umschmelzen(sp: Spieler, i: int) -> bool:
 	var art := alt.resonanz
 	var stufe: int = alt.stufe if Akte.BEFEHLE.get(befehl, {}).get("schmelze_voll", false) else Akte.umschmelzen(alt.stufe)
 	var d := Arsenal.daten(schmelz_angebot[i])
-	if d == null:
+	if d == null or sp.arsenal.hat(d):
 		return false
 	var neu := sp.arsenal.geben(d)
+	sp.arsenal.ablegen(alt)   # war noch ein Platz frei, läge die alte sonst weiter im Halfter
 	sp.arsenal.gemerkt.erase(Arsenal.kennung(alt.daten))
 	neu.mutationen = []
 	neu.stufe_setzen(art, stufe)

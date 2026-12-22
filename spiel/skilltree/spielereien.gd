@@ -72,8 +72,9 @@ func _welle_endet(_n: int) -> void:
 
 ## Zeitlupe für einen Augenblick (echte Zeit). Gibt danach den vorigen Wert zurück, wie die Trefferpause.
 static func zeitlupe(baum: SceneTree) -> bool:
-	if baum == null or _gesetzt >= 0.0 or Trefferpause.laeuft():
+	if baum == null or _gesetzt >= 0.0:
 		return false
+	Trefferpause.ende()   # der letzte Kill löst meist gerade eine aus: die Zeitlupe geht vor
 	_vorher = Engine.time_scale
 	_gesetzt = _vorher * ZEITLUPE
 	Engine.time_scale = _gesetzt

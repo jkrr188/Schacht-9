@@ -415,7 +415,7 @@ static func vermessen(m: Node3D) -> Dictionary:
 func _process(delta: float) -> void:
 	if daten == null:
 		return
-	_abklingen = maxf(_abklingen - delta, 0.0)
+	_abklingen = maxf(_abklingen - delta, -delta)   # der Rest unter null zählt für den nächsten Schuss, sonst hängt die Feuerrate an der Bildrate
 	_zieh = move_toward(_zieh, 0.0, delta / ZIEH_DAUER)
 	_pump = move_toward(_pump, 0.0, delta * 3.2)
 	var unten := nahkampf_weg()
@@ -470,6 +470,8 @@ func salve_weiter() -> void:
 			schiessen()   # Klicken und Nachladen wie sonst
 		return
 	if not kann_schiessen():
+		if _zieh > 0.0 or nahkampf_weg() > 0.0 or ruht or in_kammer or spieler.sprintet():
+			salve_rest = 0   # unterbrochen: Der Rest der Salve geht nicht Sekunden später von allein los
 		return
 	if not schiessen():
 		salve_rest = 0
@@ -494,6 +496,7 @@ func nahkampf_weg() -> float:
 ## Nach einem Wechsel: Waffe kommt von unten ins Bild und schießt erst, wenn sie oben ist.
 func ziehen() -> void:
 	inspektion = 0.0
+	salve_rest = 0
 	_zieh = 1.0
 	zielen = 0.0
 	_bewegung(0.0)
@@ -513,7 +516,7 @@ func schiessen() -> bool:
 		if magazin.kann_nachladen():
 			nachladen()
 		return false
-	_abklingen = 1.0 / (werte.feuerrate * rausch_faktor() * Sonderschuss.feuerrate(self))
+	_abklingen = minf(_abklingen, 0.0) + 1.0 / (werte.feuerrate * rausch_faktor() * Sonderschuss.feuerrate(self))
 	var charakter: Vector3 = CHARAKTER.get(relikt,Vector3.ONE)
 	_audio.pitch_scale = randf_range(0.95, 1.05) * charakter.x * Sonderschuss.tonhoehe(self)
 	_audio.play()
@@ -553,7 +556,7 @@ func streuung_grad() -> float:
 	var basis := lerpf(werte.streuung_huefte, werte.streuung_visier, zielen)
 	var bewegung := clampf(spieler.horizontal_tempo() / 7.0, 0.0, 1.0) * lerpf(2.0, 0.6, zielen)
 	var luft := 0.0 if spieler.am_boden() else 2.5
-	return (basis + bewegung + luft) * spieler.streu_faktor
+	return (basis + bewegung + luft) * spieler.streu_faktor * spieler.block_streu
 
 
 ## Wie weit das Fadenkreuz aufgeht: Streuung plus der Kegel der Schrotkugeln.
@@ -573,10 +576,12 @@ static func streuen(achse: Vector3, grad: float, quer: Vector3, hoch: Vector3) -
 func _schuss_strahlen() -> void:
 	# Endbild auf Stufe X: Der Sonderschuss stellt die Werte für genau diesen Schuss (Register, Bohrschuss)
 	var sonst := werte
-	werte = Sonderschuss.werte_fuer(self)
+	var fuer := Sonderschuss.werte_fuer(self)
+	werte = fuer
 	_traf = -1
 	var mitte := _strahlen()
-	werte = sonst
+	if werte == fuer:   # stieg die Waffe durch diesen Schuss auf, gelten schon die neuen Werte
+		werte = sonst
 	Sonderschuss.nach(self, _traf >= 0, kamera.global_position, mitte)
 
 

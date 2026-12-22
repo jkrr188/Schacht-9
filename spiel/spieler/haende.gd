@@ -56,7 +56,7 @@ var _ort_links := Vector3.ZERO
 var _lang := false
 var anzug: Anzug                              ## Module des Spielers (ohne: nackte Handschuhe, z. B. im Waffeneditor)
 var _uhr: Label3D
-var _module_stand := "-"
+var _module_stand := -1
 var _module_l: Node3D                         ## Anbauten je Hand (werden bei jedem neuen Modul neu gebaut)
 var _module_r: Node3D
 var _ebene := 2
@@ -155,7 +155,7 @@ func einrichten(mass: Dictionary, lang: bool, magazin := Vector3.INF, ebene := 2
 			anzug.helmgriff.connect(_zum_helm)
 			anzug.schild_zerbrochen.connect(_geber_bricht)
 			anzug.geblockt.connect(_geblockt)
-		_module_stand = "-"
+		_module_stand = -1
 		_module_pruefen(0.0)
 		_patrone = MeshInstance3D.new()
 		var huelse := BoxMesh.new()
@@ -340,9 +340,9 @@ func _kasten(an: Node3D, groesse: Vector3, ort: Vector3, stoff: Material, ebene:
 func _module_pruefen(delta: float) -> void:
 	if anzug == null or _module_l == null:
 		return
-	var stand := "%s|%d|%s|%d" % [",".join(anzug.belegt), anzug.schild, anzug.zeichen, anzug.forschung]
-	stand += "|%s|%d|%s|%s" % [str(anzug.implantate),anzug.pulsfarbe.to_rgba32(),anzug.uhr!="",anzug.puls_voll]
-	stand += "|m%d|%s" % [anzug.mark, anzug.stufen]
+	# Prüfsumme statt Text: läuft in jedem Bild, geändert wird nur beim Kauf oder wenn der Schild trifft
+	var stand := hash([anzug.belegt, anzug.schild, anzug.zeichen, anzug.forschung, anzug.implantate, anzug.pulsfarbe, anzug.uhr != "",
+		anzug.puls_voll, anzug.mark, anzug.stufen])
 	if stand != _module_stand:
 		_module_stand = stand
 		_module_anbauen()

@@ -1502,6 +1502,7 @@ func _teste_schichtwechsel(b: Bunker) -> void:
 	sp.waffe.stufe_setzen("echo", 10)
 	pruefe(w.umschmelzen(sp, 0) and Arsenal.kennung(sp.waffe.daten) == w.schmelz_angebot[0] and sp.waffe.stufe == 9
 		and sp.waffe.resonanz == "echo" and Arsenal.kennung(sp.waffe.daten) != alt, "Umschmelzen: andere Waffe, Stufe X wird IX, Resonanz bleibt")
+	pruefe(not alt in sp.arsenal.namen(), "die eingeschmolzene Waffe ist weg, auch wenn noch ein Platz frei war")
 	pruefe(not w.umschmelzen(sp, 1) and w._schmelz_frei(sp) == "Einmal je Schichtwechsel", "nur einmal je Schichtwechsel")
 	w.stand.glocke.benutzt.emit(sp)
 	pruefe(w.phase == Schichtwechsel.Phase.AKT and w.akt == 2 and not w.dicht and not b.regie.halt and w.karte == gewaehlt,
@@ -2621,7 +2622,8 @@ func teste_chefetage(b: Bunker) -> void:
 	await warte(0.3)
 	var halle := BunkerPlan.raum("empfang")
 	var mitte := Vector3((halle.rechteck as Rect2).get_center().x, 2 * h, (halle.rechteck as Rect2).get_center().y)
-	pruefe(_weg_erreicht(b, mitte, BunkerPlan.SCHACHT + Vector3(0, 2 * h, 0)), "Zombies finden oben in den offenen Korb")
+	# das Navigationsnetz gleicht sich in einem eigenen Faden ab, auf einem vollen Rechner dauert das ein paar Bilder länger
+	pruefe(await warte_bis(func(): return _weg_erreicht(b, mitte, BunkerPlan.SCHACHT + Vector3(0, 2 * h, 0)), 5.0), "Zombies finden oben in den offenen Korb")
 	for e in b.einstiege:
 		if BunkerPlan.etage_von(e.ausgang.y) == 2:
 			var nah := NavigationServer3D.map_get_closest_point(karte, e.ausgang)
@@ -4204,6 +4206,10 @@ func teste_endbilder(b: Bunker) -> void:
 				pruefe(is_equal_approx(leben - z.leben, Endbilder.niet_schaden(w.werte.schaden, 2, 0.0)) and not z.has_meta(Sonderschuss.NIETEN),
 					"Vernieter: die Nieten platzen (%.0f Schaden)" % (leben - z.leben))
 			"splitter":
+				for k: Zombie in b.regie.lebend.duplicate():   # steht ein zweiter Zombie im Kegel, teilen sich die Splitter auf
+					if is_instance_valid(k) and k != z:
+						k.zurueckziehen()
+				await warte(0.1)
 				w.takt = Endbilder.SPLITTER_TREFFER * 2 - 1
 				var leben := z.leben
 				Sonderschuss.nach(w, true, auge, vorn)
@@ -6037,10 +6043,10 @@ func teste_mark5(b: Bunker) -> void:
 	z.global_position = sp.global_position + Vector3(0, 0, 2.5)
 	z._aufgetaucht()
 	await warte(0.2)
-	var tempo_vorher := sp.tempo_faktor
+	var tempo_vorher := sp.ueber_tempo
 	var leben := z.leben
 	pruefe(u.zuenden() and u.aktiv and is_equal_approx(Engine.time_scale, Marks.UEBER_ZEIT), "gezündet: Die Welt läuft in Zeitlupe")
-	pruefe(sp.tempo_faktor > tempo_vorher * 1.5 and is_zero_approx(sp.anzug.ueber_ladung) and not u.zuenden(), "der Träger läuft so schnell wie sonst, die Ladung ist verbraucht")
+	pruefe(sp.ueber_tempo > tempo_vorher * 1.5 and is_zero_approx(sp.anzug.ueber_ladung) and not u.zuenden(), "der Träger läuft so schnell wie sonst, die Ladung ist verbraucht")
 	if sp.waffe and sp.waffe.magazin:
 		sp.waffe.magazin.inhalt = 1
 		await warte(0.1)
@@ -6049,7 +6055,7 @@ func teste_mark5(b: Bunker) -> void:
 		"wer nah steht, brennt im blauen Feuer (%.0f Schaden)" % (leben - z.leben))
 	pruefe(sp.technik.zeiger.stand().ueber_laeuft, "das HUD zeigt die laufende Überladung")
 	pruefe(await warte_bis(func(): return not u.aktiv, Marks.UEBER_DAUER + 3.0), "nach zehn Sekunden reißt sie ab")
-	pruefe(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(sp.tempo_faktor, tempo_vorher) and is_zero_approx(sp.anzug.ueber_rest), "Zeit und Tempo sind wieder wie vorher")
+	pruefe(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(sp.ueber_tempo, tempo_vorher) and is_zero_approx(sp.anzug.ueber_rest), "Zeit und Tempo sind wieder wie vorher")
 	z.queue_free()
 	await warte(0.1)
 
@@ -6087,7 +6093,7 @@ func teste_armschild(b: Bunker) -> void:
 	z.global_position = vorn
 	z._aufgetaucht()
 	await warte(0.05)
-	pruefe(s.offen and a.block > 0.5 and is_equal_approx(sp.block_tempo, Marks.SCHILD_TEMPO) and is_equal_approx(sp.streu_faktor, Marks.SCHILD_STREUUNG),
+	pruefe(s.offen and a.block > 0.5 and is_equal_approx(sp.block_tempo, Marks.SCHILD_TEMPO) and is_equal_approx(sp.block_streu, Marks.SCHILD_STREUUNG),
 		"Taste halten klappt ihn auf: langsamer, mehr Streuung")
 	pruefe(sp.technik.zeiger.stand().schild and sp.technik.zeiger.stand().schild_offen, "das HUD zeigt den offenen Armschild")
 	sp.gesundheit.wert = voll
@@ -6132,7 +6138,7 @@ func teste_armschild(b: Bunker) -> void:
 	sp.unverwundbar_bis = -1.0
 	s.ablegen()
 	await warte(0.1)
-	pruefe(not s.offen and is_equal_approx(sp.streu_faktor, 1.0), "losgelassen: zu, Streuung wie vorher")
+	pruefe(not s.offen and is_equal_approx(sp.block_streu, 1.0), "losgelassen: zu, Streuung wie vorher")
 	z.queue_free()
 	sp._blick = blick
 	sp.gesundheit.rate = Gesundheit.RATE

@@ -39,6 +39,9 @@ func einrichten(b: Bunker, t: Label3D) -> Grubenkampf:
 	return self
 
 
+var _nachholen := -1   ## Welle, die während eines Kampfs begonnen hat
+
+
 func _ready() -> void:
 	set_physics_process(false)
 
@@ -52,6 +55,7 @@ func starten() -> void:
 ## Neue Paarung für diese Welle: Die alten Kämpfer räumt Bajo weg, offene Einsätze gibt er zurück.
 func aufstellen(welle: int) -> void:
 	if zustand == KAMPF:
+		_nachholen = welle   # die Welle begann mitten im Kampf: danach neue Paarung
 		return
 	if einsatz > 0 and zustand == WETTEN:
 		bunker.schicht.kristall_nehmen(einsatz)
@@ -199,3 +203,8 @@ func _ende() -> void:
 	Effekte.klang_bei(bunker, Kleinklang.blech(), global_position + Vector3(0, 2, 0), 0.0, 1.9)
 	_schreiben()
 	entschieden.emit(sieger, raus)
+	if _nachholen >= 0:
+		var t := create_tween()
+		t.tween_interval(4.0)   # erst das Ergebnis stehen lassen
+		t.tween_callback(aufstellen.bind(_nachholen))
+		_nachholen = -1

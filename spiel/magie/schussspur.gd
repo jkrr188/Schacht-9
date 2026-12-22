@@ -191,15 +191,42 @@ static func zickzack(a: Vector3, b: Vector3, glieder: int, zacke: float, z: Rand
 	return punkte
 
 
+static var _rohr_daten: Array = []   ## Eckpunkte eines Zylinders mit Radius und Höhe 1, einmal geholt
+
+
 ## Ein Netz aus dünnen Zylindern entlang der Punkte (Koordinaten bleiben, wie sie sind).
+## Rechnet auf eigenen Eckpunkten: SurfaceTool.append_from holte den Zylinder für jedes Glied von der Grafikkarte zurück.
 static func rohr(punkte: Array, dicke: float, stoff: Material) -> ArrayMesh:
-	var zylinder := Wirkung._faden_mesh(dicke, stoff)
-	var netz := SurfaceTool.new()
-	netz.begin(Mesh.PRIMITIVE_TRIANGLES)
-	netz.set_material(stoff)
+	var netz := ArrayMesh.new()
+	if punkte.size() < 2:
+		return netz
+	if _rohr_daten.is_empty():
+		_rohr_daten = Wirkung._faden_mesh(1.0, null).get_mesh_arrays()
+	var ecken: PackedVector3Array = _rohr_daten[Mesh.ARRAY_VERTEX]
+	var normalen: PackedVector3Array = _rohr_daten[Mesh.ARRAY_NORMAL]
+	var bild: PackedVector2Array = _rohr_daten[Mesh.ARRAY_TEX_UV]
+	var folge: PackedInt32Array = _rohr_daten[Mesh.ARRAY_INDEX]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ix := PackedInt32Array()
 	for i in punkte.size() - 1:
-		netz.append_from(zylinder, 0, Wirkung._faden_transform(punkte[i], punkte[i + 1]))
-	return netz.commit()
+		var t := Wirkung._faden_transform(punkte[i], punkte[i + 1])
+		var ab := v.size()
+		v.append_array(Transform3D(Basis(t.basis.x * dicke, t.basis.y, t.basis.z * dicke), t.origin) * ecken)
+		n.append_array(Transform3D(Basis(t.basis.x, t.basis.y.normalized(), t.basis.z), Vector3.ZERO) * normalen)
+		uv.append_array(bild)
+		for k in folge:
+			ix.append(ab + k)
+	var daten := []
+	daten.resize(Mesh.ARRAY_MAX)
+	daten[Mesh.ARRAY_VERTEX] = v
+	daten[Mesh.ARRAY_NORMAL] = n
+	daten[Mesh.ARRAY_TEX_UV] = uv
+	daten[Mesh.ARRAY_INDEX] = ix
+	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, daten)
+	netz.surface_set_material(0, stoff)
+	return netz
 
 
 ## Spur in Weltkoordinaten, die über dauer Sekunden verblasst.

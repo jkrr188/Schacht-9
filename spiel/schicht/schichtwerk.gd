@@ -201,7 +201,7 @@ func _wirkung_anwenden(wirkung: String) -> void:
 			g.maximum += Zweige.DICKES_BLUT
 			g.heilen(Zweige.DICKES_BLUT)
 		"schnelle_naht":
-			g.verzoegerung = minf(g.verzoegerung, Zweige.NAHT_VERZOEGERUNG)
+			g.verzoegerung = maxf(g.verzoegerung - (Gesundheit.VERZOEGERUNG - Zweige.NAHT_VERZOEGERUNG), 0.5)   # zählt auch, wenn der Sanitäter sie schon verkürzt hat
 			g.rate *= Zweige.NAHT_RATE
 		"grosser_guertel":
 			gr.hand_max += Zweige.GUERTEL
@@ -336,6 +336,8 @@ func _verletzt(_menge: float, von: Vector3) -> void:
 	_serie_reisst()
 	var g := spieler.gesundheit
 	if g.tot:
+		if spieler.nacht and not spieler.nacht.gebraucht and spieler.nacht.teile.has(Implantate.LAZARUS):
+			return   # Lazarus rettet zuerst, Stehauf bleibt aufgespart
 		# Stehauf: wie ein eingebauter Notfallinjektor, aber einmal je Welle (Spieler.schaden_nehmen fragt gleich danach)
 		if hat("stehauf") and stehauf_frei and not spieler.anzug.injektor_bereit:
 			stehauf_frei = false

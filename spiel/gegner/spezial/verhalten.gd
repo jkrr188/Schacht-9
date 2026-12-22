@@ -114,7 +114,7 @@ func _lampe_kaputt() -> void:
 	licht.zerschlagen(l)
 	zerschlagen += 1
 	Effekte._partikel(welt, l.global_position, Vector3.DOWN, Effekte._funken(), 26, 4.0, 0.7, Vector3(0.02, 0.02, 0.02))
-	Effekte.klang_bei(welt, Klang.datei("platesHit1.ogg"), l.global_position, 0.0, 1.4)
+	Effekte.klang_bei(welt, Klang.datei("platesHit1.wav"), l.global_position, 0.0, 1.4)
 	Effekte.klang_bei(welt, Klang.datei("impactMetal_000.ogg"), l.global_position, -4.0, 1.8)
 	Tarnung.laerm(get_tree(), l.global_position, 9.0)
 	zombie._gehen()
