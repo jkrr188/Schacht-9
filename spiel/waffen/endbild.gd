@@ -261,6 +261,10 @@ func wow(staerke := 1.0) -> void:
 	_stoss = 1.0
 
 
+func feuerrate() -> float:
+	return _waffe.werte.feuerrate if is_instance_valid(_waffe) else 1.0
+
+
 ## Ein Schuss ab Ausbau 2 in Bild: Mündung, Spur, Einschlag (Welt), dazu Licht an der Waffe.
 func schuss_bild(von: Vector3, bis: Vector3, achse: Vector3) -> void:
 	if schau:

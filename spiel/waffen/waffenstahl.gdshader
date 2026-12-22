@@ -23,15 +23,18 @@ uniform float glut = 0.0;
 uniform sampler2D rauschen : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float blut = 0.0;            // Schneiden: 0 sauber, 1 voll
 uniform vec3 toenung : source_color = vec3(1.0);
+instance uniform vec2 lauf_hitze : instance_index(6) = vec2(0.0);   // Dauerfeuer: Hitze 0…1 und Ort der Mündung (x im Modell)
 
 varying vec3 ort;
 varying vec3 flaeche;
 varying vec3 grat;
 varying vec3 ecke;
+varying float zur_muendung;      // Meter bis zur Mündung
 
 void vertex() {
 	float m = length(MODEL_MATRIX[0].xyz);
 	ort = VERTEX * m;
+	zur_muendung = lauf_hitze.y * m - ort.x;
 	flaeche = NORMAL;
 	grat = CUSTOM0.xyz * m;
 	ecke = CUSTOM1.xyz * m;
@@ -137,6 +140,11 @@ void fragment() {
 			metall = 0.0;
 			rau = 0.08;
 		}
+	}
+	if (stahl && lauf_hitze.x > 0.3) {   // der heiße Lauf glüht dunkelrot, an der Mündung und an dünnen Kanten zuerst
+		float glueht = smoothstep(0.3, 1.0, lauf_hitze.x) * smoothstep(0.08, 0.0, zur_muendung) * (0.35 + 0.9 * grob.b);
+		farbe *= 1.0 - 0.7 * min(glueht, 1.0);   // sonst mischt sich der blanke Stahl mit der Glut zu Rosa
+		EMISSION += vec3(0.75, 0.085, 0.004) * glueht * glueht;
 	}
 	ALBEDO = farbe * puls;
 	METALLIC = metall;

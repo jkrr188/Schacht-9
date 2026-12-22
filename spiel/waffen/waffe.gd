@@ -79,9 +79,7 @@ var ziffern: Label3D
 var _halter: Node3D              ## nimmt Rückstoß, Schwanken und Nachladebewegung auf
 var _muendung: Node3D
 var _auswurf: Node3D
-var _blitz: OmniLight3D
-var _blitz_netz: MeshInstance3D
-var _blitz_zeit := 0.0
+var _feuer: Muendungsfeuer             ## Flammen, Pulverrauch und Licht an der Mündung
 var _lack_id := ""
 var _lack_puls: Tween
 var _federweg := 0.0
@@ -95,7 +93,6 @@ var _pump := 0.0                       ## Durchladebewegung (0..1)
 var _pos_huefte := POS_HUEFTE
 var _pos_visier := POS_VISIER
 var _pos_sprint := POS_SPRINT
-var _blitz_quad: QuadMesh
 # Maße des Modells in der Hand (Meter, Griff am Ursprung, Lauf nach -Z) für die Aufsätze
 var _oben := 0.08
 var _unten := -0.08
@@ -345,27 +342,8 @@ func _baue_modell() -> void:
 	_auswurf = Node3D.new()
 	_auswurf.position = Vector3(0.01, oben * 0.85 * s, -vorn * 0.35 * s)
 	_halter.add_child(_auswurf)
-	_blitz = OmniLight3D.new()
-	_blitz.light_color = Color(1.0, 0.72, 0.4)
-	_blitz.omni_range = 7.0
-	_blitz.light_energy = 0.0
-	_blitz.shadow_enabled = false
-	_muendung.add_child(_blitz)
-	_blitz_netz = MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.13, 0.13) * (1.6 if daten.ist_schrot() else 1.0)
-	_blitz_quad = quad
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_texture = _blitz_textur()
-	mat.albedo_color = Color(1.0, 0.8, 0.5)
-	quad.material = mat
-	_blitz_netz.mesh = quad
-	_blitz_netz.visible = false
-	_muendung.add_child(_blitz_netz)
+	_feuer = Muendungsfeuer.new()
+	_muendung.add_child(_feuer)
 	_anbau = Node3D.new()
 	_halter.add_child(_anbau)
 	_magazin_halter = Node3D.new()
@@ -449,9 +427,8 @@ func _process(delta: float) -> void:
 			zaehler_wechseln()
 	_bewegung(delta)
 	_haende_bewegen(delta)
-	_blitz_zeit -= delta
-	_blitz.light_energy = (1.2 if gedaempft() else 6.0) if _blitz_zeit > 0.0 else 0.0
-	_blitz_netz.visible = _blitz_zeit > 0.0
+	if _netz:
+		_netz.set_instance_shader_parameter(&"lauf_hitze", Vector2(_feuer.hitze, (_vorn + 0.01) / daten.skala))
 	_halter.visible = not durchs_zielfernrohr() and not in_kammer and not ruht and unten < 0.98
 	for l in _lichter:
 		l.visible = unten < 0.5
@@ -524,10 +501,9 @@ func schiessen() -> bool:
 	_audio.play()
 	if is_instance_valid(_endbild):
 		_endbild.schuss()
-	_blitz_zeit = 0.045
+	_feuer.zuenden()
 	if _lack_id == "glut":
 		_lack_aufleuchten(Color(1.7, 1.24, 1.0), 0.22)
-	_blitz_netz.rotation.z = randf() * TAU
 	_tritt = 65.0 * charakter.y
 	var gestuetzt := Aufsaetze.rueckstoss_faktor(aufsaetze, spieler.tarnung != null and spieler.tarnung.duckt)
 	spieler.rueckstoss_geben(rueckstoss.schuss(werte) * lerpf(1.0, 0.55, zielen) * gestuetzt)
@@ -538,7 +514,7 @@ func schiessen() -> bool:
 		# Pumpgun: kurz nach dem Knall durchladen, dabei fliegt die Hülse
 		get_tree().create_timer(0.24, false).timeout.connect(_durchladen)
 	elif not werte.ist_schrot() and daten.art != "sonder":
-		Effekte.huelse(get_tree().current_scene, _auswurf.global_transform, kamera.global_basis.x)
+		Effekte.huelse(get_tree().current_scene, _auswurf.global_transform, kamera.global_basis.x, _huelsenart())
 	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
 	geschossen.emit()
 	Tarnung.laerm(get_tree(), spieler.global_position, Aufsaetze.hoerweite(aufsaetze))
@@ -551,7 +527,11 @@ func _durchladen() -> void:
 	_pump = 1.0
 	_spiele_klein(Klang.pumpe(), randf_range(0.96, 1.04))
 	Sonderschuss.durchgeladen(self)
-	Effekte.huelse(get_tree().current_scene, _auswurf.global_transform, kamera.global_basis.x)
+	Effekte.huelse(get_tree().current_scene, _auswurf.global_transform, kamera.global_basis.x, _huelsenart())
+
+
+func _huelsenart() -> String:
+	return "schrot" if daten.ist_schrot() else "gewehr" if daten.art == "gewehr" else "pistole"
 
 
 func streuung_grad() -> float:
@@ -995,6 +975,13 @@ func _werte_neu() -> void:
 	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
 
 
+## Farbe der Resonanz bzw. des Relikts, durchsichtig ohne beides.
+func _resonanzfarbe() -> Color:
+	if SIEGEL.has(relikt):
+		return Color(Reliquiar.PALETTEN[relikt][1])
+	return Resonanz.farbe_von(resonanz) if resonanz != "" else Color(0, 0, 0, 0)
+
+
 ## Schmale Leiterbahnen auf beiden Seiten lassen Metall, Holz und Aufsätze sichtbar; dazu Bauteil und Glut im Metall
 ## (ResonanzOptik).
 func _resonanz_zeigen() -> void:
@@ -1003,10 +990,7 @@ func _resonanz_zeigen() -> void:
 		_resonanzbahn.queue_free()
 		_resonanzbahn = null
 	ResonanzOptik.glut_entfernen(_modell)
-	var farbe := Color(Reliquiar.PALETTEN[relikt][1]) if SIEGEL.has(relikt) else Resonanz.farbe_von(resonanz)
-	var blitz_stoff := _blitz_quad.material as StandardMaterial3D
-	blitz_stoff.albedo_color = Color(1.0, 0.8, 0.5) if resonanz == "" else farbe.lightened(0.27)
-	_blitz.light_color = Color(1.0, 0.72, 0.4) if resonanz == "" else farbe.lerp(Color.WHITE, 0.2)
+	var farbe := _resonanzfarbe()
 	_optik = null
 	if resonanz == "":
 		return
@@ -1133,7 +1117,7 @@ func _anbau_zeigen() -> void:
 		_muendung.position.y = _muendung_y
 	_muendung.position.z = muendung_z - 0.08 * daten.skala
 	_endbild_zeigen(ausbau)
-	_blitz_quad.size = Vector2(0.13, 0.13) * (1.6 if daten.ist_schrot() else 1.0) * (0.35 if gedaempft() else 1.0)
+	_feuer.einstellen(Muendungsfeuer.stil_fuer(kennung, daten.art, ausbau), _resonanzfarbe(), ausbau, gedaempft(), daten.skala)
 	if aufsaetze.has("laser") and _laserpunkt == null:
 		_laserpunkt = MeshInstance3D.new()
 		var kugel := SphereMesh.new()
@@ -1324,17 +1308,6 @@ func _spiele_klein(strom: AudioStream, tonhoehe: float) -> void:
 	_audio_klein.volume_db = -6.0
 	_audio_klein.play()
 
-
-func _blitz_textur() -> Texture2D:
-	var bild := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var v := Vector2(x - 31.5, y - 31.5) / 32.0
-			var d := v.length()
-			var stern := pow(maxf(absf(cos(atan2(v.y, v.x) * 2.5)), 0.0), 6.0)
-			var a := clampf((1.0 - d) * (0.35 + stern * 0.9) + (1.0 - smoothstep(0.0, 0.3, d)), 0.0, 1.0)
-			bild.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(bild)
 
 ## Kurzer Farbpuls auf der eigenen Materialinstanz. Keine zusätzlichen Lichter oder Zeichenaufrufe.
 func _lack_aufleuchten(farbe: Color, dauer: float) -> void:

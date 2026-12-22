@@ -6,23 +6,25 @@ const MAX_LOECHER := 60
 const MAX_HUELSEN := 24
 const MAX_LACHEN := 20           ## so viele Blutflecken liegen höchstens gleichzeitig am Boden
 const LACHE_BLEIBT := 14.0
+const MAX_LICHTER := 6           ## so viele kurze Lichtscheine zugleich, der älteste geht
 
 static var _loecher: Array[Node] = []
 static var _huelsen: Array[Node] = []
+static var _lichter: Array[Node] = []
 static var _loch_textur: Texture2D
 static var _funken_material: StandardMaterial3D
 static var _blut_material: StandardMaterial3D
 static var _staub_material: StandardMaterial3D
 static var _netze := {}            ## Stoff → Größe → Netz
 static var _glut_textur: GradientTexture2D
-static var _funken_verlauf: Gradient
 static var _staub_verlauf: Gradient
 static var _schwund: Curve
 static var _wachsen: Curve
 static var _lachen: Array[Node] = []
 static var _pixelblut_material: StandardMaterial3D
 static var _huelsen_material: StandardMaterial3D
-static var _huelsen_mesh: CylinderMesh
+static var _huelsen_netze := {}
+static var _huelsen_form: CylinderShape3D
 
 
 ## Einschusslöcher und Rußflecken in einem Kasten der Welt weg (die Wand dahinter gibt es nicht mehr, kolonie/umbau.gd).
@@ -36,33 +38,154 @@ static func spuren_wischen(kasten: AABB) -> void:
 			l.queue_free()
 
 
-## Einschussloch, Funken und Staub an einer Wand oder am Boden. von: woher die Kugel kam. Vor gewölbtem Fels (nur Bild, die
-## Wand dahinter ist gerade) sitzt das Loch dort, wo sie den Fels trifft.
+const VOLL_JE_BILD := 2          ## so viele Einschläge im selben Physikbild (Schrot) werfen auch Brocken, die übrigen nur Staub
+const HOLZ := ["holz", "dielen", "parkett", "taefelung"]   ## Werkstoffe aus Stoffe.SCAN, die splittern
+
+static var _befunde := {}          ## Stoff → {art, farbe}
+static var _brocken_stoffe := {}
+static var _staubfahnen := {}
+static var _einschlag_bild := -1
+static var _einschlaege := 0
+
+
+## Einschussloch, Staub und Brocken an einer Wand oder am Boden, je nachdem, woraus sie ist: Stein bricht aus, Blech sprüht Funken,
+## Holz splittert. von: woher die Kugel kam. Vor gewölbtem Fels (nur Bild, die Wand dahinter ist gerade) sitzt das Loch dort, wo sie
+## den Fels trifft.
 static func einschlag(welt: Node, punkt: Vector3, normale: Vector3, von: Vector3) -> void:
 	if welt is Bunker and not (welt as Bunker).fels.is_empty():
 		var neu := Felshaut.treffpunkt((welt as Bunker).fels, punkt, normale, von)
 		punkt = neu[0]
 		normale = neu[1]
+	var grund := werkstoff_bei(welt, punkt, normale)
+	var art: String = grund.art
+	var farbe: Color = grund.farbe
+	_loch_setzen(welt, punkt, normale, art, farbe)
+	if Engine.get_physics_frames() != _einschlag_bild:
+		_einschlag_bild = Engine.get_physics_frames()
+		_einschlaege = 0
+	_einschlaege += 1
+	var voll := _einschlaege <= VOLL_JE_BILD
+	# Die Garbe prallt ab: halb aus der Wand heraus, halb gespiegelt
+	var einfall := (punkt - von).normalized()
+	var raus := (normale * 1.2 + einfall.bounce(normale)).normalized()
+	var ort := punkt + normale * 0.02
+	var staub := farbe.lerp(Color(0.44, 0.42, 0.39), 0.5)
+	match art:
+		"metall":
+			Effektwerk.funken(welt, ort, {"menge": 16 if voll else 7, "dauer": 0.42, "tempo": Vector2(2.0, 10.0), "richtung": raus, "streu": 38.0, "laenge": 0.13,
+				"dicke": 0.006, "bremse": 2.0})
+			_treffstaub(welt, ort, normale, "metall", {"menge": 2, "dauer": 0.7, "tempo": Vector2(0.2, 0.8), "streu": 20.0, "schwer": -0.4, "bremse": 1.5,
+				"gross": Vector2(0.05, 0.1), "farbe": Color(0.3, 0.3, 0.31), "deckung": 0.35, "weich": 0.06})
+		"holz":
+			_treffstaub(welt, ort, normale, "holz", {"menge": 3 if voll else 2, "dauer": 0.8, "tempo": Vector2(0.5, 2.0), "streu": 18.0, "schwer": 0.2, "bremse": 3.0,
+				"gross": Vector2(0.08, 0.15), "farbe": staub, "deckung": 0.45, "weich": 0.06})
+			if voll:   # Splitter: lange, dünne Späne
+				Effektwerk.scherben(welt, ort, {"menge": 9, "dauer": 0.85, "tempo": Vector2(1.5, 5.0), "richtung": raus, "streu": 34.0, "breit": 0.03,
+					"formen": ["scherbe_%d" % randi_range(1, 4)], "stoff": _bruchstoff(farbe.lightened(0.12)), "bremse": 0.8})
+		_:
+			_treffstaub(welt, ort, normale, "stein", {"menge": 6 if voll else 3, "dauer": 1.2, "tempo": Vector2(0.4, 4.2), "streu": 17.0, "schwer": 0.3, "bremse": 4.4,
+				"gross": Vector2(0.06, 0.22), "farbe": staub, "deckung": 0.42, "weich": 0.1, "fetzen": 1.25, "radius": 0.025})
+			if voll:
+				Effektwerk.scherben(welt, ort, {"menge": 11, "dauer": 0.95, "tempo": Vector2(0.8, 4.2), "richtung": raus, "streu": 46.0, "breit": 0.03,
+					"formen": ["brocken_%d" % randi_range(1, 3)], "stoff": _bruchstoff(farbe.darkened(0.25)), "strecken": false, "drehen": true, "dreh": 500.0,
+					"gross": Vector2(0.25, 1.5)})
+	_klang(welt, Klang.einschlag(), punkt, -8.0)
+
+
+## Staubfahne eines Einschlags. Netz, Kurven und Farben je Art, Menge und Grundton nur einmal: Bei Dauerfeuer zählt jeder Treffer.
+static func _treffstaub(welt: Node, ort: Vector3, normale: Vector3, art: String, w: Dictionary) -> void:
+	var k := [art, w.menge, w.farbe]
+	if not _staubfahnen.has(k):
+		_staubfahnen[k] = Effektwerk.dunstwerte(w)
+	var d: Dictionary = _staubfahnen[k]
+	d["richtung"] = normale
+	Effektwerk.teilchen(welt, ort, d.netz, d)
+
+
+## Das Loch in der Wand: Krater, aufgeworfenes Blech oder aufgerissene Faser (blender/effekte_einschuss.py), in der Farbe der Wand.
+static func _loch_setzen(welt: Node, punkt: Vector3, normale: Vector3, art: String, farbe: Color) -> void:
 	var loch := Decal.new()
-	loch.texture_albedo = _loch()
-	loch.texture_emission = _glut()   # frisch glüht der Rand und kühlt ab
-	loch.emission_energy = 5.0
-	loch.size = Vector3(0.09, 0.12, 0.09)
+	var bild := "einschuss_" + (art if art != "stein" else "stein_%d" % randi_range(1, 2))
+	loch.texture_albedo = Effektwerk.bild(bild + "_farbe")
+	loch.texture_normal = Effektwerk.bild(bild + "_normal")
+	var breit: float = {"metall": 0.09, "holz": 0.2}.get(art, 0.22) * randf_range(0.8, 1.25)
+	loch.size = Vector3(breit, 0.12, breit)
 	loch.upper_fade = 0.0
 	loch.lower_fade = 0.0
+	loch.cull_mask = 0xFFFFF & ~Zombie.EBENE_ZOMBIE & ~Waffe.EBENE_WAFFE
+	loch.distance_fade_enabled = true
+	loch.distance_fade_begin = 16.0
+	loch.distance_fade_length = 6.0
+	loch.modulate = Color(0.8, 0.8, 0.8) if art == "metall" else farbe.lerp(Color(0.66, 0.64, 0.6), 0.3)
+	if art == "metall":   # frisch glüht der Rand und kühlt ab
+		loch.texture_emission = _glut()
+		loch.emission_energy = 3.0
 	welt.add_child(loch)
 	loch.global_position = punkt
 	_ausrichten(loch, normale)
-	loch.rotate_object_local(Vector3.UP, randf() * TAU)
-	loch.create_tween().tween_property(loch, "emission_energy", 0.0, randf_range(0.9, 1.6)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	loch.rotate_object_local(Vector3.UP, randf_range(-0.08, 0.08) if art == "holz" else randf() * TAU)   # Holz reißt längs der Maserung
+	if art == "metall":
+		loch.create_tween().tween_property(loch, "emission_energy", 0.0, randf_range(0.5, 1.0)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	_loecher.append(loch)
 	if _loecher.size() > MAX_LOECHER:
 		var alt = _loecher.pop_front()   # ohne Typ: Löcher einer verlassenen Map sind schon frei
 		if is_instance_valid(alt):
 			alt.queue_free()
-	_partikel(welt, punkt, normale, _funken(), 14, 7.0, 0.32, Vector3(0.015, 0.015, 0.015))
-	_partikel(welt, punkt, normale, _staub(), 7, 1.6, 1.0, Vector3(0.08, 0.08, 0.08))
-	_klang(welt, Klang.einschlag(), punkt, -8.0)
+
+
+## Woraus ist, was an diesem Punkt zu sehen ist? {art: stein | metall | holz, farbe}. Sucht das kleinste sichtbare Netz, dessen Umriss
+## den Punkt enthält; ohne Fund (auch ohne Bildschirm) Stein.
+static func werkstoff_bei(welt: Node, punkt: Vector3, normale: Vector3) -> Dictionary:
+	var best: Material = null
+	var kleinste := INF
+	if welt is Node3D:
+		for id in RenderingServer.instances_cull_ray(punkt + normale * 0.06, punkt - normale * 0.06, (welt as Node3D).get_world_3d().scenario):
+			var mi := instance_from_id(id) as MeshInstance3D
+			if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0 or not mi.is_visible_in_tree():
+				continue
+			var kiste := mi.global_transform * mi.get_aabb()
+			var raum := kiste.get_volume()
+			if raum < kleinste and kiste.grow(0.05).has_point(punkt):
+				var stoff := mi.material_override if mi.material_override else mi.get_active_material(0)
+				if stoff != null:
+					best = stoff
+					kleinste = raum
+	if best == null:
+		return {"art": "stein", "farbe": Color(0.5, 0.48, 0.45)}
+	if not _befunde.has(best):
+		_befunde[best] = _befund(best)
+	return _befunde[best]
+
+
+static func _befund(stoff: Material) -> Dictionary:
+	var art := "metall" if Stoffe.ist_metall(stoff) else "stein"
+	var farbe := Color(0.5, 0.48, 0.45)
+	if stoff is ShaderMaterial:
+		var s := stoff as ShaderMaterial
+		var bild := s.get_shader_parameter("farbe_bild") as Texture2D
+		var name := bild.resource_path.get_file().trim_suffix("_farbe.webp") if bild else ""
+		if art != "metall" and name in HOLZ:
+			art = "holz"
+		if s.get_shader_parameter("toenung") is Vector3 and Stoffe.SCAN.has(name):
+			var f: Vector3 = (s.get_shader_parameter("toenung") as Vector3) * (Stoffe.SCAN[name][0] as Vector3)
+			farbe = Color(f.x, f.y, f.z).linear_to_srgb()
+		elif s.get_shader_parameter("grund") is Color:
+			farbe = s.get_shader_parameter("grund")
+	elif stoff is BaseMaterial3D:
+		farbe = (stoff as BaseMaterial3D).albedo_color
+	return {"art": art, "farbe": Color(clampf(farbe.r, 0.05, 0.85), clampf(farbe.g, 0.05, 0.85), clampf(farbe.b, 0.05, 0.85))}
+
+
+## Stoff der herausgeschlagenen Stücke (je Farbe einer, grob gerundet).
+static func _bruchstoff(farbe: Color) -> StandardMaterial3D:
+	var k := Vector3i(int(farbe.r * 12.0), int(farbe.g * 12.0), int(farbe.b * 12.0))
+	if not _brocken_stoffe.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = farbe
+		m.roughness = 0.95
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_brocken_stoffe[k] = m
+	return _brocken_stoffe[k]
 
 
 ## Explosion einer Handgranate: Lichtblitz, Feuerball aus groben glühenden Würfeln, Splitter, dunkler Qualm,
@@ -114,63 +237,22 @@ static func lichtblitz(welt: Node, ort: Vector3, farbe: Color, staerke: float, w
 			licht.light_cull_mask = ebene | Beleuchtung.ALLGEMEIN
 	welt.add_child(licht)
 	licht.global_position = ort
+	_lichter = lebende(_lichter)
+	_lichter.append(licht)
+	if _lichter.size() > MAX_LICHTER:
+		_lichter.pop_front().queue_free()
 	var t := licht.create_tween()
 	t.tween_property(licht, "light_energy", 0.0, dauer).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.tween_callback(licht.queue_free)
 
 
-## weich: Qualm aus runden Flocken statt Würfeln.
-## Würfelwolke nach allen Seiten: Farbe über das Leben aus farben, Größe von groesse.x bis groesse.y (Faktor).
-static func _wolke(welt: Node, ort: Vector3, menge: int, tempo: float, leben: float, wuerfel: float, farben: Gradient,
-		auftrieb: float, bremse: float, groesse: Vector2, weich := false) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.explosiveness = 0.95
-	p.amount = menge
-	p.lifetime = leben
-	var stoff := StandardMaterial3D.new()
-	stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	stoff.vertex_color_use_as_albedo = true
-	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if weich:
-		stoff.albedo_texture = _qualm()
-		stoff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		stoff.billboard_keep_scale = true
-		var bild := QuadMesh.new()
-		bild.size = Vector2.ONE * wuerfel
-		bild.material = stoff
-		p.mesh = bild
-		p.angle_min = -180.0
-		p.angle_max = 180.0
-	else:
-		var netz := BoxMesh.new()
-		netz.size = Vector3.ONE * wuerfel
-		netz.material = stoff
-		p.mesh = netz
-	p.direction = Vector3.UP
-	p.spread = 180.0
-	p.flatness = 0.35
-	p.initial_velocity_min = tempo * 0.35
-	p.initial_velocity_max = tempo
-	p.gravity = Vector3(0, auftrieb, 0)
-	p.damping_min = bremse
-	p.damping_max = bremse * 1.4
-	p.angular_velocity_min = -25.0 if weich else -180.0
-	p.angular_velocity_max = 25.0 if weich else 180.0
-	p.color_ramp = farben
-	var kurve := Curve.new()
-	kurve.max_value = maxf(groesse.x, groesse.y)
-	kurve.add_point(Vector2(0, groesse.x))
-	kurve.add_point(Vector2(1, groesse.y))
-	p.scale_amount_curve = kurve
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.3
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.emitting = false   # sonst entstehen alle Teilchen schon beim Einhängen im Ursprung der Map, bevor p am Ort steht
-	welt.add_child(p)
-	p.global_position = ort
-	p.emitting = true
-	welt.get_tree().create_timer(leben + 0.3).timeout.connect(p.queue_free)
+## Wolke nach allen Seiten, von den Lampen beleuchtet: Farbe über das Leben aus farben, weite = Größe einer Flocke in Metern, die von
+## groesse.x auf groesse.y (Faktor) wächst. dicht: gegen das Licht undurchsichtiger Qualm.
+static func _wolke(welt: Node, ort: Vector3, menge: int, tempo: float, leben: float, weite: float, farben: Gradient,
+		auftrieb: float, bremse: float, groesse: Vector2, dicht := false) -> void:
+	Effektwerk.rauch(welt, ort, {"menge": clampi(ceili(menge / 3.0), 3, 9), "dauer": leben * 1.2, "tempo": Vector2(tempo * 0.35, tempo), "richtung": Vector3.UP,
+		"streu": 180.0, "flach": 0.35, "schwer": -auftrieb, "bremse": bremse, "gross": Vector2(0.7, 1.2) * weite, "dichte": 1.2 if dicht else 1.0,
+		"farben": farben, "groesse": Effektwerk.kurve([Vector2(0, groesse.x), Vector2(1, groesse.y)])})
 
 
 ## Die Druckwelle fegt Staub flach über den Boden nach außen.
@@ -206,11 +288,12 @@ static func funken(welt: Node, punkt: Vector3, normale: Vector3, menge := 18) ->
 	_partikel(welt, punkt, normale, _funken(), menge, 3.0, 0.35, Vector3(0.012, 0.012, 0.012))
 
 
-## Scherben, Spritzer, Konfetti: kleine Würfel in einer Farbe fliegen vom Treffpunkt weg (in Richtung normale).
+## Scherben und Splitter in einer Farbe: scharfkantige Stücke fliegen trudelnd vom Treffpunkt weg (in Richtung normale) und blinken im Licht.
 static func splitter(welt: Node, punkt: Vector3, normale: Vector3, farbe: Color, menge := 14, tempo := 3.5) -> void:
 	if welt == null or not welt.is_inside_tree():
 		return
-	_partikel(welt, punkt, normale, _splitter(farbe), menge, tempo, 0.6, Vector3(0.022, 0.022, 0.022))
+	Effektwerk.scherben(welt, punkt + normale * 0.02, {"menge": menge, "dauer": 0.8, "tempo": Vector2(tempo * 0.35, tempo), "richtung": normale, "streu": 50.0,
+		"breit": 0.03, "stoff": _splitter(farbe)})
 
 
 static var _splitter_stoffe := {}
@@ -220,10 +303,12 @@ static func _splitter(farbe: Color) -> StandardMaterial3D:
 	if not _splitter_stoffe.has(k):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = farbe
-		m.roughness = 0.3
+		m.roughness = 0.12
+		m.metallic_specular = 0.8
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.emission_enabled = true
 		m.emission = farbe
-		m.emission_energy_multiplier = 0.25
+		m.emission_energy_multiplier = 0.12
 		_splitter_stoffe[k] = m
 	return _splitter_stoffe[k]
 
@@ -232,6 +317,9 @@ static func _splitter(farbe: Color) -> StandardMaterial3D:
 static func blut(welt: Node, punkt: Vector3, richtung: Vector3, kopf: bool) -> void:
 	var menge := 22 if kopf else 10
 	_partikel(welt, punkt, richtung, _blut(), menge, 3.5 if kopf else 2.2, 0.5, Vector3(0.03, 0.03, 0.03))
+	if kopf:   # ein Hauch Blutnebel steht kurz im Licht der Lampe
+		Effektwerk.dunst(welt, punkt, {"menge": 2, "dauer": 0.45, "tempo": Vector2(0.4, 1.4), "richtung": richtung, "streu": 25.0, "schwer": 0.8, "bremse": 3.0,
+			"gross": Vector2(0.09, 0.16), "farbe": Color(0.26, 0.02, 0.018), "deckung": 0.5, "weich": 0.05})
 	klang_bei(welt, Klang.fleisch(), punkt, -12.0, randf_range(0.9, 1.2))
 
 
@@ -310,28 +398,21 @@ static func lachen() -> int:
 	return _lachen.size()
 
 
-## Ausgeworfene Messinghülse mit Physik.
-static func huelse(welt: Node, ort: Transform3D, seitwaerts: Vector3) -> void:
+## Ausgeworfene Hülse mit Physik. art: pistole (kurz), gewehr (Flaschenhals) oder schrot (rote Hülle mit Messingboden).
+static func huelse(welt: Node, ort: Transform3D, seitwaerts: Vector3, art := "pistole") -> void:
 	var koerper := RigidBody3D.new()
 	koerper.collision_layer = 0
 	koerper.collision_mask = 1
 	koerper.mass = 0.01
 	var form := CollisionShape3D.new()
-	var kapsel := CylinderShape3D.new()
-	kapsel.radius = 0.006
-	kapsel.height = 0.02
-	form.shape = kapsel
+	if _huelsen_form == null:
+		_huelsen_form = CylinderShape3D.new()
+		_huelsen_form.radius = 0.006
+		_huelsen_form.height = 0.02
+	form.shape = _huelsen_form
 	koerper.add_child(form)
 	var netz := MeshInstance3D.new()
-	if _huelsen_mesh == null:
-		_huelsen_mesh = CylinderMesh.new()
-		_huelsen_mesh.top_radius = 0.0045
-		_huelsen_mesh.bottom_radius = 0.0045
-		_huelsen_mesh.height = 0.019
-		_huelsen_mesh.radial_segments = 8
-		_huelsen_mesh.rings = 1
-		_huelsen_mesh.material = _messing()
-	netz.mesh = _huelsen_mesh
+	netz.mesh = _huelsen_netz(art)
 	netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	koerper.add_child(netz)
 	welt.add_child(koerper)
@@ -345,6 +426,51 @@ static func huelse(welt: Node, ort: Transform3D, seitwaerts: Vector3) -> void:
 			alt.queue_free()
 	# kein Lambda auf die Hülse: Der Timer überlebt die Map, eine freigegebene Hülse im Lambda meldet einen Fehler
 	welt.get_tree().create_timer(4.0).timeout.connect(Effekte._huelse_weg.bind(koerper.get_instance_id()))
+
+
+## Profil der Hülsen von unten nach oben: [Radius, Höhe] in Millimetern (Boden, Rand, Rille, Körper, Hals, Mündung).
+const HUELSEN := {
+	"pistole": [[0, 0], [3.0, 0], [4.9, 0.3], [4.9, 1.3], [4.1, 1.7], [4.1, 2.5], [4.85, 3.0], [4.75, 19.0], [4.2, 19.0], [4.2, 9.0], [0, 9.0]],
+	"gewehr": [[0, 0], [3.0, 0], [4.8, 0.3], [4.8, 1.3], [4.0, 1.7], [4.0, 2.6], [4.75, 3.2], [4.4, 31.0], [3.1, 34.5], [3.1, 40.0], [2.7, 40.0], [2.7, 28.0], [0, 28.0]],
+	"schrot": [[0, 0], [4.0, 0], [11.0, 0.4], [11.0, 2.0], [10.2, 2.4], [10.2, 15.0]],
+}
+
+## Gedrehtes Netz einer Hülse, Mitte im Ursprung.
+static func _huelsen_netz(art: String) -> ArrayMesh:
+	if not _huelsen_netze.has(art):
+		var netz := ArrayMesh.new()
+		var ganz := 58.0 if art == "schrot" else float((HUELSEN[art] as Array).map(func(p: Array) -> float: return p[1]).max())
+		_drehteil(netz, HUELSEN[art], ganz, _messing())
+		if art == "schrot":   # Kunststoffhülle, vorn aufgefaltet
+			var rot := StandardMaterial3D.new()
+			rot.albedo_color = Color(0.42, 0.03, 0.025)
+			rot.roughness = 0.35
+			rot.cull_mode = BaseMaterial3D.CULL_DISABLED
+			rot.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			rot.distance_fade_min_distance = 0.22
+			rot.distance_fade_max_distance = 0.42
+			_drehteil(netz, [[10.0, 14.5], [10.0, 54.0], [10.6, 58.0], [9.2, 58.0], [9.0, 40.0], [0, 40.0]], ganz, rot)
+		_huelsen_netze[art] = netz
+	return _huelsen_netze[art]
+
+
+static func _drehteil(netz: ArrayMesh, profil: Array, ganz: float, stoff: Material) -> void:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	s.set_material(stoff)
+	const SEITEN := 12
+	for i in profil.size() - 1:
+		var a := Vector2(profil[i][0], profil[i][1] - ganz / 2.0) * 0.001
+		var b := Vector2(profil[i + 1][0], profil[i + 1][1] - ganz / 2.0) * 0.001
+		var n := Vector2(b.y - a.y, a.x - b.x).normalized()
+		for k in SEITEN:
+			var w := [TAU * k / SEITEN, TAU * (k + 1) / SEITEN]
+			for e: Array in [[a, 0], [b, 1], [b, 0], [a, 0], [a, 1], [b, 1]]:
+				var c := cos(w[e[1]])
+				var d := sin(w[e[1]])
+				s.set_normal(Vector3(n.x * c, n.y, n.x * d))
+				s.add_vertex(Vector3(e[0].x * c, e[0].y, e[0].x * d))
+	s.commit(netz)
 
 
 static func _huelse_weg(kennung: int) -> void:
@@ -397,6 +523,15 @@ static func klang_bei(welt: Node, strom: AudioStream, ort: Vector3, lautstaerke 
 
 static func _partikel(welt: Node, punkt: Vector3, normale: Vector3, material: Material, menge: int,
 		tempo: float, leben: float, groesse: Vector3) -> void:
+	if material == _staub_material:   # Staub quillt aus dem Treffer, bremst und verweht; die Lampen leuchten hinein
+		Effektwerk.dunst(welt, punkt + normale * 0.02, {"menge": clampi(ceili(menge / 3.0), 2, 7), "dauer": leben * 1.3, "tempo": Vector2(0.3, 1.0) * tempo,
+			"richtung": normale, "streu": 38.0, "schwer": 0.25, "bremse": tempo, "gross": Vector2(0.75, 1.25) * groesse.x * 2.3, "deckung": 0.7,
+			"farbe": Color(0.44, 0.42, 0.39), "weich": 0.15})
+		return
+	if material == _funken_material:   # Funken sind Striche in Flugrichtung und kühlen aus
+		Effektwerk.funken(welt, punkt + normale * 0.02, {"menge": mini(menge, 40), "dauer": leben * 1.2, "tempo": Vector2(0.4, 1.1) * tempo, "richtung": normale,
+			"streu": 48.0, "laenge": clampf(tempo * 0.018, 0.05, 0.2), "dicke": groesse.x * 0.4})
+		return
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 1.0
@@ -410,20 +545,8 @@ static func _partikel(welt: Node, punkt: Vector3, normale: Vector3, material: Ma
 	p.gravity = Vector3(0, -9.8, 0)
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.2
-	if material == _staub_material:   # Staub quillt aus dem Treffer, bremst, wächst und verweht
-		p.gravity = Vector3(0, -0.25, 0)
-		p.damping_min = tempo * 0.8
-		p.damping_max = tempo * 1.3
-		p.color_ramp = _staub_farben()
-		p.scale_amount_curve = _groesser()
-	else:
-		p.scale_amount_curve = schwund()   # wird am Ende kleiner, statt auf einmal weg zu sein
-		if material == _funken_material:   # Funken sind Striche in Flugrichtung und kühlen aus: weiß, orange, rot
-			p.particle_flag_align_y = true
-			p.color_ramp = _funken_farben()
-			p.spread = 48.0
-		elif material == _blut_material:
-			p.particle_flag_align_y = true
+	p.scale_amount_curve = schwund()   # wird am Ende kleiner, statt auf einmal weg zu sein
+	p.particle_flag_align_y = material == _blut_material
 	# kleine, kurze Teilchen: kein Schatten (sonst zeichnet jede Schattenlampe in Reichweite ihre Schattenkarte neu)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = false   # sonst entstehen alle Teilchen schon beim Einhängen im Ursprung der Map, bevor p am Ort steht
@@ -439,7 +562,7 @@ static func _wuerfel(material: Material, groesse: Vector3) -> BoxMesh:
 	return _netz(material, groesse) as BoxMesh
 
 
-## Das Netz zum Stoff: Staub ist eine weiche Flocke, Funken und Tropfen sind gestreckt, alles andere ist ein Würfel.
+## Das Netz zum Stoff: Staub ist eine weiche Flocke, Tropfen sind gestreckt, alles andere ist ein Würfel.
 static func _netz(material: Material, groesse: Vector3) -> PrimitiveMesh:
 	if not _netze.has(material):
 		_netze[material] = {}
@@ -453,9 +576,7 @@ static func _netz(material: Material, groesse: Vector3) -> PrimitiveMesh:
 		netz = flocke
 	else:
 		var kasten := BoxMesh.new()
-		if material == _funken_material:
-			kasten.size = Vector3(groesse.x * 0.4, groesse.y * 6.0, groesse.z * 0.4)
-		elif material == _blut_material:
+		if material == _blut_material:
 			kasten.size = Vector3(groesse.x * 0.6, groesse.y * 1.9, groesse.z * 0.6)
 		else:
 			kasten.size = groesse
@@ -485,15 +606,6 @@ static func _groesser() -> Curve:
 	return _wachsen
 
 
-## Funken kühlen aus: weißglühend, orange, dunkelrot (über 1 = leuchtet im Bild nach).
-static func _funken_farben() -> Gradient:
-	if _funken_verlauf == null:
-		_funken_verlauf = Gradient.new()
-		_funken_verlauf.offsets = PackedFloat32Array([0.0, 0.25, 0.65, 1.0])
-		_funken_verlauf.colors = PackedColorArray([Color(5.0, 4.2, 2.8), Color(4.2, 1.9, 0.5), Color(1.6, 0.35, 0.06), Color(0.25, 0.04, 0.01)])
-	return _funken_verlauf
-
-
 static func _staub_farben() -> Gradient:
 	if _staub_verlauf == null:
 		_staub_verlauf = Gradient.new()
@@ -515,25 +627,6 @@ static func flocke(farbe := Color.WHITE) -> GradientTexture2D:
 	t.width = 32
 	t.height = 32
 	return t
-
-
-static var _qualm_textur: ImageTexture
-
-## Eine Qualmflocke: rund auslaufend, innen vom Rauschen zerfranst.
-static func _qualm() -> Texture2D:
-	if _qualm_textur == null:
-		var rauschen := FastNoiseLite.new()
-		rauschen.seed = 9
-		rauschen.frequency = 0.055
-		var bild := Image.create(64, 64, true, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var d := Vector2(x - 31.5, y - 31.5).length() / 32.0
-				var a := (1.0 - smoothstep(0.15, 1.0, d)) * clampf(0.62 + rauschen.get_noise_2d(x, y) * 1.3, 0.0, 1.0)
-				bild.set_pixel(x, y, Color(1, 1, 1, a))
-		bild.generate_mipmaps()
-		_qualm_textur = ImageTexture.create_from_image(bild)
-	return _qualm_textur
 
 
 ## Glut im frischen Einschussloch (Leuchtbild des Decals).
@@ -571,11 +664,10 @@ static func _loch() -> Texture2D:
 	return _loch_textur
 
 
+## Kennzeichen für _partikel: Funken (das Bild macht Effektwerk.funken).
 static func _funken() -> StandardMaterial3D:
 	if _funken_material == null:
 		_funken_material = StandardMaterial3D.new()
-		_funken_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_funken_material.vertex_color_use_as_albedo = true   # Farbe und Glut kommen aus _funken_farben
 	return _funken_material
 
 
@@ -598,16 +690,18 @@ static func _staub() -> StandardMaterial3D:
 static func _blut() -> StandardMaterial3D:
 	if _blut_material == null:
 		_blut_material = StandardMaterial3D.new()
-		_blut_material.albedo_color = Color(0.35, 0.02, 0.02)
-		_blut_material.roughness = 0.3
+		_blut_material.albedo_color = Color(0.30, 0.012, 0.010)
+		_blut_material.roughness = 0.12   # nass: Jeder Tropfen blinkt im Lampenlicht
+		_blut_material.metallic_specular = 0.75
 	return _blut_material
 
 
 static func _pixelblut() -> StandardMaterial3D:
 	if _pixelblut_material == null:
 		_pixelblut_material = StandardMaterial3D.new()
-		_pixelblut_material.albedo_color = Color(0.62, 0.03, 0.03)
-		_pixelblut_material.roughness = 0.45
+		_pixelblut_material.albedo_color = Color(0.46, 0.02, 0.018)
+		_pixelblut_material.roughness = 0.2
+		_pixelblut_material.metallic_specular = 0.7
 	return _pixelblut_material
 
 
@@ -619,7 +713,12 @@ static func _lachen_bilder() -> Array[Texture2D]:
 static func _messing() -> StandardMaterial3D:
 	if _huelsen_material == null:
 		_huelsen_material = StandardMaterial3D.new()
-		_huelsen_material.albedo_color = Color(0.85, 0.62, 0.28)
-		_huelsen_material.metallic = 1.0
-		_huelsen_material.roughness = 0.3
+		_huelsen_material.albedo_color = Color(0.93, 0.68, 0.30)
+		_huelsen_material.metallic = 0.85   # etwas Streulicht bleibt, sonst wäre sie im Dunkeln schwarz
+		_huelsen_material.roughness = 0.2
+		_huelsen_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Beim Zielen fliegt sie dicht am Auge vorbei: dort löst sie sich auf, statt groß und schwarz im Bild zu stehen
+		_huelsen_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		_huelsen_material.distance_fade_min_distance = 0.22
+		_huelsen_material.distance_fade_max_distance = 0.42
 	return _huelsen_material
