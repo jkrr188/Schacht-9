@@ -2,7 +2,7 @@ class_name Mutation
 extends RefCounted
 ## Was die Mutationen der Waffenleiter (Waffenleiter.MUTATIONEN) im Spiel tun. Waffe._schuss_strahlen ruft treffer()
 ## für jeden direkt getroffenen Gegner auf; Folgeschaden (Überschlag, Splitter, Schrei) löst keine Mutation mehr aus.
-## Alles leuchtet ohne Schatten und lebt kurz (Bausteine aus Wirkung). Zeit läuft in Physikbildern (Spielzeit).
+## Die Bilder dazu stehen in Mutationsbild. Zeit läuft in Physikbildern (Spielzeit).
 
 const WEISS := Color(0.95, 0.95, 1.0)
 
@@ -23,20 +23,23 @@ static func treffer(waffe: Waffe, ziel: Node3D, menge: float, zone: StringName, 
 		if neu:
 			var dort := neu.global_position + Vector3(0, 1.1, 0)
 			Wirkung.blitz(welt, punkt, dort, farbe, 0.12)
+			Mutationsbild.ueberschlag(welt, dort, farbe)
 			Wirkung._schaden(neu, menge * Waffenleiter.UEBERSCHLAG_ANTEIL, dort, (dort - punkt).normalized(), welt, farbe)
 	if tot and kopf and waffe.hat_mutation("splitterkopf"):
-		Wirkung._funken(welt, punkt, farbe, 14)
-		Bossverhalten.ring(welt, punkt, farbe, Waffenleiter.SPLITTER_RADIUS, 0.3)
+		Mutationsbild.splitterkopf(welt, punkt, farbe, Waffenleiter.SPLITTER_RADIUS)
 		_umkreis(welt, punkt, Waffenleiter.SPLITTER_RADIUS, basis * Waffenleiter.SPLITTER_SCHADEN, farbe, ziel)
 	# Stufe VI: Wie sie sich füttert
 	if tot:
 		if waffe.hat_mutation("blutzoll") and is_instance_valid(sp) and not sp.tot:
 			sp.gesundheit.heilen(Waffenleiter.BLUTZOLL * (2.0 if kopf else 1.0))
+			Mutationsbild.blutzoll(welt, punkt, sp)
 		if waffe.hat_mutation("kristallernte") and welt is Bunker and (welt as Bunker).schicht:
 			if Wirkung._glueck(Waffenleiter.ERNTE_CHANCE * (2.0 if kopf else 1.0)):
 				(welt as Bunker).schicht.kristall_fallen(ziel.global_position + Vector3(0, 0.8, 0), 1)
+				Mutationsbild.ernte(welt, ziel.global_position + Vector3(0, 1.0, 0))
 		if waffe.hat_mutation("rausch"):
 			waffe.rausch_melden()
+			Mutationsbild.rausch(welt, waffe._muendung.global_position)
 	# Stufe IX: Ihr Ausraster
 	var art := waffe.mutationen[2]
 	if art == "":
@@ -44,10 +47,10 @@ static func treffer(waffe: Waffe, ziel: Node3D, menge: float, zone: StringName, 
 	if waffe.ausraster_laeuft():
 		match art:
 			"zwilling":
+				Mutationsbild.zwilling(welt, waffe._muendung.global_position, punkt, farbe)
 				Wirkung.echo(welt, waffe, ziel, menge * Waffenleiter.ZWILLING_ANTEIL, zone, richtung, 0.12, farbe)
 			"kernschmelze":
-				Wirkung._funken(welt, punkt, farbe, 8)
-				Bossverhalten.ring(welt, punkt, farbe, Waffenleiter.KERNSCHMELZE_RADIUS, 0.25)
+				Mutationsbild.schmelze(welt, punkt, farbe)
 				_umkreis(welt, punkt, Waffenleiter.KERNSCHMELZE_RADIUS, basis * Waffenleiter.KERNSCHMELZE_SCHADEN, farbe, ziel)
 	elif tot and waffe.ausraster_kill():
 		_ausraster(welt, waffe, art, farbe, basis)
@@ -57,19 +60,21 @@ static func treffer(waffe: Waffe, ziel: Node3D, menge: float, zone: StringName, 
 static func _ausraster(welt: Node3D, waffe: Waffe, art: String, farbe: Color, basis: float) -> void:
 	var sp := waffe.spieler
 	var ort := sp.global_position if is_instance_valid(sp) else waffe.global_position
-	Bossverhalten.ring(welt, ort + Vector3(0, 0.25, 0), farbe, 3.0, 0.4)
+	Mutationsbild.ausraster(welt, ort, farbe)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("blitz"), ort + Vector3(0, 1.4, 0), 2.0, 0.7)
 	if art != "chorschrei":
 		return
-	Bossverhalten.ring(welt, ort + Vector3(0, 0.25, 0), farbe, Waffenleiter.CHORSCHREI_RADIUS, 0.55)
 	Tarnung.laerm(welt.get_tree(), ort, 30.0)
+	var getroffene := PackedVector3Array()
 	for z in Wirkung.ziele(welt.get_tree()):
 		var n := z as Node3D
 		if n.global_position.distance_to(ort) > Waffenleiter.CHORSCHREI_RADIUS:
 			continue
 		var dort := n.global_position + Vector3(0, 1.0, 0)
+		getroffene.append(dort - ort)
 		if not Wirkung._schaden(n, basis * Waffenleiter.CHORSCHREI_SCHADEN, dort, (dort - ort).normalized(), welt, farbe):
 			Wirkung._laehmen(n, Waffenleiter.CHORSCHREI_LAEHMUNG, farbe)
+	Mutationsbild.chorschrei(welt, ort, farbe, Waffenleiter.CHORSCHREI_RADIUS, getroffene)
 
 
 ## Schaden an allen lebenden Zielen im Umkreis (ohne ausser).

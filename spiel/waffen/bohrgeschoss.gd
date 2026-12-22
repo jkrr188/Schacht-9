@@ -1,5 +1,7 @@
 class_name Bohrgeschoss
 extends Node3D
+## Geschoss des Bohrkopfs: eine Bohrkrone, die sich durch Zombies frisst. Die Spitze glüht, zwei Funkenschweife drehen sich mit ihr. Auf
+## Stufe X (Die Teufe) bleibt sie am Ende stehen, beißt weiter und lässt den Boden beben (Bild: Sonderbild.bohrkrone, funkenrad).
 
 const TEMPO := 22.0
 const REICHWEITE := 39.0
@@ -16,6 +18,7 @@ var _farbe: Color
 var _teufe := false        ## Endbild „Die Teufe“ auf X: bleibt am Ende stehen und frisst weiter
 var _steht := -1.0         ## Sekunden, die er noch steht (-1 = fliegt)
 var _biss := 0.0
+var _stoff: ShaderMaterial
 
 
 func starten(w: Waffe, ort: Vector3, richtung: Vector3) -> void:
@@ -31,10 +34,7 @@ func starten(w: Waffe, ort: Vector3, richtung: Vector3) -> void:
 	traeger.look_at(ort + richtung, Vector3.UP if absf(richtung.y) < 0.95 else Vector3.RIGHT)
 	_modell = Node3D.new()
 	traeger.add_child(_modell)
-	var bohrer := Sondermodell.bohrer(Wirkung._leucht(_farbe, 0.93))
-	bohrer.rotation.y = PI / 2.0
-	_modell.add_child(bohrer)
-	_modell.scale *= 0.32
+	_stoff = Sonderbild.bohrkrone(_modell, _farbe)
 
 
 func _physics_process(delta: float) -> void:
@@ -88,7 +88,7 @@ func _physics_process(delta: float) -> void:
 				Mutation.treffer(w, ziel, menge, zone_name, treffer.position, _richtung, tot)
 			w.getroffen.emit(Waffe.KILL if tot else (Waffe.KOPF if zone_name == &"kopf" else Waffe.TREFFER))
 		Waffe.schiesst = null
-		Wirkung._funken(get_parent(), treffer.position, _farbe, 5)
+		Sonderbild.bohrbiss(get_parent(), treffer.position, -_richtung, false)
 		Effekte.schadenszahl(get_parent(), treffer.position, menge, zone_name == &"kopf")
 		if _getroffene.size() >= MAX_TREFFER + (3 if bohrt else 0):
 			_ende()
@@ -106,6 +106,7 @@ func _ende() -> void:
 		return
 	_steht = Endbilder.TEUFE_DAUER
 	_biss = 0.0
+	Sonderbild.funkenrad(self, _modell, _stoff, Endbilder.TEUFE_DAUER)
 
 
 ## Teufe: dreht sich auf der Stelle, beißt alle TEUFE_TAKT Sekunden alles im Umkreis.
@@ -127,6 +128,9 @@ func _fressen(delta: float) -> void:
 				w.abschuss(false)
 			Effekte.schadenszahl(get_parent(), brust, menge, false)
 		Waffe.schiesst = null
-		Wirkung._funken(get_parent(), global_position, _farbe, 6)
+		Sonderbild.bohrbiss(get_parent(), global_position, Vector3.UP, true)
+		if w != null and is_instance_valid(w.spieler):
+			w.spieler.erschuettern(clampf(0.16 - w.spieler.global_position.distance_to(global_position) * 0.016, 0.0, 0.14))
 	if _steht <= 0.0:
+		Sonderbild.bohrer_bricht(get_parent(), global_position)
 		queue_free()

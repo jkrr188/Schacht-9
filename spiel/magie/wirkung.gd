@@ -471,37 +471,16 @@ static func _zifferblatt(sicht: Node3D, feld: Zeitfeld, farbe: Color) -> void:
 	t.tween_property(zeiger, "rotation:y", -TAU * 3.0, maxf(feld.dauer - feld.stillstand, 0.1)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## Nietkanone: Ein glühender Bolzen nagelt den Zombie an die Wand und kühlt aus.
 static func niete(welt: Node3D, von: Vector3, wand: Vector3) -> void:
-	var spur := _faden(von, wand, 0.018, _leucht(Sondermodell.FARBEN.nietkanone, 0.95))
-	welt.add_child(spur)
-	_funken(welt, wand, Sondermodell.FARBEN.nietkanone, 7)
-	var t := spur.create_tween()
-	t.tween_interval(1.7)
-	t.tween_callback(spur.queue_free)
+	Sonderbild.bolzen(welt, von, wand, 1.7)
 
 
 static func zerlegen(welt: Node3D, ursprung: Node3D, punkt: Vector3, menge: float) -> void:
 	var farbe: Color = Sondermodell.FARBEN.zerleger
 	if ursprung is Zombie:
 		ursprung.zerfallen()
-	var mitte := ursprung.global_position + Vector3.UP
-	var stoff := _leucht(farbe.darkened(0.2), 0.92)
-	for i in 8:
-		var splitter := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.1, 0.14, 0.1) * randf_range(0.65, 1.7)
-		box.material = stoff
-		splitter.mesh = box
-		splitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		welt.add_child(splitter)
-		splitter.global_position = mitte + Vector3.UP * randf_range(-0.45, 0.45)
-		var winkel := TAU * i / 8.0
-		var weg := Vector3(cos(winkel), randf_range(0.02, 0.75), sin(winkel)) * randf_range(0.6, 1.35)
-		var flug := splitter.create_tween().set_parallel()
-		flug.tween_property(splitter, "global_position", splitter.global_position + weg, 0.36).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		flug.tween_property(splitter, "rotation", weg * PI, 0.36)
-		flug.tween_property(splitter, "scale", Vector3.ONE * 0.05, 0.2).set_delay(0.16)
-		flug.chain().tween_callback(splitter.queue_free)
+	Sonderbild.zerlegt(welt, ursprung.global_position + Vector3.UP, punkt, farbe)
 	var nahe: Array = []
 	for z: Node3D in ziele(welt.get_tree()):
 		var d := z.global_position.distance_squared_to(ursprung.global_position)
@@ -515,11 +494,7 @@ static func zerlegen(welt: Node3D, ursprung: Node3D, punkt: Vector3, menge: floa
 		var nach := ziel.global_position + Vector3.UP
 		if not raum.intersect_ray(PhysicsRayQueryParameters3D.create(punkt, nach, 1)).is_empty():
 			continue
-		var spur := _faden(punkt, nach, 0.026, _leucht(farbe, 0.8))
-		welt.add_child(spur)
-		var t := spur.create_tween()
-		t.tween_interval(0.12)
-		t.tween_callback(spur.queue_free)
+		Effektwerk.strahl(welt, [punkt, nach], {"farbe": farbe, "breite": 0.03, "kern": 0.12, "kraft": 7.0, "hof": 0.4, "unruhe": 0.6, "dauer": 0.2, "halten": 0.05})
 		_schaden(ziel, menge * 0.32, nach, (nach - punkt).normalized(), welt, farbe)
 		getroffen += 1
 		if getroffen >= 3:
@@ -588,10 +563,16 @@ static func _faden_transform(a: Vector3, b: Vector3) -> Transform3D:
 	return Transform3D(Basis(x, y * laenge, y.cross(x)), a + weg / 2.0)
 
 
-## Dünner Zylinder von a nach b (Weltkoordinaten), top_level.
+static var _faden_band: ArrayMesh
+
+## Leuchtende Bahn von a nach b (Weltkoordinaten), top_level. dicke: Radius des hellen Kerns, Farbe und Deckung aus stoff (_leucht).
 static func _faden(a: Vector3, b: Vector3, dicke: float, stoff: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = _faden_mesh(dicke, stoff)
+	if _faden_band == null:
+		_faden_band = Effektwerk.band([[Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]])
+	m.mesh = _faden_band
+	var f := (stoff as StandardMaterial3D).albedo_color if stoff is StandardMaterial3D else Color.WHITE
+	m.material_override = Effektwerk.strahlstoff({"farbe": Color(f.r / 1.6, f.g / 1.6, f.b / 1.6), "breite": maxf(dicke * 6.0, 0.012), "kern": 0.15, "kraft": 5.0 * f.a, "hof": 0.6 * f.a, "korn": 0.9 * a.distance_to(b)})
 	m.top_level = true
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.transform = _faden_transform(a, b)

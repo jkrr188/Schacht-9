@@ -65,39 +65,11 @@ static func einschlag(welt: Node, punkt: Vector3, normale: Vector3, von: Vector3
 	_klang(welt, Klang.einschlag(), punkt, -8.0)
 
 
-## Explosion einer Handgranate: Lichtblitz, Feuerball aus groben glühenden Würfeln, Splitter, dunkler Qualm,
-## ein Brandfleck am Boden und der Knall. Alles ohne Schatten (kurzlebig).
-static func explosion(welt: Node, ort: Vector3) -> void:
+## Explosion einer Handgranate: Bild aus Knall, dazu der Knall selbst. w: Stellschrauben von Knall.explosion.
+static func explosion(welt: Node, ort: Vector3, w := {}) -> void:
 	if welt == null or not welt.is_inside_tree():
 		return
-	lichtblitz(welt, ort + Vector3(0, 0.4, 0), Color(1.0, 0.62, 0.3), 12.0, 11.0)
-	var glut := Gradient.new()
-	glut.set_color(0, Color(4.0, 2.4, 0.8, 1.0))
-	glut.add_point(0.22, Color(3.0, 0.95, 0.14, 1.0))
-	glut.add_point(0.6, Color(0.9, 0.12, 0.02, 0.9))
-	glut.set_color(glut.get_point_count() - 1, Color(0.1, 0.05, 0.04, 0.0))
-	_wolke(welt, ort, 54, 7.0, 0.6, 0.13, glut, -1.0, 4.0, Vector2(1.0, 0.15))
-	var qualm := Gradient.new()
-	qualm.set_color(0, Color(0.9, 0.3, 0.06, 0.0))
-	qualm.add_point(0.1, Color(0.32, 0.12, 0.05, 0.75))   # unten noch vom Feuer angeleuchtet
-	qualm.add_point(0.3, Color(0.045, 0.04, 0.037, 0.62))
-	qualm.set_color(qualm.get_point_count() - 1, Color(0.03, 0.03, 0.03, 0.0))
-	_wolke(welt, ort + Vector3(0, 0.3, 0), 22, 2.4, 2.4, 0.75, qualm, 1.3, 1.8, Vector2(0.6, 2.2), true)
-	_partikel(welt, ort, Vector3.UP, _funken(), 46, 13.0, 0.9, Vector3(0.02, 0.02, 0.02))
-	_staubring(welt, ort)
-	var fleck := Decal.new()
-	fleck.texture_albedo = _loch()
-	fleck.size = Vector3(2.6, 1.0, 2.6)
-	fleck.modulate = Color(1, 1, 1, 0.85)
-	welt.add_child(fleck)
-	fleck.global_position = ort
-	_ausrichten(fleck, Vector3.UP)
-	fleck.rotate_object_local(Vector3.UP, randf() * TAU)
-	_loecher.append(fleck)
-	if _loecher.size() > MAX_LOECHER:
-		var alt = _loecher.pop_front()   # ohne Typ: Löcher einer verlassenen Map sind schon frei
-		if is_instance_valid(alt):
-			alt.queue_free()
+	Knall.explosion(welt, ort, w)
 	klang_bei(welt, Klang.schuss("explosion"), ort, 6.0, randf_range(0.92, 1.05))
 
 
@@ -171,34 +143,6 @@ static func _wolke(welt: Node, ort: Vector3, menge: int, tempo: float, leben: fl
 	p.global_position = ort
 	p.emitting = true
 	welt.get_tree().create_timer(leben + 0.3).timeout.connect(p.queue_free)
-
-
-## Die Druckwelle fegt Staub flach über den Boden nach außen.
-static func _staubring(welt: Node, ort: Vector3) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.amount = 26
-	p.lifetime = 1.2
-	p.mesh = _netz(_staub(), Vector3(0.3, 0.3, 0.3))
-	p.direction = Vector3(1, 0, 0)
-	p.spread = 180.0
-	p.flatness = 1.0
-	p.initial_velocity_min = 5.0
-	p.initial_velocity_max = 8.0
-	p.gravity = Vector3(0, 0.35, 0)
-	p.damping_min = 6.0
-	p.damping_max = 9.0
-	p.color_ramp = _staub_farben()
-	p.scale_amount_curve = _groesser()
-	p.scale_amount_min = 0.7
-	p.scale_amount_max = 1.3
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.emitting = false   # sonst entstehen alle Teilchen schon beim Einhängen im Ursprung der Map, bevor p am Ort steht
-	welt.add_child(p)
-	p.global_position = ort + Vector3(0, 0.15, 0)
-	p.emitting = true
-	welt.get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
 
 ## Nur Funken, ohne Loch und Klang (z. B. wenn die Anzugstation ein Modul anschweißt).
