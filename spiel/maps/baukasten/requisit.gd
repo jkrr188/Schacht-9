@@ -10,8 +10,6 @@ extends RefCounted
 ## Netze und Materialien gibt es nur einmal: Alle Aufstellungen eines Modells teilen sie.
 
 const ORDNER := "res://assets/bunker/"
-## Arten und welcher Werkstoff dafür steht (Rest: Stoffe.farbe)
-const METALLE := ["lack", "stahl", "chrom", "messing", "gold", "kupfer"]
 const AB_SCHATTEN := 0.7   ## Modelle mit kleinerer Diagonale werfen keinen Schatten (spart Schattenzeichnen)
 
 static var _netze := {}      ## Name → Mesh (Materialien ersetzt)
@@ -132,37 +130,42 @@ static func _stoff(art_voll: String, farbe: Color, alt: Material, weiss := false
 	var metall := (alt as BaseMaterial3D).metallic if alt is BaseMaterial3D else 0.0
 	if weiss:
 		farbe = Color.WHITE
-	var schluessel := "%s|%s|%.2f|%.2f" % [art_voll if art in ["leucht", "glas"] else art, farbe, rau, metall]
+	var schluessel := "%s|%s|%.2f|%.2f" % [art_voll if art in ["leucht", "glas", "holz", "fels", "ziegel"] else art, farbe, rau, metall]
 	if _stoffe.has(schluessel):
 		return _stoffe[schluessel]
-	var basis: BaseMaterial3D
+	var m: Material
 	match art:
 		"holz":
-			basis = Stoffe.holz(farbe, rau)
+			m = Stoffe.abgenutzt("kiste" if art_voll.contains("kiste") else "holz", farbe, rau, 0.0, 0.0, false)
 		"beton":
-			basis = Stoffe.beton(farbe, rau, 0.5)
+			m = Stoffe.beton(farbe, rau, 0.5)
 		"dunkel":
-			basis = Stoffe.dunkel()
+			m = Stoffe.dunkel()
 		"warn":
-			basis = Stoffe.warnstreifen()
+			m = Stoffe.warnstreifen()
 		"gitter":
-			basis = Stoffe.gitter()
+			m = Stoffe.gitter()
 		"fels":       # gewachsener Fels der Grube: Die Kachel läuft über Modell und Wand nahtlos weiter (Weltkoordinaten)
-			basis = Stoffe.fels(Color(0.24, 0.21, 0.18) if art_voll.ends_with("alt") else Color(0.27, 0.26, 0.25))
+			m = Stoffe.fels(Color(0.24, 0.21, 0.18) if art_voll.ends_with("alt") else Color(0.27, 0.26, 0.25))
 		"ziegel":
-			basis = Stoffe.ziegel(Color(0.74, 0.72, 0.66), true) if art_voll.ends_with("kalk") else Stoffe.ziegel()
+			m = Stoffe.ziegel(Color(0.74, 0.72, 0.66), true) if art_voll.ends_with("kalk") else Stoffe.ziegel()
 		"glas":
 			var a := (alt as BaseMaterial3D).albedo_color.a if alt is BaseMaterial3D else 0.2
-			basis = Stoffe.glas(Color(farbe.r, farbe.g, farbe.b, minf(a, 0.6)))
+			m = Stoffe.glas(Color(farbe.r, farbe.g, farbe.b, minf(a, 0.6))).duplicate()
 		"leucht":
 			var energie := 1.5
 			if alt is BaseMaterial3D and (alt as BaseMaterial3D).emission_enabled:
 				energie = maxf((alt as BaseMaterial3D).emission_energy_multiplier, 0.3)
-			basis = Stoffe.leucht(farbe, energie)
+			m = Stoffe.leucht(farbe, energie)
+		"lack":
+			m = Stoffe.abgenutzt("lack", farbe, rau, metall * 0.5, 0.45, false)
+		"stahl":
+			m = Stoffe.abgenutzt("stahl", farbe, rau, metall * 0.92, 0.35, false)
+		"chrom", "messing", "gold", "kupfer":
+			m = Stoffe.abgenutzt("edel", farbe, rau, metall, 0.0, false)
+		"stoff", "leder":
+			m = Stoffe.abgenutzt(art, farbe, rau, 0.0, 0.0, false)
 		_:
-			basis = Stoffe.metall(farbe, rau, metall) if art in METALLE else Stoffe.farbe(farbe, rau)
-	var m := basis.duplicate() as BaseMaterial3D
-	if art not in ["leucht", "glas", "gitter", "warn"]:
-		m.vertex_color_use_as_albedo = true
+			m = Stoffe.abgenutzt("matt" if rau > 0.7 else "glatt", farbe, rau, 0.0, 0.0, false)
 	_stoffe[schluessel] = m
 	return m

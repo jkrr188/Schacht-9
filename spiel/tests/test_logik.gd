@@ -80,7 +80,7 @@ func _alle() -> void:
 	teste_raumgraph()
 	teste_kristallgrube()
 	teste_fahrzeuge()
-	await teste_stoffe()
+	teste_stoffe()
 	teste_spielgefuehl()
 	teste_einstellungen()
 	teste_belegung()
@@ -2220,45 +2220,27 @@ func teste_raumgraph() -> void:
 			pruefe(paare.has(mini(a, b) * 100 + maxi(a, b)), "zwischen %s und %s gibt es einen Durchblick" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
 
 
-## Werkstoffe (maps/baukasten/stoffe.gd): gleiche Rauschbilder gibt es nur einmal, sie gleichen NoiseTexture2D aufs Bit,
-## und eingefärbte Muster gleichen der Farbe Punkt für Punkt.
+## Werkstoffe (maps/baukasten/stoffe.gd): Alle Bilder liegen vor, Aufstellungen gleicher Art teilen sie sich, und getönt
+## bleibt die mittlere Helligkeit beim Grundton (die Belichtung der Räume hängt daran).
 func teste_stoffe() -> void:
+	for name: String in Stoffe.SCAN:
+		for karte in ["farbe", "normal", "arh"]:
+			pruefe(ResourceLoader.exists("%s%s_%s.webp" % [Stoffe.ORDNER, name, karte]), "Werkstoff %s hat die Karte %s" % [name, karte])
+	for art: String in Stoffe.ABNUTZEN:
+		pruefe(Stoffe.SCAN.has(Stoffe.ABNUTZEN[art].bild), "Abnutzung %s zeichnet aus einem vorhandenen Werkstoff" % art)
 	var a := Stoffe.beton(Color(0.31, 0.32, 0.33))
 	var b := Stoffe.beton(Color(0.41, 0.32, 0.33))
-	pruefe(a != b and a.normal_texture == b.normal_texture, "zwei Betonfarben teilen sich die Normalenkarte")
-	pruefe(Stoffe.metall(Color(0.1, 0.2, 0.3)).roughness_texture == Stoffe.metall(Color(0.3, 0.2, 0.1)).roughness_texture, "Metall teilt sich das Rauheitsbild")
-	for fall in [[Stoffe.verlauf([Color(0.2, 0.25, 0.3), Color(0.5, 0.45, 0.4), Color(0.9, 0.8, 0.7)], [0.0, 0.55, 1.0]), false, 256], [null, true, 128]]:
-		var r := Stoffe.rauschen(0.05, 3, 4711)
-		var ref := NoiseTexture2D.new()
-		ref.width = fall[2]
-		ref.height = fall[2]
-		ref.seamless = true
-		ref.color_ramp = fall[0]
-		ref.as_normal_map = fall[1]
-		ref.bump_strength = 6.0
-		ref.generate_mipmaps = true
-		ref.noise = r
-		var mein := Stoffe.textur(r, fall[0], fall[1], fall[2])
-		Stoffe.fertigstellen()
-		await process_frame
-		var ist := mein.get_image()
-		var soll := ref.get_image()
-		pruefe(ist != null and soll != null and ist.get_data() == soll.get_data(), "Rauschbild gleicht NoiseTexture2D aufs Bit (%s)" % ("Normalen" if fall[1] else "Verlauf"))
+	pruefe(a != b and a.get_shader_parameter("normal_bild") == b.get_shader_parameter("normal_bild"), "zwei Betonfarben teilen sich die Normalenkarte")
+	pruefe(a == Stoffe.beton(Color(0.31, 0.32, 0.33)), "gleicher Beton ist dasselbe Material")
 	for ton in [Color(0.2, 0.25, 0.17), Color(0.78, 0.4, 0.08)]:
-		for art in ["paneel", "schalbeton", "hallenboden", "fliesen", "riffelblech"]:
-			var m: StandardMaterial3D = {"paneel": Stoffe.paneel, "schalbeton": Stoffe.schalbeton, "hallenboden": Stoffe.hallenboden,
-				"fliesen": Stoffe.fliesen, "riffelblech": Stoffe.riffelblech}[art].call(ton)
-			var muster: Dictionary = Stoffe._muster[art]
-			var bild := m.albedo_texture.get_image()
-			var schlimmst := 0.0
-			for i in 400:
-				var x := (i * 37) % int(muster.n)
-				var y := (i * 91 + 13) % int(muster.n)
-				var c: Color = muster.farbe.call(x, y, ton)
-				var p := bild.get_pixel(x, y)
-				schlimmst = maxf(schlimmst, maxf(absf(c.r - p.r), maxf(absf(c.g - p.g), absf(c.b - p.b))))
-			pruefe(schlimmst <= 3.0 / 255.0, "%s %s: eingefärbtes Muster gleicht der Farbe Punkt für Punkt (%.1f / 255)" % [art, ton, schlimmst * 255.0])
-	pruefe(Stoffe.paneel(Color(0.3, 0.3, 0.3)).normal_texture == Stoffe.paneel(Color(0.5, 0.2, 0.2), 0.9).normal_texture, "alle Paneele teilen sich das Relief")
+		for paar: Array in [["paneel", Stoffe.paneel(ton)], ["schalbeton", Stoffe.schalbeton(ton)], ["hallenboden", Stoffe.hallenboden(ton)],
+				["fliesen", Stoffe.fliesen(ton)], ["riffel", Stoffe.riffelblech(ton)], ["terrazzo", Stoffe.terrazzo(ton)]]:
+			var mittel: Vector3 = Stoffe.SCAN[paar[0]][0]
+			var ist := Stoffe._hell(mittel * ((paar[1] as ShaderMaterial).get_shader_parameter("toenung") as Vector3))
+			var soll := Stoffe._hell(Stoffe._linear(ton))
+			pruefe(absf(ist - soll) < soll * 0.02, "%s %s: bleibt im Mittel so hell wie der Grundton" % [paar[0], ton])
+	pruefe(Stoffe.ist_metall(Stoffe.metall(Color.GRAY)) and Stoffe.ist_metall(Stoffe.riffelblech(Color.GRAY)) and not Stoffe.ist_metall(Stoffe.farbe(Color.GRAY)),
+		"Metall und Riffelblech zählen als Metall, Farbe nicht")
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:
@@ -3534,12 +3516,10 @@ func teste_zerlegen() -> void:
 	for i in Effekte.MAX_LACHEN + 5:
 		Effekte.blutlache(welt, Vector3(i, 0, 0))
 	pruefe(Effekte.lachen() == Effekte.MAX_LACHEN, "höchstens %d Blutflecken" % Effekte.MAX_LACHEN)
-	var bild := Effekte._lachen_bilder()[0].get_image()
-	var kantig := true
-	for y in range(0, 64, 4):
-		for x in range(0, 64, 4):
-			kantig = kantig and bild.get_pixel(x, y) == bild.get_pixel(x + 3, y + 3)
-	pruefe(kantig and bild.get_pixel(30, 30).a > 0.5 and bild.get_pixel(0, 0).a == 0.0, "Blutfleck besteht aus groben Pixeln")
+	for t in Effekte._lachen_bilder():
+		var bild := t.get_image()
+		bild.decompress()
+		pruefe(bild.get_pixel(0, 0).a < 0.05 and bild.get_pixel(bild.get_width() / 2, bild.get_height() / 3).a > 0.5, "Blutfleck: satt in der Mitte, am Rand durchsichtig")
 	Effekte.pixelblut(welt, Vector3.ZERO, Vector3.UP)
 	welt.queue_free()
 	await process_frame

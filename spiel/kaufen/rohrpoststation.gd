@@ -25,7 +25,7 @@ func aufstellen(netz: Rohrpost, bereich_id: int, normale: Vector3) -> void:
 	glas.albedo_color = Color(0.34, 0.76, 0.86, 0.16)
 	glas.roughness = 0.15
 	_block(Vector3(0.86, 0.45, 0.015), Vector3(0, 0.06, 0.24), glas)
-	var kapsel_stoff := Stoffe.metall(Color(0.65, 0.29, 0.09), 0.37, 0.65).duplicate() as StandardMaterial3D
+	var kapsel_stoff := Stoffe.metall(Color(0.65, 0.29, 0.09), 0.37, 0.65).duplicate() as ShaderMaterial
 	_kapsel = _block(Vector3(0.38, 0.11, 0.1), Vector3(0, 0.06, 0.16), kapsel_stoff)
 	var titel := Label3D.new()
 	titel.font = Schilder.schrift("druck")
@@ -69,8 +69,8 @@ func status_anzeigen(status: String, bereit: bool) -> void:
 
 func vorschau(kennung: String) -> void:
 	_anzeige.text = tr(Rohrpost.name_von(kennung)).to_upper()
-	var stoff := (_kapsel.mesh as BoxMesh).material as StandardMaterial3D
-	stoff.albedo_color = Sondermodell.FARBEN.get(kennung, Color(0.38, 0.4, 0.42) if kennung in Nahkampf.ALLE else Color(0.65, 0.29, 0.09))
+	var stoff := (_kapsel.mesh as BoxMesh).material as ShaderMaterial
+	stoff.set_shader_parameter("grund", Sondermodell.FARBEN.get(kennung, Color(0.38, 0.4, 0.42) if kennung in Nahkampf.ALLE else Color(0.65, 0.29, 0.09)))
 	if _bewegung:
 		_bewegung.kill()
 	_bewegung = create_tween()

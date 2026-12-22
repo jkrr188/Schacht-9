@@ -50,9 +50,49 @@ KEGEL = Stoff("lack-kegel", (0.86, 0.84, 0.78), 0.35, 0.05)
 BAHNHOLZ = Stoff("holz-bahn", (0.55, 0.38, 0.2), 0.25)
 
 
+HOLZ_ALT = Stoff("holz-verschlag-kiste", (0.34, 0.26, 0.18), 0.85)
+
 # --- Bausteine der Häuser --------------------------------------------------------------------------------------------
 
 FRONT = 0.3   # Tiefe der Mauer vor der Felswand
+
+
+def _mauerwerk(m: Modell, breite: float, hoehe: float, s: Stoff, loecher=()) -> None:
+    """Mauer (FRONT tief) mit echten Öffnungen: loecher = [(Mitte x, Unterkante z, Breite, Höhe)]. Fenster und Türen
+    sitzen darin zurückgesetzt; ohne Öffnung verschwänden sie im Mauerwerk."""
+    hoehen = sorted({0.0, hoehe, *(z for _, z, _, _ in loecher), *(z + h for _, z, _, h in loecher)})
+    for unten, oben in zip(hoehen, hoehen[1:]):
+        if oben - unten < 0.001:
+            continue
+        a = -breite / 2
+        frei = sorted((x - b / 2, x + b / 2) for x, z, b, h in loecher if z < oben - 0.001 and z + h > unten + 0.001)
+        for von, bis in [*frei, (breite / 2, breite / 2)]:
+            if von - a > 0.001:
+                m.kasten((von - a, FRONT, oben - unten), ((a + von) / 2, -FRONT / 2, unten), s, 0.0, boden=True)
+            a = max(a, bis)
+
+
+def _loch_tuer(x: float, b: float, h: float, stufen: int = 2) -> tuple:
+    return (x, 0.0, b, h + stufen * 0.15 + 0.52)
+
+
+def _verschlag(m: Modell, x: float, z: float, b: float, h: float) -> None:
+    """Vernageltes Fenster: Bretter kreuz und quer über der Öffnung, dahinter schimmert das Licht."""
+    for i, (zz, w, dx) in enumerate(((0.16, 3, 0.02), (0.42, -5, -0.04), (0.7, 2, 0.05), (0.9, -8, 0.0))):
+        m.kasten((b + 0.3 + 0.08 * (i % 2), 0.028, 0.17), (x + dx, -FRONT - 0.035 - 0.012 * (i % 2), z + h * zz - 0.08), HOLZ_ALT, 0.004,
+                 dreh=(0, w, 0), boden=True)
+        for sx in (-1, 1):
+            m.kugel(0.012, (x + sx * (b / 2 + 0.08), -FRONT - 0.066, z + h * zz), NIET, 6)
+
+
+def _kabel(m: Modell, von: float, bis: float, z: float, haken: int = 4) -> None:
+    """Nachträglich verlegte Leitung quer über die Front, mit Schellen und Durchhang, am Ende eine Abzweigdose."""
+    punkte = []
+    for i in range(haken * 4 + 1):
+        t = i / (haken * 4)
+        punkte.append((von + (bis - von) * t, -FRONT - 0.03, z - 0.07 * math.sin(math.pi * ((i % 4) / 4))))
+    m.rohr(punkte, 0.013, SCHWARZ, 5)
+    m.kasten((0.16, 0.07, 0.16), (bis, -FRONT - 0.035, z - 0.08), GUSS, 0.01, boden=True)
 
 
 def _fenster(m: Modell, x: float, z: float, b: float, h: float, laden: Stoff | None = None, kasten: bool = False,
@@ -117,11 +157,16 @@ def _tuer(m: Modell, x: float, b: float, h: float, s: Stoff, stufen: int = 2, vo
             m.rohr([(x + dx * (b / 2 + 0.3), y + 0.0, oben + 0.62), (x + dx * (b / 2 + 0.3), y - 0.78, oben + 0.94)], 0.018, GUSS, 6)
 
 
-def _mauer(m: Modell, breite: float, hoehe: float, s: Stoff, gesims: float = 4.0, lisenen: bool = True) -> None:
+def _mauer(m: Modell, breite: float, hoehe: float, s: Stoff, gesims: float = 4.0, lisenen: bool = True, loecher=()) -> None:
     """Hausmauer vor der Felswand mit Sockel, Gurtgesims, Lisenen an den Seiten, Traufgesims und Regenrinne."""
-    m.kasten((breite, FRONT, hoehe), (0, -FRONT / 2, 0), s, 0.01, boden=True)
-    m.kasten((breite + 0.04, FRONT + 0.08, 0.85), (0, -FRONT / 2 - 0.04, 0), SOCKEL, 0.02, boden=True)
-    m.kasten((breite + 0.06, FRONT + 0.12, 0.08), (0, -FRONT / 2 - 0.06, 0.85), SANDSTEIN, 0.012, boden=True)
+    _mauerwerk(m, breite, hoehe, s, loecher)
+    # Sockel: links und rechts der Türen (Öffnungen, die bis zum Boden reichen)
+    a = -breite / 2 - 0.02
+    for von, bis in [*sorted((x - b / 2 - 0.02, x + b / 2 + 0.02) for x, z, b, _ in loecher if z < 0.1), (breite / 2 + 0.02, 0.0)]:
+        if von - a > 0.01:
+            m.kasten((von - a, FRONT + 0.08, 0.85), ((a + von) / 2, -FRONT / 2 - 0.04, 0), SOCKEL, 0.02, boden=True)
+            m.kasten((von - a, FRONT + 0.12, 0.08), ((a + von) / 2, -FRONT / 2 - 0.06, 0.85), SANDSTEIN, 0.012, boden=True)
+        a = bis
     m.kasten((breite + 0.06, FRONT + 0.14, 0.2), (0, -FRONT / 2 - 0.07, gesims - 0.1), SANDSTEIN, 0.015, boden=True)
     m.kasten((breite + 0.06, FRONT + 0.08, 0.1), (0, -FRONT / 2 - 0.04, gesims - 0.22), s, 0.01, boden=True)
     if lisenen:
@@ -159,12 +204,15 @@ def zechenhaus():
     Sockel, Gurt- und Traufgesims, Haustür mit Oberlicht und Vordach in der Mitte, unten zwei, oben drei Sprossenfenster
     mit grünen Klappläden und Blumenkästen, Hausnummer, Wandlaterne und Fallrohr."""
     m = Modell("zechenhaus")
-    _mauer(m, 7.0, 8.4, ZIEGEL_ROT)
+    _mauer(m, 7.0, 8.4, ZIEGEL_ROT, loecher=[_loch_tuer(0.0, 1.15, 2.35), *((x, 1.25, 1.1, 1.65) for x in (-2.25, 2.25)),
+                                             *((x, 4.75, 1.1, 1.75) for x in (-2.25, 0.0, 2.25))])
     _tuer(m, 0.0, 1.15, 2.35, TUERGRUEN)
     for x in (-2.25, 2.25):
         _fenster(m, x, 1.25, 1.1, 1.65, LADENGRUEN)
     for x in (-2.25, 0.0, 2.25):
         _fenster(m, x, 4.75, 1.1, 1.75, LADENGRUEN, kasten=(x != 0.0))
+    _verschlag(m, 0.0, 4.75, 1.1, 1.75)
+    _kabel(m, -3.3, 1.35, 3.62)
     m.kasten((0.28, 0.02, 0.2), (0.95, -FRONT - 0.33, 2.35), EMAIL, 0.004, boden=True)
     _wandlaterne(m, -1.05, 2.75)
     m.fertig(verdeckung=0.55, wand=0.0, weite=0.6, strahlen=24)
@@ -175,10 +223,12 @@ def zechenhaus_laden():
     """Zechenhaus mit Laden (7,0 × 8,4 m): unten ein breites Schaufenster mit Auslage (leucht-auslage) und gestreifter
     Markise, Ladentür links, darüber eine dunkle Schildleiste (Schrift setzt Godot), oben drei Fenster ohne Läden."""
     m = Modell("zechenhaus_laden")
-    _mauer(m, 7.0, 8.4, ZIEGEL_BRAUN)
+    _mauer(m, 7.0, 8.4, ZIEGEL_BRAUN, loecher=[_loch_tuer(-1.95, 1.0, 2.3, 1), *((x, 4.75, 1.1, 1.75) for x in (-2.25, 0.0, 2.25))])
     # Ladenfront aus grünem Holz über dem Sockel
     y = -FRONT
-    m.kasten((5.9, 0.12, 3.3), (0.35, y - 0.04, 0.0), LADENGRUEN, 0.01, boden=True)
+    m.kasten((4.55, 0.12, 3.3), (1.025, y - 0.04, 0.0), LADENGRUEN, 0.01, boden=True)
+    m.kasten((0.15, 0.12, 3.3), (-2.525, y - 0.04, 0.0), LADENGRUEN, 0.01, boden=True)
+    m.kasten((1.2, 0.12, 0.33), (-1.85, y - 0.04, 2.97), LADENGRUEN, 0.01, boden=True)
     m.kasten((3.5, 0.04, 2.0), (1.1, y - 0.11, 0.85), AUSLAGE, 0.0, boden=True)
     for x in (-0.65, 1.1, 2.85):
         m.kasten((0.08, 0.06, 2.0), (x, y - 0.14, 0.85), LADENGRUEN, 0.006, boden=True)
@@ -202,6 +252,8 @@ def zechenhaus_laden():
     m.zylinder(0.04, 3.7, (1.1 - 1.85, y - 0.08, 3.3), MESSING, 8, dreh=(0, 90, 0))
     for x in (-2.25, 0.0, 2.25):
         _fenster(m, x, 4.75, 1.1, 1.75, bogen=True)
+    _verschlag(m, 2.25, 4.75, 1.1, 1.75)
+    _kabel(m, -3.3, 2.6, 4.45, 5)
     _wandlaterne(m, -3.0, 2.8)
     m.fertig(verdeckung=0.55, wand=0.0, weite=0.6, strahlen=24)
 
@@ -211,7 +263,8 @@ def zechenhaus_giebel():
     """Giebelhaus (7,0 m breit, Traufe 8,0 m, Giebel bis 10,2 m): gelber Klinker, Erker im Obergeschoss auf Konsolen,
     unten Tür rechts und zwei Fenster, im Giebel ein Rundfenster mit Schlägel und Eisen."""
     m = Modell("zechenhaus_giebel")
-    _mauer(m, 7.0, 8.0, ZIEGEL_GELB, lisenen=False)
+    _mauer(m, 7.0, 8.0, ZIEGEL_GELB, lisenen=False,
+           loecher=[_loch_tuer(2.0, 1.1, 2.3), *((x, 1.25, 1.05, 1.6) for x in (-2.3, -0.7))])
     # Giebeldreieck mit Ortgang
     m.platte([(-3.5, 0.0), (3.5, 0.0), (0.0, 2.2)], FRONT, (0, 0, 8.0), ZIEGEL_GELB, dreh=(90, 0, 0), fase=0.01)
     for dx in (-1, 1):
@@ -219,7 +272,7 @@ def zechenhaus_giebel():
         w = math.degrees(math.atan2(2.3, 3.7))
         m.kasten((lang, FRONT + 0.4, 0.18), (dx * 1.8, -FRONT / 2 - 0.2, 9.1), SANDSTEIN, 0.012, dreh=(0, dx * w, 0))
     m.ring(0.42, 0.07, (0, -FRONT - 0.04, 9.0), SANDSTEIN, 24, 8, dreh=(90, 0, 0))
-    m.zylinder(0.4, 0.04, (0, -FRONT + 0.05, 9.0), FENSTER, 24, dreh=(90, 0, 0), fase=0.0)
+    m.zylinder(0.4, 0.04, (0, -FRONT - 0.03, 9.0), FENSTER, 24, dreh=(90, 0, 0), fase=0.0)
     m.kasten((0.5, 0.04, 0.06), (0, -FRONT - 0.04, 9.0), GUSS, 0.0, dreh=(0, 45, 0))
     m.kasten((0.5, 0.04, 0.06), (0, -FRONT - 0.04, 9.0), GUSS, 0.0, dreh=(0, -45, 0))
     # Erker: Kasten auf Konsolen, drei Fenster, Zinkdach
@@ -237,6 +290,8 @@ def zechenhaus_giebel():
     _tuer(m, 2.0, 1.1, 2.3, TUERROT)
     for x in (-2.3, -0.7):
         _fenster(m, x, 1.25, 1.05, 1.6, kasten=True)
+    _verschlag(m, -2.3, 1.25, 1.05, 1.6)
+    _kabel(m, -3.3, 0.6, 3.5)
     m.kasten((0.28, 0.02, 0.2), (2.95, -FRONT - 0.33, 2.2), EMAIL, 0.004, boden=True)
     _wandlaterne(m, 0.85, 2.6)
     m.fertig(verdeckung=0.55, wand=0.0, weite=0.6, strahlen=24)
@@ -251,12 +306,11 @@ def hausdurchfahrt():
     s = ZIEGEL_ROT
     y = -FRONT / 2
     seite = (b - 4.2) / 2
+    _mauerwerk(m, b, h, s, [(0.0, 0.0, 4.2, 3.2), *((x, 4.75, 1.1, 1.75) for x in (-2.25, 0.0, 2.25))])
     for dx in (-1, 1):
-        m.kasten((seite, FRONT, h), (dx * (2.1 + seite / 2), y, 0), s, 0.01, boden=True)
         m.kasten((seite + 0.02, FRONT + 0.08, 0.85), (dx * (2.1 + seite / 2), y - 0.04, 0), SOCKEL, 0.02, boden=True)
         m.kasten((0.36, FRONT + 0.2, 3.3), (dx * 2.28, y - 0.1, 0), SANDSTEIN, 0.015, boden=True)
         m.drehteil([(0.0, 0.0), (0.22, 0.0), (0.22, 0.4), (0.12, 0.6), (0.0, 0.62)], (dx * 2.0, -FRONT - 0.2, 0), SANDSTEIN, 10)
-    m.kasten((4.2, FRONT, h - 3.2), (0, y, 3.2), s, 0.01, boden=True)
     # flacher Bogen aus Sandstein über der Einfahrt
     for i in range(13):
         w = math.radians(-54 + i * 9)
@@ -271,6 +325,8 @@ def hausdurchfahrt():
     m.zylinder(0.08, b + 0.3, (-(b + 0.3) / 2, -FRONT - 0.62, h - 0.18), ZINK, 10, dreh=(0, 90, 0))
     for x in (-2.25, 0.0, 2.25):
         _fenster(m, x, 4.75, 1.1, 1.75, LADENGRUEN, kasten=(x == 0.0))
+    _verschlag(m, -2.25, 4.75, 1.1, 1.75)
+    _kabel(m, -3.3, 3.2, 4.4, 6)
     m.kasten((2.6, 0.06, 0.5), (0, -FRONT - 0.04, 4.15 - 0.62), SCHWARZ, 0.01, boden=True)   # Schild über der Einfahrt
     m.fertig(verdeckung=0.5, wand=0.0, weite=0.6, strahlen=24)
 

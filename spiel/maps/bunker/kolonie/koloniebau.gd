@@ -25,6 +25,8 @@ const MK_FUELL := [Color(1.0, 0.74, 0.5), Color(1.0, 0.3, 0.14), Color(0.56, 0.3
 const MK_FUELL_HELL := [1.0, 2.0, 1.6]
 const MK_KETTE := [Color(1.0, 0.72, 0.38), Color(1.0, 0.22, 0.06), Color(0.7, 0.45, 1.0)]
 
+const SCHEIBEN := {"fenster": "vorhang", "auslage": "auslage"}   ## Leuchtbild hinter Fenstern und Schaufenstern
+
 static var _stoffe := {}
 
 
@@ -32,7 +34,17 @@ static var _stoffe := {}
 static func leucht(name: String, farbe: Color, energie: float) -> StandardMaterial3D:
 	var k := "%s|%s|%.2f" % [name, farbe, energie]
 	if not _stoffe.has(k):
-		_stoffe[k] = Stoffe.leucht(farbe, energie)
+		var s := Stoffe.leucht(farbe, energie)
+		if SCHEIBEN.has(name):
+			# hinter der Scheibe hängt ein Vorhang bzw. steht das Regal des Ladens (blender/werkstoffe.py, in Weltmetern)
+			s = s.duplicate() as StandardMaterial3D
+			s.emission_texture = Stoffe.bild(SCHEIBEN[name])
+			s.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			s.uv1_triplanar = true
+			s.uv1_world_triplanar = true
+			s.uv1_scale = Vector3.ONE / 3.0
+			s.roughness = 0.12
+		_stoffe[k] = s
 	return _stoffe[k]
 
 
