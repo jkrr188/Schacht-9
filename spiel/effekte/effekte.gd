@@ -20,7 +20,6 @@ static var _staub_verlauf: Gradient
 static var _schwund: Curve
 static var _wachsen: Curve
 static var _lachen: Array[Node] = []
-static var _lachen_texturen: Array[Texture2D] = []
 static var _pixelblut_material: StandardMaterial3D
 static var _huelsen_material: StandardMaterial3D
 static var _huelsen_mesh: CylinderMesh
@@ -251,7 +250,7 @@ static func blutstrahl(halter: Node3D, dauer := 1.3) -> void:
 	t.tween_callback(p.queue_free)
 
 
-## Blutfleck aus groben Pixeln am Boden. Die ältesten verschwinden, wenn es zu viele werden.
+## Blutfleck am Boden. Die ältesten verschwinden, wenn es zu viele werden.
 static func blutlache(welt: Node, ort: Vector3, groesse := 0.9) -> void:
 	if welt == null or not welt.is_inside_tree():
 		return
@@ -264,8 +263,8 @@ static func blutlache(welt: Node, ort: Vector3, groesse := 0.9) -> void:
 	fleck.cull_mask = 0xFFFFF & ~Zombie.EBENE_ZOMBIE   # nicht auf Zombies und ihren Brocken
 	welt.add_child(fleck)
 	fleck.global_position = ort
-	# in Vierteldrehungen, damit die Pixel am Raster bleiben
-	fleck.rotation.y = (randi() % 4) * PI * 0.5
+	fleck.texture_orm = load(Stoffe.ORDNER + "spur_nass_orm.png")   # frisch und nass: glänzt im Lampenschein
+	fleck.rotation.y = randf() * TAU
 	fleck.scale = Vector3(0.3, 1.0, 0.3)
 	var t := fleck.create_tween()
 	t.tween_property(fleck, "scale", Vector3.ONE, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -596,30 +595,9 @@ static func _pixelblut() -> StandardMaterial3D:
 	return _pixelblut_material
 
 
-## Vier Blutflecken aus 16×16 groben Pixeln (auf 64×64 vergrößert, damit sie auch gefiltert kantig bleiben).
+## Bilder der Blutflecken (blender/werkstoffe.py, wie die alten Spuren an den Wänden: Spuren).
 static func _lachen_bilder() -> Array[Texture2D]:
-	if _lachen_texturen.is_empty():
-		var z := RandomNumberGenerator.new()
-		for nummer in 4:
-			z.seed = 7919 + nummer
-			var klein := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-			klein.fill(Color(0, 0, 0, 0))
-			# ein paar überlappende Kleckse: eine große Lache und Spritzer drumherum
-			var kleckse: Array[Vector3] = [Vector3(7.5 + z.randf_range(-1, 1), 7.5 + z.randf_range(-1, 1), z.randf_range(3.2, 4.4))]
-			for i in 6:
-				var w := z.randf() * TAU
-				var d := z.randf_range(3.0, 6.5)
-				kleckse.append(Vector3(7.5 + cos(w) * d, 7.5 + sin(w) * d, z.randf_range(0.6, 1.7)))
-			for y in 16:
-				for x in 16:
-					for k in kleckse:
-						if Vector2(x - k.x, y - k.y).length() <= k.z:
-							var dunkel := z.randf_range(0.0, 0.12)
-							klein.set_pixel(x, y, Color(0.42 - dunkel, 0.02, 0.02, 0.95))
-							break
-			klein.resize(64, 64, Image.INTERPOLATE_NEAREST)
-			_lachen_texturen.append(ImageTexture.create_from_image(klein))
-	return _lachen_texturen
+	return [Stoffe.bild("spur_lache"), Stoffe.bild("spur_lache_klein")]
 
 
 static func _messing() -> StandardMaterial3D:

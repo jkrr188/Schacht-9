@@ -16,7 +16,7 @@ const STIMMWERK := Vector3(12.5, 0, -45.4)     ## Mitte des Stimmwerks (x, z in 
 const BUEHNE := 4.6                            ## Kantenlänge der Bühne unter dem Stimmwerk
 
 var wandel: Wandel
-var _rahmen: StandardMaterial3D
+var _rahmen: Material
 
 
 func alles() -> void:
@@ -79,7 +79,7 @@ func _stimmbuehne() -> void:
 	bunker.resonanzkammer_aufstellen(k, Vector3(-1, 0, 0))
 
 
-func _rahmen_stoff() -> StandardMaterial3D:
+func _rahmen_stoff() -> Material:
 	if _rahmen == null:
 		_rahmen = Stoffe.metall(Color(0.14, 0.145, 0.15), 0.45, 0.35)
 	return _rahmen

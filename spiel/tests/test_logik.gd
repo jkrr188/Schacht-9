@@ -80,7 +80,8 @@ func _alle() -> void:
 	teste_raumgraph()
 	teste_kristallgrube()
 	teste_fahrzeuge()
-	await teste_stoffe()
+	teste_stoffe()
+	teste_fels_und_spuren()
 	teste_spielgefuehl()
 	teste_einstellungen()
 	teste_belegung()
@@ -2220,45 +2221,83 @@ func teste_raumgraph() -> void:
 			pruefe(paare.has(mini(a, b) * 100 + maxi(a, b)), "zwischen %s und %s gibt es einen Durchblick" % [BunkerPlan.NAMEN[a], BunkerPlan.NAMEN[b]])
 
 
-## Werkstoffe (maps/baukasten/stoffe.gd): gleiche Rauschbilder gibt es nur einmal, sie gleichen NoiseTexture2D aufs Bit,
-## und eingefärbte Muster gleichen der Farbe Punkt für Punkt.
+## Werkstoffe (maps/baukasten/stoffe.gd): Alle Bilder liegen vor, Aufstellungen gleicher Art teilen sie sich, und getönt
+## bleibt die mittlere Helligkeit beim Grundton (die Belichtung der Räume hängt daran).
 func teste_stoffe() -> void:
+	for name: String in Stoffe.SCAN:
+		for karte in ["farbe", "normal", "arh"]:
+			pruefe(ResourceLoader.exists("%s%s_%s.webp" % [Stoffe.ORDNER, name, karte]), "Werkstoff %s hat die Karte %s" % [name, karte])
+	for art: String in Stoffe.ABNUTZEN:
+		pruefe(Stoffe.SCAN.has(Stoffe.ABNUTZEN[art].bild), "Abnutzung %s zeichnet aus einem vorhandenen Werkstoff" % art)
 	var a := Stoffe.beton(Color(0.31, 0.32, 0.33))
 	var b := Stoffe.beton(Color(0.41, 0.32, 0.33))
-	pruefe(a != b and a.normal_texture == b.normal_texture, "zwei Betonfarben teilen sich die Normalenkarte")
-	pruefe(Stoffe.metall(Color(0.1, 0.2, 0.3)).roughness_texture == Stoffe.metall(Color(0.3, 0.2, 0.1)).roughness_texture, "Metall teilt sich das Rauheitsbild")
-	for fall in [[Stoffe.verlauf([Color(0.2, 0.25, 0.3), Color(0.5, 0.45, 0.4), Color(0.9, 0.8, 0.7)], [0.0, 0.55, 1.0]), false, 256], [null, true, 128]]:
-		var r := Stoffe.rauschen(0.05, 3, 4711)
-		var ref := NoiseTexture2D.new()
-		ref.width = fall[2]
-		ref.height = fall[2]
-		ref.seamless = true
-		ref.color_ramp = fall[0]
-		ref.as_normal_map = fall[1]
-		ref.bump_strength = 6.0
-		ref.generate_mipmaps = true
-		ref.noise = r
-		var mein := Stoffe.textur(r, fall[0], fall[1], fall[2])
-		Stoffe.fertigstellen()
-		await process_frame
-		var ist := mein.get_image()
-		var soll := ref.get_image()
-		pruefe(ist != null and soll != null and ist.get_data() == soll.get_data(), "Rauschbild gleicht NoiseTexture2D aufs Bit (%s)" % ("Normalen" if fall[1] else "Verlauf"))
+	pruefe(a != b and a.get_shader_parameter("normal_bild") == b.get_shader_parameter("normal_bild"), "zwei Betonfarben teilen sich die Normalenkarte")
+	pruefe(a == Stoffe.beton(Color(0.31, 0.32, 0.33)), "gleicher Beton ist dasselbe Material")
 	for ton in [Color(0.2, 0.25, 0.17), Color(0.78, 0.4, 0.08)]:
-		for art in ["paneel", "schalbeton", "hallenboden", "fliesen", "riffelblech"]:
-			var m: StandardMaterial3D = {"paneel": Stoffe.paneel, "schalbeton": Stoffe.schalbeton, "hallenboden": Stoffe.hallenboden,
-				"fliesen": Stoffe.fliesen, "riffelblech": Stoffe.riffelblech}[art].call(ton)
-			var muster: Dictionary = Stoffe._muster[art]
-			var bild := m.albedo_texture.get_image()
-			var schlimmst := 0.0
-			for i in 400:
-				var x := (i * 37) % int(muster.n)
-				var y := (i * 91 + 13) % int(muster.n)
-				var c: Color = muster.farbe.call(x, y, ton)
-				var p := bild.get_pixel(x, y)
-				schlimmst = maxf(schlimmst, maxf(absf(c.r - p.r), maxf(absf(c.g - p.g), absf(c.b - p.b))))
-			pruefe(schlimmst <= 3.0 / 255.0, "%s %s: eingefärbtes Muster gleicht der Farbe Punkt für Punkt (%.1f / 255)" % [art, ton, schlimmst * 255.0])
-	pruefe(Stoffe.paneel(Color(0.3, 0.3, 0.3)).normal_texture == Stoffe.paneel(Color(0.5, 0.2, 0.2), 0.9).normal_texture, "alle Paneele teilen sich das Relief")
+		for paar: Array in [["paneel", Stoffe.paneel(ton)], ["schalbeton", Stoffe.schalbeton(ton)], ["hallenboden", Stoffe.hallenboden(ton)],
+				["fliesen", Stoffe.fliesen(ton)], ["riffel", Stoffe.riffelblech(ton)], ["terrazzo", Stoffe.terrazzo(ton)]]:
+			var mittel: Vector3 = Stoffe.SCAN[paar[0]][0]
+			var ist := Stoffe._hell(mittel * ((paar[1] as ShaderMaterial).get_shader_parameter("toenung") as Vector3))
+			var soll := Stoffe._hell(Stoffe._linear(ton))
+			pruefe(absf(ist - soll) < soll * 0.02, "%s %s: bleibt im Mittel so hell wie der Grundton" % [paar[0], ton])
+	pruefe(Stoffe.ist_metall(Stoffe.metall(Color.GRAY)) and Stoffe.ist_metall(Stoffe.riffelblech(Color.GRAY)) and not Stoffe.ist_metall(Stoffe.farbe(Color.GRAY)),
+		"Metall und Riffelblech zählen als Metall, Farbe nicht")
+
+
+## Felshaut und Spuren sind nur Bild: Der Fels darf niemandem im Weg stehen und keine Tür zuwachsen, Abziehbilder
+## hängen nicht in Durchgängen. Geprüft in beiden Grundrissen, danach gilt wieder der Bunker.
+func teste_fels_und_spuren() -> void:
+	for kolonie in [true, false]:
+		BunkerPlan.plan_setzen(kolonie)
+		var wo := "Kolonie" if kolonie else "Bunker"
+		var hallen := 0
+		var vor := 0.0
+		var zu := 0
+		for i in BunkerPlan.RAEUME.size():
+			var raum: Dictionary = BunkerPlan.RAEUME[i]
+			if raum.boden != "kopfstein" or raum.get("gang", false):
+				continue
+			hallen += 1
+			var haut := Felshaut.bauen(i, null, 1, [] as Array[AABB])
+			var r: Rect2 = raum.rechteck
+			var netz: Array = haut.mesh.surface_get_arrays(0)
+			var punkte: PackedVector3Array = netz[Mesh.ARRAY_VERTEX]
+			for p in punkte:
+				var hoch := p.y - float(raum.y)
+				if hoch < Felshaut.GREIFHOEHE - 0.3:
+					vor = maxf(vor, minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.z - r.position.y, r.end.y - p.z)))
+			var ecken: PackedInt32Array = netz[Mesh.ARRAY_INDEX]
+			for seite in BunkerPlan.seiten(r):
+				var quer: bool = seite.seite in ["w", "o"]
+				for t in BunkerPlan.durchgaenge(i, seite):
+					var mitte := BunkerPlan.punkt(seite, (float(t.von) + float(t.bis)) / 2.0, float(raum.y))
+					var frei := minf(t.hoehe, 5.0) - Felshaut.ZELLE   # darüber darf das Gewölbe der Decke hängen
+					for e in range(0, ecken.size(), 3):
+						var m := (punkte[ecken[e]] + punkte[ecken[e + 1]] + punkte[ecken[e + 2]]) / 3.0
+						var ab := (m - mitte).abs()
+						if (ab.x if quer else ab.z) < 0.3 and (ab.z if quer else ab.x) < (float(t.bis) - float(t.von)) / 2.0 - Felshaut.ZELLE \
+								and ab.y < frei:
+							zu += 1
+			haut.free()
+		if kolonie:
+			pruefe(hallen >= 4, "Kolonie hat Felshallen (%d)" % hallen)
+		pruefe(vor <= Felshaut.UNTEN + Felshaut.FREI + 0.01, "%s: Fels steht in Greifhöhe höchstens %.2f m vor (%.2f)" % [wo, Felshaut.UNTEN, vor])
+		pruefe(zu == 0, "%s: kein Fels in Durchgängen (%d Dreiecke)" % [wo, zu])
+		var welt := Node3D.new()
+		var spuren := Spuren.streuen(welt, func(_b: int) -> int: return 2)
+		pruefe(spuren.size() > 40, "%s: Spuren in den Räumen (%d)" % [wo, spuren.size()])
+		var falsch := 0
+		for d: Decal in spuren:
+			var drin := false
+			for raum: Dictionary in BunkerPlan.RAEUME:
+				var kiste := AABB(Vector3(raum.rechteck.position.x, raum.y, raum.rechteck.position.y),
+					Vector3(raum.rechteck.size.x, raum.hoehe, raum.rechteck.size.y))
+				drin = drin or kiste.grow(0.05).has_point(d.position)
+			if not drin or d.texture_albedo == null or d.cull_mask != 2:
+				falsch += 1
+		pruefe(falsch == 0, "%s: jede Spur sitzt an einem Raum, hat ein Bild und die Ebene ihres Bereichs (%d falsch)" % [wo, falsch])
+		welt.free()
+	BunkerPlan.plan_setzen(false)
 
 
 func teste_szene_zombie(p: WaffenDaten) -> void:
@@ -3534,12 +3573,10 @@ func teste_zerlegen() -> void:
 	for i in Effekte.MAX_LACHEN + 5:
 		Effekte.blutlache(welt, Vector3(i, 0, 0))
 	pruefe(Effekte.lachen() == Effekte.MAX_LACHEN, "höchstens %d Blutflecken" % Effekte.MAX_LACHEN)
-	var bild := Effekte._lachen_bilder()[0].get_image()
-	var kantig := true
-	for y in range(0, 64, 4):
-		for x in range(0, 64, 4):
-			kantig = kantig and bild.get_pixel(x, y) == bild.get_pixel(x + 3, y + 3)
-	pruefe(kantig and bild.get_pixel(30, 30).a > 0.5 and bild.get_pixel(0, 0).a == 0.0, "Blutfleck besteht aus groben Pixeln")
+	for t in Effekte._lachen_bilder():
+		var bild := t.get_image()
+		bild.decompress()
+		pruefe(bild.get_pixel(0, 0).a < 0.05 and bild.get_pixel(bild.get_width() / 2, bild.get_height() / 3).a > 0.5, "Blutfleck: satt in der Mitte, am Rand durchsichtig")
 	Effekte.pixelblut(welt, Vector3.ZERO, Vector3.UP)
 	welt.queue_free()
 	await process_frame

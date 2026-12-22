@@ -99,8 +99,14 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `oben.py` (Kleinkram der mittleren Etage), `zeche.py` (Zeche: Glaswände, Klappenschränke, Lüfter, Zellen, Tresor), `chef.py` (Chefetage), `stimmwerk.py` (Resonanzkammer, Stimmpult, Kristalle, Resonanzkern);
   neue Module in `requisiten.py` importieren. Bewegliche Teile holt `Requisit.teil` (ohne Kollision, mit Umfärben). Leuchtendes, das am Netz
   hängt (Birnen, Schirme), bekommt in Godot das Material der Lampe (`{"leucht-birne": birne}`), sonst schaltet es nicht mit.
-- Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (gezeichnete
-  Kacheln mit Relief über `_relief`). Für die Kristallgrube dazu `fels`, `ziegel`, `pflaster`, `wellblech`, `kristall`. Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
+- Werkstoffe (`doku/werkstoffe.md`): Alles Gebaute trägt fotografierte Oberflächen (`assets/werkstoffe/`, aufbereitet mit
+  `blender/werkstoffe.py`) über `Stoffe.scan` (`werkstoff.gdshader`), Farben und Requisiten über `Stoffe.abgenutzt` (`abnutzung.gdshader`:
+  Rost, Kratzer, Staub). Beides sind `ShaderMaterial`s: keine `albedo_color` darauf setzen, Farbe über den Grundton der Funktion;
+  `leucht`, `glas`, `kristall`, `fluessigkeit` bleiben `StandardMaterial3D` (leuchtende Kristalle bekommen ihre Adern über
+  `Stoffe.mit_adern`). Metall erkennt `Stoffe.ist_metall`. `Felshaut` wölbt den Fels der
+  Felshallen (nur Bild, weicht Dingen an der Wand aus), `Spuren` streut Risse, Schimmel und Blut als Decals; beide baut `Bunker._ready`
+  nach der Einrichtung. Sichtkontrolle in Sekunden: `tests/foto_stoffe.gd -- <ordner> stoffe=ziegel requisit=spinde`.
+- Werkstoffe der unteren Etagen in `Stoffe`: `paneel` (genietetes Blech), `schalbeton`, `riffelblech`, `hallenboden` (Scans). Für die Kristallgrube dazu `fels`, `ziegel`, `pflaster`, `wellblech`, `kristall`. Die Raumhülle baut `Bunker._huelle` für jeden Raum, dessen Stil `fuge` nennt (Farbe): Pfetten,
   Wandpfeiler, Lichtfuge unter der Decke und ein Fülllicht am Netz (Meta `fuell`, gilt nicht als Lampe zum Zerschlagen).
   Schreckmomente sind `Spuk` (`maps/bunker/spuk.gd`: schatten, fall, lichtaus, blick), gesetzt bei der jeweiligen Station (`Grubenbau._spuk`).
 - Die untere Etage ist die **Kristallgrube** (`doku/kristallgrube.md`): acht Stationen im Ring um den Kristallkrater (Schachthalle

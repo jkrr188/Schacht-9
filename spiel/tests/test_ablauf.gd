@@ -2685,7 +2685,7 @@ func teste_chefetage(b: Bunker) -> void:
 	pruefe("wespe" in Arsenal.SONDER and "wespe" not in Arsenal.ROHRPOST, "Wespe kommt nicht aus der Rohrpost")
 	var tafel := _wandkauf(b, "wespe")
 	pruefe(tafel != null and not tafel.find_children("*", "MeshInstance3D", true, false).filter(
-		func(m: MeshInstance3D) -> bool: return _stoffe_am(m).any(func(s: Material) -> bool: return s is StandardMaterial3D and (s as StandardMaterial3D).metallic > 0.8)).is_empty(),
+		func(m: MeshInstance3D) -> bool: return _stoffe_am(m).any(func(s: Material) -> bool: return Stoffe.ist_metall(s))).is_empty(),
 		"an der Tafel hängt das goldene Modell")
 	# Wächterdrohne: kostet, folgt dem Spieler, sticht Zombies in Sicht
 	pruefe(dock != null and BunkerPlan.bereich_von(dock.global_position) == BunkerPlan.PRIVATLABOR and dock.kosten == Chefetage.DROHNE_PREIS, "Dock der Wächterdrohne steht im Privatlabor")

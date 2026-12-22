@@ -869,7 +869,7 @@ func _bad() -> void:
 		[Vector3(0.4, 0.58, 0.3), Vector3(0.1, 0.16, 0.1), Stoffe.glas(Color(0.4, 0.6, 0.7, 0.5))]])
 	_teile(_wand("s", 6.6), 180.0, [[Vector3(0, 0.45, 0.25), Vector3(0.7, 0.9, 0.5), stein, true], [Vector3(0, 1.0, 0.2), Vector3(0.5, 0.2, 0.36), _weiss]])
 	for spur: Vector3 in [Vector3(4.6, 0, 5.2), Vector3(3.6, 0, 4.9), Vector3(2.5, 0, 4.7), Vector3(1.4, 0, 4.5)]:
-		bau.block(_ort(spur.x, 0.012, spur.z), Vector3(0.28, 0.006, 0.12), Stoffe.farbe(Color(0.3, 0.02, 0.02), 0.3), false, 70.0 + spur.x * 9.0, false)
+		_fleck(_ort(spur.x, 0, spur.z), Vector2(0.3, 0.13), 70.0 + spur.x * 9.0, Color(0.16, 0.015, 0.012))
 	# Handtücher, Paravent, kaltes Licht, das flackert
 	_teile(_wand("s", 3.0), 180.0, [[Vector3(0, 1.3, 0.08), Vector3(1.2, 0.04, 0.04), _gold], [Vector3(-0.2, 1.0, 0.1), Vector3(0.5, 0.6, 0.04), _weiss],
 		[Vector3(0.35, 1.05, 0.1), Vector3(0.4, 0.5, 0.04), Stoffe.farbe(Color(0.4, 0.05, 0.05), 0.9)]])

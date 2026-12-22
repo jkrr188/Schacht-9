@@ -133,6 +133,8 @@ func _ready() -> void:
 	_schotte()
 	_einstiege()
 	einrichtung.append_array(einstiege)
+	einrichtung.append_array(_felshaut(huelle))
+	einrichtung.append_array(Spuren.streuen(self, ebene_von))
 	Fuhrpark.aufstellen(self)   # nach den Schotten und außerhalb der Einrichtung: Fahrzeuge schlafen nicht mit einem Raum
 	_navigation_anlegen()
 	Grafik.anwenden(get_tree(), Steuerung.grafik_stufe)
@@ -299,7 +301,7 @@ func _stil(raum: Dictionary) -> Dictionary:
 		"stimmlabor":   # schalltot: die Keile hängt Stimmlabor davor
 			return {"wand": Stoffe.farbe(Color(0.05, 0.055, 0.06), 0.95), "sockel": null, "hoehe": 0.0, "streifen": false}
 		"lazarett":
-			return {"wand": Stoffe.farbe(Color(0.66, 0.67, 0.6), 0.9), "sockel": Stoffe.fliesen(Color(0.36, 0.56, 0.47), 0.2), "hoehe": 2.2, "streifen": true,
+			return {"wand": Stoffe.anstrich(Color(0.66, 0.67, 0.6)), "sockel": Stoffe.fliesen(Color(0.36, 0.56, 0.47), 0.2), "hoehe": 2.2, "streifen": true,
 				"band": Color(0.16, 0.3, 0.24)}
 		"reaktor":
 			return {"wand": Stoffe.schalbeton(Color(0.22, 0.25, 0.28), 3.4), "sockel": Stoffe.paneel(Color(0.3, 0.32, 0.34), 1.6, 0.45, 0.7), "hoehe": 3.0, "streifen": true,
@@ -308,10 +310,10 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.ziegel(Color(0.36, 0.13, 0.09)), "sockel": Stoffe.fliesen(Color(0.8, 0.74, 0.58), 0.2), "hoehe": 1.8, "streifen": true,
 				"band": Color(0.75, 0.38, 0.16)}
 		"kaue":
-			return {"wand": Stoffe.farbe(Color(0.72, 0.68, 0.5), 0.9), "sockel": Stoffe.fliesen(Color(0.84, 0.82, 0.72), 0.15), "hoehe": 2.6, "streifen": true,
+			return {"wand": Stoffe.anstrich(Color(0.72, 0.68, 0.5)), "sockel": Stoffe.fliesen(Color(0.84, 0.82, 0.72), 0.15), "hoehe": 2.6, "streifen": true,
 				"band": Color(0.15, 0.2, 0.3)}
 		"kantine", "gang_kantine":
-			return {"wand": Stoffe.farbe(Color(0.56, 0.5, 0.38), 0.92), "sockel": Stoffe.fliesen(Color(0.26, 0.48, 0.4), 0.25), "hoehe": 1.7, "streifen": true,
+			return {"wand": Stoffe.anstrich(Color(0.56, 0.5, 0.38)), "sockel": Stoffe.fliesen(Color(0.26, 0.48, 0.4), 0.25), "hoehe": 1.7, "streifen": true,
 				"band": Color(0.85, 0.8, 0.62)}
 		"ruestkammer", "gang_ruestkammer":
 			return {"wand": Stoffe.paneel(Color(0.2, 0.215, 0.22), 1.8, 0.55, 0.5), "sockel": Stoffe.riffelblech(Color(0.13, 0.14, 0.14)), "hoehe": 1.0, "streifen": true,
@@ -327,7 +329,7 @@ func _stil(raum: Dictionary) -> Dictionary:
 				"band": Color(0.9, 0.7, 0.12), "decke": Stoffe.metall(Color(0.12, 0.12, 0.12), 0.7, 0.6)}
 		"lohnhalle":                   # Jugendstil: grün gekachelt bis Schulterhöhe, darüber Kalkputz
 			return {"wand": Stoffe.putz(Color(0.74, 0.7, 0.58)), "sockel": Stoffe.fliesen(Color(0.2, 0.42, 0.35), 0.3), "hoehe": 2.1, "streifen": true,
-				"band": Color(0.12, 0.2, 0.17), "decke": Stoffe.putz(Color(0.62, 0.6, 0.52))}
+				"band": Color(0.12, 0.2, 0.17), "decke": Stoffe.putz(Color(0.62, 0.6, 0.52), 3.0, true)}
 		"wagenhalle", "gang_wagen":    # dunkler Klinker, Betonsockel mit weißem Band
 			return {"wand": Stoffe.ziegel(Color(0.3, 0.13, 0.09)), "sockel": Stoffe.schalbeton(Color(0.34, 0.34, 0.32)), "hoehe": 1.1, "streifen": true,
 				"band": Color(0.86, 0.82, 0.68)}
@@ -336,13 +338,13 @@ func _stil(raum: Dictionary) -> Dictionary:
 				"band": Color(0.1, 0.1, 0.1)}
 		"archiv", "gang_archiv", "gang_archiv_nord", "gang_archiv_ost":   # Amtsstube: Putz über dunkler Täfelung
 			return {"wand": Stoffe.putz(Color(0.6, 0.58, 0.5)), "sockel": Stoffe.taefelung(Color(0.24, 0.15, 0.09)), "hoehe": 1.5, "streifen": false,
-				"decke": Stoffe.putz(Color(0.5, 0.49, 0.44))}
+				"decke": Stoffe.putz(Color(0.5, 0.49, 0.44), 3.0, true)}
 		"leitstand", "gang_leitstand", "gang_warte_nord":   # Grubenwarte der Sechziger: Teak, Akustikdecke
 			return {"wand": Stoffe.taefelung(Color(0.38, 0.24, 0.13)), "sockel": Stoffe.farbe(Color(0.07, 0.08, 0.08), 0.6), "hoehe": 0.25, "streifen": false,
 				"decke": Stoffe.lochplatte(Color(0.68, 0.66, 0.6))}
 		"funkzentrale", "gang_funk":   # Fernmeldezentrale: grünlicher Putz, Täfelung, Messingleiste
 			return {"wand": Stoffe.putz(Color(0.5, 0.54, 0.46)), "sockel": Stoffe.taefelung(Color(0.2, 0.13, 0.08)), "hoehe": 1.3, "streifen": true,
-				"band": Color(0.62, 0.46, 0.2), "decke": Stoffe.putz(Color(0.44, 0.46, 0.4))}
+				"band": Color(0.62, 0.46, 0.2), "decke": Stoffe.putz(Color(0.44, 0.46, 0.4), 3.0, true)}
 		"lueftung", "gang_lueftung":   # Wetterwarte: Bunkerbeton, kaltes Blech
 			return {"wand": Stoffe.schalbeton(Color(0.34, 0.36, 0.37)), "sockel": Stoffe.paneel(Color(0.2, 0.29, 0.31)), "hoehe": 1.0, "streifen": true,
 				"band": Color(0.06, 0.72, 0.74)}
@@ -360,21 +362,21 @@ func _stil(raum: Dictionary) -> Dictionary:
 			return {"wand": Stoffe.ziegel(Color(0.4, 0.17, 0.11)), "sockel": Stoffe.schalbeton(Color(0.3, 0.3, 0.29)), "hoehe": 0.9, "streifen": false}
 		"kneipe", "gang_kneipe", "gang_kneipe_hof":   # verrauchter Ocker über dunkler Täfelung
 			return {"wand": Stoffe.putz(Color(0.55, 0.42, 0.24)), "sockel": Stoffe.taefelung(Color(0.22, 0.12, 0.06)), "hoehe": 1.4, "streifen": true,
-				"band": Color(0.55, 0.38, 0.16), "decke": Stoffe.putz(Color(0.3, 0.24, 0.16))}
+				"band": Color(0.55, 0.38, 0.16), "decke": Stoffe.putz(Color(0.3, 0.24, 0.16), 3.0, true)}
 		"lohnbuero", "gang_lohn":
 			return {"wand": Stoffe.putz(Color(0.72, 0.68, 0.56)), "sockel": Stoffe.fliesen(Color(0.2, 0.42, 0.35), 0.3), "hoehe": 1.8, "streifen": true,
-				"band": Color(0.12, 0.2, 0.17), "decke": Stoffe.putz(Color(0.6, 0.58, 0.5))}
+				"band": Color(0.12, 0.2, 0.17), "decke": Stoffe.putz(Color(0.6, 0.58, 0.5), 3.0, true)}
 		"verwaltung", "gang_verwaltung":
 			return {"wand": Stoffe.putz(Color(0.62, 0.6, 0.52)), "sockel": Stoffe.taefelung(Color(0.3, 0.19, 0.1)), "hoehe": 1.4, "streifen": true,
-				"band": Color(0.62, 0.46, 0.2), "decke": Stoffe.putz(Color(0.52, 0.5, 0.44))}
+				"band": Color(0.62, 0.46, 0.2), "decke": Stoffe.putz(Color(0.52, 0.5, 0.44), 3.0, true)}
 		"lichtspiele", "gang_kino", "gang_kino_bahnhof":   # Kinosaal: Ochsenblut über Nussbaum, schwarze Decke
-			return {"wand": Stoffe.farbe(Color(0.3, 0.06, 0.06), 0.9), "sockel": Stoffe.taefelung(Color(0.2, 0.11, 0.06)), "hoehe": 1.3, "streifen": true,
+			return {"wand": Stoffe.tapete(Color(0.3, 0.06, 0.06)), "sockel": Stoffe.taefelung(Color(0.2, 0.11, 0.06)), "hoehe": 1.3, "streifen": true,
 				"band": Color(0.75, 0.56, 0.22), "decke": Stoffe.farbe(Color(0.04, 0.035, 0.035), 0.9)}
 		"markt":                       # Tiefe Börse im alten Wetterschacht: rußiger Klinker über geteertem Beton
 			return {"wand": Stoffe.ziegel(Color(0.2, 0.1, 0.08)), "sockel": Stoffe.schalbeton(Color(0.2, 0.2, 0.19)), "hoehe": 1.2, "streifen": false,
 				"decke": Stoffe.metall(Color(0.07, 0.07, 0.075), 0.8, 0.5)}
 		"spielsaal":                   # Bajos Spielsaal im alten Lohntresor: dunkle Täfelung, darüber flaschengrüner Putz
-			return {"wand": Stoffe.putz(Color(0.11, 0.23, 0.16)), "sockel": Stoffe.taefelung(Color(0.3, 0.16, 0.08)), "hoehe": 1.5, "streifen": false,
+			return {"wand": Stoffe.tapete(Color(0.11, 0.23, 0.16)), "sockel": Stoffe.taefelung(Color(0.3, 0.16, 0.08)), "hoehe": 1.5, "streifen": false,
 				"decke": Stoffe.farbe(Color(0.05, 0.045, 0.04), 0.9)}
 		"tresorgang":                  # Laibung des Tresors: Panzerstahl
 			return {"wand": Stoffe.paneel(Color(0.2, 0.21, 0.2), 1.0, 0.45, 0.7), "sockel": null, "hoehe": 0.0, "streifen": false,
@@ -382,17 +384,17 @@ func _stil(raum: Dictionary) -> Dictionary:
 		"empfang":
 			return {"wand": Stoffe.beton(Color(0.5, 0.46, 0.38), 0.6, 0.3), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.7, "streifen": true}
 		"konferenz", "gang_konferenz":
-			return {"wand": Stoffe.farbe(Color(0.1, 0.18, 0.14), 0.9), "sockel": Stoffe.holz(Color(0.22, 0.12, 0.06)), "hoehe": 1.5, "streifen": true}
+			return {"wand": Stoffe.tapete(Color(0.1, 0.18, 0.14)), "sockel": Stoffe.holz(Color(0.22, 0.12, 0.06)), "hoehe": 1.5, "streifen": true}
 		"salon", "gang_salon", "pokerraum", "gang_poker":
-			return {"wand": Stoffe.farbe(Color(0.26, 0.07, 0.07), 0.9), "sockel": Stoffe.holz(Color(0.17, 0.09, 0.05)), "hoehe": 1.5, "streifen": true}
+			return {"wand": Stoffe.tapete(Color(0.26, 0.07, 0.07)), "sockel": Stoffe.holz(Color(0.17, 0.09, 0.05)), "hoehe": 1.5, "streifen": true}
 		"bibliothek", "gang_bibliothek", "gang_west":
 			return {"wand": Stoffe.holz(Color(0.24, 0.14, 0.08)), "sockel": Stoffe.holz(Color(0.15, 0.08, 0.045)), "hoehe": 1.2, "streifen": false}
 		"speisesaal", "gang_speisesaal", "gang_ost":
-			return {"wand": Stoffe.farbe(Color(0.09, 0.12, 0.22), 0.9), "sockel": Stoffe.holz(Color(0.22, 0.12, 0.06)), "hoehe": 1.5, "streifen": true}
+			return {"wand": Stoffe.tapete(Color(0.09, 0.12, 0.22)), "sockel": Stoffe.holz(Color(0.22, 0.12, 0.06)), "hoehe": 1.5, "streifen": true}
 		"direktion", "galerie", "gang_bib_direktion":
 			return {"wand": Stoffe.holz(Color(0.2, 0.11, 0.06)), "sockel": Stoffe.holz(Color(0.12, 0.065, 0.04)), "hoehe": 2.0, "streifen": true}
 		"gemaecher", "gang_gemaecher", "gang_dienst":
-			return {"wand": Stoffe.farbe(Color(0.2, 0.1, 0.17), 0.9), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.4, "streifen": true}
+			return {"wand": Stoffe.tapete(Color(0.2, 0.1, 0.17)), "sockel": Stoffe.holz(Color(0.2, 0.11, 0.06)), "hoehe": 1.4, "streifen": true}
 		"bad", "gang_bad":
 			return {"wand": Stoffe.beton(Color(0.5, 0.5, 0.48), 0.5, 0.3), "sockel": Stoffe.fliesen(Color(0.8, 0.8, 0.76), 0.3), "hoehe": 2.4, "streifen": false}
 		"privatlabor", "gang_privatlabor":
@@ -439,7 +441,7 @@ func _raum(i: int) -> void:
 		"fliesen":
 			var hell := {"lazarett": Color(0.6, 0.66, 0.6), "grubenwehr": Color(0.46, 0.22, 0.16), "gang_grubenwehr": Color(0.46, 0.22, 0.16),
 				"gang_wehr_wagen": Color(0.46, 0.22, 0.16)}
-			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.4, true)
+			boden = Stoffe.fliesen(hell.get(raum.name, Color(0.66, 0.7, 0.7)), 0.3, true)
 		"werk":
 			boden = _hallenboden(raum, ANSTRICH)
 		"marmor":
@@ -448,7 +450,7 @@ func _raum(i: int) -> void:
 			boden = Stoffe.holz(Color(0.3, 0.18, 0.1), 0.35, 1.2)
 		"teppich":
 			var ton := {"gemaecher": Color(0.2, 0.06, 0.1), "pokerraum": Color(0.05, 0.16, 0.1), "gang_poker": Color(0.05, 0.16, 0.1)}
-			boden = Stoffe.farbe(ton.get(raum.name, Color(0.3, 0.05, 0.06)), 1.0)
+			boden = Stoffe.teppich(ton.get(raum.name, Color(0.3, 0.05, 0.06)))
 		"labor":
 			boden = Stoffe.fliesen(Color(0.1, 0.12, 0.14), 0.6, true)
 		"stahl":
@@ -501,6 +503,22 @@ func _raum(i: int) -> void:
 		sonde.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 		add_child(sonde)
 		_sonden.append(sonde)
+
+
+## Gewölbter Fels in den Felshallen (Felshaut), wenn alles steht: Er weicht zurück, wo etwas an der Wand ist. ab: erstes
+## Kind der Map nach der Raumhülle.
+func _felshaut(ab: int) -> Array[Node]:
+	var dinge := Felshaut.umrisse(get_children().slice(ab))
+	var neu: Array[Node] = []
+	for i in BunkerPlan.RAEUME.size():
+		var raum: Dictionary = BunkerPlan.RAEUME[i]
+		if raum.boden != "kopfstein" and not raum.get("fels", false) or raum.get("kaverne", false) or raum.get("rampe", false):
+			continue
+		var haut := Felshaut.bauen(i, _stil(raum).wand, ebene_von(raum.bereich), dinge)
+		if haut:
+			add_child(haut)
+			neu.append(haut)
+	return neu
 
 
 ## Stahlträger unter der Decke quer über die kürzere Seite, etwa alle 5 m, dazu Eckpfeiler. Gliedert große

@@ -18,7 +18,7 @@ var _unruhe := 0.0                     ## 0 = ruhig, 1 = gleich platzt sie (Kris
 ## ebene = Render-Ebene (auf der Bahn die der Zombies, sonst die des Bereichs), mit_zone = anschießbar.
 func bauen(ebene: int, groesse := 1.0, mit_zone := true) -> Kristallfracht:
 	name = "Kristallfracht"
-	leuchten = Stoffe.leucht(Chorwerk.FARBE, 2.6)
+	leuchten = Stoffe.mit_adern(Stoffe.leucht(Chorwerk.FARBE, 2.6))
 	zuender = Stoffe.leucht(ROT, 3.0)
 	var modell := Requisit.teil("kristallbombe", {"leucht-bombe": leuchten, "leucht-zuender": zuender}, ebene)
 	if modell != null:
