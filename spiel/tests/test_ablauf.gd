@@ -86,6 +86,8 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_raumvorrat_allein()
 	Engine.time_scale = 1.0
+	await teste_riss_allein()
+	Engine.time_scale = 1.0
 	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
@@ -10010,3 +10012,54 @@ func _teste_kampfzeiger(b: Bunker) -> void:
 	w.ausraster = int(alt.ausraster)
 	s.serie = int(alt.serie)
 	pruefe(not zeiger.stand().ausraster_sichtbar, "ohne Mutation auf Stufe IX kein Ring")
+
+
+## Bildeffekt der falschen Tür (kolonie/riss.gd), ohne Map: Ruf im Dunkeln genau einmal, danach unsichtbar; Traum und Ruck.
+func teste_riss_allein() -> void:
+	var stand := Einstellungen.bodycam
+	for ruhig: bool in [false, true]:
+		Einstellungen.bodycam = not ruhig
+		var art := "ruhig" if ruhig else "bewegt"
+		var r := Riss.new()
+		root.add_child(r)
+		pruefe(not r.visible and not r.is_processing() and not r.laeuft and r.layer == 0, "Riss (%s): in Ruhe unsichtbar und ohne Arbeit" % art)
+		var stoff := r._stoff
+		var rufe := []
+		r.kippen(func(): rufe.append([r._phase, stoff.get_shader_parameter("dunkel")]))
+		pruefe(r.laeuft and r.visible and rufe.is_empty(), "Riss (%s): kippen läuft, der Ruf wartet auf das Dunkel" % art)
+		await warte(Kolonieklang.SCHLAG - 0.1)
+		pruefe(rufe.is_empty(), "Riss (%s): vor dem Schlag passiert nichts" % art)
+		await warte_bis(func(): return not rufe.is_empty(), 1.0)
+		pruefe(rufe == [[Riss.SCHWARZ, 1.0]], "Riss (%s): der Ruf kommt, wenn alles schwarz ist (%s)" % [art, rufe])
+		pruefe(await warte_bis(func(): return not r.laeuft, 2.0) and not r.visible and rufe.size() == 1, "Riss (%s): danach offen und unsichtbar, ein einziger Ruf" % art)
+		# zweites Kippen, während das erste zugeht: beide Rufe im selben Dunkel; während es aufgeht: ein eigenes danach
+		var zaehler := [0]
+		var zaehlen := func(): zaehler[0] += 1
+		r.kippen(zaehlen)
+		await warte(0.1)
+		r.kippen(zaehlen)
+		await warte_bis(func(): return r._phase == Riss.AUF, 2.0)
+		pruefe(zaehler[0] == 2, "Riss (%s): zwei Rufe in einem Dunkel (%d)" % [art, zaehler[0]])
+		r.kippen(zaehlen)
+		pruefe(await warte_bis(func(): return zaehler[0] == 3, 3.0), "Riss (%s): ein Ruf beim Aufgehen kommt danach dran" % art)
+		# Ziel des Rufs ist schon weg: Das Auge geht trotzdem auf
+		await warte_bis(func(): return not r.laeuft, 2.0)
+		var weg := Node3D.new()
+		r.kippen(weg.hide)
+		weg.free()
+		pruefe(await warte_bis(func(): return not r.laeuft, 3.0) and not r.visible, "Riss (%s): ein Ruf ins Leere wird übersprungen" % art)
+		r.traum(true)
+		pruefe(r.visible, "Riss (%s): Traum an" % art)
+		await warte(Riss.TRAUM_BLENDE + 0.2)
+		pruefe(is_equal_approx(float(stoff.get_shader_parameter("traum")), 1.0) and r.visible and not r.laeuft, "Riss (%s): Traum ganz da" % art)
+		r.traum(false)
+		pruefe(await warte_bis(func(): return not r.visible, Riss.TRAUM_BLENDE + 1.0) and not r.is_processing(), "Riss (%s): Traum aus, wieder unsichtbar" % art)
+		r.zucken()
+		pruefe(r.visible and await warte_bis(func(): return not r.visible, 1.0), "Riss (%s): der Ruck klingt aus" % art)
+		# mitten im Kippen freigegeben: kein Ruf mehr
+		r.kippen(zaehlen)
+		await warte(0.1)
+		r.queue_free()
+		await warte(1.0)
+		pruefe(zaehler[0] == 3, "Riss (%s): freigegeben ruft er nicht mehr" % art)
+	Einstellungen.bodycam = stand
