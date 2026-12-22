@@ -30,10 +30,13 @@ var _rohr: ShaderMaterial               ## Stoff des Resonators: Stahl wie die W
 var _herz: Node3D
 var _geister_bereit := false
 var _glut: ShaderMaterial               ## der Befall auf der Waffe (Befall.an_waffe), flammt beim Schuss auf
+var _wachstum := -1.0                   ## Aufstieg: 0…1, der Befall frisst sich von der alten Stufe weiter (-1 = steht)
+var _wuchs_alt := 0.0
 var _schuetze: Node3D                   ## Echo II: Geisterbild neben der Waffe, aus dem die Echos kommen
 var _schuetze_stoss := 0.0
 
 const BAUTEILE := "res://assets/resonanz/"   ## Bauteile aus Blender (blender/resonatoren.py), Einheitsgröße
+const WACHSEN := 1.7                    ## Sekunden, die der Befall nach einem Aufstieg weiterwächst
 const KRISTALLE := ["kristall_a", "kristall_b", "kristall_c"]
 
 static var _netze := {}                 ## Name → Netz eines Bauteils (einmal geladen)
@@ -58,6 +61,15 @@ static func glut_entfernen(modell: Node) -> void:
 ## Befall an die Waffe in der Hand (nach einrichten, damit die Geisterbilder des Echos ihn nicht mitnehmen).
 func glut_an(modell: Node3D, skala: float) -> void:
 	_glut = glut_anlegen(modell, art, grad, skala)
+
+
+## Aufstieg: Der Befall steht noch wie auf der alten Stufe und frisst sich weiter, sobald man die Waffe wieder in der Hand hat.
+func wachsen(alt: int) -> void:
+	if _glut == null or alt >= grad:
+		return
+	_wuchs_alt = Befall.WUCHS_WAFFE[clampi(alt, 0, Resonanz.GRADE)]
+	_wachstum = 0.0
+	_glut.set_shader_parameter("wuchs", _wuchs_alt)
 
 
 ## w: die Waffe, quer: halbe Breite des Modells (Meter, im Halter).
@@ -160,7 +172,16 @@ func _process(delta: float) -> void:
 		var p: float = _herzschlag(_zeit) if art == "seelenfaden" else 0.5 + 0.5 * sin(_zeit * 2.4)
 		_rohr.set_shader_parameter("glut", 0.75 + 0.05 * grad + 0.45 * p + 2.2 * _stoss)
 	if _glut:
-		_glut.set_shader_parameter("stoss", _stoss)
+		var drang := 0.0
+		if _wachstum >= 0.0 and _waffe._zieh <= 0.3 and is_visible_in_tree():
+			_wachstum += delta / WACHSEN
+			drang = sin(clampf(_wachstum, 0.0, 1.0) * PI)
+			var neu: float = Befall.WUCHS_WAFFE[grad]   # über das Ziel hinaus und zurück, wie etwas Lebendiges
+			_glut.set_shader_parameter("wuchs", lerpf(_wuchs_alt, neu, ease(clampf(_wachstum, 0.0, 1.0), -2.2)) + 0.07 * drang)
+			if _wachstum >= 1.0:
+				_wachstum = -1.0
+				_glut.set_shader_parameter("wuchs", neu)
+		_glut.set_shader_parameter("stoss", maxf(_stoss, 0.8 * drang))
 	if _licht:
 		var flackern := randf_range(0.6, 1.3) if art == "ueberspannung" else 1.0
 		if art == "seelenfaden":

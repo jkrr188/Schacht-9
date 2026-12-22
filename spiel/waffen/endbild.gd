@@ -117,8 +117,11 @@ var _winkel := 0.0
 var schau: Endbildschau                  ## Licht, Dampf, Funken, Flimmern und eigener Schuss (waffen/endbildschau.gd)
 var _teile: Array[MeshInstance3D] = []
 var _aufbau := -1.0                      ## Sekunden seit Beginn der Aufstiegs-Show (-1 = keine)
+var _schmiede: Array[Dictionary] = []    ## Aufstieg: frisch angesetzte Teile, die noch glühen {netz, stoff, sitzt}
 var _zuendung := 0.0                     ## Kristall zündet am Ende der Show
 
+const ABKUEHLEN := 2.4                   ## … und so lange glüht jedes nach
+const SCHMIEDEGLUT := preload("res://waffen/schmiedeglut.gdshader")
 const AUFBAU_DAUER := 1.35               ## so lange setzen sich die Teile bei einem Aufstieg zusammen
 
 ## Stoffe für alle Endbilder gemeinsam; Kristall, Glut und Töne je Waffe eigen (sie pulsieren mit ihr).
@@ -207,12 +210,48 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 	_stellen(1.0)
 
 
-## Aufstieg auf IV, VII oder X: Die Teile klappen nacheinander aus dem Nichts heran und setzen sich, am Ende zündet
-## der Kristall mit einem Lichtstoß und die Ventile blasen ab.
+## Aufstieg auf IV, VII oder X: Die Teile schlagen nacheinander weißglühend an der Waffe ein, Funken spritzen, dann kühlen sie über Gelb
+## und Rot zu Stahl aus; am Ende zündet der Kristall mit einem Lichtstoß und die Ventile blasen ab.
 func aufbauen() -> void:
 	_aufbau = 0.0
 	_zuendung = 0.0
+	_schmiede.clear()
+	for netz in _teile:
+		var stoff := Effektwerk.eigener_stoff(SCHMIEDEGLUT, {"rauschen": Effektwerk.bild("rauschen"), "hitze": 1.0})
+		_schmiede.append({"netz": netz, "stoff": stoff, "sitzt": -1.0})
+		netz.material_overlay = stoff
 	_zeige_aufbau()
+
+
+## Hitze der frisch angesetzten Teile, und Funken in dem Moment, in dem eins einrastet.
+func _schmieden(delta: float) -> void:
+	if _schmiede.is_empty():
+		return
+	var abstand := (AUFBAU_DAUER - 0.5) / maxi(_teile.size(), 1)
+	var heiss := false
+	for i in _schmiede.size():
+		var e := _schmiede[i]
+		if e.sitzt < 0.0:
+			heiss = true
+			if _aufbau >= 0.0 and _aufbau < i * abstand + 0.2:
+				continue
+			e.sitzt = 0.0
+			var netz: MeshInstance3D = e.netz
+			var welt := get_tree().current_scene if is_inside_tree() else null
+			Effektwerk.funken(welt, netz.global_transform * netz.get_aabb().get_center(), {"menge": 9, "tempo": Vector2(0.35, 1.5), "dauer": 0.5, "laenge": 0.03,
+				"dicke": 0.002, "schwer": 3.5})
+		e.sitzt += delta
+		var hitze := 1.0 - float(e.sitzt) / ABKUEHLEN
+		(e.stoff as ShaderMaterial).set_shader_parameter("hitze", maxf(hitze, 0.0))
+		heiss = heiss or hitze > 0.0
+	if not heiss:
+		_kalt()
+
+
+func _kalt() -> void:
+	for e in _schmiede:
+		(e.netz as MeshInstance3D).material_overlay = null
+	_schmiede.clear()
 
 
 ## Sonderschuss auf X: Nachglühen, Dampf, Funken (das Beben macht Sonderschuss am Spieler).
@@ -318,6 +357,7 @@ func _process(delta: float) -> void:
 			_aufbau = -1.0
 			for k in _teile:
 				k.scale = Vector3(1.0, k.scale.y if _art(k.name) == "balg" else 1.0, 1.0)
+	_schmieden(delta)
 	_zuendung = maxf(_zuendung - delta * 1.2, 0.0)
 	if schau:
 		schau.leben(delta, _zeit, _hitze, besichtigt)

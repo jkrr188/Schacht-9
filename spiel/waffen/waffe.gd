@@ -947,6 +947,8 @@ func _stufe_anwenden(art: String, neu: int) -> void:
 	magazin.inhalt = magazin.groesse
 	munition_auffuellen()
 	_resonanz_zeigen()
+	if _optik and stufe > vorher and (vorher > 0 or in_kammer) and relikt.is_empty():
+		_optik.wachsen(vorher)
 	munition_geaendert.emit(magazin.inhalt, magazin.reserve)
 
 

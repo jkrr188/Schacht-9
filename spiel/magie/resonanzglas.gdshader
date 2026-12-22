@@ -53,9 +53,9 @@ void fragment() {
 	uv *= mix(1.0, 2.6, klar);
 	float r1 = texture(rauschen, uv * 0.23 + lauf).r;
 	float r2 = texture(rauschen, uv * 0.61 - lauf * 1.7 + r1 * 0.12).g;
-	float faden = smoothstep(0.35, 0.95, r1 * 0.6 + r2 * 0.6);
+	float faden = smoothstep(0.42, 0.9, r1 * 0.6 + r2 * 0.6);   // dunkles Glas, darin feine Fäden
 	float tiefe = mix(pow(c, 1.6), 0.25 + 1.1 * faden * faden, klar);
-	float glut = kraft * gang * tiefe * (0.22 + 1.5 * faden * faden) + stoss * tiefe * (0.5 + faden);
+	float glut = kraft * gang * tiefe * (0.08 + 1.5 * faden * faden) + stoss * tiefe * (0.5 + faden);
 	vec3 satt = pow(farbe, vec3(1.35)) * min(1.0, 0.5 / dot(farbe, vec3(0.3, 0.59, 0.11)));   // Grün und Gold wirken sonst greller als Violett und Rot
 	EMISSION = satt * glut * 2.4 + mix(farbe, vec3(1.0), 0.6) * pow(max(glut - 0.5, 0.0), 2.0) * 1.6 + satt * pow(1.0 - c, 4.0) * 0.18 * kraft;
 	ALBEDO = farbe * 0.035;

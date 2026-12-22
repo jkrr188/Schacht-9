@@ -4,7 +4,9 @@ extends SceneTree
 ##   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1700x1000x24" godot --path spiel --rendering-driver vulkan \
 ##       --rendering-method forward_plus --fixed-fps 60 --resolution 960x540 --script res://tests/foto_effekte.gd -- <ordner> liste=singularitaet:10:wirkung [schlüssel=wert …]
 ## liste=art:stufe:was,…  was: wirkung (Effekt an der Gruppe) · treffer (ein Treffer) · tod (Kill, Tod der Resonanz) · schuss (Waffe feuert:
-##            Mündung, Spur, Einschlag) · hand (Waffe in der Hand) · granate · kern (Resonanzkern) · dauer (sechs Schüsse Dauerfeuer) · vitrine, vitrinehieb (alle Waffen nebeneinander)
+##            Mündung, Spur, Einschlag) · hand (Waffe in der Hand) · granate · kern (Resonanzkern) · dauer (sechs Schüsse Dauerfeuer) ·
+##            aufstieg (die Waffe steigt in der Hand auf diese Stufe) · ruestwerk, stimmwerk (Show der Maschine, Schuss des Rüstwerks bei Bild 402)
+##            · vitrine, vitrinehieb (alle Waffen nebeneinander), vitrinesonder
 ##            art „keine“ = Waffe ohne Resonanz
 ## bilder=3,10,24,45 (Foto nach so vielen Bildern zu 1/60 s, nebeneinander auf dem Bogen; spalten=2) · waffe=sturmgewehr (Kennung)
 ## ort=0:1.6:2.4 schau=0:1:-2.4 (eigene Kamera statt der Augen des Spielers) · fov=60 · nah=1 (Kamera dicht an der Gruppe) · zielen=1 · lampe=0 (ohne Kopflampe)
@@ -14,8 +16,10 @@ const BREITE := 9.0
 const TIEFE := 12.0
 const HOEHE := 3.8
 
+const OHNE_ZOMBIES := ["hand", "aufstieg", "ruestwerk", "stimmwerk", "vitrine", "vitrinehieb", "vitrinesonder"]
 var welt: Node3D
 var sp: Spieler
+var maschine: Node3D
 var wahl := {}
 
 
@@ -58,7 +62,7 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 		await process_frame
 	var w := sp.waffe
 	if stufe > 0 and Resonanz.ARTEN.has(art):
-		w.stufe_setzen(art, stufe)
+		w.stufe_setzen(art, stufe - 1 if was in OHNE_ZOMBIES and was != "hand" else stufe)
 	if wahl.has("takt"):
 		w.takt = int(wahl.takt)
 	w.sonder_geladen = wahl.has("geladen")
@@ -77,7 +81,7 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 		kopf.position = Vector3(0.12, 0.14, 0)
 		sp.kamera.add_child(kopf)
 	var zombies: Array[Zombie] = []
-	if was != "hand" and not was.begins_with("vitrine"):
+	if was not in OHNE_ZOMBIES:
 		for i in 5:
 			var ort := Vector3((i - 2) * 1.05, 0, -2.2 + absf(i - 2) * 0.5)
 			if wahl.has("zeile"):
@@ -97,7 +101,17 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 		w.rotation = Vector3.ZERO
 		sp.kamera.fov = w.werte.fov_visier
 	if was.begins_with("vitrine"):
-		_vitrine(was == "vitrinehieb")
+		_vitrine(was)
+	if was in ["ruestwerk", "stimmwerk"]:
+		maschine = Ruestwerk.new() if was == "ruestwerk" else Resonanzkammer.new()
+		welt.add_child(maschine)
+		var bau := Bau.new(welt)
+		bau.ebene = 0xFFFFF
+		if maschine is Ruestwerk:
+			(maschine as Ruestwerk).aufstellen(bau, Vector3(0, 0, -2.2), 0.0, null, 0xFFFFF)
+		else:
+			(maschine as Resonanzkammer).aufstellen(bau, Vector3(0, 0, -2.4), Vector3.BACK, null, 0xFFFFF)
+		maschine.set("strom_da", func() -> bool: return true)
 	var kamera := sp.kamera
 	if wahl.has("ort") or wahl.has("nah"):
 		kamera = Camera3D.new()
@@ -150,8 +164,9 @@ func _eintrag(ordner: String, eintrag: String) -> void:
 
 
 ## Alle Waffen (oder alle Nahkampfwaffen) an einer Tafel, zum Vergleichen der Werkstoffe. Am besten mit ort=0:1.55:0.2 schau=0:1.5:-3 fov=50.
-func _vitrine(hieb: bool) -> void:
-	var liste: Array = Nahkampf.ALLE if hieb else Arsenal.ALLE
+func _vitrine(was: String) -> void:
+	var hieb := was == "vitrinehieb"
+	var liste: Array = Nahkampf.ALLE if hieb else (Arsenal.SONDER if was == "vitrinesonder" else Arsenal.ALLE)
 	var spalten := 3
 	for i in liste.size():
 		var modell: Node3D = Nahkampfmodell.bauen(liste[i], true) if hieb else Waffe.modell_bauen(Arsenal.daten(liste[i]))
@@ -188,7 +203,14 @@ func _bogen(bilder: Array[Image], spalten: int) -> Image:
 func _ausloesen(art: String, stufe: int, was: String, zombies: Array[Zombie]) -> void:
 	var w := sp.waffe
 	var vorne := Vector3(0, 0, -1)
-	if was in ["hand", "dauer", "vitrine", "vitrinehieb"]:
+	match was:
+		"aufstieg":
+			w.stufe_setzen(art, stufe)
+		"ruestwerk":
+			(maschine as Ruestwerk).aufladen(sp, stufe)
+		"stimmwerk":
+			(maschine as Resonanzkammer).aufladen(sp, art, stufe)
+	if was in OHNE_ZOMBIES or was == "dauer":
 		return
 	if was == "schuss":
 		w._abklingen = 0.0

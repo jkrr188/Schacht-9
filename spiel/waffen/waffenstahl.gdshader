@@ -129,8 +129,8 @@ void fragment() {
 			vec2 weg = vec2(ort.x + ort.y * 0.7, ort.z - ort.y * 0.5) * 9.0;
 			float r1 = texture(rauschen, weg * 0.6 + vec2(TIME * 0.21, TIME * 0.05)).r;
 			float r2 = texture(rauschen, weg * 1.7 - vec2(TIME * 0.33, r1 * 0.2)).g;
-			float faden = smoothstep(0.35, 0.95, r1 * 0.6 + r2 * 0.6);
-			float g2 = glut * pow(c, 1.5) * (0.22 + 1.5 * faden * faden);
+			float faden = smoothstep(0.42, 0.9, r1 * 0.6 + r2 * 0.6);   // dunkles Glas, darin feine Fäden
+			float g2 = glut * pow(c, 1.5) * (0.08 + 1.5 * faden * faden);
 			vec3 satt = pow(glut_farbe, vec3(1.35)) * min(1.0, 0.5 / dot(glut_farbe, vec3(0.3, 0.59, 0.11)));
 			EMISSION = satt * g2 * 2.4 + mix(glut_farbe, vec3(1.0), 0.6) * pow(max(g2 - 0.5, 0.0), 2.0) * 1.6 + satt * pow(1.0 - c, 4.0) * 0.12 * glut;
 			farbe = glut_farbe * 0.04;
