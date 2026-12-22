@@ -37,14 +37,15 @@ func bauen(lage: Dictionary, daten: Dictionary, konto: Konto, ebenen: int) -> vo
 	rotation.y = atan2(n.x, n.z)   # lokale z-Achse zeigt aus dem Raum, x läuft entlang der Wand
 	_platte = Node3D.new()
 	add_child(_platte)
-	var stahl := Stoffe.metall(Color(0.33, 0.34, 0.33), 0.5, 0.85)
+	var stahl := Stoffe.metall(Color(0.33, 0.34, 0.33), 0.5, 0.85, false)
 	var dunkel := Stoffe.metall(Color(0.16, 0.16, 0.16), 0.6, 0.8)
+	var rippe := Stoffe.metall(Color(0.16, 0.16, 0.16), 0.6, 0.8, false)   # fährt mit der Platte
 	_teil(_platte, Vector3(0, hoehe / 2.0, 0), Vector3(breite, hoehe, DICKE), stahl, ebenen)
 	# Verstärkungen, Warnstreifen unten, senkrechte Naht
 	for y in [0.9, 2.2]:
-		_teil(_platte, Vector3(0, y, 0), Vector3(breite - 0.1, 0.16, DICKE + 0.06), dunkel, ebenen)
+		_teil(_platte, Vector3(0, y, 0), Vector3(breite - 0.1, 0.16, DICKE + 0.06), rippe, ebenen)
 	_teil(_platte, Vector3(0, 0.25, 0), Vector3(breite, 0.5, DICKE + 0.03), Stoffe.warnstreifen(), ebenen)
-	_teil(_platte, Vector3(0, hoehe / 2.0, 0), Vector3(0.05, hoehe - 0.2, DICKE + 0.02), dunkel, ebenen)
+	_teil(_platte, Vector3(0, hoehe / 2.0, 0), Vector3(0.05, hoehe - 0.2, DICKE + 0.02), rippe, ebenen)
 	# Rahmen auf beiden Seiten der Öffnung
 	for seite in [-1.0, 1.0]:
 		var rahmen_z: float = seite * (DICKE / 2.0 + 0.09)

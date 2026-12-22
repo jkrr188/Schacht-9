@@ -25,8 +25,13 @@ static var _huelsen_material: StandardMaterial3D
 static var _huelsen_mesh: CylinderMesh
 
 
-## Einschussloch, Funken und Staub an einer Wand oder am Boden.
-static func einschlag(welt: Node, punkt: Vector3, normale: Vector3) -> void:
+## Einschussloch, Funken und Staub an einer Wand oder am Boden. von: woher die Kugel kam. Vor gewölbtem Fels (nur Bild, die
+## Wand dahinter ist gerade) sitzt das Loch dort, wo sie den Fels trifft.
+static func einschlag(welt: Node, punkt: Vector3, normale: Vector3, von: Vector3) -> void:
+	if welt is Bunker and not (welt as Bunker).fels.is_empty():
+		var neu := Felshaut.treffpunkt((welt as Bunker).fels, punkt, normale, von)
+		punkt = neu[0]
+		normale = neu[1]
 	var loch := Decal.new()
 	loch.texture_albedo = _loch()
 	loch.texture_emission = _glut()   # frisch glüht der Rand und kühlt ab

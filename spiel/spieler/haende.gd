@@ -160,7 +160,7 @@ func einrichten(mass: Dictionary, lang: bool, magazin := Vector3.INF, ebene := 2
 		_patrone = MeshInstance3D.new()
 		var huelse := BoxMesh.new()
 		huelse.size = Vector3(0.016, 0.016, 0.05)
-		huelse.material = Stoffe.farbe(Color(0.62, 0.1, 0.08), 0.55)
+		huelse.material = Stoffe.farbe(Color(0.62, 0.1, 0.08), 0.55, false)
 		_patrone.mesh = huelse
 		_patrone.position = Vector3(0.0, 0.03, -0.045)
 		_patrone.layers = ebene
@@ -462,8 +462,8 @@ func _module_anbauen() -> void:
 					platte.emission_energy_multiplier = 0.0
 					_platten.append(platte)
 					_kasten(teil, Vector3(0.094, 0.02, 0.22), Vector3(0, 0.05, 0.21), platte, _ebene)
-					_kasten(teil, Vector3(0.096, 0.022, 0.016), Vector3(0, 0.052, 0.105), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), _ebene)
-					_kasten(teil, Vector3(0.096, 0.022, 0.016), Vector3(0, 0.052, 0.315), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6), _ebene)
+					_kasten(teil, Vector3(0.096, 0.022, 0.016), Vector3(0, 0.052, 0.105), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6, false), _ebene)
+					_kasten(teil, Vector3(0.096, 0.022, 0.016), Vector3(0, 0.052, 0.315), Stoffe.farbe(Color(0.85, 0.62, 0.1), 0.6, false), _ebene)
 					for x in [-0.036, 0.036]:
 						for z in [0.14, 0.28]:
 							_kasten(teil, Vector3(0.01, 0.008, 0.01), Vector3(x, 0.062, z), stahl, _ebene)
@@ -486,11 +486,11 @@ func _module_anbauen() -> void:
 				_kasten(teil, Vector3(0.088, 0.094, 0.016), Vector3(0, 0, 0.185), dunkel, _ebene)
 				for z in [0.165, 0.205]:
 					_kasten(teil, Vector3(0.022, 0.05, 0.03), Vector3(0.05, -0.005, z), stahl, _ebene)
-					_kasten(teil, Vector3(0.024, 0.006, 0.032), Vector3(0.05, 0.022, z), Stoffe.farbe(Color(0.6, 0.1, 0.06), 0.6), _ebene)
+					_kasten(teil, Vector3(0.024, 0.006, 0.032), Vector3(0.05, 0.022, z), Stoffe.farbe(Color(0.6, 0.1, 0.06), 0.6, false), _ebene)
 			"leisesohlen":   # Dämpfpolster an den Fingern
 				for halter: Node3D in [_module_l, _module_r]:
 					var teil := _teil(halter, id)
-					_kasten(teil, Vector3(0.074, 0.012, 0.03), Vector3(0, -0.07, -0.03), Stoffe.farbe(Color(0.3, 0.36, 0.42), 0.95), _ebene)
+					_kasten(teil, Vector3(0.074, 0.012, 0.03), Vector3(0, -0.07, -0.03), Stoffe.farbe(Color(0.3, 0.36, 0.42), 0.95, false), _ebene)
 					_kasten(teil, Vector3(0.03, 0.006, 0.006), Vector3(0, -0.077, -0.03), Stoffe.leucht(farbe, 0.8), _ebene)
 			"injektor":   # Spritze auf dem linken Unterarm: Füllung leuchtet, der Kolben steht am Füllstand und pumpt beim Stich
 				var teil := _teil(_module_l, id)
@@ -511,7 +511,7 @@ func _module_anbauen() -> void:
 				_fuellstand = 1.0 if anzug.injektor_bereit else 0.0
 			"rueckenhalfter":   # Riemen des Halfters über dem rechten Ärmel
 				var teil := _teil(_module_r, id)
-				_kasten(teil, Vector3(0.086, 0.092, 0.034), Vector3(0, 0, 0.47), Stoffe.farbe(Color(0.3, 0.17, 0.08), 0.7), _ebene)
+				_kasten(teil, Vector3(0.086, 0.092, 0.034), Vector3(0, 0, 0.47), Stoffe.farbe(Color(0.3, 0.17, 0.08), 0.7, false), _ebene)
 				_kasten(teil, Vector3(0.032, 0.01, 0.026), Vector3(0, 0.05, 0.47), stahl, _ebene)
 	# Armbandrechner am linken Handgelenk: ein Leuchtpunkt je Modul in seiner Farbe
 	var rechner := _teil(_module_l, "rechner")
@@ -650,7 +650,7 @@ func _kristalladern() -> void:
 func _kuppelgeber() -> void:
 	var teil := _teil(_module_r, "kuppelgeber")
 	var gehaeuse := Werkstoffe.stoff("platte", Color(0.16, 0.18, 0.2), DICHTE, 0.6, 0.5)
-	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9)
+	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9, false)
 	_kuppel_glut = Stoffe.leucht(Schildkuppel.FARBE, 1.5)
 	_kasten(teil, Vector3(0.06, 0.016, 0.07), Vector3(-0.004, 0.058, 0.07), gehaeuse, _ebene)
 	_kasten(teil, Vector3(0.034, 0.012, 0.034), Vector3(-0.004, 0.07, 0.07), kupfer, _ebene)
@@ -664,7 +664,7 @@ func _kuppelgeber() -> void:
 func _schubduesen() -> void:
 	var stahl := Werkstoffe.stoff("platte", Color(0.17, 0.18, 0.2), DICHTE, 0.75, 0.38)
 	var dunkel := Werkstoffe.stoff("gummi", Color(0.05, 0.055, 0.06), DICHTE)
-	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9)
+	var kupfer := Stoffe.metall(Color(0.6, 0.36, 0.2), 0.4, 0.9, false)
 	_duesen_glut = Stoffe.leucht(Marks.FARBE, 1.5)
 	var flamme := StandardMaterial3D.new()
 	flamme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -707,8 +707,8 @@ func _schildgeber() -> void:
 ## gefasst, der in der Farbe seines Zweigs glüht (zwei Reihen zu sechs).
 func _meisterzeichen() -> void:
 	var teil := _teil(_module_l, "meister")
-	var leder := Stoffe.farbe(Color(0.16, 0.09, 0.05), 0.7)
-	var messing := Stoffe.farbe(Color(0.72, 0.54, 0.24), 0.45)
+	var leder := Stoffe.farbe(Color(0.16, 0.09, 0.05), 0.7, false)
+	var messing := Stoffe.farbe(Color(0.72, 0.54, 0.24), 0.45, false)
 	_kasten(teil, Vector3(0.096, 0.1, 0.1), Vector3(0, 0, 0.19), leder, _ebene)
 	for z in [0.138, 0.242]:
 		_kasten(teil, Vector3(0.1, 0.104, 0.008), Vector3(0, 0, z), messing, _ebene)
@@ -771,7 +771,7 @@ func _spritzt() -> void:
 
 func _armuhr() -> void:
 	var basis := _teil(_module_l,"chronometer")
-	var stahl := Stoffe.metall(Color("40484a"),0.48,0.68)
+	var stahl := Stoffe.metall(Color("40484a"),0.48,0.68, false)
 	_kasten(basis,Vector3(0.108,0.108,0.071),Vector3(0,0,0.183),stahl,_ebene)
 	_kasten(basis,Vector3(0.077,0.012,0.055),Vector3(0,0.058,0.183),Stoffe.dunkel(),_ebene)
 	_uhr = Label3D.new()

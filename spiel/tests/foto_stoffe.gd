@@ -19,7 +19,8 @@ func _muster() -> Dictionary:
 		"fliesen": Stoffe.fliesen(Color(0.6, 0.62, 0.58), 0.25), "schach": Stoffe.schachbrett(Color(0.6, 0.58, 0.52), Color(0.12, 0.12, 0.12), 0.6),
 		"terrazzo": Stoffe.terrazzo(Color(0.45, 0.42, 0.38)), "linoleum": Stoffe.linoleum(Color(0.3, 0.36, 0.3)), "lochplatte": Stoffe.lochplatte(Color(0.6, 0.57, 0.5)),
 		"dielen": Stoffe.dielen(Color(0.3, 0.22, 0.15)), "parkett": Stoffe.holz(Color(0.3, 0.19, 0.11), 0.5, 1.4), "holz": Stoffe.holz(Color(0.28, 0.17, 0.1)),
-		"taefelung": Stoffe.taefelung(Color(0.27, 0.16, 0.1)), "paneel": Stoffe.paneel(Color(0.3, 0.33, 0.34)), "riffel": Stoffe.riffelblech(Color(0.3, 0.3, 0.3)),
+		"taefelung": Stoffe.taefelung(Color(0.27, 0.16, 0.1)), "paneel": Stoffe.paneel(Color(0.3, 0.33, 0.34)), "riffelblech": Stoffe.riffelblech(Color(0.3, 0.3, 0.3)),
+		"tapete": Stoffe.tapete(Color(0.3, 0.1, 0.1)), "teppich": Stoffe.teppich(Color(0.3, 0.05, 0.06)),
 		"wellblech": Stoffe.wellblech(), "farbe": Stoffe.farbe(Color(0.3, 0.36, 0.3)), "lack": Stoffe.farbe(Color(0.45, 0.12, 0.09), 0.4),
 		"metall": Stoffe.metall(Color(0.3, 0.3, 0.31)), "stahl": Stoffe.metall(Color(0.35, 0.33, 0.3), 0.55),
 	}
@@ -28,6 +29,10 @@ func _muster() -> Dictionary:
 func _lauf() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or args[0].contains("="):
+		print("Aufruf: … -- <ordner> [stoffe=ziegel,beton] [requisit=schrank]")
+		quit(1)
+		return
 	var ordner := args[0]
 	var wahl := PackedStringArray()
 	var requisiten := PackedStringArray(["werkbank"])
@@ -38,6 +43,11 @@ func _lauf() -> void:
 			requisiten = a.get_slice("=", 1).split(",")
 	DirAccess.make_dir_recursive_absolute(ordner)
 	var muster := _muster()
+	for name in wahl:
+		if not muster.has(name):
+			print("Unbekannter Stoff „%s“. Es gibt: %s" % [name, ", ".join(muster.keys())])
+			quit(1)
+			return
 	var raum := Node3D.new()
 	root.add_child(raum)
 	var teile: Array[MeshInstance3D] = []

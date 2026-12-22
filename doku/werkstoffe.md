@@ -25,7 +25,12 @@ wie sie war: Der Code nennt den Grundton, das Foto wird darauf getönt.
 
 ## Räume
 
-- `Felshaut` wölbt den Fels vor den geraden Wänden und Decken der Felshallen (Kolonie: Boden `kopfstein`; Grube: `fels = true`). Nur Bild.
+- `Felshaut` wölbt den Fels vor den geraden Wänden und Decken der Felshallen (Kolonie: Boden `kopfstein`; Grube: `fels = true`). Nur Bild. Einschläge
+  setzt `Felshaut.treffpunkt` auf den sichtbaren Fels (`Bunker.fels`). Der Knoten steht auf der Bodenhöhe des Raums, sonst ordnet ihn
+  der Raumschlaf auf einer geteilten Render-Ebene dem falschen Bereich zu und er bleibt unsichtbar.
+- Was sich bewegt (Hände, Förderkorb, Tore, Drohne), nimmt `Stoffe.farbe`/`metall` mit `welt = false`: Die Spuren kleben dann am Teil.
+- Dreck am Wandfuß rechnet ab dem Boden der Etage. Räume mit eigenem Boden oder über 12 m Höhe setzen `Stoffe.boden` um ihre
+  Stoffe herum (`Stoffe.boden_von`, macht `Bunker._ready` für alle Räume selbst).
   Unten höchstens 15 cm, oben ein Gewölbe. Vor allem, was an der Wand steht oder hängt, weicht er von selbst zurück, darum baut ihn
   `Bunker._ready` erst nach der Einrichtung.
 - `Spuren` streut Risse, Schimmel, Wasserränder, Ruß und altes Blut als `Decal` (Mengen je Raumart in `Spuren.mengen`). Der Raum

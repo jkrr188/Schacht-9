@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 				_ignorieren.append(treffer.rid)
 				continue
 			if antwort == 0:
-				Effekte.einschlag(get_parent(), treffer.position, treffer.normal)
+				Effekte.einschlag(get_parent(), treffer.position, treffer.normal, treffer.position - _richtung * 6.0)
 			global_position = treffer.position - _richtung * 0.3
 			_ende()
 			return
