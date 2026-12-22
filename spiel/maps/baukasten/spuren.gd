@@ -32,35 +32,43 @@ static func mengen(raum: Dictionary) -> Array:
 	return ZECHE if raum.etage == 1 else GRUBE
 
 
-## Alle Räume. ebene_von: Render-Ebene eines Bereichs. Gibt die neuen Knoten zurück (sie schlafen mit ihrem Raum).
+## Alle Räume bis auf die Bauplätze der Kolonie (deren Räume bestreut der Umbau einzeln). ebene_von: Render-Ebene eines
+## Bereichs. Gibt die neuen Knoten zurück (sie schlafen mit ihrem Raum).
 static func streuen(welt: Node3D, ebene_von: Callable) -> Array[Node]:
 	var neu: Array[Node] = []
 	for i in BunkerPlan.RAEUME.size():
-		var raum: Dictionary = BunkerPlan.RAEUME[i]
-		var z := RandomNumberGenerator.new()
-		z.seed = hash(String(raum.name) + String(raum.get("variante", "")))
-		var n := mengen(raum)
-		var ebene: int = ebene_von.call(raum.bereich)
-		var h: float = raum.hoehe
-		for k in int(n[0]):
-			_dazu(welt, neu, _an_wand(i, z, "spur_riss", z.randf_range(1.4, 2.4), z.randf_range(minf(1.6, h - 1.2), h - 0.9)), ebene)
-		for k in int(n[1]):   # Schimmel sitzt unter der Decke und in den Ecken
-			_dazu(welt, neu, _an_wand(i, z, "spur_schimmel", z.randf_range(1.2, 2.2), h - z.randf_range(0.5, 1.0), 0.12), ebene)
-		for k in int(n[2]):
-			_dazu(welt, neu, _an_wand(i, z, "spur_wasser", z.randf_range(1.2, 2.4), h - z.randf_range(0.4, 1.1)) if k % 2 == 0
-				else _liegend(raum, z, "spur_wasser", z.randf_range(1.5, 3.0), true), ebene)
-		for k in int(n[3]):
-			_dazu(welt, neu, _an_wand(i, z, "spur_russ", z.randf_range(1.2, 2.0), z.randf_range(1.6, 2.6)), ebene)
-		for k in int(n[4]):
-			match k % 4:
-				0:
-					_dazu(welt, neu, _an_wand(i, z, "spur_spritzer", z.randf_range(1.1, 1.8), z.randf_range(1.0, 1.5)), ebene)
-				1:
-					_dazu(welt, neu, _liegend(raum, z, "spur_schleif", z.randf_range(1.6, 2.6)), ebene)
-				2:
-					_dazu(welt, neu, _an_wand(i, z, "spur_hand", z.randf_range(0.42, 0.5), z.randf_range(0.8, 1.45)), ebene)
-				3:
-					_dazu(welt, neu, _liegend(raum, z, "spur_lache", z.randf_range(1.0, 1.8)), ebene)
+		if not BunkerPlan.RAEUME[i].has("variante"):
+			neu.append_array(im_raum(welt, i, ebene_von.call(BunkerPlan.RAEUME[i].bereich)))
+	return neu
+
+
+## Die Spuren von Raum i des Plans.
+static func im_raum(welt: Node3D, i: int, ebene: int) -> Array[Node]:
+	var neu: Array[Node] = []
+	var raum: Dictionary = BunkerPlan.RAEUME[i]
+	var z := RandomNumberGenerator.new()
+	z.seed = hash(String(raum.name) + String(raum.get("variante", "")))
+	var n := mengen(raum)
+	var h: float = raum.hoehe
+	for k in int(n[0]):
+		_dazu(welt, neu, _an_wand(i, z, "spur_riss", z.randf_range(1.4, 2.4), z.randf_range(minf(1.6, h - 1.2), h - 0.9)), ebene)
+	for k in int(n[1]):   # Schimmel sitzt unter der Decke und in den Ecken
+		_dazu(welt, neu, _an_wand(i, z, "spur_schimmel", z.randf_range(1.2, 2.2), h - z.randf_range(0.5, 1.0), 0.12), ebene)
+	for k in int(n[2]):
+		_dazu(welt, neu, _an_wand(i, z, "spur_wasser", z.randf_range(1.2, 2.4), h - z.randf_range(0.4, 1.1)) if k % 2 == 0
+			else _liegend(raum, z, "spur_wasser", z.randf_range(1.5, 3.0), true), ebene)
+	for k in int(n[3]):
+		_dazu(welt, neu, _an_wand(i, z, "spur_russ", z.randf_range(1.2, 2.0), z.randf_range(1.6, 2.6)), ebene)
+	for k in int(n[4]):
+		match k % 4:
+			0:
+				_dazu(welt, neu, _an_wand(i, z, "spur_spritzer", z.randf_range(1.1, 1.8), z.randf_range(1.0, 1.5)), ebene)
+			1:
+				_dazu(welt, neu, _liegend(raum, z, "spur_schleif", z.randf_range(1.6, 2.6)), ebene)
+			2:
+				_dazu(welt, neu, _an_wand(i, z, "spur_hand", z.randf_range(0.42, 0.5), z.randf_range(0.8, 1.45)), ebene)
+			3:
+				_dazu(welt, neu, _liegend(raum, z, "spur_lache", z.randf_range(1.0, 1.8)), ebene)
 	return neu
 
 

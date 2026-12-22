@@ -38,6 +38,7 @@ var boss: Zombie               ## der Boss der laufenden (oder letzten) Bosswell
 var endkampf := false          ## die Mutterader kämpft (quest/questwerk.gd): keine neuen Wellen, Musik in der Boss-Schicht
 var bosswellen_an := true      ## der Run hat seine eigenen Bosse (RunRegie)
 var halt := false              ## Stellschraube: die Pause läuft nicht ab (Schichtwechsel der Kolonie)
+var umgeleitet := false        ## Stellschraube: Der Nachschub kommt gerade woanders her (falscher Raum der Kolonie, traum_zombie)
 var pause_faktor := 1.0        ## Stellschraube: Länge der Wellenpause
 
 var _pause := Wellen.PAUSE_ERSTE
@@ -85,7 +86,7 @@ func _physics_process(delta: float) -> void:
 		if _boss_in < 0.0 and not boss_rufen(_boss_art):
 			_boss_in = 0.5   # gerade kein Einstieg frei: gleich noch mal
 	_helfer_schicken(delta)
-	if zu_spawnen > 0 and _bis_naechster <= 0.0 and lebend.size() < Wellen.max_gleichzeitig(stufe, welle):
+	if zu_spawnen > 0 and not umgeleitet and _bis_naechster <= 0.0 and lebend.size() < Wellen.max_gleichzeitig(stufe, welle):
 		if _spawne():
 			zu_spawnen -= 1
 			_bis_naechster = Wellen.abstand(welle) * _zufall.randf_range(0.7, 1.3)
@@ -95,7 +96,7 @@ func _physics_process(delta: float) -> void:
 	if _pruef_zeit <= 0.0:
 		_pruef_zeit = 1.0
 		_nachzuegler_pruefen()
-	if zu_spawnen == 0 and lebend.is_empty() and _boss_in < 0.0 and _helferliste.is_empty():
+	if zu_spawnen == 0 and not umgeleitet and lebend.is_empty() and _boss_in < 0.0 and _helferliste.is_empty():
 		laeuft = false
 		_pause = Wellen.PAUSE * pause_faktor
 		welle_endet.emit(welle)
@@ -158,9 +159,10 @@ func waehle_einstieg(spieler_ort: Vector3, jetzt: float) -> Einstieg:
 
 
 ## art: Spezialgegner, der auf jeden Fall kommen soll (Bosswelle im Run); leer = wie die Welle es würfelt.
-func _spawne(art := "") -> bool:
+## ueber: dieser Einstieg statt eines gewählten (traum_zombie).
+func _spawne(art := "", ueber: Einstieg = null) -> bool:
 	var jetzt := Time.get_ticks_msec() / 1000.0
-	var e := waehle_einstieg(bunker.spieler.global_position, jetzt)
+	var e := ueber if ueber else waehle_einstieg(bunker.spieler.global_position, jetzt)
 	if e == null:
 		return false
 	e.frei_ab = jetzt + EINSTIEG_PAUSE
@@ -172,7 +174,7 @@ func _spawne(art := "") -> bool:
 		art = "horcher" if zu_spawnen % 2 == 0 else "schreier"
 	var werte := {
 		"sorte": ZombieKoerper.zufall_etage(_zufall, etage),
-		"verwest": etage == 0,   # die Belegschaft der Kristallgrube ist verwest und zerfetzt
+		"verwest": etage == 0 or ueber != null,   # die Belegschaft der Kristallgrube ist verwest und zerfetzt
 		"leben": Wellen.leben(welle, stufe),
 		"tempo": Wellen.tempo(gangart, _zufall.randf(), welle),
 		"gang": gangart,
@@ -212,6 +214,13 @@ func _spawne(art := "") -> bool:
 		_gesehen[art] = true
 		spezial_erscheint.emit(art)
 	return true
+
+
+## Falscher Raum der Kolonie (kolonie/umbau.gd): ein Zombie der Welle kommt aus e statt aus einem Einstieg der Map. Ist
+## der Nachschub der Welle schon aufgebraucht, kommt er obendrauf.
+func traum_zombie(e: Einstieg) -> void:
+	if _spawne("", e):
+		zu_spawnen = maxi(zu_spawnen - 1, 0)
 
 
 ## Werte eines neuen Zombies, bevor er entsteht: Andere Modi passen sie hier an (Geisterregie: leiser, gefährlicher).

@@ -85,7 +85,7 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   `sprache/englisch.gd`; Godots TranslationServer übersetzt Labels, Knöpfe und Schilder von selbst (`sprache/sprache.gd`).
   Fehlt ein Eintrag, bleibt der Text deutsch; `test_ablauf` sucht im englischen Menü, HUD und Bunker nach deutschen Resten.
 - **Bestwerte und Herausforderungen**: Im Hauptmenü unter „Herausforderungen“ (`ui/bestenseite.gd`) stehen die Bestwerte
-  je Map und Modus (Bunker Wellen, Run, Zombie-Grube, insgesamt) und 17 Herausforderungen mit Fortschrittsbalken.
+  je Map und Modus (Wellen in Kolonie und Bunker zusammen, Run, Zombie-Grube, insgesamt) und 17 Herausforderungen mit Fortschrittsbalken.
   Wer eine schafft, bekommt einmalig Kernsplitter für den Skilltree und oft eine Tarnung (18 Stück: Werklack, Reaktorgrün, zehn realistische und sechs in Pixel-Art; wählbar auf der Seite
   und im Waffeneditor; im freien Modus sind alle frei). Das Endbild im Bunker nennt neue Bestwerte und geschaffte Herausforderungen, in der Grube werden sie
   angesagt. Logik und Liste: `herausforderungen/herausforderungen.gd` (neue Herausforderung = ein Eintrag in `LISTE`).
@@ -380,8 +380,9 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   manchmal weit vorn im Dunkeln der **Schemen**, der verschwindet, sobald man ihn anleuchtet. Zombies rufen kaum,
   schlagen härter und sind etwas schneller; die Musik bleibt unheimlich (Ruhe und Lauern, Hetze nur beim Boss).
   Kernsplitter gibt es 50 % mehr. Code in `modi/geisterschicht/`.
-- **Hauptmenü** beim Start: Bunker, Run, Geisterschicht, Zombie-Grube oder Schießstand wählen, dazu die Schwierigkeit der Wellen. Rechts steht
-  ein Blockmann und zeigt, was einen erwartet. F3 führt aus jeder Map zurück ins Menü.
+- **Hauptmenü** beim Start: Groß ganz oben steht der Hauptmodus **Zechenkolonie** ([`doku/kolonie.md`](doku/kolonie.md)), darunter Bunker
+  klassisch, Run, Geisterschicht, Zombie-Grube und Schießstand, dazu die Schwierigkeit der Wellen. Rechts steht ein Blockmann und
+  zeigt, was einen erwartet. In kleinen Fenstern wird die Spalte als Ganzes kleiner. F3 führt aus jeder Map zurück ins Menü.
 - **Zombie-Grube** zum Spaß, ohne Körperkontakt: Man steht auf einer Galerie und einem Steg mit Kanzel über einer vier Meter
   tiefen Grube. Unten kommen ohne Ende harmlose Zombies aus Rohren und Gittern, bleiben ein paar Meter vor einem stehen
   und greifen ins Leere. Munition geht nie aus; Punkte, Kills, Trefferquote und eine Kopfschuss-Serie (bis ×5) zählen mit.
@@ -530,7 +531,7 @@ spiel/
 ├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil und Glut an der Waffe (resonanzoptik.gd, resonanzglut.gdshader), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
-├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Tastenbelegung tastenmenue.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
+├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd) und der Tür des Hauptmodus (menuetuer.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Tastenbelegung tastenmenue.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd)
 ├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
 ├── klang/                Klänge (prozedural, gebackene Schüsse, Zombie-Stimmen und Klänge der Resonanzkammer (kammerklang.gd) in klang/gebacken/, Hall je Raum, Atmo), Soundtrack (musikstueck.gd, instrumente.gd, Spannung und Autoload Tonspur in musik.gd)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props

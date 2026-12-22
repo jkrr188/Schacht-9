@@ -1,7 +1,8 @@
 class_name Hauptmenue
 extends Control
-## Hauptmenü: Map wählen (Bunker mit Wellen, Run durch den Bunker, Zombie-Grube zum Spaß, Schießstand zum Üben),
-## Schwierigkeit, Startwaffe, Nahkampfwaffe und Beenden. Bunker und Run laden dieselbe Map, der Eintrag setzt Steuerung.modus.
+## Hauptmenü: Map wählen (Zechenkolonie als Hauptmodus, der alte Bunker mit Wellen, Run durch den Bunker, Zombie-Grube
+## zum Spaß, Schießstand zum Üben), Schwierigkeit, Startwaffe, Nahkampfwaffe und Beenden. Bunker und Run laden dieselbe
+## Map, der Eintrag setzt Steuerung.modus. Der Eintrag mit „haupt“ steht groß oben (Türkis, Türbild ui/menuetuer.gd).
 ## „Anpassen“ öffnet den Waffeneditor (ui/waffeneditor.gd); oben rechts schaltet man zwischen „Frei“ (Startwaffe mit
 ## Aufsätzen und Resonanz aus dem Editor) und „Normal“ (nackte Startwaffe).
 ## Dahinter liegt eine 3D-Bühne (ui/menue_buehne.gd): ein Bunkergang, rechts steht ein Blockmann unter einer Lampe
@@ -11,9 +12,9 @@ extends Control
 ## der Maus, Staub im Lichtkegel, die Lampe flackert ab und zu, leise Bunker-Atmo, Klicks beim Wählen, Abblende zur Map.
 
 const EINTRAEGE := [
-	{"titel": "Bunker", "text": "Wellen überleben, Schotte kaufen, den Strom einschalten", "pfad": Steuerung.BUNKER, "animation": "Walk"},
-	{"titel": "Zechenkolonie", "text": "Neu: Wellen in der Kolonie unter Tage – Straße, Kneipe, Kino, Bajos Börse", "pfad": Steuerung.KOLONIE,
-		"animation": "Walk"},
+	{"titel": "Zechenkolonie", "text": "Dieselbe Tür, ein anderer Raum: Die Kolonie baut sich um, während du kämpfst",
+		"pfad": Steuerung.KOLONIE, "animation": "Walk", "haupt": true},
+	{"titel": "Bunker klassisch", "text": "Wellen überleben, Schotte kaufen, den Strom einschalten", "pfad": Steuerung.BUNKER, "animation": "Walk"},
 	{"titel": "Run", "text": "Von der Brecherhalle bis zur Chefetage: Proben bergen, Reaktorwesen besiegen, Schacht 9 versiegeln", "pfad": Steuerung.BUNKER,
 		"modus": Steuerung.RUN, "animation": "Run"},
 	{"titel": "Geisterschicht", "text": "Gruselmodus: kein Licht, nur deine Kopflampe – und die sehen sie auch", "pfad": Steuerung.BUNKER,
@@ -23,6 +24,7 @@ const EINTRAEGE := [
 ]
 const KNOCHEN := UiStil.KNOCHEN
 const AKZENT := UiStil.AKZENT
+const KOLONIE_FARBE := Color(0.27, 0.92, 0.85)   ## Türkis von Schacht 09: gehört im Menü nur dem Hauptmodus
 ## Schleier über der 3D-Bühne: links dunkel, damit die Schrift gut lesbar bleibt, dazu Nebelschwaden, Vignette,
 ## ein Hauch Rot von unten und feines Filmkorn.
 const GRUND_SHADER := """
@@ -116,6 +118,8 @@ func _ready() -> void:
 	_sprach_schalter()
 	_klang()
 	_auftritt()
+	resized.connect(_einpassen)
+	_einpassen()
 	eintraege[0].grab_focus.call_deferred()
 
 
@@ -131,6 +135,16 @@ func _hintergrund() -> void:
 	add_child(grund)
 
 
+## Die Spalte braucht rund 1200 Zeilen. In kleineren Fenstern wird sie als Ganzes kleiner, damit alles sichtbar bleibt.
+func _einpassen() -> void:
+	if _rand == null or size.y <= 0.0:
+		return
+	var k := minf(1.0, minf(size.y / _rand.get_combined_minimum_size().y, size.x / 1920.0))
+	_rand.scale = Vector2(k, k)
+	_rand.anchor_right = 0.55 / k
+	_rand.anchor_bottom = 1.0 / k
+
+
 ## Linke Spalte: Titel, Maps, Schwierigkeit, Beenden.
 func _spalte() -> void:
 	var rand := MarginContainer.new()
@@ -143,7 +157,7 @@ func _spalte() -> void:
 	_rand = rand
 	var spalte := VBoxContainer.new()
 	spalte.alignment = BoxContainer.ALIGNMENT_CENTER
-	spalte.add_theme_constant_override("separation", 9)
+	spalte.add_theme_constant_override("separation", 7)
 	rand.add_child(spalte)
 	var kopf := _text("SPERRGEBIET  ·  EBENE −9", 15, Color(AKZENT, 0.95))
 	kopf.add_theme_font_override("font", _gesperrt(6, 0.3))
@@ -162,7 +176,7 @@ func _spalte() -> void:
 	spalte.add_child(_verlauf(Vector2(520, 2), AKZENT))
 	spalte.add_child(_abstand(18))
 	for e in EINTRAEGE:
-		var knopf := _eintrag(e.titel, e.text, eintraege.size() + 1)
+		var knopf := _eintrag(e.titel, e.text, eintraege.size() + 1, e.get("haupt", false))
 		var pfad: String = e.pfad
 		var animation: String = e.animation
 		var modus: String = e.get("modus", Steuerung.WELLEN)
@@ -172,7 +186,7 @@ func _spalte() -> void:
 		spalte.add_child(knopf)
 		eintraege.append(knopf)
 	spalte.add_child(_abstand(12))
-	spalte.add_child(_text("Schwierigkeit im Bunker und im Run", 18, Color(KNOCHEN, 0.55)))
+	spalte.add_child(_text("Schwierigkeit in Kolonie, Bunker und Run", 18, Color(KNOCHEN, 0.55)))
 	var reihe := HBoxContainer.new()
 	reihe.add_theme_constant_override("separation", 10)
 	spalte.add_child(reihe)
@@ -186,7 +200,7 @@ func _spalte() -> void:
 		reihe.add_child(b)
 		stufen.append(b)
 	spalte.add_child(_abstand(4))
-	spalte.add_child(_text("Startwaffe (alle wählbar; weitere gibt es im Bunker an den Wänden)", 18, Color(KNOCHEN, 0.55)))
+	spalte.add_child(_text("Startwaffe (alle wählbar; weitere hängen unter Tage an den Wänden)", 18, Color(KNOCHEN, 0.55)))
 	var waffen_reihe := HBoxContainer.new()
 	waffen_reihe.add_theme_constant_override("separation", 10)
 	spalte.add_child(waffen_reihe)
@@ -292,7 +306,7 @@ func _startwaffe_zeigen() -> void:
 		_ausruestung_text.text = tr("Frei: ") + Ausruestung.zusammenfassung(Steuerung.ausruestung_von(Steuerung.startwaffe)) \
 			+ tr(" · %d Punkte zum Start") % Konto.START_FREI
 	else:
-		_ausruestung_text.text = "Normal: nackte Waffe, Aufsätze und Resonanz gibt es im Bunker"
+		_ausruestung_text.text = "Normal: nackte Waffe, Aufsätze und Resonanz gibt es unter Tage"
 
 
 ## Waffeneditor über dem Menü öffnen (der Schalter oben rechts bleibt sichtbar).
@@ -433,45 +447,74 @@ func _tasten_zeigen() -> void:
 
 
 ## Ein Map-Eintrag: Nummer, großer Name, darunter eine Zeile, worum es geht. Mit Fokus wird ein roter Verlauf
-## hell, der Balken links breiter und der Text gleitet ein Stück nach rechts.
-func _eintrag(titel: String, text: String, nummer: int) -> Button:
-	var knopf := _knopf("", 30, Vector2(620, 68))   # fünf Einträge passen in 1080 Zeilen
-	var leer := _kasten(Color(0.03, 0.035, 0.04, 0.35), Color(0, 0, 0, 0))
-	leer.border_width_left = 0
+## hell, der Balken links breiter und der Text gleitet ein Stück nach rechts. Der Hauptmodus (haupt) ist höher und breiter,
+## leuchtet türkis, trägt eine Zeile über dem Namen und rechts die Tür, hinter der jedes Mal ein anderer Raum steht.
+func _eintrag(titel: String, text: String, nummer: int, haupt := false) -> Button:
+	var farbe := KOLONIE_FARBE if haupt else AKZENT
+	var knopf := _knopf("", 30, Vector2(960, 132) if haupt else Vector2(620, 66))
+	var grund := _kasten(Color(0.012, 0.05, 0.052, 0.72) if haupt else Color(0.03, 0.035, 0.04, 0.35), Color(farbe, 0.3 if haupt else 0.0))
+	grund.border_width_left = 0
+	if haupt:
+		grund.border_width_top = 1
+		grund.border_width_bottom = 1
 	for art in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
-		knopf.add_theme_stylebox_override(art, leer if art == "normal" else StyleBoxEmpty.new())
-	var glanz := _verlauf(Vector2.ZERO, Color(FEIN, 0.5))
+		knopf.add_theme_stylebox_override(art, grund if art == "normal" or haupt else StyleBoxEmpty.new())
+	var ruhe := 0.45 if haupt else 0.0         # der Hauptmodus glüht auch ohne Fokus
+	var balken_ruhe := Color(farbe, 0.7) if haupt else Color(1, 1, 1, 0.14)
+	var glanz := _verlauf(Vector2.ZERO, Color(farbe, 0.3) if haupt else Color(FEIN, 0.5))
 	glanz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	glanz.stretch_mode = TextureRect.STRETCH_SCALE
-	glanz.modulate.a = 0.0
+	glanz.modulate.a = ruhe
 	knopf.add_child(glanz)
 	var balken := ColorRect.new()
-	balken.color = Color(1, 1, 1, 0.14)
+	balken.color = balken_ruhe
 	balken.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	balken.offset_right = 2
+	balken.offset_right = 4 if haupt else 2
 	balken.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	knopf.add_child(balken)
-	var zahl := _text("%02d" % nummer, 15, Color(KNOCHEN, 0.35))
+	var zahl := _text("%02d" % nummer, 15, Color(farbe, 0.8) if haupt else Color(KNOCHEN, 0.35))
 	zahl.add_theme_font_override("font", _gesperrt(2))
-	zahl.position = Vector2(24, 14)
+	zahl.position = Vector2(24, 17 if haupt else 12)
 	knopf.add_child(zahl)
 	var inhalt := VBoxContainer.new()
 	inhalt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inhalt.offset_left = 64
 	inhalt.offset_right = -16
 	inhalt.alignment = BoxContainer.ALIGNMENT_CENTER
-	inhalt.add_theme_constant_override("separation", 2)
+	inhalt.add_theme_constant_override("separation", 0 if haupt else -2)
 	inhalt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	knopf.add_child(inhalt)
-	inhalt.add_child(_text(titel, 30, KNOCHEN))
-	inhalt.add_child(_text(text, 18, Color(1, 1, 1, 0.55)))
+	var tuer: Menuetuer = null
+	if haupt:
+		var zeile := _text("HAUPTMODUS", 14, Color(farbe, 0.95))
+		zeile.add_theme_font_override("font", _gesperrt(6, 0.4))
+		inhalt.add_child(zeile)
+		tuer = Menuetuer.new()
+		tuer.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+		tuer.offset_left = -114
+		tuer.offset_right = -20
+		tuer.offset_top = 12
+		tuer.offset_bottom = -12
+		knopf.add_child(tuer)
+		inhalt.offset_right = -134
+	var name_zeile := _text(titel, 48 if haupt else 30, KNOCHEN)
+	if haupt:
+		name_zeile.add_theme_font_override("font", _gesperrt(2, 0.35))
+	inhalt.add_child(name_zeile)
+	var worum := _text(text, 18, Color(1, 1, 1, 0.72 if haupt else 0.55))
+	if haupt:
+		worum.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # läuft nie unter die Tür
+	inhalt.add_child(worum)
 	var weich := func(an: bool) -> void:
 		var t := knopf.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		t.tween_property(glanz, "modulate:a", 1.0 if an else 0.0, 0.22)
-		t.tween_property(balken, "offset_right", 5.0 if an else 2.0, 0.22)
-		t.tween_property(balken, "color", AKZENT if an else Color(1, 1, 1, 0.14), 0.22)
+		t.tween_property(glanz, "modulate:a", 1.0 if an else ruhe, 0.22)
+		t.tween_property(balken, "offset_right", (8.0 if haupt else 5.0) if an else (4.0 if haupt else 2.0), 0.22)
+		t.tween_property(balken, "color", farbe if an else balken_ruhe, 0.22)
 		t.tween_property(inhalt, "offset_left", 78.0 if an else 64.0, 0.28)
-		t.tween_property(zahl, "modulate", Color(1.4, 0.45, 0.35, 2.6) if an else Color.WHITE, 0.22)
+		if haupt:
+			tuer.laufen(an)
+		else:
+			t.tween_property(zahl, "modulate", Color(1.4, 0.45, 0.35, 2.6) if an else Color.WHITE, 0.22)
 	knopf.focus_entered.connect(weich.bind(true))
 	knopf.focus_exited.connect(weich.bind(false))
 	return knopf

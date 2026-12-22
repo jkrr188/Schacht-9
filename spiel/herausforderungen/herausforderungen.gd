@@ -30,7 +30,7 @@ const WERTE := {
 	"gesamt_bosse": {"name": "Etagen-Bosse besiegt", "gruppe": "gesamt", "summe": true},
 	"saal_direktor": {"name": "Direktorentisch gesprengt", "gruppe": "gesamt", "summe": true},
 }
-const GRUPPEN := {"wellen": "Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
+const GRUPPEN := {"wellen": "Kolonie und Bunker · Wellen", "run": "Bunker · Run", "grube": "Zombie-Grube", "gesamt": "Insgesamt"}
 ## Tarnungen der Waffen. „farbe“ ist die Kennfarbe (Felder in den Menüs), „art“ das Muster aus waffen/tarnmuster.gd
 ## (ohne: einfarbig), „stil“ sagt, ob es realistisch oder als Pixel-Art gemalt ist.
 const LACKIERUNGEN := {
@@ -56,9 +56,9 @@ const LACKIERUNGEN := {
 	"direktorenlack": {"name": "Direktorenlack", "farbe": Color("c9a03c"), "art": "motiv", "stil": "material"},
 }
 const LISTE := {
-	"erste_schicht": {"titel": "Erste Schicht", "text": "Im Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3, "lackierung": "kohlefaser"},
-	"nachtschicht": {"titel": "Nachtschicht", "text": "Im Bunker Welle 10 erreichen", "wert": "wellen_welle", "ziel": 10, "splitter": 6, "lackierung": "rost"},
-	"doppelschicht": {"titel": "Doppelschicht", "text": "Im Bunker Welle 15 erreichen", "wert": "wellen_welle", "ziel": 15, "splitter": 10, "lackierung": "signal"},
+	"erste_schicht": {"titel": "Erste Schicht", "text": "In Kolonie oder Bunker Welle 5 erreichen", "wert": "wellen_welle", "ziel": 5, "splitter": 3, "lackierung": "kohlefaser"},
+	"nachtschicht": {"titel": "Nachtschicht", "text": "In Kolonie oder Bunker Welle 10 erreichen", "wert": "wellen_welle", "ziel": 10, "splitter": 6, "lackierung": "rost"},
+	"doppelschicht": {"titel": "Doppelschicht", "text": "In Kolonie oder Bunker Welle 15 erreichen", "wert": "wellen_welle", "ziel": 15, "splitter": 10, "lackierung": "signal"},
 	"schwerstarbeit": {"titel": "Schwerstarbeit", "text": "Auf Schwer Welle 10 erreichen", "wert": "wellen_welle_schwer", "ziel": 10, "splitter": 8, "lackierung": "reaktor"},
 	"kopfarbeit": {"titel": "Kopfarbeit", "text": "25 Kopfschüsse in einer Partie", "wert": "wellen_kopf", "ziel": 25, "splitter": 4, "lackierung": "splitter"},
 	"praezision": {"titel": "Präzisionsarbeit", "text": "Jeder zweite Kill ein Kopfschuss (Partie ab %d Kills)" % QUOTE_AB,
@@ -69,9 +69,9 @@ const LISTE := {
 	"eilauftrag": {"titel": "Eilauftrag", "text": "Einen Run in unter 15 Minuten schaffen", "wert": "run_bestzeit", "ziel": 900, "splitter": 8, "lackierung": "spannung"},
 	"grubenkoenig": {"titel": "Grubenkönig", "text": "2000 Punkte in der Zombie-Grube", "wert": "grube_punkte", "ziel": 2000, "splitter": 3, "lackierung": "schaedel"},
 	"serie": {"titel": "Wie am Fließband", "text": "10 Kopfschüsse in Folge in der Zombie-Grube", "wert": "grube_serie", "ziel": 10, "splitter": 3, "lackierung": "glut"},
-	"stamm": {"titel": "Stammbelegschaft", "text": "Insgesamt 500 Kills im Bunker", "wert": "gesamt_kills", "ziel": 500, "splitter": 6, "lackierung": "rosttarn"},
+	"stamm": {"titel": "Stammbelegschaft", "text": "Insgesamt 500 Kills unter Tage", "wert": "gesamt_kills", "ziel": 500, "splitter": 6, "lackierung": "rosttarn"},
 	"dauerbrenner": {"titel": "Dauerbrenner", "text": "10 Partien oder Runs beenden", "wert": "gesamt_partien", "ziel": 10, "splitter": 4, "lackierung": "asche"},
-	"altgedient": {"titel": "Altgedient", "text": "Insgesamt 2000 Kills im Bunker", "wert": "gesamt_kills", "ziel": 2000, "splitter": 12, "lackierung": "altgold"},
+	"altgedient": {"titel": "Altgedient", "text": "Insgesamt 2000 Kills unter Tage", "wert": "gesamt_kills", "ziel": 2000, "splitter": 12, "lackierung": "altgold"},
 	"grossverdiener": {"titel": "Großverdiener", "text": "20000 Punkte in einer Partie", "wert": "wellen_punkte", "ziel": 20000, "splitter": 6, "lackierung": "platine"},
 	"scharfrichter": {"titel": "Scharfrichter", "text": "Insgesamt 300 Kopfschüsse", "wert": "gesamt_kopf", "ziel": 300, "splitter": 6, "lackierung": "stoersignal"},
 	"vorgesetzte": {"titel": "Vorgesetzte", "text": "Einen Etagen-Boss besiegen", "wert": "gesamt_bosse", "ziel": 1, "splitter": 5, "lackierung": "mitternacht"},

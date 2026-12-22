@@ -53,10 +53,15 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Je Partie gilt ein gewürfelter Schichtbefehl (`Akte.BEFEHLE`, Abschnitt „Schichtbefehle“): Faktoren über
   `Akte.faktor_mit`, Gruppen des Wandels über `Wandel.vorziehen`, Tafel `kolonie/befehlstafel.gd`; Tests und Fotos setzen
   `Schichtwechsel.befehl_fest` (`foto.gd befehl=…`, ohne: keiner).
-  Raumvorrat (Abschnitt „Raumvorrat“): Auf den Bauplätzen (`Raumvorrat.PLAETZE`: `lohnbuero`, `lichtspiele`) steht je
-  Partie ein gewürfelter Raum (Sprengmeisterei mit `Sprenglager`, Kristallgarten mit `Treiblicht`); `Bunker._ready` würfelt
-  vor `plan_setzen`, die Räume tragen `variante` (Stil in `Bunker._stil`), gebaut in `Kolonie.alles()`. Tests und Fotos:
-  `Raumvorrat.fest`, `foto.gd vorrat=sprengmeisterei,kristallgarten`, Einzeltest `nur=raumvorrat_allein`.
+  Raumvorrat und Umbau (Abschnitte „Raumvorrat“, „Selbe Tür, anderer Raum“): Auf den Bauplätzen (`Raumvorrat.PLAETZE`:
+  `lohnbuero`, `lichtspiele`) stehen alle Räume übereinander, der `Umbau` (`kolonie/umbau.gd`, `bunker.anker.umbau`) schaltet
+  in der Partie um (`Raumsatz`: Sicht, Prozess, Kollision, Gruppen, Lampen), verdeckt durch die `Raumtuer`en. Unter Druck
+  steht hinter der Tür manchmal ein falscher Raum (`TRAEUME`: Herzkammer, Riesenstube, `Kopfstand`; Schild 9 → 6), in dem man
+  sich wach kämpft (`Regie.umgeleitet`, `Traumloch`, Bildeffekt `kolonie/riss.gd`). Räume tragen `variante` (Stil in
+  `Bunker._stil`), gebaut in `Umbau._einrichten`, Schilder draußen über `umbau.aussen`. Was ein Raum dieser Bauplätze später
+  erzeugt oder an Gruppen, Kollision und Lampen selbst umstellt, muss das Wegschalten aushalten. Tests setzen
+  `Umbau.regeln_an = false`; `Raumvorrat.fest`, `foto.gd vorrat=sprengmeisterei,kristallgarten|herzkammer|riesenstube|kopfstand
+  tuer=falsch|auf`, Einzeltests `nur=umbau_allein`, `nur=raumvorrat_allein`.
 - Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,
   je Raum eine Mechanik als Node ohne Ort (schläft nicht mit dem Raum; Modelle und Kaufpunkte im Raum schon):
   `Grubensteuerung` (Grubenwarte: Wahlschalter, Lampen am Grubenbild, Wettertüren über `Zombie.bremse`, Schlagwetter),

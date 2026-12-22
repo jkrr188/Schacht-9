@@ -87,6 +87,10 @@ func _alle_teile() -> void:
 	Engine.time_scale = 1.0
 	await teste_raumvorrat_allein()
 	Engine.time_scale = 1.0
+	await teste_umbau_allein()
+	Engine.time_scale = 1.0
+	await teste_riss_allein()
+	Engine.time_scale = 1.0
 	await teste_nebenraeume_allein()
 	Engine.time_scale = 1.0
 	await teste_tarnung_im_testraum()
@@ -1298,6 +1302,7 @@ func teste_quest_allein() -> void:
 ## Zechenkolonie (maps/bunker/kolonie/): eigener Plan auf einer Etage, Einstiege und Rohrpost auf dem Netz, Bajos Börse
 ## mit Spielsaal; danach gilt wieder der alte Bunker (… -- nur=kolonie_allein).
 func teste_kolonie_allein() -> void:
+	Umbau.regeln_an = false
 	Schichtwechsel.befehl_fest = "-"   # ohne Schichtbefehl: Karten wirken allein; vorziehen prüft _teste_kolonie_kippt
 	Raumvorrat.fest = {"lohnbuero": "lohnbuero", "lichtspiele": "lichtspiele"}   # die alten Räume; die neuen prüft teste_raumvorrat_allein
 	Steuerung.frei = false
@@ -1355,6 +1360,7 @@ func teste_kolonie_allein() -> void:
 		if s.von == BunkerPlan.HAENGEBANK and s.nach == BunkerPlan.LEITSTAND:
 			tor_platz = s
 	# Durchgänge ohne Schott (Hauseingänge, Durchfahrten) sind frei: keine Hauswand steht in der Toreinfahrt
+	huelle.exclude = b.find_children("*", "Raumtuer", true, false).map(func(t: Raumtuer): return t._koerper.get_rid())   # gehen von selbst auf
 	var zu := []
 	for i in BunkerPlan.RAEUME.size():
 		var r: Dictionary = BunkerPlan.RAEUME[i]
@@ -1387,11 +1393,169 @@ func teste_kolonie_allein() -> void:
 	pruefe(not BunkerPlan.raum("kaue").is_empty() and BunkerPlan.raum("strasse").is_empty() and BunkerPlan.NAMEN[BunkerPlan.HAENGEBANK] == "Hängebank",
 		"danach gilt wieder der alte Bunker")
 	Raumvorrat.fest = {}
+	Umbau.regeln_an = true
+
+
+## Umbau der Kolonie (kolonie/umbau.gd): selbe Tür, anderer Raum. Türen, der falsche Raum unter Druck, Aufwachen mit Lohn,
+## Kippen im Raum, stiller Tausch; jeder Raum jedes Bauplatzes ist begehbar (… -- nur=umbau_allein).
+func teste_umbau_allein() -> void:
+	Schichtwechsel.befehl_fest = "-"
+	Raumvorrat.fest = {"lohnbuero": "lohnbuero", "lichtspiele": "lichtspiele"}
+	Umbau.regeln_an = false
+	Steuerung.frei = false
+	Steuerung.modus = Steuerung.WELLEN
+	change_scene_to_file(Steuerung.KOLONIE)
+	await warte_bis(func(): return current_scene is Bunker and current_scene.is_node_ready(), 20.0)
+	var b := current_scene as Bunker
+	var u: Umbau = b.anker.get("umbau") if b else null
+	pruefe(u != null and u.plaetze.size() == 2 and u.riss != null, "Umbau: beide Bauplätze stehen bereit")
+	if u == null:
+		return
+	await warte_bis(b.navigation_bereit, 60.0)
+	var sp := b.spieler
+	var karte := b.get_world_3d().navigation_map
+	sp.gesundheit.maximum = 1.0e9
+	sp.gesundheit.wert = 1.0e9
+	b.regie.halt = true
+	for bereich in [BunkerPlan.LOHNHALLE, BunkerPlan.FUNK]:
+		b.offen[bereich] = true
+	pruefe(u.plaetze.lohnbuero.tueren.size() == 1 and u.plaetze.lichtspiele.tueren.size() == 2, "eine Raumtür je Eingang")
+	# Jeder Raum: nur er ist da, Türen und Einstiege hängen an einem Netz
+	for p: String in u.plaetze:
+		var d: Dictionary = u.plaetze[p]
+		for name_raum: String in d.saetze:
+			u.schalten(p, name_raum)
+			await warte(0.1)
+			await warte_bis(func(): return not b._backt, 20.0)
+			await warte(0.1)
+			var da: Array = d.saetze.keys().filter(func(n: String): return (d.saetze[n] as Raumsatz).huelle.visible)
+			pruefe(da == [name_raum] and BunkerPlan.raum(p).variante == name_raum, "%s: nur %s steht da" % [p, name_raum])
+			var tuer: Raumtuer = d.tueren[0]
+			var vor := tuer.to_global(Vector3(0, 0.1, 1.0))
+			var ziele: Array = d.tueren.slice(1).map(func(t: Raumtuer): return t.to_global(Vector3(0, 0.1, -1.6)))
+			for e: Einstieg in b.einstiege:
+				if u.drin(p, e.ausgang):
+					ziele.append(e.ausgang)
+			ziele.append(tuer.to_global(Vector3(0, 0.1, -3.0)))
+			var fern := ziele.filter(func(z: Vector3):
+				var weg := NavigationServer3D.map_get_path(karte, z, vor, true)
+				return weg.is_empty() or Vector2(weg[-1].x - vor.x, weg[-1].z - vor.z).length() > 0.8 or Vector2(weg[0].x - z.x, weg[0].z - z.z).length() > 1.2)
+			pruefe(fern.is_empty(), "%s: alle Wege führen zur Tür (%s)" % [name_raum, str(fern)])
+			pruefe(u.frei(tuer.to_global(Vector3(0, 0, -1.6))), "%s: hinter der Tür ist Platz" % name_raum)
+	u.schalten("lohnbuero", "lohnbuero")
+	u.schalten("lichtspiele", "lichtspiele")
+	pruefe(BunkerPlan.NAMEN[BunkerPlan.FUNK] == "Lichtspiele" and Raumvorrat.raum("lichtspiele") == "lichtspiele", "der Bereich heißt wieder nach dem Kino")
+	# Kaufpunkte weggeschalteter Räume findet niemand
+	var kaufbar := b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE)
+	pruefe(kaufbar.all(func(k: Kaufpunkt): return not k.text.begins_with("Sprenggürtel")), "der Sprenggürtel ist mit der Sprengmeisterei weg")
+	u.schalten("lohnbuero", "sprengmeisterei")
+	pruefe(b.get_tree().get_nodes_in_group(Kaufpunkt.GRUPPE).any(func(k: Kaufpunkt): return k.text.begins_with("Sprenggürtel")), "und mit ihr wieder da")
+	u.schalten("lohnbuero", "lohnbuero")
+	# Die Tür: geht vor dem Spieler auf, hinter ihm zu
+	var t1: Raumtuer = u.plaetze.lohnbuero.tueren[0]
+	sp.global_position = t1.to_global(Vector3(0, 0.1, 8.0))
+	await warte(1.0)
+	pruefe(t1.ist_zu() and t1._koerper.collision_layer == 1, "Raumtür zu, solange niemand davorsteht")
+	sp.global_position = t1.to_global(Vector3(0, 0.1, 1.6))
+	await warte(1.0)
+	pruefe(t1.offen == 1.0 and t1._koerper.collision_layer == 0, "sie fährt vor dem Spieler auf")
+	sp.global_position = t1.to_global(Vector3(0, 0.1, 8.0))
+	await warte(1.0)
+	pruefe(t1.ist_zu(), "und hinter ihm zu")
+	# Der falsche Raum lauert: Wer umkehrt, hat ihn nie gesehen
+	b.regie.halt = false
+	b.regie.welle = 3
+	b.regie._pause = 0.0
+	await warte_bis(func(): return b.regie.laeuft, 5.0)
+	b.regie.zu_spawnen = 9
+	b.regie.umgeleitet = true   # hier führt der Test die Zombies, die Welle läuft weiter
+	u.lauern_lassen("lohnbuero", "herzkammer")
+	await warte(0.9)
+	pruefe(u.phase == Umbau.Phase.LAUERT and u.plaetze.lohnbuero.jetzt == "herzkammer" and Raumvorrat.raum("lohnbuero") == "lohnbuero", "hinter der Tür steht die Herzkammer, draußen steht weiter Lohnbüro")
+	pruefe(t1.falsch and absf(absf(t1._schild.rotation.z) - PI) < 0.1, "am Schild ist die 9 zur 6 gerutscht")
+	sp.global_position = t1.to_global(Vector3(0, 0.1, 20.0))
+	await warte(0.6)
+	pruefe(u.phase == Umbau.Phase.RUHE and u.plaetze.lohnbuero.jetzt == "lohnbuero" and not t1.falsch, "wer umkehrt, findet beim nächsten Mal das Lohnbüro")
+	# Unter Druck auf die Tür zu: gewürfelt wird erst, wenn es eng ist
+	Umbau.regeln_an = true
+	u.wurf_fest = 0.0
+	u._traum_ab = 0.0
+	sp.global_position = t1.to_global(Vector3(0, 0.1, 6.0))
+	await warte(0.6)
+	pruefe(u.phase == Umbau.Phase.RUHE, "ohne Druck bleibt die Tür ehrlich")
+	sp.gesundheit.wert = 1.0e8
+	await warte(0.6)
+	pruefe(u.phase == Umbau.Phase.LAUERT and Raumvorrat.ist_traum(u.plaetze.lohnbuero.jetzt), "unter Druck lauert dahinter ein falscher Raum")
+	Umbau.regeln_an = false
+	sp.global_position = t1.to_global(Vector3(0, 0.1, -2.0))
+	await warte(0.8)
+	pruefe(u.phase == Umbau.Phase.TRAUM and t1.gesperrt and t1.ist_zu() and t1._sperre.collision_layer == Spieler.EBENE_SPERRE and b.regie.umgeleitet, "drin fällt die Tür zu und bleibt es")
+	pruefe(u.riss.visible and u._klang.playing, "das Bild schwimmt, der Traum ist zu hören")
+	await warte_bis(func(): return u.traumzombies().size() >= 2, 15.0)
+	pruefe(u.traumzombies().size() >= 2, "Zombies wachsen aus dem Boden")
+	pruefe(b.regie.zu_spawnen < 9, "sie gehören zur Welle")
+	var kristalle := b.schicht.kristalle
+	u.wurf_fest = 1.0   # aufwachen, wo man eingeschlafen ist
+	u.ziel = 2
+	await warte(1.2)
+	for z: Zombie in u.traumzombies().slice(0, 2):
+		z.treffer(1.0e6, &"kopf", z.global_position, Vector3.FORWARD)
+	await warte(0.1)
+	pruefe(u.kills >= 2 and u.phase == Umbau.Phase.KIPPT, "genug erledigt: Das Bild kippt")
+	await warte_bis(func(): return u.phase == Umbau.Phase.RUHE, 5.0)
+	pruefe(u.plaetze.lohnbuero.jetzt == "lohnbuero" and not t1.gesperrt and not t1.falsch and not b.regie.umgeleitet, "aufgewacht im Lohnbüro, die Tür ist wieder frei")
+	await warte(1.5)
+	pruefe(b.schicht.kristalle > kristalle, "Lohn: Rohkristalle")
+	pruefe(u.frei(sp.global_position), "der Spieler steckt in keinem Möbel")
+	pruefe(not u.riss.laeuft, "das Auge ist wieder offen")
+	for z: Zombie in b.regie.lebend.duplicate():
+		z.zurueckziehen()
+	# Der Raum kippt, während man drinsteht
+	var kino: Dictionary = u.plaetze.lichtspiele
+	b.regie.zu_spawnen = 0
+	b.regie.umgeleitet = true
+	sp.global_position = (kino.tueren[0] as Raumtuer).to_global(Vector3(0, 0.1, -3.0))
+	await warte(0.3)
+	u.kippen_lassen("lichtspiele")
+	pruefe(u.phase == Umbau.Phase.WARNUNG, "erst zuckt das Licht")
+	await warte_bis(func(): return u.phase == Umbau.Phase.TRAUM, 6.0)
+	pruefe(u.phase == Umbau.Phase.TRAUM and Raumvorrat.ist_traum(kino.jetzt) and u.drin("lichtspiele", sp.global_position), "dann steht man im falschen Raum")
+	await warte(0.3)
+	pruefe(u.frei(sp.global_position), "auch dort steckt man nirgends fest")
+	u.rest = 0.05
+	var vorher := b.schicht.kristalle
+	await warte_bis(func(): return u.phase == Umbau.Phase.RUHE, 5.0)
+	await warte(0.8)
+	pruefe(kino.jetzt == "lichtspiele" and b.schicht.kristalle == vorher, "nur die Zeit abgesessen: aufgewacht ohne Lohn")
+	# Stiller Tausch nach dem Schichtwechsel, nie vor den Augen des Spielers
+	Umbau.regeln_an = true
+	u.wurf_fest = 1.0
+	b.regie.umgeleitet = true
+	sp.global_position = (kino.tueren[1] as Raumtuer).to_global(Vector3(0, 0.1, 5.0))
+	await warte(0.8)
+	u._akt_beginnt(2)
+	pruefe(kino.jetzt == "lichtspiele" and u.plaetze.lohnbuero.jetzt == "sprengmeisterei", "neuer Akt: getauscht wird nur, was niemand sieht")
+	sp.global_position = BunkerPlan.START
+	await warte(0.8)
+	u._akt_beginnt(3)
+	pruefe(kino.jetzt == "kristallgarten" and BunkerPlan.NAMEN[BunkerPlan.FUNK] == "Kristallgarten", "aus dem Kino wird der Kristallgarten")
+	pruefe(b.schotte.any(func(s: Schott): return s._schilder.any(func(l: Label3D): return l.text.begins_with("KRISTALLGARTEN"))), "auch auf dem Schott steht der neue Name")
+	pruefe(u.plaetze.lichtspiele.aussen.kristallgarten.inhalt.is_visible_in_tree() or not b.raumschlaf.ist_wach(BunkerPlan.FUNK), "über der Durchfahrt leuchtet das neue Schild")
+	b.regie.welle = 5
+	pruefe(not u.erlaubt(), "in der Bosswelle bleibt jede Tür ehrlich")
+	b.queue_free()
+	await process_frame
+	BunkerPlan.plan_setzen(false)
+	Raumvorrat.fest = {}
+	Umbau.regeln_an = true
+	Raumvorrat.gewaehlt = {}
+	Schichtwechsel.befehl_fest = ""
 
 
 ## Raumvorrat der Kolonie (kolonie/raumvorrat.gd): Auf den Bauplätzen stehen heute Sprengmeisterei und Kristallgarten;
 ## Sprenglager in Kette, Zündmaschine, Nachschub, Sprenggürtel, Drusen und Treiblicht (… -- nur=raumvorrat_allein).
 func teste_raumvorrat_allein() -> void:
+	Umbau.regeln_an = false
 	Schichtwechsel.befehl_fest = "-"
 	Raumvorrat.fest = {"lohnbuero": "sprengmeisterei", "lichtspiele": "kristallgarten"}
 	Steuerung.frei = false
@@ -1405,9 +1569,9 @@ func teste_raumvorrat_allein() -> void:
 		return
 	await warte_bis(b.navigation_bereit, 60.0)
 	await warte(0.5)
-	pruefe(BunkerPlan.raum("lichtspiele").get("variante", "") == "kristallgarten" and BunkerPlan.raum("gang_lohn").get("variante", "") == "sprengmeisterei"
+	pruefe(BunkerPlan.raum("lichtspiele").get("variante", "") == "kristallgarten"
 		and BunkerPlan.NAMEN[BunkerPlan.FUNK] == "Kristallgarten", "der Plan trägt die Räume des Tages (Stil, Boden, Name des Bereichs)")
-	pruefe(b.find_children("*", "Kinoleinwand", true, false).is_empty(), "keine Lichtspiele, wo heute der Garten steht")
+	pruefe(b.find_children("*", "Kinoleinwand", true, false).all(func(k: Node3D): return not k.is_visible_in_tree()), "keine Lichtspiele, wo heute der Garten steht")
 	var karte := b.get_world_3d().navigation_map
 	var stationen := b.rohrpost.stationen if b.rohrpost else []
 	pruefe(stationen.size() == 4 and stationen.all(func(st: Node3D):
@@ -7081,7 +7245,12 @@ func teste_menue() -> void:
 		return
 	pruefe(not paused, "im Menü ist nichts pausiert")
 	pruefe(Steuerung.im_menue(), "Steuerung erkennt das Menü")
-	pruefe(m.eintraege.size() == 6, "Bunker, Zechenkolonie, Run, Geisterschicht, Grube und Schießstand zur Wahl")
+	pruefe(m.eintraege.size() == 6, "Zechenkolonie, Bunker, Run, Geisterschicht, Grube und Schießstand zur Wahl")
+	pruefe(Hauptmenue.EINTRAEGE[0].pfad == Steuerung.KOLONIE and Hauptmenue.EINTRAEGE[0].get("haupt", false) and Hauptmenue.EINTRAEGE[1].pfad == Steuerung.BUNKER
+		and not Hauptmenue.EINTRAEGE[1].has("modus"), "die Zechenkolonie steht als Hauptmodus vorne, darunter der Bunker mit Wellen")
+	pruefe(await warte_bis(func(): return m.eintraege[0].has_focus(), 1.0), "der Hauptmodus hat den Fokus")
+	pruefe(m.eintraege.slice(1).all(func(b: Button): return b.size.y < m.eintraege[0].size.y * 0.6 and b.size.x < m.eintraege[0].size.x), "der Haupteintrag ist der größte")
+	await _menue_passt(m, "Deutsch")
 	var tonspur := root.get_node_or_null("Tonspur") as Musik
 	pruefe(tonspur != null and await warte_bis(func(): return tonspur.stueck == "menue" and tonspur.menue_spieler.playing, 2.0),
 		"im Hauptmenü läuft das Thema")
@@ -7156,6 +7325,27 @@ func teste_menue() -> void:
 		await teste_grube(g)
 	Steuerung.setze_startwaffe(waffe_vorher)
 	Steuerung.nahkampf = hieb_vorher
+
+
+## Die linke Spalte ist in jeder Fenstergröße ganz zu sehen, und die Zeile des Hauptmodus läuft nicht unter die Tür.
+func _menue_passt(m: Hauptmenue, sprache: String) -> void:
+	var vorher := root.size
+	for groesse: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		root.size = groesse
+		await process_frame
+		await process_frame
+		var draussen := []
+		for n: Control in m._rand.get_child(0).find_children("*", "Control", true, false):
+			var r := n.get_global_rect()
+			if n.is_visible_in_tree() and (n is Button or n is Label) and (r.position.y < 0.0 or r.end.y > groesse.y + 0.5 or r.end.x > groesse.x + 0.5):
+				draussen.append(n.get("text"))
+		pruefe(m.size.is_equal_approx(Vector2(groesse)) and draussen.is_empty(), "Menü passt in %s, %s (%s, %s)" % [groesse, sprache, m.size, draussen])
+	root.size = vorher
+	await process_frame
+	var tuer := m.eintraege[0].find_children("*", "Menuetuer", true, false)
+	var zeilen := m.eintraege[0].find_children("*", "Label", true, false)
+	pruefe(tuer.size() == 1 and zeilen.all(func(l: Label): return l.get_theme_font("font").get_string_size(l.atr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		l.get_theme_font_size("font_size")).x <= l.size.x + 0.5), "Hauptmodus: jede Zeile steht ganz neben der Tür (%s)" % sprache)
 
 
 ## Waffeneditor: Waffe wählen, Plätze und Resonanz durchblättern, Vorschau zeigt alles, Modus-Schalter.
@@ -9055,7 +9245,9 @@ func teste_englisch() -> void:
 	(m.sprach_knoepfe.en as Button).pressed.emit()
 	await process_frame
 	pruefe(Sprache.aktuell == "en" and TranslationServer.get_locale() == "en", "Klick auf English stellt um")
-	pruefe(m.eintraege[0].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Bunker"), "Menüeinträge auf Englisch")
+	pruefe(m.eintraege[0].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Miners' Colony") and m.eintraege[1].find_children("*", "Label", true, false).any(func(l: Label): return l.atr(l.text) == "Bunker Classic"),
+		"Menüeinträge auf Englisch")
+	await _menue_passt(m, "Englisch")
 	pruefe(m.startwahl.atr(m.startwahl.text) == "Service Pistol" or Steuerung.startwaffe != Arsenal.START, "Startwaffe heißt auf Englisch")
 	var reste := _reste(m)
 	pruefe(reste.is_empty(), "Hauptmenü ganz auf Englisch (%s)" % [reste])
@@ -10095,3 +10287,54 @@ func _teste_kampfzeiger(b: Bunker) -> void:
 	w.ausraster = int(alt.ausraster)
 	s.serie = int(alt.serie)
 	pruefe(not zeiger.stand().ausraster_sichtbar, "ohne Mutation auf Stufe IX kein Ring")
+
+
+## Bildeffekt der falschen Tür (kolonie/riss.gd), ohne Map: Ruf im Dunkeln genau einmal, danach unsichtbar; Traum und Ruck.
+func teste_riss_allein() -> void:
+	var stand := Einstellungen.bodycam
+	for ruhig: bool in [false, true]:
+		Einstellungen.bodycam = not ruhig
+		var art := "ruhig" if ruhig else "bewegt"
+		var r := Riss.new()
+		root.add_child(r)
+		pruefe(not r.visible and not r.is_processing() and not r.laeuft and r.layer == 0, "Riss (%s): in Ruhe unsichtbar und ohne Arbeit" % art)
+		var stoff := r._stoff
+		var rufe := []
+		r.kippen(func(): rufe.append([r._phase, stoff.get_shader_parameter("dunkel")]))
+		pruefe(r.laeuft and r.visible and rufe.is_empty(), "Riss (%s): kippen läuft, der Ruf wartet auf das Dunkel" % art)
+		await warte(Kolonieklang.SCHLAG - 0.1)
+		pruefe(rufe.is_empty(), "Riss (%s): vor dem Schlag passiert nichts" % art)
+		await warte_bis(func(): return not rufe.is_empty(), 1.0)
+		pruefe(rufe == [[Riss.SCHWARZ, 1.0]], "Riss (%s): der Ruf kommt, wenn alles schwarz ist (%s)" % [art, rufe])
+		pruefe(await warte_bis(func(): return not r.laeuft, 2.0) and not r.visible and rufe.size() == 1, "Riss (%s): danach offen und unsichtbar, ein einziger Ruf" % art)
+		# zweites Kippen, während das erste zugeht: beide Rufe im selben Dunkel; während es aufgeht: ein eigenes danach
+		var zaehler := [0]
+		var zaehlen := func(): zaehler[0] += 1
+		r.kippen(zaehlen)
+		await warte(0.1)
+		r.kippen(zaehlen)
+		await warte_bis(func(): return r._phase == Riss.AUF, 2.0)
+		pruefe(zaehler[0] == 2, "Riss (%s): zwei Rufe in einem Dunkel (%d)" % [art, zaehler[0]])
+		r.kippen(zaehlen)
+		pruefe(await warte_bis(func(): return zaehler[0] == 3, 3.0), "Riss (%s): ein Ruf beim Aufgehen kommt danach dran" % art)
+		# Ziel des Rufs ist schon weg: Das Auge geht trotzdem auf
+		await warte_bis(func(): return not r.laeuft, 2.0)
+		var weg := Node3D.new()
+		r.kippen(weg.hide)
+		weg.free()
+		pruefe(await warte_bis(func(): return not r.laeuft, 3.0) and not r.visible, "Riss (%s): ein Ruf ins Leere wird übersprungen" % art)
+		r.traum(true)
+		pruefe(r.visible, "Riss (%s): Traum an" % art)
+		await warte(Riss.TRAUM_BLENDE + 0.2)
+		pruefe(is_equal_approx(float(stoff.get_shader_parameter("traum")), 1.0) and r.visible and not r.laeuft, "Riss (%s): Traum ganz da" % art)
+		r.traum(false)
+		pruefe(await warte_bis(func(): return not r.visible, Riss.TRAUM_BLENDE + 1.0) and not r.is_processing(), "Riss (%s): Traum aus, wieder unsichtbar" % art)
+		r.zucken()
+		pruefe(r.visible and await warte_bis(func(): return not r.visible, 1.0), "Riss (%s): der Ruck klingt aus" % art)
+		# mitten im Kippen freigegeben: kein Ruf mehr
+		r.kippen(zaehlen)
+		await warte(0.1)
+		r.queue_free()
+		await warte(1.0)
+		pruefe(zaehler[0] == 3, "Riss (%s): freigegeben ruft er nicht mehr" % art)
+	Einstellungen.bodycam = stand

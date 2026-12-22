@@ -122,6 +122,7 @@ func _init() -> void:
 			for v: String in vorrat:
 				if v in liste:
 					Raumvorrat.fest[platz] = v
+		Umbau.regeln_an = false   # kein Raumtausch von selbst; vorrat=herzkammer|kopfstand|riesenstube stellt falsche Räume hin
 	change_scene_to_file.call_deferred(pfad)
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame
@@ -208,6 +209,20 @@ func _init() -> void:
 		get_root().get_texture().get_image().save_png("%s/boerse_%s.png" % [ordner,wahl.boerse])
 		quit()
 		return
+	var umbau: Umbau = (szene as Bunker).anker.get("umbau") if szene is Bunker else null
+	if umbau:
+		for platz: String in umbau.plaetze:
+			for v: String in String(wahl.get("vorrat", "")).split(",", false):
+				if v in Raumvorrat.TRAEUME[platz]:
+					umbau.schalten(platz, v)
+		if wahl.has("tuer"):   # tuer=falsch: Schild auf 6, tuer=auf: alle Raumtüren stehen offen
+			for platz: String in umbau.plaetze:
+				for t: Raumtuer in umbau.plaetze[platz].tueren:
+					t.falsch_setzen(wahl.tuer == "falsch", false)
+					if wahl.tuer == "auf":
+						t.set_physics_process(false)
+						t.offen = 1.0
+						t._stellen()
 	if wahl.has("schichtwechsel") and szene is Bunker:
 		# Schichtwechsel in Bajos Börse (kolonie/schichtwechsel.gd): schichtwechsel=tafel|schmelze|gestell|halle
 		var b := szene as Bunker
