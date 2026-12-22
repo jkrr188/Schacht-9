@@ -25,9 +25,8 @@ var _ticken: Array[Dictionary] = []     ## Zeitriss: {knoten, tempo, schritt} dr
 var _boegen: Array[Dictionary] = []     ## Überspannung: Entladungen am Lauf {knoten, stoff, rest, pause}
 var _geister: Array[Dictionary] = []    ## Echo: {knoten, nachzug, versatz}
 var _asche: Array[ShaderMaterial] = []  ## Echo: Stoffe der Nachbilder, flirren nach dem Schuss
-var _puls: Array[BaseMaterial3D] = []   ## Kristall und Seelenfaden: Stoffe, deren Leuchten pulsiert
 var _rohr: ShaderMaterial               ## Stoff des Resonators: Stahl wie die Waffe, in den Röhren Plasma (Uniform glut)
-var _herz: Node3D
+var _herz: Node3D                       ## Seelenfaden: schlägt an der Seite der Waffe
 var _geister_bereit := false
 var _glut: ShaderMaterial               ## der Befall auf der Waffe (Befall.an_waffe), flammt beim Schuss auf
 var _wachstum := -1.0                   ## Aufstieg: 0…1, der Befall frisst sich von der alten Stufe weiter (-1 = steht)
@@ -162,15 +161,8 @@ func _process(delta: float) -> void:
 			(b.stoff as ShaderMaterial).set_shader_parameter("kraft", 5.0 * float(b.rest) * float(b.rest))
 	if not _geister.is_empty():
 		_geister_folgen(delta)
-	if not _puls.is_empty():
-		var p: float = _herzschlag(_zeit) if art == "seelenfaden" else 0.5 + 0.5 * sin(_zeit * 3.2)
-		for s in _puls:
-			if s.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and s.blend_mode == BaseMaterial3D.BLEND_MODE_ADD:
-				s.albedo_color.a = clampf(0.35 + p * 0.65 + _stoss * 0.4, 0.0, 1.0)
-			else:
-				s.emission_energy_multiplier = 0.8 + p * 1.6 + _stoss * 2.0
-		if _herz:
-			_herz.scale = Vector3.ONE * (1.0 + p * 0.28)
+	if _herz:
+		_herz.scale = Vector3.ONE * (1.0 + _herzschlag(_zeit) * 0.28)
 	if _rohr:
 		var p: float = _herzschlag(_zeit) if art == "seelenfaden" else 0.5 + 0.5 * sin(_zeit * 2.4)
 		_rohr.set_shader_parameter("glut", 0.75 + 0.05 * grad + 0.45 * p + 2.2 * _stoss)
@@ -338,17 +330,8 @@ func _geister_folgen(delta: float) -> void:
 # --- Kristallsaat: Kristalle wachsen aus Lauf und Seite, Stufe II mit kreisenden Splittern ---------------------------
 
 func _kristalle(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector3:
-	var stoff := StandardMaterial3D.new()
-	stoff.albedo_color = Color(farbe.r * 0.3, farbe.g * 0.5, farbe.b * 0.35, 0.82)
-	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	stoff.metallic = 0.3
-	stoff.roughness = 0.06
-	stoff.emission_enabled = true
-	stoff.emission = farbe
-	stoff.emission_energy_multiplier = 1.4
-	stoff.rim_enabled = true
-	stoff.rim = 0.8
-	_puls.append(stoff)
+	# dunkles Glas mit Glut vom Fuß her, wie die Drusen am Zombie (kristall.gdshader); klein, darum dichte Sprünge
+	var stoff := Effektwerk.stoff(Effektwerk.KRISTALL, Effektwerk.kristallstoff(farbe, {"dichte": 40.0, "puls": 1.0, "glut": 1.0}))
 	var anzahl: int = [4, 7, 11][_a - 1]
 	for i in anzahl:
 		var t := float(i) / anzahl
@@ -379,8 +362,7 @@ func _kristalle(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Ve
 # --- Seelenfaden: rote Adern an der Seite, pochend im Herzschlag; Stufe II mit Herz und Tropfen ---------------------
 
 func _adern(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector3:
-	var stoff := Wirkung._leucht(farbe, 0.9)
-	_puls.append(stoff)
+	var stoff := Effektwerk.glas(farbe)   # Gefäße, durch die es im Herzschlag pocht
 	var adern := _a
 	for a in adern:
 		var punkte: Array[Vector3] = []
@@ -404,12 +386,10 @@ func _adern(w: Waffe, quer: float, g: float, z: RandomNumberGenerator) -> Vector
 		_herz = Node3D.new()
 		_herz.position = Vector3(-(quer + 0.011 * g), w._muendung_y - 0.012, -w._vorn * 0.2)
 		add_child(_herz)
-		_herz.add_child(Wirkung._kugel(0.0062 * g, Color(0.25, 0.0, 0.02), false))
-		var huelle := Wirkung._kugel(0.0085 * g, farbe, true)
-		var huell_stoff := Wirkung._leucht(farbe, 0.5)
-		(huelle.mesh as SphereMesh).material = huell_stoff
-		_puls.append(huell_stoff)
-		_herz.add_child(huelle)
+		var muskel := Wirkung._kugel(0.0085 * g, farbe, false)
+		(muskel.mesh as SphereMesh).material = Effektwerk.glas(farbe, {"kraft": 1.4})
+		muskel.scale = Vector3(0.8, 1.15, 0.9)
+		_herz.add_child(muskel)
 		var tropfen := _teilchen(5, 0.9, 0.0022, Wirkung._leucht(farbe, 1.0))
 		tropfen.local_coords = false
 		tropfen.gravity = Vector3(0, -5.0, 0)

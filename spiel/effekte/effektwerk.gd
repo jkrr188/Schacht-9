@@ -375,7 +375,7 @@ static func scherben(welt: Node, ort: Vector3, w := {}) -> Array[CPUParticles3D]
 	var m: Material = w.get("stoff", null)
 	if m == null:
 		m = stoff(KRISTALL, kristallstoff(w.get("farbe", Color.WHITE), {"glut": float(w.get("glut", 1.0)), "trudeln": float(w.get("trudeln", 4.0)),
-			"dichte": 5.0, "dunkel": float(w.get("dunkel", 0.14))}))
+			"dichte": 5.0, "dunkel": float(w.get("dunkel", 0.03))}))
 	var menge := int(w.get("menge", 12))
 	for i in formen.size():
 		var k := "scherbe|%d|%s|%.2f" % [m.get_instance_id(), formen[i], breit]

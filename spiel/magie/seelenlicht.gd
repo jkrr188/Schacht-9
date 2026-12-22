@@ -6,7 +6,8 @@ extends Node3D
 ## Stufe II „Seelennova“: Fällt das Leben des Spielers unter w.nova_schwelle, stürzen alle seine Lichter in ihn und
 ## platzen als rote Nova (nova): Schaden und Stoß im Umkreis, Heilung je Licht; danach w.nova_pause Sekunden Ruhe.
 ## Krone „Seelensturm“ (Grad X): ein Licht stürzt sich w.sturz Mal, bevor es verglüht (dazwischen kehrt es in den
-## Kreis zurück). stufe = Grad 1 bis 10, Hof und Spur wachsen mit. Leuchtet ohne Lampe und ohne Schatten (Bildrate).
+## Kreis zurück). stufe = Grad 1 bis 10, Gesicht und Fäden wachsen mit. Bild: ein kleines, glimmendes Gesicht aus rotem Rauch, das Fäden
+## hinter sich herzieht (Seelenbild). Leuchtet ohne Lampe und ohne Schatten (Bildrate).
 
 const GRUPPE := &"seelenlichter"
 const KREIS := 1.1           ## Abstand vom Spieler beim Kreisen
@@ -30,7 +31,9 @@ var _start := Vector3.ZERO
 var _flug := 0.0
 var _weg := false            ## stürzt sich gerade oder verglimmt: zählt nicht mehr mit
 var _stuerze := 0            ## so oft hat es sich schon gestürzt
-var _stoff: StandardMaterial3D
+var _gesicht: ShaderMaterial
+var _schweif: ShaderMaterial
+var _orte := PackedVector3Array()   ## letzte Orte, neuester zuerst: daran hängen die Fäden
 
 
 ## Ruft ein neues Licht am Ort des Kills, wenn der Spieler noch nicht genug hat. Sonst frischt es das älteste auf.
@@ -66,26 +69,25 @@ static func von(sp: Spieler) -> Array:
 func _ready() -> void:
 	add_to_group(Wirkung.GRUPPE_DAUER)
 	add_to_group(GRUPPE)
-	_stoff = Wirkung._leucht(farbe, 0.75)
 	var p := Resonanz.pracht(stufe)
-	var hof := Wirkung._kugel(0.08 + 0.03 * p, farbe, true)
-	hof.mesh.material = _stoff
-	add_child(hof)
-	add_child(Wirkung._kugel(0.035 + 0.01 * p, farbe.lightened(0.7), true))
-	# feine Spur hinter dem Licht, auf hohen Graden ein Kometenschweif
-	var spur := CPUParticles3D.new()
-	spur.amount = int(6 + 4 * p)
-	spur.lifetime = 0.45
-	spur.local_coords = false
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE * 0.025
-	box.material = Wirkung._leucht(farbe, 0.8)
-	spur.mesh = box
-	spur.gravity = Vector3(0, 0.3, 0)
-	spur.initial_velocity_max = 0.1
-	spur.scale_amount_min = 0.5
-	spur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(spur)
+	var bild := Seelenbild.gesicht(0.30 + 0.05 * p, farbe, {"kraft": 0.9 + 0.12 * p})
+	_gesicht = bild.material_override
+	add_child(bild)
+	var faeden := Seelenbild.schweif(int(5 + 2 * p), 0.012 + 0.002 * p, 0.035 + 0.01 * p, farbe)
+	_schweif = faeden.material_override
+	add_child(faeden)
+
+
+func _process(delta: float) -> void:
+	# Der Schweif folgt auf festen Abständen: jeder Ort zieht dem vor ihm nach, so ist er bei jeder Bildrate gleich lang
+	if _orte.is_empty():
+		_orte.resize(Seelenbild.SCHWEIF_ORTE)
+		_orte.fill(global_position)
+	_orte[0] = global_position
+	var folgt := 1.0 - exp(-delta * 17.0)
+	for i in range(1, _orte.size()):
+		_orte[i] = _orte[i].lerp(_orte[i - 1], folgt)
+	_schweif.set_shader_parameter("weg", _orte)
 
 
 func _physics_process(delta: float) -> void:
@@ -158,17 +160,28 @@ func _stuerzen(delta: float) -> void:
 	var richtung := (nach - _start).normalized()
 	if Wirkung._schaden(z, grundschaden * float(w.licht_schaden), nach, richtung, welt, farbe, "seelenfaden", stufe):
 		spieler.gesundheit.heilen(float(w.heilung) * 0.5)
-	Wirkung._funken(welt, nach, farbe, int(7 + 3 * Resonanz.pracht(stufe)))
+	_durchfahren(welt, nach, richtung)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), nach, -2.0, 0.8)
 	_stuerze += 1
 	if _stuerze < int(w.get("sturz", 1)):
-		# Seelensturm: zurück in den Kreis, ein Ring zeigt den Abprall
-		Schussspur.ring(welt, nach, -richtung, 0.1, farbe.lightened(0.3), 0.8, 3.0, 0.25)
+		# Seelensturm: zurück in den Kreis
 		_beute = null
 		_weg = false
 		_takt = TAKT
 		return
 	queue_free()
+
+
+## Es fährt durch den Zombie hindurch: Er erbleicht, hinter ihm reißen Fäden heraus.
+func _durchfahren(welt: Node, ort: Vector3, richtung: Vector3) -> void:
+	var p := Resonanz.pracht(stufe)
+	var z := _beute.get_ref() as Zombie
+	if is_instance_valid(z) and not z.ist_tot():
+		Seelenbild.erbleichen(z, farbe, 0.5)
+	Seelenbild.sehne(welt, ort, ort + richtung * (0.7 + 0.15 * p) + Vector3.UP * 0.25, farbe, {"straenge": 2 + int(p), "dicke": 0.008, "weite": 0.14, "bogen": 0.1,
+		"spannen": 0.05, "halten": 0.12, "reissen": 0.25})
+	Effektwerk.schleier(welt, ort, {"menge": 2 + int(p * 0.7), "farbe": farbe, "kraft": 0.8, "gross": Vector2(0.25, 0.45), "dauer": 0.7, "richtung": richtung, "streu": 35.0,
+		"tempo": Vector2(0.6, 2.0), "bremse": 2.0})
 
 
 func _exit_tree() -> void:
@@ -211,35 +224,34 @@ static func nova(welt: Node, sp: Spieler, werte: Dictionary, waffen_schaden: flo
 			welt, f, "seelenfaden", int(werte.get("grad", Resonanz.AB_ZWEI)))
 		if not tot and n is Zombie and (n as Zombie).groesse < Wirkung.SCHWER:
 			(n as Zombie)._stoss = raus * 10.0
+		if not tot and n is Zombie:
+			Seelenbild.erbleichen(n as Zombie, f)
 		getroffen += 1
-	# Bild: rote Kugel, die aufbläht, zwei Ringe am Boden, aufsteigende Seelenfunken
-	var kugel := Wirkung._kugel(0.5, f.lightened(0.3), true)
-	var stoff := (kugel.mesh as SphereMesh).material as StandardMaterial3D
-	welt.add_child(kugel)
-	kugel.global_position = mitte
-	var t2 := kugel.create_tween().set_parallel()
-	t2.tween_property(kugel, "scale", Vector3.ONE * weite * 0.9, 0.3).from(Vector3.ONE * 0.3).set_ease(Tween.EASE_OUT)
-	t2.tween_property(stoff, "albedo_color:a", 0.0, 0.35).set_ease(Tween.EASE_IN)
-	t2.chain().tween_callback(kugel.queue_free)
-	var boden := sp.global_position + Vector3(0, 0.08, 0)
-	Schussspur.ring(welt, boden, Vector3.UP, 0.5, f, 1.0, weite * 2.0, 0.5, 0.96)
-	Schussspur.ring(welt, boden + Vector3(0, 0.6, 0), Vector3.UP, 0.5, f.lightened(0.4), 0.6, weite * 1.6, 0.4, 0.95)
-	var funken := Schussspur.teilchen(welt, mitte, Schussspur.kugel_mesh(0.03, Wirkung._leucht(f, 0.9)), 30, 1.1)
-	funken.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	funken.emission_sphere_radius = 1.2
-	funken.direction = Vector3.UP
-	funken.spread = 40.0
-	funken.initial_velocity_min = 1.5
-	funken.initial_velocity_max = 3.5
-	funken.gravity = Vector3(0, 0.5, 0)
+	# Bild: ein Schrei. Gesichter und eine Wand aus Fäden rasen hinaus, die Luft staucht sich, rotes Licht flackert nach
+	var p := Resonanz.pracht(int(werte.get("grad", Resonanz.AB_ZWEI)))
+	var boden := sp.global_position
+	Seelenbild.schrei(welt, boden, weite, p, f)
+	Effektwerk.welle(welt, boden + Vector3(0, 0.15, 0), Vector3.UP, Vector2(0.6, weite), {"farbe": f, "dauer": 0.45, "dicke": 0.10, "kraft": 0.45, "schweif": 1.0, "brechung": 0.02})
+	_flackern(welt, mitte + Vector3.UP * 0.6, f, 1.6 + 0.6 * p, 5.0)
 	sp.erschuettern(0.3)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), mitte, 4.0, 0.5)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 0.0, 1.3)
 	return getroffen
 
 
+## Rotes Licht, das wie eine sterbende Röhre dreimal nachzuckt.
+static func _flackern(welt: Node, ort: Vector3, f: Color, staerke: float, weit: float) -> void:
+	Effekte.lichtblitz(welt, ort, f, staerke, weit, 0.12)
+	var t := welt.create_tween()
+	for k in [0.6, 0.35]:
+		t.tween_interval(0.11 + randf() * 0.05)
+		t.tween_callback(Effekte.lichtblitz.bind(welt, ort, f, staerke * k, weit, 0.1))
+
+
+## Das Herz erlischt, das Gesicht zerfasert.
 func _verglimmen() -> void:
 	_weg = true
-	var t := create_tween()
-	t.tween_property(self, "scale", Vector3.ONE * 0.05, 0.4)
-	t.tween_callback(queue_free)
+	var t := create_tween().set_parallel()
+	t.tween_property(_gesicht, "shader_parameter/leben", 0.0, 0.6).from(1.0)
+	t.tween_property(_schweif, "shader_parameter/kraft", 0.0, 0.5).from(1.0)
+	t.chain().tween_callback(queue_free)

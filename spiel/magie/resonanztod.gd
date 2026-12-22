@@ -4,8 +4,8 @@ extends RefCounted
 ##   Singularität  – seine Haut zerspringt zu schwarzem Glas, dann reißt es ihn in einen Punkt, der implodiert
 ##   Überspannung  – der Strom leuchtet ihn durch, dass man die Knochen sieht, er zuckt und verkohlt mit glimmenden Rissen
 ##   Echo          – er wird zu Asche, Staubbilder springen aus ihm heraus, dann verweht die Hülle in Schussrichtung
-##   Kristallsaat  – er erstarrt zu Kristall, Spitzen wachsen heraus, dann zerspringt er
-##   Seelenfaden   – er wird grau, seine Seele steigt rot auf und fliegt zum Spieler
+##   Kristallsaat  – er erstarrt von der Wunde aus zu dunklem Glas, Drusen brechen heraus, ein Riss aus Licht, er zerspringt
+##   Seelenfaden   – seine Seele wird schreiend aus ihm herausgezogen und zum Spieler gerissen, die leere Haut sackt zusammen
 ##   Zeitriss      – er wird zum Uhrwerk, das noch ein paarmal ruckt, dann springen die Räder heraus und er rieselt als Gold weg
 ## Stufe II legt Lichtblitz, mehr Teilchen und eine zweite Welle drauf. Statuen und Geister sind gebackene Abbilder der
 ## Pose (bake_mesh_from_current_skeleton_pose); der echte Zombie verschwindet dann über Zombie.zerfallen().
@@ -22,6 +22,8 @@ const NACHBILD := preload("res://magie/nachbild.gdshader")
 const GEIST := preload("res://magie/geist.gdshader")
 const BLITZTOD := preload("res://magie/blitztod.gdshader")
 const KNOCHEN := preload("res://magie/knochen.gdshader")
+const STATUE := preload("res://magie/kristallstatue.gdshader")
+const AUSGESAUGT := preload("res://magie/ausgesaugt.gdshader")
 
 static var _enden: Array[float] = []   ## Spielzeit (s), zu der die laufenden Tode fertig sind
 
@@ -366,112 +368,169 @@ static func _nachbild(welt: Node, vorlage: Node3D, versatz: Vector3, wind: Vecto
 
 static func _kristall(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	var pr := Resonanz.pracht(stufe)
-	var stoff := _stoff(z, "kristallsaat", {"wuchs": 1.1, "beulen": 0.09})
+	var gross := maxf(z._figur.koerper.global_basis.get_scale().x, 0.01)
+	var stoff := _koerperstoff(STATUE, z, "kristallsaat", {"risse": Effektwerk.bild("befall_singularitaet_glut"), "leuchten": 1.0, "wuchs": 0.05, "beulen": 0.055, "riss": 0.0})
 	var statue := _abbild(welt, z, stoff)
+	var boden := z.global_position.y
+	var mitte := z.global_position + Vector3.UP * 1.0
+	var haut := _auf_haut(z, int(16 + pr * 7))
 	z.zerfallen()
-	var fuss := statue.global_position
-	var mitte := fuss + Vector3.UP * 1.0
-	var glas := StandardMaterial3D.new()
-	glas.albedo_color = Color(farbe.r * 0.35, farbe.g * 0.6, farbe.b * 0.4, 0.85)
-	glas.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glas.roughness = 0.05
-	glas.metallic = 0.3
-	glas.emission_enabled = true
-	glas.emission = farbe
-	glas.emission_energy_multiplier = 2.2
-	glas.rim_enabled = true
-	for i in int(9 + pr * 3):
-		var winkel := randf() * TAU
-		var raus := Vector3(cos(winkel), randf_range(-0.3, 0.9), sin(winkel)).normalized()
-		var ort := fuss + Vector3(0, randf_range(0.35, 1.7), 0) + Vector3(raus.x, 0, raus.z) * 0.12
-		var laenge := randf_range(0.3, 0.6)
-		var spitze := Node3D.new()
-		statue.add_child(spitze)
-		spitze.global_transform = Transform3D(Schussspur.basis_zu(raus), ort)
-		var netz := MeshInstance3D.new()
-		netz.mesh = Schussspur.kristall_mesh(laenge * 0.16, laenge, glas)
-		netz.position.y = laenge * 0.5
-		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spitze.add_child(netz)
-		spitze.scale = Vector3.ONE * 0.05
-		spitze.create_tween().tween_property(spitze, "scale", Vector3.ONE, 0.25).set_delay(i * 0.02).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# Drusen brechen aus Schultern, Rücken und Armen, die nächsten an der Wunde zuerst
+	var drusen: Array[Node] = []
+	var frei: Array = haut.frei
+	var zahl := int(5 + pr * 5)
+	var lagen: Array[Array] = [[], []]
+	var verzug: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+	for i in mini(zahl, frei.size()):
+		var f: Array = frei[i]
+		var raus := ((f[1] as Vector3) + Vector3(randfn(0, 0.25), randf_range(0.1, 0.7), randfn(0, 0.25))).normalized()
+		var art := 0 if i % 3 == 0 else 1
+		var laenge := randf_range(0.24, 0.50) * (0.85 + 0.13 * pr) * (0.8 if art == 0 else 1.0)
+		lagen[art].append(statue.global_transform.affine_inverse() * Kristallwuchs.lage((f[0] as Vector3) - raus * laenge * 0.12, raus, laenge, randf_range(0.8, 1.15)))
+		verzug[art].append(clampf((f[0] as Vector3).distance_to(mitte) * 0.9 + randf_range(-0.1, 0.25), 0.0, 1.0))
+	for art in 2:
+		var liste: Array[Transform3D] = []
+		liste.assign(lagen[art])
+		if not liste.is_empty():
+			drusen.append(Kristallwuchs.strauss(statue, "druse_%d" % randi_range(1, 2) if art == 0 else "kristall_%d" % randi_range(1, 3), liste, verzug[art], farbe, {"glut": 0.9}))
+	var steht := 0.52 + 0.05 * pr
 	var t := statue.create_tween()
-	t.tween_interval(0.5 + 0.05 * pr)
-	t.tween_callback(func(): _zerspringen(welt, mitte, stoff, glas, farbe, stufe))
+	t.tween_property(stoff, "shader_parameter/wuchs", 1.1, 0.30).from(0.05).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	for d: MultiMeshInstance3D in drusen:
+		t.parallel().tween_property(d.material_override, "shader_parameter/wuchs", 1.0, 0.34).set_delay(0.08)
+	t.tween_property(stoff, "shader_parameter/riss", 1.0, steht - 0.42 + 0.06).from(0.0).set_ease(Tween.EASE_IN)
+	for d: MultiMeshInstance3D in drusen:
+		t.parallel().tween_property(d.material_override, "shader_parameter/stoss", 0.8, 0.08).set_delay(steht - 0.46)
+	t.tween_callback(_zerspringen.bind(welt, haut.orte, mitte, boden, gross, farbe, stufe))
 	t.tween_callback(statue.queue_free)
+	Kristallwuchs.staub(welt, mitte, 0.4, int(4 + 2 * pr), 0.6, {"kasten": Vector3(0.3, 0.7, 0.3)})   # die Haut springt ab, wo er erstarrt
 	Effekte.klang_bei(welt, Klang.resonanz_klang("splitter"), mitte, -4.0, 1.4)
 	return 1.4
 
 
-static func _zerspringen(welt: Node, mitte: Vector3, stoff: Material, glas: Material, farbe: Color, stufe: int) -> void:
+## Die Statue zerspringt: große Brocken aus dem Leib, dünne Scherben, Glasstaub; was auf den Boden schlägt, bleibt kurz liegen.
+static func _zerspringen(welt: Node, orte: PackedVector3Array, mitte: Vector3, boden: float, gross: float, farbe: Color, stufe: int) -> void:
+	if not Effektwerk.steht(welt):
+		return
 	var pr := Resonanz.pracht(stufe)
-	var splitter := Schussspur.teilchen(welt, mitte, Schussspur.kristall_mesh(0.035, 0.13, glas), int(14 + pr * 6), 1.0)
-	splitter.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	splitter.emission_box_extents = Vector3(0.25, 0.8, 0.2)
-	splitter.direction = Vector3.UP
-	splitter.spread = 180.0
-	splitter.initial_velocity_min = 2.5
-	splitter.initial_velocity_max = 5.5
-	splitter.gravity = Vector3(0, -12.0, 0)
-	splitter.particle_flag_align_y = true
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE * 0.12
-	box.material = stoff
-	var brocken := Schussspur.teilchen(welt, mitte, box, int(8 + pr * 4), 1.2)
-	brocken.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	brocken.emission_box_extents = Vector3(0.22, 0.75, 0.18)
-	brocken.direction = Vector3.UP
-	brocken.spread = 180.0
-	brocken.initial_velocity_min = 1.5
-	brocken.initial_velocity_max = 4.0
-	brocken.gravity = Vector3(0, -12.0, 0)
-	_knall(welt, mitte, farbe, stufe, 0.8)
+	var dauer := 2.2 + 0.3 * pr
+	var viele := int(orte.size() * 0.42)
+	var kern := mitte - Vector3(0, 0.25, 0)
+	Kristallwuchs.bruch(welt, orte.slice(0, viele), kern, boden, farbe, {"form": "brocken_%d" % randi_range(1, 3), "gross": Vector2(0.09, 0.30) * gross, "tempo": Vector2(0.5, 2.2),
+		"hoch": 1.2, "dauer": dauer, "glut": 0.8})
+	Kristallwuchs.bruch(welt, orte.slice(viele), kern, boden, farbe, {"form": "scherbe_%d" % randi_range(1, 4), "gross": Vector2(0.07, 0.26) * gross, "tempo": Vector2(1.2, 3.6 + 0.4 * pr),
+		"hoch": 1.8, "dauer": dauer * 0.85})
+	Kristallwuchs.staub(welt, mitte, 0.4, int(8 + pr * 5), 1.6, {"kasten": Vector3(0.28, 0.75, 0.28)})
+	Effektwerk.rauch(welt, mitte, {"menge": 3 + int(pr), "farbe": Kristallwuchs.STAUB, "deckung": 0.18, "dichte": 0.6, "von": 0.2, "gross": Vector2(0.55, 0.95), "dauer": 1.7, "tempo": Vector2(0.2, 0.9),
+		"schwer": 0.25, "kasten": Vector3(0.2, 0.6, 0.2)})
+	if pr >= 2.0:
+		Effektwerk.welle(welt, mitte, Vector3.UP, Vector2(0.3, 1.3 + 0.35 * pr), {"farbe": farbe, "dauer": 0.28, "dicke": 0.10, "kraft": 0.18, "schweif": 0.6, "brechung": 0.012})
+	Effekte.lichtblitz(welt, mitte, farbe, 0.7 + 0.3 * pr, 3.5, 0.22)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("splitter"), mitte, 2.0, 0.8)
+
+
+## Zufällige Orte auf den Kästen des Blockmanns in seiner jetzigen Haltung (Welt); große Kästen bekommen mehr. orte: PackedVector3Array,
+## frei: [Ort, Normale] für Drusen (oben, hinten, manchmal außen).
+static func _auf_haut(z: Zombie, menge: int) -> Dictionary:
+	var orte := PackedVector3Array()
+	var frei: Array = []
+	var teile: Array[Dictionary] = z._figur._bau.teile
+	var lagen: Array[Transform3D] = []
+	var masse: Array[Vector3] = []
+	var summe := PackedFloat32Array()
+	var ganz := 0.0
+	for i in teile.size():
+		var t: Dictionary = teile[i]
+		if t.zone == &"" or z._figur.ab.has(i) or (t.zone == &"kopf" and not z._figur.kopf.visible):
+			continue
+		var g: Vector3 = t.groesse
+		lagen.append(z._figur._lage(i))
+		masse.append(g)
+		ganz += g.x * g.y + g.y * g.z + g.z * g.x
+		summe.append(ganz)
+	if lagen.is_empty():
+		return {"orte": PackedVector3Array([z.global_position + Vector3.UP]), "frei": frei}
+	var hinten := -z.global_basis.z.normalized()
+	for i in menge * 2:
+		var wahl := randf() * ganz
+		var k := 0
+		while k < summe.size() - 1 and summe[k] < wahl:
+			k += 1
+		var achse := randi() % 3
+		var p := Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), randf_range(-0.5, 0.5))
+		p[achse] = 0.5 * signf(p[achse])
+		var ort := lagen[k] * (p * masse[k])
+		if i < menge:
+			orte.append(ort)
+		var n := Vector3.ZERO
+		n[achse] = signf(p[achse])
+		n = (lagen[k].basis * n).normalized()
+		if n.y > 0.4 or n.dot(hinten) > 0.4 or (absf(n.y) < 0.5 and randf() < 0.6):
+			frei.append([ort, n])
+	return {"orte": orte, "frei": frei}
 
 
 # --- Seelenfaden ----------------------------------------------------------------------------------------------------
 
 static func _seele(welt: Node, z: Zombie, stufe: int, farbe: Color, spieler: Node3D) -> float:
 	var pr := Resonanz.pracht(stufe)
-	var brust := z.global_position + Vector3.UP * 1.0
-	var leer := _stoff(z, "seelenfaden", {"wuchs": 0.45})
+	var brust := z.global_position + Vector3.UP * 1.1
+	var gross := clampf(z.groesse, 0.8, 1.6)
+	# der Körper bleibt als leere Haut zurück: fahl, schwarze Adern, er fällt ein, sackt zusammen und zerbröselt
+	var haut := _koerperstoff(AUSGESAUGT, z, "seelenfaden", {"wuchs": 0.0, "abfluss": 0.0, "hohl": 0.0, "sack": 0.0, "zerfall": 0.0, "leuchten": 1.0,
+		"mitte": z.global_position})
 	for n in Resonanztreffer.huellen_netze(z):
-		n.material_override = leer
-	var t := z.create_tween()
-	t.tween_property(leer, "shader_parameter/fahl", 0.95, 0.4)
-	t.parallel().tween_property(leer, "shader_parameter/haut", Color(0.55, 0.52, 0.52), 0.6)
-	t.parallel().tween_property(leer, "shader_parameter/leuchten", 0.05, 0.9)
-	var stoff := _geist_stoff(farbe, 1.3, 0.5)
-	var dreh := _drehpunkt(welt, _abbild(welt, z, stoff), brust)
-	var spur := CPUParticles3D.new()
-	spur.amount = int(12 + pr * 6)
-	spur.lifetime = 0.4
-	spur.local_coords = false
-	spur.mesh = Schussspur.kugel_mesh(0.02, Wirkung._leucht(farbe, 0.9))
-	spur.gravity = Vector3.ZERO
-	spur.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	spur.emission_box_extents = Vector3(0.2, 0.6, 0.2)
-	spur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dreh.add_child(spur)
-	var oben := brust + Vector3.UP * 0.8
-	var s := dreh.create_tween()
-	s.tween_property(dreh, "global_position", oben, 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	s.parallel().tween_property(dreh, "scale", Vector3.ONE * 0.85, 0.4)
+		n.material_override = haut   # bis zum nächsten Bild steht er noch selbst da
+	var huelle := _abbild(welt, z, haut)
+	var boden := z.global_position
+	z.zerfallen()
+	var t := huelle.create_tween()
+	t.tween_property(haut, "shader_parameter/wuchs", 1.3, 0.34).from(0.0)
+	t.parallel().tween_property(haut, "shader_parameter/abfluss", 1.0, 0.55).from(0.0)
+	t.parallel().tween_property(haut, "shader_parameter/hohl", 1.0, 0.5).from(0.0).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(haut, "shader_parameter/sack", 1.0, 0.55).from(0.0).set_delay(0.42).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(_leere_haut_faellt.bind(welt, boden))
+	t.tween_interval(0.9)
+	t.tween_property(haut, "shader_parameter/zerfall", 1.0, 1.0).from(0.0)
+	t.tween_callback(huelle.queue_free)
+	# die Seele wird aus der Wunde gezogen, hängt schreiend über ihm und wird zum Spieler gerissen
+	var seele := Seelenbild.gestalt(welt, brust + Vector3.DOWN * 0.15, gross * (0.92 + 0.05 * pr), farbe)
+	var stoff := seele.material_override as ShaderMaterial
+	stoff.set_shader_parameter("kraft", 0.85 + 0.12 * pr)
 	var ziel: WeakRef = weakref(spieler) if spieler != null else null
+	var oben := brust + Vector3.UP * (0.32 + 0.05 * pr)
+	var s := seele.create_tween()
+	s.tween_property(stoff, "shader_parameter/austritt", 1.0, 0.42).from(0.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	s.parallel().tween_property(seele, "global_position", oben, 0.62).set_ease(Tween.EASE_OUT)
 	if ziel != null:
-		s.tween_method(func(x: float):
-			var sp: Node3D = ziel.get_ref()
-			var bis := sp.global_position + Vector3.UP * 1.2 if is_instance_valid(sp) else oben + Vector3.UP
-			dreh.global_position = oben.lerp(bis, x * x) + Vector3.UP * sin(x * PI) * 0.6, 0.0, 1.0, 0.5)
-		s.parallel().tween_property(dreh, "scale", Vector3.ONE * 0.1, 0.5).set_ease(Tween.EASE_IN)
+		s.tween_method(_zum_spieler.bind(stoff, ziel, oben + Vector3.UP), 0.0, 1.0, 0.5).set_ease(Tween.EASE_IN)
 	else:
-		s.tween_property(dreh, "global_position", oben + Vector3.UP * 1.5, 0.6)
-		s.parallel().tween_property(stoff, "shader_parameter/staerke", 0.0, 0.6)
-	s.tween_callback(dreh.queue_free)
+		s.tween_property(seele, "global_position", oben + Vector3.UP * 0.9, 0.7).set_ease(Tween.EASE_IN)
+		s.parallel().tween_property(stoff, "shader_parameter/leben", 0.0, 0.7).from(1.0)
+	s.tween_callback(seele.queue_free)
+	# was sich beim Austritt losreißt, treibt als dünne Fäden nach
+	Effektwerk.schleier(welt, brust, {"menge": 2 + int(pr), "farbe": farbe.lerp(Color(0.8, 0.7, 0.66), 0.45), "kraft": 0.55, "gross": Vector2(0.35, 0.6), "dauer": 1.2, "radius": 0.2,
+		"tempo": Vector2(0.1, 0.5), "schwer": -0.5})
 	if pr >= 2.0:
-		_lichtblitz(welt, brust, farbe, 3.0)
+		Effekte.lichtblitz(welt, brust, farbe, 1.0 + 0.4 * pr, 3.5, 0.3)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), brust, 2.0, 0.8)
 	return 1.1
+
+
+static func _zum_spieler(x: float, stoff: ShaderMaterial, wem: WeakRef, sonst: Vector3) -> void:
+	var sp := wem.get_ref() as Node3D
+	stoff.set_shader_parameter("ziel", sp.global_position + Vector3.UP * 1.0 if is_instance_valid(sp) and sp.is_inside_tree() else sonst)
+	stoff.set_shader_parameter("sog", x)
+
+
+## Die leere Haut schlägt auf: Staub und graue Fetzen.
+static func _leere_haut_faellt(welt: Node, boden: Vector3) -> void:
+	if not Effektwerk.steht(welt):
+		return
+	Effektwerk.flocken(welt, boden + Vector3.UP * 0.15, {"menge": 9, "farbe": Color(0.24, 0.235, 0.24), "breit": 0.05, "dauer": 2.0, "tempo": Vector2(0.3, 1.1), "radius": 0.35,
+		"streu": 80.0, "schwer": 0.6})
+	Effektwerk.rauch(welt, boden + Vector3.UP * 0.1, {"menge": 3, "farbe": Color(0.30, 0.29, 0.29), "deckung": 0.35, "gross": Vector2(0.4, 0.65), "dauer": 1.4, "radius": 0.3,
+		"schwer": -0.05, "flach": 0.8})
 
 
 # --- Zeitriss -------------------------------------------------------------------------------------------------------
@@ -570,6 +629,21 @@ static func _stoff(z: Zombie, art: String, werte := {}) -> ShaderMaterial:
 	anfang.merge(werte, true)
 	for k: String in anfang:
 		s.set_shader_parameter(k, anfang[k])
+	return s
+
+
+## Stoff mit eigenem Shader für ein Abbild des Zombies: Haut, Muster der Resonanz, Wunde und Maße; werte wie bei _stoff.
+static func _koerperstoff(shader: Shader, z: Zombie, art: String, werte: Dictionary) -> ShaderMaterial:
+	var s := Effektwerk.eigener_stoff(shader, Befall.muster(art))
+	var vorlage := z._figur.koerper.mesh.surface_get_material(0) as ShaderMaterial
+	if vorlage:
+		s.set_shader_parameter("atlas", vorlage.get_shader_parameter("atlas"))
+	var skala := maxf(z._figur.koerper.global_basis.get_scale().x, 0.01)
+	var d := {"abwicklung": Befall.abwicklung(z._figur.koerper) * skala, "kachel": 1.0 / Befall.KACHEL_HAUT, "stoss": 0.0, "boden": z.global_position.y,
+		"hoehe": 1.9 * skala, "weite": 1.2 * skala, "quelle": z.global_position + Vector3(0, 1.1, 0)}
+	d.merge(werte, true)
+	for k: String in d:
+		s.set_shader_parameter(k, d[k])
 	return s
 
 
