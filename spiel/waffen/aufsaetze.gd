@@ -235,6 +235,8 @@ static func modell(id: String, ebene := 1, form := {}) -> Node3D:
 	var szene := load(Waffenoptik.BUNKERSTAHL + id + ".glb") as PackedScene
 	var teil := szene.instantiate() as Node3D
 	Waffenoptik.farben(teil)
+	for netz: MeshInstance3D in teil.find_children("*", "MeshInstance3D", true, false):
+		netz.set_surface_override_material(0, Waffenoptik.teilstoff())
 	var skala := float(form.get("skala", 0.112))
 	teil.rotation.y = PI / 2
 	teil.scale = Vector3.ONE * skala

@@ -108,8 +108,8 @@ var _balg: Array[Node3D] = []
 var _stossteile: Array[Dictionary] = []  ## {knoten, ort}
 var _zeiger: Array[Node3D] = []
 var _zug: Array[Dictionary] = []
-var _toene: Array[Dictionary] = []       ## {nummer, stoff}
-var _kristall: StandardMaterial3D
+var _toene: Array[Dictionary] = []       ## {nummer, stoff, kraft}
+var _kristall: ShaderMaterial
 var _glut: StandardMaterial3D
 var _zeiger_winkel := 0.0
 var _zug_weg := 0.0
@@ -169,15 +169,7 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 	var szene := load(pfad(waffe, stufe_ausbau)) as PackedScene
 	var teile := szene.instantiate() as Node3D
 	add_child(teile)
-	_kristall = StandardMaterial3D.new()
-	_kristall.albedo_color = farbe.lerp(Color.WHITE, 0.25)
-	_kristall.roughness = 0.12
-	_kristall.metallic_specular = 0.9
-	_kristall.emission_enabled = true
-	_kristall.emission = farbe
-	_kristall.emission_energy_multiplier = 1.4
-	_kristall.rim_enabled = true
-	_kristall.rim = 0.6
+	_kristall = Effektwerk.glas(farbe)
 	_glut = StandardMaterial3D.new()
 	_glut.albedo_color = STAHL
 	_glut.roughness = 0.5
@@ -195,8 +187,8 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 			var name := alt.resource_name if alt else "stahl"
 			var stoff := _stoff(name)
 			if name == "kristall" and ton >= 0:
-				stoff = _kristall.duplicate()
-				_toene.append({"nummer": ton, "stoff": stoff})
+				stoff = _kristall.duplicate() as ShaderMaterial
+				_toene.append({"nummer": ton, "stoff": stoff, "kraft": 0.1})
 			netz.set_surface_override_material(i, stoff)
 		match art:
 			"dreh": _dreh.append(netz)
@@ -364,11 +356,11 @@ func _stellen(naeher: float) -> void:
 	var glimmen := schau.nachgluehen if schau else 0.0
 	if _kristall:
 		var aus := 0.0 if _aufbau >= 0.0 and _zuendung <= 0.0 else 1.0   # in der Show dunkel, bis er zündet
-		_kristall.emission_energy_multiplier = aus * ((2.6 if geladen else 1.2) + 1.1 * puls + 2.2 * _stoss + 5.0 * _zuendung
-			+ 3.0 * glimmen)
+		_kristall.set_shader_parameter("kraft", aus * ((1.7 if geladen else 0.8) + 0.5 * puls))
+		_kristall.set_shader_parameter("stoss", 0.9 * _stoss + 2.4 * _zuendung + 1.4 * glimmen)
 	if _glut:
 		_glut.emission_energy_multiplier = 2.6 * _hitze * _hitze + 1.5 * glimmen
 	for e in _toene:
 		var an: bool = int(e.nummer) == posmod(takt, schritte)
-		var s := e.stoff as StandardMaterial3D
-		s.emission_energy_multiplier = lerpf(s.emission_energy_multiplier, (2.4 + 0.5 * puls + 2.5 * _stoss) if an else 0.12, naeher)
+		e.kraft = lerpf(e.kraft, (1.5 + 0.4 * puls + 1.6 * _stoss) if an else 0.1, naeher)
+		(e.stoff as ShaderMaterial).set_shader_parameter("kraft", e.kraft)

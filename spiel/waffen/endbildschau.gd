@@ -68,8 +68,6 @@ var _blitz := 0.0                      ## Licht des letzten Schusses
 var _war_besichtigt := false
 
 static var _flimmer_shader: Shader
-static var _dampf_stoff: StandardMaterial3D
-static var _funken_stoff: StandardMaterial3D
 
 
 func einrichten(e: Endbild) -> void:
@@ -83,6 +81,7 @@ func einrichten(e: Endbild) -> void:
 		_licht.shadow_enabled = false
 		_licht.omni_attenuation = 1.6
 		_licht.light_specular = 0.6
+		_licht.light_cull_mask &= ~Waffe.EBENE_WAFFE   # strahlt den Raum an; die Waffe selbst läge zu dicht dran und brennte aus
 		_anker(_stil.licht).add_child(_licht)
 	for v: Array in _stil.get("dampf", []):
 		var p := _dampfer(v[1])
@@ -290,68 +289,22 @@ func wow(staerke: float) -> void:
 		_funken.emitting = true
 
 
-## Ventil: kleine Würfel Dampf, steigen auf und vergehen.
+## Ventil: ein dünner Strahl Dampf, der sich aufbläht und vom Licht der Umgebung lebt.
 func _dampfer(richtung: Vector3) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.emitting = false
-	p.explosiveness = 0.55
-	p.amount = 10
-	p.lifetime = 0.9
-	p.local_coords = false
-	if _dampf_stoff == null:
-		_dampf_stoff = StandardMaterial3D.new()
-		_dampf_stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_dampf_stoff.vertex_color_use_as_albedo = true
-		_dampf_stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_dampf_stoff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	var netz := QuadMesh.new()
-	netz.size = Vector2(0.03, 0.03)
-	netz.material = _dampf_stoff
-	p.mesh = netz
-	p.direction = richtung.normalized()
-	p.spread = 18.0
-	p.initial_velocity_min = 0.25
-	p.initial_velocity_max = 0.6
-	p.gravity = Vector3(0, 0.35, 0)
-	p.damping_min = 0.6
-	p.damping_max = 1.0
-	var farben := Gradient.new()
-	farben.set_color(0, Color(0.95, 0.95, 0.95, 0.55))
-	farben.set_color(1, Color(0.8, 0.82, 0.85, 0.0))
-	p.color_ramp = farben
-	var kurve := Curve.new()
-	kurve.max_value = 3.0
-	kurve.add_point(Vector2(0, 0.8))
-	kurve.add_point(Vector2(1, 3.0))
-	p.scale_amount_curve = kurve
+	var w := Effektwerk.rauchwerte({"menge": 10, "dauer": 1.0, "stoss": 0.55, "richtung": richtung.normalized(), "streu": 12.0, "tempo": Vector2(0.35, 0.8),
+		"schwer": -0.35, "bremse": 0.9, "gross": Vector2(0.03, 0.06), "farbe": Color(0.62, 0.64, 0.66), "deckung": 0.34, "weich": 0.03,
+		"nah": Vector2(0.06, 0.2), "groesse": Effektwerk.kurve([Vector2(0, 0.15), Vector2(0.2, 0.45), Vector2(1, 1.0)])})
+	var p := Effektwerk.quelle(w.netz, w)
 	p.layers = Waffe.EBENE_WAFFE
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
 
-## Funken aus heißen Teilen: winzige glühende Würfel, fallen.
+## Funken aus heißen Teilen: glühende Striche, die fallen und auskühlen.
 func _funkenspruehen() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.emitting = false
-	p.amount = 12
-	p.lifetime = 0.45
-	p.local_coords = false
-	if _funken_stoff == null:
-		_funken_stoff = StandardMaterial3D.new()
-		_funken_stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_funken_stoff.albedo_color = Color(1.0, 0.72, 0.3)
-	var netz := BoxMesh.new()
-	netz.size = Vector3.ONE * 0.007
-	netz.material = _funken_stoff
-	p.mesh = netz
-	p.direction = Vector3(0, 1, 0)
-	p.spread = 70.0
-	p.initial_velocity_min = 0.4
-	p.initial_velocity_max = 1.2
-	p.gravity = Vector3(0, -6.0, 0)
+	var w := Effektwerk.funkenwerte({"menge": 12, "dauer": 0.45, "fort": 1.0, "richtung": Vector3.UP, "streu": 70.0, "tempo": Vector2(0.4, 1.3), "schwer": 6.0,
+		"laenge": 0.02, "dicke": 0.002})
+	var p := Effektwerk.quelle(w.netz, w)
 	p.layers = Waffe.EBENE_WAFFE
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
 

@@ -433,7 +433,7 @@ func _schwebe_bauen(w: Waffe, farbe: Color, stufe: int) -> void:
 	for n in _schwebe.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).layers = _ebene
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glut = ResonanzOptik.glut_anlegen(_schwebe, farbe, stufe, s * 0.3, 0.0)
+	_glut = ResonanzOptik.glut_anlegen(_schwebe, String(_auftrag.get("art", w.resonanz)), Resonanz.grad_von_form(stufe), s * 0.6, 0.0)
 
 
 func _einrasten() -> void:

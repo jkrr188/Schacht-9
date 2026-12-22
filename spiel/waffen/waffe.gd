@@ -1336,15 +1336,16 @@ func _blitz_textur() -> Texture2D:
 func _lack_aufleuchten(farbe: Color, dauer: float) -> void:
 	if Steuerung.grafik_stufe != Grafik.ULTRA or not _netz or not is_inside_tree():
 		return
-	var eigen := _netz.get_surface_override_material(0) as BaseMaterial3D
+	var eigen := _netz.get_surface_override_material(0) as ShaderMaterial
 	if not eigen:
-		eigen = _netz.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+		eigen = _netz.mesh.surface_get_material(0).duplicate() as ShaderMaterial
+		if eigen == null:
+			return
 		_netz.set_surface_override_material(0, eigen)
 	if _lack_puls and _lack_puls.is_valid():
 		_lack_puls.kill()
-	eigen.albedo_color = farbe
 	_lack_puls = create_tween()
-	_lack_puls.tween_property(eigen, "albedo_color", Color.WHITE, dauer).set_trans(Tween.TRANS_SINE)
+	_lack_puls.tween_property(eigen, "shader_parameter/puls", Vector3.ONE, dauer).from(Vector3(farbe.r, farbe.g, farbe.b)).set_trans(Tween.TRANS_SINE)
 
 
 # Exklusiver zweiter Effekt über der Basisresonanz. Nur direkte Treffer zählen.

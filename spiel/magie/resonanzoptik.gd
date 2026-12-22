@@ -4,7 +4,7 @@ extends Node3D
 ## an der linken Seite (die man in der Hand sieht) oder um den Lauf: Singularität einen schwarzen Kern in Ringen,
 ## Überspannung zwei Spulen mit Funkenbögen, Echo nachziehende Geisterbilder der Waffe, Kristallsaat Kristalle aus dem Lauf,
 ## Seelenfaden pochende Adern und ein Herz, Zeitriss tickende Uhrringe. Stufe I voll ausgebaut, Stufe II dazu Lichtschein,
-## Teilchen und Glut im Metall (resonanzglut.gdshader). Beim Schuss: Mündungsring, Schussspur (Schussspur) und eine eigene Klangschicht.
+## Teilchen; dazu wächst der Befall über die ganze Waffe (magie/befall.gd). Beim Schuss: Mündungsring, Schussspur (Schussspur) und eine eigene Klangschicht.
 ## Waffe._resonanz_zeigen baut es (Kind von _resonanzbahn), Waffe._schuss_strahlen ruft schuss() mit dem Treffpunkt.
 
 var art := ""
@@ -26,14 +26,13 @@ var _boegen: Array[Node3D] = []         ## Überspannung: Funkenbögen, die zuf�
 var _geister: Array[Dictionary] = []    ## Echo: {knoten, nachzug, versatz}
 var _wellen: Array[Dictionary] = []     ## Echo: Ringe, die von der Mündung weglaufen {knoten, stoff, phase}
 var _puls: Array[BaseMaterial3D] = []   ## Kristall und Seelenfaden: Stoffe, deren Leuchten pulsiert
+var _rohr: ShaderMaterial               ## Stoff des Resonators: Stahl wie die Waffe, in den Röhren Plasma (Uniform glut)
 var _herz: Node3D
 var _geister_bereit := false
-var _glut: ShaderMaterial               ## Glut im Metall der Waffe (resonanzglut.gdshader), flackert beim Schuss auf
+var _glut: ShaderMaterial               ## der Befall auf der Waffe (Befall.an_waffe), flammt beim Schuss auf
 var _schuetze: Node3D                   ## Echo II: Geisterbild neben der Waffe, aus dem die Echos kommen
 var _schuetze_stoss := 0.0
 
-const GLUT := preload("res://magie/resonanzglut.gdshader")
-const GLUT_ZELLE := 0.0045              ## Kantenlänge einer Glut-Zelle in Metern (Pixelraster im Metall)
 const BAUTEILE := "res://assets/resonanz/"   ## Bauteile aus Blender (blender/resonatoren.py), Einheitsgröße
 const KRISTALLE := ["kristall_a", "kristall_b", "kristall_c"]
 
@@ -41,41 +40,24 @@ static var _netze := {}                 ## Name → Netz eines Bauteils (einmal 
 var _kristalle_gesetzt := 0
 
 
-## Legt die Glut als material_overlay über alle Netze des Modells (skala = Skalierung des Modells, für das Raster).
-## s: Pracht (1 = Form I, 2 = Form II, bis 3,5 auf Stufe X; Resonanz.pracht).
-static func glut_anlegen(modell: Node, f: Color, s: float, skala: float, staerke := 1.0) -> ShaderMaterial:
-	var stoff := ShaderMaterial.new()
-	stoff.shader = GLUT
-	stoff.set_shader_parameter("farbe", f)
-	stoff.set_shader_parameter("stufe", float(s))
+## Lässt die Resonanz als Befall über das Modell wachsen (magie/befall.gd), vom Resonator an der linken Seite aus. grad: Waffenstufe I
+## bis X, skala: Meter je Einheit des Modells. Auch für die Vorschau in Kammer und Rüstwerk.
+static func glut_anlegen(modell: Node3D, resonanz: String, waffenstufe: int, skala: float, staerke := 1.0, f := Color(0, 0, 0, 0)) -> ShaderMaterial:
+	var box := Bau.umriss(modell)
+	# Modelle zeigen mit der Mündung nach +x, links ist −z: Der Resonator sitzt vor der Mitte an der linken Seite
+	var quelle := box.position + box.size * Vector3(0.66, 0.62, 0.0)
+	var stoff := Befall.an_waffe(modell, resonanz, waffenstufe, skala, quelle, f)
 	stoff.set_shader_parameter("staerke", staerke)
-	stoff.set_shader_parameter("zelle", GLUT_ZELLE / maxf(skala, 0.01))
-	var box := Bau.umriss(modell as Node3D) if modell is Node3D else AABB()
-	stoff.set_shader_parameter("spanne", Vector2(box.position.x, box.end.x))
-	for n in modell.find_children("*", "MeshInstance3D", true, false):
-		var netz := n as MeshInstance3D
-		netz.material_overlay = stoff
-		# Fugen der Waffe (R von _pixel_orm.png, steckt im Stoff als Rauheitskarte): dort glüht die Resonanz
-		var vorlage := netz.mesh.surface_get_material(0) if netz.mesh and netz.mesh.get_surface_count() > 0 else null
-		if vorlage is BaseMaterial3D and (vorlage as BaseMaterial3D).roughness_texture \
-				and (vorlage as BaseMaterial3D).roughness_texture.resource_path.ends_with("_pixel_orm.png"):
-			stoff.set_shader_parameter("fugen", (vorlage as BaseMaterial3D).roughness_texture)
-			stoff.set_shader_parameter("hat_fugen", 1.0)
 	return stoff
 
 
 static func glut_entfernen(modell: Node) -> void:
-	if modell == null:
-		return
-	for n in modell.find_children("*", "MeshInstance3D", true, false):
-		if (n as MeshInstance3D).material_overlay and ((n as MeshInstance3D).material_overlay as ShaderMaterial) \
-				and ((n as MeshInstance3D).material_overlay as ShaderMaterial).shader == GLUT:
-			(n as MeshInstance3D).material_overlay = null
+	Befall.ab_waffe(modell)
 
 
-## Glut an die Waffe in der Hand (nach einrichten, damit die Geisterbilder des Echos sie nicht mitnehmen).
-func glut_an(modell: Node, skala: float) -> void:
-	_glut = glut_anlegen(modell, farbe, Resonanz.pracht(grad), skala)
+## Befall an die Waffe in der Hand (nach einrichten, damit die Geisterbilder des Echos ihn nicht mitnehmen).
+func glut_an(modell: Node3D, skala: float) -> void:
+	_glut = glut_anlegen(modell, art, grad, skala)
 
 
 ## w: die Waffe, quer: halbe Breite des Modells (Meter, im Halter).
@@ -104,10 +86,9 @@ func einrichten(w: Waffe, quer: float) -> void:
 		for netz: MeshInstance3D in _aufsatz.find_children("*", "MeshInstance3D", true, false):
 			# Godot stellt den Dateinamen vor den Bauteilnamen aus Blender.
 			netz.mesh.resource_name = netz.mesh.resource_name.trim_prefix(pfad.get_file().get_basename() + "_")
-			var stoff := netz.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
-			stoff.vertex_color_use_as_albedo = true
-			netz.material_override = stoff
-			_puls.append(stoff)
+			if _rohr == null:
+				_rohr = Waffenoptik.resonatorstoff(farbe)
+			netz.material_override = _rohr
 		if art == "echo":
 			mitte = _echo(w, g)
 	else:
@@ -127,11 +108,13 @@ func einrichten(w: Waffe, quer: float) -> void:
 	if _a >= 3:
 		_licht = OmniLight3D.new()
 		_licht.light_color = farbe
-		_licht.omni_range = 0.32
-		_licht_kraft = 0.7 * (1.0 + (Resonanz.pracht(grad) - 2.0) * 0.5)   # V wie bisher, X etwa doppelt
+		_licht.omni_range = 0.5
+		_licht.omni_attenuation = 0.8
+		_licht.light_cull_mask = Waffe.EBENE_WAFFE
+		_licht_kraft = 0.10 * (1.0 + (Resonanz.pracht(grad) - 2.0) * 0.5)   # streift nur Stahl und Handschuh, X etwa doppelt
 		_licht.light_energy = _licht_kraft
 		_licht.shadow_enabled = false
-		_licht.position = mitte + Vector3(-0.03, 0.02, 0)
+		_licht.position = mitte + Vector3(-0.07, 0.05, 0)
 		add_child(_licht)
 	_klang = AudioStreamPlayer.new()
 	_klang.stream = Klang.resonanz_klang("schuss_" + art)
@@ -173,6 +156,9 @@ func _process(delta: float) -> void:
 				s.emission_energy_multiplier = 0.8 + p * 1.6 + _stoss * 2.0
 		if _herz:
 			_herz.scale = Vector3.ONE * (1.0 + p * 0.28)
+	if _rohr:
+		var p: float = _herzschlag(_zeit) if art == "seelenfaden" else 0.5 + 0.5 * sin(_zeit * 2.4)
+		_rohr.set_shader_parameter("glut", 0.75 + 0.05 * grad + 0.45 * p + 2.2 * _stoss)
 	if _glut:
 		_glut.set_shader_parameter("stoss", _stoss)
 	if _licht:

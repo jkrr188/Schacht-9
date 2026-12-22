@@ -77,34 +77,10 @@ static func _strudel(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: f
 
 
 static func _blitz(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
-	var z := RandomNumberGenerator.new()
-	z.randomize()
-	var laenge := von.distance_to(nach)
-	var glieder := clampi(int(laenge / 0.6), 4, 32)
-	var stoff := Wirkung._leucht(farbe.lightened(0.3), 1.0)
-	var straenge := 2 + int(stufe >= 2.0) + int(stufe >= 3.0)
-	var wurzel := Node3D.new()
-	wurzel.top_level = true
-	welt.add_child(wurzel)
-	wurzel.global_transform = Transform3D.IDENTITY
-	var haupt: Array[Vector3] = []
-	for s in straenge:
-		var punkte := zickzack(von, nach, glieder, 0.06 * k * (1.0 + s * 0.4), z)
-		if s == 0:
-			haupt = punkte
-		wurzel.add_child(_netz(rohr(punkte, (0.003 if s == 0 else 0.0016) * k, stoff)))
-	for i in 2 + int(stufe):
-		var start: Vector3 = haupt[z.randi_range(1, haupt.size() - 2)]
-		var weg := Vector3(z.randf_range(-1, 1), z.randf_range(-0.6, 1), z.randf_range(-1, 1)).normalized() * z.randf_range(0.3, 0.7) * k
-		wurzel.add_child(_netz(rohr(zickzack(start, start + weg, 4, 0.05 * k, z), 0.0014 * k, stoff)))
-	# Flackern: an, kurz aus, wieder an, weg
-	var t := wurzel.create_tween()
-	t.tween_interval(0.035)
-	t.tween_callback(wurzel.hide)
-	t.tween_interval(0.02)
-	t.tween_callback(wurzel.show)
-	t.tween_interval(0.035)
-	t.tween_callback(wurzel.queue_free)
+	# ein Hauptkanal mit Ästen, ab Form II weitere Kanäle, die sich um ihn winden
+	Effektwerk.blitz(welt, von, nach, {"farbe": farbe, "breite": 0.035 * k, "kraft": 9.0, "dauer": 0.13, "zucken": 1})
+	for i in int(stufe >= 2.0) + int(stufe >= 3.0):
+		Effektwerk.blitz(welt, von, nach, {"farbe": farbe, "breite": 0.02 * k, "kraft": 5.0, "dauer": 0.09, "zucken": 0, "aeste": i == 0})
 
 
 static func _nachbilder(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
@@ -229,39 +205,23 @@ static func rohr(punkte: Array, dicke: float, stoff: Material) -> ArrayMesh:
 	return netz
 
 
-## Spur in Weltkoordinaten, die über dauer Sekunden verblasst.
+## Spur in Weltkoordinaten, die über dauer Sekunden zerfasert (Effektwerk.strahl). dicke: Radius des hellen Kerns; Farbe und Deckung
+## kommen aus stoff (Wirkung._leucht).
 static func spur(welt: Node, punkte: Array, dicke: float, stoff: StandardMaterial3D, dauer: float) -> MeshInstance3D:
-	var m := _netz(rohr(punkte, dicke, stoff))
-	m.top_level = true
-	welt.add_child(m)
-	m.global_transform = Transform3D.IDENTITY
-	var t := m.create_tween()
-	t.tween_property(stoff, "albedo_color:a", 0.0, dauer).set_ease(Tween.EASE_IN)
-	t.tween_callback(m.queue_free)
-	return m
+	var f := stoff.albedo_color
+	return Effektwerk.strahl(welt, punkte, {"farbe": Color(f.r / 1.6, f.g / 1.6, f.b / 1.6), "breite": maxf(dicke * 7.0, 0.012), "kern": 0.13, "kraft": 5.0 * f.a,
+		"hof": 0.7 * f.a, "dauer": dauer * 1.35})
 
 
-## Leuchtender Ring quer zur achse, der von skala_von auf skala_bis wächst und dabei verblasst.
+## Leuchtende Druckwelle quer zur achse, die von skala_von auf skala_bis (mal radius) läuft und dabei zerfasert. innen nahe 1: schmale
+## Front. Große Wellen verziehen die Luft (Effektwerk.welle).
 static func ring(welt: Node, ort: Vector3, achse: Vector3, radius: float, farbe: Color, skala_von: float, skala_bis: float, dauer: float,
 		innen := 0.86) -> MeshInstance3D:
-	var stoff := Wirkung._leucht(farbe, 0.9)
-	var m := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = radius * innen   # innen nahe 1: dünner Reif auch bei großer Skala
-	t.outer_radius = radius
-	t.rings = 32
-	t.ring_segments = 6
-	t.material = stoff
-	m.mesh = t
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	welt.add_child(m)
-	m.global_transform = Transform3D(basis_zu(achse), ort)
-	m.scale = Vector3.ONE * skala_von
-	var tw := m.create_tween().set_parallel()
-	tw.tween_property(m, "scale", Vector3.ONE * skala_bis, dauer).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(stoff, "albedo_color:a", 0.0, dauer).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(m.queue_free)
-	return m
+	var weit := radius * maxf(skala_von, skala_bis)
+	var w := {"farbe": farbe, "dauer": dauer * 1.25, "dicke": clampf(0.045 + (1.0 - innen) * 0.4, 0.05, 0.22), "kraft": 2.6, "schweif": 0.6}
+	if weit > 0.9:
+		w["brechung"] = 0.014
+	return Effektwerk.welle(welt, ort, achse, Vector2(radius * skala_von, radius * skala_bis), w)
 
 
 ## Einmaliger Teilchenstoß, der sich selbst wegräumt. Form, Tempo und Schwerkraft danach setzen (Start im selben Bild).

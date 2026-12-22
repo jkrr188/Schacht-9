@@ -26,11 +26,17 @@ static func treffer(welt: Node, ziel: Node3D, art: String, stufe: int, punkt: Ve
 		var ladung := int(Resonanz.werte("ueberspannung", stufe).ladung)
 		var r := Resonanz.laden(int(ziel.get_meta(Wirkung.LADUNG_META, 0)), ladung)
 		rest = 0.0 if r[1] else float(r[0]) / float(ladung) * 0.7
-	aufleuchten(ziel, farbe, 0.8 + pr * 0.2, rest, art == "ueberspannung")
+	aufleuchten(ziel, farbe, 0.8 + pr * 0.2, rest, art == "ueberspannung", punkt)
 
 
-## Lässt den Körper aufleuchten und über 0,2 s auf rest abklingen (0 = Hülle wieder weg).
-static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0, flackern := false) -> void:
+## Zeigt am Körper, dass ihn eine Resonanz trifft: Ihr Befall frisst sich von der Wunde aus über die Haut und zieht sich auf rest zurück
+## (0 = wieder weg, etwa 0,6 bleibt stehen, bis der nächste Aufruf ihn löst). Farben, die keiner Resonanz gehören (Sonderwaffen),
+## legen nur einen Lichtsaum um die Figur.
+static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0, flackern := false, wunde := Vector3.INF) -> void:
+	var art := Befall.art_von(farbe)
+	if art != "":
+		Befall.an_zombie(ziel, art, 0.26 + 0.24 * staerke, staerke, rest * 0.9, 0.5 + 0.2 * staerke, wunde)
+		return
 	var netze := huellen_netze(ziel)
 	if netze.is_empty():
 		return
@@ -38,7 +44,7 @@ static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0,
 	if stoff == null:
 		stoff = ShaderMaterial.new()
 		stoff.shader = GEIST
-		stoff.set_shader_parameter("kern", 0.3)
+		stoff.set_shader_parameter("kern", 0.02)
 		ziel.set_meta(HUELLE_META, stoff)
 	stoff.set_shader_parameter("farbe", farbe)
 	stoff.set_shader_parameter("flackern", 1.0 if flackern else 0.0)
@@ -54,7 +60,7 @@ static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0,
 	if rest <= 0.0:
 		t.tween_callback(func():
 			for n in netze:
-				if is_instance_valid(n):
+				if is_instance_valid(n) and n.material_overlay == stoff:
 					n.material_overlay = null)
 	ziel.set_meta(HUELLE_TWEEN, t)
 

@@ -3723,10 +3723,10 @@ func teste_waffenoptik() -> void:
 		if stil != "":
 			stile[stil] += 1
 	pruefe(stile.material == 7 and stile.illustration == 12, "Tarnungen in beiden Stilen (%s)" % [stile])
-	# Werkstoffe für Hände, Wunderwaffen und Aufsätze: nahtlose Kacheln, je Art und Farbe ein geteilter Stoff
+	# Werkstoffe für Hände, Ausbauteile und Aufsätze: Bilder für Farbe, Relief und Glanz, je Art und Farbe ein geteilter Stoff
 	for art: String in Werkstoffe.ARTEN:
-		var k := Werkstoffe.kachel_bild(art)
-		pruefe(k.get_width() == Werkstoffe.PIXEL and k.get_pixel(0, 7).get_luminance() < 0.9, "Kachel %s ist dunkel gemalt" % art)
+		pruefe(Werkstoffe.bild(art, "farbe") != null and Werkstoffe.bild(art, "normal") != null and Werkstoffe.bild(art, "rau") != null
+			and Werkstoffe.GLANZ.has(art) and Werkstoffe.GROB.has(art), "Werkstoff %s ist vollständig" % art)
 	var s1 := Werkstoffe.stoff("gummi", Color.DIM_GRAY, 9.0)
 	pruefe(s1 == Werkstoffe.stoff("gummi", Color.DIM_GRAY, 9.0) and s1 != Werkstoffe.stoff("anzug", Color.DIM_GRAY, 9.0)
 		and s1.uv1_triplanar and s1.albedo_texture != null, "Werkstoff wird geteilt und triplanar gekachelt")

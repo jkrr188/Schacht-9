@@ -247,28 +247,9 @@ static func gewitter(welt: Node, ort: Vector3, w: Dictionary, basis: float, farb
 			break
 
 
-## Gezackter, leuchtender Strahl von a nach b, der nach dauer verschwindet.
+## Verästelter Blitz von a nach b, der in dauer Sekunden nachzuckt und verglimmt (Effektwerk.blitz). dicke: Radius des hellen Kerns.
 static func blitz(welt: Node, a: Vector3, b: Vector3, farbe: Color, dauer: float, dicke := 0.018) -> void:
-	var wurzel := Node3D.new()
-	welt.add_child(wurzel)
-	var stoff := _leucht(farbe, 1.0)
-	var punkte: Array[Vector3] = [a]
-	var schritte := 7
-	var quer := (b - a).cross(Vector3.UP).normalized()
-	if a.distance_to(b) > 3.0:
-		schritte = 12
-		quer = (b - a).cross(Vector3.RIGHT).normalized() if absf((b - a).normalized().y) > 0.9 else quer
-	for i in range(1, schritte):
-		var t := float(i) / schritte
-		var zacke := quer * randf_range(-0.25, 0.25) + Vector3.UP * randf_range(-0.2, 0.2)
-		if absf((b - a).normalized().y) > 0.9:
-			zacke = Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
-		punkte.append(a.lerp(b, t) + zacke)
-	punkte.append(b)
-	_bogen(wurzel, punkte, dicke, stoff)
-	var t2 := wurzel.create_tween()
-	t2.tween_interval(dauer)
-	t2.tween_callback(wurzel.queue_free)
+	Effektwerk.blitz(welt, a, b, {"farbe": farbe, "breite": dicke * 4.2, "dauer": dauer * 1.3, "aeste": a.distance_to(b) > 0.45})
 
 
 # --- Echo: Geisterschuss kommt zurück, springt weiter, wenn das Ziel schon tot ist -------------------------
@@ -617,31 +598,6 @@ static func _faden(a: Vector3, b: Vector3, dicke: float, stoff: Material) -> Mes
 	return m
 
 
-static var _funken_netze := {}
-
+## Funken in der Farbe der Resonanz (Effektwerk.funken).
 static func _funken(welt: Node, ort: Vector3, farbe: Color, menge: int) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.amount = menge
-	p.lifetime = 0.5
-	var kennung := farbe.to_rgba32()
-	if not _funken_netze.has(kennung):   # je Farbe ein Netz statt eines je Treffer
-		var box := BoxMesh.new()
-		box.size = Vector3(0.014, 0.07, 0.014)
-		box.material = _leucht(farbe, 1.0)
-		_funken_netze[kennung] = box
-	p.mesh = _funken_netze[kennung]
-	p.particle_flag_align_y = true   # Funken strecken sich in ihre Flugrichtung
-	p.scale_amount_curve = Effekte.schwund()
-	p.direction = Vector3.UP
-	p.spread = 180.0
-	p.initial_velocity_min = 1.5
-	p.initial_velocity_max = 4.0
-	p.gravity = Vector3(0, -6.0, 0)
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.emitting = false   # erst an den Ort, dann los: sonst entstehen alle Funken im Ursprung der Map
-	welt.add_child(p)
-	p.global_position = ort
-	p.emitting = true
-	welt.get_tree().create_timer(0.9).timeout.connect(p.queue_free)
+	Effektwerk.funken(welt, ort, {"farbe": farbe, "menge": menge, "laenge": 0.13, "dicke": 0.010, "tempo": Vector2(1.5, 5.0), "schwer": 7.0})

@@ -5291,10 +5291,10 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher
 
 
-## true, wenn ein Netz des Modells die Glut der Resonanz trägt (ResonanzOptik.glut_anlegen).
+## true, wenn ein Netz des Modells den Befall der Resonanz trägt (Befall.an_waffe).
 func _hat_glut(modell: Node) -> bool:
 	for m: MeshInstance3D in modell.find_children("*", "MeshInstance3D", true, false):
-		if m.material_overlay is ShaderMaterial and (m.material_overlay as ShaderMaterial).shader == ResonanzOptik.GLUT:
+		if m.material_overlay is ShaderMaterial and (m.material_overlay as ShaderMaterial).shader == Befall.WAFFE:
 			return true
 	return false
 

@@ -390,7 +390,7 @@ func _schwebe_bauen(w: Waffe, farbe: Color) -> void:
 	for n in _schwebe.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).layers = _ebene
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glut = ResonanzOptik.glut_anlegen(_schwebe, farbe, 2, s * 0.3, 0.0)
+	_glut = ResonanzOptik.glut_anlegen(_schwebe, w.resonanz, int(_auftrag.get("ziel", w.stufe)), s * 0.6, 0.0)
 
 
 ## Der Kristall läuft: anteil 0 = Abstich, 1 = im Brunnen angekommen.
