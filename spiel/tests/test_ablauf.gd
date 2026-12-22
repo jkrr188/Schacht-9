@@ -7807,7 +7807,7 @@ func teste_herausforderungen() -> void:
 		await process_frame
 		pruefe(buch.kacheln.size() == Raumvorrat.RAEUME.size() and buch.zeilen.size() == Akte.KARTEN.size() + Akte.BEFEHLE.size(), "Raumbuch zeigt alle Räume, Karten und Befehle")
 		pruefe(buch.kacheln.values().all(func(k: Dictionary) -> bool: return (k.bild as TextureRect).texture != null), "jeder Raum hat sein Foto")
-		pruefe((buch.kacheln.kristallgarten.text as Label).text == "liegt im Topf" and (buch.kacheln.herzkammer.name as Label).text == "Herzkammer"
+		pruefe((buch.kacheln.kristallgarten.text as Label).text == "erspielt" and (buch.kacheln.herzkammer.name as Label).text == "Herzkammer"
 			and (buch.kacheln.kopfstand.name as Label).text == "???", "Welle 7: Kristallgarten frei, nur der besuchte falsche Raum hat einen Namen")
 		pruefe((buch.zeilen["karte:doppelschicht"].text as Label).text.contains("7 / 10"), "Gesperrtes nennt sein Ziel (%s)" % (buch.zeilen["karte:doppelschicht"].text as Label).text)
 		buch.schliessen()

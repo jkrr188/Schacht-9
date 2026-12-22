@@ -189,8 +189,9 @@ Die Ziele sind Herausforderungen mit dem Feld `frei` (`Herausforderungen.LISTE`,
 | Welle 15 | Umbaukarte Großandrang, Schichtbefehl Kristallflut |
 | Welle 20 | Schichtbefehl Wechselschicht |
 
-- Was keine Herausforderung nennt, ist von Anfang an frei (`Herausforderungen.sperre`, `ist_frei`, `freie`). Der freie Modus
-  (`Steuerung.frei`) schaltet hier nichts frei, er gilt nur für Waffen und Lackierungen.
+- Was keine Herausforderung nennt, ist von Anfang an frei (`Herausforderungen.sperre`, `ist_frei`, `freie`). Im freien
+  Modus (`Steuerung.frei`, von Haus aus an) liegt alles im Topf, die Ziele greifen im Modus „Normal“. Gezählt wird in beiden
+  (`ist_erspielt`), darum zeigt das Raumbuch immer den erspielten Stand.
 - Ziele werden schon in der Schicht gemeldet (`Schichtwechsel._melden` über `Steuerung.kolonie_melden`), der Raum liegt ab
   dann im Topf; angesagt wird es nacheinander, damit es keine andere Ansage überdeckt.
 - Das **Raumbuch** im Hauptmenü (`ui/raumbuch.gd`) zeigt je Raum ein Foto (`assets/raumbuch/<raum>.jpg`), dazu alle Karten und

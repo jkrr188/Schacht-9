@@ -1,7 +1,7 @@
 class_name Raumbuch
 extends Control
 ## Seite „Raumbuch“ im Hauptmenü: Was in der Zechenkolonie alles kommen kann. Oben ein Foto je Raum (falsche Räume bleiben
-## unkenntlich, bis man einmal drin war), darunter Umbaukarten und Schichtbefehle mit Segen und Fluch. Gesperrtes nennt
+## unkenntlich, bis man einmal drin war; gezeigt wird das Erspielte, auch im freien Modus), darunter Umbaukarten und Schichtbefehle mit Segen und Fluch. Gesperrtes nennt
 ## die Herausforderung, die es freispielt (Herausforderungen „frei“). Fotos: assets/raumbuch/, aufgenommen mit
 ## tests/foto.gd. Esc oder „Zurück“ schließt.
 
@@ -25,6 +25,7 @@ void fragment() {
 var kacheln := {}                ## Raum → {name: Label, text: Label, bild: TextureRect}
 var zeilen := {}                 ## „karte:…“ bzw. „befehl:…“ → {titel: Label, text: Label}
 var zurueck: Button
+var hinweis: Label               ## was der Modus Frei/Normal hier bedeutet
 var _k := 1.0
 var _tick: AudioStreamPlayer
 var _ruhig_bis := 0
@@ -65,7 +66,14 @@ func _ready() -> void:
 	spalte.add_child(UiStil.abstand(6 * _k))
 	zurueck = UiStil.knopf("Zurück", int(22 * _k), Vector2(190, 48) * _k)
 	zurueck.pressed.connect(schliessen)
-	spalte.add_child(zurueck)
+	var fuss := HBoxContainer.new()
+	fuss.add_theme_constant_override("separation", int(16 * _k))
+	spalte.add_child(fuss)
+	fuss.add_child(zurueck)
+	hinweis = _text("Freier Modus: Alles liegt im Topf. Im Modus „Normal“ kommt nur, was du erspielt hast." if Steuerung.frei
+		else "Im Topf liegt, was du erspielt hast. Im freien Modus liegt alles darin.", 16, Color(1, 1, 1, 0.45))
+	hinweis.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fuss.add_child(hinweis)
 	_tick = UiStil.klicken(self, spalte, _klick)
 	zurueck.grab_focus.call_deferred()
 	modulate.a = 0.0
@@ -93,7 +101,7 @@ func _gezaehlt() -> Array:
 	var frei := 0
 	var alle := 0
 	for art: Array in [["raum", Raumvorrat.RAEUME], ["karte", Akte.KARTEN], ["befehl", Akte.BEFEHLE]]:
-		frei += h.freie(art[0], (art[1] as Dictionary).keys()).size()
+		frei += (art[1] as Dictionary).keys().filter(func(n: String) -> bool: return h.ist_erspielt("%s:%s" % [art[0], n])).size()
 		alle += (art[1] as Dictionary).size()
 	return [frei, alle]
 
@@ -109,7 +117,7 @@ func _raeume_bauen(eltern: Control, name: String, raeume: Array) -> void:
 
 func _kachel(raum: String) -> Control:
 	var h := Steuerung.herausforderungen
-	var frei := h.ist_frei("raum:" + raum)
+	var frei := h.ist_erspielt("raum:" + raum)
 	var bekannt := frei and (not Raumvorrat.ist_traum(raum) or raum in h.gesehen)
 	var feld := Control.new()
 	feld.custom_minimum_size = Vector2(364, 176) * _k
@@ -152,7 +160,7 @@ func _kachel(raum: String) -> Control:
 	var geheim := Raumvorrat.ist_traum(raum) and not bekannt
 	var name := _text("???" if geheim else Raumvorrat.titel(raum), 19, UiStil.KNOCHEN if bekannt else Color(UiStil.KNOCHEN, 0.6))
 	schrift.add_child(name)
-	var zeile := "liegt im Topf"
+	var zeile := "erspielt" if Herausforderungen.sperre("raum:" + raum) != "" else "von Anfang an da"
 	if not frei:
 		zeile = _sperrtext("raum:" + raum)
 	elif geheim:
@@ -173,7 +181,7 @@ func _liste_bauen(eltern: Control, name: String, art: String, alle: Dictionary) 
 	UiStil.abschnitt(spalte, name, int(15 * _k))
 	for id: String in alle:
 		var was := "%s:%s" % [art, id]
-		var frei := Steuerung.herausforderungen.ist_frei(was)
+		var frei := Steuerung.herausforderungen.ist_erspielt(was)
 		var reihe := HBoxContainer.new()
 		spalte.add_child(reihe)
 		var titel := _text(alle[id].titel, 16, UiStil.KNOCHEN if frei else Color(UiStil.KNOCHEN, 0.45))

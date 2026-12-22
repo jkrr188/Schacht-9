@@ -63,7 +63,7 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   `Umbau.regeln_an = false`; `Raumvorrat.fest`, `foto.gd vorrat=sprengmeisterei,kristallgarten|herzkammer|riesenstube|kopfstand
   tuer=falsch|auf`, Einzeltests `nur=umbau_allein`, `nur=raumvorrat_allein`.
   Freispielen (Abschnitt „Freispielen“): Räume, Umbaukarten und Schichtbefehle kommen über Herausforderungen mit `frei`
-  in den Topf (`Herausforderungen.ist_frei`/`freie`, unabhängig von `Steuerung.frei`), nie Stärke; gemeldet in der Partie
+  in den Topf (`Herausforderungen.ist_frei`/`freie`, im freien Modus alles; `ist_erspielt` = Stand fürs Raumbuch), nie Stärke; gemeldet in der Partie
   über `Schichtwechsel._melden`. Das `Raumbuch` (`ui/raumbuch.gd`) zeigt sie, ein neuer Raum braucht ein Foto in
   `assets/raumbuch/`. Tests setzen einen eigenen Stand in `Steuerung.herausforderungen` und stellen ihn zurück.
 - Mechaniken der Zeche (`werk/`, Abschnitt „Mechaniken“ in `doku/zeche.md`): Zahlen und Regeln ohne Szene in `Werk`,

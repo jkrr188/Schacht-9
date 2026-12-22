@@ -309,10 +309,15 @@ static func sperre(was: String) -> String:
 	return ""
 
 
-## Der freie Modus (Steuerung.frei, von Haus aus an) gilt nur für Waffen und Lackierungen, sonst gäbe es nichts zu holen.
-func ist_frei(was: String) -> bool:
+## Ist der Inhalt erspielt (oder von Anfang an frei)? So zeigt es das Raumbuch, auch im freien Modus.
+func ist_erspielt(was: String) -> bool:
 	var id := sperre(was)
 	return id == "" or ist_erledigt(id)
+
+
+## Liegt der Inhalt im Topf? Im freien Modus (Steuerung.frei) ist alles frei, wie bei den Lackierungen.
+func ist_frei(was: String) -> bool:
+	return Steuerung.frei or ist_erspielt(was)
 
 
 ## Die freien aus einer Liste (art = „raum“, „karte“, „befehl“).

@@ -2829,6 +2829,9 @@ func teste_herausforderungen() -> void:
 	Steuerung.frei = false
 	pruefe(h.lackierung_frei("werk") and not h.lackierung_frei("rost") and not h.setze_lackierung("rost"), "Lackierungen sind anfangs gesperrt")
 	Steuerung.frei = true
+	pruefe(h.freie("karte", Akte.KARTEN.keys()).size() == Akte.KARTEN.size() and h.freie("befehl", Akte.BEFEHLE.keys()).size() == Akte.BEFEHLE.size()
+		and h.freie("raum", Raumvorrat.RAEUME.keys()).size() == Raumvorrat.RAEUME.size() and not h.ist_erspielt("raum:kristallgarten"),
+		"im freien Modus liegt in der Kolonie alles im Topf, erspielt ist es damit nicht")
 	pruefe(h.lackierung_frei("rost") and h.lackierung_frei("splitter") and not h.lackierung_frei("gibtsnicht"),
 		"im freien Modus sind alle Lackierungen frei")
 	Steuerung.frei = false
@@ -4124,12 +4127,17 @@ func teste_kolonieklang() -> void:
 func teste_raumvorrat() -> void:
 	var stand := Steuerung.herausforderungen
 	Steuerung.herausforderungen = Herausforderungen.new()
+	var frei_vorher := Steuerung.frei
+	Steuerung.frei = false
 	var anfang := RandomNumberGenerator.new()
 	anfang.seed = 4
 	for i in 20:
 		pruefe(Raumvorrat.wuerfeln(anfang).lichtspiele == "lichtspiele" and Raumvorrat.naechster("lichtspiele", "", anfang, true) == "kopfstand",
 			"Raumvorrat: Gesperrtes kommt nicht")
 	pruefe(Raumvorrat.naechster("lichtspiele", "lichtspiele", anfang) == "lichtspiele", "ohne freien zweiten Raum bleibt der alte")
+	Steuerung.frei = true
+	pruefe(Raumvorrat.naechster("lichtspiele", "lichtspiele", anfang) == "kristallgarten", "im freien Modus kommt der Kristallgarten sofort")
+	Steuerung.frei = frei_vorher
 	for id: String in Herausforderungen.LISTE:
 		Steuerung.herausforderungen.erledigt.append(id)
 	var z := RandomNumberGenerator.new()
