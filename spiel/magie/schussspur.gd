@@ -1,8 +1,8 @@
 class_name Schussspur
 extends RefCounted
 ## Schussspuren der Resonanzwaffen, von der Mündung bis zum Treffpunkt, je Resonanz eigen: Singularität ein dunkler Kern
-## mit violetter Spirale, Überspannung ein Zickzack-Blitz mit Ästen, Echo Nachbilder der Spur, Kristallsaat fallende
-## Kristallsplitter, Seelenfaden ein schwingender roter Faden, Zeitriss goldene Wellenringe. Alles additiv, ohne Schatten
+## mit violetter Spirale, Überspannung ein Zickzack-Blitz mit Ästen, Echo Nachbilder der Spur, Kristallsaat ein Riss in der Luft
+## mit fallenden Scherben, Seelenfaden eine nasse Sehne, durch die ein Puls zurückläuft, Zeitriss goldene Wellenringe. Alles additiv, ohne Schatten
 ## und nur Bruchteile von Sekunden sichtbar; schnelle Waffen zeichnen nur jeden zweiten oder dritten Schuss (takt).
 ## Unten die Bausteine, die auch ResonanzOptik, Resonanztreffer und Resonanztod benutzen.
 
@@ -94,47 +94,23 @@ static func _nachbilder(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k
 		t.tween_callback(func(): spur(welt, [von + versatz * 0.3, nach + versatz], 0.0022 * k, Wirkung._leucht(farbe, deckung), 0.15))
 
 
+## Kristallsaat: ein dünner, dunkelgrüner Riss in der Luft, aus dem feine Scherben brechen und trudelnd fallen.
 static func _splitter(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
-	spur(welt, [von, nach], 0.0028 * k, Wirkung._leucht(farbe, 0.85), 0.1)
 	var achse := (nach - von).normalized()
 	var weit := minf(von.distance_to(nach), FORM_WEIT * 0.6)
-	var menge := int(7 + stufe * 3)
+	Effektwerk.strahl(welt, [von, nach], {"farbe": farbe, "breite": 0.016 * k, "kern": 0.10, "kraft": 2.6, "hof": 0.22, "korn": 3.5, "unruhe": 1.0, "dauer": 0.16})
+	var menge := int(5 + stufe * 4)
 	var orte := PackedVector3Array()
 	for i in menge:
-		orte.append(achse * lerpf(0.5, weit, pow(float(i) / menge, 1.4)))
-	var p := teilchen(welt, von, kristall_mesh(0.01 * k, 0.04 * k, Wirkung._leucht(farbe.lightened(0.2), 0.95)), menge, 0.55)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-	p.emission_points = orte
-	p.direction = Vector3.UP
-	p.spread = 180.0
-	p.initial_velocity_min = 0.3
-	p.initial_velocity_max = 1.2
-	p.gravity = Vector3(0, -7.0, 0)
-	p.particle_flag_align_y = true
+		orte.append(achse * lerpf(0.4, weit, pow((i + randf()) / menge, 1.5)))
+	Effektwerk.scherben(welt, von, {"formen": ["scherbe_%d" % randi_range(1, 4)], "menge": menge, "punkte": orte, "farbe": farbe, "breit": 0.03 + 0.015 * k, "glut": 1.2,
+		"trudeln": 3.0, "dauer": 0.8, "tempo": Vector2(0.2, 1.1), "richtung": achse + Vector3.UP * 0.4, "streu": 80.0, "schwer": 6.0, "strecken": false})
 
 
+## Seelenfaden: eine nasse Sehne schnellt ins Ziel, das Leben läuft als Puls zu ihm zurück, dann reißt sie.
 static func _faden(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
-	var achse := (nach - von).normalized()
-	var b := basis_zu(achse)
-	var weit := minf(von.distance_to(nach), FORM_WEIT)
-	var zahl := clampi(int(weit * 5.0), 8, 80)
-	var punkte: Array[Vector3] = []
-	var phase := randf() * TAU
-	for i in zahl + 1:
-		var t := float(i) / zahl
-		var w := t * weit * TAU * 0.9 + phase
-		var hub := 0.045 * k * sin(minf(t * 6.0, 1.0) * PI * 0.5) * (1.0 - t * 0.5)
-		punkte.append(von + achse * t * weit + b.z * sin(w) * hub + b.x * cos(w * 0.5) * hub * 0.5)
-	punkte.append(nach)
-	spur(welt, punkte, 0.0028 * k, Wirkung._leucht(farbe, 0.95), 0.24)
-	var orte := PackedVector3Array()
-	for i in int(5 + stufe * 2):
-		orte.append(punkte[randi_range(0, punkte.size() - 2)] - von)
-	var p := teilchen(welt, von, kugel_mesh(0.006 * k, Wirkung._leucht(farbe, 1.0)), orte.size(), 0.5)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-	p.emission_points = orte
-	p.gravity = Vector3(0, -6.0, 0)
-	p.initial_velocity_max = 0.3
+	Seelenbild.sehne(welt, nach, von, farbe, {"straenge": int(stufe), "dicke": 0.0032 * k, "weite": 0.018 * k, "bogen": -0.02, "spannen": 0.02, "halten": 0.12, "reissen": 0.16,
+		"zittern": 0.6, "kraft": 1.1})
 
 
 static func _zeitwellen(welt: Node, von: Vector3, nach: Vector3, farbe: Color, k: float, stufe: float) -> void:
@@ -247,16 +223,22 @@ static func teilchen(welt: Node, ort: Vector3, mesh: Mesh, menge: int, dauer: fl
 	return p
 
 
-## Sechskantige Spitze (Fuß unten, Spitze oben), Mitte im Ursprung.
-static func kristall_mesh(breite: float, laenge: float, stoff: Material) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = 0.0
-	c.bottom_radius = breite
-	c.height = laenge
-	c.radial_segments = 6
-	c.rings = 1
-	c.material = stoff
-	return c
+static var _kristall_daten: Array = []   ## Eckpunkte des Kristalls, einmal geholt
+
+
+## Kristall aus assets/effekte/netze.glb (Fuß unten, Spitze oben), Mitte im Ursprung.
+static func kristall_mesh(breite: float, laenge: float, stoff: Material) -> ArrayMesh:
+	if _kristall_daten.is_empty():
+		_kristall_daten = Effektwerk.netz("kristall_2").surface_get_arrays(0)
+	var daten := _kristall_daten.duplicate()
+	var orte: PackedVector3Array = daten[Mesh.ARRAY_VERTEX]
+	for i in orte.size():
+		orte[i] = Vector3(orte[i].x * breite * 5.5, (orte[i].y - 0.5) * laenge, orte[i].z * breite * 5.5)
+	daten[Mesh.ARRAY_VERTEX] = orte
+	var netz := ArrayMesh.new()
+	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, daten)
+	netz.surface_set_material(0, stoff)
+	return netz
 
 
 static func kugel_mesh(radius: float, stoff: Material) -> SphereMesh:

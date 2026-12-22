@@ -30,7 +30,7 @@ void vertex() {
 	float l = length(q);
 	q = l > 0.001 ? q / l : vec3(1.0, 0.0, 0.0);
 	float w = breite * UV2.y * mix(1.0, 0.55, 1.0 - leben);
-	float punkt = max(-p.z, 0.02) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float punkt = max(-p.z, 0.02) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);   // abs: Vulkan dreht y um, sonst wird jede Bahn unsichtbar
 	float mindest = punkt * 2.2;
 	duenn = clamp(w / mindest, 0.0, 1.0);
 	p += q * (UV.y * 2.0 - 1.0) * max(w, mindest);

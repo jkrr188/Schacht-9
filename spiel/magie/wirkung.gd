@@ -332,33 +332,16 @@ static func kristall(welt: Node, ziel: Node3D, punkt: Vector3, w: Dictionary, ba
 	return Kristallkeim.saeen(welt, ziel, punkt, w, basis, farbe)
 
 
-# --- Seelenfaden: Kill zieht einen roten Faden zum Spieler und heilt --------------------------------------
+# --- Seelenfaden: Kill spannt nasse Sehnen zum Spieler und heilt --------------------------------------
 
 static func seelenfaden(welt: Node, ort: Vector3, sp: Spieler, heilung: float, farbe: Color, grad := 1) -> void:
 	if sp == null or not is_instance_valid(sp):
 		return
-	var brust := sp.global_position + Vector3(0, 1.1, 0)
-	var stoff := _leucht(farbe, 0.8)
-	var wurzel := Node3D.new()
-	welt.add_child(wurzel)
-	# Bogen aus Abschnitten, leicht nach oben gewölbt
-	var punkte: Array[Vector3] = [ort]
-	for i in range(1, 9):
-		var t := i / 8.0
-		punkte.append(ort.lerp(brust, t) + Vector3(0, sin(t * PI) * 0.8, 0))
+	# nasse Sehnen schießen aus der Wunde zu ihm, das Leben schwemmt als heller Puls hindurch
 	var p := Resonanz.pracht(grad)
-	_bogen(wurzel, punkte, 0.008 + 0.004 * p, stoff)
-	if p >= 2.0:
-		# ab Form II ein zweiter, gegenläufiger Faden: der Strang dreht sich zum Spieler
-		var zwei: Array[Vector3] = [ort]
-		for i in range(1, 9):
-			var t := i / 8.0
-			zwei.append(ort.lerp(brust, t) + Vector3(0, sin(t * PI) * 0.5, 0) + (brust - ort).cross(Vector3.UP).normalized() * sin(t * TAU) * 0.25)
-		_bogen(wurzel, zwei, 0.006 + 0.003 * p, stoff)
-	var tw := wurzel.create_tween()
-	tw.tween_interval(0.25)
-	tw.tween_property(stoff, "albedo_color:a", 0.0, 0.35)
-	tw.tween_callback(wurzel.queue_free)
+	var brust := sp.global_position + Vector3(0, 0.95, 0)
+	Seelenbild.sehne(welt, ort, brust, farbe, {"straenge": 2 + int(p), "dicke": 0.010 + 0.003 * p, "weite": 0.05 + 0.03 * p, "bogen": 0.12 + 0.03 * p,
+		"spannen": 0.09, "halten": 0.26 + 0.06 * p, "reissen": 0.3, "pulse": 1 if p < 2.0 else 2, "folgt": sp, "kraft": 0.9 + 0.12 * p})
 	sp.gesundheit.heilen(heilung)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("seele"), ort, -4.0)
 
@@ -556,17 +539,6 @@ static func _kugel(radius: float, farbe: Color, leuchtend: bool) -> MeshInstance
 	m.mesh = k
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
-
-
-
-
-## Ein Mesh pro Blitz bzw. Bogen, mit Weltkoordinaten als Eckpunkte.
-static func _bogen(wurzel: Node3D, punkte: Array, dicke: float, stoff: Material) -> void:
-	var spur := MeshInstance3D.new()
-	spur.mesh = Schussspur.rohr(punkte, dicke, stoff)
-	spur.top_level = true
-	spur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wurzel.add_child(spur)
 
 
 static func _faden_mesh(dicke: float, stoff: Material) -> CylinderMesh:

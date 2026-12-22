@@ -15,7 +15,7 @@ void vertex() {
 	float l = length(x);
 	x = l > 1e-5 ? x / l : vec3(1.0, 0.0, 0.0);
 	float w = length(MODEL_MATRIX[0].xyz) * abs(VERTEX.x);
-	float punkt = length(weg) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float punkt = length(weg) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	duenn = clamp(w / (punkt * 1.1), 0.12, 1.0);
 	vec3 o = p + x * sign(VERTEX.x) * max(w, punkt * 1.1) + y * VERTEX.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(o, 1.0);
