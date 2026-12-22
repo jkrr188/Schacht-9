@@ -17,13 +17,13 @@ static func zischen() -> AudioStream:
 ## Schlag sitzt: Klingen klatschen, stumpfe Waffen krachen.
 static func fleisch(stumpf: bool) -> AudioStream:
 	if stumpf:
-		return Klang.datei(["impactPunch_heavy_000.ogg", "impactPunch_heavy_001.ogg"][randi() % 2])
-	return Klang.datei("impactPunch_medium_000.ogg")
+		return Klang.datei(["impactPunch_heavy_000.wav", "impactPunch_heavy_001.wav"][randi() % 2])
+	return Klang.datei("impactPunch_medium_000.wav")
 
 
 ## Abprallen an der Wand: Blech oder Stahl.
 static func wand() -> AudioStream:
-	return Klang.datei(["impactMetal_heavy_000.ogg", "impactMetal_heavy_001.ogg", "impactPlate_heavy_000.ogg"][randi() % 3])
+	return Klang.datei(["impactMetal_heavy_000.wav", "impactMetal_heavy_001.wav", "impactPlate_heavy_000.wav"][randi() % 3])
 
 
 ## Die Stimmgabel singt: reiner Ton mit leiser Schwebung und einem hellen Oberton, der schneller verklingt.

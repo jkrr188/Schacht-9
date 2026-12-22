@@ -221,7 +221,7 @@ func _vorrat() -> void:
 	var teile := PackedStringArray()
 	if b.nebenraeume.reliquien.kerne > 0:
 		teile.append(tr("Bosskerne × %d") % b.nebenraeume.reliquien.kerne)
-	if Steuerung.modus == Steuerung.WELLEN:
+	if Steuerung.modus == Steuerung.WELLEN and not BunkerPlan.kolonie:   # in der Kolonie gibt es keine Abholung
 		var sek := maxi(0, ceili(Regie.ABHOLUNG - float(b.regie.statistik.zeit)))
 		if sek == 0 and b.regie.ausfahrt and not b.regie.endkampf:
 			teile.append(tr("Abholung bereit"))

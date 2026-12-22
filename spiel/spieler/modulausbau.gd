@@ -133,6 +133,9 @@ func _brennen(lampe: Kopflampe) -> void:
 		var kopf := weg + Vector3(0, 0.6, 0)
 		if weit > Anzug.BRENN_WEITE or weit < 0.05 or maxf(weg.dot(vorn) / weit, kopf.normalized().dot(vorn)) < grenze:
 			continue
+		var sicht := PhysicsRayQueryParameters3D.create(auge, brust, 1, [sp.get_rid()])
+		if not sp.get_world_3d().direct_space_state.intersect_ray(sicht).is_empty():
+			continue   # Wand oder geschlossene Tür dazwischen: Licht geht nicht hindurch
 		ziel.treffer(Anzug.BRENN_SCHADEN, &"koerper", brust, weg / weit)
 		gebrannt += 1
 		if welt:

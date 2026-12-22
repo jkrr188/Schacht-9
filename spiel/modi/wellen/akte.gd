@@ -120,8 +120,8 @@ static func befehl_ziehen(zufall: RandomNumberGenerator) -> String:
 
 
 ## Waffen für die Schmelze: ANGEBOTE verschiedene, nicht die in der Hand.
-static func angebote(zufall: RandomNumberGenerator, ohne: String) -> Array[String]:
-	var alle: Array = (Arsenal.ALLE + Arsenal.ROHRPOST).filter(func(k: String): return k != ohne)
+static func angebote(zufall: RandomNumberGenerator, ohne: Array) -> Array[String]:
+	var alle: Array = (Arsenal.ALLE + Arsenal.ROHRPOST).filter(func(k: String): return not k in ohne)
 	var liste: Array[String] = []
 	while liste.size() < ANGEBOTE and not alle.is_empty():
 		liste.append(String(alle.pop_at(zufall.randi_range(0, alle.size() - 1))))

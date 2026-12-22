@@ -154,6 +154,7 @@ const TEXTE := {
 	"Im Salon hinter dem Billardtisch. Sie haben zwei Gehälter auf denselben Namen ausgezahlt.": "Behind the pool table in the lounge. Two paychecks issued to the same name.",
 	"Gilt für die aktuelle Waffe bis zum Ende der Schicht.": "Applies to your current weapon for the rest of this shift.",
 	"Nicht verfügbar": "Unavailable",
+	"6 Gegner töten · %s": "Get 6 kills · %s",
 	"6 Gegner in der Brecherhalle töten": "Get 6 kills in the crusher hall",
 	"6 Gegner im Stimmlabor töten": "Get 6 kills in the voice lab",
 	"6 Gegner am Reaktor töten": "Get 6 kills at the reactor",

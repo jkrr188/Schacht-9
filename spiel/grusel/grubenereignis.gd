@@ -90,8 +90,10 @@ func _beginnen() -> void:
 			_schein(GAS_FARBE, 0.7, Grusel.GAS_WEITE + 2.0, 0.9)
 			_ansage("Grubengas · ein Funke genügt", Color(0.86, 0.92, 0.4))
 			for sp: Spieler in spieler.call():
-				if is_instance_valid(sp) and sp.waffe:
-					sp.waffe.geschossen.connect(_schuss.bind(sp))
+				if is_instance_valid(sp):
+					_zuhoeren(sp.waffe, sp)
+					if sp.arsenal:
+						sp.arsenal.gewechselt.connect(_zuhoeren.bind(sp))   # auch die Waffe, zu der man mitten im Gas wechselt
 		"kristallsingen":
 			_ton("singen", 3.0, false)
 			_schein(KRISTALL_FARBE, 0.0, 11.0, 0.0)
@@ -262,6 +264,11 @@ func _gaswolke() -> void:
 
 
 ## Ein Spieler hat geschossen: Steht er in der Wolke oder geht der Schuss durch sie, zündet sie.
+func _zuhoeren(w: Waffe, sp: Spieler) -> void:
+	if is_instance_valid(w) and not w.geschossen.is_connected(_schuss):
+		w.geschossen.connect(_schuss.bind(sp))
+
+
 func _schuss(sp: Spieler) -> void:
 	if gezuendet or _ende or not is_instance_valid(sp):
 		return

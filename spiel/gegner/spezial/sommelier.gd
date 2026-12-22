@@ -94,4 +94,4 @@ func werfen() -> void:
 	vorhalt.y = 0.0
 	var treffpunkt := ziel.global_position + Vector3(0, 1.1, 0) + vorhalt
 	Wurfflasche.werfen(zombie.get_parent(), start, treffpunkt, zombie.schaden * WURF_ANTEIL, ziel)
-	Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh2.ogg"), start, -4.0, 1.2)
+	Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh2.wav"), start, -4.0, 1.2)

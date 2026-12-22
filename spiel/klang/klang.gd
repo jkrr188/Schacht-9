@@ -454,17 +454,17 @@ static func absage() -> AudioStreamWAV:
 
 ## Spieler wird getroffen.
 static func spieler_treffer() -> AudioStream:
-	return datei(["impactPunch_heavy_000.ogg", "impactPunch_heavy_001.ogg", "impactPunch_medium_000.ogg"][randi() % 3])
+	return datei(["impactPunch_heavy_000.wav", "impactPunch_heavy_001.wav", "impactPunch_medium_000.wav"][randi() % 3])
 
 
 ## Kugel schlägt in einen Körper ein.
 static func fleisch() -> AudioStream:
-	return datei("impactSoft_heavy_00%d.ogg" % (randi() % 2))
+	return datei("impactSoft_heavy_00%d.wav" % (randi() % 2))
 
 
 ## Arm eines Zombies saust durch die Luft.
 static func hieb() -> AudioStream:
-	return datei("woosh%d.ogg" % (1 + randi() % 3))
+	return datei("woosh%d.wav" % (1 + randi() % 3))
 
 
 ## Etwas zwängt sich aus einem Rohr (schleimig) bzw. durch Blech (Schacht, Gitter).

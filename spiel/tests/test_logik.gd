@@ -1940,7 +1940,7 @@ func teste_boden_und_hall() -> void:
 		for i in 6:
 			pruefe(Boden.schritt(art) != null, "Schritt auf %s" % art)
 	pruefe(Boden.schritt("metall") is AudioStreamSynchronized, "Metall: Schuh und Blech zusammen")
-	pruefe(Boden.schritt("beton") is AudioStreamOggVorbis, "Beton: nur der Schuh")
+	pruefe(Boden.schritt("beton") is AudioStreamWAV, "Beton: nur der Schuh")
 	for s in ["pfuetze", "feucht", "fliesen", "metall"]:
 		pruefe(Boden.schicht_klang(s, 0).data.size() > 1000, "Bodenschicht %s" % s)
 	var blech := MeshInstance3D.new()
@@ -4041,7 +4041,7 @@ func teste_akte() -> void:
 		schlecht += 1 if Akte.faktor(id, "punkte") < 1.0 or Akte.faktor(id, "pause") < 1.0 else 0
 		pruefe(gut > 0 and schlecht > 0 and k.has("titel") and k.has("segen") and k.has("fluch"), "Karte %s hat Segen und Fluch" % id)
 	pruefe(is_equal_approx(Akte.faktor("", "punkte"), 1.0) and is_equal_approx(Akte.faktor("lohntag", "leben"), 1.0), "ohne Karte bleibt alles")
-	var angebot := Akte.angebote(z, "pumpgun")
+	var angebot := Akte.angebote(z, ["pumpgun"])
 	pruefe(angebot.size() == Akte.ANGEBOTE and not angebot.has("pumpgun"), "die eigene Waffe hängt nicht an der Umschmelze")
 	# Schichtbefehle: jeder hat Titel, Segen und Fluch (auch englisch), Faktoren multiplizieren sich mit der Karte
 	for id: String in Akte.BEFEHLE:

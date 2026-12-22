@@ -27,6 +27,8 @@ var stapel := []
 var falsch := ""
 var auftrag := -1
 const ORTE := [BunkerPlan.BRECHER,BunkerPlan.STIMMLABOR,BunkerPlan.REAKTOR,BunkerPlan.TURBINE,BunkerPlan.KAUE,BunkerPlan.LAZARETT]
+## In der Zechenkolonie: Bereiche mit einem Raum darin als Ziel (KoloniePlan)
+const ORTE_KOLONIE := [[BunkerPlan.LOHNHALLE,"strasse"],[BunkerPlan.LEITSTAND,"platz"],[BunkerPlan.ARCHIV,"kneipe"],[BunkerPlan.WAGENHALLE,"wagenhalle"],[BunkerPlan.WERKSCHUTZ,"werkschutz"],[BunkerPlan.GRUBENWEHR,"grubenwehr"]]
 const STATIONEN := ["eisen","klang","glut","strom","schatten","blut"]
 ## Bild je Ware (Zweige.DINGE), Farbe kommt vom Zweig
 const WAREN_BILD := {"eisen": "patrone", "klang": "resonanz", "blut": "ampulle", "glut": "granate", "strom": "blitz", "schatten": "beutel"}
@@ -168,6 +170,16 @@ func zu() -> void:
 
 func _physics_process(_delta: float) -> void:
 	griffe.strom()
+
+
+## Pause bei offenem Menü (Fenster verliert den Fokus): Das Menü macht dem Pausenmenü Platz und bekommt danach die Maus wieder.
+func _notification(was: int) -> void:
+	if was == NOTIFICATION_PAUSED:
+		visible = false
+	elif was == NOTIFICATION_UNPAUSED:
+		visible = true
+		if feld.visible:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _input(e: InputEvent) -> void:
@@ -615,6 +627,8 @@ func _teil(n: int) -> void:
 
 
 func _titel(i: int) -> String:
+	if BunkerPlan.kolonie:
+		return tr("6 Gegner töten · %s") % tr(BunkerPlan.NAMEN[ORTE_KOLONIE[i][0]])
 	return [tr("6 Gegner in der Brecherhalle töten"),tr("6 Gegner im Stimmlabor töten"),tr("6 Gegner am Reaktor töten"),tr("6 Gegner an der Turbine töten"),tr("6 Gegner in der Kaue töten"),tr("6 Gegner im Lazarett töten")][i]
 
 
@@ -623,7 +637,9 @@ func jobtext() -> String:
 
 
 func gebiet() -> int:
-	return BunkerPlan.HAENGEBANK if stand >= 6 else ORTE[auftrag]
+	if stand >= 6:
+		return BunkerPlan.HAENGEBANK
+	return ORTE_KOLONIE[auftrag][0] if BunkerPlan.kolonie else ORTE[auftrag]
 
 
 func _annehmen(i: int) -> void:
@@ -632,7 +648,7 @@ func _annehmen(i: int) -> void:
 		return
 	auftrag = i
 	stand = 0
-	ziel = b.anker["maschine_"+STATIONEN[i]].global_position
+	ziel = b.nebenraeume._ziel(ORTE_KOLONIE[i][1]) if BunkerPlan.kolonie else b.anker["maschine_"+STATIONEN[i]].global_position
 	zu()
 	b.hud.ansage(jobtext())
 

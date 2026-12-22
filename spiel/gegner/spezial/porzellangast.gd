@@ -41,13 +41,14 @@ func _physics_process(delta: float) -> void:
 			_bewegen(not gesehen)
 	if gesehen:
 		erstarrt += delta
+		zombie.steckt_seit = zombie._jetzt()   # steht mit Absicht, steckt nicht fest (Regie)
 		zombie.festnieten(TAKT + 0.05)
 		return
 	if zombie.zustand == Zombie.Zustand.JAGEN and zombie.get_real_velocity().length() > 0.5:
 		_klirren -= delta
 		if _klirren <= 0.0:
 			_klirren = randf_range(KLIRREN.x, KLIRREN.y)
-			Effekte.klang_bei(zombie.get_parent(), Klang.datei("platesHit1.ogg"), zombie.global_position + Vector3(0, 1.2, 0),
+			Effekte.klang_bei(zombie.get_parent(), Klang.datei("platesHit1.wav"), zombie.global_position + Vector3(0, 1.2, 0),
 				-16.0, randf_range(1.9, 2.4))
 
 
@@ -72,9 +73,11 @@ func wird_gesehen() -> bool:
 func _bewegen(los: bool) -> void:
 	if zombie._anim:
 		zombie._anim.speed_scale = 1.0 if los else 0.0
-	zombie.tempo = _tempo * (1.0 if not los or zombie.ist_tot() else SCHNELL)
-	zombie.agent.max_speed = zombie.tempo * 1.3
+	if not zombie.kriecht:   # wer kriecht, bleibt langsam
+		zombie.tempo = _tempo * (1.0 if not los or zombie.ist_tot() else SCHNELL)
+		zombie.agent.max_speed = zombie.tempo * 1.3
 	if los and not zombie.ist_tot():
 		zombie._festgenietet = 0.0
-		zombie.gang = Wellen.Gang.RENNEN
+		if not zombie.kriecht:
+			zombie.gang = Wellen.Gang.RENNEN
 		zombie._gehen()

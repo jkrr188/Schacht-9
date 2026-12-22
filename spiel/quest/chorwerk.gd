@@ -373,7 +373,7 @@ func _obersteiger_tot(_z: Zombie, _zone: StringName) -> void:
 
 ## Hat das Chorwerk den Obersteiger schon gelegt (die letzte Schicht ruft ihn dann nicht noch einmal)?
 func obersteiger_besiegt() -> bool:
-	return aktiv and logik.kapitel > 1
+	return logik.kapitel > 1   # bleibt 1, solange die Geschichte schläft; auch nach der Dauerschicht ist er besiegt
 
 
 ## Für Tests und foto.gd: Wer vorspult, hat Lejlas Ruf angenommen.
@@ -863,8 +863,9 @@ func _direktor_tot(_z: Zombie, _zone: StringName) -> void:
 	_ansage(tr("KAPITEL 3 GESCHAFFT · der Chor wird leiser"), LEJLA)
 	funk("fertig3")
 	var w := bunker.spieler.waffe
-	var voll := w.resonanz_stufe>=Resonanz.STUFEN
+	var vorher := w.stufe
 	var titel := sender_stimmt(bunker.spieler)
+	var voll := w.stufe <= vorher   # schon ganz oben: sender_stimmt hat Punkte gutgeschrieben
 	var bonus := Chor.KAPITEL_PUNKTE
 	var info := ""
 	if voll:

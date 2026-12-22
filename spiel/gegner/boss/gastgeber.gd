@@ -78,7 +78,7 @@ func zug(delta: float, ziel: Spieler) -> void:
 				_zeit = 0.0
 				zombie.festnieten(0.2)
 				zombie._spiele("Idle_Attack", 1.4)
-				Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh1.ogg"), zombie.global_position + Vector3(0, 1.6, 0), -2.0, 0.6)
+				Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh1.wav"), zombie.global_position + Vector3(0, 1.6, 0), -2.0, 0.6)
 		Zug.STOSS_AUSHOLEN:
 			zombie.festnieten(0.2)
 			drehen(weg, delta, 10.0)
@@ -89,7 +89,7 @@ func zug(delta: float, ziel: Spieler) -> void:
 				_zeit = 0.0
 				stoesse += 1
 				zombie._spiele("Punch", 1.6)
-				Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh1.ogg"), zombie.global_position + Vector3(0, 1.6, 0), 2.0, 0.9)
+				Effekte.klang_bei(zombie.get_parent(), Klang.datei("woosh1.wav"), zombie.global_position + Vector3(0, 1.6, 0), 2.0, 0.9)
 		Zug.STOSS:
 			_stossen(ziel)
 
@@ -108,7 +108,7 @@ func _stossen(ziel: Spieler) -> void:
 		ziel.schaden_nehmen(zombie.schaden * STOSS_ANTEIL, zombie.global_position)
 		ziel.rueckstoss_geben(Vector2(randf_range(-1.5, 1.5), 3.5))
 		ziel.erschuettern(0.4)
-		Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactSoft_heavy_000.ogg"), ziel.global_position + Vector3(0, 1.0, 0), 0.0, 0.8)
+		Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactSoft_heavy_000.wav"), ziel.global_position + Vector3(0, 1.0, 0), 0.0, 0.8)
 	var gegen_wand := false
 	for i in zombie.get_slide_collision_count():
 		var n := zombie.get_slide_collision(i).get_normal()
@@ -168,7 +168,7 @@ func _springen(ort: Vector3) -> void:
 		var weg := zombie.ziel.global_position - ort
 		zombie.rotation.y = atan2(weg.x, weg.z)
 	Gastgeber.rauch(welt, ort + Vector3(0, 1.0 * zombie.groesse, 0))
-	Effekte.klang_bei(welt, Klang.datei("woosh1.ogg"), ort + Vector3(0, 1.4, 0), 2.0, 0.45)
+	Effekte.klang_bei(welt, Klang.datei("woosh1.wav"), ort + Vector3(0, 1.4, 0), 2.0, 0.45)
 	zombie.entdecken(false)
 	zombie.steckt_seit = zombie._jetzt()
 

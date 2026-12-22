@@ -98,14 +98,14 @@ func _physics_process(delta: float) -> void:
 				_getroffen = true
 				ziel.schaden_nehmen(zombie.schaden * RAMMEN_ANTEIL, zombie.global_position)
 				ziel.rueckstoss_geben(Vector2(randf_range(-1.5, 1.5), 2.2))
-				Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactPlate_heavy_000.ogg"), zombie.global_position + Vector3(0, 1.2, 0), 0.0, 0.9)
+				Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactPlate_heavy_000.wav"), zombie.global_position + Vector3(0, 1.2, 0), 0.0, 0.9)
 			var gegen_wand := false
 			for i in zombie.get_slide_collision_count():
 				var n := zombie.get_slide_collision(i).get_normal()
 				if absf(n.y) < 0.5 and n.dot(_richtung) < -0.6:
 					gegen_wand = true
 			if gegen_wand:
-				Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactMetal_heavy_000.ogg"), zombie.global_position + Vector3(0, 1.2, 0), 0.0, 0.8)
+				Effekte.klang_bei(zombie.get_parent(), Klang.datei("impactMetal_heavy_000.wav"), zombie.global_position + Vector3(0, 1.2, 0), 0.0, 0.8)
 			if gegen_wand or _getroffen or _zeit >= RAMMEN_DAUER:
 				zug = Zug.NICHTS
 				_bis = randf_range(RAMMEN_PAUSE.x, RAMMEN_PAUSE.y)

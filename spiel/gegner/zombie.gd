@@ -1055,6 +1055,8 @@ func _hinfallen() -> void:
 	if kriecht:
 		return
 	kriecht = true
+	_sturm_bis = 0.0   # ein laufender Sturm ist vorbei und gibt das alte Tempo nicht zurück
+	_sturm_davor = {}
 	tempo = clampf(tempo * KRIECH_TEMPO, KRIECH_GRENZEN.x, KRIECH_GRENZEN.y)
 	gang = Wellen.Gang.SCHLURFEN
 	agent.max_speed = tempo * 1.3

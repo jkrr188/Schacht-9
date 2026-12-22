@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	if vorbei:
 		return
 	statistik.zeit += delta
-	if not ausfahrt and statistik.zeit >= ABHOLUNG and Steuerung.modus == Steuerung.WELLEN:
+	if not ausfahrt and statistik.zeit >= ABHOLUNG and Steuerung.modus == Steuerung.WELLEN and not BunkerPlan.kolonie:
 		ausfahrt = true
 		bunker.nebenraeume.freigeben()
 	if ausfahrt and not endkampf and Steuerung.modus == Steuerung.WELLEN:
@@ -430,6 +430,8 @@ func sieg(text := "") -> void:
 
 
 func spieler_gestorben() -> void:
+	if vorbei:
+		return   # nach Sieg oder Abholung ist schon abgerechnet
 	vorbei = true
 	laeuft = false
 	statistik.punkte = bunker.konto.verdient

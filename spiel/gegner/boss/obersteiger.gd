@@ -180,6 +180,7 @@ func einfahren() -> void:
 		var t := zombie._figur.create_tween()
 		t.tween_property(zombie._figur, "position:y", -2.6 * zombie.groesse, 0.5).set_ease(Tween.EASE_IN)
 		t.tween_callback(zombie._figur.hide)
+	verborgen = true
 	for l in lichter:
 		if is_instance_valid(l):
 			l.visible = false
@@ -199,6 +200,7 @@ func _ausfahren(ziel: Spieler) -> void:
 		zombie._figur.show()
 		var t := zombie._figur.create_tween()
 		t.tween_property(zombie._figur, "position:y", 0.0, 0.25).set_ease(Tween.EASE_OUT)
+	verborgen = false
 	for l in lichter:
 		if is_instance_valid(l):
 			l.visible = true

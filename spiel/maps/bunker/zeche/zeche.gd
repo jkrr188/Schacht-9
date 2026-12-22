@@ -112,6 +112,6 @@ func _geraeusche() -> void:
 	bunker.umgebungsgeraeusch(tropfen, [_oben("haengebank", 0.2, y + 6, 0.2), _oben("lohnhalle", 0.8, y + 6, 0.3),
 		_oben("wagenhalle", 0.3, y + 6, 0.5), _oben("wagenhalle", 0.8, y + 6, 0.2), _oben("lueftung", 0.3, y + 7, 0.7),
 		_oben("archiv", 0.5, y + 3, 0.6)], Vector2(3.0, 8.0), -12.0)
-	var poltern := [load(KLANG + "impactMetal_heavy_000.ogg"), load(KLANG + "impactPlate_heavy_000.ogg"), load(KLANG + "platesHit1.ogg")]
+	var poltern := [load(KLANG + "impactMetal_heavy_000.wav"), load(KLANG + "impactPlate_heavy_000.wav"), load(KLANG + "platesHit1.wav")]
 	bunker.umgebungsgeraeusch(poltern, [_oben("wagenhalle", 0.15, y + 5, 0.8), _oben("haengebank", 0.9, y + 6, 0.1),
 		_oben("lueftung", 0.9, y + 6, 0.9), _oben("werkschutz", 0.2, y + 3, 0.1)], Vector2(14.0, 30.0), -14.0)

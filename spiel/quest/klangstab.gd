@@ -86,6 +86,7 @@ func klingen(laut := 0.0) -> void:
 	Effekte.klang_bei(get_parent(), Klang.quest("stab"), global_position + STAB, laut, LetzteSchicht.STAB_TOENE[nummer - 1])
 	if _lauf:
 		_lauf.kill()
+	_stoff.emission = farbe   # falls er gerade rot verstimmt war
 	_stoff.emission_energy_multiplier = SCHLAG
 	_schein.light_energy = 2.4
 	_lauf = create_tween().set_parallel()
@@ -100,7 +101,7 @@ func verstimmt() -> void:
 	_stoff.emission = Color(1.0, 0.2, 0.12)
 	_stoff.emission_energy_multiplier = 3.0
 	_lauf = create_tween()
-	_lauf.tween_interval(0.7)
+	_lauf.tween_property(_schein, "light_energy", 0.25, 0.7)
 	_lauf.tween_callback(func() -> void:
 		_stoff.emission = farbe
 		_stoff.emission_energy_multiplier = RUHE)

@@ -68,6 +68,7 @@ func kaufen(i: int) -> bool:
 	guthaben = 0
 	teile.append(i)
 	stufen[i] = 1
+	if i == Implantate.LAZARUS: gebraucht = false   # frisch eingebaut: rettet wieder
 	_anwenden(i,1,true)
 	_farben()
 	b.hud.terminal.melden(Implantate.titel(i),Implantate.info(i),Implantate.farbe(i))
@@ -530,6 +531,7 @@ func expedition() -> void:
 	if not direktorakte and letzte_lieferung == runde(): return
 	if not direktorakte: letzte_lieferung = runde()
 	var raum: String = "privatlabor" if direktorakte else ["lazarett","kantine","leitstand","bibliothek"][runde()%4]
+	if BunkerPlan.kolonie: raum = "verwaltung" if direktorakte else ["kneipe","verwaltung","wagenhalle","waffenkammer"][runde()%4]
 	var mitte := b.nebenraeume._ziel(raum)
 	var ort := NavigationServer3D.map_get_closest_point(b.get_world_3d().navigation_map,mitte)
 	zielpunkt.global_position = (ort if ort.distance_to(mitte)<5 else mitte)+Vector3.UP
@@ -541,6 +543,8 @@ func expedition() -> void:
 	zielpunkt.show()
 	zielraum = [text("LAZARETT","INFIRMARY"),text("KANTINE","CAFETERIA"),text("GRUBENWARTE","CONTROL ROOM"),text("BIBLIOTHEK","LIBRARY")][runde()%4]
 	if direktorakte: zielraum = text("PRIVATLABOR","PRIVATE LAB")
+	if BunkerPlan.kolonie:   # die Kolonie hat eigene Räume
+		zielraum = [text("KNEIPE","PUB"),text("VERWALTUNG","ADMINISTRATION"),text("WAGENHALLE","TRAM DEPOT"),text("WAFFENKAMMER","ARMOURY")][1 if direktorakte else runde()%4]
 	zielpunkt.text = "DEFCON 9 · +25 HP" if direktorakte else text("Bajos Archiv bergen","Recover Bajo's archive")
 	zielpunkt.aktiv = true
 

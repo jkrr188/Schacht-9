@@ -43,10 +43,12 @@ var _bis_bescheid := 3.0
 var _bis_durchwahl := 12.0
 var _bis_kuendigung := 2.0
 var _schicht := 0
+var _mass := Vector3.ONE   ## Größe der Figur, zu der er nach der Leitung zurückkehrt
 var _glut: OmniLight3D
 
 
 func aufbauen() -> void:
+	_mass = zombie._figur.scale
 	_glut = Gegnerlicht.punkt(zombie, farbe(), 1.3, 4.0)
 	_glut.top_level = true
 	lichter.append(_glut)
@@ -200,8 +202,9 @@ func einwaehlen(ziel: Spieler) -> void:
 			t.tween_interval(0.06)
 			t.tween_callback(f.show)
 			t.tween_interval(0.08)
-		t.tween_property(f, "scale", Vector3(0.05, 1.3, 0.05), 0.15)
+		t.tween_property(f, "scale", _mass * Vector3(0.05, 1.3, 0.05), 0.15)
 		t.tween_callback(f.hide)
+	verborgen = true
 	for l in lichter:
 		if is_instance_valid(l):
 			l.visible = false
@@ -243,9 +246,10 @@ func austreten(ziel: Spieler) -> void:
 		Effekte.klang_bei(welt, Klang.grusel("gabel"), telefon.global_position, 4.0, 0.7)
 	if is_instance_valid(zombie._figur):
 		zombie._figur.show()
-		zombie._figur.scale = Vector3(0.05, 1.3, 0.05)
+		zombie._figur.scale = _mass * Vector3(0.05, 1.3, 0.05)
 		var t := zombie._figur.create_tween()
-		t.tween_property(zombie._figur, "scale", Vector3.ONE, 0.18).set_ease(Tween.EASE_OUT)
+		t.tween_property(zombie._figur, "scale", _mass, 0.18).set_ease(Tween.EASE_OUT)
+	verborgen = false
 	for l in lichter:
 		if is_instance_valid(l):
 			l.visible = true
@@ -279,6 +283,6 @@ func _gestorben(z: Zombie, zone: StringName) -> void:
 	super._gestorben(z, zone)
 	if is_instance_valid(zombie._figur):
 		zombie._figur.show()
-		zombie._figur.scale = Vector3.ONE
+		zombie._figur.scale = _mass
 	if is_instance_valid(telefon):
 		telefon.aufhoeren()

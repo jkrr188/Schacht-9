@@ -20,7 +20,10 @@ var _tween: Tween
 func verbinden(r: Regie) -> void:
 	regie = r
 	r.boss_erscheint.connect(zeigen)
-	r.boss_besiegt.connect(func(_z: Zombie): ausblenden())
+	r.boss_besiegt.connect(func(z: Zombie):
+		if is_instance_valid(boss) and boss != z and not boss.call(&"ist_tot"):
+			return   # der Balken gehört einem anderen, der noch lebt
+		ausblenden())
 
 
 func _ready() -> void:

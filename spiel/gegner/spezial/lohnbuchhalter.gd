@@ -125,7 +125,8 @@ func _fang_an() -> void:
 	flieht = false
 	zombie.sicht_faktor = float(_davor.get("sicht", 1.0))
 	zombie.hoer_faktor = float(_davor.get("hoeren", 1.0))
-	zombie.tempo = float(_davor.get("tempo", zombie.tempo))
+	if not zombie.kriecht:
+		zombie.tempo = float(_davor.get("tempo", zombie.tempo))
 	zombie.entdecken(false)
 
 

@@ -173,4 +173,4 @@ class Wippe extends Node3D:
 		_zeit = PAUSE + DAUER
 		var t := achse.create_tween()
 		t.tween_property(achse, "rotation:z", achse.rotation.z + TAU, DAUER).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		Effekte.klang_bei(achse.get_parent(), load(Einrichtung.KLANG + "impactMetal_heavy_001.ogg"), achse.global_position, -10.0, 0.6)
+		Effekte.klang_bei(achse.get_parent(), load(Einrichtung.KLANG + "impactMetal_heavy_001.wav"), achse.global_position, -10.0, 0.6)

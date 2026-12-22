@@ -153,6 +153,18 @@ func zombies_in(i: int) -> Array[Zombie]:
 	return liste
 
 
+## Zählt alle Stationen in einem Durchgang, je Zombie einmal nach dem Bereich gefragt.
+func _zaehlen() -> void:
+	var je := {}
+	if bunker.regie != null:
+		for z: Zombie in bunker.regie.lebend:
+			if is_instance_valid(z) and not z.ist_tot() and BunkerPlan.etage_von(z.global_position.y) == 0:
+				var b := BunkerPlan.bereich_nahe(z.global_position)
+				je[b] = int(je.get(b, 0)) + 1
+	for i in _anzahl.size():
+		_anzahl[i] = int(je.get(int(Werk.STATIONEN[i].bereich), 0))
+
+
 ## Wettertüren der gewählten Station schließen: Zombies dort laufen eine Weile langsam (bezahlt ist schon).
 func _tueren() -> void:
 	tueren(wahl)
@@ -264,12 +276,12 @@ func _process(delta: float) -> void:
 	_takt -= delta
 	if _takt <= 0.0:
 		_takt = 0.5
-		for i in _anzahl.size():
-			_anzahl[i] = zombies_in(i).size()
+		_zaehlen()
 	var an := _strom()
 	for i in _lampen.size():
 		var rot := Werk.lampe(_anzahl[i]) if an else 0.0
 		var f := Color(0.25, 0.08, 0.05).lerp(Color(1.0, 0.18, 0.08), rot) if rot > 0.0 else (Color(0.2, 0.85, 0.35) if an else Color(0.08, 0.1, 0.08))
 		if i == wahl and an and fmod(_zeit, 1.0) < 0.5:
 			f = f.lerp(Color.WHITE, 0.6)
-		_lampen[i].albedo_color = f
+		if _lampen[i].albedo_color != f:
+			_lampen[i].albedo_color = f

@@ -16,6 +16,7 @@ var stufe := Wellen.Stufe.NORMAL
 var gerufen := 0                    ## so oft hat er schon Helfer gerufen
 var spuert := true                  ## weiß immer, wo der Spieler ist (der Grubenvogt verliert das ohne Scheinwerfer)
 var lichter: Array[Light3D] = []
+var verborgen := false              ## im Fels oder in der Leitung: seine Lichter bleiben aus
 
 var _takt := 0.0
 var _betaeubt := 0.0
@@ -63,8 +64,9 @@ func _physics_process(delta: float) -> void:
 	_takt -= delta
 	if _takt <= 0.0:
 		_takt = TAKT
-		for l in lichter:
-			Gegnerlicht.ausrichten(l, zombie)
+		if not verborgen:
+			for l in lichter:
+				Gegnerlicht.ausrichten(l, zombie)
 		if spuert:
 			# immer auf der Spur: wer ihn verloren hat, wird sofort wieder gefunden
 			if zombie.zustand == Zombie.Zustand.SUCHEN:
@@ -134,8 +136,14 @@ func bruellen(lautstaerke: float) -> void:
 		lautstaerke, 0.55)
 	for l in lichter:
 		if is_instance_valid(l):
-			var hell := l.light_energy
+			# Grundhelle merken: Brüllt er zweimal kurz hintereinander, bliebe das Licht sonst zu hell
+			if not l.has_meta("grundhell"):
+				l.set_meta("grundhell", l.light_energy)
+			var hell: float = l.get_meta("grundhell")
+			if l.has_meta("bruellt"):
+				(l.get_meta("bruellt") as Tween).kill()
 			var t := l.create_tween()
+			l.set_meta("bruellt", t)
 			t.tween_property(l, "light_energy", hell * 3.0, 0.12)
 			t.tween_property(l, "light_energy", hell, 0.7)
 

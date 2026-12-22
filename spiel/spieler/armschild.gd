@@ -4,7 +4,7 @@ extends Node
 ## Aktion „blocken“ halten klappt ihn auf: Schläge von vorn (120°) kommen nur zum Teil durch (70 %, ab Mark IV 90 %,
 ## bei Elite und Bossen höchstens 50 %), in der ersten Viertelsekunde ist der Block perfekt (nichts kommt durch, der
 ## Schlagende taumelt zurück). Geblockter Schaden zieht Energie ab; leer klappt er vier Sekunden zu. Beim Blocken
-## läuft man langsamer und die Waffe streut mehr (Spieler.block_tempo, streu_faktor). Ab Mark IV ist die Schildkuppel
+## läuft man langsamer und die Waffe streut mehr (Spieler.block_tempo, block_streu). Ab Mark IV ist die Schildkuppel
 ## seine Aufladung (Anzugtechnik._kuppel_tick fragt laedt_kuppel). Hängt unter der Anzugtechnik am Spieler; das Bild
 ## machen die Hände (Anzug.block) und der Anzugzeiger.
 
@@ -41,14 +41,14 @@ func _oeffnen() -> void:
 	offen = true
 	seit = 0.0
 	sp.block_tempo = Marks.SCHILD_TEMPO
-	sp.streu_faktor = Marks.SCHILD_STREUUNG
+	sp.block_streu = Marks.SCHILD_STREUUNG
 	sp._spiele(Anzugklang.klang("schild_auf"), -9.0, randf_range(0.96, 1.04))
 
 
 func _schliessen() -> void:
 	offen = false
 	sp.block_tempo = 1.0
-	sp.streu_faktor = 1.0
+	sp.block_streu = 1.0
 
 
 ## Der Block ist die Aufladung der Kuppel: offen, volle Energie (Mark IV).

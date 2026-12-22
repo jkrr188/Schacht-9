@@ -705,7 +705,7 @@ func _angesetzt(id: String) -> void:
 	var ort := to_global(PUPPE + ANKER[id])
 	Effekte.funken(get_parent(), ort, global_basis.z)
 	Effekte.klang_bei(get_parent(), Klang.datei("impactMetal_000.ogg"), ort, -6.0, 1.2)
-	Effekte.klang_bei(get_parent(), Klang.datei("woosh2.ogg"), ort, -8.0, 0.8)
+	Effekte.klang_bei(get_parent(), Klang.datei("woosh2.wav"), ort, -8.0, 0.8)
 	var a: Node3D = _anbauten[id]
 	a.scale = Vector3.ONE * 0.9
 	create_tween().tween_property(a, "scale", Vector3.ONE, 0.15)
