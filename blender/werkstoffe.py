@@ -398,6 +398,11 @@ def spuren() -> None:
         tropfen = np.maximum(tropfen, stufe(g, g * 0.6, np.hypot(x - np.cos(a) * d, y - np.sin(a) * d)))
     blut(np.maximum(stufe(0.0, 0.03, feld), tropfen), stufe(0.02, 0.35, feld), "spur_lache")
 
+    # Umriss einer Pfütze ohne Farbe (Einrichtung._fleck färbt ihn): Öl, Wasser, Blut; am Rand dünner und heller
+    pfuetze = 0.66 + (w1[:, ::-1] - 0.5) * 0.7 + (w2 - 0.5) * 0.12 - r
+    dick = stufe(0.0, 0.3, pfuetze)[..., None]
+    _spur("fleck", np.ones((n, n, 3)) * (1 - 0.35 * dick), stufe(0.0, 0.05, pfuetze) * rand * (0.72 + 0.28 * dick[..., 0]))
+
     klein = 0.34 + (w2 - 0.5) * 0.55 + (w1[::-1, ::-1] - 0.5) * 0.4 - np.hypot(x * 1.25, y + 0.2)
     blut(np.maximum(stufe(0.0, 0.03, klein), tropfen[::-1]), stufe(0.02, 0.3, klein), "spur_lache_klein")
 

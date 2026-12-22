@@ -8,7 +8,7 @@ wie sie war: Der Code nennt den Grundton, das Foto wird darauf getönt.
 - Scans von [Poly Haven](https://polyhaven.com) (CC0, Liste in `spiel/CREDITS.md`). Je Werkstoff drei Bilder: `_farbe`, `_normal`,
   `_arh` (Rot Verdeckung, Grün Rauheit, Blau Höhe bzw. bei Metallen Metallanteil).
 - Selbst gerechnet: `fliesen`, `terrazzo`, `linoleum`, `lochplatte`, `schmutz` (Flecken, Laufspuren, Kratzer, Feuchte), `kristall` (Adern und Bruchflächen, Leuchtbild von `Stoffe.kristall`), `vorhang` und
-  `auslage` (Leuchtbild hinter Fenstern der Kolonie), `spur_*` (Abziehbilder).
+  `auslage` (Leuchtbild hinter Fenstern der Kolonie), `fleck` (Umriss der Pfützen von `Einrichtung._fleck`), `spur_*` (Abziehbilder).
 - Neuer Werkstoff: Zeile in `SCANS`, Skript mit dem Namen laufen lassen, `--mittel` nennt die mittlere Farbe für `Stoffe.SCAN`, Quelle in
   `CREDITS.md`, dann `godot --headless --path spiel --import`. Mittel und Bild müssen zusammenpassen, sonst stimmt die Helligkeit nicht.
 
