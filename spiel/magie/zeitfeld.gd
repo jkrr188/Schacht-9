@@ -16,6 +16,7 @@ var farbe := Color(1.0, 0.78, 0.25)
 var stillstand := 0.0
 var bruch := 0.0
 var bruch_anteil := 0.0
+var bild: Zeitbild                ## Zifferblatt, Kuppel und alles, was darin in der Luft steht
 var _alter := 0.0
 var _eingefroren: Dictionary = {}   ## instance_id -> WeakRef: gerade erstarrt
 var _takt := 0.0
@@ -48,8 +49,8 @@ func _physics_process(delta: float) -> void:
 			if not _betroffene.has(id):
 				z.zeitfeld_setzen(get_instance_id(), faktor)
 				if _alter >= stillstand or z.groesse >= Wirkung.SCHWER:
-					# verlangsamt: ein goldener Schleier bleibt auf ihm, solange er in der Blase steckt
-					Resonanztreffer.aufleuchten(z, farbe, 0.9, 0.2)
+					# verlangsamt: Das Uhrwerk bleibt stellenweise auf ihm, solange er in der Blase steckt
+					Befall.an_zombie(z, "zeitriss", 0.6, 0.35, 0.34)
 				if schuld > 0.0 and not z.verletzt.is_connected(_verletzt):
 					z.verletzt.connect(_verletzt)
 			if _alter < stillstand and z.groesse < Wirkung.SCHWER:
@@ -70,13 +71,13 @@ func _entfernen(referenz: WeakRef) -> void:
 	if is_instance_valid(z):
 		_loslassen(z)
 		if not z.ist_tot() and z.is_inside_tree():
-			Resonanztreffer.aufleuchten(z, farbe, 0.5)   # Schleier ab
+			Befall.an_zombie(z, "zeitriss", 0.4, 0.8)   # die Zeit gibt ihn frei
 		z.zeitfeld_setzen(get_instance_id(), 1.0)
 		if z.verletzt.is_connected(_verletzt):
 			z.verletzt.disconnect(_verletzt)
 
 
-## Stillstand: festnageln, Animation anhalten, fahl überziehen (bleibt, bis er auftaut).
+## Stillstand: festnageln, Animation anhalten; das Uhrwerk wächst über ihn (bleibt, bis er auftaut).
 func _einfrieren(z: Zombie) -> void:
 	z.festnieten(0.3)
 	var id := z.get_instance_id()
@@ -85,10 +86,10 @@ func _einfrieren(z: Zombie) -> void:
 	_eingefroren[id] = weakref(z)
 	if z._anim:
 		z._anim.speed_scale = 0.0
-	Resonanztreffer.aufleuchten(z, farbe.lerp(Color(0.85, 0.85, 0.9), 0.55), 1.2, 0.5)
+	Befall.an_zombie(z, "zeitriss", 0.95, 0.3, 0.88, 0.4)
 
 
-## Gibt einen erstarrten Zombie frei (Animation läuft weiter, Überzug blitzt ab).
+## Gibt einen erstarrten Zombie frei (Animation läuft weiter, das Uhrwerk weicht zurück).
 func _loslassen(z: Zombie) -> void:
 	if not _eingefroren.has(z.get_instance_id()):
 		return
@@ -96,10 +97,10 @@ func _loslassen(z: Zombie) -> void:
 	if z._anim:
 		z._anim.speed_scale = 1.0
 	if not z.ist_tot() and z.is_inside_tree():
-		Resonanztreffer.aufleuchten(z, farbe, 1.0, 0.2)   # taut auf, bleibt aber langsam (goldener Schleier)
+		Befall.an_zombie(z, "zeitriss", 0.9, 1.0, 0.34)   # taut auf, bleibt aber langsam
 
 
-## Ende des Stillstands: alle tauen auf, ein Ruck geht durch die Blase.
+## Ende des Stillstands: alle tauen auf, ein Glockenschlag aus Licht läuft über das Zifferblatt.
 func _auftauen() -> void:
 	for ref: WeakRef in _eingefroren.values().duplicate():
 		var z := ref.get_ref() as Zombie
@@ -107,7 +108,8 @@ func _auftauen() -> void:
 			_loslassen(z)
 	_eingefroren.clear()
 	if is_inside_tree():
-		Schussspur.ring(get_parent(), global_position, Vector3.UP, 0.3, farbe, 1.0, radius / 0.3, 0.35, 0.96)
+		if is_instance_valid(bild):
+			bild.weiter()
 		Effekte.klang_bei(get_parent(), Klang.resonanz_klang("zeit"), global_position, -2.0, 1.5)
 
 
@@ -142,6 +144,8 @@ func auszahlen() -> void:
 		_entfernen(referenz)
 	_betroffene.clear()
 	var welt := get_parent()
+	if is_instance_valid(bild):
+		bild.loslassen(bruch if bruch_anteil > 0.0 else 0.0)
 	if schuld <= 0.0 or welt == null:
 		return
 	var offen := _offen.duplicate()
@@ -157,17 +161,21 @@ func auszahlen() -> void:
 
 ## Zahlt jedem Lebenden in offen (instance_id → [WeakRef, Schaden]) den Anteil seiner Schuld aus; true, wenn jemand zahlte.
 static func _zahlen(welt: Node, offen: Dictionary, anteil: float, grad: int, f: Color) -> bool:
-	var gezahlt := false
+	var gezahlt := 0
 	for eintrag: Array in offen.values():
 		var z := (eintrag[0] as WeakRef).get_ref() as Zombie
 		var menge := float(eintrag[1]) * anteil
 		if not is_instance_valid(z) or z.ist_tot() or menge < 1.0:
 			continue
 		var brust := z.global_position + Vector3(0, 1.0, 0)
-		Schussspur.ring(welt, brust, Vector3.UP, 0.25, f, 1.0, 2.6 + Resonanz.pracht(grad) * 0.4, 0.3)
+		if gezahlt < 5:
+			# Die gestundeten Treffer schlagen alle auf einmal durch: Räder und Blattgold springen aus ihm heraus
+			Effektwerk.scherben(welt, brust, {"stoff": Zeitbild.raederstoff(), "formen": ["zahnrad_2"], "breit": 0.12, "menge": int(2 + 2 * Resonanz.pracht(grad)),
+				"tempo": Vector2(1.5, 4.0), "strecken": false, "dauer": 0.9})
+			Effektwerk.funken(welt, brust, {"farbe": f, "menge": int(8 + 5 * Resonanz.pracht(grad)), "laenge": 0.14, "dicke": 0.010, "tempo": Vector2(2.0, 6.0)})
 		Wirkung._schaden(z, menge, brust, Vector3.UP, welt, f, "zeitriss", grad)
-		gezahlt = true
-	return gezahlt
+		gezahlt += 1
+	return gezahlt > 0
 
 
 ## Zeitbruch: der zweite Schlag nach dem Zerspringen.
@@ -175,22 +183,15 @@ static func _nachzahlen(welt: Node, offen: Dictionary, anteil: float, grad: int,
 	if not is_instance_valid(welt) or not welt.is_inside_tree():
 		return
 	if _zahlen(welt, offen, anteil, grad, f):
-		Schussspur.ring(welt, ort, Vector3.UP, 0.4, f.lightened(0.4), 1.0, 12.0, 0.4, 0.95)
+		Effektwerk.welle(welt, ort - Vector3(0, 0.9, 0), Vector3.UP, Vector2(0.4, 5.0), {"farbe": f, "dauer": 0.5, "dicke": 0.09, "kraft": 2.2, "brechung": 0.02})
+		Effekte.lichtblitz(welt, ort, f, 4.0, 5.0, 0.3)
 		Effekte.klang_bei(welt, Klang.resonanz_klang("zeit"), ort, 2.0, 0.7)
 
 
-## Zeitbruch: Scherben der Blase fliegen auseinander und fallen golden zu Boden.
+## Zeitbruch: Die Kuppel zerspringt wie Glas, ihre Scherben fallen als goldene Splitter zu Boden.
 static func _zerspringen(welt: Node, mitte: Vector3, r: float, f: Color) -> void:
-	var glas := Wirkung._leucht(f.lightened(0.25), 0.85)
-	var scherben := Schussspur.teilchen(welt, mitte, Schussspur.kristall_mesh(0.05, 0.22, glas), 36, 1.1)
-	scherben.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	scherben.emission_sphere_radius = r * 0.85
-	scherben.direction = Vector3.UP
-	scherben.spread = 180.0
-	scherben.initial_velocity_min = 2.0
-	scherben.initial_velocity_max = 5.0
-	scherben.angular_velocity_min = -540.0
-	scherben.angular_velocity_max = 540.0
-	scherben.gravity = Vector3(0, -9.0, 0)
-	Schussspur.ring(welt, mitte, Vector3.UP, 0.3, Color.WHITE.lerp(f, 0.4), 1.0, r * 1.2 / 0.3, 0.25, 0.97)
+	Effektwerk.scherben(welt, mitte, {"farbe": f, "glut": 0.5, "dunkel": 0.35, "breit": 0.24, "menge": 38, "radius": r * 0.8, "tempo": Vector2(0.4, 2.2),
+		"zieh": 3.0, "schwer": 7.0, "dauer": 1.2, "trudeln": 3.0})
+	Effektwerk.flocken(welt, mitte, {"farbe": Zeitbild.GOLD, "metall": 1.0, "rauheit": 0.3, "breit": 0.07, "menge": 28, "radius": r * 0.6, "tempo": Vector2(0.5, 3.0),
+		"dauer": 2.4, "trudeln": 7.0})
 	Effekte.klang_bei(welt, Klang.resonanz_klang("splitter"), mitte, 0.0, 1.35)

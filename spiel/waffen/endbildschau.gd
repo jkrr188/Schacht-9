@@ -9,8 +9,8 @@ extends Node3D
 ## Je Waffe:
 ##   licht: Ort der Lichtquelle (Kristall) · dampf: Ventile [Ort, Richtung] · funken: Ort, an dem heiße Teile sprühen ·
 ##   hitze: Ort über dem Lauf für das Flimmern · spur_alle: jede wievielte Kugel eine Leuchtspur zieht (0 = keine) ·
-##   spur: Farbe der Spur ("" = Resonanz, gelb, warm, rot, mess, glut) · blitz: Mündungsbild (orgel, stern, bremse,
-##   kompensator, laterne, naht, richter, schlund, lot, niet, wabe, brand, krone)
+##   spur: Farbe der Spur ("" = Resonanz, gelb, warm, rot, glut) · blitz: Mündungsbild (Muendungsfeuer.stil_von: orgel,
+##   stern, bremse, kompensator, laterne, naht, richter, schlund, lot, niet, wabe, brand, krone)
 const STIL := {
 	"pumpgun": {"licht": Vector3(2.16, 0.1, 0.0), "dampf": [[Vector3(-0.52, -0.22, -0.16), Vector3(-0.4, -0.2, -1.0)],
 		[Vector3(2.2, 0.36, -0.2), Vector3(0.2, 1.0, -0.3)]], "funken": Vector3(3.05, 0.21, 0.0),
@@ -38,7 +38,7 @@ const STIL := {
 		"hitze": Vector3(1.7, 0.48, 0.0), "spur_alle": 0, "spur": "", "blitz": "schlund"},
 	"zerleger": {"licht": Vector3(2.3, 0.14, -0.35), "dampf": [[Vector3(0.6, 0.3, -0.45), Vector3(0.0, 1.0, -0.3)],
 		[Vector3(2.3, 0.32, 0.0), Vector3(0.2, 1.0, 0.0)]], "funken": Vector3(2.43, 0.14, 0.0),
-		"hitze": Vector3(1.8, 0.66, 0.0), "spur_alle": 1, "spur": "mess", "blitz": "lot"},
+		"hitze": Vector3(1.8, 0.66, 0.0), "spur_alle": 0, "spur": "", "blitz": "lot"},
 	"nietkanone": {"licht": Vector3(1.25, 0.12, -0.52), "dampf": [[Vector3(1.46, 0.52, -0.38), Vector3(0.0, 1.0, 0.0)],
 		[Vector3(2.19, 0.44, 0.0), Vector3(0.2, 1.0, 0.0)]], "funken": Vector3(1.25, 0.1, -0.5),
 		"hitze": Vector3(1.7, 0.8, 0.0), "spur_alle": 1, "spur": "glut", "blitz": "niet"},
@@ -68,8 +68,6 @@ var _blitz := 0.0                      ## Licht des letzten Schusses
 var _war_besichtigt := false
 
 static var _flimmer_shader: Shader
-static var _dampf_stoff: StandardMaterial3D
-static var _funken_stoff: StandardMaterial3D
 
 
 func einrichten(e: Endbild) -> void:
@@ -83,6 +81,7 @@ func einrichten(e: Endbild) -> void:
 		_licht.shadow_enabled = false
 		_licht.omni_attenuation = 1.6
 		_licht.light_specular = 0.6
+		_licht.light_cull_mask &= ~Waffe.EBENE_WAFFE   # strahlt den Raum an; die Waffe selbst läge zu dicht dran und brennte aus
 		_anker(_stil.licht).add_child(_licht)
 	for v: Array in _stil.get("dampf", []):
 		var p := _dampfer(v[1])
@@ -152,7 +151,8 @@ func dampfstoss(staerke: float) -> void:
 		v.restart()
 
 
-## Ein Schuss ab Ausbau 2: Mündungsbild, Leuchtspur und Einschlag im Stil der Waffe.
+## Ein Schuss ab Ausbau 2: Das Mündungsbild selbst brennt in Muendungsfeuer (Stil „blitz“), hier kommen dazu, was in der Welt bleibt:
+## die Leuchtspur, verdampfende Resonanz vor dem Lauf und was der Stil sonst hinterlässt.
 func schuss(von: Vector3, bis: Vector3, achse: Vector3) -> void:
 	if _stil.is_empty() or endbild.ausbau < 2 or not is_inside_tree():
 		return
@@ -161,123 +161,32 @@ func schuss(von: Vector3, bis: Vector3, achse: Vector3) -> void:
 	var welt := get_tree().current_scene
 	if welt == null:
 		return
+	var gross := endbild.ausbau >= 3
 	var farbe := endbild.farbe
-	var heiss := farbe.lerp(Color(1.0, 0.85, 0.55), 0.45)
-	# Maße in Modelleinheiten (die Waffe in der Hand ist klein): u = Meter je Einheit
-	var u := endbild.global_basis.get_scale().x * (1.0 if endbild.ausbau >= 3 else 0.7)
-	var quer := achse.cross(Vector3.UP).normalized()
-	match String(_stil.blitz):
-		"orgel":   # drei Töne: Flammenzungen und dicke Ringe laufen gestaffelt aus den Pfeifen
-			for i in 3:
-				Schussspur.ring(welt, von + achse * u * (0.3 + 0.7 * i), achse, u * (0.14 + 0.08 * i), farbe, 0.8,
-					2.4 + 0.7 * i, 0.2 + 0.06 * i, 0.45)
-			_zunge(welt, von, achse, 1.8 * u, 0.16 * u, heiss, 0.09)
-			for s in [-1.0, 1.0]:
-				_zunge(welt, von + quer * s * 0.12 * u, (achse + quer * s * 0.35).normalized(), 1.0 * u, 0.09 * u, farbe, 0.08)
-			Effekte.funken(welt, von + achse * 0.4 * u, achse, 16)
-		"stern":   # kurzer gelber Stern aus vier Zacken, die Läufe spucken Funken
-			var hoch := quer.cross(achse).normalized()
-			var dreh := randf() * TAU
-			for k in 4:
-				var r := quer * cos(dreh + k * TAU / 4.0) + hoch * sin(dreh + k * TAU / 4.0)
-				_zunge(welt, von + achse * 0.1 * u, (r + achse * 0.4).normalized(), 0.45 * u, 0.05 * u, GELB, 0.05)
-			_zunge(welt, von, achse, 0.9 * u, 0.1 * u, GELB.lerp(Color.WHITE, 0.4), 0.05)
-			Schussspur.ring(welt, von + achse * 0.2 * u, achse, 0.1 * u, farbe, 0.6, 2.6, 0.08, 0.55)
-			if _schuesse % 2 == 0:
-				Effekte.funken(welt, von, achse, 6)
-		"bremse":   # die Bremse bläst seitlich: zwei breite Flammenzungen quer zum Lauf, vorn ein Kegel
-			for s in [-1.0, 1.0]:
-				_zunge(welt, von - achse * 0.25 * u, (quer * s + achse * 0.25).normalized(), 0.9 * u, 0.12 * u, heiss, 0.07)
-			_zunge(welt, von, achse, 1.0 * u, 0.11 * u, heiss, 0.06)
-			Schussspur.ring(welt, von + achse * 0.25 * u, achse, 0.12 * u, farbe, 0.7, 2.4, 0.1, 0.55)
-		"kompensator":   # die schrägen Schlitze blasen nach oben, vorn ein schmaler Kegel
-			var hoch := quer.cross(achse).normalized()
-			for i in 3:
-				_zunge(welt, von - achse * (0.12 + 0.14 * i) * u, (hoch + achse * 0.3).normalized(), (0.5 - 0.08 * i) * u,
-					0.05 * u, heiss, 0.05)
-			_zunge(welt, von, achse, 0.8 * u, 0.08 * u, heiss, 0.05)
-			Schussspur.ring(welt, von + achse * 0.15 * u, achse, 0.08 * u, farbe, 0.6, 2.6, 0.08, 0.5)
-		"laterne":   # breiter, warmer Fächer wie aus einer aufgerissenen Laterne
-			var hoch := quer.cross(achse).normalized()
-			for k in 6:
-				var a := TAU * k / 6.0
-				var r := quer * cos(a) + hoch * sin(a)
-				_zunge(welt, von, (achse + r * 0.45).normalized(), 0.6 * u, 0.06 * u, Sonderschuss.LATERNE, 0.07)
-			_zunge(welt, von, achse, 1.1 * u, 0.12 * u, Sonderschuss.LATERNE.lerp(Color.WHITE, 0.3), 0.06)
-			Schussspur.ring(welt, von + achse * 0.3 * u, achse, 0.16 * u, Sonderschuss.LATERNE, 0.7, 2.2, 0.14, 0.5)
-		"naht":   # Nadelstiche: lange, dünne Stiche aus beiden Läufen, dazwischen ein roter Faden
-			var laeufe: Array[Vector3] = [von]
-			if endbild.ausbau >= 3:
-				laeufe.append(von + quer * 0.15 * u * (1.0 if _schuesse % 2 == 0 else -1.0))
-			for l: Vector3 in laeufe:
-				_zunge(welt, l, achse, 1.3 * u, 0.035 * u, heiss, 0.04)
-			Schussspur.ring(welt, von + achse * 0.1 * u, achse, 0.06 * u, Sonderschuss.FADEN, 0.6, 3.0, 0.06, 0.5)
-			if _schuesse % 4 == 0:
-				Effekte.funken(welt, von, achse, 4)
-		"richter":   # Urteil: der Spalt der Trommel spuckt seitlich, vorn ein schwerer Kegel und zwei Ringe
-			var spalt := von - achse * 1.16 * u
-			for s in [-1.0, 1.0]:
-				_zunge(welt, spalt, (quer * s + achse * 0.1).normalized(), 0.45 * u, 0.06 * u, heiss, 0.06)
-			_zunge(welt, von, achse, 1.5 * u, 0.17 * u, heiss, 0.08)
-			for i in 2:
-				Schussspur.ring(welt, von + achse * (0.25 + 0.5 * i) * u, achse, (0.14 + 0.06 * i) * u, farbe, 0.8, 2.2, 0.14,
-					0.5)
-			Effekte.funken(welt, von + achse * 0.2 * u, achse, 10)
-		"schlund":   # zwei Kehlen: zwei dicke, kurze Flammen nebeneinander, dazwischen Glut
-			for s in [-1.0, 1.0]:
-				_zunge(welt, von + quer * s * 0.13 * u, (achse + quer * s * 0.12).normalized(), 1.4 * u, 0.15 * u, heiss, 0.09)
-			Schussspur.ring(welt, von + achse * 0.35 * u, achse, 0.22 * u, farbe, 0.8, 2.6, 0.16, 0.5)
-			Effekte.funken(welt, von + achse * 0.3 * u, achse, 14)
-		"lot":   # vermessen: ein gerader, dünner Lichtstrich, ein eckiger Ring wie ein Fadenkreuz
-			_zunge(welt, von, achse, 2.0 * u, 0.03 * u, Sonderschuss.MESSLICHT.lerp(Color.WHITE, 0.4), 0.06)
-			var hoch := quer.cross(achse).normalized()
-			for r: Vector3 in [quer, -quer, hoch, -hoch]:
-				_zunge(welt, von + achse * 0.3 * u + r * 0.08 * u, r, 0.22 * u, 0.02 * u, Sonderschuss.MESSLICHT, 0.05)
-			Schussspur.ring(welt, von + achse * 0.25 * u, achse, 0.1 * u, Sonderschuss.MESSLICHT, 0.6, 2.4, 0.12, 0.5)
-		"niet":   # der Kopf stößt: kurzer, heißer Kegel, Funken wie vom Amboss
-			_zunge(welt, von, achse, 0.9 * u, 0.16 * u, Sonderschuss.NIETGLUT.lerp(Color.WHITE, 0.3), 0.06)
-			Schussspur.ring(welt, von + achse * 0.15 * u, achse, 0.16 * u, Sonderschuss.NIETGLUT, 0.7, 2.0, 0.1, 0.5)
-			Effekte.funken(welt, von, achse, 8)
-		"wabe":   # sechs kurze Stacheln im Kreis, wie eine Wabe, die aufspringt
-			var hoch := quer.cross(achse).normalized()
-			for k in 6:
-				var a := TAU * k / 6.0 + float(_schuesse) * 0.5
-				var r := quer * cos(a) + hoch * sin(a)
-				_zunge(welt, von + achse * 0.1 * u, (r + achse * 0.6).normalized(), 0.3 * u, 0.035 * u, GELB, 0.04)
-			_zunge(welt, von, achse, 0.6 * u, 0.07 * u, GELB.lerp(Color.WHITE, 0.4), 0.04)
-		"brand":   # breite, wogende Flamme, innen die blaue Zündflamme
-			for k in 3:
-				var seit := quer * randf_range(-0.25, 0.25) + Vector3.UP * randf_range(-0.1, 0.2)
-				_zunge(welt, von + achse * 0.2 * u * k, (achse + seit).normalized(), (1.6 - 0.3 * k) * u, (0.2 - 0.04 * k) * u,
-					heiss, 0.12)
-			_zunge(welt, von, achse, 0.7 * u, 0.06 * u, Color(0.35, 0.55, 1.0), 0.08)
-			Effekte.funken(welt, von + achse * 0.5 * u, achse, 6)
-		"krone":   # die Kronen schleudern einen Funkenkranz, ein schwerer Ring läuft voraus
-			var hoch := quer.cross(achse).normalized()
-			for k in 8:
-				var a := TAU * k / 8.0
-				var r := quer * cos(a) + hoch * sin(a)
-				_zunge(welt, von - achse * 0.3 * u + r * 0.25 * u, (r + achse * 0.4).normalized(), 0.45 * u, 0.04 * u, heiss, 0.06)
-			Schussspur.ring(welt, von + achse * 0.3 * u, achse, 0.2 * u, farbe, 0.7, 2.6, 0.16, 0.5)
-			Effekte.funken(welt, von, achse, 12)
-	var gross := 1.0 if endbild.ausbau >= 3 else 0.7
-	Effekte.lichtblitz(welt, von + achse * 0.1, farbe.lerp(Color.WHITE, 0.25), 3.5 * gross, 4.5, 0.08)
+	var stil := String(_stil.blitz)
+	if stil == "brand" and _schuesse % 2 == 1:   # die Walze aus brennendem Gas rollt weiter, wenn der Blitz schon aus ist
+		Effektwerk.feuer(welt, von + achse * 0.35, {"menge": 3 if gross else 2, "dauer": 0.42, "tempo": Vector2(3.0, 5.5), "richtung": achse, "streu": 9.0,
+			"bremse": 5.0, "gross": Vector2(0.16, 0.28), "kraft": 1.3, "von": 0.1, "bis": 0.8, "weich": 0.15})
+	if stil == "lot":   # Messstrahl: steht einen Lidschlag lang bis zum Ziel
+		Effektwerk.strahl(welt, [von, bis], {"farbe": Sonderschuss.MESSLICHT, "breite": 0.012 if gross else 0.008, "kern": 0.16, "kraft": 4.0, "hof": 0.35,
+			"dauer": 0.16, "unruhe": 0.8, "korn": 2.0})
+	# was von der Resonanz übrig bleibt, verdampft als feiner Schleier vor dem Lauf
+	if gross and _schuesse % maxi(Schussspur.takt(endbild.feuerrate()) * 2, 1) == 1 or gross and endbild.feuerrate() < 5.0:
+		Effektwerk.schleier(welt, von + achse * 0.12, {"menge": 3, "dauer": 0.55, "farbe": farbe, "kraft": 0.7, "deckung": 0.34, "tempo": Vector2(0.4, 1.6),
+			"richtung": achse, "streu": 24.0, "bremse": 2.5, "gross": Vector2(0.07, 0.13), "schwer": -0.5, "weich": 0.1})
 	var alle := int(_stil.spur_alle)
-	if alle > 0 and _schuesse % alle == 0 and von.distance_to(bis) > 1.0:
-		var spurfarbe: Color = {"gelb": GELB, "warm": Sonderschuss.LATERNE, "rot": Sonderschuss.FADEN, "mess": Sonderschuss.MESSLICHT,
-			"glut": Sonderschuss.NIETGLUT}.get(String(_stil.spur), farbe)
-		Schussspur.spur(welt, [von + achse * 0.6, bis], 0.016 * gross, Wirkung._leucht(spurfarbe.lerp(Color.WHITE, 0.3), 0.9),
-			0.07)
-	# Einschlag in der Farbe der Waffe (Schrot nur einmal je Ladung)
-	if von.distance_to(bis) < 58.0 and (_schuesse % 3 == 0 or alle != 1):
-		Effekte.lichtblitz(welt, bis - achse * 0.3, farbe, 1.6 * gross, 2.5, 0.18)
+	if alle > 0 and _schuesse % alle == 0 and von.distance_to(bis) > 1.0 and stil != "lot":
+		_leuchtspur(welt, von, bis, {"gelb": GELB, "warm": Sonderschuss.LATERNE, "rot": Sonderschuss.FADEN, "glut": Sonderschuss.NIETGLUT}.get(
+			String(_stil.spur), farbe), gross)
 
 
-## Flammenzunge: ein leuchtender Kegel aus zwei Rohren (dick innen, dünn außen), verblasst in dauer.
-func _zunge(welt: Node, von: Vector3, richtung: Vector3, laenge: float, dicke: float, farbe: Color, dauer: float) -> void:
-	Schussspur.spur(welt, [von, von + richtung * laenge * 0.55], dicke, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.35), 1.0), dauer)
-	Schussspur.spur(welt, [von + richtung * laenge * 0.3, von + richtung * laenge], dicke * 0.45, Wirkung._leucht(farbe, 0.85),
-		dauer * 1.3)
+## Leuchtspurgeschoss: ein kurzes glühendes Stück, das bis zum Treffer fliegt.
+func _leuchtspur(welt: Node, von: Vector3, bis: Vector3, farbe: Color, gross: bool) -> void:
+	var weit := von.distance_to(bis)
+	var schwer := String(_stil.blitz) in ["niet", "richter"]
+	Effektwerk.strahl(welt, [von.lerp(bis, minf(0.4 / weit, 0.3)), bis], {"farbe": farbe, "kernfarbe": farbe.lerp(Color(1.0, 0.9, 0.7), 0.6),
+		"breite": (0.028 if schwer else 0.016) * (1.0 if gross else 0.75), "kern": 0.2, "kraft": 6.0, "hof": 0.5, "unruhe": 0.3,
+		"stueck": clampf(1.6 / weit, 0.08, 0.6), "flug": clampf(weit / 220.0, 0.02, 0.12), "dauer": 0.02})
 
 
 ## Sonderschuss auf X: Bild bebt, Licht blitzt, die Waffe glüht nach.
@@ -290,68 +199,22 @@ func wow(staerke: float) -> void:
 		_funken.emitting = true
 
 
-## Ventil: kleine Würfel Dampf, steigen auf und vergehen.
+## Ventil: ein dünner Strahl Dampf, der sich aufbläht und vom Licht der Umgebung lebt.
 func _dampfer(richtung: Vector3) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.emitting = false
-	p.explosiveness = 0.55
-	p.amount = 10
-	p.lifetime = 0.9
-	p.local_coords = false
-	if _dampf_stoff == null:
-		_dampf_stoff = StandardMaterial3D.new()
-		_dampf_stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_dampf_stoff.vertex_color_use_as_albedo = true
-		_dampf_stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_dampf_stoff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	var netz := QuadMesh.new()
-	netz.size = Vector2(0.03, 0.03)
-	netz.material = _dampf_stoff
-	p.mesh = netz
-	p.direction = richtung.normalized()
-	p.spread = 18.0
-	p.initial_velocity_min = 0.25
-	p.initial_velocity_max = 0.6
-	p.gravity = Vector3(0, 0.35, 0)
-	p.damping_min = 0.6
-	p.damping_max = 1.0
-	var farben := Gradient.new()
-	farben.set_color(0, Color(0.95, 0.95, 0.95, 0.55))
-	farben.set_color(1, Color(0.8, 0.82, 0.85, 0.0))
-	p.color_ramp = farben
-	var kurve := Curve.new()
-	kurve.max_value = 3.0
-	kurve.add_point(Vector2(0, 0.8))
-	kurve.add_point(Vector2(1, 3.0))
-	p.scale_amount_curve = kurve
+	var w := Effektwerk.dunstwerte({"menge": 10, "dauer": 1.0, "stoss": 0.55, "richtung": richtung.normalized(), "streu": 12.0, "tempo": Vector2(0.35, 0.8),
+		"schwer": -0.35, "bremse": 0.9, "gross": Vector2(0.03, 0.06), "farbe": Color(0.5, 0.52, 0.54), "deckung": 0.3, "weich": 0.03,
+		"nah": Vector2(0.06, 0.2), "groesse": Effektwerk.kurve([Vector2(0, 0.15), Vector2(0.2, 0.45), Vector2(1, 1.0)])})
+	var p := Effektwerk.quelle(w.netz, w)
 	p.layers = Waffe.EBENE_WAFFE
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
 
-## Funken aus heißen Teilen: winzige glühende Würfel, fallen.
+## Funken aus heißen Teilen: glühende Striche, die fallen und auskühlen.
 func _funkenspruehen() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.emitting = false
-	p.amount = 12
-	p.lifetime = 0.45
-	p.local_coords = false
-	if _funken_stoff == null:
-		_funken_stoff = StandardMaterial3D.new()
-		_funken_stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_funken_stoff.albedo_color = Color(1.0, 0.72, 0.3)
-	var netz := BoxMesh.new()
-	netz.size = Vector3.ONE * 0.007
-	netz.material = _funken_stoff
-	p.mesh = netz
-	p.direction = Vector3(0, 1, 0)
-	p.spread = 70.0
-	p.initial_velocity_min = 0.4
-	p.initial_velocity_max = 1.2
-	p.gravity = Vector3(0, -6.0, 0)
+	var w := Effektwerk.funkenwerte({"menge": 12, "dauer": 0.45, "fort": 1.0, "richtung": Vector3.UP, "streu": 70.0, "tempo": Vector2(0.4, 1.3), "schwer": 6.0,
+		"laenge": 0.02, "dicke": 0.002})
+	var p := Effektwerk.quelle(w.netz, w)
 	p.layers = Waffe.EBENE_WAFFE
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
 

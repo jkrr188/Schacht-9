@@ -2,9 +2,9 @@ class_name Granate
 extends RigidBody3D
 ## Eine geworfene Granate (Vorrat und Zahlen: Granaten).
 ## Handgranate (G): kantiger Stahlkörper, prallt von Wänden und Zombies ab und zündet nach ZUENDER Sekunden.
-## Druckwelle mit Feuerball aus glühenden Würfeln; nah reißt sie Glieder ab und zerlegt Tote.
-## Resonanzkern (Q): leuchtender Würfel in der Farbe der Resonanz, zündet beim ersten Aufprall die Resonanz der
-## Waffe in der Hand. Fliegt nur durch Wände und Zombies (Ebenen 1 und 8), nie gegen den Werfer.
+## Druckwelle mit Feuerball und Qualm (Knall); nah reißt sie Glieder ab und zerlegt Tote.
+## Resonanzkern (Q): gefasster Kristall in der Farbe der Resonanz, zündet beim ersten Aufprall die Resonanz der
+## Waffe in der Hand. Fliegt nur durch Wände und Zombies (Ebenen 1 und 8), nie gegen den Werfer. Bilder: Kernbild.
 
 const ZUENDER := 2.0          ## Sekunden bis zur Explosion der Handgranate
 const KERN_SPAETESTENS := 3.0 ## Resonanzkern zündet spätestens dann, auch ohne Aufprall
@@ -70,53 +70,8 @@ func _ready() -> void:
 	kasten.size = Vector3(0.09, 0.12, 0.09) if art == "hand" else Vector3(0.11, 0.11, 0.11)
 	form.shape = kasten
 	add_child(form)
-	add_child(_handgranate() if art == "hand" else _kern())
+	add_child(Kernbild.handgranate() if art == "hand" else Kernbild.kern(Resonanz.farbe_von(resonanz) if resonanz != "" else SCHOCK_FARBE))
 	body_entered.connect(_aufprall)
-
-
-## Kantige Handgranate: brünierter Körper mit Rillen, Zünderkopf, Bügel und Ring.
-func _handgranate() -> Node3D:
-	var wurzel := Node3D.new()
-	var koerper := Werkstoffe.stoff("stahl", Color(0.2, 0.22, 0.18), 24.0)
-	var dunkel := Werkstoffe.stoff("stahl", Color(0.08, 0.08, 0.08), 24.0)
-	var messing := Werkstoffe.stoff("stahl", Color(0.55, 0.45, 0.25), 24.0, 0.4, 0.8)
-	_kasten(wurzel, Vector3(0, -0.01, 0), Vector3(0.075, 0.085, 0.075), koerper)
-	for y in [-0.035, -0.012, 0.011]:
-		_kasten(wurzel, Vector3(0, y, 0), Vector3(0.079, 0.006, 0.079), dunkel)
-	_kasten(wurzel, Vector3(0, 0.044, 0), Vector3(0.03, 0.026, 0.03), dunkel)
-	_kasten(wurzel, Vector3(0.025, 0.02, 0), Vector3(0.008, 0.05, 0.016), dunkel)   # Bügel
-	_kasten(wurzel, Vector3(-0.022, 0.05, 0), Vector3(0.018, 0.018, 0.004), messing)  # Ring
-	return wurzel
-
-
-## Resonanzkern: glühender Kristall im Käfig (Blender-Modell resonanzkern), mit kleinem Licht ohne Schatten.
-func _kern() -> Node3D:
-	var wurzel := Node3D.new()
-	var farbe := Resonanz.farbe_von(resonanz) if resonanz != "" else SCHOCK_FARBE
-	var netz := Requisit.teil("resonanzkern", {"leucht-kern": Wirkung._leucht(farbe, 0.95)})
-	if netz:
-		netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wurzel.add_child(netz)
-	else:
-		_kasten(wurzel, Vector3.ZERO, Vector3(0.07, 0.07, 0.07), Wirkung._leucht(farbe, 0.95))
-	var licht := OmniLight3D.new()
-	licht.light_color = farbe
-	licht.light_energy = 0.8
-	licht.omni_range = 2.2
-	licht.shadow_enabled = false
-	wurzel.add_child(licht)
-	return wurzel
-
-
-func _kasten(wurzel: Node3D, ort: Vector3, groesse: Vector3, stoff: Material) -> void:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = groesse
-	b.material = stoff
-	m.mesh = b
-	m.position = ort
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wurzel.add_child(m)
 
 
 func _physics_process(delta: float) -> void:
@@ -209,10 +164,8 @@ static func _frei(welt: Node, a: Vector3, b: Vector3) -> bool:
 static func kern_zuenden(welt: Node, ort: Vector3, art_: String, stufe_: int, basis_: float, sp: Spieler) -> void:
 	var farbe := Resonanz.farbe_von(art_) if art_ != "" else SCHOCK_FARBE
 	var mitte := ort + Vector3(0, 0.3, 0)
-	Effekte.lichtblitz(welt, mitte, farbe, 7.0, 8.0)
-	Wirkung._funken(welt, mitte, farbe, 26)
 	var umkreis := Granaten.KERN_RADIUS * (sp.granaten.kern_faktor if is_instance_valid(sp) else 1.0)   # Schicht: Obertöne
-	Schussspur.ring(welt, ort + Vector3(0, 0.1, 0), Vector3.UP, 0.6, farbe, 0.3, umkreis / 0.6, 0.35)
+	Kernbild.zuenden(welt, ort, mitte, art_, stufe_, farbe, umkreis)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("implosion"), mitte, 2.0)
 	Tarnung.laerm(welt.get_tree(), ort, 30.0)
 	var getroffene: Array[Node3D] = []
@@ -274,7 +227,7 @@ static func _echo_puls(halter: Node3D, menge: float, farbe: Color, stufe_: int) 
 		return
 	var welt := halter.get_parent()
 	var mitte := halter.global_position
-	Schussspur.ring(welt, mitte - Vector3(0, 0.2, 0), Vector3.UP, 0.6, farbe, 0.5, Granaten.KERN_RADIUS / 0.6, 0.3)
+	Kernbild.nachhall(welt, mitte, Knall.boden(welt, mitte, 2.4), farbe, 0.8, Granaten.KERN_RADIUS, false)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("echo"), mitte, -2.0, randf_range(0.8, 0.9))
 	for ziel in Wirkung.ziele(halter.get_tree()):
 		var brust := (ziel as Node3D).global_position + Vector3(0, 1.0, 0)

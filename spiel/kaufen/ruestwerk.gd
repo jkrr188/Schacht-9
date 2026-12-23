@@ -6,9 +6,10 @@ extends Node3D
 ##   1. Einzug: die Waffe schwebt in den Kreisel, die Ringe laufen an, an der Schmelze wird abgestochen: flüssiger Kristall
 ##      läuft durch die Bodenrinne auf den Sockel zu (Shader FLUSS, gemessen in Metern Weg).
 ##   2. Arbeit: der Kreisel parkt (Ringe flach), die Arme fahren aus und arbeiten paarweise: schweißen und nieten, fräsen und
-##      bohren, greifen und die Kristallnadel setzen.
-##   3. Schuss: die Arme klappen weg, der Kreisel rast, der Kristall erreicht den Brunnen und schießt in die Waffe. Ab Stufe
-##      AB_DUNKEL bricht dabei kurz das Netz ein (Beleuchtung.spannung). Der Lärm lockt Zombies an (Tarnung.laerm).
+##      bohren, greifen und die Kristallnadel setzen. Sie schruppen dabei den alten Befall vom Stahl.
+##   3. Schuss: die Arme klappen weg, der Kreisel rast, der Kristall erreicht den Brunnen und schießt in die Waffe: Der Befall bricht
+##      wieder aus, weiter als vorher. Ab Stufe AB_DUNKEL bricht dabei kurz das Netz ein (Beleuchtung.spannung). Der Lärm lockt
+##      Zombies an (Tarnung.laerm).
 ##   4. Ausgabe: die Waffe schwebt zurück zur Ablage, mit der neuen Stufe in der Hand.
 ## Der Ring nimmt eine Waffe nach der anderen (beschaeftigt). Schläft der Bereich mitten in der Show ein, kommt die bezahlte
 ## Waffe sofort fertig zurück. Modelle aus blender/bunker/ruestwerk.py (dieselben Maße), Klänge in klang/ruestklang.gd.
@@ -40,6 +41,7 @@ const RINNE_RAND := 1.9                ## bis hier zählt der Weg der Rinne am B
 const RINNE_R := 1.72
 const RUHE_FARBE := Color(0.45, 0.9, 1.0)
 const AB_STUFE := Waffenleiter.RUESTWERK_AB
+const BLANK := 0.1                     ## so weit schruppen die Arme den Befall herunter (Befall: Uniform wuchs)
 
 const FLUSS := """
 shader_type spatial;
@@ -76,6 +78,7 @@ var fluss: ShaderMaterial          ## flüssiger Kristall: auch für Bodenrinne 
 var beschaeftigt := false
 var bis_stufe := Waffenleiter.STUFEN ## Stellschraube: bis zu dieser Stufe baut das Rüstwerk (Akte der Kolonie)
 var stufe_laeuft := 0
+var schuesse := 0                  ## so oft hat der Brunnen geschossen (Tests)
 var dunkel := 0                    ## so oft ist das Netz eingebrochen (Tests)
 var strom_da: Callable             ## gibt true zurück, wenn Strom da ist; ungesetzt = immer
 var gebaut := {}                   ## Kennung der Waffe → höchste Stufe, die hier gebaut wurde
@@ -88,6 +91,7 @@ var _halter: Node3D
 var _schwebe: Node3D
 var _glut: ShaderMaterial
 var _glut_kraft := 0.0
+var _wuchs := 0.0                  ## Stand des Befalls auf der schwebenden Waffe
 var _kern: StandardMaterial3D
 var _kranz: StandardMaterial3D
 var _ringlicht: StandardMaterial3D
@@ -95,8 +99,6 @@ var _spitze: StandardMaterial3D
 var _anzeige: StandardMaterial3D
 var _licht: OmniLight3D
 var _arbeitslicht: OmniLight3D
-var _strahl: MeshInstance3D
-var _strahl_stoff: StandardMaterial3D
 var _schrift: Label3D
 var _auftrag := {}
 var _ablauf: Tween
@@ -139,19 +141,6 @@ func aufstellen(bau: Bau, ort: Vector3, grad: float, konto: Konto, ebene := 1, m
 	_halter = Node3D.new()
 	_halter.position = Vector3(0, WAFFE_Y, 0)
 	add_child(_halter)
-	_strahl_stoff = Wirkung._leucht(RUHE_FARBE, 0.0)
-	var netz := CylinderMesh.new()
-	netz.top_radius = 0.035
-	netz.bottom_radius = 0.09
-	netz.height = SPINDEL_Y - BRUNNEN_Y
-	netz.radial_segments = 10
-	netz.material = _strahl_stoff
-	_strahl = MeshInstance3D.new()
-	_strahl.mesh = netz
-	_strahl.position = Vector3(0, (SPINDEL_Y + BRUNNEN_Y) / 2.0, 0)
-	_strahl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_strahl.visible = false
-	add_child(_strahl)
 	_licht = OmniLight3D.new()
 	_licht.position = Vector3(0, 1.1, 0)
 	_licht.light_color = RUHE_FARBE
@@ -326,7 +315,6 @@ func aufladen(sp: Spieler, ziel: int) -> void:
 		stoff.emission = farbe
 	fluss.set_shader_parameter("farbe", farbe)
 	_licht.light_color = farbe
-	_strahl_stoff.albedo_color = Color(farbe.r * 1.7, farbe.g * 1.7, farbe.b * 1.7, 0.0)
 	_glut_kraft = 0.0
 	_zeit = 0.0
 	_parken = 0.0
@@ -361,6 +349,7 @@ func aufladen(sp: Spieler, ziel: int) -> void:
 		t.tween_callback(_arbeiten.bind(gang, false)).set_delay(ARBEIT[gang] + ARBEIT_DAUER)
 	t.tween_property(_halter, "rotation:y", TAU, 3.6).set_delay(1.7).set_trans(Tween.TRANS_SINE)
 	t.tween_property(self, "_glut_kraft", 1.0, 3.6).set_delay(1.9)
+	t.tween_property(self, "_wuchs", BLANK, 3.2).set_delay(1.9).set_trans(Tween.TRANS_SINE)
 	t.tween_property(_licht, "light_energy", 3.0, 4.5).set_delay(1.0)
 	# 3. Schuss: Arme weg, Kreisel rast, Kristall schießt aus dem Brunnen
 	t.tween_callback(_arme_ruhe).set_delay(5.35)
@@ -390,7 +379,8 @@ func _schwebe_bauen(w: Waffe, farbe: Color) -> void:
 	for n in _schwebe.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).layers = _ebene
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glut = ResonanzOptik.glut_anlegen(_schwebe, farbe, 2, s * 0.3, 0.0)
+	_glut = ResonanzOptik.glut_anlegen(_schwebe, w.resonanz, int(_auftrag.get("ziel", w.stufe)), s * 0.6)
+	_wuchs = Befall.WUCHS_WAFFE[clampi(w.stufe, 1, Resonanz.GRADE)]
 
 
 ## Der Kristall läuft: anteil 0 = Abstich, 1 = im Brunnen angekommen.
@@ -402,6 +392,8 @@ func _arme_bereit() -> void:
 	for i in arme.size():
 		arme[i].soll = winkel(ARM_R - 0.72, WAFFE_Y + 0.55 - SCHULTER)
 	_klang("arm", Vector3(0, 1.2, 0), -2.0)
+	Effektwerk.rauch(get_parent(), global_position + Vector3(0, WAFFE_Y + 0.05, 0), {"fort": 3.4, "menge": 14, "dauer": 2.0, "tempo": Vector2(0.15, 0.4),
+		"streu": 25.0, "gross": Vector2(0.14, 0.3), "farbe": Color(0.3, 0.32, 0.35), "deckung": 0.2, "radius": 0.2})
 
 
 func _arme_ruhe() -> void:
@@ -428,30 +420,79 @@ func _arbeiten(gang: int, an: bool) -> void:
 func _schuss() -> void:
 	var farbe: Color = _auftrag.get("farbe", RUHE_FARBE)
 	var ziel: int = _auftrag.get("ziel", AB_STUFE)
-	_strahl.visible = true
-	_strahl.scale = Vector3(1, 1, 1)
-	_strahl_stoff.albedo_color.a = 0.95
 	var t := create_tween().set_parallel(true)
-	t.tween_property(_strahl_stoff, "albedo_color:a", 0.0, 0.7).set_delay(0.25)
-	t.tween_property(_strahl, "scale", Vector3(3.2, 1, 3.2), 0.12)
-	t.tween_property(_strahl, "scale", Vector3(0.4, 1, 0.4), 0.6).set_delay(0.14)
 	t.tween_property(_kern, "emission_energy_multiplier", 0.5, 1.2).set_delay(0.2)
 	t.tween_method(func(e: float): _fluss(_weg + 0.3, e), -1.0, _weg + 1.0, 1.6)
-	_glut_kraft = 1.6
+	schuesse += 1
+	_glut_kraft = 1.9
+	var neu: float = Befall.WUCHS_WAFFE[clampi(ziel, 1, Resonanz.GRADE)]
+	var ausbruch := create_tween()   # bricht über das Ziel hinaus aus und setzt sich
+	ausbruch.tween_property(self, "_wuchs", minf(neu + 0.16, 1.0), 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	ausbruch.tween_property(self, "_wuchs", neu, 0.5).set_trans(Tween.TRANS_SINE)
 	_klang("schuss", Vector3(0, WAFFE_Y, 0), 3.0)
 	if not is_inside_tree():
 		return
 	var welt := get_parent()
 	var ort := global_position + Vector3(0, WAFFE_Y, 0)
-	Effekte.lichtblitz(welt, ort, farbe.lerp(Color.WHITE, 0.5), 9.0 + ziel, 16.0, 0.7)
-	Wirkung._funken(welt, ort, farbe, 26)
-	Effekte.funken(welt, global_position + Vector3(0, BRUNNEN_Y, 0), Vector3.UP, 24)
+	Effekte.lichtblitz(welt, ort, farbe.lerp(Color.WHITE, 0.5), 3.5 + 0.35 * ziel, 13.0, 0.7)
+	_schuss_bild(welt, ort, farbe, ziel)
 	Tarnung.laerm(get_tree(), global_position, LAERM * 1.3)
 	var sp := (_auftrag.spieler as WeakRef).get_ref() as Spieler if _auftrag.has("spieler") else null
 	if is_instance_valid(sp) and sp.global_position.distance_to(global_position) < 12.0:
 		sp.erschuettern(0.5 + 0.06 * ziel)
 	if ziel >= AB_DUNKEL:
 		_netz_einbruch()
+
+
+## Der Kristall schießt als Plasmasäule durch die Waffe, die Arme entladen sich in sie, dann drückt es alles nach außen.
+func _schuss_bild(welt: Node, ort: Vector3, farbe: Color, ziel: int) -> void:
+	var brunnen := global_position + Vector3(0, BRUNNEN_Y, 0)
+	var wucht := 0.7 + 0.05 * ziel
+	Effektwerk.strahl(welt, [brunnen, ort, global_position + Vector3(0, SPINDEL_Y, 0)], {"farbe": farbe, "breite": 0.2 * wucht, "kern": 0.13, "kraft": 5.0,
+		"unruhe": 0.7, "lauf": 7.0, "halten": 0.3, "dauer": 0.55})
+	for i in arme.size():
+		Effektwerk.blitz(welt, spitze(i), ort + Vector3(randf_range(-0.25, 0.25), randf_range(-0.08, 0.08), 0).rotated(Vector3.UP, rotation.y),
+			{"farbe": farbe, "breite": 0.08, "dauer": randf_range(0.3, 0.6)})
+	Effektwerk.druckkugel(welt, ort, Vector2(0.2, 2.4 * wucht), {"farbe": farbe, "dauer": 0.35})
+	Effektwerk.welle(welt, ort, Vector3.UP, Vector2(0.2, 3.4 * wucht), {"farbe": farbe, "kraft": 1.6, "dauer": 0.55, "brechung": 0.02})
+	Effektwerk.scherben(welt, brunnen, {"farbe": farbe, "menge": int(9 + ziel), "tempo": Vector2(2.0, 5.5), "richtung": Vector3.UP, "streu": 34.0,
+		"breit": 0.05, "dauer": 1.3, "glut": 2.0})
+	Effektwerk.funken(welt, ort, {"farbe": farbe, "menge": 30 + 3 * ziel, "tempo": Vector2(2.5, 8.0), "dauer": 0.9, "laenge": 0.14})
+	Effektwerk.funken(welt, brunnen, {"menge": 24, "tempo": Vector2(2.0, 6.0), "richtung": Vector3.UP, "streu": 40.0, "dauer": 0.8})
+	Effektwerk.schleier(welt, ort, {"farbe": farbe, "menge": 7, "tempo": Vector2(0.3, 1.1), "dauer": 1.8, "gross": Vector2(0.35, 0.7), "deckung": 0.5})
+	Effektwerk.rauch(welt, global_position + Vector3(0, SOCKEL_H + 0.1, 0), {"menge": 12, "tempo": Vector2(1.4, 2.4), "flach": 0.95, "bremse": 1.6, "dauer": 2.2,
+		"gross": Vector2(0.4, 0.75), "deckung": 0.4, "ring": Vector2(0.6, 1.4), "schwer": -0.1})
+
+
+## Was eine Werkzeugspitze auswirft: Lichtbogen mit Perlenregen, Späne in einem flachen Strahl, Schläge, Kristallfaden.
+func _werkzeug_bild(i: int) -> void:
+	var welt := get_parent()
+	var ort := spitze(i)
+	var waffe := global_position + Vector3(0, WAFFE_Y, 0)
+	var weg := ort - waffe
+	weg = Vector3(weg.x, 0.0, weg.z).normalized() if Vector2(weg.x, weg.z).length() > 0.02 else Vector3.RIGHT
+	match String(arme[i].art):
+		"schweiss":
+			var blau := Color(0.55, 0.75, 1.0)
+			Effektwerk.blitz(welt, ort, waffe + weg * 0.06 + Vector3(0, randf_range(-0.05, 0.05), 0), {"farbe": blau, "breite": 0.035, "kraft": 14.0, "dauer": 0.09,
+				"aeste": false})
+			Effektwerk.funken(welt, ort, {"menge": 12, "tempo": Vector2(0.8, 4.2), "richtung": weg + Vector3(0, 0.3, 0), "streu": 55.0, "dauer": 0.8,
+				"laenge": 0.07, "dicke": 0.006})
+		"fraese":
+			Effektwerk.funken(welt, ort, {"menge": 18, "tempo": Vector2(3.0, 6.5), "richtung": Vector3.UP.cross(weg) + weg * 0.35 + Vector3(0, 0.25, 0), "streu": 9.0,
+				"dauer": 0.5, "laenge": 0.14, "dicke": 0.006, "stoss": 0.4})
+		"niet":
+			Effektwerk.funken(welt, ort, {"menge": 16, "tempo": Vector2(1.5, 5.0), "richtung": weg, "streu": 80.0, "flach": 0.4, "dauer": 0.35, "laenge": 0.08,
+				"dicke": 0.006})
+			Effektwerk.welle(welt, ort, weg, Vector2(0.02, 0.22), {"farbe": Color(1.0, 0.7, 0.4), "kraft": 1.4, "dauer": 0.14})
+		"bohrer":
+			Effektwerk.funken(welt, ort, {"menge": 12, "tempo": Vector2(0.8, 2.6), "richtung": weg, "streu": 28.0, "wirbel": 14.0, "dauer": 0.6, "laenge": 0.06,
+				"dicke": 0.006})
+		"nadel":
+			var farbe: Color = _auftrag.get("farbe", RUHE_FARBE)
+			Effektwerk.blitz(welt, ort, waffe + Vector3(randf_range(-0.3, 0.3), randf_range(-0.06, 0.06), 0).rotated(Vector3.UP, rotation.y),
+				{"farbe": farbe, "breite": 0.05, "dauer": 0.18})
+			Effektwerk.funken(welt, ort, {"farbe": farbe, "menge": 5, "tempo": Vector2(0.4, 1.6), "dauer": 0.5, "laenge": 0.05, "dicke": 0.006, "schwer": 1.5})
 
 
 ## Ab Stufe VII: Das Netz bricht ein, die Dunkelheit läuft vom Rüstwerk weg durch die Etage, dann kommt der Strom zurück.
@@ -478,6 +519,9 @@ func _ausgabe() -> void:
 	t.tween_property(_ringlicht, "emission_energy_multiplier", 0.6, 1.2)
 	t.tween_property(_kranz, "emission_energy_multiplier", 0.5, 1.2)
 	t.tween_property(_licht, "light_energy", 0.5, 1.2)
+	if is_inside_tree():   # frisch geschmiedet: raucht noch, wenn sie herauskommt
+		Effektwerk.rauch(get_parent(), global_transform * (ABLAGE + Vector3(0, 1.15, 0)), {"menge": 6, "tempo": Vector2(0.1, 0.35), "dauer": 1.6, "gross": Vector2(0.12, 0.26),
+			"deckung": 0.35, "radius": 0.15, "glut": 0.4})
 
 
 func _ende() -> void:
@@ -491,7 +535,6 @@ func _ende() -> void:
 		_schwebe.queue_free()
 		_schwebe = null
 		_glut = null
-	_strahl.visible = false
 	if is_instance_valid(w):
 		w.stufe_setzen(w.resonanz, ziel)
 		w.in_kammer = false
@@ -571,9 +614,10 @@ func _process(delta: float) -> void:
 			_funken_takt = 0.14
 			for i in arme.size():
 				if arme[i].arbeitet and arme[i].art != "greifer":
-					Effekte.funken(get_parent(), spitze(i), Vector3.UP, 7 if arme[i].art != "nadel" else 3)
+					_werkzeug_bild(i)
 	if _glut:
-		_glut.set_shader_parameter("staerke", _glut_kraft)
+		_glut.set_shader_parameter("wuchs", _wuchs)
+		_glut.set_shader_parameter("stoss", clampf(_glut_kraft - 0.9, 0.0, 1.0))
 		_glut_kraft = move_toward(_glut_kraft, minf(_glut_kraft, 1.0), delta * 1.2)
 
 

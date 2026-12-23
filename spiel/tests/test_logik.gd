@@ -35,6 +35,7 @@ func _alle() -> void:
 	teste_rueckstoss(pistole)
 	teste_waffen()
 	teste_waffenoptik()
+	teste_effektwerk()
 	teste_haende()
 	teste_aufsaetze()
 	teste_resonanz()
@@ -129,9 +130,9 @@ func teste_waffen() -> void:
 		if netze.size() == 1:
 			var netz := netze[0] as MeshInstance3D
 			pruefe(netz.mesh.get_surface_count() == 1, "%s braucht eine Materialfläche" % d.name)
-			var stoff := netz.get_active_material(0) as BaseMaterial3D
-			pruefe(stoff != null and stoff.albedo_texture != null and stoff.roughness_texture != null
-				and stoff.roughness_texture == stoff.metallic_texture, "%s lädt Farbe und gepackte Materialkarte" % d.name)
+			var stoff := netz.get_active_material(0) as ShaderMaterial
+			pruefe(stoff != null and stoff.shader == Waffenoptik.STAHL and stoff.get_shader_parameter("atlas") != null
+				and stoff.get_shader_parameter("orm") != null, "%s lädt Farbe und gepackte Materialkarte" % d.name)
 		modell.free()
 		pruefe(d.magazin > 0 and d.reserve >= d.magazin * 3 and d.feuerrate > 0.5 and d.schaden > 0.0, "Werte von %s sind sinnvoll" % d.name)
 		pruefe(d.reichweite_null > d.reichweite_voll and d.min_faktor > 0.0 and d.min_faktor <= 1.0, "Reichweite von %s" % d.name)
@@ -1194,9 +1195,9 @@ func teste_nahkampf() -> void:
 		var stoffe_ok := not netze.is_empty()
 		for n: MeshInstance3D in netze:
 			for i in n.mesh.get_surface_count():
-				var s := n.get_surface_override_material(i) as StandardMaterial3D
-				stoffe_ok = stoffe_ok and s != null and (s.uv1_triplanar or s.emission_enabled)
-		pruefe(stoffe_ok, "%s: Modell aus Blender, alle Stoffe durch Pixel-Kacheln ersetzt" % id)
+				var s := n.get_active_material(i) as ShaderMaterial
+				stoffe_ok = stoffe_ok and s != null and s.shader == Waffenoptik.STAHL
+		pruefe(stoffe_ok, "%s: Modell aus Blender, alle Flächen im Waffenstahl" % id)
 		pruefe((modell.get_meta("klingen") as Array).size() == 1, "%s: Schneide mit eigenem Stoff (Blut)" % id)
 		var l := Nahkampfmodell.laenge(id)
 		pruefe(l > 0.25 and l < 0.8, "%s: Länge %.2f m" % [id, l])
@@ -2549,7 +2550,7 @@ func teste_pumpgun_im_testraum(szene: Node, spieler: Spieler, ziel: ZielZombie) 
 	spieler._blick = Vector2(rad_to_deg(atan2(-richtung.x, -richtung.z)), rad_to_deg(asin(richtung.y)))
 	var streu := [w.werte.streuung_visier, w.werte.schrot_streuung]
 	w.werte.streuung_visier = 0.0
-	w.werte.schrot_streuung = 0.3
+	w.werte.schrot_streuung = 0.1   # eng, sonst trifft manchmal eine Kugel den Kopf
 	w.zielen = 1.0
 	for i in 3:
 		await process_frame
@@ -3750,14 +3751,16 @@ func teste_waffenoptik() -> void:
 		var fein := Waffe.modell_bauen(d)
 		var a := (roh.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		var b := (fein.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-		pruefe(b.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == a.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(),
-			"%s: veredeltes Netz hat dieselben Ecken" % kennung)
-		var stoff := b.surface_get_material(0) as BaseMaterial3D
-		pruefe(stoff != null and stoff.normal_enabled and stoff.normal_texture != null, "%s: Relief aus gebackener Normal-Map" % kennung)
-		pruefe(stoff != null and stoff.albedo_texture != null and stoff.albedo_texture.resource_path.ends_with("_pixel.png")
-			and stoff.detail_enabled and stoff.detail_mask != null, "%s: Pixel-Atlas mit Lackmaske" % kennung)
-		pruefe(b.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] != null and stoff.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2
-			and stoff.uv2_scale.x == Tarnmuster.KACHELN, "%s: Tarnung kachelt über die zweite UV-Ebene" % kennung)
+		var felder := b.surface_get_arrays(0)
+		pruefe(b.get_faces().size() == a.get_faces().size(), "%s: veredeltes Netz hat dieselben Dreiecke" % kennung)
+		var stoff := b.surface_get_material(0) as ShaderMaterial
+		pruefe(stoff != null and stoff.get_shader_parameter("normal_bild") != null and stoff.get_shader_parameter("gebrauch") != null,
+			"%s: Relief und Gebrauchsspuren" % kennung)
+		pruefe(stoff != null and (stoff.get_shader_parameter("atlas") as Texture2D).resource_path.ends_with("_pixel.png"), "%s: Pixel-Atlas" % kennung)
+		pruefe(felder[Mesh.ARRAY_TEX_UV2] != null, "%s: Tarnung kachelt über die zweite UV-Ebene" % kennung)
+		# jedes Dreieck kennt seinen Abstand zu den blanken Kanten: an der Kante 0, weit weg FERN, dazwischen echte Längen
+		var rand: PackedFloat32Array = felder[Mesh.ARRAY_CUSTOM0]
+		pruefe(rand.size() == felder[Mesh.ARRAY_VERTEX].size() * 3 and rand.has(0.0) and rand.has(Waffenoptik.FERN), "%s: kennt seine Kanten" % kennung)
 		var zweites := Waffe.modell_bauen(d)
 		pruefe(zweites.find_children("*", "MeshInstance3D", true, false)[0].mesh == b, "%s: Netz wird geteilt" % kennung)
 		zweites.free()
@@ -3788,13 +3791,44 @@ func teste_waffenoptik() -> void:
 		if stil != "":
 			stile[stil] += 1
 	pruefe(stile.material == 7 and stile.illustration == 12, "Tarnungen in beiden Stilen (%s)" % [stile])
-	# Werkstoffe für Hände, Wunderwaffen und Aufsätze: nahtlose Kacheln, je Art und Farbe ein geteilter Stoff
+	# Werkstoffe für Hände, Ausbauteile und Aufsätze: Bilder für Farbe, Relief und Glanz, je Art und Farbe ein geteilter Stoff
 	for art: String in Werkstoffe.ARTEN:
-		var k := Werkstoffe.kachel_bild(art)
-		pruefe(k.get_width() == Werkstoffe.PIXEL and k.get_pixel(0, 7).get_luminance() < 0.9, "Kachel %s ist dunkel gemalt" % art)
+		pruefe(Werkstoffe.bild(art, "farbe") != null and Werkstoffe.bild(art, "normal") != null and Werkstoffe.bild(art, "rau") != null
+			and Werkstoffe.GLANZ.has(art) and Werkstoffe.GROB.has(art), "Werkstoff %s ist vollständig" % art)
 	var s1 := Werkstoffe.stoff("gummi", Color.DIM_GRAY, 9.0)
 	pruefe(s1 == Werkstoffe.stoff("gummi", Color.DIM_GRAY, 9.0) and s1 != Werkstoffe.stoff("anzug", Color.DIM_GRAY, 9.0)
 		and s1.uv1_triplanar and s1.albedo_texture != null, "Werkstoff wird geteilt und triplanar gekachelt")
+
+
+## Effekte: Blitzbahnen, Befall und Kanten rechnen ohne Bild (effekte/effektwerk.gd, magie/befall.gd, waffen/waffenoptik.gd).
+func teste_effektwerk() -> void:
+	var z := RandomNumberGenerator.new()
+	z.seed = 3
+	var bahn := Effektwerk.blitzbahn(Vector3.ZERO, Vector3(0, 0, -4), z)
+	pruefe(bahn[0] == Vector3.ZERO and bahn[-1] == Vector3(0, 0, -4) and bahn.size() > 8, "Blitz läuft von a nach b (%d Punkte)" % bahn.size())
+	var weit := 0.0
+	for p in bahn:
+		weit = maxf(weit, Vector2(p.x, p.y).length())
+	pruefe(weit > 0.1 and weit < 2.5, "Blitz ist gezackt, bleibt aber bei seinem Ziel (%.2f m)" % weit)
+	var band := Effektwerk.band([[Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, -2)], [Vector3.ZERO]])
+	pruefe(band.get_faces().size() == 12, "Band: zwei Vierecke je Bahn mit drei Punkten, einzelne Punkte zählen nicht")
+	pruefe(Befall.REIHE.size() == Resonanz.ARTEN.size() and Befall.WUCHS_WAFFE.size() == Resonanz.GRADE + 1, "Befall kennt jede Resonanz und Stufe")
+	for art: String in Resonanz.ARTEN:
+		pruefe(Befall.art_von(Resonanz.farbe_von(art)) == art, "Befall erkennt %s an der Farbe" % art)
+		var m := Befall.muster(art)
+		pruefe(m.form != null and m.glutbild != null and int(m.art) == Befall.REIHE.find(art), "Muster von %s ist da" % art)
+	pruefe(Befall.art_von(Color.WHITE) == "", "Weiß ist keine Resonanz")
+	for i in range(1, Befall.WUCHS_WAFFE.size()):
+		pruefe(Befall.WUCHS_WAFFE[i] > Befall.WUCHS_WAFFE[i - 1], "der Befall wächst mit Stufe %d" % i)
+	# ein Würfel aus zwölf Dreiecken: alle zwölf Kanten springen vor, keine ein
+	var box := BoxMesh.new().get_mesh_arrays()
+	var kanten := Waffenoptik.kanten(box[Mesh.ARRAY_VERTEX], box[Mesh.ARRAY_INDEX])
+	var blank := 0
+	for i in range(0, kanten[0].size(), 9):
+		for e in 3:
+			if kanten[0][i + e] < Waffenoptik.FERN:
+				blank += 1
+	pruefe(blank == 24 and kanten[1].count(Waffenoptik.FERN) == kanten[1].size(), "Würfel hat nur blanke Kanten (%d)" % blank)
 
 
 ## Hände: Ablauf des Magazinwechsels und Takt beim Laden Patrone für Patrone (spieler/haende.gd).
@@ -3836,9 +3870,9 @@ func teste_haende_im_testraum(spieler: Spieler) -> void:
 	w._zieh = 0.0
 	pruefe(w._haende != null and w._haende.get_child_count() == 2, "Waffe in der Hand hat zwei Hände")
 	pruefe(w._magazin_halter.get_child_count() == 1, "Sturmgewehr: Magazin hängt als eigenes Teil im Magazinhalter")
-	var ganz: int = w._netz_ganz.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
-	var ohne: int = w._netz.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
-	var nur: int = (w._magazin_halter.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+	var ganz := w._netz_ganz.get_faces().size()
+	var ohne := w._netz.mesh.get_faces().size()
+	var nur := (w._magazin_halter.get_child(0) as MeshInstance3D).mesh.get_faces().size()
 	pruefe(nur > 0 and ohne + nur == ganz, "Gehäuse und Magazin ergeben zusammen das ganze Modell (%d + %d = %d)" % [ohne, nur, ganz])
 	w.magazin.inhalt = 3
 	w.nachladen()

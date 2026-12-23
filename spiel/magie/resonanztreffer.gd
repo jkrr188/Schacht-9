@@ -26,11 +26,17 @@ static func treffer(welt: Node, ziel: Node3D, art: String, stufe: int, punkt: Ve
 		var ladung := int(Resonanz.werte("ueberspannung", stufe).ladung)
 		var r := Resonanz.laden(int(ziel.get_meta(Wirkung.LADUNG_META, 0)), ladung)
 		rest = 0.0 if r[1] else float(r[0]) / float(ladung) * 0.7
-	aufleuchten(ziel, farbe, 0.8 + pr * 0.2, rest, art == "ueberspannung")
+	aufleuchten(ziel, farbe, 0.8 + pr * 0.2, rest, art == "ueberspannung", punkt)
 
 
-## Lässt den Körper aufleuchten und über 0,2 s auf rest abklingen (0 = Hülle wieder weg).
-static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0, flackern := false) -> void:
+## Zeigt am Körper, dass ihn eine Resonanz trifft: Ihr Befall frisst sich von der Wunde aus über die Haut und zieht sich auf rest zurück
+## (0 = wieder weg, etwa 0,6 bleibt stehen, bis der nächste Aufruf ihn löst). Farben, die keiner Resonanz gehören (Sonderwaffen),
+## legen nur einen Lichtsaum um die Figur.
+static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0, flackern := false, wunde := Vector3.INF) -> void:
+	var art := Befall.art_von(farbe)
+	if art != "":
+		Befall.an_zombie(ziel, art, 0.26 + 0.24 * staerke, staerke, rest * 0.9, 0.5 + 0.2 * staerke, wunde)
+		return
 	var netze := huellen_netze(ziel)
 	if netze.is_empty():
 		return
@@ -38,7 +44,7 @@ static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0,
 	if stoff == null:
 		stoff = ShaderMaterial.new()
 		stoff.shader = GEIST
-		stoff.set_shader_parameter("kern", 0.3)
+		stoff.set_shader_parameter("kern", 0.02)
 		ziel.set_meta(HUELLE_META, stoff)
 	stoff.set_shader_parameter("farbe", farbe)
 	stoff.set_shader_parameter("flackern", 1.0 if flackern else 0.0)
@@ -54,7 +60,7 @@ static func aufleuchten(ziel: Node3D, farbe: Color, staerke: float, rest := 0.0,
 	if rest <= 0.0:
 		t.tween_callback(func():
 			for n in netze:
-				if is_instance_valid(n):
+				if is_instance_valid(n) and n.material_overlay == stoff:
 					n.material_overlay = null)
 	ziel.set_meta(HUELLE_TWEEN, t)
 
@@ -77,48 +83,24 @@ static func _zeichen(welt: Node, art: String, stufe: int, punkt: Vector3, richtu
 	match art:
 		"singularitaet":
 			# winziges Loch, das in sich zusammenfällt
-			var loch := Node3D.new()
+			var loch := Sogloch.bild(0.013 * k, farbe)
 			welt.add_child(loch)
-			loch.global_position = punkt
-			loch.add_child(Wirkung._kugel(0.045 * k, Color(0.01, 0.0, 0.03), false))
-			var ring := MeshInstance3D.new()
-			var torus := TorusMesh.new()
-			torus.inner_radius = 0.07 * k
-			torus.outer_radius = 0.085 * k
-			torus.rings = 20
-			torus.ring_segments = 5
-			torus.material = Wirkung._leucht(farbe, 0.95)
-			ring.mesh = torus
-			ring.basis = Schussspur.basis_zu(-richtung)
-			loch.add_child(ring)
+			loch.global_position = punkt - richtung * 0.05
 			var t := loch.create_tween()
-			t.tween_property(loch, "scale", Vector3.ONE * 0.05, 0.22).from(Vector3.ONE * 1.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+			t.tween_property(loch, "scale", loch.scale * 0.05, 0.24).from(loch.scale * 1.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
 			t.tween_callback(loch.queue_free)
 		"ueberspannung":
-			for i in int(pr) + 1:
+			for i in int(pr) + 1:   # kleine Entladungen kriechen über die Wunde
 				var weg := Vector3(randf_range(-1, 1), randf_range(-0.8, 0.8), randf_range(-1, 1)).normalized() * randf_range(0.2, 0.4)
-				Wirkung.blitz(welt, punkt, punkt + weg, farbe.lightened(0.3), 0.06)
+				Effektwerk.blitz(welt, punkt, punkt + weg, {"farbe": farbe, "breite": 0.012, "kraft": 5.0, "dauer": 0.09, "zucken": 0, "aeste": false})
 		"echo":
-			Schussspur.ring(welt, punkt, richtung, 0.08 * k, farbe, 0.6, 3.2, 0.25)
-			var t := welt.create_tween()
-			t.tween_interval(0.08)
-			t.tween_callback(func(): Schussspur.ring(welt, punkt, richtung, 0.08 * k, farbe, 0.6, 2.4, 0.22))
+			Schussspur.schall(welt, punkt, -richtung, 0.2 * k, 0.3, 0.7)
 		"kristallsaat":
-			var p := Schussspur.teilchen(welt, punkt, Schussspur.kristall_mesh(0.012 * k, 0.05 * k, Wirkung._leucht(farbe.lightened(0.2), 1.0)), int(2 + pr * 2), 0.5)
-			p.direction = -richtung
-			p.spread = 60.0
-			p.initial_velocity_min = 1.5
-			p.initial_velocity_max = 3.0
-			p.gravity = Vector3(0, -9.0, 0)
-			p.particle_flag_align_y = true
+			Effektwerk.scherben(welt, punkt, {"farbe": farbe, "menge": int(2 + pr * 2), "breit": 0.04, "glut": 1.0, "dauer": 0.6, "richtung": -richtung,
+				"streu": 60.0, "tempo": Vector2(1.5, 3.4)})
 		"seelenfaden":
-			var p := Schussspur.teilchen(welt, punkt, Schussspur.kugel_mesh(0.018 * k, Wirkung._leucht(farbe, 0.7)), int(3 + pr * 2), 0.7)
-			p.direction = Vector3.UP
-			p.spread = 50.0
-			p.initial_velocity_min = 0.3
-			p.initial_velocity_max = 0.9
-			p.gravity = Vector3(0, 0.4, 0)
-			p.damping_min = 0.6
-			p.damping_max = 1.2
+			Effektwerk.schleier(welt, punkt, {"farbe": farbe, "menge": 1 + int(pr), "dauer": 0.7, "tempo": Vector2(0.3, 0.9), "gross": Vector2(0.1, 0.17) * k,
+				"richtung": Vector3.UP, "streu": 40.0, "kraft": 0.8})
 		"zeitriss":
-			Schussspur.ring(welt, punkt, -richtung, 0.1 * k, farbe, 0.3, 1.6 + pr * 0.3, 0.5)
+			Effektwerk.scherben(welt, punkt, {"stoff": Zeitbild.raederstoff(), "formen": ["zahnrad_1", "zahnrad_2"], "breit": 0.06, "menge": 1 + int(pr), "dauer": 0.8,
+				"richtung": -richtung, "streu": 50.0, "tempo": Vector2(1.2, 2.8)})

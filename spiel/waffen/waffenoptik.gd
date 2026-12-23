@@ -1,17 +1,14 @@
 class_name Waffenoptik
 extends RefCounted
 ## Veredelt die Waffenmodelle beim Laden: Rundungen werden weich schattiert (Läufe, Griffe, Kolben wirken rund statt
-## kantig, harte Kanten bleiben hart), dazu der düstere Pixel-Look aus den gebackenen Atlanten (waffen/optik_backen.gd):
-## brünierter Stahl, Holz, Griff und Lack mit Relief, Kantenschimmer und scharfen Pixeln. Den Lack färbt die gewählte
-## Lackierung (Steuerung.herausforderungen) über die Detail-Ebene des Stoffs. Netz und Stoff entstehen je Waffe und
-## Lackierung einmal und werden geteilt.
+## kantig, harte Kanten bleiben hart), dazu der Werkstoff aus waffenstahl.gdshader: brünierter Stahl, geöltes Holz, Griffleder
+## und Lack aus dem gemeinsamen Atlas, mit blanken Kanten, Kratzern, Fingerabdrücken und Dreck in den Ecken. Den Lack färbt die
+## gewählte Lackierung (Steuerung.herausforderungen). Netz und Stoff entstehen je Waffe und Lackierung einmal und werden geteilt.
 
 const KANTE_GRAD := 50.0       ## Flächen, die flacher aufeinandertreffen, gehen weich ineinander über
-const RELIEF := 0.5           ## Stärke der Normal-Map
 const BUNKERSTAHL := "res://assets/waffen/bunkerstahl/"
 
 static var _netze: Dictionary = {}    ## Kennung → ArrayMesh
-static var _leer: ImageTexture
 static var _stoffe: Dictionary = {}   ## Kennung → Material
 
 
@@ -30,7 +27,13 @@ static func veredeln(modell: Node3D, kennung: String) -> void:
 		netz.mesh = _netze[name]
 
 
-## Das Netz mit weichen Normalen an flachen Kanten und veredeltem Stoff. Ecken, Flächen und UVs bleiben gleich.
+const STAHL := preload("res://waffen/waffenstahl.gdshader")
+const STOFFE := "res://assets/waffen/stoffe/"
+const EIGENE := (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+const FERN := 9.0             ## Abstand für Seiten ohne scharfe Kante
+
+
+## Das Netz mit weichen Normalen an flachen Kanten, Abständen zu den scharfen Kanten und veredeltem Stoff. Flächen und UVs bleiben gleich.
 static func geglaettet(mesh: Mesh, kennung: String) -> ArrayMesh:
 	var neu := ArrayMesh.new()
 	neu.resource_name = mesh.resource_name
@@ -43,9 +46,130 @@ static func geglaettet(mesh: Mesh, kennung: String) -> ArrayMesh:
 		felder[Mesh.ARRAY_NORMAL] = weiche_normalen(felder[Mesh.ARRAY_VERTEX], felder[Mesh.ARRAY_NORMAL],
 			felder[Mesh.ARRAY_INDEX], KANTE_GRAD)
 		felder[Mesh.ARRAY_TEX_UV2] = _motiv_uv(felder, kennung, mesh.get_aabb())
-		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder)
+		_kanten_anlegen(felder)
+		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder, [], {}, EIGENE)
 		neu.surface_set_material(f, stoff(mesh.surface_get_material(f), kennung))
 	return neu
+
+
+## Dasselbe für die Nahkampfwaffen: alle Flächen liegen auf dem gemeinsamen Atlas, keine Lackierung. Jede Fläche bekommt ihren Stoff
+## einmal; wer die Schneide blutig machen will, nimmt sich eine Kopie davon (Uniform blut).
+static func hiebwaffe(mesh: Mesh, id: String) -> ArrayMesh:
+	var name := "hieb#" + id
+	if not _netze.has(name):
+		var neu := ArrayMesh.new()
+		for f in mesh.get_surface_count():
+			var felder := mesh.surface_get_arrays(f)
+			var index := PackedInt32Array() if felder[Mesh.ARRAY_INDEX] == null else felder[Mesh.ARRAY_INDEX] as PackedInt32Array
+			felder[Mesh.ARRAY_NORMAL] = weiche_normalen(felder[Mesh.ARRAY_VERTEX], felder[Mesh.ARRAY_NORMAL], index, KANTE_GRAD)
+			_kanten_anlegen(felder)
+			neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, felder, [], {}, EIGENE)
+			var alt := mesh.surface_get_material(f)
+			var art := alt.resource_name if alt else ""
+			if not _stoffe.has("hieb#" + art):
+				var s := _stahlstoff()
+				s.resource_name = art
+				s.set_shader_parameter("kanten", 1.0)
+				s.set_shader_parameter("blut", 0.0)
+				_stoffe["hieb#" + art] = s
+			neu.surface_set_material(f, _stoffe["hieb#" + art])
+		_netze[name] = neu
+	return _netze[name]
+
+
+## Zerlegt das Netz in einzelne Dreiecke und gibt jeder Ecke ihren Abstand zu den drei Seiten mit: CUSTOM0 zu vorspringenden scharfen
+## Kanten (dort ist der Stahl blank gerieben), CUSTOM1 zu einspringenden (dort sammelt sich Dreck). So kennt der Shader an jedem Punkt
+## die Entfernung zur nächsten Kante. Seiten, die flach weitergehen, bekommen FERN.
+static func _kanten_anlegen(felder: Array) -> void:
+	var orte: PackedVector3Array = felder[Mesh.ARRAY_VERTEX]
+	var index := PackedInt32Array()
+	if felder[Mesh.ARRAY_INDEX] != null:
+		index = felder[Mesh.ARRAY_INDEX]
+	if index.is_empty():
+		index = PackedInt32Array(range(orte.size()))
+	var zahl := index.size()
+	for art: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		if felder[art] == null or felder[art].is_empty():
+			continue
+		var alt = felder[art]
+		var neu = alt.duplicate()
+		neu.resize(zahl)
+		for i in zahl:
+			neu[i] = alt[index[i]]
+		felder[art] = neu
+	if felder[Mesh.ARRAY_TANGENT] != null and not felder[Mesh.ARRAY_TANGENT].is_empty():
+		var alt: PackedFloat32Array = felder[Mesh.ARRAY_TANGENT]
+		var neu := PackedFloat32Array()
+		neu.resize(zahl * 4)
+		for i in zahl:
+			for k in 4:
+				neu[i * 4 + k] = alt[index[i] * 4 + k]
+		felder[Mesh.ARRAY_TANGENT] = neu
+	felder[Mesh.ARRAY_INDEX] = null
+	var abstand := kanten(orte, index)
+	felder[Mesh.ARRAY_CUSTOM0] = abstand[0]
+	felder[Mesh.ARRAY_CUSTOM1] = abstand[1]
+
+
+## [Abstände zu vorspringenden, Abstände zu einspringenden Kanten], je Ecke der Dreiecke drei Zahlen. Reine Rechnung.
+static func kanten(orte: PackedVector3Array, index: PackedInt32Array, grad := 24.0) -> Array[PackedFloat32Array]:
+	var am_ort := {}
+	var nummer := PackedInt32Array()
+	nummer.resize(orte.size())
+	for i in orte.size():
+		var k := orte[i].snappedf(0.0002)
+		if not am_ort.has(k):
+			am_ort[k] = am_ort.size()
+		nummer[i] = am_ort[k]
+	var basis := am_ort.size()
+	var dreiecke := index.size() / 3
+	var normalen := PackedVector3Array()
+	normalen.resize(dreiecke)
+	var seiten := {}                       # Kante → Dreieck, das sie zuerst hatte
+	var arten := PackedByteArray()         # je Dreieck und Seite: 0 flach, 1 vorspringend, 2 einspringend
+	arten.resize(index.size())
+	var grenze := cos(deg_to_rad(grad))
+	for d in dreiecke:
+		var a := orte[index[d * 3]]
+		var b := orte[index[d * 3 + 1]]
+		var c := orte[index[d * 3 + 2]]
+		normalen[d] = (c - a).cross(b - a).normalized()
+		for e in 3:
+			var p := nummer[index[d * 3 + e]]
+			var q := nummer[index[d * 3 + (e + 1) % 3]]
+			var k := mini(p, q) * basis + maxi(p, q)
+			if not seiten.has(k):
+				seiten[k] = d * 3 + e
+				continue
+			var gegen: int = seiten[k]
+			var d2 := gegen / 3
+			if normalen[d].dot(normalen[d2]) > grenze:
+				continue
+			# liegt die Spitze des Nachbarn hinter der eigenen Fläche, springt die Kante vor
+			var spitze := orte[index[d2 * 3 + (gegen % 3 + 2) % 3]]
+			var art := 1 if (spitze - a).dot(normalen[d]) < 0.0 else 2
+			arten[d * 3 + e] = art
+			arten[gegen] = art
+	var vor := PackedFloat32Array()
+	vor.resize(index.size() * 3)
+	vor.fill(FERN)
+	var ein := vor.duplicate()
+	for d in dreiecke:
+		for e in 3:
+			var art := arten[d * 3 + e]
+			if art == 0:
+				continue
+			var a := orte[index[d * 3 + e]]
+			var b := orte[index[d * 3 + (e + 1) % 3]]
+			var c := orte[index[d * 3 + (e + 2) % 3]]
+			var hoch := (c - a).cross(b - a).length() / maxf((b - a).length(), 0.00001)
+			for ecke in 3:
+				var w := hoch if ecke == (e + 2) % 3 else 0.0
+				if art == 1:
+					vor[(d * 3 + ecke) * 3 + e] = w
+				else:
+					ein[(d * 3 + ecke) * 3 + e] = w
+	return [vor, ein]
 
 
 ## Normale je Ecke: Summe der Flächennormalen (nach Fläche gewichtet) aller Dreiecke am selben Ort, die höchstens
@@ -99,59 +223,56 @@ static func _lack_textur(id: String) -> Texture2D:
 	return _lacke[id]
 
 
-## Stoff der Waffe im Pixel-Look mit Relief, Kantenschimmer und Lackierung; ohne gebackene Atlanten bleibt die Vorlage
-## (mit Schimmer).
+## Stoff der Waffe (waffenstahl.gdshader) mit der gewählten Lackierung; ohne gebackene Atlanten bleibt die Vorlage.
 static func stoff(vorlage: Material, kennung: String) -> Material:
-	var schluessel := "%s#%s" % [kennung, lackierung(kennung)]
+	var lackiert := lackierung(kennung)
+	var schluessel := "%s#%s" % [kennung, lackiert]
 	if _stoffe.has(schluessel):
 		return _stoffe[schluessel]
-	var s := vorlage
-	if vorlage is BaseMaterial3D:
-		var b := vorlage.duplicate() as BaseMaterial3D
-		var pfad := BUNKERSTAHL + "stahl"
-		b.vertex_color_use_as_albedo = true
-		if ResourceLoader.exists(pfad + "_pixel.png"):
-			b.albedo_texture = load(pfad + "_pixel.png")
-			b.albedo_color = Color.WHITE
-			var orm: Texture2D = load(pfad + "_pixel_orm.png")
-			b.roughness_texture = orm
-			b.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-			b.metallic_texture = orm
-			b.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-			b.metallic = 1.0
-			b.roughness = 1.0
-			match lackierung(kennung):
-				"spannung", "altgold", "mitternacht": b.roughness = 0.52
-				"splitter", "rosttarn", "platine": b.roughness = 0.74
-			# Lackierung: die Lackflächen (Maske) bekommen die Lackschicht
-			b.detail_enabled = true
-			b.detail_mask = load(pfad + "_lack.png")
-			if lackierung(kennung) == Herausforderungen.WERK:
-				b.detail_mask = _ohne_lack()
-			b.detail_albedo = _lack_textur(lackierung(kennung))
-			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
-			b.uv2_scale = Vector3.ONE * Tarnmuster.KACHELN
-		if ResourceLoader.exists(pfad + "_normal.png"):
-			b.normal_enabled = true
-			b.normal_texture = load(pfad + "_normal.png")
-			b.normal_scale = RELIEF
-		b.rim_enabled = true
-		b.rim = 0.15
-		b.rim_tint = 0.6
-		b.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		s = b
+	var pfad := BUNKERSTAHL + "stahl"
+	if not vorlage is BaseMaterial3D or not ResourceLoader.exists(pfad + "_pixel.png"):
+		return vorlage
+	var s := _stahlstoff()
+	s.set_shader_parameter("kanten", 1.0)
+	if lackiert != Herausforderungen.WERK:
+		# die Lackflächen (Maske) bekommen die Lackschicht
+		s.set_shader_parameter("lack", 1.0)
+		s.set_shader_parameter("lack_maske", load(pfad + "_lack.png"))
+		s.set_shader_parameter("lack_bild", _lack_textur(lackiert))
+		s.set_shader_parameter("lack_kacheln", Tarnmuster.KACHELN)
+		match lackiert:
+			"spannung", "altgold", "mitternacht": s.set_shader_parameter("lack_rau", 0.52)
+			"splitter", "rosttarn", "platine": s.set_shader_parameter("lack_rau", 0.74)
 	_stoffe[schluessel] = s
 	return s
 
 
-## Werkzustand lässt die Patina und die in Blender gemalten Farben unverändert.
-static func _ohne_lack() -> ImageTexture:
-	if not _leer:
-		var bild := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-		bild.fill(Color.BLACK)
-		_leer = ImageTexture.create_from_image(bild)
-	return _leer
+static func _stahlstoff() -> ShaderMaterial:
+	var s := ShaderMaterial.new()
+	s.shader = STAHL
+	var pfad := BUNKERSTAHL + "stahl"
+	s.set_shader_parameter("atlas", load(pfad + "_pixel.png"))
+	s.set_shader_parameter("orm", load(pfad + "_pixel_orm.png"))
+	s.set_shader_parameter("normal_bild", load(pfad + "_normal.png"))
+	s.set_shader_parameter("gebrauch", load(STOFFE + "gebrauch.webp"))
+	s.set_shader_parameter("puls", Vector3.ONE)
+	return s
+
+
+## Der gemeinsame Stoff für Aufsätze und Resonatoren aus demselben Atlas (ohne Kantendaten).
+static func teilstoff() -> ShaderMaterial:
+	if not _stoffe.has("teile"):
+		_stoffe["teile"] = _stahlstoff()
+	return _stoffe["teile"]
+
+
+## Eigener Stoff für einen Resonator: wie teilstoff, dazu Plasma in den leuchtenden Teilen (Uniform glut: 0 aus, 1 ruhig, 3 Schuss).
+static func resonatorstoff(farbe: Color) -> ShaderMaterial:
+	var s := _stahlstoff()
+	s.set_shader_parameter("glut_farbe", farbe)
+	s.set_shader_parameter("glut", 1.0)
+	s.set_shader_parameter("rauschen", Effektwerk.bild("rauschen"))
+	return s
 
 
 ## GLB-Import kann die Vertexfarben der ersten Fläche deaktivieren.

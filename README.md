@@ -104,13 +104,14 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   `python3 blender/schusswaffen.py [waffe …]`, danach die Pixel-Atlanten backen (nächster Punkt). Maße folgen
   `waffen/halterungen.gd`; die Oberkante von Kimme und Korn ist der höchste Punkt des Modells.
   Die Einzelstücke (Zerleger, Nietkanone, Bohrkopf, Wespe, Schlagwetter) baut `blender/sonderwaffen.py` nach
-  `assets/waffen/sonder/`: ohne Atlas, jede Fläche heißt nach ihrem Stoff, `Sondermodell` setzt Pixel-Kacheln,
+  `assets/waffen/sonder/`: ohne Atlas, jede Fläche heißt nach ihrem Stoff, `Sondermodell` setzt die Werkstoffe der Waffen,
   glimmende Kerne in der Kennfarbe und die Glut-Tarnung ein.
-- **Waffen-Look**: düster und leicht pixelig, passend zu den Kasten-Händen. `waffen/optik_backen.gd` backt aus den
-  Farbatlanten der Modelle eigene Pixel-Atlanten (brünierter Stahl mit abgewetzten Kanten, Holz, geriffelter Griff,
-  Lackflächen, Messing, roter Kunststoff, Schatten in Kehlen aus der gebackenen Verdeckung) samt Rauheit, Lackmaske und
-  Normal-Map: `godot --headless --path spiel --script res://waffen/optik_backen.gd`, dann `--import`. Hände,
-  Wunderwaffen und Aufsätze nehmen dieselben Pixel-Kacheln aus `waffen/werkstoffe.gd`.
+- **Waffen-Look** (`doku/waffen-effekte.md`): düster, gebraucht, echt. `waffen/waffenstahl.gdshader` legt über den Atlas der
+  Modelle brünierten Stahl mit blank geriebenen Kanten, Kratzern, Rost in den Kehlen und Fingerspuren, geöltes Nussholz,
+  Leder und Lack (`waffen/waffenoptik.gd` rechnet jedem Netz weiche Rundungen und den Abstand zur nächsten Kante vor).
+  Die Bilder in `assets/waffen/stoffe/` rechnet `blender/waffenstoffe.py`, Hände, Wunderwaffen und Aufsätze nehmen
+  dieselben über `waffen/werkstoffe.gd`. Lackmasken und Atlanten für die Tarnungen backt `waffen/optik_backen.gd`:
+  `godot --headless --path spiel --script res://waffen/optik_backen.gd`, dann `--import`.
 - **Skilltree**: Im Hauptmenü, drei Zweige (Schütze, Überleben, Arkan) mit je sieben Knoten als Baum aus Sechsecken
   (`ui/skillmenue.gd`, `ui/skillknoten.gd`, Bilder in `ui/skillbilder.gd`). Bezahlt wird mit Kernsplittern, die es am Ende
   jeder Partie gibt (drei je überstandene Welle, einer je acht Kills, im Run mehr). Am Ende jedes Zweigs wartet ein
@@ -149,8 +150,8 @@ kriechen Zombies aus Lüftungsschächten, Rohren und Bodengittern.
   Kauf entlädt er sich in Blitzen auf die Waffe; ohne Strom sinken die Kristalle dunkel in die Fassungen. Die Waffe schwebt zwischen die Zinken, die
   Hämmer schlagen an (Stufe I einmal, Stufe II dreimal mit Kristallstrahl und Überschwingen, dessen Druckwelle Zombies
   wegwirft), die Gabel singt, die Waffe kommt glühend zurück. Stufe I/II für 5000/20000 Punkte (alte Stände mit III
-  werden II). Mehr Schaden und Munition, Glut im Metall der Waffe (resonanzglut.gdshader: Adern im Metall, Fugen und
-  Kehlen glühen aus der gebackenen Verdeckung, R von `_pixel_orm.png`; Stufe II mit Strömen und Ladungswelle zur Mündung),
+  werden II). Mehr Schaden und Munition, der Befall (`magie/befall.gd`: die Resonanz überwuchert die Waffe
+  vom Resonator aus, mit jeder Stufe weiter, und steckt mit demselben Muster die Zombies an),
   Bauteile an der Waffe aus Blender (`blender/resonatoren.py` → `assets/resonanz/`: Zahnkranz, Kardanring, Isolatorspule,
   Kristallgruppen), dazu ein Effekt:
   Singularität (violett, jeder 5.–7. Treffer: schwarzes Loch fängt Zombies ein, zieht sie zusammen, zerreibt sie,
@@ -509,7 +510,7 @@ spiel/
 ├── kern/                 was überall gilt: Steuerung (Autoload „Eingabe“, eingabe.gd), Tastenbelegung (belegung.gd), Umsehen mit dem Gamepad (gamepad.gd), Grafikstufen (grafik.gd)
 ├── spieler/              Spieler: Laufen, Springen, Ducken, Kamera, Benutzen (spieler.gd), Leben (gesundheit.gd), Waffenhaltung
 │                         (haltung.gd), Hände und Ablauf des Nachladens (haende.gd), Rutschen (rutschen.gd), Feder für Kamera und Waffe (feder.gd), Hitstop (trefferpause.gd)
-├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle aus Blender mit Pixel-Stoffen in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, Relief und Kantenschimmer und Lackierung der Modelle (waffenoptik.gd, Pixel-Atlanten backen mit optik_backen.gd), gemeinsame Pixel-Kacheln (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
+├── waffen/               Waffe in der Hand (waffe.gd), zwei Plätze und Wechsel (arsenal.gd), Nahkampf auf V (nahkampf.gd, Bewegungen in schwung.gd, Modelle aus Blender in nahkampfmodell.gd), Werte (waffen_daten.gd), Aufsätze (aufsaetze.gd), was wo passt und sitzt (halterungen.gd), weiche Rundungen, blanke Kanten und Lackierung der Modelle (waffenoptik.gd, waffenstahl.gdshader, Atlanten backen mit optik_backen.gd), gemeinsame Werkstoffe (werkstoffe.gd), Ausrüstung aus dem Editor (ausruestung.gd), Schaden, Rückstoß, Magazin, Granaten (granaten.gd Vorrat und Zahlen, granate.gd Wurf und Explosion)
 │   └── daten/            eine .tres pro Waffe (Liste in Arsenal.ALLE)
 ├── gegner/               Zombie, Übungsziel, Blockmänner: Kästen und Sorten (zombie_koerper.gd), Figur (blockfigur.gd), Pixeltexturen (blockmaler.gd), Zielwahl für Koop (zielwahl.gd),
 │                         Ausrüstung aus Blender an den Knochen (montur.gd), Schwachstellen (schwachstelle.gd), Licht am Gegner (gegnerlicht.gd)
@@ -531,11 +532,11 @@ spiel/
 │   ├── bunker/           bunker.tscn, bunker.gd, Grundriss (plan.gd), Einrichtung, Schotte, Lampen nur bei Sicht (lichtblick.gd), ferne Räume ruhen (raumschlaf.gd)
 │   ├── grube/            grube.tscn und grube.gd: Zombie-Grube (Galerie, Steg, Kanzel, Geländer mit Sperre)
 │   └── schiessstand/     schiessstand.tscn und schiessstand.gd
-├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil und Glut an der Waffe (resonanzoptik.gd, resonanzglut.gdshader), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
+├── magie/                Resonanzen: Werte je Stufe (resonanz.gd), Effekte in der Welt (wirkung.gd; Loch sogloch.gd, Kristall kristallkeim.gd, Seelenlicht seelenlicht.gd, Zeitriss zeitfeld.gd, Stufe II: Kugelblitz kugelblitz.gd, Dornen dornenfeld.gd), Bauteil an der Waffe (resonanzoptik.gd), Befall auf Waffe und Zombie (befall.gd), Schussspuren (schussspur.gd), Treffer und Tode (resonanztreffer.gd, resonanztod.gd)
 ├── herausforderungen/    Bestwerte je Map und Modus, Herausforderungen, Belohnungen und Lackierungen (herausforderungen.gd)
 ├── tarnung/              Verstecken im Dunkeln: Sichtbarkeit, Erkennungsweite, Lärm, Witterung (tarnung.gd), Licht am Spieler (lichtmesser.gd)
 ├── ui/                   Hauptmenü (menue.tscn, Startszene) mit 3D-Bunkergang dahinter (menue_buehne.gd) und der Tür des Hauptmodus (menuetuer.gd), Waffeneditor (waffeneditor.gd), HUD und Tarnungsanzeige (versteck.gd), Kartenwahl und Anzeige des Runs, Pausenmenü und Einstellungen (pausenmenue.gd, einstellungsmenue.gd, einstellungen.gd, Tastenbelegung tastenmenue.gd, Bausteine in stil.gd), Bestwerte und Herausforderungen (bestenseite.gd), Raumbuch der Kolonie (raumbuch.gd)
-├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut
+├── effekte/              Einschläge, Funken, Hülsen, Schadenszahlen, Blut (effekte.gd); Baukasten für Rauch, Feuer, Blitze, Druckwellen, Kristalle, Scherben (effektwerk.gd mit seinen Shadern)
 ├── klang/                Klänge (prozedural, gebackene Schüsse, Zombie-Stimmen und Klänge der Resonanzkammer (kammerklang.gd) in klang/gebacken/, Hall je Raum, Atmo), Soundtrack (musikstueck.gd, instrumente.gd, Spannung und Autoload Tonspur in musik.gd)
 ├── assets/               fremde Modelle und Klänge (CC0) nach Verwendung: waffen, gegner, klang, fabrik, station, props
 └── tests/                test_logik.gd, test_ablauf.gd (Partie im Bunker, Hauptmenü, Zombie-Grube), foto.gd (Bildschirmfotos), masse.gd

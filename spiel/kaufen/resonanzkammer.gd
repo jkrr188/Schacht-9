@@ -61,6 +61,7 @@ var _halter: Node3D             ## Ort der schwebenden Waffe
 var _teller: Node3D             ## dreht die Waffe
 var _schwebe: Node3D
 var _glut: ShaderMaterial
+var _wuchs := Vector2.ZERO         ## Befall der schwebenden Waffe: vorher und auf der neuen Stufe
 var _wellen: Array[MeshInstance3D] = []
 var _wellen_stoff: StandardMaterial3D
 var _pegel: ShaderMaterial
@@ -68,7 +69,7 @@ var _pfeifen := {}              ## art → StandardMaterial3D der leuchtenden Ka
 var _strahler_stoff: StandardMaterial3D
 var _strahl: MeshInstance3D
 var _strahl_oben: MeshInstance3D
-var _strahl_stoff: StandardMaterial3D
+var _strahl_stoff: ShaderMaterial
 var _ziffer: Label3D
 var _staub: CPUParticles3D
 var _zeit := 0.0
@@ -252,13 +253,20 @@ func _pegel_bauen() -> void:
 
 ## Strahlen vom Kristall des Strahlers (im Gestell) auf die Waffe und zur Decke, erst in der Show sichtbar.
 func _strahler_bauen() -> void:
-	_strahl_stoff = Wirkung._leucht(RUHE_FARBE, 0.0)
-	_strahl = _saeule(0.035, 3.1 - WAFFE_Y, _strahl_stoff)
-	_strahl.position = Vector3(0, (3.1 + WAFFE_Y) / 2.0, 0)
-	add_child(_strahl)
-	_strahl_oben = _saeule(0.06, 2.2, _strahl_stoff)
-	_strahl_oben.position = Vector3(0, 3.8 + 1.1, 0)
-	add_child(_strahl_oben)
+	_strahl_stoff = Effektwerk.strahlstoff({"farbe": RUHE_FARBE, "breite": 0.18, "kern": 0.13, "kraft": 0.0, "unruhe": 0.75, "lauf": 6.0})
+	_strahl = _plasma(3.1, WAFFE_Y)
+	_strahl_oben = _plasma(3.8, 6.0)
+
+
+## Senkrechte Bahn aus Plasma von einer Höhe zur anderen (Effektwerk), noch unsichtbar.
+func _plasma(von: float, bis: float) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = Effektwerk.band([[Vector3(0, von, 0), Vector3(0, (von + bis) / 2.0, 0), Vector3(0, bis, 0)]])
+	m.material_override = _strahl_stoff
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	add_child(m)
+	return m
 
 
 ## Leuchtende Kappen auf den sechs Orgelpfeifen des Gestells, eine je Resonanz in der Reihenfolge des Pults
@@ -362,7 +370,8 @@ func aufladen(sp: Spieler, art: String, ziel: int, mutation := "") -> void:
 	# Farben setzen
 	_licht.light_color = farbe
 	_wellen_stoff.albedo_color = Color(farbe.r * 1.6, farbe.g * 1.6, farbe.b * 1.6, 0.0)
-	_strahl_stoff.albedo_color = Color(farbe.r * 1.6, farbe.g * 1.6, farbe.b * 1.6, 0.0)
+	_strahl_stoff.set_shader_parameter("farbe", farbe)
+	_strahl_stoff.set_shader_parameter("kernfarbe", farbe.lerp(Color.WHITE, 0.65))
 	_strahler_stoff.emission = farbe
 	_pegel.set_shader_parameter("farbe", farbe)
 	_pegel.set_shader_parameter("ueber", 0.0)
@@ -433,7 +442,10 @@ func _schwebe_bauen(w: Waffe, farbe: Color, stufe: int) -> void:
 	for n in _schwebe.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).layers = _ebene
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glut = ResonanzOptik.glut_anlegen(_schwebe, farbe, stufe, s * 0.3, 0.0)
+	var grad := Resonanz.grad_von_form(stufe) if Waffe.SIEGEL.has(w.relikt) else clampi(int(_auftrag.get("ziel", 1)), 1, Resonanz.GRADE)
+	_glut = ResonanzOptik.glut_anlegen(_schwebe, String(_auftrag.get("art", w.resonanz)), grad, s * 0.6)
+	_wuchs = Vector2(Befall.WUCHS_WAFFE[clampi(w.stufe, 0, Resonanz.GRADE)] if w.resonanz == String(_auftrag.get("art", "")) else 0.0,
+		Befall.WUCHS_WAFFE[grad])
 
 
 func _einrasten() -> void:
@@ -503,10 +515,14 @@ func _einschwingen_klang() -> void:
 
 ## Stufe II: Strahl vom Kristall auf die Waffe und hoch zur Decke.
 func _strahlen(an: bool) -> void:
-	_strahl.visible = an
-	_strahl_oben.visible = an
-	var t := create_tween()
-	t.tween_property(_strahl_stoff, "albedo_color:a", 0.85 if an else 0.0, 0.15)
+	_strahl.visible = true
+	_strahl_oben.visible = true
+	var t := create_tween().set_parallel(true)
+	t.tween_property(_strahl_stoff, "shader_parameter/kraft", 5.0 if an else 0.0, 0.12 if an else 0.35)
+	t.tween_property(_strahl_stoff, "shader_parameter/leben", 1.0 if an else 0.0, 0.05 if an else 0.35)
+	if not an:
+		t.chain().tween_property(_strahl, "visible", false, 0.0)
+		t.tween_property(_strahl_oben, "visible", false, 0.0)
 
 
 ## Höhepunkt: Stufe I ein heller Ton und die Ziffer, Stufe II das Überschwingen mit Druckwelle.
@@ -528,8 +544,11 @@ func _finale() -> void:
 		return
 	var welt := get_parent()
 	var mitte := _halter.global_position
-	Schussspur.ring(welt, mitte, global_basis.z, 0.4, farbe, 0.6, 4.0, 0.45, 0.92)
-	Wirkung._funken(welt, mitte, farbe, 16)
+	Effektwerk.welle(welt, mitte, global_basis.z, Vector2(0.2, 1.7 + 0.5 * stufe), {"farbe": farbe, "kraft": 1.7, "dauer": 0.5, "brechung": 0.02})
+	Effektwerk.funken(welt, mitte, {"farbe": farbe, "menge": 20 + 12 * stufe, "tempo": Vector2(1.5, 5.0), "dauer": 0.8, "laenge": 0.1, "dicke": 0.008})
+	Effektwerk.schleier(welt, mitte, {"farbe": farbe, "menge": 4 + 2 * stufe, "tempo": Vector2(0.2, 0.8), "dauer": 1.7, "gross": Vector2(0.3, 0.6), "deckung": 0.5})
+	for s in [-1.0, 1.0]:   # beide Zinken entladen sich in die Waffe
+		Effektwerk.blitz(welt, to_global(Vector3(s * (GABEL_X - 0.1), 2.7, 0)), mitte + global_basis.x * s * 0.2, {"farbe": farbe, "breite": 0.09, "dauer": 0.4})
 	if stufe < 2:
 		Effekte.klang_bei(welt, Klang.kammer("anschlag"), mitte, -5.0, float(STIMMTON.get(art, 1.0)) * 2.0)
 		return
@@ -537,10 +556,11 @@ func _finale() -> void:
 	_pegel.set_shader_parameter("ueber", 1.0)
 	Effekte.klang_bei(welt, Klang.kammer("ueberschwingen"), mitte, 4.0, float(STIMMTON.get(art, 1.0)))
 	var boden := global_position + Vector3(0, 0.06, 0)
-	Schussspur.ring(welt, boden, Vector3.UP, 0.5, farbe, 1.0, STOSS_WEITE * 2.0, 0.7, 0.97)
-	Schussspur.ring(welt, boden + Vector3(0, 0.3, 0), Vector3.UP, 0.5, farbe.lerp(Color.WHITE, 0.5), 0.6, STOSS_WEITE * 1.4, 0.5, 0.96)
-	Schussspur.ring(welt, mitte, global_basis.z, 0.4, Color.WHITE, 0.8, 2.6, 0.3, 0.9)
-	Wirkung._funken(welt, mitte, Color.WHITE, 20)
+	Effektwerk.welle(welt, boden, Vector3.UP, Vector2(0.4, STOSS_WEITE), {"farbe": farbe, "kraft": 1.8, "dauer": 0.7})
+	Effektwerk.druckkugel(welt, mitte, Vector2(0.3, STOSS_WEITE * 0.7), {"farbe": farbe, "dauer": 0.45})
+	Effektwerk.rauch(welt, boden + Vector3(0, 0.1, 0), {"menge": 14, "tempo": Vector2(2.0, 3.6), "flach": 0.95, "bremse": 1.8, "dauer": 2.0,
+		"gross": Vector2(0.45, 0.85), "deckung": 0.4, "ring": Vector2(0.4, 1.0), "schwer": -0.1})
+	Effektwerk.scherben(welt, mitte, {"farbe": farbe, "menge": 12, "tempo": Vector2(1.5, 4.5), "breit": 0.04, "dauer": 1.1, "glut": 2.0})
 	_schwingen = 2.2
 	ueberschwingen()
 	Tarnung.laerm(get_tree(), global_position, 30.0)
@@ -643,7 +663,7 @@ func _process(delta: float) -> void:
 	for i in _wellen.size():
 		_wellen[i].scale = Vector3.ONE * (1.0 + (0.12 + 0.12 * _schwingen) * sin(_zeit * TAU * 2.2 + i * PI))
 	if _glut:
-		_glut.set_shader_parameter("staerke", _glut_kraft)
+		_glut.set_shader_parameter("wuchs", lerpf(_wuchs.x, _wuchs.y, _glut_kraft) + 0.05 * minf(_schwingen, 1.0))
 		_glut.set_shader_parameter("stoss", clampf(_schwingen * 0.5, 0.0, 1.0))
 	_pegel_stand = move_toward(_pegel_stand, _pegel_ziel, delta * 0.9)
 	_pegel.set_shader_parameter("stand", _pegel_stand + randf_range(-0.04, 0.04) * minf(_schwingen, 1.0))
@@ -677,19 +697,4 @@ func _torus(radius: float, dicke: float, stoff: Material) -> MeshInstance3D:
 	t.material = stoff
 	m.mesh = t
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return m
-
-
-func _saeule(radius: float, hoehe: float, stoff: Material) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var z := CylinderMesh.new()
-	z.top_radius = radius
-	z.bottom_radius = radius
-	z.height = hoehe
-	z.radial_segments = 8
-	z.rings = 1
-	z.material = stoff
-	m.mesh = z
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visible = false
 	return m

@@ -159,6 +159,7 @@ func _ready() -> void:
 	if Steuerung.modus != Steuerung.GEISTER:   # dort gibt es die volle Lampe mit Akku (Geisterregie)
 		spieler.grubenlampe_nehmen()
 	spieler.add_child(Schwebstaub.new())
+	Vorwaermer.starten(spieler)
 	spieler.add_child(Bodennebel.new().einrichten(spieler))
 	if anzugstation:
 		anzugstation.verbinden(spieler.anzug)

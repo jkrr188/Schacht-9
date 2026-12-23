@@ -220,9 +220,7 @@ static func _teile_waehlen(netz: Mesh, rechtecke: Array[Rect2], nur: bool) -> Me
 	for f in netz.get_surface_count():
 		var arrays := netz.surface_get_arrays(f)
 		var punkte: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		if index.is_empty():
-			index = PackedInt32Array(range(punkte.size()))
+		var index := PackedInt32Array(range(punkte.size())) if arrays[Mesh.ARRAY_INDEX] == null else arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 		var zerlegt := _einzelteile(punkte, index)
 		var wurzeln: PackedInt32Array = zerlegt.wurzeln
 		var weg := {}
@@ -236,7 +234,8 @@ static func _teile_waehlen(netz: Mesh, rechtecke: Array[Rect2], nur: bool) -> Me
 			if weg.has(wurzeln[index[i]]) == nur:
 				bleibt.append_array([index[i], index[i + 1], index[i + 2]])
 		arrays[Mesh.ARRAY_INDEX] = bleibt
-		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		# Abstände zu den Kanten (Waffenoptik.kanten) mitnehmen
+		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Waffenoptik.EIGENE if arrays[Mesh.ARRAY_CUSTOM0] != null else 0)
 		neu.surface_set_material(f, netz.surface_get_material(f))
 	# Viele Lackwechsel im Editor dürfen nicht unbegrenzt Teilnetze festhalten.
 	if _ohne_cache.size() >= 48:

@@ -4630,7 +4630,7 @@ func teste_ruestwerk(b: Bunker, w: Waffe) -> void:
 	pruefe(await warte_bis(func(): return rw.spitze(0).distance_to(rw.global_position + Vector3(0, Ruestwerk.WAFFE_Y, 0)) < 0.45, 1.0),
 		"die Spitze fährt an die Waffe (%.2f m)" % nah)
 	pruefe(float(rw.fluss.get_shader_parameter("kopf")) > 1.0, "der flüssige Kristall läuft durch die Rinne")
-	pruefe(await warte_bis(func(): return rw._strahl.visible, Ruestwerk.SCHUSS), "der Kristall schießt aus dem Brunnen in die Waffe")
+	pruefe(await warte_bis(func(): return rw.schuesse > 0, Ruestwerk.SCHUSS), "der Kristall schießt aus dem Brunnen in die Waffe")
 	pruefe(await warte_bis(func(): return not w.in_kammer, Ruestwerk.DAUER), "die Waffe kommt zurück")
 	pruefe(w.stufe == 4 and w.hat_mutation("ueberschlag") and is_equal_approx(w.werte.schaden, schaden / 2.4 * 3.0) and rw.dunkel == 0,
 		"Stufe IV: Schaden × 3, Mutation bleibt, das Licht bleibt an")
@@ -5410,8 +5410,12 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 				pruefe(w._optik.find_children("*", "MeshInstance3D", true, false).any(
 					func(m: MeshInstance3D) -> bool: return m.mesh != null and m.mesh.resource_name.begins_with(teil)),
 					"%s %d: Bauteil aus Blender (%s)" % [art, stufe, teil])
-	pruefe(Arsenal.kennung(w.daten) in Arsenal.SONDER or float(w._optik._glut.get_shader_parameter("hat_fugen")) == 1.0,
-		"die Glut kennt die Fugen der Waffe (%s)" % Arsenal.kennung(w.daten))
+	pruefe(float(w._optik._glut.get_shader_parameter("weite")) > 0.1, "der Befall kennt die Größe der Waffe (%s)" % Arsenal.kennung(w.daten))
+	w.stufe_setzen("ueberspannung", 6)
+	w.stufe_setzen("ueberspannung", 7)
+	pruefe(float(w._optik._glut.get_shader_parameter("wuchs")) < Befall.WUCHS_WAFFE[7], "Aufstieg: der Befall steht erst wie vorher …")
+	pruefe(await warte_bis(func(): return w._optik._wachstum < 0.0, 4.0) and is_equal_approx(float(w._optik._glut.get_shader_parameter("wuchs")), Befall.WUCHS_WAFFE[7]),
+		"… und frisst sich dann in der Hand weiter")
 	await process_frame
 	await process_frame
 	# Schussspur: jede Resonanz legt Knoten in die Welt, die nach kurzer Zeit wieder weg sind
@@ -5456,10 +5460,10 @@ func teste_resonanz_aussehen(b: Bunker) -> void:
 	b.regie.statistik.kills = kills_vorher
 
 
-## true, wenn ein Netz des Modells die Glut der Resonanz trägt (ResonanzOptik.glut_anlegen).
+## true, wenn ein Netz des Modells den Befall der Resonanz trägt (Befall.an_waffe).
 func _hat_glut(modell: Node) -> bool:
 	for m: MeshInstance3D in modell.find_children("*", "MeshInstance3D", true, false):
-		if m.material_overlay is ShaderMaterial and (m.material_overlay as ShaderMaterial).shader == ResonanzOptik.GLUT:
+		if m.material_overlay is ShaderMaterial and (m.material_overlay as ShaderMaterial).shader == Befall.WAFFE:
 			return true
 	return false
 
@@ -7508,8 +7512,8 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	pruefe(ed.tarnungen.size() == Herausforderungen.LACKIERUNGEN.size(), "Editor zeigt alle Tarnungen")
 	pruefe(ed.tarnung_setzen("glut") and Steuerung.herausforderungen.waffenlack.get(ed.kennung) == "glut" and (ed.tarnungen.glut as Button).button_pressed
 		and ed._tarn_text.text == "Herzstillstand · Illustration · gewählt", "Editor: Tarnung gewählt (%s)" % ed._tarn_text.text)
-	var lack_stoff := (ed.vorschau.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
-	pruefe(lack_stoff != null and lack_stoff.detail_albedo == Tarnmuster.textur("glut"), "Editor: Vorschau trägt die Tarnung")
+	var lack_stoff := (ed.vorschau.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
+	pruefe(lack_stoff != null and lack_stoff.get_shader_parameter("lack_bild") == Tarnmuster.textur("glut"), "Editor: Vorschau trägt die Tarnung")
 	Steuerung.frei = false
 	var erledigt_vorher := Steuerung.herausforderungen.erledigt.duplicate()
 	Steuerung.herausforderungen.erledigt = []

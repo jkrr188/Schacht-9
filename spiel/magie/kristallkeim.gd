@@ -20,6 +20,7 @@ var _zeit := 0.0
 var _dauer := 1.2
 var _geplatzt := false
 var _ort := Vector3.ZERO
+var _drusen: Array[ShaderMaterial] = []
 
 
 ## Sät einen Kristall in ziel; false, wenn dort schon einer wächst oder zu viele unterwegs sind.
@@ -41,6 +42,10 @@ static func saeen(welt: Node, ziel: Node3D, punkt: Vector3, werte: Dictionary, w
 	k.global_position = punkt
 	k._ort = punkt
 	k._versatz = ziel.global_transform.affine_inverse() * punkt
+	var raus := punkt - ziel.global_position
+	raus.y = 0.0
+	if raus.length_squared() > 0.0001:
+		k.look_at(punkt - raus)   # +z zeigt aus dem Körper heraus
 	if ziel is Zombie:
 		(ziel as Zombie).zeitfeld_setzen(k.get_instance_id(), float(werte.bremse))
 		Resonanztreffer.aufleuchten(ziel, f, 1.0, 0.12 + 0.03 * Resonanz.pracht(k.stufe))   # der Wirt schimmert grün, bis es platzt
@@ -50,29 +55,20 @@ static func saeen(welt: Node, ziel: Node3D, punkt: Vector3, werte: Dictionary, w
 func _ready() -> void:
 	add_to_group(Wirkung.GRUPPE_DAUER)
 	add_to_group(GRUPPE)
-	var stoff := Wirkung._leucht(farbe, 0.85)
+	# Druse, die sich aus der Wunde bohrt: eine Spitze voran, darum ein Kranz kleinerer; Grad I sechs Spitzen, X dreizehn und länger
 	var p := Resonanz.pracht(stufe)
-	for i in int(3 + 2 * p):   # Grad I fünf Spitzen, X zehn und länger
-		var spitze := MeshInstance3D.new()
-		var prisma := PrismMesh.new()
-		prisma.size = Vector3(0.1, randf_range(0.35, 0.6) * (0.85 + 0.15 * p), 0.1)
-		prisma.material = stoff
-		spitze.mesh = prisma
-		spitze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spitze.rotation = Vector3(randf_range(-1.1, 1.1), randf() * TAU, randf_range(-1.1, 1.1))
-		add_child(spitze)
-	# leuchtender Kern: man sieht schon von Weitem, dass in diesem Zombie etwas wächst
-	var kern := MeshInstance3D.new()
-	var kugel := SphereMesh.new()
-	kugel.radius = 0.09 + 0.02 * p
-	kugel.height = kugel.radius * 2.0
-	kugel.radial_segments = 8
-	kugel.rings = 4
-	kugel.material = Wirkung._leucht(farbe.lightened(0.5), 0.95)
-	kern.mesh = kugel
-	kern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(kern)
-	scale = Vector3.ONE * 0.4
+	var lagen: Array[Transform3D] = []
+	var verzug := PackedFloat32Array()
+	for i in int(3 + 3 * p):
+		var w := randf() * TAU
+		var neig := randf_range(0.35, 1.25)
+		var raus := Vector3(cos(w) * sin(neig), sin(w) * sin(neig), cos(neig))
+		var laenge := lerpf(0.16, 0.56, pow(randf(), 1.4)) * (0.85 + 0.13 * p)   # viele kurze, wenige lange
+		lagen.append(Kristallwuchs.lage(Vector3(0, 0, 0.03) + raus * 0.03, raus, laenge, randf_range(0.45, 0.8)))
+		verzug.append(randf_range(0.15, 1.0))
+	_drusen.append(Kristallwuchs.strauss(self, "kristall_%d" % randi_range(1, 3), lagen, verzug, farbe, {"dichte": 4.0}).material_override)
+	var kern: Array[Transform3D] = [Kristallwuchs.lage(Vector3(0, 0, -0.03), Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.4), 1), 0.42 * (0.9 + 0.12 * p))]
+	_drusen.append(Kristallwuchs.strauss(self, "druse_%d" % randi_range(1, 2), kern, PackedFloat32Array([0.0]), farbe, {"dichte": 4.0}).material_override)
 
 
 func _process(delta: float) -> void:
@@ -86,9 +82,12 @@ func _process(delta: float) -> void:
 	global_position = _ort
 	_zeit += delta
 	var t := clampf(_zeit / _dauer, 0.0, 1.0)
-	# wächst, und kurz vor dem Platzen pocht er immer schneller
-	var puls := 1.0 + 0.12 * t * t * sin(_zeit * (8.0 + 30.0 * t))
-	scale = Vector3.ONE * lerpf(0.4, 1.0, t * t) * puls
+	# bohrt sich heraus und wächst weiter; kurz vor dem Platzen flackert das Licht darin immer schneller
+	var takt := 0.5 + 0.5 * sin(_zeit * (7.0 + 26.0 * t))
+	scale = Vector3.ONE * lerpf(0.75, 1.15, t) * (1.0 + 0.05 * t * t * takt)
+	for s in _drusen:
+		s.set_shader_parameter("wuchs", minf(_zeit / 0.3, 1.0) * lerpf(0.75, 1.0, t))
+		s.set_shader_parameter("stoss", t * t * takt * 0.55)
 	if _zeit >= _dauer:
 		platzen()
 
@@ -100,8 +99,7 @@ func platzen() -> void:
 	var welt := get_parent()
 	var mitte := _ort
 	var p := Resonanz.pracht(stufe)
-	Wirkung._funken(welt, mitte, farbe, int(16 + 8 * p))
-	Schussspur.ring(welt, mitte, Vector3.UP, 0.2, farbe.lightened(0.3), 0.5 + 0.15 * p, float(w.radius) * (0.5 + 0.15 * p) / 0.2, 0.25, 0.9)
+	_bersten(welt, mitte, p)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("splitter"), mitte, -1.0)
 	var alt := traeger.get_ref() as Node3D
 	var weiter := tiefe < int(w.tiefe) and float(w.saat) > 0.0
@@ -123,14 +121,34 @@ func platzen() -> void:
 	queue_free()
 
 
+## Die Druse schießt in einem Zehntel einer Sekunde aus dem Leib heraus, dann zerspringt sie (Bild; der Schaden ist schon geschehen).
+func _bersten(welt: Node, mitte: Vector3, p: float) -> void:
+	var z := traeger.get_ref() as Node3D if traeger else null
+	var boden := z.global_position.y if is_instance_valid(z) else mitte.y - 1.1
+	var halter := Node3D.new()
+	welt.add_child(halter)
+	halter.global_position = mitte
+	var lagen: Array[Transform3D] = []
+	var verzug := PackedFloat32Array()
+	for i in int(5 + 3 * p):
+		var raus := Vector3(randfn(0, 1), randfn(0.25, 0.8), randfn(0, 1)).normalized()
+		var laenge := randf_range(0.30, 0.62) * (0.8 + 0.16 * p)
+		lagen.append(Kristallwuchs.lage(-raus * laenge * 0.1, raus, laenge, randf_range(0.45, 0.8)))
+		verzug.append(randf() * 0.6)
+	var strauss := Kristallwuchs.strauss(halter, "kristall_%d" % randi_range(1, 3), lagen, verzug, farbe, {"ueber": 0.3, "glut": 1.3})
+	var stoff := strauss.material_override as ShaderMaterial
+	var t := halter.create_tween()
+	t.tween_property(stoff, "shader_parameter/wuchs", 1.0, 0.10).from(0.1)
+	t.parallel().tween_property(stoff, "shader_parameter/stoss", 0.9, 0.10).from(0.0).set_ease(Tween.EASE_IN)
+	t.tween_callback(Kristallwuchs.platzen.bind(welt, Kristallwuchs.wolke(mitte, 0.28 + 0.05 * p, int(12 + 7 * p)), mitte, boden, farbe, p, float(w.radius)))
+	t.tween_callback(halter.queue_free)
+	Effektwerk.welle(welt, mitte, Vector3.UP, Vector2(0.15, float(w.radius) * (0.35 + 0.10 * p)), {"farbe": farbe, "dauer": 0.3, "dicke": 0.08, "kraft": 0.16,
+		"schweif": 0.8})
+
+
 ## Ein Splitter fliegt sichtbar zum nächsten Wirt.
 func _splitterflug(welt: Node, von: Vector3, nach: Vector3) -> void:
-	var stoff := Wirkung._leucht(farbe.lightened(0.3), 0.9)
-	var spur := Wirkung._faden(von, nach, 0.012, stoff)
-	welt.add_child(spur)
-	var t := spur.create_tween()
-	t.tween_property(stoff, "albedo_color:a", 0.0, 0.25)
-	t.tween_callback(spur.queue_free)
+	Effektwerk.strahl(welt, [von, nach], {"farbe": farbe, "breite": 0.03, "kraft": 3.0, "hof": 0.3, "flug": 0.09, "stueck": 0.3, "dauer": 0.08})
 
 
 ## Gibt den Träger frei: wieder volles Tempo, und ein neuer Kristall darf in ihm wachsen.

@@ -108,8 +108,8 @@ var _balg: Array[Node3D] = []
 var _stossteile: Array[Dictionary] = []  ## {knoten, ort}
 var _zeiger: Array[Node3D] = []
 var _zug: Array[Dictionary] = []
-var _toene: Array[Dictionary] = []       ## {nummer, stoff}
-var _kristall: StandardMaterial3D
+var _toene: Array[Dictionary] = []       ## {nummer, stoff, kraft}
+var _kristall: ShaderMaterial
 var _glut: StandardMaterial3D
 var _zeiger_winkel := 0.0
 var _zug_weg := 0.0
@@ -117,8 +117,11 @@ var _winkel := 0.0
 var schau: Endbildschau                  ## Licht, Dampf, Funken, Flimmern und eigener Schuss (waffen/endbildschau.gd)
 var _teile: Array[MeshInstance3D] = []
 var _aufbau := -1.0                      ## Sekunden seit Beginn der Aufstiegs-Show (-1 = keine)
+var _schmiede: Array[Dictionary] = []    ## Aufstieg: frisch angesetzte Teile, die noch glühen {netz, stoff, sitzt}
 var _zuendung := 0.0                     ## Kristall zündet am Ende der Show
 
+const ABKUEHLEN := 2.4                   ## … und so lange glüht jedes nach
+const SCHMIEDEGLUT := preload("res://waffen/schmiedeglut.gdshader")
 const AUFBAU_DAUER := 1.35               ## so lange setzen sich die Teile bei einem Aufstieg zusammen
 
 ## Stoffe für alle Endbilder gemeinsam; Kristall, Glut und Töne je Waffe eigen (sie pulsieren mit ihr).
@@ -169,15 +172,7 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 	var szene := load(pfad(waffe, stufe_ausbau)) as PackedScene
 	var teile := szene.instantiate() as Node3D
 	add_child(teile)
-	_kristall = StandardMaterial3D.new()
-	_kristall.albedo_color = farbe.lerp(Color.WHITE, 0.25)
-	_kristall.roughness = 0.12
-	_kristall.metallic_specular = 0.9
-	_kristall.emission_enabled = true
-	_kristall.emission = farbe
-	_kristall.emission_energy_multiplier = 1.4
-	_kristall.rim_enabled = true
-	_kristall.rim = 0.6
+	_kristall = Effektwerk.glas(farbe)
 	_glut = StandardMaterial3D.new()
 	_glut.albedo_color = STAHL
 	_glut.roughness = 0.5
@@ -195,8 +190,8 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 			var name := alt.resource_name if alt else "stahl"
 			var stoff := _stoff(name)
 			if name == "kristall" and ton >= 0:
-				stoff = _kristall.duplicate()
-				_toene.append({"nummer": ton, "stoff": stoff})
+				stoff = _kristall.duplicate() as ShaderMaterial
+				_toene.append({"nummer": ton, "stoff": stoff, "kraft": 0.1})
 			netz.set_surface_override_material(i, stoff)
 		match art:
 			"dreh": _dreh.append(netz)
@@ -215,12 +210,48 @@ func einrichten(w: Waffe, waffe: String, stufe_ausbau: int, resonanzfarbe: Color
 	_stellen(1.0)
 
 
-## Aufstieg auf IV, VII oder X: Die Teile klappen nacheinander aus dem Nichts heran und setzen sich, am Ende zündet
-## der Kristall mit einem Lichtstoß und die Ventile blasen ab.
+## Aufstieg auf IV, VII oder X: Die Teile schlagen nacheinander weißglühend an der Waffe ein, Funken spritzen, dann kühlen sie über Gelb
+## und Rot zu Stahl aus; am Ende zündet der Kristall mit einem Lichtstoß und die Ventile blasen ab.
 func aufbauen() -> void:
 	_aufbau = 0.0
 	_zuendung = 0.0
+	_schmiede.clear()
+	for netz in _teile:
+		var stoff := Effektwerk.eigener_stoff(SCHMIEDEGLUT, {"rauschen": Effektwerk.bild("rauschen"), "hitze": 1.0})
+		_schmiede.append({"netz": netz, "stoff": stoff, "sitzt": -1.0})
+		netz.material_overlay = stoff
 	_zeige_aufbau()
+
+
+## Hitze der frisch angesetzten Teile, und Funken in dem Moment, in dem eins einrastet.
+func _schmieden(delta: float) -> void:
+	if _schmiede.is_empty():
+		return
+	var abstand := (AUFBAU_DAUER - 0.5) / maxi(_teile.size(), 1)
+	var heiss := false
+	for i in _schmiede.size():
+		var e := _schmiede[i]
+		if e.sitzt < 0.0:
+			heiss = true
+			if _aufbau >= 0.0 and _aufbau < i * abstand + 0.2:
+				continue
+			e.sitzt = 0.0
+			var netz: MeshInstance3D = e.netz
+			var welt := get_tree().current_scene if is_inside_tree() else null
+			Effektwerk.funken(welt, netz.global_transform * netz.get_aabb().get_center(), {"menge": 9, "tempo": Vector2(0.35, 1.5), "dauer": 0.5, "laenge": 0.03,
+				"dicke": 0.002, "schwer": 3.5})
+		e.sitzt += delta
+		var hitze := 1.0 - float(e.sitzt) / ABKUEHLEN
+		(e.stoff as ShaderMaterial).set_shader_parameter("hitze", maxf(hitze, 0.0))
+		heiss = heiss or hitze > 0.0
+	if not heiss:
+		_kalt()
+
+
+func _kalt() -> void:
+	for e in _schmiede:
+		(e.netz as MeshInstance3D).material_overlay = null
+	_schmiede.clear()
 
 
 ## Sonderschuss auf X: Nachglühen, Dampf, Funken (das Beben macht Sonderschuss am Spieler).
@@ -228,6 +259,10 @@ func wow(staerke := 1.0) -> void:
 	if schau:
 		schau.wow(staerke)
 	_stoss = 1.0
+
+
+func feuerrate() -> float:
+	return _waffe.werte.feuerrate if is_instance_valid(_waffe) else 1.0
 
 
 ## Ein Schuss ab Ausbau 2 in Bild: Mündung, Spur, Einschlag (Welt), dazu Licht an der Waffe.
@@ -326,6 +361,7 @@ func _process(delta: float) -> void:
 			_aufbau = -1.0
 			for k in _teile:
 				k.scale = Vector3(1.0, k.scale.y if _art(k.name) == "balg" else 1.0, 1.0)
+	_schmieden(delta)
 	_zuendung = maxf(_zuendung - delta * 1.2, 0.0)
 	if schau:
 		schau.leben(delta, _zeit, _hitze, besichtigt)
@@ -364,11 +400,11 @@ func _stellen(naeher: float) -> void:
 	var glimmen := schau.nachgluehen if schau else 0.0
 	if _kristall:
 		var aus := 0.0 if _aufbau >= 0.0 and _zuendung <= 0.0 else 1.0   # in der Show dunkel, bis er zündet
-		_kristall.emission_energy_multiplier = aus * ((2.6 if geladen else 1.2) + 1.1 * puls + 2.2 * _stoss + 5.0 * _zuendung
-			+ 3.0 * glimmen)
+		_kristall.set_shader_parameter("kraft", aus * ((1.7 if geladen else 0.8) + 0.5 * puls))
+		_kristall.set_shader_parameter("stoss", 0.9 * _stoss + 2.4 * _zuendung + 1.4 * glimmen)
 	if _glut:
 		_glut.emission_energy_multiplier = 2.6 * _hitze * _hitze + 1.5 * glimmen
 	for e in _toene:
 		var an: bool = int(e.nummer) == posmod(takt, schritte)
-		var s := e.stoff as StandardMaterial3D
-		s.emission_energy_multiplier = lerpf(s.emission_energy_multiplier, (2.4 + 0.5 * puls + 2.5 * _stoss) if an else 0.12, naeher)
+		e.kraft = lerpf(e.kraft, (1.5 + 0.4 * puls + 1.6 * _stoss) if an else 0.1, naeher)
+		(e.stoff as ShaderMaterial).set_shader_parameter("kraft", e.kraft)

@@ -3,6 +3,7 @@ extends RefCounted
 ## Was die Sonderschüsse der Endbilder im Spiel tun (Zahlen und Rechenlogik in Endbilder). Die Waffe ruft an festen
 ## Stellen: vor dem Schuss (feuerrate, tonhoehe, werte_fuer, richtung), danach (nach) und beim Durchladen. Ihr Zustand
 ## steht an der Waffe: takt (Register, Trefferserie, Schüsse am Stück) und sonder_geladen (der Bohrschuss wartet).
+## Die Bilder baut Sonderbild.
 ##   register (Schrotorgel): Jedes Durchladen zieht das nächste Register: Fächer, Schlag, Druckwelle.
 ##   schwarm (Hornisse): Dauerfeuer wird schneller, die Kugeln biegen zum nächsten Kopf im Kegel.
 ##   stempel (Schichtende): Die Stempeluhr zählt Treffer in Folge; voll = der nächste Schuss ist ein Bohrschuss.
@@ -26,8 +27,7 @@ const VERMESSEN := &"vermessen_bis"     ## Meta am Zombie: Physikbild, bis zu de
 const NIETEN := &"nieten"               ## Meta am Zombie: so viele Nieten stecken, bis sie platzen
 const MESSLICHT := Color(0.3, 1.0, 0.85)
 const GASWOLKE := &"gaswolke"           ## Meta an der Waffe: [Ort, Physikbild bis, Instanz-Id des Bilds]
-const GASFARBE := Color(0.75, 0.8, 0.35)
-const NIETGLUT := Color(1.0, 0.62, 0.25)
+const NIETGLUT := Color(1.0, 0.56, 0.2)
 
 
 static func art(w: Waffe) -> String:
@@ -101,8 +101,14 @@ static func nach(w: Waffe, traf: bool, start: Vector3, mitte: Vector3) -> void:
 				if is_instance_valid(w._endbild):
 					w._endbild.wow(0.4)
 		"register":
-			if posmod(w.takt, Endbilder.REGISTER.size()) == 2:
+			var nr := posmod(w.takt, Endbilder.REGISTER.size())
+			if nr == 2:
 				_druckwelle(w, start, mitte)
+			Sonderbild.register(w.get_tree().current_scene, nr, w._muendung.global_position, mitte, _farbe(w))
+		"schwarm":
+			var blick := -w.kamera.global_basis.z
+			if w.takt % 3 == 0 and traf and blick.dot(mitte) < 0.9994:
+				Sonderbild.bogenspur(w.get_tree().current_scene, w._muendung.global_position, blick, w._einschlag)
 		"instanz", "urteil":
 			var war := w.sonder_geladen
 			var r := Endbilder.zaehlen(w.takt, art(w), war)
@@ -154,8 +160,7 @@ static func treffer(w: Waffe, gegner: Object, e: Dictionary, tot: bool) -> void:
 				z.set_meta(GEBLENDET, jetzt + int(Endbilder.LATERNE_DAUER * tps))
 				if neu:
 					Wirkung._laehmen(z, Endbilder.LATERNE_TAUMELN, LATERNE)
-					var welt := w.get_tree().current_scene
-					Effekte.lichtblitz(welt, z.global_position + Vector3(0, 1.6, 0), LATERNE, 3.0, 3.0, 0.35)
+					Sonderbild.laterne(w.get_tree().current_scene, z, w._muendung.global_position, e.punkt, LATERNE, Endbilder.LATERNE_DAUER)
 					if is_instance_valid(w._endbild):
 						w._endbild.wow(0.25)
 		"naht":
@@ -163,7 +168,7 @@ static func treffer(w: Waffe, gegner: Object, e: Dictionary, tot: bool) -> void:
 		"vermessen":
 			_vermessen(w, z, e, jetzt, tps)
 		"heften":
-			_heften(w, z)
+			_heften(w, z, e)
 
 
 ## Näherin: Faden an den Getroffenen; war er schon angenäht, springt Schaden auf die anderen Angenähten.
@@ -183,18 +188,21 @@ static func _naehen(w: Waffe, z: Zombie, e: Dictionary, jetzt: int, tps: int) ->
 	if ziele.is_empty():
 		return
 	var anteil := float(e.menge) * Endbilder.NAHT_ANTEIL if war else 0.0
+	var schuetze := w._muendung.global_position
+	var vor := Vector3(schuetze.x - hier.x, 0, schuetze.z - hier.z).limit_length(0.3)   # Naht und Faden sitzen auf der Haut, dem Schützen zugewandt
+	Sonderbild.naht(z, e.punkt, schuetze)
 	for i in ziele:
 		var k := andere[i]
 		# der Faden spannt sich zwischen beiden (auch beim ersten Stich: man sieht, wer zusammenhängt)
-		var mitte := (hier + orte[i]) * 0.5 + Vector3(0, 0.25, 0)
-		Schussspur.spur(welt, [hier, mitte, orte[i]], 0.012, Wirkung._leucht(FADEN, 0.9), 0.35 if anteil > 0.0 else 0.2)
+		Sonderbild.faden(welt, hier + vor, orte[i] + vor, anteil > 0.0)
+		Sonderbild.naht(k, orte[i] + vor * 0.85, schuetze)
 		if anteil <= 0.0:
 			continue
 		var tot: bool = k.treffer(anteil, &"koerper", orte[i], (orte[i] - hier).normalized())
 		if tot:
 			w.abschuss(false)
 		Effekte.schadenszahl(welt, orte[i], anteil, false)
-		Resonanztreffer.aufleuchten(k, FADEN, 1.2, 0.3)
+		Resonanztreffer.aufleuchten(k, FADEN, 0.35, 0.08)
 
 
 ## Pumpgun durchgeladen: Die Schrotorgel zieht das nächste Register.
@@ -202,6 +210,10 @@ static func durchgeladen(w: Waffe) -> void:
 	if art(w) == "register":
 		w.takt = Endbilder.register_weiter(w.takt)
 		w.munition_geaendert.emit(w.magazin.inhalt, w.magazin.reserve)   # das HUD nennt das neue Register
+
+
+static func _farbe(w: Waffe, sonst := WEISS) -> Color:
+	return Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else sonst
 
 
 ## Der Sonderschuss geht los: Bild bebt, Rückstoß tritt, Licht an der Mündung, die Waffe glüht nach.
@@ -214,8 +226,7 @@ static func _wow(w: Waffe, staerke: float) -> void:
 		w.spieler.erschuettern(0.32 * staerke)
 		w.spieler.rueckstoss_geben(w.rueckstoss.schuss(w.werte) * staerke)
 	w._tritt += 70.0 * staerke
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
-	Effekte.lichtblitz(w.get_tree().current_scene, w._muendung.global_position, farbe, 7.0 * staerke, 7.0, 0.45)
+	Effekte.lichtblitz(w.get_tree().current_scene, w._muendung.global_position, _farbe(w), 5.0 * staerke, 5.0, 0.3)
 
 
 ## Register Druckwelle: Alle im Kegel vor der Mündung fliegen zurück und nehmen Schaden.
@@ -236,48 +247,29 @@ static func _druckwelle(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 		Effekte.schadenszahl(welt, punkt, menge, false)
 	Waffe.schiesst = null
 	_wow(w, 1.0)
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
-	# drei Ringe laufen als Kegel von der Mündung weg
-	for i in 3:
-		Schussspur.ring(welt, start + mitte * (0.8 + i * 0.9), mitte, 0.25 + 0.3 * i, farbe, 0.6, 2.6 + i, 0.3 + 0.08 * i)
 
 
-## Bohrschuss: ein heller Strahl bis zur Wand.
+## Bohrschuss: glühender Tunnel bis zur Wand.
 static func _bohrspur(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 	var raum := w.get_world_3d().direct_space_state
 	var wand := raum.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + mitte * 80.0, 1))
 	var ende: Vector3 = wand.position if not wand.is_empty() else start + mitte * 80.0
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
-	var welt := w.get_tree().current_scene
-	Schussspur.spur(welt, [w._muendung.global_position, ende], 0.035, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.4), 0.95), 0.4)
-	Schussspur.ring(welt, w._muendung.global_position + mitte * 0.4, mitte, 0.12, farbe, 0.5, 3.0, 0.3)
-	Effekte.lichtblitz(welt, ende, farbe, 3.0, 5.0, 0.3)
-	Effekte.funken(welt, ende, -mitte, 24)
+	var normale: Vector3 = wand.normal if not wand.is_empty() else -mitte
+	Sonderbild.bohrschuss(w.get_tree().current_scene, w._muendung.global_position, ende, normale, _farbe(w))
 	_wow(w, 1.0)
 
 
 ## Letzte Instanz: Der zweite Lauf feuert mit, die Dienstmarke blitzt.
-static func _doppelschuss(w: Waffe, mitte: Vector3) -> void:
-	var welt := w.get_tree().current_scene
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else WEISS
-	var von := w._muendung.global_position
-	var unten := -w.kamera.global_basis.y * 0.035
-	for versatz in [Vector3.ZERO, unten]:
-		Schussspur.spur(welt, [von + versatz, w._einschlag + versatz], 0.02, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.5), 0.95), 0.3)
-	Schussspur.ring(welt, von + mitte * 0.3, mitte, 0.06, farbe, 0.6, 3.0, 0.25)
-	Effekte.funken(welt, w._einschlag, -mitte, 16)
+static func _doppelschuss(w: Waffe, _mitte: Vector3) -> void:
+	Sonderbild.doppelschuss(w.get_tree().current_scene, w._muendung.global_position, w._einschlag, -w.kamera.global_basis.y * 0.035, _farbe(w))
 	_wow(w, 0.9)
 
 
 ## Richter: Das Urteil schlägt am Einschlag ein: Explosion in der Farbe der Resonanz, Schaden nach Abstand.
 static func _urteil(w: Waffe, ort: Vector3) -> void:
 	var welt := w.get_tree().current_scene
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Color(1.0, 0.7, 0.3)
 	var mitte := ort - (ort - w.kamera.global_position).normalized() * 0.3
-	Effekte.explosion(welt, mitte)
-	Effekte.lichtblitz(welt, mitte, farbe, 9.0, 9.0, 0.5)
-	for i in 2:
-		Schussspur.ring(welt, mitte, Vector3.UP, 0.4 + 0.5 * i, farbe, 0.5, 4.0 + 2.0 * i, 0.35 + 0.1 * i, 0.6)
+	Sonderbild.urteil(welt, mitte, _farbe(w, Color(1.0, 0.7, 0.3)))
 	Tarnung.laerm(w.get_tree(), ort, 30.0)
 	Waffe.schiesst = w
 	for z in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
@@ -321,18 +313,13 @@ static func _feuerstoss(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 		var zurueck := Vector3(-mitte.x, 0.0, -mitte.z).normalized() * Endbilder.SCHLUND_RUECKSTOSS
 		sp.velocity += zurueck + Vector3(0, 2.0, 0)
 	_wow(w, 1.2)
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Color(1.0, 0.6, 0.25)
-	var von := w._muendung.global_position
-	for i in 4:
-		Schussspur.ring(welt, start + mitte * (0.7 + i * 1.3), mitte, 0.35 + 0.45 * i, farbe, 0.6, 2.4 + i, 0.28 + 0.06 * i)
-	Effekte.funken(welt, von, mitte, 30)
-	Effekte.lichtblitz(welt, start + mitte * 3.0, farbe, 8.0, 9.0, 0.4)
+	Sonderbild.flammenwalze(welt, w._muendung.global_position, mitte, _farbe(w, Color(1.0, 0.6, 0.25)))
 
 
 ## Markscheider: vermisst den Getroffenen; sind drei vermessen, teilt das Netz aus Licht alle drei.
 static func _vermessen(w: Waffe, z: Zombie, e: Dictionary, jetzt: int, tps: int) -> void:
 	z.set_meta(VERMESSEN, jetzt + int(Endbilder.MARK_DAUER * tps))
-	Resonanztreffer.aufleuchten(z, MESSLICHT, 1.0, 0.4)
+	Resonanztreffer.aufleuchten(z, MESSLICHT, 0.3, 0.12)
 	var welt := w.get_tree().current_scene
 	var vermessen: Array[Zombie] = [z]
 	for k in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
@@ -341,35 +328,35 @@ static func _vermessen(w: Waffe, z: Zombie, e: Dictionary, jetzt: int, tps: int)
 	if vermessen.size() < Endbilder.MARK_ZIELE:
 		# Messlinie vom Schützen zum Vermessenen: man sieht, wer schon im Netz ist
 		if w._muendung:
-			Schussspur.spur(welt, [w._muendung.global_position, z.global_position + Vector3(0, 1.2, 0)], 0.008,
-				Wirkung._leucht(MESSLICHT, 0.7), 0.25)
+			Sonderbild.messlinie(welt, w._muendung.global_position, z, z.global_position + Vector3(0, 1.2, 0), MESSLICHT)
 		return
 	vermessen = vermessen.slice(0, Endbilder.MARK_ZIELE)
 	var orte: Array[Vector3] = []
 	for k in vermessen:
 		orte.append(k.global_position + Vector3(0, 1.2, 0))
 	# das Netz: ein Dreieck aus Licht, dann schneidet es
-	Schussspur.spur(welt, orte + [orte[0]], 0.03, Wirkung._leucht(MESSLICHT.lerp(Color.WHITE, 0.3), 0.95), 0.5)
+	Sonderbild.lichtnetz(welt, orte, MESSLICHT)
 	var menge := float(e.menge) * Endbilder.MARK_SCHADEN
 	Waffe.schiesst = w
 	for i in vermessen.size():
 		var k := vermessen[i]
 		k.remove_meta(VERMESSEN)
+		Sonderbild.schnitt(k, orte[i], w._muendung.global_position, MESSLICHT, 0.6, 1.5)
+		Effektwerk.funken(welt, orte[i], {"farbe": MESSLICHT, "menge": 10, "tempo": Vector2(1.5, 5.0), "laenge": 0.14})
 		var tot: bool = k.treffer(menge, &"koerper", orte[i], Vector3.UP)
 		if tot:
 			w.abschuss(false)
 		Effekte.schadenszahl(welt, orte[i], menge, false)
-		Effekte.lichtblitz(welt, orte[i], MESSLICHT, 2.5, 3.0, 0.25)
 	Waffe.schiesst = null
 	_wow(w, 0.8)
 
 
 ## Vernieter: Niete rein, festgeheftet; die erste Niete stellt die Uhr, bis alle platzen.
-static func _heften(w: Waffe, z: Zombie) -> void:
+static func _heften(w: Waffe, z: Zombie, e: Dictionary) -> void:
 	var nieten := int(z.get_meta(NIETEN)) if z.has_meta(NIETEN) else 0
 	z.set_meta(NIETEN, nieten + 1)
 	z.festnieten(Endbilder.NIET_FEST)
-	Resonanztreffer.aufleuchten(z, NIETGLUT, 0.8, 0.3)
+	Sonderbild.niete(z, e.punkt, e.richtung, Endbilder.NIET_PLATZEN)
 	if nieten == 0:
 		w.get_tree().create_timer(Endbilder.NIET_PLATZEN, false).timeout.connect(
 			Sonderschuss.platzen.bind(w.get_instance_id(), z.get_instance_id()))
@@ -383,11 +370,12 @@ static func platzen(waffe_id: int, zombie_id: int) -> void:
 		return
 	var nieten := int(z.get_meta(NIETEN)) if z.has_meta(NIETEN) else 0
 	z.remove_meta(NIETEN)
+	for n in z.get_children():
+		if n.is_in_group(NIETEN):
+			n.queue_free()
 	var mitte := z.global_position + Vector3(0, 1.0, 0)
 	var welt := w.get_tree().current_scene
-	Effekte.funken(welt, mitte, Vector3.UP, 12 + 4 * nieten)
-	Effekte.lichtblitz(welt, mitte, NIETGLUT, 4.0, 5.0, 0.3)
-	Schussspur.ring(welt, mitte, Vector3.UP, 0.3, NIETGLUT, 0.5, 3.5, 0.3, 0.6)
+	Sonderbild.nieten_platzen(welt, mitte, nieten)
 	Tarnung.laerm(w.get_tree(), mitte, 18.0)
 	Waffe.schiesst = w
 	for k in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
@@ -415,9 +403,10 @@ static func _splitter_feuer(w: Waffe, anzahl: int, start: Vector3, mitte: Vector
 		return
 	ziele.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var welt := w.get_tree().current_scene
-	var farbe := Resonanz.farbe_von(w.resonanz) if w.resonanz != "" else Sondermodell.FARBEN.wespe
+	var farbe := _farbe(w, Sondermodell.FARBEN.wespe)
 	var von := w._muendung.global_position
 	var menge := w.werte.schaden * Endbilder.SPLITTER_SCHADEN
+	var bahnen := []
 	Waffe.schiesst = w
 	for i in anzahl:
 		var z: Zombie = ziele[i % ziele.size()][1]
@@ -429,12 +418,13 @@ static func _splitter_feuer(w: Waffe, anzahl: int, start: Vector3, mitte: Vector
 		var frei := PhysicsRayQueryParameters3D.create(abflug, brust - (brust - abflug).normalized() * 0.6, 1, [z.get_rid()])
 		if not raum.intersect_ray(frei).is_empty():
 			continue
-		Schussspur.spur(welt, [abflug, brust], 0.01, Wirkung._leucht(farbe.lerp(Color.WHITE, 0.3), 0.9), 0.12)
+		bahnen.append([abflug, brust])
 		var tot: bool = z.treffer(menge, &"koerper", brust, (brust - abflug).normalized())
 		if tot:
 			w.abschuss(false)
 		Effekte.schadenszahl(welt, brust, menge, false)
 	Waffe.schiesst = null
+	Sonderbild.splitterflug(welt, bahnen, farbe)
 
 
 ## Grubenbrand: die alte Wolke zünden (wenn sie noch steht), dann eine neue vor die Mündung legen.
@@ -451,16 +441,14 @@ static func _gas(w: Waffe, start: Vector3, mitte: Vector3) -> void:
 	var raum := w.get_world_3d().direct_space_state
 	var wand := raum.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + mitte * Endbilder.GAS_ABSTAND, 1))
 	var ort: Vector3 = (wand.position - mitte * 0.6) if not wand.is_empty() else start + mitte * Endbilder.GAS_ABSTAND
-	var wolke := _gaswolke_bild(w.get_tree().current_scene, ort)
+	var wolke := Sonderbild.gaswolke(w.get_tree().current_scene, ort, Endbilder.GAS_DAUER)
 	w.set_meta(GASWOLKE, [ort, jetzt + int(Endbilder.GAS_DAUER * Engine.physics_ticks_per_second), wolke.get_instance_id()])
 
 
 static func _gas_zuenden(w: Waffe, ort: Vector3) -> void:
 	var welt := w.get_tree().current_scene
 	var ladung := w.werte.schaden * maxi(w.werte.schrot, 1)
-	Effekte.explosion(welt, ort)
-	Effekte.lichtblitz(welt, ort, Color(1.0, 0.55, 0.2), 9.0, 10.0, 0.5)
-	Schussspur.ring(welt, ort, Vector3.UP, 0.6, Color(1.0, 0.5, 0.15), 0.5, 5.0, 0.4, 0.6)
+	Sonderbild.gaszuendung(welt, ort)
 	Tarnung.laerm(w.get_tree(), ort, 30.0)
 	Waffe.schiesst = w
 	for z in w.get_tree().get_nodes_in_group(Resonanz.GRUPPE_ZIELE):
@@ -478,33 +466,3 @@ static func _gas_zuenden(w: Waffe, ort: Vector3) -> void:
 		Effekte.schadenszahl(welt, brust, menge, false)
 	Waffe.schiesst = null
 	_wow(w, 0.9)
-
-
-## Bild der Wolke: drei trübe Kugeln, die langsam wabern und vergehen.
-static func _gaswolke_bild(welt: Node, ort: Vector3) -> Node3D:
-	var wolke := Node3D.new()
-	welt.add_child(wolke)
-	wolke.global_position = ort
-	var stoff := StandardMaterial3D.new()
-	stoff.albedo_color = Color(GASFARBE, 0.22)
-	stoff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	stoff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	stoff.emission_enabled = true
-	stoff.emission = GASFARBE * 0.3
-	for i in 3:
-		var kugel := MeshInstance3D.new()
-		var form := SphereMesh.new()
-		form.radius = 0.9 + 0.3 * i
-		form.height = form.radius * 1.4
-		form.radial_segments = 12
-		form.rings = 6
-		kugel.mesh = form
-		kugel.material_override = stoff
-		kugel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		kugel.position = Vector3(randf_range(-0.4, 0.4), 0.2 * i, randf_range(-0.4, 0.4))
-		wolke.add_child(kugel)
-	var tw := wolke.create_tween()
-	tw.tween_property(wolke, "scale", Vector3.ONE * 1.3, Endbilder.GAS_DAUER)
-	tw.parallel().tween_property(stoff, "albedo_color:a", 0.0, Endbilder.GAS_DAUER).set_ease(Tween.EASE_IN)
-	tw.tween_callback(wolke.queue_free)
-	return wolke
