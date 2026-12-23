@@ -7512,8 +7512,8 @@ func teste_waffeneditor(m: Hauptmenue) -> void:
 	pruefe(ed.tarnungen.size() == Herausforderungen.LACKIERUNGEN.size(), "Editor zeigt alle Tarnungen")
 	pruefe(ed.tarnung_setzen("glut") and Steuerung.herausforderungen.waffenlack.get(ed.kennung) == "glut" and (ed.tarnungen.glut as Button).button_pressed
 		and ed._tarn_text.text == "Herzstillstand · Illustration · gewählt", "Editor: Tarnung gewählt (%s)" % ed._tarn_text.text)
-	var lack_stoff := (ed.vorschau.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
-	pruefe(lack_stoff != null and lack_stoff.detail_albedo == Tarnmuster.textur("glut"), "Editor: Vorschau trägt die Tarnung")
+	var lack_stoff := (ed.vorschau.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
+	pruefe(lack_stoff != null and lack_stoff.get_shader_parameter("lack_bild") == Tarnmuster.textur("glut"), "Editor: Vorschau trägt die Tarnung")
 	Steuerung.frei = false
 	var erledigt_vorher := Steuerung.herausforderungen.erledigt.duplicate()
 	Steuerung.herausforderungen.erledigt = []

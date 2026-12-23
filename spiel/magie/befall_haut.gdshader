@@ -42,7 +42,7 @@ void fragment() {
 	METALLIC = e.metall;
 	ROUGHNESS = e.rauheit;
 	SPECULAR = 0.6;
-	EMISSION = e.licht + farbe * rand * saum * (0.12 + e.glut) * 1.6 * leuchten;
+	EMISSION = e.licht + farbe * farbe * rand * saum * (0.10 + e.glut) * (art == 2 ? 0.25 : 1.1) * leuchten;
 	NORMAL = normalize(n + t * e.relief.x + b * e.relief.y);
 	ALPHA = clamp(max(e.deckung * da, rand * (0.25 + e.glut)), 0.0, 1.0) * clamp(staerke, 0.0, 1.0);
 }

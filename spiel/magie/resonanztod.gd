@@ -19,7 +19,6 @@ const SOG := 0.5            ## … und bis es ihn eingesaugt hat
 const HUELLE := 0.4         ## Echo: Sekunden, die der Körper als Asche stehen bleibt
 const ASCHE := preload("res://magie/asche.gdshader")
 const NACHBILD := preload("res://magie/nachbild.gdshader")
-const GEIST := preload("res://magie/geist.gdshader")
 const BLITZTOD := preload("res://magie/blitztod.gdshader")
 const KNOCHEN := preload("res://magie/knochen.gdshader")
 const STATUE := preload("res://magie/kristallstatue.gdshader")
@@ -140,7 +139,7 @@ static func _ueberspannung(welt: Node, z: Zombie, stufe: int, farbe: Color) -> f
 	Effektwerk.brandfleck(welt, fuss, Vector3.UP, "brand_blitz", {"breit": 1.0 + 0.3 * pr, "kraft": 1.2 + 0.4 * pr, "kuehlen": 0.7 + 0.1 * pr, "bleibt": 5.0})
 	Effektwerk.funken(welt, brust, {"menge": int(8 + 5 * pr), "laenge": 0.13, "dicke": 0.010, "tempo": Vector2(1.5, 5.0), "dauer": 0.8, "kasten": Vector3(0.2, 0.5, 0.2)})
 	if pr >= 1.6:
-		_lichtblitz(welt, brust, farbe, 1.4 + 0.5 * pr)
+		Effekte.lichtblitz(welt, brust, farbe, 1.4 + 0.5 * pr, 4.5, 0.35)
 	# Nachklang: Rauch steigt aus dem Verkohlten, Asche löst sich ab und treibt nach oben
 	var danach := z.create_tween()
 	for art: String in ["brust", "becken", "kopf"]:
@@ -189,12 +188,12 @@ static func _durchleuchten(z: Zombie, stoff: ShaderMaterial, knochen: MeshInstan
 	stoff.set_shader_parameter("roentgen", 1.0 if an else 0.0)
 	if is_instance_valid(knochen):
 		knochen.visible = an
-		if an:
+		if an and knochen.mesh == null:   # einmal je Tod: Das Netz kostet, die Pose ändert sich in den 0,4 s kaum
 			knochen.mesh = _knochennetz(z)
 
 
 static func _knochen(welt: Node, z: Zombie) -> MeshInstance3D:
-	var m := Effektwerk._netzknoten(_knochennetz(z))
+	var m := Effektwerk._netzknoten(null)
 	m.material_override = Effektwerk.stoff(KNOCHEN, {})
 	m.layers = z._figur.koerper.layers
 	m.top_level = true
@@ -274,7 +273,7 @@ static func _qualmen(z: Zombie, stufe: int, art: String) -> void:
 		if teil.art == art:
 			ort = z._figur.skelett.global_transform * z._figur.skelett.get_bone_global_pose(z._figur.skelett.find_bone(teil.knochen)).origin
 			break
-	Wirkung.rauch(welt, ort, {"menge": int(2 + 0.6 * pr), "dauer": 2.0, "fort": 1.0, "kasten": Vector3(0.22, 0.1, 0.22), "gross": Vector2(0.30, 0.60), "deckung": 0.75,
+	Effektwerk.rauch(welt, ort, {"menge": int(2 + 0.6 * pr), "dauer": 2.0, "fort": 1.0, "kasten": Vector3(0.22, 0.1, 0.22), "gross": Vector2(0.30, 0.60), "deckung": 0.75,
 		"tempo": Vector2(0.3, 0.8), "richtung": Vector3.UP, "streu": 20.0, "schwer": -0.5, "farbe": Color(0.27, 0.262, 0.255)})
 	Effektwerk.flocken(welt, ort, {"menge": int(3 + 2 * pr), "dauer": 2.2, "fort": 1.0, "kasten": Vector3(0.25, 0.15, 0.25), "tempo": Vector2(0.2, 0.9),
 		"richtung": Vector3.UP, "streu": 50.0, "schwer": -0.35, "bremse": 0.3, "breit": 0.045, "glut": 1.6, "trudeln": 4.0})
@@ -560,7 +559,7 @@ static func _gold(welt: Node, z: Zombie, stufe: int, farbe: Color) -> float:
 	b.tween_property(blatt.material_override, "shader_parameter/leben", 0.0, 1.2)
 	b.tween_callback(blatt.queue_free)
 	if pr >= 2.0:
-		_lichtblitz(welt, fuss + Vector3.UP, farbe, 2.0)
+		Effekte.lichtblitz(welt, fuss + Vector3.UP, farbe, 2.0, 4.5, 0.35)
 	Effekte.klang_bei(welt, Klang.resonanz_klang("zeit"), fuss + Vector3.UP, 1.0, 0.7)
 	return 1.8
 
@@ -606,15 +605,6 @@ static func _abbild(welt: Node, z: Zombie, stoff: Material) -> Node3D:
 	return wurzel
 
 
-## Hängt ein Abbild an einen Drehpunkt (z. B. die Brust), damit es um diesen schrumpft und kreist.
-static func _drehpunkt(welt: Node, bild: Node3D, ort: Vector3) -> Node3D:
-	var dreh := Node3D.new()
-	welt.add_child(dreh)
-	dreh.global_position = ort
-	bild.reparent(dreh)
-	return dreh
-
-
 ## Stoff des Todes (verwandlung.gdshader): Haut des Zombies, darüber der Befall der Resonanz. werte: wuchs, zerfall, sog … (alles, was
 ## später getweent wird, steht hier schon mit seinem Anfangswert).
 static func _stoff(z: Zombie, art: String, werte := {}) -> ShaderMaterial:
@@ -645,46 +635,3 @@ static func _koerperstoff(shader: Shader, z: Zombie, art: String, werte: Diction
 	for k: String in d:
 		s.set_shader_parameter(k, d[k])
 	return s
-
-
-static func _geist_stoff(farbe: Color, staerke: float, kern: float) -> ShaderMaterial:
-	var s := ShaderMaterial.new()
-	s.shader = GEIST
-	s.set_shader_parameter("farbe", farbe)
-	s.set_shader_parameter("staerke", staerke)
-	s.set_shader_parameter("kern", kern)
-	return s
-
-
-## Heller Blitz, Druckwelle am Boden und Funken (Ende von Singularität und Kristall).
-static func _knall(welt: Node, ort: Vector3, farbe: Color, stufe: int, groesse: float) -> void:
-	var pr := Resonanz.pracht(stufe)
-	if not welt.is_inside_tree():
-		return
-	var kugel := Wirkung._kugel(0.25 * groesse, farbe.lightened(0.4), true)
-	var stoff := (kugel.mesh as SphereMesh).material as StandardMaterial3D
-	welt.add_child(kugel)
-	kugel.global_position = ort
-	kugel.scale = Vector3.ONE * 0.3
-	var t := kugel.create_tween().set_parallel()
-	t.tween_property(kugel, "scale", Vector3.ONE * 2.2, 0.18).set_ease(Tween.EASE_OUT)
-	t.tween_property(stoff, "albedo_color:a", 0.0, 0.18).set_ease(Tween.EASE_IN)
-	t.chain().tween_callback(kugel.queue_free)
-	Schussspur.ring(welt, Vector3(ort.x, ort.y - 0.85, ort.z), Vector3.UP, 0.4 * groesse, farbe, 0.4, 4.0 + pr, 0.4)
-	Wirkung._funken(welt, ort, farbe, int(10 + pr * 6))
-	if pr >= 2.0:
-		_lichtblitz(welt, ort, farbe, 5.0)
-
-
-## Kurzer farbiger Lichtschein (nur Stufe II, damit nicht zu viele Lichter gleichzeitig brennen).
-static func _lichtblitz(welt: Node, ort: Vector3, farbe: Color, staerke: float) -> void:
-	var licht := OmniLight3D.new()
-	licht.light_color = farbe
-	licht.omni_range = 4.5
-	licht.light_energy = staerke
-	licht.shadow_enabled = false
-	welt.add_child(licht)
-	licht.global_position = ort
-	var t := licht.create_tween()
-	t.tween_property(licht, "light_energy", 0.0, 0.35).set_ease(Tween.EASE_IN)
-	t.tween_callback(licht.queue_free)

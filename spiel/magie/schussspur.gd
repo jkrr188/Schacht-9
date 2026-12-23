@@ -277,59 +277,9 @@ static func ring(welt: Node, ort: Vector3, achse: Vector3, radius: float, farbe:
 	return Effektwerk.welle(welt, ort, achse, Vector2(radius * skala_von, radius * skala_bis), w)
 
 
-## Einmaliger Teilchenstoß, der sich selbst wegräumt. Form, Tempo und Schwerkraft danach setzen (Start im selben Bild).
-static func teilchen(welt: Node, ort: Vector3, mesh: Mesh, menge: int, dauer: float) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.amount = maxi(menge, 1)
-	p.lifetime = dauer
-	p.mesh = mesh
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var kurve := Curve.new()
-	kurve.add_point(Vector2(0.0, 1.0))
-	kurve.add_point(Vector2(0.7, 0.9))
-	kurve.add_point(Vector2(1.0, 0.0))
-	p.scale_amount_curve = kurve
-	welt.add_child(p)
-	p.global_position = ort
-	p.restart.call_deferred()   # erst ausstoßen, wenn der Aufrufer Form, Tempo und Schwerkraft gesetzt hat
-	var t := p.create_tween()
-	t.tween_interval(dauer * 2.0 + 0.3)   # ohne Explosivität verteilt sich das Ausstoßen über eine ganze Lebensdauer
-	t.tween_callback(p.queue_free)
-	return p
-
-
-static var _kristall_daten: Array = []   ## Eckpunkte des Kristalls, einmal geholt
-
-
-## Kristall aus assets/effekte/netze.glb (Fuß unten, Spitze oben), Mitte im Ursprung.
-static func kristall_mesh(breite: float, laenge: float, stoff: Material) -> ArrayMesh:
-	if _kristall_daten.is_empty():
-		_kristall_daten = Effektwerk.netz("kristall_2").surface_get_arrays(0)
-	var daten := _kristall_daten.duplicate()
-	var orte: PackedVector3Array = daten[Mesh.ARRAY_VERTEX]
-	for i in orte.size():
-		orte[i] = Vector3(orte[i].x * breite * 5.5, (orte[i].y - 0.5) * laenge, orte[i].z * breite * 5.5)
-	daten[Mesh.ARRAY_VERTEX] = orte
-	var netz := ArrayMesh.new()
-	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, daten)
-	netz.surface_set_material(0, stoff)
-	return netz
-
-
-static func kugel_mesh(radius: float, stoff: Material) -> SphereMesh:
-	var k := SphereMesh.new()
-	k.radius = radius
-	k.height = radius * 2.0
-	k.radial_segments = 8
-	k.rings = 4
-	k.material = stoff
-	return k
-
-
 static func _netz(mesh: Mesh) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m

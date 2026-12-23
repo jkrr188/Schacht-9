@@ -210,7 +210,7 @@ static func _kristalle_springen(kennung: int, farbe: Color, k: float) -> void:
 static func _drusennetz() -> ArrayMesh:
 	var z := RandomNumberGenerator.new()
 	z.seed = 9
-	var st := SurfaceTool.new()
+	var teile := []
 	for i in 26:
 		var weg := sqrt((i + 0.6) / 26.0)
 		var a := i * 2.399 + z.randf_range(-0.25, 0.25)
@@ -219,8 +219,8 @@ static func _drusennetz() -> ArrayMesh:
 		var hoch := lerpf(1.25, 0.35, weg) * z.randf_range(0.65, 1.25)
 		var b := Basis(neigung, -lerpf(0.12, 0.95, weg) * z.randf_range(0.7, 1.2)) * Basis(Vector3.UP, z.randf() * TAU)
 		b = b.scaled_local(Vector3(0.62, 1.0, 0.62) * hoch)
-		st.append_from(Effektwerk.netz("kristall_%d" % (1 + i % 3)), 0, Transform3D(b, hin * (0.15 + 1.75 * weg)))
-	return st.commit()
+		teile.append(["kristall_%d" % (1 + i % 3), Transform3D(b, hin * (0.15 + 1.75 * weg))])
+	return Effektwerk.buendel(teile)
 
 
 ## Nasse Fäden peitschen aus dem Kern, Blutdunst, Seelen steigen auf.

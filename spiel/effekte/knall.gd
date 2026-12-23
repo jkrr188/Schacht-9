@@ -40,6 +40,12 @@ static func boden(welt: Node, ort: Vector3, tief := 2.5) -> Vector3:
 	return t.position if not t.is_empty() else ort - Vector3(0, tief, 0)
 
 
+## Ist unter ort höchstens tief Meter weiter ein Boden? Sonst schwebten Staubring und Brandfleck in der Luft (Krater, Treppen).
+static func hat_boden(welt: Node, ort: Vector3, tief := 2.5) -> bool:
+	var raum := _raum(welt)
+	return raum != null and not raum.intersect_ray(PhysicsRayQueryParameters3D.create(ort + Vector3(0, 0.15, 0), ort - Vector3(0, tief, 0), 1)).is_empty()
+
+
 ## Orte an den Wänden rund um ort (höchstens weit Meter), etwas davor.
 static func waende(welt: Node, ort: Vector3, weit: float, strahlen := 7) -> PackedVector3Array:
 	var orte := PackedVector3Array()
@@ -92,10 +98,8 @@ static func fahnen(welt: Node, ort: Vector3, w := {}) -> void:
 	if not Effektwerk.steht(welt):
 		return
 	var nr := randi() % FAHNEN_ARTEN
-	if not _fahnen.has(nr):
-		_fahnen[nr] = _fahnennetz(nr)
 	var s := _fahnenstoff(w)
-	var m := Effektwerk._netzknoten(_fahnen[nr])
+	var m := Effektwerk._netzknoten(fahnennetz(nr))
 	m.material_override = s
 	welt.add_child(m)
 	m.global_position = ort
@@ -132,6 +136,12 @@ static func _fahne_laeuft(m: MeshInstance3D, s: ShaderMaterial, dauer: float) ->
 
 
 ## Fünf bis sechs Wurfbahnen in einem Netz, 0,8 s Flug.
+static func fahnennetz(nr: int) -> ArrayMesh:
+	if not _fahnen.has(nr):
+		_fahnen[nr] = _fahnennetz(nr)
+	return _fahnen[nr]
+
+
 static func _fahnennetz(nr: int) -> ArrayMesh:
 	var z := RandomNumberGenerator.new()
 	z.seed = 40 + nr
@@ -248,6 +258,7 @@ static func explosion(welt: Node, ort: Vector3, w := {}) -> void:
 	var knapp := _knapp()
 	var licht: Color = w.get("licht", Color(1.0, 0.6, 0.28))
 	var grund := boden(welt, ort, 2.2)
+	var steht := hat_boden(welt, ort, 2.2)
 	Effekte.lichtblitz(welt, ort + Vector3(0, 0.5, 0), licht, 14.0, 5.0, 0.26)
 	stern(welt, ort, 2.3 * k, licht)
 	# Feuerball: schnell da, schlägt nach einer Viertelsekunde in Ruß um, in dem es noch glimmt
@@ -260,12 +271,13 @@ static func explosion(welt: Node, ort: Vector3, w := {}) -> void:
 	Effektwerk.rauch(welt, ort + Vector3(0, 0.35, 0), {"menge": 5, "dauer": 3.2, "radius": 0.5 * k, "tempo": Vector2(0.5, 1.7), "bremse": 1.3, "schwer": -0.55, "richtung": Vector3.UP, "streu": 70.0,
 		"gross": Vector2(0.9, 1.6) * k, "farbe": Color(0.05, 0.047, 0.045), "deckung": 0.8, "von": 0.12, "weich": 1.0, "gegenlicht": 0.9})
 	Effektwerk.funken(welt, ort, {"menge": 22 if knapp else 38, "tempo": Vector2(5.0, 15.0) * sqrt(k), "dauer": 0.75, "laenge": 0.42, "dicke": 0.024, "schwer": 11.0, "bremse": 3.0})
-	staubring(welt, grund, 3.4 * k, {"menge": 6 if knapp else 10})
-	if w.has("riss"):
+	if steht:
+		staubring(welt, grund, 3.4 * k, {"menge": 6 if knapp else 10})
+	if steht and w.has("riss"):
 		var f: Color = w.riss
 		var riss := Effektwerk.brandfleck(welt, grund, Vector3.UP, "brand_riss", {"breit": 4.4 * k, "kraft": 7.0, "kuehlen": 2.4})
 		riss.modulate = Color(f.r, f.g, f.b, 1.0)
-	else:
+	elif steht:
 		Effektwerk.brandfleck(welt, grund, Vector3.UP, "brand_russ", {"breit": 3.2 * k, "deckung": 0.9})
 	if knapp:
 		return

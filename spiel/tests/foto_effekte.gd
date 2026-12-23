@@ -4,7 +4,7 @@ extends SceneTree
 ##   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1700x1000x24" godot --path spiel --rendering-driver vulkan \
 ##       --rendering-method forward_plus --fixed-fps 60 --resolution 960x540 --script res://tests/foto_effekte.gd -- <ordner> liste=singularitaet:10:wirkung [schlüssel=wert …]
 ## liste=art:stufe:was,…  was: wirkung (Effekt an der Gruppe) · treffer (ein Treffer) · tod (Kill, Tod der Resonanz) · schuss (Waffe feuert:
-##            Mündung, Spur, Einschlag) · hand (Waffe in der Hand) · granate · kern (Resonanzkern) · dauer (sechs Schüsse Dauerfeuer) ·
+##            Mündung, Spur, Einschlag) · hand (Waffe in der Hand) · granate · kern (Resonanzkern) · siegel (Zeichen der Artefakte) · dauer (sechs Schüsse Dauerfeuer) ·
 ##            aufstieg (die Waffe steigt in der Hand auf diese Stufe) · ruestwerk, stimmwerk (Show der Maschine, Schuss des Rüstwerks bei Bild 402)
 ##            · vitrine, vitrinehieb (alle Waffen nebeneinander), vitrinesonder
 ##            art „keine“ = Waffe ohne Resonanz
@@ -223,6 +223,11 @@ func _ausloesen(art: String, stufe: int, was: String, zombies: Array[Zombie]) ->
 			for z in zombies:
 				z.leben = 150.0
 			Granate.druckwelle(welt, mitte.global_position + Vector3(0, 0, 0.9), sp)
+		"siegel":   # die Zeichen der sechs Artefakte nebeneinander, das siebte ist der Eispanzer
+			var alle := [["Vesper IX", "ff4057"], ["Null Kelvin", "7be0ff"], ["Entgleisung", "ff9a3c"], ["Sender 03:12", "8effc8"], ["Titanenherz", "ffb070"], ["Erbsünde", "ffd070"]]
+			for i in alle.size():
+				Waffe.Glanz.zeigen(welt, alle[i][0], Vector3(i * 0.75 - 1.9, 1.35, -0.9), Color(alle[i][1]), 0.6, 0.6, vorne)
+			Waffe.Glanz.zeigen(welt, "Eispanzer", mitte.global_position, Color("7be0ff"), 0.6, 1.0, vorne)
 		"kern":
 			Granate.kern_zuenden(welt, mitte.global_position + Vector3(0, 0, 0.9), art, stufe, 80.0, sp)
 		"treffer":

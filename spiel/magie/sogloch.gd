@@ -102,6 +102,7 @@ func _aufbauen() -> void:
 	_rand.mesh = _ring
 	_rand.material_override = Effektwerk.eigener_stoff(RAND, {"farbe": farbe, "rauschen": Effektwerk.bild("rauschen"), "umfang": TAU * float(w.radius),
 		"kraft": 0.6 + 0.12 * p})
+	_rand.layers = Effektwerk.EBENE
 	_rand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rand.top_level = true
 	add_child(_rand)
@@ -123,6 +124,7 @@ static func bild(horizont: float, f: Color, linse := false) -> MeshInstance3D:
 	m.mesh = _kugel
 	m.material_override = Effektwerk.eigener_stoff(LOCH_LINSE if gebogen else LOCH, {"farbe": f, "rauschen": Effektwerk.bild("rauschen"), "zufall": randf(),
 		"hell": 1.0})
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	m.sorting_offset = 1.0   # vor dem Staub, der hineinfällt
@@ -142,6 +144,7 @@ static func einfall(menge: int, f: Color, werte: Dictionary) -> MeshInstance3D:
 	m.material_override = Effektwerk.eigener_stoff(EINFALL, d)
 	var r := float(werte.get("aussen", 3.0)) + 0.3
 	m.custom_aabb = AABB(Vector3(-r, -float(werte.get("tief", 1.2)) - 0.2, -r), Vector3(r * 2.0, float(werte.get("tief", 1.2)) + 1.2, r * 2.0))
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return m
@@ -415,6 +418,7 @@ static func implosion(welt: Node, ort: Vector3, boden: float, f: Color, grad: in
 	var m := MeshInstance3D.new()
 	m.mesh = _flaeche
 	m.material_override = s
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	welt.add_child(m)
 	m.global_position = ort

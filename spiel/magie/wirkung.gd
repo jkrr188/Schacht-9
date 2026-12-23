@@ -213,7 +213,7 @@ static func ueberspannung(welt: Node, quelle: Node3D, w: Dictionary, basis: floa
 	Effektwerk.funken(welt, von, {"menge": int(6 + 5 * p), "laenge": 0.12, "dicke": 0.010, "tempo": Vector2(1.5, 5.0), "dauer": 0.8})
 	Effekte.lichtblitz(welt, von + Vector3(0, 0.4, 0), farbe, 1.2 + 0.7 * p, 4.5, 0.22)
 	if p >= 2.0:
-		rauch(welt, fuss + Vector3(0, 0.15, 0), {"menge": 4, "dauer": 1.8, "gross": Vector2(0.3, 0.6), "deckung": 0.45, "radius": 0.35, "farbe": Color(0.30, 0.32, 0.34)})
+		Effektwerk.rauch(welt, fuss + Vector3(0, 0.15, 0), {"menge": 4, "dauer": 1.8, "gross": Vector2(0.3, 0.6), "deckung": 0.45, "radius": 0.35, "farbe": Color(0.30, 0.32, 0.34)})
 
 
 ## Ein Sprung der Kette: verästelter Blitz von Körper zu Körper. Die ersten schlagen dazu in den Boden durch (Brandfigur, glühende Tropfen).
@@ -286,15 +286,8 @@ static func _einschlag(welt: Node, oben: Vector3, fuss: Vector3, farbe: Color, a
 		"tempo": Vector2(2.0, 5.5), "dauer": 1.0, "strecken": false})
 	Effektwerk.funken(welt, fuss + Vector3(0, 0.1, 0), {"menge": 28, "laenge": 0.2, "dicke": 0.012, "richtung": Vector3.UP, "streu": 75.0, "tempo": Vector2(2.5, 8.0),
 		"dauer": 0.8})
-	rauch(welt, fuss + Vector3(0, 0.2, 0), {"menge": 4, "dauer": 2.0, "gross": Vector2(0.5, 0.9), "deckung": 0.55, "radius": 0.3, "tempo": Vector2(0.4, 1.4),
+	Effektwerk.rauch(welt, fuss + Vector3(0, 0.2, 0), {"menge": 4, "dauer": 2.0, "gross": Vector2(0.5, 0.9), "deckung": 0.55, "radius": 0.3, "tempo": Vector2(0.4, 1.4),
 		"farbe": Color(0.34, 0.32, 0.30)})
-
-
-## Rauch über einer Brandfigur: auf der Ebene der Zombies, sonst malt der Decal am Boden seine Glut als Streifen in die Wolken.
-static func rauch(welt: Node, ort: Vector3, w: Dictionary) -> void:
-	var r := Effektwerk.rauch(welt, ort, w)
-	if r:
-		r.layers = Zombie.EBENE_ZOMBIE
 
 
 static var _stein: StandardMaterial3D

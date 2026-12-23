@@ -21,6 +21,7 @@ const GLAS := preload("res://magie/resonanzglas.gdshader")
 
 const BLITZ_LAENGEN := [0.35, 1.0, 2.6, 6.5]   ## Vorrat an Blitzen: je Länge BLITZ_ARTEN Formen, gestreckt aufs Ziel
 const BLITZ_ARTEN := 5
+const EBENE := Zombie.EBENE_ZOMBIE            ## wie die Zombies: Alle Lampen treffen sie, aber kein Fleck am Boden malt in den Rauch
 const MAX_FLECKEN := 26                        ## so viele Brandflecken und Rückstände liegen höchstens
 const HEISS := [Color(6.0, 5.2, 3.6), Color(4.6, 2.0, 0.5), Color(1.7, 0.32, 0.05), Color(0.2, 0.03, 0.01)]
 
@@ -31,7 +32,7 @@ static var _verlaeufe := {}
 static var _kurven := {}
 static var _blitze := {}
 static var _flecken: Array[Node] = []
-static var _warm := false
+static var _netzdaten := {}
 
 
 # --- Vorrat -------------------------------------------------------------------------------------------------------
@@ -51,6 +52,43 @@ static func netz(name: String) -> Mesh:
 			_netze[String(n.name)] = (n as MeshInstance3D).mesh
 		szene.free()
 	return _netze[name]
+
+
+## Eckdaten eines Netzes, einmal von der Grafikkarte geholt (das Zurücklesen hält sie an, darum schon beim Laden: Vorwaermer).
+static func netzdaten(name: String) -> Array:
+	if not _netzdaten.has(name):
+		_netzdaten[name] = netz(name).surface_get_arrays(0)
+	return (_netzdaten[name] as Array).duplicate()
+
+
+## Setzt Netze aus netze.glb zu einem zusammen (Drusen, Dornen). teile: [[Name, Transform3D], …], Eckfarben bleiben.
+static func buendel(teile: Array) -> ArrayMesh:
+	var orte := PackedVector3Array()
+	var normalen := PackedVector3Array()
+	var farben := PackedColorArray()
+	var ecken := PackedInt32Array()
+	for teil: Array in teile:
+		var daten := netzdaten(teil[0])
+		var lage: Transform3D = teil[1]
+		var anfang := orte.size()
+		orte.append_array(lage * (daten[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var quer := lage.basis.inverse().transposed()   # nicht gleichmäßig skaliert: Normalen brauchen die Umkehrung
+		for n in (daten[Mesh.ARRAY_NORMAL] as PackedVector3Array):
+			normalen.append((quer * n).normalized())
+		if daten[Mesh.ARRAY_COLOR] != null:
+			farben.append_array(daten[Mesh.ARRAY_COLOR])
+		for e in (daten[Mesh.ARRAY_INDEX] as PackedInt32Array):
+			ecken.append(anfang + e)
+	var alles := []
+	alles.resize(Mesh.ARRAY_MAX)
+	alles[Mesh.ARRAY_VERTEX] = orte
+	alles[Mesh.ARRAY_NORMAL] = normalen
+	if farben.size() == orte.size():
+		alles[Mesh.ARRAY_COLOR] = farben
+	alles[Mesh.ARRAY_INDEX] = ecken
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, alles)
+	return m
 
 
 ## Farbverlauf der Hitze: schwarz, Glut in der Farbe, hell, weißglühend. Ohne Farbe das echte Feuer.
@@ -138,6 +176,7 @@ static func steht(welt: Node) -> bool:
 static func _netzknoten(mesh: Mesh) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
+	m.layers = EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return m
@@ -183,6 +222,7 @@ static func quelle(mesh: Mesh, w: Dictionary) -> CPUParticles3D:
 	p.lifetime = dauer
 	p.lifetime_randomness = float(w.get("ungleich", 0.35))
 	p.mesh = mesh
+	p.layers = EBENE
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	p.local_coords = bool(w.get("lokal", false))
@@ -402,7 +442,7 @@ static func scherben(welt: Node, ort: Vector3, w := {}) -> Array[CPUParticles3D]
 	for i in formen.size():
 		var k := "scherbe|%d|%s|%.2f" % [m.get_instance_id(), formen[i], breit]
 		if not _stoffe.has(k):
-			_stoffe[k] = _skaliert(netz(formen[i]), breit, m)
+			_stoffe[k] = _skaliert(formen[i], breit, m)
 		var d := {"dauer": 1.1, "tempo": Vector2(1.5, 5.0), "schwer": 9.8, "bremse": 0.4, "gross": Vector2(0.35, 1.25), "strecken": true, "drehen": false,
 			"groesse": kurve([Vector2(0, 0.8), Vector2(0.08, 1.0), Vector2(0.8, 0.9), Vector2(1, 0.0)])}
 		d.merge(w, true)
@@ -412,10 +452,10 @@ static func scherben(welt: Node, ort: Vector3, w := {}) -> Array[CPUParticles3D]
 	return aus
 
 
-## Kopie eines Netzes, um k skaliert, mit einem anderen Stoff (Teilchen kennen nur die Größe des Netzes).
-static func _skaliert(vorlage: Mesh, k: float, m: Material) -> ArrayMesh:
-	var daten := vorlage.surface_get_arrays(0)
-	var v: PackedVector3Array = daten[Mesh.ARRAY_VERTEX]
+## Kopie eines Netzes aus netze.glb, um k skaliert, mit einem anderen Stoff (Teilchen kennen nur die Größe des Netzes).
+static func _skaliert(form: String, k: float, m: Material) -> ArrayMesh:
+	var daten := netzdaten(form)
+	var v := (daten[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()   # sonst schrumpft der Vorrat mit
 	for i in v.size():
 		v[i] *= k
 	daten[Mesh.ARRAY_VERTEX] = v
@@ -518,7 +558,8 @@ static func verblassen(m: Node3D, s: ShaderMaterial, dauer: float, halten := 0.0
 		t.parallel()
 	elif halten > 0.0:
 		t.tween_interval(halten)
-	t.tween_property(s, "shader_parameter/leben", 0.0, maxf(dauer, 0.01)).from(1.0).set_ease(Tween.EASE_IN)
+	# ein fliegendes Stück verblasst erst, wenn seine Spitze ankommt
+	t.tween_property(s, "shader_parameter/leben", 0.0, maxf(dauer, 0.01)).from(1.0).set_ease(Tween.EASE_IN).set_delay(flug)
 	t.tween_callback(m.queue_free)
 	return t
 
@@ -700,6 +741,7 @@ static func brandfleck(welt: Node, ort: Vector3, normale: Vector3, name: String,
 	d.size = Vector3(breit, 0.6, breit)
 	d.upper_fade = 0.1
 	d.lower_fade = 0.1
+	d.normal_fade = 0.6   # nicht an Wandfüßen und Möbeln hochlaufen
 	d.cull_mask = 0xFFFFF & ~Zombie.EBENE_ZOMBIE & ~2   # nicht auf Zombies, Hände und Waffe
 	d.modulate = Color(1, 1, 1, float(w.get("deckung", 1.0)))
 	d.emission_energy = float(w.get("kraft", 4.0))
@@ -722,3 +764,11 @@ static func brandfleck(welt: Node, ort: Vector3, normale: Vector3, name: String,
 		if is_instance_valid(alt):
 			alt.queue_free()
 	return d
+
+
+## Brandflecken in einem Kasten der Welt weg (Effekte.spuren_wischen).
+static func flecken_wischen(kasten: AABB) -> void:
+	_flecken = Effekte.lebende(_flecken)
+	for f in _flecken:
+		if kasten.grow(0.3).has_point((f as Node3D).global_position):
+			f.queue_free()

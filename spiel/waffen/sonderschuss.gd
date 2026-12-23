@@ -370,6 +370,9 @@ static func platzen(waffe_id: int, zombie_id: int) -> void:
 		return
 	var nieten := int(z.get_meta(NIETEN)) if z.has_meta(NIETEN) else 0
 	z.remove_meta(NIETEN)
+	for n in z.get_children():
+		if n.is_in_group(NIETEN):
+			n.queue_free()
 	var mitte := z.global_position + Vector3(0, 1.0, 0)
 	var welt := w.get_tree().current_scene
 	Sonderbild.nieten_platzen(welt, mitte, nieten)

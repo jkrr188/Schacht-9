@@ -378,7 +378,9 @@ Das Spiel lag bis Dezember 2026 im Monorepo `jkrr188/ProjectX` unter `schacht-9/
   Sehr kurze, häufige Klänge (Schritte, Treffer) als WAV, nicht als OGG: Jeder OGG-Start kostet knapp 1 ms.
 - Waffen und ihre Effekte (`doku/waffen-effekte.md`, nur Bild): Rauch, Feuer, Funken, Blitze, Bahnen, Druckwellen, Scherben und
   Brandflecken kommen aus dem Baukasten `Effektwerk` (`effekte/effektwerk.gd`, Bilder aus `blender/effekte*.py`), nie aus eigenen
-  Kugeln und Zylindern. `Befall` (`magie/befall.gd`) lässt jede Resonanz über Waffe und Zombie wuchern, `waffenstahl.gdshader` macht
+  Kugeln und Zylindern. Explosionen macht `Knall`, Mündungen `Muendungsfeuer`, Sonderschüsse `Sonderbild`,
+  Kerne `Kernbild`. Neue Bilder, Netze und Decals kommen in die Listen des `Vorwaermer`s (lädt sie beim Start, sonst ruckelt der erste
+  Schuss); Eckpunkte aus `netze.glb` nur über `Effektwerk.netzdaten`/`buendel`, Kurzlebiges auf `Effektwerk.EBENE`. `Befall` (`magie/befall.gd`) lässt jede Resonanz über Waffe und Zombie wuchern, `waffenstahl.gdshader` macht
   Stahl und Holz, `schmiedeglut.gdshader` die glühenden Teile beim Aufstieg. In Shadern immer `abs(PROJECTION_MATRIX[1][1])`: Unter
   Vulkan ist der Wert negativ, Bahnen und Funken verschwinden sonst ohne Meldung. Sichtkontrolle in echtem Forward+ ohne Map:
   `tests/foto_effekte.gd -- <ordner> liste=singularitaet:10:tod,keine:10:schuss bilder=3,10,24` (Aufruf im Kopf der Datei).

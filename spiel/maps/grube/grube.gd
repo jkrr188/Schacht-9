@@ -74,6 +74,7 @@ func _ready() -> void:
 	spieler.start_waffe = Steuerung.startwaffe_daten()
 	spieler.position = START
 	add_child(spieler)
+	Vorwaermer.starten(spieler)
 	bude = Schiessbude.new(self)
 	add_child(bude)
 	hud = Hud.new()

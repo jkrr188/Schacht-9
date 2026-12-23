@@ -87,12 +87,12 @@ Befall _befall_muster(vec2 ua, vec4 fo, vec4 gl, vec2 tief, float schraeg) {
 		e.licht = farbe * ast * (0.18 + 2.6 * puls + 1.6 * step(0.86, flink)) + vec3(0.8, 0.95, 1.0) * ast * ast * (puls * 4.0 + stoss * 5.0 * flink);
 	} else if (art == 2) {
 		float korn = texture(rauschen, ua * 5.0).a;
-		e.stoff = mix(vec3(0.42, 0.44, 0.47), vec3(0.80, 0.83, 0.88), fo.b) * (0.7 + 0.5 * korn);
+		e.stoff = mix(vec3(0.022, 0.022, 0.024), vec3(0.115, 0.117, 0.122), fo.b * fo.b) * (0.6 + 0.6 * korn);   // Asche: grau und matt, nie weiß
 		e.rauheit = 0.95;
 		e.metall = 0.0;
 		e.deckung = smoothstep(0.12, 0.5, gl.r);
 		float ring = 0.5 + 0.5 * sin((gl.b * 5.0 - zeit * 1.1) * TAU);
-		e.licht = farbe * gl.r * (0.03 + 0.22 * pow(ring, 8.0) + stoss * 0.9);
+		e.licht = farbe * gl.r * (0.01 + 0.10 * pow(ring, 8.0) + stoss * 0.28);
 	} else if (art == 3) {
 		float innen = texture(glutbild, ua * 1.7 + tief * 0.03).r;
 		float facette = clamp(0.5 + 0.5 * dot(fo.rg * 2.0 - 1.0, vec2(0.75, 1.1)), 0.0, 1.0);   // jede Fläche fängt anders Licht
@@ -102,9 +102,9 @@ Befall _befall_muster(vec2 ua, vec4 fo, vec4 gl, vec2 tief, float schraeg) {
 		e.metall = 0.0;
 		e.deckung = smoothstep(0.015, 0.05, fo.b);
 		float steigt = 0.5 + 0.5 * sin(zeit * 1.1 + gl.b * 12.0);
-		vec3 satt = pow(farbe, vec3(1.35)) * 0.7;
+		vec3 satt = pow(farbe, vec3(1.6)) * 0.5;
 		e.licht = satt * (naht * naht * (0.45 + 1.1 * steigt) + facette * facette * facette * (0.05 + 0.40 * fo.b) + innen * innen * 0.35
-			+ stoss * (naht * 2.2 + facette * 0.5)) + mix(farbe, vec3(1.0), 0.5) * kante * 0.10;
+			+ stoss * (naht * 1.1 + facette * 0.12)) + mix(farbe, vec3(1.0), 0.5) * kante * 0.10;
 	} else if (art == 4) {
 		// Herzschlag: zwei Stöße, dann Ruhe; die Welle läuft die Adern entlang
 		float t = fract(zeit * 1.15 - gl.b * 0.35);
@@ -119,7 +119,7 @@ Befall _befall_muster(vec2 ua, vec4 fo, vec4 gl, vec2 tief, float schraeg) {
 		r *= 0.7;
 		e.metall = 0.0;
 		r *= 1.0 + 0.35 * schlag * ader;
-		e.licht = farbe * ader * (0.05 + 0.75 * schlag + stoss * 1.6) + farbe * 0.02 * kante;
+		e.licht = farbe * farbe * ader * (0.06 + 0.75 * schlag + stoss * 0.9) + farbe * 0.02 * kante;
 	} else {
 		float gold = smoothstep(0.35, 0.75, gl.r);
 		e.stoff = mix(vec3(0.040, 0.032, 0.026), vec3(1.0, 0.66, 0.26), gold) * mix(1.0, 0.45, smoothstep(0.35, 0.65, gl.g) * 0.8);
@@ -128,7 +128,7 @@ Befall _befall_muster(vec2 ua, vec4 fo, vec4 gl, vec2 tief, float schraeg) {
 		// Sekundenlicht: springt je Sekunde einen Strich weiter und zieht einen Schein nach
 		float w = fract(gl.b - floor(zeit * (2.0 + 14.0 * stoss)) / 60.0);
 		float zeiger = gl.b > 0.004 ? pow(w, 14.0) : 0.0;
-		e.licht = farbe * gold * (0.02 + zeiger * 1.7 + stoss * 1.1) + farbe * (1.0 - gold) * stoss * 0.12;
+		e.licht = farbe * gold * (0.02 + zeiger * 1.7 + stoss * (0.15 + 1.4 * smoothstep(0.35, 0.65, gl.g)));   // Stoß: nur Gravur und Zähne
 	}
 	e.relief = r;
 	e.licht *= leuchten;

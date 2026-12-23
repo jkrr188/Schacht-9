@@ -56,6 +56,7 @@ static func saeulen(welt: Node, von: Vector3, pfeifen: Array, farbe: Color, daue
 	var m := MultiMeshInstance3D.new()
 	m.multimesh = viele
 	m.material_override = s
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.top_level = true
 	welt.add_child(m)
@@ -245,6 +246,7 @@ static func _augen(z: Zombie, farbe: Color, dauer: float) -> void:
 		auge.mesh = q
 		auge.material_override = Effektwerk.stoff(Effektwerk.FUNKE, {"kraft": 1.0})
 		auge.position = Vector3(masse.x * seite, masse.y * 0.06, masse.z * 0.5 + 0.004)
+		auge.layers = Effektwerk.EBENE
 		auge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wurzel.add_child(auge)
 	var w := Effektwerk.rauchwerte({"menge": 8, "dauer": 1.1, "stoss": 0.1, "fort": dauer, "richtung": Vector3.UP, "streu": 20.0, "tempo": Vector2(0.2, 0.5), "gross": Vector2(0.1, 0.2), "farbe": Color(0.5, 0.49, 0.47), "deckung": 0.4, "von": 0.3, "weich": 0.05})
@@ -352,6 +354,7 @@ static func naht(z: Node3D, ort: Vector3, zu: Vector3, dauer := 1.6) -> void:
 	m.name = "Naht"
 	m.multimesh = viele
 	m.material_override = s
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	z.add_child(m)
 	var hin := Vector3(zu.x - ort.x, 0, zu.z - ort.z).normalized()
@@ -373,7 +376,8 @@ static func urteil(welt: Node, ort: Vector3, farbe: Color) -> void:
 	var grund := Knall.boden(welt, ort, 2.6)
 	if Effektwerk.steht(welt):
 		saeulen(welt, grund + Vector3(0, 3.6, 0), [[Vector3.DOWN, 3.6, 0.95, 1.0, 0.0]], farbe, 0.24, {"kraft": 0.9, "brechung": 0.11})
-	Knall.spaeter(welt, 0.09, Sonderbild._hammerschlag.bind(welt, grund, farbe))
+	if Knall.hat_boden(welt, ort, 2.6):
+		Knall.spaeter(welt, 0.09, Sonderbild._hammerschlag.bind(welt, grund, farbe))
 
 
 static func _hammerschlag(welt: Node, grund: Vector3, farbe: Color) -> void:
@@ -475,6 +479,7 @@ static func niete(z: Node3D, ort: Vector3, richtung: Vector3, dauer: float) -> v
 	var m := Effektwerk._netzknoten(_nietnetz())
 	m.material_override = s
 	z.add_child(m)
+	m.add_to_group(Sonderschuss.NIETEN)
 	m.global_transform = Transform3D(Schussspur.basis_zu(-richtung), ort - richtung * 0.03)
 	var t := m.create_tween()
 	t.tween_property(s, "shader_parameter/hitze", 0.34, dauer).from(1.1).set_ease(Tween.EASE_OUT)

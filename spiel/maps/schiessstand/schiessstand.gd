@@ -58,6 +58,7 @@ func _ready() -> void:
 	spieler.start_waffe = Steuerung.startwaffe_daten()
 	spieler.position = START
 	add_child(spieler)
+	Vorwaermer.starten(spieler)
 	var hud := Hud.new()
 	add_child(hud)
 	hud.verbinden(spieler.waffe)

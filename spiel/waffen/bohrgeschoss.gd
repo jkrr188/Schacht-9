@@ -19,6 +19,7 @@ var _teufe := false        ## Endbild „Die Teufe“ auf X: bleibt am Ende steh
 var _steht := -1.0         ## Sekunden, die er noch steht (-1 = fliegt)
 var _biss := 0.0
 var _stoff: ShaderMaterial
+var _versatz := Vector3.ZERO     ## Mündung gegenüber dem Auge
 
 
 func starten(w: Waffe, ort: Vector3, richtung: Vector3) -> void:
@@ -35,6 +36,17 @@ func starten(w: Waffe, ort: Vector3, richtung: Vector3) -> void:
 	_modell = Node3D.new()
 	traeger.add_child(_modell)
 	_stoff = Sonderbild.bohrkrone(_modell, _farbe)
+	_versatz = w._muendung.global_position - ort
+	_zeigen()
+
+
+## Der Weg beginnt am Auge, das Bild an der Mündung: Es schwenkt auf den ersten Metern auf die Bahn ein und wächst dabei auf volle Größe.
+func _zeigen() -> void:
+	var weg := REICHWEITE - _rest
+	var nah := clampf(1.0 - weg / 7.0, 0.0, 1.0)
+	_modell.visible = weg > 0.7 or _steht >= 0.0
+	(_modell.get_parent() as Node3D).position = _versatz * nah * nah
+	_modell.scale = Vector3.ONE * lerpf(1.0, 0.3, nah * nah) if _steht < 0.0 else Vector3.ONE
 
 
 func _physics_process(delta: float) -> void:
@@ -95,6 +107,7 @@ func _physics_process(delta: float) -> void:
 			return
 	global_position = ende
 	_rest -= weg
+	_zeigen()
 	if _rest <= 0.0:
 		_ende()
 
@@ -106,6 +119,8 @@ func _ende() -> void:
 		return
 	_steht = Endbilder.TEUFE_DAUER
 	_biss = 0.0
+	_versatz = Vector3.ZERO
+	_zeigen()
 	Sonderbild.funkenrad(self, _modell, _stoff, Endbilder.TEUFE_DAUER)
 
 

@@ -44,6 +44,7 @@ static func rufen(welt: Node, ort: Vector3, werte: Dictionary, waffen_schaden: f
 	k.farbe = f
 	k.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 2)))))
 	k.rest = float(werte.get("kugel_dauer", 4.0))
+	k.position = ort   # vor dem Einhängen: _ready sucht damit Bereich und Klangort
 	welt.add_child(k)
 	k.global_position = ort
 	return k

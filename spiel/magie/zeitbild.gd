@@ -26,6 +26,7 @@ var _haut: ShaderMaterial
 var _staub: Array[ShaderMaterial] = []
 var _boden_y := -1.1
 var _frei := false
+var _hauttween: Tween
 
 
 static func bauen(feld: Zeitfeld) -> Zeitbild:
@@ -145,6 +146,7 @@ func _schwebend(netz: Mesh, zahl: int, gross: Vector2, werte: Dictionary) -> voi
 	var m := MultiMeshInstance3D.new()
 	m.multimesh = mm
 	m.material_override = s
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	m.custom_aabb = AABB(-Vector3.ONE * (radius + 4.0), Vector3.ONE * (radius + 4.0) * 2.0)
@@ -195,8 +197,8 @@ func _zeiger() -> void:
 ## Ende des Stillstands: Ein Glockenschlag aus Licht läuft über das Blatt, die Zeiger reißen sich los.
 func weiter() -> void:
 	_schlagen(0.45)
-	var t := create_tween()
-	t.tween_property(_haut, "shader_parameter/kraft", 0.8, 0.4).from(2.2)
+	_hauttween = create_tween()
+	_hauttween.tween_property(_haut, "shader_parameter/kraft", 0.8, 0.4).from(2.2)
 
 
 func _schlagen(lang: float) -> void:
@@ -211,6 +213,8 @@ func loslassen(nach := 0.0) -> void:
 	if _frei or welt == null or not is_inside_tree():
 		return
 	_frei = true
+	if _hauttween:
+		_hauttween.kill()
 	reparent(welt)
 	_schlagen(0.5)
 	var mitte := global_position

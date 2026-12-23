@@ -37,6 +37,7 @@ static func wachsen(welt: Node, ort: Vector3, werte: Dictionary, waffen_schaden:
 	feld.stufe = int(werte.get("grad", Resonanz.grad_von_form(int(werte.get("stufe", 2)))))
 	feld.radius = float(werte.get("dornen_radius", 2.2))
 	feld.rest = float(werte.get("dornen_dauer", 3.0))
+	feld.position = ort
 	welt.add_child(feld)
 	var boden := ort
 	var raum := (welt as Node3D).get_world_3d().direct_space_state if welt is Node3D else null

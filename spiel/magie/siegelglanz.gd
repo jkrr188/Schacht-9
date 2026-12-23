@@ -10,15 +10,15 @@ static var _zuletzt := 0
 
 
 ## Ein Kristall vom Fuß zur Spitze, r Meter dick, in das Netz gelegt (Eckfarbe: Höhe und Zufall für kristall.gdshader).
-static func _kristall(s: SurfaceTool, fuss: Vector3, spitze: Vector3, r: float, nr: int) -> void:
+static func _kristall(s: Array, fuss: Vector3, spitze: Vector3, r: float, nr: int) -> void:
 	var b := Schussspur.basis_zu(spitze - fuss) * Basis(Vector3.UP, nr * 1.9)
-	s.append_from(Effektwerk.netz("kristall_%d" % (1 + nr % 3)), 0, Transform3D(b.scaled_local(Vector3(r / 0.15, fuss.distance_to(spitze), r / 0.15)), fuss))
+	s.append(["kristall_%d" % (1 + nr % 3), Transform3D(b.scaled_local(Vector3(r / 0.15, fuss.distance_to(spitze), r / 0.15)), fuss)])
 
 
 static func _netz(id: String) -> ArrayMesh:
 	if netze.has(id):
 		return netze[id]
-	var s := SurfaceTool.new()
+	var s := []
 	var z := RandomNumberGenerator.new()
 	z.seed = hash(id)
 	for i in 14:
@@ -43,7 +43,7 @@ static func _netz(id: String) -> ArrayMesh:
 				var w := TAU * i / 14.0
 				var stern := Vector3(cos(w), sin(w), 0)
 				_kristall(s, stern * 0.04, stern * (0.78 if i % 7 == 0 else 0.5 if i % 2 == 0 else 0.26), 0.03, i)
-	netze[id] = s.commit()
+	netze[id] = Effektwerk.buendel(s)
 	return netze[id]
 
 
@@ -51,13 +51,13 @@ static func _stoff(id: String, farbe: Color) -> ShaderMaterial:
 	var eisen := {"rauschen": Effektwerk.bild("rauschen"), "metall": 1.0, "korn": 7.0}
 	match id:
 		"Entgleisung", "Titanenherz":
-			eisen.merge({"farbe": Knall.EISEN, "rauheit": 0.4, "hitze": 0.5})
+			eisen.merge({"farbe": Knall.EISEN, "rauheit": 0.4, "hitze": 0.18})
 			return Effektwerk.eigener_stoff(Knall.BROCKEN, eisen)
 		"Erbsünde":
-			eisen.merge({"farbe": Color(0.9, 0.62, 0.24), "rauheit": 0.24, "hitze": 0.4})
+			eisen.merge({"farbe": Color(0.9, 0.62, 0.24), "rauheit": 0.24, "hitze": 0.18})
 			return Effektwerk.eigener_stoff(Knall.BROCKEN, eisen)
 	var eis := id == "Eispanzer" or id == "Null Kelvin"
-	return Effektwerk.eigener_stoff(Effektwerk.KRISTALL, Effektwerk.kristallstoff(farbe, {"glut": 0.18 if eis else 0.45, "dunkel": 0.2 if eis else 0.1, "stoss": 0.3 if eis else 0.45, "dichte": 4.0}))
+	return Effektwerk.eigener_stoff(Effektwerk.KRISTALL, Effektwerk.kristallstoff(farbe, {"glut": 0.3 if eis else 0.5, "dunkel": 0.04, "stoss": 0.06, "dichte": 4.0}))
 
 
 static func zeigen(welt: Node, id: String, ort: Vector3, farbe: Color, dauer: float, faktor: float, richtung: Vector3) -> void:
@@ -65,6 +65,7 @@ static func zeigen(welt: Node, id: String, ort: Vector3, farbe: Color, dauer: fl
 	var m := MeshInstance3D.new()
 	m.mesh = _netz(id)
 	m.material_override = stoff
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.set_meta(&"siegel", id)
 	welt.add_child(m)
@@ -80,7 +81,7 @@ static func zeigen(welt: Node, id: String, ort: Vector3, farbe: Color, dauer: fl
 	t.tween_property(m, "scale", Vector3.ONE * 0.01, 0.16).set_delay(maxf(0, dauer - 0.29)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_callback(m.queue_free)
 	if id == "Eispanzer":
-		Knall.spaeter(welt, dauer, Effektwerk.scherben.bind(welt, ort + Vector3(0, 0.9, 0), {"farbe": farbe, "menge": 22, "breit": 0.13, "kasten": Vector3(0.3, 0.6, 0.3), "glut": 0.18, "dunkel": 0.2,
+		Knall.spaeter(welt, dauer, Effektwerk.scherben.bind(welt, ort + Vector3(0, 0.9, 0), {"farbe": farbe, "menge": 22, "breit": 0.13, "kasten": Vector3(0.3, 0.6, 0.3), "glut": 0.55, "dunkel": 0.05,
 			"tempo": Vector2(0.8, 3.4)}))
 	var jetzt := Engine.get_physics_frames()
 	if id != "Eispanzer" and absi(jetzt - _zuletzt) < PAUSE:

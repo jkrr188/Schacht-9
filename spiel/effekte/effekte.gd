@@ -11,15 +11,12 @@ const MAX_LICHTER := 6           ## so viele kurze Lichtscheine zugleich, der ä
 static var _loecher: Array[Node] = []
 static var _huelsen: Array[Node] = []
 static var _lichter: Array[Node] = []
-static var _loch_textur: Texture2D
 static var _funken_material: StandardMaterial3D
 static var _blut_material: StandardMaterial3D
 static var _staub_material: StandardMaterial3D
 static var _netze := {}            ## Stoff → Größe → Netz
 static var _glut_textur: GradientTexture2D
-static var _staub_verlauf: Gradient
 static var _schwund: Curve
-static var _wachsen: Curve
 static var _lachen: Array[Node] = []
 static var _pixelblut_material: StandardMaterial3D
 static var _huelsen_material: StandardMaterial3D
@@ -36,12 +33,13 @@ static func spuren_wischen(kasten: AABB) -> void:
 		elif kasten.grow(0.3).has_point((l as Node3D).global_position):
 			_loecher.remove_at(i)
 			l.queue_free()
+	Effektwerk.flecken_wischen(kasten)
 
 
 const VOLL_JE_BILD := 2          ## so viele Einschläge im selben Physikbild (Schrot) werfen auch Brocken, die übrigen nur Staub
+const WANDSTOFFE := [Stoffe.WERKSTOFF, Stoffe.ABNUTZUNG, Bau.ABGENUTZT]   ## nur sie sagen, woraus eine Wand ist
 const HOLZ := ["holz", "dielen", "parkett", "taefelung"]   ## Werkstoffe aus Stoffe.SCAN, die splittern
 
-static var _befunde := {}          ## Stoff → {art, farbe}
 static var _brocken_stoffe := {}
 static var _staubfahnen := {}
 static var _einschlag_bild := -1
@@ -147,14 +145,16 @@ static func werkstoff_bei(welt: Node, punkt: Vector3, normale: Vector3) -> Dicti
 			var raum := kiste.get_volume()
 			if raum < kleinste and kiste.grow(0.05).has_point(punkt):
 				var stoff := mi.material_override if mi.material_override else mi.get_active_material(0)
+				if stoff is ShaderMaterial and not (stoff as ShaderMaterial).shader in WANDSTOFFE:
+					continue   # Spuren, Blitze, Zombies: keine Wand
 				if stoff != null:
 					best = stoff
 					kleinste = raum
 	if best == null:
 		return {"art": "stein", "farbe": Color(0.5, 0.48, 0.45)}
-	if not _befunde.has(best):
-		_befunde[best] = _befund(best)
-	return _befunde[best]
+	if not best.has_meta(&"befund"):
+		best.set_meta(&"befund", _befund(best))
+	return best.get_meta(&"befund")
 
 
 static func _befund(stoff: Material) -> Dictionary:
@@ -540,24 +540,6 @@ static func schwund() -> Curve:
 	return _schwund
 
 
-static func _groesser() -> Curve:
-	if _wachsen == null:
-		_wachsen = Curve.new()
-		_wachsen.max_value = 2.6
-		_wachsen.add_point(Vector2(0.0, 0.7))
-		_wachsen.add_point(Vector2(0.35, 1.8))
-		_wachsen.add_point(Vector2(1.0, 2.6))
-	return _wachsen
-
-
-static func _staub_farben() -> Gradient:
-	if _staub_verlauf == null:
-		_staub_verlauf = Gradient.new()
-		_staub_verlauf.offsets = PackedFloat32Array([0.0, 0.12, 0.5, 1.0])
-		_staub_verlauf.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0.0)])
-	return _staub_verlauf
-
-
 ## Rund auslaufender Fleck (Staubflocken).
 static func flocke(farbe := Color.WHITE) -> GradientTexture2D:
 	var g := Gradient.new()
@@ -592,20 +574,6 @@ static func _ausrichten(knoten: Node3D, normale: Vector3) -> void:
 		knoten.global_basis = Basis(x, normale, x.cross(normale))
 	else:
 		knoten.global_basis = Basis.looking_at(normale, oben)
-
-
-static func _loch() -> Texture2D:
-	if _loch_textur == null:
-		var bild := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var d := Vector2(x - 31.5, y - 31.5).length() / 32.0
-				var kern := 1.0 - smoothstep(0.12, 0.22, d)
-				var rand := (1.0 - smoothstep(0.2, 0.75, d)) * 0.55
-				var a := clampf(kern + rand * (0.6 + 0.4 * sin(atan2(y - 31.5, x - 31.5) * 7.0)), 0.0, 1.0)
-				bild.set_pixel(x, y, Color(0.03, 0.025, 0.02, a))
-		_loch_textur = ImageTexture.create_from_image(bild)
-	return _loch_textur
 
 
 ## Kennzeichen für _partikel: Funken (das Bild macht Effektwerk.funken).

@@ -2550,7 +2550,7 @@ func teste_pumpgun_im_testraum(szene: Node, spieler: Spieler, ziel: ZielZombie) 
 	spieler._blick = Vector2(rad_to_deg(atan2(-richtung.x, -richtung.z)), rad_to_deg(asin(richtung.y)))
 	var streu := [w.werte.streuung_visier, w.werte.schrot_streuung]
 	w.werte.streuung_visier = 0.0
-	w.werte.schrot_streuung = 0.3
+	w.werte.schrot_streuung = 0.1   # eng, sonst trifft manchmal eine Kugel den Kopf
 	w.zielen = 1.0
 	for i in 3:
 		await process_frame

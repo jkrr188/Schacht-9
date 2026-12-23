@@ -19,6 +19,7 @@ static func _knoten(mesh: Mesh, stoff: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
 	m.material_override = stoff
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return m
@@ -195,6 +196,7 @@ static func schrei(welt: Node, boden: Vector3, weite: float, p: float, farbe: Co
 	var m := MultiMeshInstance3D.new()
 	m.multimesh = mm
 	m.material_override = s
+	m.layers = Effektwerk.EBENE
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.top_level = true
 	m.custom_aabb = AABB(boden - Vector3(weite, 1, weite) * 1.4, Vector3(weite * 2.8, 5.0, weite * 2.8))
